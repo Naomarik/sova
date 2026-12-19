@@ -76,7 +76,7 @@ describe("every declaration", () => {
       const doc = d.key === "" ? d.default : { ...(STORES[d.store] as Store).requires, ...(d.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), d.default) as object) };
       assert.deepEqual(storedValue(d, doc), d.default, `${d.id}'s default doesn't read back as itself`);
       if (d.kind === "number" && d.rule) assert.ok(check(d.rule, (d.default as number) / (d.scale ?? 1)).ok, `${d.id}'s default breaks its rule`);
-      if (d.kind === "choice") assert.ok(d.choices!.includes(d.default), d.id);
+      if (d.kind === "choice" && d.choices) assert.ok(d.choices.includes(d.default), d.id);
     }
   });
 
@@ -176,6 +176,25 @@ describe("the factories refuse a declaration that isn't one", () => {
   });
   test("a choice with no choices", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", kind: "choice", choices: [] }), /no choices/);
+  });
+  test("item 142: an optionsFrom choice names its source setting and key/label fields (and never static choices too)", () => {
+    const of = { setting: "decisions.other", key: "id", label: "name" };
+    const ok = setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: of, default: null });
+    assert.deepEqual(ok.optionsFrom, of);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", choices: ["a"], optionsFrom: of, default: "a" }), /both choices and optionsFrom/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "text", label: "Pick", default: "", optionsFrom: of }), /optionsFrom is for a choice only/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: { ...of, setting: "decisions.pick" }, default: null }), /names itself/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: { ...of, key: " " }, default: null }), /no key field/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: { ...of, label: "" }, default: null }), /no label field/);
+  });
+  test("item 142: part label variants are plain non-blank labels once each; a part look is one of the three", () => {
+    const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+    const baseAction = { id: "decisions.unlink-probe", label: "Unlink", effects };
+    const ok = action({ ...baseAction, parts: [{ key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" }] });
+    assert.deepEqual(ok.parts?.[0]?.variants, ["Back to {default}"]);
+    assert.throws(() => action({ ...baseAction, parts: [{ key: "reset", label: "Reset", variants: [" "] }] }), /blank variant/);
+    assert.throws(() => action({ ...baseAction, parts: [{ key: "reset", label: "Reset", variants: ["Reset"] }] }), /names the label "Reset" twice/);
+    assert.throws(() => action({ ...baseAction, parts: [{ key: "reset", label: "Reset", look: "danger" as never }] }), /only destructive, quiet, primary are allowed/);
   });
   test("a screen files a declaration only under its own id and screen", () => {
     const d = setting({ ...base, id: "decisions.x" });

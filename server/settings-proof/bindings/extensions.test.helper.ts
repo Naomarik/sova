@@ -29,7 +29,7 @@ function folderOf(name: string, title = TITLE): string {
   const folder = join(root, name);
   mkdirSync(join(folder, "dist"), { recursive: true });
   writeFileSync(join(folder, "dist", "index.html"), PAGE);
-  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: ID, title, needsContract: "1.20", page: "dist", cards: [CARD] }));
+  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: ID, title, needsContract: "1.20", page: "dist", cards: [CARD], records: ["senders"] }));
   return folder;
 }
 
@@ -93,6 +93,112 @@ async function gone(env: ProofEnv): Promise<void> {
 
 type Entry = { id: string; off?: true };
 
+/**
+ * Who started a chat and who typed each message follows the installed list's offers (extensions.installed ×
+ * extensions × server/session-senders.ts): the active list's `records` are cached in a memo (server/extensions.ts
+ * recordsAsked) that the hot path reads with no file read, and updated by every whole read of the active list. The
+ * key sync (server/extension-keys.ts startExtensionKeys) reads the active list whole every SYNC_MS (3000 ms) while
+ * anything is installed or a key is held; at once when an approval moves what is active (wakeExtensionKeys); idle
+ * (nothing installed, no key held) no timer runs and the manifest folder's word syncs at once; off with nothing
+ * installed. Fake clock ports drive the timer here; the proof env's manifest is restored after each look.
+ */
+function keyClockPorts() {
+  let timers: { fn: () => void; ms: number }[] = [];
+  let onChange: (() => void) | null = null;
+  const clock = {
+    every(fn: () => void, ms: number) {
+      const t = { fn, ms };
+      timers.push(t);
+      return () => void (timers = timers.filter((x) => x !== t));
+    },
+    watch(cb: () => void) {
+      onChange = cb;
+      return () => void (onChange = null);
+    },
+  };
+  return { clock, timers: () => timers, tick: () => [...timers].forEach((t) => t.fn()), changed: () => onChange?.() };
+}
+type SenderTiming = {
+  asked: boolean;
+  syncMs: number | null;
+  handEdit: "old-until-tick" | "new-at-once" | null;
+  approvalAtOnce: boolean | null;
+  tickedTo: boolean | null;
+};
+/** What the sender memo and the key sync's timing say now, in the saved state: see keyClockPorts. */
+let senderLooks = 0;
+async function senderTiming(env: ProofEnv): Promise<SenderTiming> {
+  const { sendersAsked } = await import("../../session-senders");
+  const { extensionsFile, installedIdsForKeys } = await import("../../extensions");
+  const { ExtensionKeys, startExtensionKeys, SYNC_MS, wakeExtensionKeys } = await import("../../extension-keys");
+  const file = extensionsFile();
+  const original = existsSync(file) ? readFileSync(file, "utf8") : null;
+  const entries = ((original === null ? null : (JSON.parse(original) as { extensions?: Entry[] }).extensions) ?? []) as Entry[];
+  const entry = entries.find((e) => e.id === ID);
+  const ports = keyClockPorts();
+  // A fresh key store for this look, so "a key is held" is the saved extension's own key (minted by this sync), never an earlier look's.
+  const keyDir = join(env.agentDir, `proof-senders-keys-${++senderLooks}`);
+  const keys = new ExtensionKeys({
+    dir: () => keyDir,
+    hashFile: () => join(env.agentDir, `proof-senders-hashes-${senderLooks}.json`),
+    installed: () => installedIdsForKeys(),
+    isInstalled: (id) => !!installedIdsForKeys()?.includes(id),
+    log: () => {},
+  });
+  const stop = startExtensionKeys(keys, ports.clock);
+  // The key sync's first whole read set the memo from the manifest as the save left it.
+  const asked = sendersAsked();
+  const syncMs = ports.timers()[0]?.ms ?? null;
+  let handEdit: SenderTiming["handEdit"] = null;
+  let approvalAtOnce: boolean | null = null;
+  let tickedTo: boolean | null = null;
+  /** The manifest written by hand: the entry on as it was saved (wasOn), off, or gone (on === null). */
+  const write = (on: boolean | null) => {
+    const next = entries.flatMap((e) => {
+      if (e.id !== ID) return [e];
+      if (on === null) return [];
+      if (on) {
+        const { off: _off, ...rest } = e;
+        return [rest];
+      }
+      return [{ ...e, off: true as const }];
+    });
+    writeFileSync(file, JSON.stringify({ version: 1, extensions: next }));
+  };
+  try {
+    if (entry) {
+      const wasOn = !entry.off;
+      write(!wasOn);
+      ports.changed();
+      const afterChange = sendersAsked();
+      handEdit = syncMs !== null ? (afterChange === asked ? "old-until-tick" : "new-at-once") : afterChange !== asked ? "new-at-once" : "old-until-tick";
+      // Approval moves what is active: the keys wake and reread at once, no tick.
+      wakeExtensionKeys();
+      approvalAtOnce = sendersAsked();
+      // Back to the saved state by hand; the timer (or none) then reads the list at its next tick.
+      write(wasOn);
+      ports.changed();
+      ports.tick();
+      tickedTo = sendersAsked();
+    }
+  } finally {
+    stop();
+    if (original === null) rmSync(file, { force: true });
+    else writeFileSync(file, original);
+    rmSync(keyDir, { recursive: true, force: true });
+    rmSync(join(env.agentDir, `proof-senders-hashes-${senderLooks}.json`), { force: true });
+    installedIdsForKeys(); // one whole read: the memo follows the restored list
+  }
+  return { asked, syncMs, handEdit, approvalAtOnce, tickedTo };
+}
+/** What senderTiming answers in the saved state: nothing installed, the extension on, or off. */
+const expectSenders = (v: Entry[]): SenderTiming => {
+  const want = v.find((e) => e.id === ID);
+  if (!want) return { asked: false, syncMs: null, handEdit: null, approvalAtOnce: null, tickedTo: null };
+  if (want.off) return { asked: false, syncMs: null, handEdit: "new-at-once", approvalAtOnce: true, tickedTo: false };
+  return { asked: true, syncMs: 3000, handEdit: "old-until-tick", approvalAtOnce: false, tickedTo: true };
+};
+
 /** A chat by its id and transcript's path, as the cards know one (no transcript yet: it hasn't talked). */
 type Chat = { id: string; path: string };
 let chats = 0;
@@ -154,13 +260,26 @@ const INSTALLED = {
       return env.request(`/api/extensions/${ID}/${want.off ? "off" : "on"}`, json("POST", {}));
     },
     places: {
-      extensions: {
-        seam: "server/app.ts GET /ext/:id/* (findExtension, re-read per request): the extension's page",
-        observe: page,
-        expect: (v: Entry[]) => (v.some((e) => e.id === ID && !e.off) ? "its page" : NO_PAGE),
-        // A browser tab on its page asks again with its next request, and gets what is in force then.
-        opened: { none: "a page asks the server at each request; nothing it holds from before the save serves the extension" },
-      },
+      extensions: [
+        {
+          seam: "server/app.ts GET /ext/:id/* (findExtension, re-read per request): the extension's page",
+          observe: page,
+          expect: (v: Entry[]) => (v.some((e) => e.id === ID && !e.off) ? "its page" : NO_PAGE),
+          // A browser tab on its page asks again with its next request, and gets what is in force then.
+          opened: { none: "a page asks the server at each request; nothing it holds from before the save serves the extension" },
+        },
+        {
+          seam: "server/session-senders.ts sendersAsked over server/extensions.ts recordsAsked (the memo of the active list's offers.records, read on the hot path with no file read; updated by a whole read such as installedIdsForKeys, by server/extension-keys.ts startExtensionKeys every SYNC_MS (3000 ms) while anything is installed or a key is held, at once on approval through wakeExtensionKeys, and with nothing installed no timer runs and the manifest folder's word syncs at once): whether senders are recorded",
+          observe: senderTiming,
+          expect: expectSenders,
+          // A sender look (what starting a chat or sending a message asks) made before the save: it asks the memo and the
+          // key sync afresh at each call, so after a save it answers what the saved list says.
+          opened: {
+            take: async () => (e: ProofEnv) => senderTiming(e),
+            observe: async (h: unknown, e: ProofEnv) => (h as (env: ProofEnv) => Promise<SenderTiming>)(e),
+          },
+        },
+      ],
       "new-chats": {
         // A chat's cards are its snapshot, taken at its start: one started after the change offers the extension's card
         // while it is on; one started before keeps what it took.

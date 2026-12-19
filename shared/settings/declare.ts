@@ -215,8 +215,19 @@ export const searchLabelOf = (d: { label: string; searchLabel?: string }): strin
 export interface ActionPartSpec {
   /** The part, after "#": the mark is `<id>#<key>`; unique on its declaration (`entry`, `revert`, `cancel`). */
   key: string;
-  /** Its visible words and accessible name ("Use These Settings", "Revert to Previous", "Cancel"). */
+  /**
+   * Its visible words and accessible name ("Use These Settings", "Revert to Previous", "Cancel"). A plain-data template
+   * (item 142): `{…}` placeholders are filled from createActionPart's plain-data `values` (101's map), e.g. Keyboard's
+   * Take It From "Take It From {action}"; left out of `values`, a variant without placeholders is shown instead.
+   */
   label: string;
+  /**
+   * Other plain-data labels the part may show (item 142), each a template as `label` is: Keyboard's Reset is "Reset" or
+   * "Back to {default}", its Take It From is "Take It From {action}", "Take It From Both" or "Take It From All
+   * {count}". createActionPart shows the first placeholder-bearing template `values` fills, else the first without
+   * placeholders; R1 checks a drawn part button's name is the label or a variant, filled.
+   */
+  variants?: readonly string[];
   /** Its own question, when it asks before running (plain words; `{…}` filled from createActionPart's values). */
   confirm?: string;
   /** Its icon, drawn before its label with the existing Icon component (item 139: Voice's Revert to Previous has `undo`); decorative. */
@@ -225,9 +236,14 @@ export interface ActionPartSpec {
   iconSmall?: boolean;
   /** Its small look beside `button`: `"sm"` adds `button-sm` (item 139: Voice's Use These Settings is button-sm). */
   size?: "sm";
+  /** Its look beyond the plain `.button` (item 142: `"primary"` adds base.css `button-primary`); a placement's `look` overrides it. */
+  look?: "destructive" | "quiet" | "primary";
   /** No find row (only a part that shows only while something is in progress, e.g. a sign-in flow's Cancel); plain data, only `false`. */
   find?: false;
 }
+
+/** The looks a button or part may draw (base.css classes only). */
+export const ACTION_PART_LOOKS = ["destructive", "quiet", "primary"] as const;
 
 /** Parts of a declaration: each its own valid part key, a label, not a duplicate. */
 function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void {
@@ -238,11 +254,35 @@ function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void
     if (keys.has(p.key)) throw new Error(`settings: ${id} names part "${p.key}" twice`);
     keys.add(p.key);
     if (!p.label.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has no label`);
+    if (p.variants !== undefined) {
+      const seen = new Set<string>([p.label]);
+      for (const v of p.variants) {
+        if (!v.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank variant`);
+        if (seen.has(v)) throw new Error(`settings: ${id}'s part "${p.key}" names the label "${v}" twice`);
+        seen.add(v);
+      }
+    }
     if (p.confirm !== undefined && !p.confirm.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank confirm`);
     if (p.icon !== undefined && !p.icon.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank icon`);
     if (p.size !== undefined && p.size !== "sm") throw new Error(`settings: ${id}'s part "${p.key}" says size: ${String(p.size)}: only size: "sm" is allowed`);
+    if (p.look !== undefined && !(ACTION_PART_LOOKS as readonly string[]).includes(p.look)) throw new Error(`settings: ${id}'s part "${p.key}" says look: ${String(p.look)}: only ${ACTION_PART_LOOKS.join(", ")} are allowed`);
     if (p.find !== undefined && p.find !== false) throw new Error(`settings: ${id}'s part "${p.key}" says find: ${String(p.find)}: only find: false is allowed`);
   }
+}
+
+/**
+ * Where a choice's options come from at render time (item 142: Keyboard's keyboard.set picks a shared set from
+ * keyboard.sets): another setting's live value, an array of elements. Each option's key is `element[key]`, its label
+ * `element[label]`, and picking it writes the element as `{ [key]: element[key], [label]: element[label] }` (Keyboard's
+ * `{ id, name }` set pick). Plain data; the source setting must be in the same form.
+ */
+export interface OptionsFrom {
+  /** The source setting's id (e.g. "keyboard.sets", an array of set objects). */
+  setting: string;
+  /** The element field that keys the option (and its mark part) and the written pick: e.g. "id". */
+  key: string;
+  /** The element field that labels the option: e.g. "name". */
+  label: string;
 }
 
 /** A value of a setting as it is kept. */
@@ -252,6 +292,12 @@ interface SettingSpec<T> extends Common {
   /** The shared rule both the form and the save check (shared/form-rules.ts, a shared/*-limits.ts table). */
   rule?: Rule;
   choices?: readonly T[];
+  /**
+   * A choice's options taken at render time from another setting's live value (item 142), instead of a declared
+   * `choices` list: plain data naming the source setting and the element fields for the option's key and label. Only on
+   * a choice; it and `choices` are never both given.
+   */
+  optionsFrom?: OptionsFrom;
   /**
    * The stored value read the way its owner reads it, or undefined when it doesn't hold one (the default
    * is then in force). Without it a value is read by its kind (shared/settings/in-force.ts `byKind`).
@@ -473,7 +519,15 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
-  if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
+  if (spec.kind === "choice" && !spec.choices?.length && !spec.optionsFrom) throw new Error(`settings: ${spec.id} is a choice with no choices`);
+  if (spec.optionsFrom !== undefined) {
+    if (spec.kind !== "choice") throw new Error(`settings: ${spec.id}'s optionsFrom is for a choice only`);
+    if (spec.choices !== undefined) throw new Error(`settings: ${spec.id} declares both choices and optionsFrom: name one source`);
+    const of = spec.optionsFrom;
+    if (typeof of.setting !== "string" || !ID.test(of.setting)) throw new Error(`settings: ${spec.id}'s optionsFrom names no setting ("${String(of.setting)}")`);
+    if (of.setting === spec.id) throw new Error(`settings: ${spec.id}'s optionsFrom names itself: give another setting`);
+    for (const k of ["key", "label"] as const) if (typeof of[k] !== "string" || !of[k].trim()) throw new Error(`settings: ${spec.id}'s optionsFrom has no ${k} field`);
+  }
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
   partsOk(spec.id, spec.parts);

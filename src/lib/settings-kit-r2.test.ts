@@ -9,6 +9,7 @@ import { setting, type Screen, type Setting } from "../../shared/settings/declar
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { optionsFromProblem } from "./settings-kit/options-from";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { knowDeclarations } from "./settings-kit/declarations";
@@ -177,6 +178,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?:
         saved: () => saved[id] as never,
         inForce: () => undefined,
         atOnce: () => null,
+        options: () => [] as never,
         problem: () => {
           if (state.raw !== null && rule) {
             const c = check(fieldRule!, state.raw);
@@ -593,6 +595,53 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
   });
 });
 
+describe("R2 generator: a switch list (item 93)", () => {
+  const IDS = ["models.providers-off", "models.models-off", "models.subagent-providers-off", "models.subagent-models-off"] as const;
+  const KEYS: Record<string, string> = {
+    "models.providers-off": "disabledProviders",
+    "models.models-off": "disabledModels",
+    "models.subagent-providers-off": "subagentDisabledProviders",
+    "models.subagent-models-off": "subagentDisabledModels",
+  };
+  test("models' four switch lists: a template list is not exempt, and the switch-list check is registered for them only", () => {
+    const check = R2_CHECKS.find((c) => (c.key as string) === "switch-list");
+    assert.ok(check, "R2 has a switch-list check for a list drawn one switch per item");
+    for (const id of IDS) {
+      const d = declOf(id) as Setting<any>;
+      assert.equal(r2Exception(d), null, `${id} is not exempt`);
+      assert.equal(r2Applies(check, d, stubWorld([d])), true, `${id} gets the switch-list check`);
+      assert.match(check.title(id as SettingOnlyId), /: one sample item switches off and on, each read back through its owner, while a second item stays untouched$/);
+    }
+    const notList = declOf("decisions.exclusions") as Setting<any>;
+    assert.equal(r2Applies(check, notList, stubWorld([notList])), false, "a list whose label is no template isn't a switch list");
+  });
+  test("each of models' four switch lists: a sample item off then on, read back through the owner, and a second item untouched", async () => {
+    const check = R2_CHECKS.find((c) => (c.key as string) === "switch-list")!;
+    assert.ok(check, "R2 has a switch-list check");
+    for (const id of IDS) {
+      const decl = declOf(id) as Setting<any>;
+      const base = stubWorld([decl]);
+      const puts: unknown[] = [];
+      const transport: Transport = async (path, init) => {
+        if (init?.method === "PUT") puts.push((JSON.parse(String(init.body)) as Record<string, unknown>)[id]);
+        return base.transport(path, init);
+      };
+      const world: R2World = { ...base, transport, makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never };
+      const spec = stubSpec([decl], "models", "Models");
+      await check.run(decl, spec, world);
+      assert.ok(KEYS[id], `${id}: its store key`);
+      // The sample items: zai / zai/glm-5.3 first, openai / openai/gpt-5.2 second (the R2 world's pi models).
+      const first = decl.label.includes("<provider>") ? "zai" : "zai/glm-5.3";
+      const second = decl.label.includes("<provider>") ? "openai" : "openai/gpt-5.2";
+      assert.equal(puts.length, 3, `${id}: three saves (second off, first off, first on) went through the form`);
+      assert.deepEqual(puts[0], [second], `${id}: the second item switched off is saved as [${second}]`);
+      assert.deepEqual([...(puts[1] as string[])].sort(), [first, second].sort(), `${id}: the first item switched off joins it`);
+      assert.deepEqual(puts[2], [second], `${id}: the first item switched on leaves the second untouched`);
+      assert.deepEqual(await world.readOwner(id as SettingOnlyId), [second], `${id}: the owner reads the second item still off and the first on`);
+    }
+  });
+});
+
 test("item 134: R2 accepts a condition naming a declared fact (mesh.on) and prepares it through the world's fact answer", async () => {
   const FACTED = setting<boolean>({
     id: "organizations.r2-facted",
@@ -936,5 +985,71 @@ describe("R2 generator: an own-confirm form saves through the held confirm", () 
       (err: Error) => err.message.includes(`not proven: ${id} read back, because the save waits for ${WAIT_NOTE}`),
       "a save that waits with no commit finished must fail naming what is not proven",
     );
+  });
+});
+
+describe("R2 generator: optionsFrom — a choice's options from another setting's live value (item 142)", () => {
+  test("R2 seeds the source first, builds the valid edges from its live elements, and refuses a value outside it in the field's own words", async () => {
+    const setsDecl = setting<unknown[]>({
+      id: "organizations.r2-sets",
+      kind: "composite",
+      label: "R2 sets",
+      default: [{ id: "one", name: "One" }],
+      store: "baton",
+      key: "r2Sets",
+      save: "staged",
+      followers,
+    });
+    const fromDecl = setting<{ id: string; name: string } | null>({
+      id: "organizations.r2-from",
+      kind: "choice",
+      label: "R2 from",
+      optionsFrom: { setting: "organizations.r2-sets", key: "id", label: "name" },
+      default: null,
+      store: "baton",
+      key: "r2From",
+      save: "staged",
+      followers,
+    });
+    knowDeclarations({ "organizations.r2-sets": setsDecl, "organizations.r2-from": fromDecl });
+    const decls = [setsDecl, fromDecl];
+    const store = new Map<string, unknown>([["organizations.r2-sets", [{ id: "one", name: "One" }]], ["organizations.r2-from", null]]);
+    const readValues = () => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : d.default]));
+    const transport: Transport = async (_path, init) => {
+      if ((init?.method ?? "GET") === "GET") return Response.json({ values: readValues() });
+      const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      const chosen = next["organizations.r2-from"] as { id?: unknown } | null;
+      const sets = ((next["organizations.r2-sets"] ?? store.get("organizations.r2-sets")) as { id?: unknown }[] | undefined) ?? [];
+      if (chosen !== null && !sets.some((s) => s.id === chosen?.id)) {
+        return Response.json({ ok: false, outcome: "refused", message: optionsFromProblem(fromDecl), setting: "organizations.r2-from", partial: false, status: 400 } satisfies WriteAnswer<any>, { status: 400 });
+      }
+      for (const [id, value] of Object.entries(next)) store.set(id, value);
+      return Response.json({ ok: true, read: { values: readValues() } } satisfies WriteAnswer<any>);
+    };
+    let seeded = 0;
+    const world: R2World = {
+      makeForm: (spec) => createForm(spec, transport, plainCells) as FormBinding<any> as never,
+      transport,
+      readOwner: (id) => (store.has(id) ? store.get(id) : decls.find((d) => d.id === id)!.default),
+      remove: (id) => void store.delete(id),
+      seedSource: async (decl, form) => {
+        seeded++;
+        assert.equal(decl.id, "organizations.r2-from");
+        // The source seeded away from its read value: the generated options are the seeded sets.
+        const source = form.field("organizations.r2-sets" as never) as unknown as { pick(v: unknown): void };
+        source.pick([{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }]);
+        await form.save();
+      },
+    };
+    const spec = stubSpec(decls, "organizations", "Organizations");
+    for (const c of R2_CHECKS) if (r2Applies(c, fromDecl, world)) await c.run(fromDecl, spec, world);
+    assert.ok(seeded > 0, "R2 seeded the source before building the options' edges");
+    const stored = store.get("organizations.r2-from");
+    assert.ok(
+      [{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }].some((s) => isDeepStrictEqual(stored, s)),
+      `the saved pick is one of the seeded sets, not ${JSON.stringify(stored)}`,
+    );
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, fromDecl, world), false, "a choice row types no raw text");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, fromDecl, world), true, "a value outside the source is always refused");
   });
 });

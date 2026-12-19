@@ -24,6 +24,7 @@ import type {
   ButtonBinding,
   ButtonRowProps,
   ConfirmAnswer,
+  ConfirmAsk,
   ConfirmOptionAsk,
   ConfirmQuestion,
   FactBinding,
@@ -39,6 +40,7 @@ import type {
 import type { ConfirmGate } from "../../../shared/settings/declare";
 import { actionLook, fillConfirmName, fillTemplate } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
+import { optionsFromKey, optionsFromLabel } from "../../lib/settings-kit/options-from";
 import { NumberField, TextArea, TextField } from "./index";
 import { Banner, Icon } from "../ui";
 import type { IconName } from "../../lib/icon-names";
@@ -338,12 +340,30 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const off = () => controlOff(field);
   // The group carries the row's lines; each radio names the page's reading line itself, as every control does.
   const describedBy = rowDescribedBy(field, fid, why);
+  // Item 142: options from another setting's live value (`decl.optionsFrom`): the elements' keys and labels, the
+  // chosen pick written through field.pick. Otherwise the declaration's own choices and the page's words.
+  const of = (): { readonly setting: string; readonly key: string; readonly label: string } | undefined => (field.decl as { optionsFrom?: { readonly setting: string; readonly key: string; readonly label: string } }).optionsFrom;
+  const fromSource = (): boolean => of() !== undefined;
   const words = (value: T): OptionCopy | undefined => {
     const choices = (props.copy as { choices?: Record<string, OptionCopy | undefined> } | undefined)?.choices;
     return choices?.[keyOf(value)];
   };
+  const choices = (): readonly T[] => (fromSource() ? (field.options() as readonly T[]) : ((field.decl.choices ?? []) as readonly T[]));
+  /** An option's key: its choice key, or the source element's key field (item 142). */
+  const optKey = (value: T): string => (fromSource() ? optionsFromKey(of()!, value) : keyOf(value));
+  /** An option's visible label: the page's words for that choice, or the source element's label field. */
+  const optLabel = (value: T): string => (fromSource() ? optionsFromLabel(of()!, value) : (words(value)?.label ?? keyOf(value)));
+  /** Its parity part: the choice's OptionCopy.part or key, or the source element's key. */
+  const optPart = (value: T): string => (fromSource() ? optKey(value) : (words(value)?.part ?? keyOf(value)));
+  /** Whether `value` is the draft's value: by key for a source option (fresh pick objects each render), else by value. */
+  const isChosen = (value: T): boolean => {
+    const v = rowValue(field);
+    if (v === undefined) return false;
+    return fromSource() ? (v !== null && optKey(v) === optKey(value)) : Object.is(v, value);
+  };
   /** The draft value's key for byState: its option's parity part when it names one, else its ChoiceKey. */
   const stateKey = (): string | undefined => {
+    if (fromSource()) return undefined;
     const v = rowValue(field);
     if (v === undefined) return undefined;
     return words(v)?.part ?? keyOf(v);
@@ -351,8 +371,8 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   // Item 24: a choice row drawn as a native select (`copy.as: "select"`); the chosen option's hint is drawn under the
   // box, and a stored value outside the declared choices is listed and named by the plain-data `outside` template.
   const asSelect = (): boolean => (props.copy as { as?: string } | undefined)?.as === "select";
-  const choices = (): readonly T[] => (field.decl.choices ?? []) as readonly T[];
   const isOutside = (): boolean => {
+    if (fromSource()) return false;
     const v = rowValue(field);
     return v !== undefined && !choices().some((c) => Object.is(c, v));
   };
@@ -367,6 +387,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
       const t = (props.copy as { outsideHint?: string } | undefined)?.outsideHint;
       return t === undefined ? undefined : filled(t, "outside hint");
     }
+    if (fromSource()) return undefined;
     const v = rowValue(field);
     return v === undefined ? undefined : words(v)?.hint;
   };
@@ -379,11 +400,11 @@ export function ChoiceRow<T>(props: RowProps<T>) {
           when={asSelect()}
           fallback={
             <div class="choices">
-              <For each={field.decl.choices ?? []}>
+              <For each={choices()}>
                 {(value) => {
-                  const key = keyOf(value);
-                  const copy = words(value);
-                  const part = copy?.part ?? key;
+                  const key = optKey(value);
+                  const copy = fromSource() ? undefined : words(value);
+                  const part = optPart(value);
                   // The radio's name is the card's title only; its sentence is its description, not part of its name.
                   const oid = `${fid}-${key}`;
                   return (
@@ -392,7 +413,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                         type="radio"
                         name={fid}
                         value={key}
-                        checked={Object.is(rowValue(field), value)}
+                        checked={isChosen(value)}
                         disabled={off().disabled}
                         aria-disabled={off().ariaDisabled}
                         aria-invalid={problem() ? "true" : undefined}
@@ -402,13 +423,13 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                           if (off().ignore) e.preventDefault();
                         }}
                         onChange={(e) =>
-                          void checkboxChange(e.currentTarget, Object.is(rowValue(field), value), off().ignore, () => field.pick(value))
+                          void checkboxChange(e.currentTarget, isChosen(value), off().ignore, () => field.pick(value))
                         }
                       />
                       <span class="toggle-box" aria-hidden="true" />
                       <span class="choice-text">
                         <span class="choice-title" id={`${oid}-title`}>
-                          {copy?.label ?? key}
+                          {optLabel(value)}
                         </span>
                         <Show when={copy?.hint}>
                           {(hint) => (
@@ -435,17 +456,16 @@ export function ChoiceRow<T>(props: RowProps<T>) {
               aria-describedby={describedBy() || undefined}
               onChange={(e) => {
                 if (off().ignore) return;
-                const next = choices().find((c) => keyOf(c) === e.currentTarget.value);
+                const next = choices().find((c) => optKey(c) === e.currentTarget.value);
                 if (next !== undefined) field.pick(next);
               }}
             >
               <For each={choices()}>
                 {(value) => {
-                  const key = keyOf(value);
-                  const copy = words(value);
+                  const key = optKey(value);
                   return (
-                    <option value={key} data-item={`${id}#${copy?.part ?? key}`} selected={Object.is(rowValue(field), value)}>
-                      {copy?.label ?? key}
+                    <option value={key} data-item={`${id}#${optPart(value)}`} selected={isChosen(value)}>
+                      {optLabel(value)}
                     </option>
                   );
                 }}
@@ -684,13 +704,7 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
   );
 }
 
-/**
- * A button: its declared label, pressed through the binding (which asks the declaration's question
- * first, through the inline confirm below, with its declared options beside it), saying when it is
- * running, why it can't be pressed, and why the last press failed.
- */
-/**
- * A model list's "couldn't check" banner (item 107, contract change 13): plain words in `copy`, drawn under
+/** A model list's "couldn't check" banner (item 107, contract change 13): plain words in `copy`, drawn under
  * `<id>#options-unchecked` while `failed`, its Check Again calling `retry` exactly once per press. A model row draws it
  * over its `copy.unchecked`; the Editor host draws an editor's over the editor item's `copy.unchecked`.
  */
@@ -737,28 +751,118 @@ function confirmActionOf(binding: ActionBinding, parent: ButtonBinding): ActionB
   };
 }
 
+/**
+ * One confirm group, drawn by a ButtonRow's inline confirm and by a row-raised confirm (RowConfirm, item 142): the
+ * question's lines, the gate's input (item 110), the declared options' checkboxes (item 62), the yes and Cancel
+ * buttons, and an optional declared action inside it (confirmAction). Marks: the group `<id>#<question part>` (default
+ * "confirm"), yes `<id>#<yes part>` (default "now"), Cancel `<id>#<cancel part>` (default "cancel"), an optional wrapper
+ * around the buttons `<id>#<actions part>`; the gate input `<id>#input`.
+ */
+export interface ConfirmBoxParts {
+  question?: string;
+  yes?: string;
+  cancel?: string;
+  actions?: string;
+}
+
+export interface ConfirmBoxProps {
+  /** The declaration's id: every mark starts with it. */
+  id: string;
+  /** What is asked now: the question (one line or several), offered options, gate and declared name. */
+  ask: ConfirmAsk;
+  /** The yes button's visible words (the action's label, a placement's confirm word, a row's judge word). */
+  confirmLabel: string;
+  /** The Cancel button's words; left out, "Cancel". */
+  cancelLabel?: string;
+  /** The group's accessible name (already resolved from placement or declaration). */
+  groupName: string;
+  parts?: ConfirmBoxParts;
+  /** The gate's text now and its input handler (item 110). */
+  typed?: string;
+  onTyped?: (raw: string) => void;
+  /** Off while the action runs (the yes waits, its presses ignored). */
+  busy?: boolean;
+  /** A declared action drawn inside the confirm (ButtonRow's confirmAction). */
+  renderExtra?: () => JSX.Element;
+  extraBeforeCancel?: boolean;
+  /** Answered: yes with every option's value and the gate's text; false on Cancel. */
+  onAnswer(answer: ConfirmAnswer): void;
+}
+
+export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
+  const a = props.ask;
+  const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
+  const questionLines = (): readonly string[] => (typeof a.question === "string" ? [a.question] : a.question);
+  const gateOpen = (): boolean => a.gate !== undefined && (props.typed ?? "") !== a.gate.word;
+  const chosenOptions = (): Record<string, boolean> => Object.fromEntries(a.options.map((o) => [o.key, chosen()[o.key] ?? o.default]));
+  const reply = (yes: boolean) => {
+    if (props.busy) return;
+    if (yes && gateOpen()) return;
+    props.onAnswer(yes ? { yes: true, options: chosenOptions(), ...(a.gate ? { typed: props.typed ?? "" } : {}) } : false);
+  };
+  return (
+    <div class="confirm" role="group" aria-label={props.groupName} data-item={`${props.id}#${props.parts?.question ?? "confirm"}`}>
+      <For each={questionLines()}>{(line) => <p>{line}</p>}</For>
+      <Show when={a.gate}>
+        {(g) => (
+          <div data-item={`${props.id}#input`}>
+            <TextField
+              id={`${props.id}-gate`}
+              label={g().label}
+              value={props.typed ?? ""}
+              onInput={(v) => {
+                if (!props.busy) props.onTyped?.(v);
+              }}
+              aria-disabled={props.busy ? "true" : undefined}
+              readOnly={props.busy ? true : undefined}
+            />
+          </div>
+        )}
+      </Show>
+      <ConfirmOptions
+        id={props.id}
+        options={a.options}
+        values={chosen()}
+        onChange={(key, on) => setChosen((c) => ({ ...c, [key]: on }))}
+        disabled={props.busy}
+      />
+      <div class="confirm-actions" data-item={props.parts?.actions !== undefined ? `${props.id}#${props.parts.actions}` : undefined}>
+        <button
+          type="button"
+          class="button"
+          data-item={`${props.id}#${props.parts?.yes ?? "now"}`}
+          disabled={gateOpen()}
+          aria-disabled={props.busy || gateOpen() ? "true" : undefined}
+          onClick={() => reply(true)}
+        >
+          {props.confirmLabel}
+        </button>
+        <Show when={props.extraBeforeCancel === true}>{props.renderExtra?.()}</Show>
+        <button type="button" class="button button-ghost" data-item={`${props.id}#${props.parts?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
+          {props.cancelLabel ?? "Cancel"}
+        </button>
+      </div>
+      <Show when={props.extraBeforeCancel !== true}>{props.renderExtra?.()}</Show>
+    </div>
+  );
+}
+
+/**
+ * A button: its declared label, pressed through the binding (which asks the declaration's question
+ * first, through the inline confirm below, with its declared options beside it), saying when it is
+ * running, why it can't be pressed, and why the last press failed.
+ */
 export function ButtonRow(props: ButtonRowProps) {
   const action: ButtonBinding = props.action;
   const id = action.decl.id;
-  const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
   let answer: ((reply: ConfirmAnswer) => void) | null = null;
   // The open confirm lives on the binding (item 65): createAction sets asking() before calling this ask, clears it on
   // the answer, a cancel and the visit's end; a named state opens it by calling action.press with an ask that waits.
-  const ask = (_q: ConfirmQuestion, options: readonly ConfirmOptionAsk[], _gate?: ConfirmGate) => {
-    setChosen(Object.fromEntries(options.map((o) => [o.key, o.default])));
-    return new Promise<ConfirmAnswer>((resolve) => {
+  const ask = (_q: ConfirmQuestion, _options: readonly ConfirmOptionAsk[], _gate?: ConfirmGate) =>
+    new Promise<ConfirmAnswer>((resolve) => {
       answer = resolve;
     });
-  };
   const asking = () => action.asking();
-  const reply = (yes: boolean) => {
-    const a = asking();
-    if (!a) return;
-    const values = chosen();
-    const options = Object.fromEntries(a.options.map((o) => [o.key, values[o.key] ?? o.default]));
-    answer?.(yes ? { yes: true, options, ...(a.gate ? { typed: action.typed() } : {}) } : false);
-    answer = null;
-  };
   const press = () => {
     void action.press(ask);
   };
@@ -771,16 +875,23 @@ export function ButtonRow(props: ButtonRowProps) {
   // What it says while it runs, and whether the screen leaves it out now (createAction's options).
   const look = actionLook(action);
   // Its visible words (item 82: a per-placement label), its accessible name (item 78: a per-row name) and its look
-  // (item 90: base.css classes only). Read on each render, so a view's live label words change reactively.
+  // (item 90: base.css classes only; item 142 adds "primary"). Read on each render, so a view's live label words change.
   const label = (): string => props.label ?? action.decl.label;
   const name = (): string => props.name ?? label();
-  // Item 139: the button's icon and small look, from the placement or the part declaration (placement wins).
-  const declLook = (): { icon?: string; iconSmall?: boolean; size?: "sm" } => action.decl as unknown as { icon?: string; iconSmall?: boolean; size?: "sm" };
+  // Item 139: the button's icon and small look, from the placement or the part declaration (placement wins); item 142:
+  // the look too.
+  const declLook = (): { icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" } =>
+    action.decl as unknown as { icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" };
   const icon = (): string | undefined => props.icon ?? declLook().icon;
   const iconSmall = (): boolean => props.iconSmall ?? declLook().iconSmall ?? false;
   const size = (): "sm" | undefined => props.size ?? declLook().size;
+  const lookName = (): "destructive" | "quiet" | "primary" | undefined => props.look ?? declLook().look;
   const lookClass = (): string =>
-    `${props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : ""}${size() === "sm" ? " button-sm" : ""}`;
+    `${lookName() === "destructive" ? " button-destructive" : lookName() === "quiet" ? " button-ghost" : lookName() === "primary" ? " button-primary" : ""}${size() === "sm" ? " button-sm" : ""}`;
+  // Item 142: a button off for a declared reason may opt to stay focusable (aria-disabled, the reason described, presses
+  // ignored as item 119 does); left out, it keeps the native disabled attribute.
+  const declaredOff = (): boolean => action.disabled() !== null;
+  const focusableOff = (): boolean => props.focusableWhenDisabled === true && declaredOff();
   return (
     <Show when={!look.hidden()}>
       <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
@@ -791,8 +902,8 @@ export function ButtonRow(props: ButtonRowProps) {
             data-item={props.part ? `${id}#${props.part}` : undefined}
             title={props.title}
             aria-label={props.name}
-            disabled={action.disabled() !== null}
-            aria-disabled={action.disabled() === null && action.running() ? "true" : undefined}
+            disabled={declaredOff() && !focusableOff()}
+            aria-disabled={focusableOff() || (action.disabled() === null && action.running()) ? "true" : undefined}
             aria-busy={action.running() ? "true" : undefined}
             aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
             onClick={() => {
@@ -820,59 +931,27 @@ export function ButtonRow(props: ButtonRowProps) {
               return declared !== undefined ? declared : `${name()}?`;
             };
             const Extra = () => <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>;
-            const questionLines = (): readonly string[] => (typeof a().question === "string" ? [a().question as string] : (a().question as readonly string[]));
-            const gateOpen = () => a().gate !== undefined && action.typed() !== a().gate!.word;
             return (
-              <div class="confirm" role="group" aria-label={groupName()} data-item={`${id}#${parts()?.question ?? "confirm"}`}>
-                <For each={questionLines()}>{(line) => <p>{line}</p>}</For>
-                <Show when={a().gate}>
-                  {(g) => (
-                    <div data-item={`${id}#input`}>
-                      <TextField
-                        id={`${id}-gate`}
-                        label={g().label}
-                        value={action.typed()}
-                        onInput={(v) => {
-                          if (!action.running()) action.input(v);
-                        }}
-                        aria-disabled={action.running() ? "true" : undefined}
-                        readOnly={action.running() ? true : undefined}
-                      />
-                    </div>
-                  )}
-                </Show>
-                <ConfirmOptions
-                  id={id}
-                  options={a().options}
-                  values={chosen()}
-                  onChange={(key, on) => setChosen((c) => ({ ...c, [key]: on }))}
-                  disabled={action.running()}
-                />
-                <div class="confirm-actions">
-                  <button
-                    type="button"
-                    class="button"
-                    data-item={`${id}#${parts()?.yes ?? "now"}`}
-                    disabled={gateOpen()}
-                    aria-disabled={action.running() || gateOpen() ? "true" : undefined}
-                    onClick={() => {
-                      if (action.running() || gateOpen()) return;
-                      reply(true);
-                    }}
-                  >
-                    {props.confirmCopy?.confirm ?? label()}
-                  </button>
-                  <Show when={props.confirmActionBeforeCancel === true}>
-                    <Extra />
-                  </Show>
-                  <button type="button" class="button button-ghost" data-item={`${id}#${parts()?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
-                    {props.confirmCopy?.cancel ?? "Cancel"}
-                  </button>
-                </div>
-                <Show when={props.confirmActionBeforeCancel !== true}>
-                  <Extra />
-                </Show>
-              </div>
+              <ConfirmBox
+                id={id}
+                ask={a()}
+                confirmLabel={props.confirmCopy?.confirm ?? label()}
+                cancelLabel={props.confirmCopy?.cancel}
+                groupName={groupName()}
+                parts={parts()}
+                typed={action.typed()}
+                onTyped={(raw) => {
+                  if (!action.running()) action.input(raw);
+                }}
+                busy={action.running()}
+                renderExtra={props.confirmAction ? Extra : undefined}
+                extraBeforeCancel={props.confirmActionBeforeCancel === true}
+                onAnswer={(reply) => {
+                  const resolve = answer;
+                  answer = null;
+                  resolve?.(reply);
+                }}
+              />
             );
           }}
         </Show>

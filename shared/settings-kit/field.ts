@@ -211,6 +211,12 @@ export interface FieldBinding<T> {
   pick(value: T): void;
   /** Its default, staged like any edit (a section's Reset to Defaults). */
   toDefault(): void;
+  /**
+   * Its choice options now (item 142): for a setting declared `optionsFrom`, one per element of the source setting's
+   * live value, in its order (each the written pick `{ [key], [label] }`); otherwise its `decl.choices`. Empty for a kind
+   * that has no choice options.
+   */
+  options(): readonly T[];
 }
 
 /**
@@ -389,6 +395,8 @@ export interface ActionPartDecl {
   readonly iconSmall?: boolean;
   /** Its small look beside `button`: `"sm"` adds `button-sm`. */
   readonly size?: "sm";
+  /** Its look beyond the plain `.button` (item 142): base.css `button-destructive` / `button-ghost` / `button-primary`. */
+  readonly look?: "destructive" | "quiet" | "primary";
 }
 
 /** A button bound to one part of a declared action or setting, made only by `createActionPart`. */
@@ -406,6 +414,50 @@ export interface ActionPartBinding {
 
 /** What a button row is drawn over: a declared action or a part of one. */
 export type ButtonBinding = ActionBinding | ActionPartBinding;
+
+/** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */
+export interface RowConfirmCopy {
+  /** The Cancel button's words; left out, "Cancel". */
+  cancel?: string;
+  /** The group's accessible name (plain data; `{…}` filled from the binding's values); left out, the declaration's. */
+  name?: string;
+  /**
+   * The marks' parts after the declaration's id: the group (`question`, default "confirm"), the yes button (`yes`,
+   * default "now"), Cancel (`cancel`, default "cancel"), and an optional wrapper around the buttons (`actions`,
+   * marked `<id>#<actions>`; Keyboard's taken-key confirm marks it `swap` around Swap Keys and Cancel).
+   */
+  parts?: { question?: string; yes?: string; cancel?: string; actions?: string };
+}
+
+/**
+ * A declared confirm with no opener (item 142): a row raises it (Keyboard's KeyRecorderRow asking keyboard.sets'
+ * confirmBy warning or taken-key question). Made by createRowConfirm (src/lib/settings-kit/actions.ts) from a
+ * declaration with `confirm`/`confirmBy`; it asks with the same confirm group, marks, options, gate and declared name
+ * as a button's inline confirm, one ask at a time, and is cleared at the visit's end.
+ */
+export interface RowConfirmBinding {
+  /** The declaration whose confirm it is (keyboard.sets). */
+  readonly decl: Action | Setting;
+  /** The confirm asking now: its question, offered options, gate and declared name; null when none is open. */
+  asking(): ConfirmAsk | null;
+  /** The typed-word gate's text now; reset on open, answer, cancel and the visit's end. */
+  typed(): string;
+  /** Type into the gate. */
+  input(raw: string): void;
+  /**
+   * Raise the confirm with this question (its words built by the screen, as createAction's `question` for a confirmBy
+   * declaration), answering the person's reply through the drawn confirm's buttons. One ask at a time (ask-once): a
+   * second raise while one is open answers `false` and asks nothing again.
+   */
+  ask(question: ConfirmQuestion): Promise<ConfirmAnswer>;
+  /** Answer the open confirm (the drawn buttons call it): clears `asking()` and settles `ask()`. */
+  answer(reply: ConfirmAnswer): void;
+  /** Close it without an answer (Cancel, the visit's end): settles `ask()` with `false`. */
+  cancel(): void;
+}
+
+/** What a page's actions map holds: a button row's binding, or a row-raised confirm's (PageViewProps.actions). */
+export type PageAction = ButtonBinding | RowConfirmBinding;
 
 /** One option's words, for a choice row. `part`: its parity part, when it isn't the value ("technical" for "default"). */
 export interface OptionCopy {
@@ -609,12 +661,6 @@ export interface ButtonRowProps {
    */
   name?: string;
   /**
-   * Its look beyond the plain `.button` (item 90): `"destructive"` draws base.css `button-destructive`, `"quiet"`
-   * draws `button-ghost`. Existing classes only; the inline confirm's own buttons stay the plain `.button` and Cancel
-   * `.button button-ghost`. Plain data.
-   */
-  look?: "destructive" | "quiet";
-  /**
    * An icon drawn before the button's label with the existing Icon component (item 139: `icon: "undo"`, `iconSmall:
    * true` for today's `<Icon name="undo" small />`); decorative (aria-hidden), so the accessible name and label stay
    * the button's own. Plain data; overrides a part declaration's `icon`.
@@ -622,10 +668,23 @@ export interface ButtonRowProps {
   icon?: string;
   /** Draw the icon small (16px); overrides a part declaration's `iconSmall`. */
   iconSmall?: boolean;
-  /** Its small look beside `button`: `"sm"` adds `button-sm` beside the look classes (item 139). Overrides a part's `size`. */
+  /** Its small look beside `button`: `"sm"` adds `button-sm` (item 139). Overrides a part's `size`. */
   size?: "sm";
+  /**
+   * Its look beyond the plain `.button`: `"destructive"` draws base.css `button-destructive`, `"quiet"` draws
+   * `button-ghost` (item 90), `"primary"` draws `button-primary` (item 142); overrides a part declaration's `look`. The
+   * inline confirm's own buttons stay the plain `.button` and Cancel `.button button-ghost`. Plain data.
+   */
+  look?: "destructive" | "quiet" | "primary";
   /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
   title?: string;
+  /**
+   * Opt-in (item 142, Keyboard's KEY-022 Delete Set on the last set): a button off for a declared reason
+   * (`action.disabled()`) stays focusable — `aria-disabled="true"` without the native `disabled` attribute, its reason
+   * named in `aria-describedby`, and presses ignored as item 119's controls do — so a person can reach it and hear why.
+   * Left out, a declared-disabled button keeps the native `disabled` attribute as today.
+   */
+  focusableWhenDisabled?: boolean;
 }
 
 /**

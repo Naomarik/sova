@@ -57,12 +57,23 @@ export interface HandOffWorld {
 
 /**
  * One kind of hand-off: the product function Sova calls at that start (`by`, "path#export"), the declared places
- * whose followers it carries, and the record it builds. `build` calls `by` itself, never a copy of it.
+ * and product modules whose followers it carries, and the record it builds. `build` calls `by` itself, never a copy.
+ *
+ * A follower is carried by this record, so changing its setting must change the record, when its context is one of
+ * `contexts` and it names one of `carries` in its `by` (or names no module at all).
+ *
+ * Stable: the record holds no time, process id, random id or path outside the world, so two builds over an unchanged
+ * world are equal byte for byte. Only a setting's change can change it.
  */
 export interface HandOff<R extends Json = Json> {
   kind: HandOffKind;
   by: `${string}.ts#${string}`;
-  /** Every follower of these places reaches this process through the record: a setting naming one must change it. */
   contexts: readonly Context[];
+  /** The product modules (paths from the repo root) through which this record carries a follower. At least one. */
+  carries: readonly [string, ...string[]];
+  /** A fixture made once, before any setting is written (a project, a profile). */
+  prepare?(world: HandOffWorld): Promise<void>;
+  /** Values written before the variations, so a setting shown only while another holds a value is reached. */
+  base?: Partial<Record<SettingId, Json>>;
   build(world: HandOffWorld): Promise<R>;
 }

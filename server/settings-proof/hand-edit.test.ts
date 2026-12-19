@@ -44,6 +44,28 @@ test("a reader that reads afresh answers the edit's value", () => {
   assert.deepEqual(handEdit(file, toTwo, () => fresh(file)), { before: 1, after: 2 });
 });
 
+test("a text file's edit keeps the same order and the file's size, mtime and inode", () => {
+  const plain = (name: string) => {
+    const file = join(dir, name);
+    writeFileSync(file, "one-value\n");
+    return file;
+  };
+  const read = (file: string) => readFileSync(file, "utf8").trim();
+  const toTwo = { text: () => "two-value" };
+  const cachedFile = plain("cached.txt");
+  let held: { key: string; v: string } | null = null;
+  const cached = () => {
+    const s = statSync(cachedFile);
+    const key = `${s.size}:${s.mtimeMs}:${s.ino}`;
+    if (held?.key !== key) held = { key, v: read(cachedFile) };
+    return held.v;
+  };
+  assert.deepEqual(handEdit(cachedFile, toTwo, cached), { before: "one-value", after: "one-value" });
+  const freshFile = plain("fresh.txt");
+  assert.deepEqual(handEdit(freshFile, toTwo, () => read(freshFile)), { before: "one-value", after: "two-value" });
+  assert.equal(readFileSync(freshFile, "utf8"), "two-value ", "padded with spaces to the file's byte length");
+});
+
 test("the async form keeps the same order", async () => {
   const cachedFile = fileWith("cached-async.json", 1);
   const cached = caching(cachedFile);

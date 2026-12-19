@@ -473,8 +473,25 @@ test("built-in Release Notes is a fact-part disclosure (Kit 87): offered only wh
   assert.equal(page().includes('data-item="general.version#built-in-notes"'), false, "not offered when this copy has no notes");
   assert.equal(screen.disclosure.offered(), false);
 
+  // GEN-062: disabled ONLY while the notes are being read, never for the check's own states.
   setUpdatesState(updates({ notesAvailable: true, checking: true }));
-  assert.equal(screen.disclosure.disabled(), "Checking…", "its disabled reason is the check's");
+  assert.equal(screen.disclosure.disabled(), null, "enabled while a check runs");
+  setUpdatesState(updates({ notesAvailable: true, checksOff: true }));
+  assert.equal(screen.disclosure.disabled(), null, "enabled while checks are off on this server");
+  setUpdatesState(updates({ notesAvailable: true, job: job({ state: "running" }) }));
+  assert.equal(screen.disclosure.disabled(), null, "enabled while an upgrade runs");
+  reset();
+  let releaseNotes!: (r: Response) => void;
+  const held = new Promise<Response>((r) => (releaseNotes = r));
+  const readingStand = standIn(baseRoutes({ updates: () => updates({ notesAvailable: true, checking: true }), notes: () => held }));
+  const readingForms = formsOver(readingStand.t);
+  await Promise.all(readingForms.map((f) => f.load()));
+  const readingScreen = helper.screenOver(readingForms, readingStand.t);
+  const reading = readingScreen.disclosure.read();
+  assert.equal(readingScreen.disclosure.disabled(), "Reading the release notes…", "disabled while its own read runs");
+  releaseNotes(json({ title: "Release notes", markdown: "# Notes", url: null }));
+  await reading;
+  assert.equal(readingScreen.disclosure.disabled(), null, "enabled again once the notes are read");
 });
 
 test("Done is the per-placement label on the move dialog's cancel-preview ButtonRow (Kit 82), and closes the finished dialog", async () => {

@@ -727,7 +727,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
       label: "Release Notes",
       failed: "Couldn't read the release notes.",
       offered: () => updatesState()?.notesAvailable === true,
-      disabled: () => (readingNotes() ? "Reading the release notes…" : checkDisabled()),
+      disabled: () => (readingNotes() ? "Reading the release notes…" : null),
     },
   );
 

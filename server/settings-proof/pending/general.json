@@ -1,14 +1,15 @@
 {
   "pending": [
-    "general.recent-count × page × opened",
-    "general.compress-work × page × opened",
-    "general.compress-work × page × src/components/Thread.tsx",
-    "general.summary-line × page × opened",
-    "general.hover-details × page × opened",
-    "general.agent-cpu × server × server/index.ts",
-    "general.agent-cpu × merge-queue × server/merge-queue/queue.ts",
+    "general.recent-count \u00d7 page \u00d7 opened",
+    "general.compress-work \u00d7 page \u00d7 opened",
+    "general.compress-work \u00d7 page \u00d7 src/components/Thread.tsx",
+    "general.summary-line \u00d7 page \u00d7 opened",
+    "general.hover-details \u00d7 page \u00d7 opened",
+    "general.agent-cpu \u00d7 server \u00d7 server/index.ts",
+    "general.agent-cpu \u00d7 merge-queue \u00d7 server/merge-queue/queue.ts",
     "general.move-chats#resume",
     "general.move-chats#cancel",
-    "general.context-approval × overseer"
+    "general.context-approval \u00d7 overseer",
+    "general.worker-priority"
   ]
 }

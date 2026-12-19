@@ -10,7 +10,7 @@ import type { RunMessageInfo } from "../../shared/playbook-run";
 import { isMergeQueueText } from "../../shared/senders";
 import { ListPlaceContext } from "../lib/list-place";
 import { markerFrame, memberName } from "../lib/member-sender";
-import { SettingsToolCard } from "./SettingsChangeCard";
+import { LazySettingsToolCard } from "./SettingsToolCardLazy";
 import type { SettingsToolDetails } from "../../shared/project-settings";
 import { OfferCardView } from "./OfferCard";
 import type { OfferCard } from "../../shared/session-offers";
@@ -56,7 +56,7 @@ import { SetupStartRow } from "./SetupStart";
  */
 export const BUILTIN_VIEWS = {
   "worktree-merge": (props: KindViewProps<NonNullable<TranscriptItem["worktreeMerge"]>>) => <WorktreeMergeCard merge={props.value} time={props.item.at} />,
-  settings: (props: KindViewProps<SettingsToolDetails>) => <SettingsToolCard details={props.value} />,
+  settings: (props: KindViewProps<SettingsToolDetails>) => <LazySettingsToolCard details={props.value} />,
   offer: (props: KindViewProps<OfferCard>) => <OfferCardView card={props.value} />,
   "show-changes": (props: KindViewProps<ShowChangesDetails>) => <ShowChangesCard details={props.value} />,
   tour: (props: KindViewProps<TourCardDetails>) => <TourCard details={props.value} />,

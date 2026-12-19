@@ -62,7 +62,11 @@ export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; val
     if (!r.ok) return r;
     return { ok: true, value: typeof r.value === "number" ? r.value * (decl.scale ?? 1) : r.value };
   }
-  if (decl.kind === "text") return decl.rule ? check(decl.rule, raw) : { ok: true, value: raw };
+  if (decl.kind === "text") {
+    const r = decl.rule ? check(decl.rule, raw) : ({ ok: true, value: raw } as const);
+    // A text whose default is none (null) holds none for an empty box, as its owner stores it, never "".
+    return r.ok && r.value === "" && decl.default === null ? { ok: true, value: null } : r;
+  }
   throw new Error(`settings kit: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
 }
 

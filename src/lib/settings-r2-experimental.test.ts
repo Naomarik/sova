@@ -3,8 +3,8 @@
 // (shared/settings/experimental.ts) and run through Experimental's own staged form
 // (src/lib/settings-forms/experimental.ts) over the in-process app, with the owner re-read from the scratch stores,
 // not the GET route. No socket, no process.
-// Time (R6): about 2 s fresh; about 85% of it is importing server/app.ts for the in-process app (testApp), as
-// Alignment's suite is.
+// Time (R6): about 2-4 s fresh while the machine is busy; most of it is importing server/app.ts for the in-process
+// app (testApp) plus the 14 generated cases, as Alignment's suite is. Ceiling 5 s.
 import { setAntigravityStatusDepsForTest } from "../../server/antigravity/status";
 import { r2Suite } from "./settings-kit/r2.test.helper";
 import { FORMS } from "./settings-forms/index";

@@ -14,6 +14,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import { FORMS } from "./settings-forms/index";
+import { ACCOUNT_URL } from "./public-links-parts";
 import { findSettings } from "./settings/find-index";
 import { TURN_ON_QUESTION } from "./opens-at";
 import { PAGE } from "./settings-pages/public-links";
@@ -625,6 +626,39 @@ test("per-item temporary state resets on a route switch, on leaving the screen a
   s5.links.reset();
   assert.equal(s5.links.field("public-links.account-token").text(), "", "closing Settings clears the token box");
   assert.ok(!s5.links.field("public-links.account-token").value(), "and the token is no longer in the draft");
+});
+
+test("PL1: typing in the token or address box keeps the setup help, a Verify result and an action's reason; a real route switch clears them", async () => {
+  // Saved Account with a token: Verify is available and its result shows.
+  const a = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true });
+  await a.sc.actions["public-links.verify"].press(async () => false);
+  assert.ok(a.sc.lastVerifyResult(), "the Verify result shows");
+  // Through another computer's setup help opens without picking a route (no gateway offered): help and result together.
+  a.sc.chooseRoute("through-another");
+  assert.equal(a.sc.openedSetup(), "through", "the setup help is open");
+  assert.ok(a.sc.lastVerifyResult(), "the Verify result is still shown");
+  // Typing in the token box and the Account address box: the route watcher runs with the same route and keeps both.
+  a.links.field("public-links.account-token").input("eyJh-token");
+  a.sc.watchRoute(a.links.field("public-links.route").value());
+  assert.equal(a.sc.openedSetup(), "through", "typing the token keeps the setup help");
+  assert.ok(a.sc.lastVerifyResult(), "typing the token keeps the Verify result");
+  a.links.part("public-links.account", ACCOUNT_URL).input("https://other.example.com");
+  a.sc.watchRoute(a.links.field("public-links.route").value());
+  assert.equal(a.sc.openedSetup(), "through", "typing the address keeps the setup help");
+  assert.ok(a.sc.lastVerifyResult(), "typing the address keeps the Verify result");
+  // A failed action's reason stays on typing too.
+  const b = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true, failRemove: true });
+  await b.sc.actions["public-links.remove-token"].press(async () => false);
+  assert.ok(b.sc.actions["public-links.remove-token"].error(), "the removal failure shows");
+  b.links.field("public-links.account-token").input("typed");
+  b.sc.watchRoute(b.links.field("public-links.route").value());
+  assert.ok(b.sc.actions["public-links.remove-token"].error(), "typing keeps the failed action's reason");
+  // A real route switch (another value, or another route variant) still clears the visit's temporary state.
+  a.sc.watchRoute("off");
+  assert.equal(a.sc.openedSetup(), null, "a route switch closes the setup help");
+  assert.equal(a.sc.lastVerifyResult(), null, "a route switch clears the Verify result");
+  b.sc.watchRoute({ via: { nodeId: "nVps" } });
+  assert.equal(b.sc.actions["public-links.remove-token"].error(), null, "a switch to another route's variant clears the failure");
 });
 
 test("requests on open and while idle match today's: the two read routes once on open, and nothing while idle", async () => {

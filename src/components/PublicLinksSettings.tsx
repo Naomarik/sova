@@ -1,4 +1,4 @@
-import { createEffect, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
+import { createEffect, For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { FRONT_LABELS, type CloudflareAccountSetting, type PublicLinksInfo, type RoutedHost, type ShareGatewaySetting, type ShareRoute, type VerifyResult } from "../../shared/public-links";
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { settingsPath } from "../../shared/settings-screen-names";
@@ -149,6 +149,24 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   const sheet = cells.cell(false);
   /** Bumped by a reset: a Verify still in flight when the route changes lands nowhere. */
   let epoch = 0;
+  /** A route value's key, variant included: { via: { nodeId } } is via:<nodeId>, a marker self:<kind>, else its JSON. */
+  const routeKey = (v: unknown): string => {
+    if (v && typeof v === "object" && "via" in (v as object)) return `via:${(v as { via: { nodeId?: string } }).via?.nodeId ?? ""}`;
+    if (v && typeof v === "object" && "self" in (v as object)) return `self:${(v as { self: string }).self}`;
+    return JSON.stringify(v ?? null);
+  };
+  /** The route the draft last showed (PL1): the component's effect calls watchRoute on every draft change. */
+  let watchedRoute = routeKey(links.field("public-links.route").value());
+  /**
+   * The draft changed: ONLY a real route change (value or variant) clears this visit's temporary state (the setup
+   * help, a Verify result, an action's failure, the resync sheet); typing in another field leaves them (PL1).
+   */
+  const watchRoute = (v: unknown): void => {
+    const key = routeKey(v);
+    if (key === watchedRoute) return;
+    watchedRoute = key;
+    resetVisit();
+  };
   /** Clear every per-item temporary state: an opened setup, a last Verify, a pressed action's failure, the resync sheet. */
   const resetVisit = () => {
     epoch++;
@@ -831,6 +849,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     },
     /** Clear every per-item temporary state (a setup, a last Verify, a pressed action's failure, the resync sheet). */
     resetVisit,
+    /** The draft changed: a real route change (value or variant) resets the visit; any other edit does not (PL1). */
+    watchRoute,
     /** The setup help open now, or null (each visit clears it). */
     openedSetup: () => help.get(),
     /** The last Verify result this visit ran, or null (a route switch clears it). */
@@ -893,9 +913,10 @@ export const PUBLIC_LINKS_EDITORS = {
  * holding edits keeps them and rebases on the read.
  */
 export function PublicLinksSettingsSection() {
-  // A route switch, leaving the screen and closing Settings each clear the visit's temporary state (a setup help, a
-  // last Verify, a pressed action's failure, the resync sheet); the dialog's close also drops the drafts (kit form reset).
-  createEffect(on(() => JSON.stringify(publicLinksForm.field("public-links.route").value() ?? null), () => SCREEN.resetVisit(), { defer: true }));
+  // A real route change (value or variant), leaving the screen and closing Settings each clear the visit's temporary
+  // state (a setup help, a last Verify, a pressed action's failure); typing in another field does not (PL1). The
+  // dialog's close also drops the drafts (kit form reset).
+  createEffect(() => SCREEN.watchRoute(publicLinksForm.field("public-links.route").value()));
   onMount(() => {
     void SCREEN.open();
   });

@@ -177,7 +177,7 @@ export function SettingsFind(props: {
           aria-autocomplete="list"
           aria-activedescendant={active() >= 0 ? options()[active()]?.key : undefined}
           spellcheck={false}
-          placeholder="Try “pause”, “phone”, or “model”"
+          placeholder="Try “phone”, “model”, or “theme”"
           value={query()}
           onInput={(raw) => {
             setQuery(raw);

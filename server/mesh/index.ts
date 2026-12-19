@@ -653,6 +653,7 @@ async function meshInfo(): Promise<MeshInfoView> {
     peers: on ? await peerStatuses() : [],
     sync: on && syncProvider ? syncProvider() : [],
     frontDoor: c.frontDoor,
+    ...(readMeshSettings().loginKinds === "api-keys" ? { loginKinds: "api-keys" as const } : {}),
     ...(rt.error ? { error: rt.error } : {}),
     ...(rt.homeMismatch ? { homeMismatch: rt.homeMismatch } : {}),
   };

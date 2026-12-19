@@ -5285,6 +5285,9 @@ export interface MeshInfo {
   /** Empty while OFF. */
   sync: SyncStatus[];
   frontDoor: string | null;
+  /** "Sync subscriptions to this host" in force: "api-keys" when this host syncs API keys only (SOVA_SYNC_LOGIN_KINDS
+      may pin it); absent, it takes every login. A page that shows what it decides follows it here. */
+  loginKinds?: "api-keys";
   /** peers.json exists but can't be used (the mesh is OFF because of it). */
   error?: string;
   /** peers.json belongs to another folder or machine (a copy, a move, unbound): the mesh is OFF.

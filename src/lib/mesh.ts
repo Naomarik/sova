@@ -1,6 +1,6 @@
 import { settingsPath } from "../../shared/settings-screen-names";
 import { providerWord } from "../../shared/fireworks";
-import { createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { MeshLoginEntry, SessionSummary, SyncCategory } from "../../shared/protocol";
 import type { MeshInfoView as MeshInfo, MeshSessionsView as MeshSessions, PeerStatusView as PeerStatus } from "../../shared/mesh-access";
 import { hostReading, readsWithoutSending, stateCost, type HostReading } from "./mesh-compat";
@@ -32,6 +32,17 @@ export const setMeshState = setState;
 /** The peers the page may route to; empty means the mesh is off and nothing below does anything. */
 export const meshPeers = (): PeerStatus[] => state()?.peers ?? [];
 export const meshOn = (): boolean => meshPeers().length > 0;
+/** This host syncs API keys only ("Sync subscriptions to this host" off, or pinned so), as GET /api/mesh last said. */
+export const meshKeysOnly = (): boolean => state()?.loginKinds === "api-keys";
+/**
+ * Read again (`refetch`) each time this host's "Sync subscriptions to this host" changes after the page opened, never
+ * at its first read: the mesh state takes it from GET /api/mesh, after a save in Settings → Mesh (src/lib/mesh-draft.ts)
+ * or at the app's next poll (a save in another tab). A page whose words follow the setting calls it once, as it mounts.
+ */
+export function followMeshSubscriptions(refetch: () => unknown): void {
+  const keysOnly = createMemo(meshKeysOnly);
+  createEffect(on(keysOnly, () => void refetch(), { defer: true }));
+}
 export const peerInfo = (id: string): PeerStatus | undefined => meshPeers().find((p) => p.id === id);
 /** What a host is called in the UI: its label, else its id. */
 export const hostLabel = (id: string): string => peerInfo(id)?.label || id;

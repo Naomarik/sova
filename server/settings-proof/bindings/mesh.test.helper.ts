@@ -86,11 +86,14 @@ const OPEN_PAGE_DOOR_PENDING = {
   pending: "an already-open Mesh page's Front door card takes the saved address through the screen's form effect over GET /api/mesh (src/lib/mesh-draft.ts), proven in src/lib/mesh-page-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
 } as const;
 /**
- * An Accounts page already open keeps the pool banner it loaded once (createResource, once per mount) until it is
- * opened again: it does not follow a save. Flagged to the coordinator as a possible product gap.
+ * An Accounts page already open re-reads its accounts, and so its pool banner, when the mesh state takes a changed
+ * "Sync subscriptions to this host" from GET /api/mesh (src/lib/mesh.ts followMeshSubscriptions: after a save through
+ * Settings → Mesh's form, or at the app's next poll). Solid's reactive build runs that effect; this Node proof's server
+ * build runs none, so the open page is proven in src/lib/accounts-banner-open.browser.test.ts and waits here, as the
+ * host name's open page does.
  */
 const ACCOUNTS_BANNER_PENDING = {
-  pending: "an Accounts page already open loads its pool banner once per mount (src/components/AccountsSettings.tsx through src/lib/claude-pool.ts keysOnlyNote) and keeps its first read until reopened — a product gap flagged to the coordinator; closed by an Accounts client test over the page's own reads, or when the banner reads the open mesh state",
+  pending: "an Accounts page already open re-reads its pool banner when the mesh state's subscriptions setting changes (src/components/AccountsSettings.tsx over src/lib/mesh.ts followMeshSubscriptions), proven in src/lib/accounts-banner-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
 } as const;
 /**
  * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET

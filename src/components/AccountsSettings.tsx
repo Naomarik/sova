@@ -19,6 +19,7 @@ import {
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
 import { accountSetup, addLoginWords, followAccountSetup, readAccountSetup } from "../lib/account-setup";
 import { accountUsage, holderChip, keysOnlyNote, movingText, poolActions, removeLoginQuestion } from "../lib/claude-pool";
+import { followMeshSubscriptions } from "../lib/mesh";
 import { stampTime } from "../lib/format";
 import { closeSettings } from "../lib/settings-nav";
 import { movedLoginRow, takeBackError, takeBackLogin, takeBacksEnded, takingBack } from "../lib/take-back";
@@ -591,6 +592,8 @@ export function AccountsSettingsSection() {
   const changed = (next: ClaudeAccountsInfo) => mutate((was) => ({ ...next, ...(was?.handedOver ? { handedOver: was.handedOver } : {}) }));
   // A take-back ended, perhaps one pressed before Settings was last closed: the login is in another list now.
   createEffect(on(takeBacksEnded, () => void refetch(), { defer: true }));
+  // The pool's keys-only banner follows "Sync subscriptions to this host" while the page is open.
+  followMeshSubscriptions(refetch);
 
   const run = async (what: string, fn: () => Promise<ClaudeAccountsInfo>) => {
     setBusy(what);

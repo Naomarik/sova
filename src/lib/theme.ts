@@ -33,7 +33,6 @@ import {
 import type { Transport } from "../../shared/settings-kit";
 import type { InForceOf } from "../../shared/settings-kit/read-point";
 import type { InForce } from "../../shared/settings/in-force";
-import { route } from "./settings-kit/http";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { THEME_KEY } from "./theme-prepaint";
 
@@ -542,6 +541,8 @@ export function systemPrefersLight(): boolean {
  * file changed is re-cached). Settings → Themes' Refresh, its list poll and its Try Again call this.
  */
 export async function refreshThemes(t: Transport): Promise<ThemeList> {
+  // Loaded here, not at module load: src/lib/theme.ts is on the app's first path, and the settings kit must not be.
+  const { route } = await import("./settings-kit/http");
   const answer = await route<ThemeList>(t, "/api/themes");
   if (!answer.ok) throw new Error(answer.message);
   reconcileTheme(answer.body);

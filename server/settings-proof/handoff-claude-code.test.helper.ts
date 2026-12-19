@@ -116,6 +116,4 @@ export const SETUP = async () => {
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 // The order lists this device's logins: its binding adds them first.
-export const OPTIONS: HandOffTestOptions = { moments: ["next-process"], elsewhere: { ...MCP_ELSEWHERE },
-  // Its world names a project folder, whose file keeps the merge queue's landing (its binding pends: written straight in).
-  sweptHere: ["merge-queue.land"], prepared: ["accounts.claude-order"] };
+export const OPTIONS: HandOffTestOptions = { moments: ["next-process"], elsewhere: { ...MCP_ELSEWHERE }, prepared: ["accounts.claude-order"] };

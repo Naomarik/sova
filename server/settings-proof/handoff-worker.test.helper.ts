@@ -53,8 +53,6 @@ export const SETUP = async () => {
 };
 export const OPTIONS: HandOffTestOptions = {
   moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE },
-  // Its world names a project folder, whose file keeps the merge queue's landing (its binding pends: written straight in).
-  sweptHere: ["merge-queue.land"],
   prepared: ["profiles.helpers"],
   arrange: {
     // Proof Mine's helpers reach a worker while they are the chat's helper profile: this computer's default one.

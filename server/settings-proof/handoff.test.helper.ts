@@ -22,12 +22,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { SETTINGS, type SettingId } from "../../shared/settings";
 import { isSetting, type Context, type Moment, type Setting } from "../../shared/settings/declare";
 import type { HandOff, HandOffWorld, Json } from "../../shared/settings-kit/read-point";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
+import { mergeQueueWorld, stopMergeQueueWorld } from "./bindings/merge-queue.test.helper";
 import { edgesOf, isActionBinding, isPending, valuesOf, type ProofEnv, type SettingBinding } from "./engine.test.helper";
 import { readRegistry } from "./registry.test.helper";
 import { restoreFile, snapshotFile, writeKey } from "./store-io.test.helper";
@@ -191,25 +192,17 @@ export const MCP_ELSEWHERE = {
   "mcp-servers.tools": { provenIn: "server/settings-proof/mcp-servers.test.ts", why: "kept per server row, in that file's world" },
 } as const satisfies Partial<Record<SettingId, { provenIn: string; why: string }>>;
 /**
- * Settings no hand-off world of this tier can write, for every kind: each kind's sweep leaves them to their screen's
- * proof, which writes them in a world of its own: the merge queue's project settings (kept per project, in a project
- * with a repository). Each asserts it still can't be written here (the elsewhere test tries every value).
+ * The one setting no hand-off world writes, for every kind: the merge queue's checks, whose binding waits whole (its
+ * values are a project's check list, which the engine has no edges for), and whose workers place waits with it; the
+ * setup rule's receiver contract is receiver-worktrees-setup-rule.test.ts. The sweep asserts it still can't be written.
  */
-const UNWRITABLE_HERE: Partial<Record<SettingId, Elsewhere>> = Object.fromEntries([
-  ...(
-    ["merge-queue.on", "merge-queue.land", "merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.scan-here", "merge-queue.reuse", "merge-queue.review", "merge-queue.review-model", "merge-queue.thread-model"] as const
-  ).map((id) => [id, { provenIn: "server/settings-proof/merge-queue.test.ts", why: "kept per project, in a project with a repository that file's world makes" }]),
-  // Its workers place (a worktree's setup rule) has no engine proof yet: its binding waits whole in pending/merge-queue.json, and the
-  // setup rule's receiver contract is receiver-worktrees-setup-rule.test.ts.
-  [
-    "merge-queue.checks",
-    {
-      provenIn: "server/settings-proof/merge-queue.test.ts",
-      why: "kept per project, in a project with a repository that file's world makes; its workers place waits (receiver contract: receiver-worktrees-setup-rule.test.ts)",
-      pending: "merge-queue.checks",
-    },
-  ],
-]);
+const CHECKS_ELSEWHERE: Partial<Record<SettingId, Elsewhere>> = {
+  "merge-queue.checks": {
+    provenIn: "server/settings-proof/merge-queue.test.ts",
+    why: "its binding waits whole, with no values to try; its workers place waits (receiver contract: receiver-worktrees-setup-rule.test.ts)",
+    pending: "merge-queue.checks",
+  },
+};
 
 /**
  * Where a setting no world of this tier can write is proven. `pending`: the line of settings-proof/pending/<screen>.json that
@@ -386,11 +379,6 @@ export interface HandOffTestOptions {
    * setting). Parts may overlap where two modules hand on the same thing. Every carried module must have a part.
    */
   sections?: Readonly<Record<string, readonly string[]>>;
-  /**
-   * Settings of the common list no world of this tier writes (UNWRITABLE_HERE) that this kind's world does write (it
-   * names a project folder, whose file holds them): swept like any other. The sweep's WRITABLE check says which.
-   */
-  sweptHere?: readonly SettingId[];
 }
 
 /** Each carried module an obliged follower names, with the record paths it must change; empty when any change counts. */
@@ -422,9 +410,7 @@ export function provesThere(id: SettingId, context: string, file: string): boole
  */
 export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; world: HandOffWorld }>, opts: HandOffTestOptions, part: "start" | "sweep"): void {
   const known = opts.known ?? {};
-  const common = Object.fromEntries(Object.entries(UNWRITABLE_HERE).filter(([id]) => !opts.sweptHere?.includes(id as SettingId)));
-  const elsewhere: Partial<Record<SettingId, Elsewhere>> = { ...common, ...opts.elsewhere };
-  assert.deepEqual(opts.sweptHere?.filter((id) => !UNWRITABLE_HERE[id]) ?? [], [], `${h.kind}: sweptHere names settings the common list doesn't hold`);
+  const elsewhere: Partial<Record<SettingId, Elsewhere>> = { ...CHECKS_ELSEWHERE, ...opts.elsewhere };
   let ready: Promise<{ env: ProofEnv; world: HandOffWorld }> | null = null;
   const once = () => (ready ??= (async () => {
     const s = await setup();
@@ -519,8 +505,13 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
     }
 
   function sweep(): void {
+  // The merge queue's project settings are kept per project, in a Git project with an origin that the queue serves: the
+  // merge-queue proof's own world (a repository, so the sweep's tier, never the start file's), made once the kind's
+  // world is, its project file the store's. Its queues stop after the file.
+  after(stopMergeQueueWorld);
   test(`${h.kind}: no undeclared setting changes the record (every non-secret setting not obliged or declared later, ${others.length})`, async () => {
     const { env, world } = await once();
+    Object.assign(env.files, await mergeQueueWorld(env));
     // The world the start checks run in: what each prepared setting's binding makes (the profiles a default picks,
     // this device's logins), so a setting that acts only once those exist is seen acting.
     for (const id of opts.prepared ?? []) await bindingOf(id)?.prepare?.(env);

@@ -79,9 +79,13 @@ export function noteThemeList(list: ThemeList): void {
     const sameThemes = themes.length === prev.themes.length && themes.every((t, i) => t === prev.themes[i]);
     next = list.dir === prev.dir && list.error === prev.error && sameThemes ? prev : { ...list, themes };
   }
-  if (next !== prev) setThemeList(next);
-  setThemeListError(null);
-  for (const f of listWatchers) f();
+  if (next !== prev) {
+    setThemeList(next);
+    setThemeListError(null);
+    for (const f of listWatchers) f();
+  } else {
+    setThemeListError(null);
+  }
 }
 
 /** The list could not be fetched: the list-error banner says why (the worn theme is untouched). */

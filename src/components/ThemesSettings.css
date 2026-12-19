@@ -25,3 +25,13 @@
   visibility: visible;
   pointer-events: none;
 }
+
+/* Today's card clamps a long, unbroken theme name to two lines inside the card, clear of the check mark. */
+.settings-modal .composite-grid-card .choice-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap:anywhere;
+  padding-right: var(--space-5);
+}

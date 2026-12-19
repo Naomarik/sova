@@ -7,6 +7,7 @@
 // Time (R6): first run in a fresh checkout compiles the kit's TSX for Solid's SSR build (0.5-1 s); later runs reuse
 // .cache/settings-kit-ssr by content hash (about 0.3-0.9 s fresh on a quiet machine, up to 1.9 s under heavy load, the compile included).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { ThemeList } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
@@ -514,4 +515,23 @@ test("today's announcements follow every choice: Appearance, both font faces and
   // A simultaneous clearing of both faces is what Use Theme Fonts does; its action suppresses these lines while the
   // reset is pending and says "Back to the theme's fonts." once after the cleared values land (real effect test in
   // themes-screen.browser.test.ts).
+});
+
+test("a long unbroken theme name wraps and clamps to two lines inside Kit 146's card (Themes' card CSS)", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  noteThemeList(served);
+  const form = await loaded();
+  const out = render(form);
+  const card = elementsOf(out, "themes.dark#dark")[0]!;
+  assert.match(card, /class="choice composite-grid-card"/, "the name sits in Kit 146's choice card");
+  assert.match(card, /<span class="choice-title"[^>]*>Dark<\/span>/, "the card title is Kit's choice-title element");
+  const css = readFileSync(new URL("../components/ThemesSettings.css", import.meta.url), "utf8");
+  const rule = /\.settings-modal\s+\.composite-grid-card\s+\.choice-title\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.ok(rule, "Themes' card CSS carries the title rule");
+  assert.match(rule, /overflow-wrap:\s*anywhere/);
+  assert.match(rule, /display:\s*-webkit-box/);
+  assert.match(rule, /-webkit-box-orient:\s*vertical/);
+  assert.match(rule, /-webkit-line-clamp:\s*2/);
+  assert.match(rule, /overflow:\s*hidden/);
 });

@@ -85,7 +85,7 @@ const { solidCells } = await import("./settings-kit/solid");
 const { createForm } = await import("./settings-kit/form");
 const { THEMES_FORM } = await import("./settings-forms/themes");
 const { PAGE } = await import("./settings-pages/themes");
-const { noteThemeList, resetThemeList, THEMES_WORDS } = await import("./themes-source");
+const { followThemeList, noteThemeList, resetThemeList, THEMES_WORDS } = await import("./themes-source");
 const { announcement, unannounce } = await import("./ui-state");
 const { clearTheme, clearTypography, setTextSize } = await import("./theme");
 const { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, SOLAR, THEMES_DIR } = await import("./themes-fixtures.test.helper");
@@ -559,6 +559,28 @@ test("the roving tab stop follows the checked card, not the first card", { timeo
     assertTabStop("dark", "d1");
     assert.equal(radioOf(byMark(r, "themes.dark#dracula")[0]!)!.props?.tabindex, -1, "the previously checked card is no longer the tab stop");
   } finally {
+    unmount();
+  }
+});
+
+test("an unchanged poll notifies no list watcher and the Theme files fact never flashes Reading…", { timeout: 20_000 }, async () => {
+  const base = listOf([...darkCards(3), LIGHT_BUILTIN]);
+  let notes = 0;
+  const stop = followThemeList(() => notes++);
+  const { root: r } = await mount(base);
+  try {
+    await until("fact row shows the count", () => textOf(byMark(r, "themes.files")[0]!).includes("4 themes loaded"));
+    await tick(5);
+    notes = 0;
+    noteThemeList(JSON.parse(JSON.stringify(base)) as ThemeList);
+    const rowText = () => textOf(byMark(r, "themes.files")[0]!);
+    assert.equal(notes, 0, "a no-change poll notifies no follower of the list");
+    assert.doesNotMatch(rowText(), /Reading…/, "the fact row does not flash Reading… on a no-change poll");
+    await tick(10);
+    assert.equal(notes, 0, "still no notification once the poll settles");
+    assert.match(rowText(), /4 themes loaded/);
+  } finally {
+    stop();
     unmount();
   }
 });

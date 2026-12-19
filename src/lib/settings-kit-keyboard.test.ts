@@ -133,6 +133,7 @@ test("form and owner: one GET on open, idle sends nothing, a pick change stores 
   sc.judgeKey("session.new", "Alt+J");
   await form.save();
   assert.equal(s.puts.length, 1, "one PUT for the key");
+  assert.equal(s.gets, 1, "a save sends no GET: its fresh read before the write is the last confirmed answer (one request)");
   assert.equal(s.puts[0]!.revision, 0, "at the revision the form read");
   assert.equal(s.puts[0]!.sets.find((x) => x.id === "laptop")!.overrides["session.new"], "Alt+J");
   assert.deepEqual(field(form, "keyboard.sets").value(), s.puts[0]!.sets, "the form settled on what the server has");

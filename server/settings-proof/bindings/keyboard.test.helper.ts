@@ -100,6 +100,40 @@ async function recordStep(answer: boolean, env: ProofEnv, kind: "clash" | "warni
   throw new Error(`no ${kind} key found to record`);
 }
 
+/** Delete Set's press: the set in force removed through the form, this browser's pick cleared. */
+async function pressDelete(env: ProofEnv): Promise<Response> {
+  const form = await pageForm(env);
+  const doc = confirmedSets()!.document;
+  const s = activeSet(doc, pickValue(form)?.id ?? null);
+  const r = deleteSet(doc, s.id);
+  if ("error" in r) return failed(r.error);
+  forgetPick();
+  setsOf(form).pick(r.doc.sets);
+  const out = await form.save();
+  if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
+  const now = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
+  const { announce, announcement, unannounce } = await import("../../../src/lib/ui-state");
+  const line = `Deleted the set ${s.name}. ${now.name} is in force in this browser now.`;
+  const prior = announcement();
+  if (prior) unannounce(prior);
+  announce(line);
+  await new Promise((r2) => setTimeout(r2, 0));
+  return done();
+}
+
+/** Reset All Keys' press: every key of the set in force back on Sova's defaults, Undo on offer. */
+async function pressResetAll(env: ProofEnv): Promise<Response> {
+  const form = await pageForm(env);
+  const doc = confirmedSets()!.document;
+  const s = activeSet(doc, pickValue(form)?.id ?? null);
+  const next = resetAllKeys(doc, s.id);
+  setsOf(form).pick(next.sets);
+  const out = await form.save();
+  if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
+  offerResetUndo(s);
+  return done();
+}
+
 export const KEYBOARD_BINDINGS = {
   "keyboard.sets": {
     prepare: async (env) => {
@@ -209,25 +243,7 @@ export const KEYBOARD_BINDINGS = {
       await saveSets(env, twoSets());
       await savePick(env, { id: "laptop", name: "Laptop" });
     },
-    press: async (env) => {
-      const form = await pageForm(env);
-      const doc = confirmedSets()!.document;
-      const s = activeSet(doc, pickValue(form)?.id ?? null);
-      const r = deleteSet(doc, s.id);
-      if ("error" in r) return failed(r.error);
-      forgetPick();
-      setsOf(form).pick(r.doc.sets);
-      const out = await form.save();
-      if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
-      const now = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
-      const { announce, announcement, unannounce } = await import("../../../src/lib/ui-state");
-      const line = `Deleted the set ${s.name}. ${now.name} is in force in this browser now.`;
-      const prior = announcement();
-      if (prior) unannounce(prior);
-      announce(line);
-      await new Promise((r2) => setTimeout(r2, 0));
-      return done();
-    },
+    press: pressDelete,
     places: {
       page: {
         seam: "src/lib/settings-forms/keyboard.ts writeKeyboardForm + src/lib/keyboard-sets.ts forgetPick (what keyboard.delete-set's run calls): the set goes, this browser falls back to another and says so",
@@ -256,7 +272,7 @@ export const KEYBOARD_BINDINGS = {
         const setNow = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
         const asked = deleteQuestion(setNow);
         if (!answer) return { asked, sent: false };
-        const r = await (KEYBOARD_BINDINGS["keyboard.delete-set"] as ActionBinding).press(env);
+        const r = await pressDelete(env);
         return { asked, sent: r.ok };
       }) as ConfirmStep,
     },
@@ -266,17 +282,7 @@ export const KEYBOARD_BINDINGS = {
       forgetPick();
       await saveSets(env, [set("default", "Default", { [ROW]: "Alt+Y" })]);
     },
-    press: async (env) => {
-      const form = await pageForm(env);
-      const doc = confirmedSets()!.document;
-      const s = activeSet(doc, pickValue(form)?.id ?? null);
-      const next = resetAllKeys(doc, s.id);
-      setsOf(form).pick(next.sets);
-      const out = await form.save();
-      if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
-      offerResetUndo(s);
-      return done();
-    },
+    press: pressResetAll,
     places: {
       page: {
         seam: "src/lib/settings-forms/keyboard.ts writeKeyboardForm + src/lib/keyboard-sets.ts offerResetUndo (what keyboard.reset-all's run calls): every key of the set in force back on Sova's defaults, Undo on offer",
@@ -297,7 +303,7 @@ export const KEYBOARD_BINDINGS = {
         const s = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
         const asked = resetAllQuestion(s);
         if (!answer) return { asked, sent: false };
-        const r = await (KEYBOARD_BINDINGS["keyboard.reset-all"] as ActionBinding).press(env);
+        const r = await pressResetAll(env);
         return { asked, sent: r.ok };
       }) as ConfirmStep,
     },

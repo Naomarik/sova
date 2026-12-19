@@ -124,13 +124,17 @@ export function createOverseerLive(opts: OverseerLiveOptions): OverseerLive {
 
   const poll = opts.poll ?? ((read, ms) => pollEvery(read, ms));
   const open = async (): Promise<void> => {
+    // Opening or returning to the screen starts with every quick-action row closed: the open rows are per-visit state.
+    quickActions.set(new Set());
     stopPoll?.();
     stopPoll = poll(() => readAutonomy(), OVERSEER_POLL_MS);
     await Promise.all([form.load(), readInfo(), readAutonomy(), refreshBackends()]);
   };
   const close = (): void => {
+    // Leaving the screen (another tab, or Settings closed) drops its per-visit state with the poll.
     stopPoll?.();
     stopPoll = null;
+    quickActions.set(new Set());
   };
 
   return {

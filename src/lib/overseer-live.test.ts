@@ -263,6 +263,18 @@ test("the quick-action rows open from the source: Edit opens one, Done closes it
   assert.deepEqual([...x.live.source.quickActionsOpen()], ["tidy"], "the other row stays open");
 });
 
+test("the quick-action rows open for editing are per visit: leaving the screen or reopening it closes every row", async () => {
+  const x = liveFor();
+  await x.live.open();
+  x.live.source.toggleQuickActionOpen("get-moving", true);
+  assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"]);
+  x.live.close();
+  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "leaving the screen closes every open row");
+  x.live.source.toggleQuickActionOpen("get-moving", true);
+  await x.live.open();
+  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "reopening the screen starts with every row closed");
+});
+
 test("a refused or failed save keeps what was typed in the limit and notes boxes (desk 2's V2)", async () => {
   const x = liveFor({ notes: "Old notes.\n" });
   await x.live.open();

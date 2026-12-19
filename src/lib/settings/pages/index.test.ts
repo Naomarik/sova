@@ -1,7 +1,6 @@
 // The page list is design J's five groups of the 22 screens, in J's order (Keyboard the 22nd, under
 // Personal settings after Themes), every screen named by SETTINGS_TAB_LABEL and equal to the dialog's tabs.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SCREENS } from "../../../../shared/settings/declare";
 import { SETTINGS_TAB_LABEL, SETTINGS_TABS } from "../../settings-nav";
@@ -41,11 +40,8 @@ test("every SCREENS id is placed exactly once, by its own file, and the dialog's
   assert.equal(new Set(ids).size, ids.length, "no screen is placed twice");
   for (const id of SCREENS) assert.equal(ids.filter((x) => x === id).length, 1, `${id} is placed exactly once`);
   assert.deepEqual([...ids].sort(), [...SCREENS].sort(), "the list is SCREENS");
-  // The nav's tab ids (which open the dialog) and the dialog's own TABS hold these same 22 screens.
+  // The nav's tab ids (which open the dialog) are these same 22 screens; the dialog's rail draws this list.
   assert.deepEqual([...ids].sort(), [...SETTINGS_TABS].sort(), "the list is SETTINGS_TABS");
-  const dialog = readFileSync(new URL("../../../components/SettingsDialog.tsx", import.meta.url), "utf8");
-  const tabIds = [...dialog.matchAll(/\{ id: "([a-z-]+)", label: "[^"]+", icon: "[a-z-]+" as const \}/g)].map((m) => m[1]);
-  assert.deepEqual([...tabIds].sort(), [...ids].sort(), "the list is the dialog's tabs");
   for (const p of PAGES) assert.equal(PAGES_BY_ID[p.id], p, `${p.id} is in PAGES_BY_ID`);
   assert.equal(pageOf("organizations"), PAGES_BY_ID.organizations);
   assert.equal(pageOf("nope" as never), undefined);

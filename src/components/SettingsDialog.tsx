@@ -1,8 +1,9 @@
-import { createEffect, createMemo, createResource, createSignal, For, on, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import { getClaudeCliStatus } from "../lib/api";
 import { accountSetup } from "../lib/account-setup";
 import { settingsAttention } from "../lib/updates";
 import { openSettings, settingsProject, settingsTabRequest, tabName, type SettingsTab } from "../lib/settings-nav";
+import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
 import { AlignmentSettings } from "./AlignmentSettings";
 import { KeyboardSettingsSection } from "./KeyboardSettings";
 import {
@@ -35,43 +36,21 @@ import { SummarizerSettingsSection } from "./SummarizerSettings";
 import { BatonSettingsSection } from "./BatonSettings";
 import { ProfilesSettingsSection } from "./ProfilesSettings";
 import { VoiceSettingsSection } from "./VoiceSetup";
-import { Banner, Icon, trapFocus } from "./ui";
+import { Banner, trapFocus } from "./ui";
 import { ExperimentalPanel } from "./ExperimentalSettings";
 import { GeneralPanel } from "./GeneralSettings";
 import { ModelsPanel } from "./ModelsSettings";
 import { ThemesPanel } from "./ThemesSettings";
+import "./SettingsDialog.css";
 
-/** The tab rail. Twenty-two screens; the rail is the structure further settings slot into. General is
-    first because it is the one screen about this browser's own behaviour rather than a subsystem.
-    Same ids, same order as `SETTINGS_TABS` (lib/settings-nav.ts), which is what opens it. */
-export const TABS = [
-  { id: "general", label: "General", icon: "settings" as const },
-  { id: "models", label: "Models", icon: "sliders" as const },
-  { id: "accounts", label: "Accounts", icon: "refresh" as const },
-  { id: "mcp-servers", label: "MCP Servers", icon: "grid" as const },
-  { id: "search", label: "Search", icon: "search" as const },
-  { id: "extensions", label: "Extensions", icon: "sliders" as const },
-  { id: "alignment", label: "Alignment", icon: "check" as const },
-  { id: "profiles", label: "Profiles", icon: "wrench" as const },
-  { id: "overseer", label: "Overseer", icon: "eye" as const },
-  { id: "notifications", label: "Notifications", icon: "bell" as const },
-  { id: "decisions", label: "Decisions", icon: "shield" as const },
-  { id: "summaries", label: "Summaries", icon: "chat" as const },
-  { id: "memory", label: "Memory", icon: "clock" as const },
-  { id: "organizations", label: "Hand-off defaults", icon: "network" as const },
-  { id: "merge-queue", label: "Merge Queue", icon: "code" as const },
-  { id: "themes", label: "Themes", icon: "image" as const },
-  { id: "keyboard", label: "Keyboard", icon: "command" as const },
-  { id: "mesh", label: "Mesh", icon: "branch" as const },
-  { id: "public-links", label: "Public links", icon: "external" as const },
-  { id: "outreach", label: "Outreach", icon: "chat" as const },
-  { id: "voice", label: "Voice", icon: "mic" as const },
-  { id: "experimental", label: "Experimental", icon: "terminal" as const },
-] as const satisfies readonly { id: SettingsTab; label: string; icon: string }[];
-type TabId = (typeof TABS)[number]["id"];
+/** The rail's order, top to bottom: design J's five groups (lib/settings/pages), which arrow keys step through. */
+const RAIL: readonly SettingsTab[] = PAGES.map((p) => p.id);
+
+/** Two spellings of one name, case and spacing aside: a screen's own heading that repeats its title. */
+const sameName = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
 /**
- * The Settings dialog: a modal with a left tab rail. Models edits the
+ * The Settings dialog: a modal with a rail of 22 screens in five groups and one panel. Models edits the
  * policy file every session reads — this browser, the TUI, and every subagent — so a switch here
  * is a rule, not a filter. Themes picks what this browser wears; that one is localStorage only.
  */
@@ -86,22 +65,24 @@ export function SettingsDialog(props: {
   // The tab it opens at (General unless a caller — the mode menu's "Configure Delegate" — asks for
   // another) is also the one `onMount` focuses: the two have to agree, or the dialog opens with
   // focus on a tab that isn't the selected one.
-  const [tab, setTab] = createSignal<TabId>(props.initialTab ?? "general");
+  const [tab, setTab] = createSignal<SettingsTab>(props.initialTab ?? "general");
   // An openSettings while the dialog is open (Profiles' Open Accounts) moves it to that tab.
-  createEffect(on(settingsTabRequest, (ask) => ask && setTab(ask.tab as TabId), { defer: true }));
+  createEffect(on(settingsTabRequest, (ask) => ask && setTab(ask.tab), { defer: true }));
 
   /** Close was asked for over unsaved edits on a Save-gated form: the foot asks what to do with them. */
   const [closeHeld, setCloseHeld] = createSignal(false);
-  /** Every gated form holding unsaved edits, in rail order — the registry the drafts join (settings-draft.ts). */
+  /** Every gated form holding unsaved edits — the registry the drafts join (settings-draft.ts). */
   const dirty = createMemo(() => dirtyForms());
   /** Every way out (Close, Esc, the scrim) comes through here, so none of them drops a draft silently. */
   /** What a close asks about: the gated forms' drafts and the edits a tab saves on its own. */
   const unsaved = createMemo(() => [...dirty(), ...heldEdits()]);
+  /** The screens holding any of them: each carries a dot in the rail. */
+  const unsavedTabs = createMemo(() => new Set<SettingsTab>(unsaved().map((f) => f.tab)));
   const requestClose = () => {
     const held = unsaved();
     if (held.length > 0) {
       // To the first screen that holds an edit, unless the one showing already does.
-      if (!held.some((f) => f.tab === tab())) setTab(held[0]!.tab as TabId);
+      if (!held.some((f) => f.tab === tab())) setTab(held[0]!.tab);
       setCloseHeld(true);
       return;
     }
@@ -119,6 +100,14 @@ export function SettingsDialog(props: {
   const invalid = createMemo(() => invalidForms());
   const status = () =>
     footerStatus({ saving: savingAny(), dirty: dirty(), problem: invalid()[0]?.problem() ?? null, failed: failedForms(), lastSaved: lastSaved() });
+  /** The footer's line: the forms' status, else an edit a screen saves on its own, else that nothing is unsaved. */
+  const footLine = () => {
+    const said = status();
+    if (said) return said;
+    const own = heldEdits();
+    if (own.length > 0) return `Unsaved: ${formNames(own)}. Save ${own.length === 1 ? "it on its" : "them on their"} own screen.`;
+    return "No unsaved changes.";
+  };
   let closeButton!: HTMLButtonElement;
   /** Focus sits on a footer button that just went away (nothing is dirty now): hand it to Close. */
   const keepFocus = () => {
@@ -131,7 +120,7 @@ export function SettingsDialog(props: {
     announce(status());
     if (failed.length > 0) {
       // To the first form that failed, unless the one showing already did; its banner says why.
-      if (!failed.some((f) => f.tab === tab())) setTab(failed[0]!.tab as TabId);
+      if (!failed.some((f) => f.tab === tab())) setTab(failed[0]!.tab);
       requestAnimationFrame(() => {
         const banners = document.querySelectorAll<HTMLElement>(`#settings-panel-${tab()} .banner-error`);
         [...banners].find((b) => b.textContent?.startsWith("Couldn't save"))?.scrollIntoView({ block: "nearest" });
@@ -139,14 +128,107 @@ export function SettingsDialog(props: {
     }
     keepFocus();
   };
-  const tabButtons = new Map<TabId, HTMLButtonElement>();
+
+  // ---- The rail ----
+  const tabButtons = new Map<SettingsTab, HTMLButtonElement>();
   onMount(() => tabButtons.get(tab())?.focus());
+  /** A tab's accessible name when its text isn't enough: an update waiting, or unsaved changes beside it. */
+  const tabLabel = (p: SettingsPage) => {
+    const named = tabName(p.title, settingsAttention()[p.id]);
+    return named && unsavedTabs().has(p.id) ? `${named}, unsaved changes` : named;
+  };
+  const step = (from: SettingsTab, delta: number) => {
+    const next = RAIL[(RAIL.indexOf(from) + delta + RAIL.length) % RAIL.length] ?? from;
+    setTab(next);
+    tabButtons.get(next)?.focus();
+  };
+  /** "N more below": the tabs under the rail's visible edge and the group the first of them opens, or
+      nothing when every tab shows (a tall window, the end of the list, or the folded strip). */
+  let railList!: HTMLDivElement;
+  const [below, setBelow] = createSignal<{ count: number; group: string; first: SettingsTab } | null>(null);
+  const measureRail = () => {
+    if (!railList || railList.scrollHeight <= railList.clientHeight + 1 || getComputedStyle(railList).flexDirection === "row") return setBelow(null);
+    const edge = railList.scrollTop + railList.clientHeight;
+    const hidden = RAIL.filter((id) => {
+      const b = tabButtons.get(id);
+      return b && b.offsetTop + b.offsetHeight / 2 > edge;
+    });
+    const first = hidden[0];
+    setBelow(first ? { count: hidden.length, group: PAGE_GROUPS.find((g) => g.id === PAGES_BY_ID[first].group)!.label, first } : null);
+  };
+  onMount(() => {
+    const ro = new ResizeObserver(measureRail);
+    ro.observe(railList);
+    onCleanup(() => ro.disconnect());
+    measureRail();
+  });
+  /** The cue's press: the group it names comes to the rail's top. */
+  const showBelow = () => {
+    const b = below();
+    const group = b && tabButtons.get(b.first)?.closest<HTMLElement>(".settings-rail-group");
+    if (group) railList.scrollTo({ top: group.offsetTop });
+  };
+
+  /** Each screen's own panel, mounted only while its tab is open (each comment says what that starts). */
+  const SCREEN: Record<SettingsTab, () => JSX.Element> = {
+    general: () => <GeneralPanel />,
+    models: () => <ModelsPanel />,
+    // Mounted only while its tab is: the logins and their standing are read when it opens, and
+    // closing Settings cancels a sign-in still waiting for its code.
+    accounts: () => <AccountsPanel claudeCli={() => <ClaudeCliStatusLine />} />,
+    // It reads its servers while it shows, and saves on its own.
+    "mcp-servers": () => <McpSettingsSection />,
+    // It reads the search standing while it shows, and saves on its own.
+    search: () => <SearchSettingsSection />,
+    // The same: it reads its list while it shows, and saves on its own.
+    extensions: () => (
+      <ExtensionsSettingsSection
+        onOpenServer={() => {
+          openSettings("general", "server");
+          setTab("general");
+        }}
+      />
+    ),
+    // Both of its stores are read when it opens.
+    alignment: () => <AlignmentSettings />,
+    // The backend discovery (a Claude Code CLI call) for its Models part runs when the tab opens, not with the dialog.
+    profiles: () => <ProfilesSettingsSection cwd={props.cwd ?? null} chatPath={props.chatPath ?? null} />,
+    overseer: () => <OverseerSettingsSection />,
+    // The devices and settings are read when it opens.
+    notifications: () => <PushSettingsSection />,
+    // Like Profiles: it asks the same backend discovery.
+    decisions: () => <DecisionSettingsSection />,
+    summaries: () => (
+      <>
+        <SummarizerSettingsSection />
+        <SessionTitleSettingsSection />
+      </>
+    ),
+    memory: () => <MemorySettingsSection />,
+    organizations: () => <BatonSettingsSection />,
+    // The project's queue is read when it opens.
+    "merge-queue": () => <MergeQueueSettingsSection project={settingsProject()} />,
+    // The themes poll starts when this tab opens and stops with it, the lifecycle the settings dialog spec asks for.
+    themes: () => <ThemesPanel />,
+    // The keyboard sets are read again when it opens (lib/keyboard-sets).
+    keyboard: () => <KeyboardSettingsSection />,
+    // The mesh settings are read when the tab opens.
+    mesh: () => <MeshSettingsSection />,
+    // The setting is read when the tab opens. Not a mesh tab: a host that is its own gateway works with the mesh off.
+    "public-links": () => <PublicLinksSettingsSection />,
+    outreach: () => <OutreachSettingsSection />,
+    // The voice status polls while it's open (every second while setup runs), and stops with it.
+    voice: () => <VoiceSettingsSection />,
+    // The settings are read when the tab opens.
+    experimental: () => <ExperimentalPanel />,
+  };
 
   return (
     <>
       <div class="scrim" onClick={requestClose} />
       <div
         class="modal modal-wide settings-modal"
+        classList={{ "settings-modal-dirty": dirty().length > 0 }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
@@ -156,187 +238,77 @@ export function SettingsDialog(props: {
         }}
       >
         <div class="sheet-grip" aria-hidden="true" />
-        <div class="modal-head">
+        <div class="modal-head settings-head" data-item="frame:shell#heading">
           <h2 class="modal-title" id="settings-title">
             Settings
           </h2>
         </div>
-        <div class="settings-body">
-          <nav class="settings-tabs" aria-label="Settings sections" role="tablist" aria-orientation="vertical">
-            <For each={TABS}>
-              {(t) => (
-                <button
-                  type="button"
-                  role="tab"
-                  class="settings-tab"
-                  aria-selected={tab() === t.id}
-                  aria-label={tabName(t.label, settingsAttention()[t.id])}
-                  aria-controls={`settings-panel-${t.id}`}
-                  id={`settings-tab-${t.id}`}
-                  tabindex={tab() === t.id ? 0 : -1}
-                  ref={(el) => tabButtons.set(t.id, el)}
-                  // The one tab the mesh adds: the parity check with the mesh off removes it.
-                  data-mesh-ui={t.id === "mesh" ? "" : undefined}
-                  onClick={() => setTab(t.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                      e.preventDefault();
-                      const delta = e.key === "ArrowDown" ? 1 : -1;
-                      const idx = (TABS.findIndex((x) => x.id === tab()) + delta + TABS.length) % TABS.length;
-                      const next = TABS[idx] ?? t; // a bad index can only mean one tab: stay on it
-                      setTab(next.id);
-                      (document.getElementById(`settings-tab-${next.id}`) as HTMLButtonElement | null)?.focus();
-                    }
-                  }}
-                >
-                  <Icon name={t.icon} small />
-                  <span>{t.label}</span>
-                  <Show when={settingsAttention()[t.id]}>
-                    <span class="update-dot" aria-hidden="true" />
-                  </Show>
+        <div class="settings-body" data-item="frame:shell#layout">
+          <nav class="settings-rail-wrap" aria-label="Settings sections" data-item="frame:shell#rail">
+            <div class="settings-tabs settings-rail" role="tablist" aria-orientation="vertical" aria-label="Settings sections" ref={railList} onScroll={measureRail}>
+              <For each={PAGE_GROUPS}>
+                {(g) => (
+                  <div class="settings-rail-group" role="presentation">
+                    <div class="settings-rail-label" aria-hidden="true">
+                      <span class="settings-rail-label-full">{g.label}</span>
+                      <span class="settings-rail-label-short">{g.short}</span>
+                    </div>
+                    <For each={PAGES.filter((p) => p.group === g.id)}>
+                      {(p) => (
+                        <button
+                          type="button"
+                          role="tab"
+                          class="settings-tab"
+                          aria-selected={tab() === p.id}
+                          aria-label={tabLabel(p)}
+                          aria-controls={`settings-panel-${p.id}`}
+                          id={`settings-tab-${p.id}`}
+                          tabindex={tab() === p.id ? 0 : -1}
+                          ref={(el) => tabButtons.set(p.id, el)}
+                          // The one tab the mesh adds: the parity check with the mesh off removes it.
+                          data-mesh-ui={p.id === "mesh" ? "" : undefined}
+                          onClick={() => setTab(p.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                              e.preventDefault();
+                              step(p.id, e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1);
+                            }
+                          }}
+                        >
+                          <span class="settings-tab-name">{p.title}</span>
+                          <Show when={settingsAttention()[p.id]}>
+                            <span class="update-dot" aria-hidden="true" />
+                          </Show>
+                          <Show when={unsavedTabs().has(p.id)}>
+                            <span class="settings-tab-dot" aria-hidden="true" />
+                            <span class="visually-hidden">, unsaved changes</span>
+                          </Show>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                )}
+              </For>
+            </div>
+            <Show when={below()}>
+              {(b) => (
+                <button type="button" class="settings-rail-more" aria-label={`${b().count} more below. Go to ${b().group}.`} data-item="frame:shell#rail-more" onClick={showBelow}>
+                  <span class="settings-rail-more-count">{b().count} more below</span>
+                  <span class="settings-rail-more-group">{b().group}</span>
                 </button>
               )}
-            </For>
+            </Show>
           </nav>
-          <Show when={tab() === "general"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general">
-              <GeneralPanel />
-            </div>
-          </Show>
-          <Show when={tab() === "models"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models">
-              <ModelsPanel />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the logins and their standing are read when it opens,
-              and closing Settings cancels a sign-in still waiting for its code. */}
-          <Show when={tab() === "accounts"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-accounts" aria-labelledby="settings-tab-accounts">
-              <AccountsPanel claudeCli={() => <ClaudeCliStatusLine />} />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: it reads its servers while it shows, and saves on its own. */}
-          <Show when={tab() === "mcp-servers"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-mcp-servers" aria-labelledby="settings-tab-mcp-servers">
-              <McpSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: it reads the search standing while it shows, and saves on its own. */}
-          <Show when={tab() === "search"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-search" aria-labelledby="settings-tab-search">
-              <SearchSettingsSection />
-            </div>
-          </Show>
-          {/* The same: it reads its list while it shows, and saves on its own. */}
-          <Show when={tab() === "extensions"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-extensions" aria-labelledby="settings-tab-extensions">
-              <ExtensionsSettingsSection onOpenServer={() => {
-                  openSettings("general", "server");
-                  setTab("general");
-                }} />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: both of its stores are read when it opens. */}
-          <Show when={tab() === "alignment"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-alignment" aria-labelledby="settings-tab-alignment">
-              <AlignmentSettings />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the backend discovery (a Claude Code CLI call) for its
-              Models part runs when the tab opens, not with the dialog. */}
-          <Show when={tab() === "profiles"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-profiles" aria-labelledby="settings-tab-profiles">
-              <ProfilesSettingsSection cwd={props.cwd ?? null} chatPath={props.chatPath ?? null} />
-            </div>
-          </Show>
-          <Show when={tab() === "overseer"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-overseer" aria-labelledby="settings-tab-overseer">
-              <OverseerSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the devices and settings are read when it opens. */}
-          <Show when={tab() === "notifications"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-notifications" aria-labelledby="settings-tab-notifications">
-              <PushSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is, like Profiles: it asks the same backend discovery. */}
-          <Show when={tab() === "decisions"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-decisions" aria-labelledby="settings-tab-decisions">
-              <DecisionSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is, like Profiles: it asks the same backend discovery. */}
-          <Show when={tab() === "summaries"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-summaries" aria-labelledby="settings-tab-summaries">
-              <SummarizerSettingsSection />
-              <SessionTitleSettingsSection />
-            </div>
-          </Show>
-          <Show when={tab() === "memory"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-memory" aria-labelledby="settings-tab-memory">
-              <MemorySettingsSection />
-            </div>
-          </Show>
-          <Show when={tab() === "organizations"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-organizations" aria-labelledby="settings-tab-organizations">
-              <BatonSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the project's queue is read when it opens. */}
-          <Show when={tab() === "merge-queue"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-merge-queue" aria-labelledby="settings-tab-merge-queue">
-              <MergeQueueSettingsSection project={settingsProject()} />
-            </div>
-          </Show>
-          {/* The panel is mounted only while its tab is: the themes poll starts when this tab
-              opens and stops with it, which is the lifecycle the settings dialog spec asks for. */}
-          <Show when={tab() === "themes"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-themes" aria-labelledby="settings-tab-themes">
-              <ThemesPanel />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the keyboard sets are read again when it opens (lib/keyboard-sets). */}
-          <Show when={tab() === "keyboard"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-keyboard" aria-labelledby="settings-tab-keyboard">
-              <KeyboardSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the mesh settings are read when the tab opens. */}
-          <Show when={tab() === "mesh"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-mesh" aria-labelledby="settings-tab-mesh" data-mesh-ui>
-              <MeshSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the setting is read when the tab opens. Not a mesh tab:
-              a host that is its own gateway works with the mesh off. */}
-          <Show when={tab() === "public-links"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-public-links" aria-labelledby="settings-tab-public-links">
-              <PublicLinksSettingsSection />
-            </div>
-          </Show>
-          <Show when={tab() === "outreach"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-outreach" aria-labelledby="settings-tab-outreach">
-              <OutreachSettingsSection />
-            </div>
-          </Show>
-          {/* Mounted only while its tab is: the voice status polls while it's open (every second
-              while setup runs), and stops with it. */}
-          <Show when={tab() === "voice"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-voice" aria-labelledby="settings-tab-voice">
-              <VoiceSettingsSection />
-            </div>
-          </Show>
-          {/* Same lifecycle as the other panels: mounted only while its tab is, so the settings
-              are read when the tab opens. */}
-          <Show when={tab() === "experimental"}>
-            <div class="settings-panel" role="tabpanel" id="settings-panel-experimental" aria-labelledby="settings-tab-experimental">
-              <ExperimentalPanel />
-            </div>
-          </Show>
+          <For each={PAGES}>
+            {(p) => (
+              <Show when={tab() === p.id}>
+                <ScreenPanel page={p}>{SCREEN[p.id]()}</ScreenPanel>
+              </Show>
+            )}
+          </For>
         </div>
         <Show when={closeHeld() && unsaved().length > 0}>
-          <div class="settings-close-held">
+          <div class="settings-close-held" data-item="frame:shell#close">
             <Banner
               tone="warn"
               title={`Your ${formNames(unsaved())} changes aren't saved.`}
@@ -354,10 +326,13 @@ export function SettingsDialog(props: {
             />
           </div>
         </Show>
-        <div class="modal-foot settings-foot" classList={{ "settings-foot-dirty": dirty().length > 0 }}>
+        <div class="modal-foot settings-foot" classList={{ "settings-foot-dirty": dirty().length > 0 }} data-item="frame:shell#footer">
           <p class="settings-foot-status" id="settings-foot-status" classList={{ "settings-foot-status-problem": invalid().length > 0 && !savingAny() }}>
-            {status()}
+            {footLine()}
           </p>
+          <button type="button" class="button button-ghost" ref={closeButton} onClick={() => (dirty().length > 0 ? discardAndClose() : requestClose())}>
+            {dirty().length > 0 ? "Cancel" : "Close"}
+          </button>
           <Show when={dirty().length > 0}>
             <button
               type="button"
@@ -369,12 +344,42 @@ export function SettingsDialog(props: {
               {savingAny() ? "Saving…" : "Save Changes"}
             </button>
           </Show>
-          <button type="button" class="button button-ghost" ref={closeButton} onClick={() => (dirty().length > 0 ? discardAndClose() : requestClose())}>
-            {dirty().length > 0 ? "Cancel" : "Close"}
-          </button>
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * One screen's panel: its title, its name in the rail (lib/settings/pages), then the screen. Until a
+ * screen is rebuilt on the kit, its own first heading may repeat that title (the same word twice,
+ * one under the other): the frame keeps it for screen readers and its tests and hides it from view.
+ */
+function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
+  let panel!: HTMLDivElement;
+  const id = props.page.id;
+  onMount(() => {
+    const quiet = () => {
+      for (const h of panel.querySelectorAll<HTMLElement>("h3:not(.settings-page-title)")) {
+        if (sameName(h.textContent ?? "", props.page.title)) h.classList.add("visually-hidden", "settings-repeated-title");
+        break;
+      }
+    };
+    quiet();
+    // A screen that reads before it draws puts its heading in later.
+    const mo = new MutationObserver(quiet);
+    mo.observe(panel, { childList: true, subtree: true });
+    onCleanup(() => mo.disconnect());
+  });
+  return (
+    <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>
+      <div class="settings-page-head" data-item={`frame:${id}#heading`}>
+        <h3 class="settings-page-title" id={`settings-page-title-${id}`}>
+          {props.page.title}
+        </h3>
+      </div>
+      {props.children}
+    </div>
   );
 }
 

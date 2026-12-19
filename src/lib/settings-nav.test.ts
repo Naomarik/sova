@@ -51,13 +51,8 @@ test("Settings opens at the tab asked for, and closes", () => {
   closeSettings();
 });
 
-test("Accounts sits after Models, MCP Servers after Accounts, Search after MCP Servers, Extensions after Search, Alignment after Extensions, Profiles after Alignment, Overseer after Profiles, Notifications after Overseer and Decisions after Notifications, Keyboard after Themes, Public links after Mesh, Outreach after Public links, Voice after Outreach in the rail, and the dialog's rail is this list", () => {
+test("Accounts sits after Models, MCP Servers after Accounts, Search after MCP Servers, Extensions after Search, Alignment after Extensions, Profiles after Alignment, Overseer after Profiles, Notifications after Overseer and Decisions after Notifications, Keyboard after Themes, Public links after Mesh, Outreach after Public links, Voice after Outreach in the ids' own order (the rail's is design J's groups, lib/settings/pages)", () => {
   assert.deepEqual([...SETTINGS_TABS], ["general", "models", "accounts", "mcp-servers", "search", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "keyboard", "mesh", "public-links", "outreach", "voice", "experimental"]);
-  // The dialog's own TABS must be the same ids in the same order (it is `satisfies`-typed against
-  // SettingsTab, which catches an unknown id but not a missing or reordered one).
-  const dialog = readFileSync(new URL("../components/SettingsDialog.tsx", import.meta.url), "utf8");
-  const ids = [...dialog.matchAll(/\{ id: "([a-z-]+)", label: "[^"]+", icon: "[a-z-]+" as const \}/g)].map((m) => m[1]);
-  assert.deepEqual(ids, [...SETTINGS_TABS]);
   // Modes and Teams were stubs that only pointed at Subagents; they are gone, with no alias. Subagents
   // is gone too: its screen is Profiles' Models part (§chat.subagent-profiles/settings).
   for (const gone of ["modes", "teams", "subagents"]) assert.ok(!(SETTINGS_TABS as readonly string[]).includes(gone), `${gone} is not a tab`);
@@ -139,12 +134,11 @@ test("each openSettings asks an open dialog for its tab afresh, even the tab it 
   assert.equal(settingsTabRequest(), null);
 });
 
-test("SETTINGS_TAB_LABEL says each tab as the dialog's rail does, in the same order", () => {
+test("the dialog spells no screen's name: its rail and titles take each from the page list, which reads SETTINGS_TAB_LABEL", () => {
   const src = readFileSync(new URL("../components/SettingsDialog.tsx", import.meta.url), "utf8");
-  const block = src.slice(src.indexOf("export const TABS = ["), src.indexOf("] as const satisfies"));
-  const rail = [...block.matchAll(/\{\s*id:\s*"([^"]+)",\s*label:\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]);
-  assert.ok(rail.length >= SETTINGS_TABS.length, "the scan finds the rail's tabs");
-  assert.deepEqual(rail, SETTINGS_TABS.map((t) => [t, SETTINGS_TAB_LABEL[t]]));
+  const spelled = SETTINGS_TABS.filter((t) => src.includes(`"${SETTINGS_TAB_LABEL[t]}"`) || src.includes(`>${SETTINGS_TAB_LABEL[t]}<`));
+  assert.deepEqual(spelled, [], "a screen's name typed into the dialog is a second copy of the name table");
+  assert.ok(src.includes("{p.title}") && src.includes("{props.page.title}"), "the rail and the panel's title draw the page's title");
 });
 
 test("one answer names every dot: General and the gear while an update is available, every distinct reason once, and nothing without", () => {

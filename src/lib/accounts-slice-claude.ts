@@ -112,11 +112,3 @@ export function addLoginDisabled(rt: AccountsRuntime): string | null {
   return null;
 }
 
-export function movePool(rt: AccountsRuntime, ids: string[]): void {
-  const f = rt.form.field("accounts.pool-order" as never) as unknown as { pick(v: string[]): void };
-  f?.pick(ids);
-}
-export function moveLocal(rt: AccountsRuntime, ids: string[]): void {
-  const f = rt.form.field("accounts.claude-order" as never) as unknown as { pick(v: Record<string, unknown>): void };
-  f?.pick({ order: [...ids, "default"] });
-}

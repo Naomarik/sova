@@ -9,13 +9,13 @@ export const ACCOUNTS_FORM: FormSpec<Ids> & { readonly screen: "accounts" } = {
   label: "Accounts",
   save: "immediate",
   settings: [
-    "accounts.tab",
     "accounts.claude-logins",
     "accounts.claude-order",
     "accounts.pool-keeper",
     "accounts.pool-order",
     "accounts.pool-logins",
     "accounts.api-keys",
+    "accounts.tab",
   ],
   read: async (t) => {
     const { plainCells } = await import("./settings-kit/cells");

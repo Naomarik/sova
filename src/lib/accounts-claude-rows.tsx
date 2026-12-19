@@ -1,7 +1,8 @@
 /** Settings → Accounts' Claude-only rows: the account block, a login row, its rename box and the pin select. */
 import { createEffect, createSignal, For, Show, Suspense, lazy, type JSX } from "solid-js";
 import type { ClaudeLoginRow, ClaudePoolLogin } from "../../shared/protocol";
-import type { EditorProps } from "../../shared/settings-kit";
+import type { EditorProps, PartBinding, ReorderCopy, RowCopy } from "../../shared/settings-kit";
+import type { AccountsLive } from "./settings-forms/accounts";
 import type { AccountsEditorCtx } from "./accounts-runtime";
 import { factsOf, loginFacts, Standing } from "./accounts-view";
 import { addedText, loginName, sharedQuotaText } from "./claude-login-groups";
@@ -9,9 +10,10 @@ import { holderChip, movingText, poolActions } from "./claude-pool";
 import * as claudeSlice from "./accounts-slice-claude";
 import { partOf } from "./accounts-part-utils";
 import { closeSettings } from "./settings-nav";
-import { Select } from "../components/form";
 import { ButtonRow, SwitchRow } from "../components/form/rows";
 import { loadClaudeRename } from "./accounts-lazy";
+import { ReorderButtons } from "../components/form/reorder";
+import { ChoiceSelectRow } from "../components/form/choice-select";
 import { Chip } from "../components/ui";
 
 const [renameFocus, setRenameFocus] = createSignal<string | null>(null);
@@ -26,9 +28,91 @@ export interface RenameProps {
 }
 const LazyRename = lazy(async () => ({ default: await loadClaudeRename() }));
 
+type OrderId = "accounts.claude-order" | "accounts.pool-order";
+
+/** The pin choice part over accounts.pool-logins, used by PinSelect and its test: choices are no pin and the pool's devices. */
+export function pinPart(edit: EditorProps<any>, live: AccountsLive, l: ClaudeLoginRow, name: string): PartBinding<string | null> {
+  const choices: readonly (string | null)[] = [null, ...(live.claude.get()?.pool?.devices ?? []).map((d) => d.id)];
+  return partOf(edit, "accounts.pool-logins", `pin:${l.id}`, {
+    label: `Always give ${name}${l.identity?.email ? ` of ${l.identity.email}` : ""} to`,
+    kind: "choice",
+    choices,
+    read: (whole: Record<string, { pin?: string | null }> | undefined) => whole?.[l.id]?.pin ?? null,
+    toValue: (whole: Record<string, { pin?: string | null }> | undefined, v: string | null) => ({ ...(whole ?? {}), [l.id]: { ...(whole?.[l.id] ?? {}), pin: v } }),
+  });
+}
+
+const orderIds = (whole: unknown, id: OrderId): string[] => {
+  const raw = id === "accounts.claude-order" ? ((whole as { order?: string[] } | undefined)?.order ?? []) : ((whole as string[] | undefined) ?? []);
+  return raw.filter((x) => x !== "default");
+};
+const withOrderIds = (whole: unknown, id: OrderId, ids: string[]): unknown =>
+  id === "accounts.claude-order" ? { ...((whole as object | undefined) ?? {}), order: [...ids, "default"] } : ids;
+export const accountKeyOf = (live: AccountsLive, lid: string, pooled: boolean): string => {
+  const c = live.claude.get();
+  const row = pooled ? c?.pool?.logins.find((x) => x.id === lid) : c?.logins.find((x) => x.id === lid);
+  return row?.identity?.accountUuid ?? lid;
+};
+/** The accounts of one order setting as a list part: each entry is an account key; a pick expands back to login ids. */
+export function accountOrderPart(edit: EditorProps<any>, live: AccountsLive, id: OrderId): PartBinding<string[]> {
+  const pooled = id === "accounts.pool-order";
+  return partOf(edit, id, "order-accounts", {
+    label: "Account order",
+    kind: "list",
+    read: (whole: unknown) => {
+      const keys: string[] = [];
+      for (const lid of orderIds(whole, id)) {
+        const k = accountKeyOf(live, lid, pooled);
+        if (!keys.includes(k)) keys.push(k);
+      }
+      return keys;
+    },
+    toValue: (whole: unknown, keys: string[]) => {
+      const byKey = new Map<string, string[]>();
+      for (const lid of orderIds(whole, id)) {
+        const k = accountKeyOf(live, lid, pooled);
+        const list = byKey.get(k);
+        if (list) list.push(lid);
+        else byKey.set(k, [lid]);
+      }
+      return withOrderIds(whole, id, keys.flatMap((k) => byKey.get(k) ?? []));
+    },
+  });
+}
+/** One account's logins as a list part: a pick swaps only inside that account and writes the whole order. */
+export function loginOrderPart(edit: EditorProps<any>, live: AccountsLive, id: OrderId, account: string): PartBinding<string[]> {
+  const pooled = id === "accounts.pool-order";
+  return partOf(edit, id, `order-logins:${account}`, {
+    label: "Login order",
+    kind: "list",
+    read: (whole: unknown) => orderIds(whole, id).filter((lid) => accountKeyOf(live, lid, pooled) === account),
+    toValue: (whole: unknown, next: string[]) => {
+      const ids: string[] = [];
+      let inserted = false;
+      for (const lid of orderIds(whole, id)) {
+        if (accountKeyOf(live, lid, pooled) === account) {
+          if (!inserted) {
+            ids.push(...next);
+            inserted = true;
+          }
+        } else ids.push(lid);
+      }
+      return withOrderIds(whole, id, ids);
+    },
+  });
+}
+
 export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, renameBox?: (p: RenameProps) => JSX.Element) {
-  const { live, form, ui, claudeBusyNow } = ctx;
+  const { live, ui, claudeBusyNow } = ctx;
   const [renaming, setRenaming] = ui.renaming;
+
+  const orderCopy = (mark: string): ReorderCopy => edit.copy?.[mark] as ReorderCopy;
+  const orderControls = (pooled: boolean, accountBlock: boolean, index: number, count: number, item: string, account = ""): JSX.Element => {
+    const id: OrderId = pooled ? "accounts.pool-order" : "accounts.claude-order";
+    const part = pooled ? "order" : "move";
+    const mark = `${id}#${part}`;
+    return <ReorderButtons field={accountBlock ? accountOrderPart(edit, live, id) : loginOrderPart(edit, live, id, account)} index={index} count={count} item={item} copy={orderCopy(mark)} part={part} />;
+  };
 
   const AccountBlock = (p: {
     identity: ClaudeLoginRow["identity"];
@@ -36,7 +120,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
     index: number;
     total: number;
     usage?: string;
-    onMove: (by: -1 | 1) => void;
+    pooled: boolean;
     children: JSX.Element;
   }): JSX.Element => {
     const title = () => p.identity?.email ?? "Unknown account";
@@ -52,14 +136,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
             <Show when={p.usage}>{(u) => <span class="accounts-login-fact text-num">{u()}</span>}</Show>
           </div>
           <Show when={p.total > 1}>
-            <span class="accounts-login-actions" data-item="accounts.pool-order#order">
-              <button type="button" class="button button-sm button-ghost" aria-label={`Move ${title()} up`} disabled={claudeBusyNow() || p.index === 0} onClick={() => p.onMove(-1)}>
-                Up
-              </button>
-              <button type="button" class="button button-sm button-ghost" aria-label={`Move ${title()} down`} disabled={claudeBusyNow() || p.index === p.total - 1} onClick={() => p.onMove(1)}>
-                Down
-              </button>
-            </span>
+            <span class="accounts-login-actions">{orderControls(p.pooled, true, p.index, p.total, title())}</span>
           </Show>
         </div>
         <ol class="accounts-account-logins">{p.children}</ol>
@@ -68,34 +145,16 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
   };
 
   const PinSelect = (props: { l: ClaudeLoginRow; name: string }): JSX.Element => {
-    const part = () =>
-      partOf(edit, "accounts.pool-logins", `pin:${props.l.id}`, {
-        label: `Always give ${props.name}${props.l.identity?.email ? ` of ${props.l.identity.email}` : ""} to`,
-        kind: "text",
-        read: (whole: Record<string, { pin?: string | null }> | undefined) => whole?.[props.l.id]?.pin ?? "",
-        toValue: (whole: Record<string, { pin?: string | null }> | undefined, v: string) => ({ ...(whole ?? {}), [props.l.id]: { ...(whole?.[props.l.id] ?? {}), pin: v || null } }),
-      });
-    const devices = () => live.claude.get()?.pool?.devices ?? [];
-    const p = () => ({
-      label: `Always give ${props.name} to`,
-      hideLabel: true,
-      class: "accounts-pin",
-      disabled: claudeBusyNow(),
-      value: String(part().value() ?? ""),
-      onChange: (v: string) => {
-        part().input(v);
-        void form.save();
-      },
+    const copy = (): RowCopy<string | null> => ({
+      as: "select",
+      choices: { null: { label: "No pin" }, ...Object.fromEntries((live.claude.get()?.pool?.devices ?? []).map((d) => [d.id, { label: `Pin to ${d.label}` }])) },
     });
     return (
       <span data-item="accounts.pool-logins" aria-labelledby={`pool-pin-title-${props.l.id}`}>
         <span class="visually-hidden" id={`pool-pin-title-${props.l.id}`}>
           Always give to
         </span>
-        <Select {...p()}>
-          <option value="">No pin</option>
-          <For each={devices()}>{(d) => <option value={d.id}>Pin to {d.label}</option>}</For>
-        </Select>
+        <ChoiceSelectRow field={pinPart(edit, live, props.l, props.name)} copy={copy()} />
       </span>
     );
   };
@@ -106,7 +165,6 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
     pooled: boolean;
     index: number;
     count: number;
-    onMove: (by: -1 | 1) => void;
   }): JSX.Element => {
     let renameButton: HTMLButtonElement | undefined;
     const l = props.l;
@@ -226,14 +284,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
             <ButtonRow action={acts().signInAgain} label="Sign In Again" />
           </Show>
           <Show when={props.count > 1}>
-            <span data-item="accounts.claude-order#move">
-              <button type="button" class="button button-sm button-ghost" aria-label={`Move ${called()} up`} disabled={claudeBusyNow() || props.index === 0} onClick={() => props.onMove(-1)}>
-                Up
-              </button>
-              <button type="button" class="button button-sm button-ghost" aria-label={`Move ${called()} down`} disabled={claudeBusyNow() || props.index === props.count - 1} onClick={() => props.onMove(1)}>
-                Down
-              </button>
-            </span>
+            {orderControls(props.pooled, false, props.index, props.count, called(), accountKeyOf(live, l.id, props.pooled))}
           </Show>
           <span data-item="accounts.claude-logins" aria-labelledby={`login-use-title-${l.id}`}>
             <span class="visually-hidden" id={`login-use-title-${l.id}`}>

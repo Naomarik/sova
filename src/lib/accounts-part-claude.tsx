@@ -8,7 +8,7 @@ import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
 import { accountSetup, addLoginWords } from "./account-setup";
 import { nameOf, sentence } from "./accounts-text";
 import { factsOf, loginFacts, Standing } from "./accounts-view";
-import { accountGroups, moveAccount, moveLogin } from "./claude-login-groups";
+import { accountGroups } from "./claude-login-groups";
 import { accountUsage, keysOnlyNote } from "./claude-pool";
 import { movedLoginRow, takeBackError, takingBack } from "./take-back-state";
 import * as claudeSlice from "./accounts-slice-claude";
@@ -17,7 +17,7 @@ import { makeClaudeRows } from "./accounts-claude-rows";
 import { loadClaudeFlow } from "./accounts-lazy";
 import { KeyRow } from "./accounts-key-row";
 import { fieldsOf, partOf } from "./accounts-part-utils";
-import { ClaudeInstallCommand } from "../components/ConnectAccountCard";
+import { ClaudeInstallCommand } from "../components/ClaudeInstallCommand";
 import { Select } from "../components/form";
 import { ButtonRow, SwitchRow } from "../components/form/rows";
 import { Banner, Chip } from "../components/ui";
@@ -135,10 +135,7 @@ export function ClaudeBody(
                           index={gi()}
                           total={accountGroups(pl().logins, loginFacts).length}
                           usage={accountUsage(group.logins, now())}
-                          onMove={(by) => {
-                            const ids = moveAccount(accountGroups(pl().logins, loginFacts), gi(), by, loginFacts);
-                            if (ids) claudeSlice.movePool(ctx, ids);
-                          }}
+                          pooled
                         >
                           <For each={group.logins}>
                             {(l, li) => (
@@ -148,10 +145,6 @@ export function ClaudeBody(
                                 pooled
                                 index={li()}
                                 count={group.logins.length}
-                                onMove={(by) => {
-                                  const ids = moveLogin(accountGroups(pl().logins, loginFacts), gi(), li(), by, loginFacts);
-                                  if (ids) claudeSlice.movePool(ctx, ids);
-                                }}
                               />
                             )}
                           </For>
@@ -174,10 +167,7 @@ export function ClaudeBody(
                     count={group.logins.length}
                     index={gi()}
                     total={accountGroups(localLogins(), loginFacts).length}
-                    onMove={(by) => {
-                      const ids = moveAccount(accountGroups(localLogins(), loginFacts), gi(), by, loginFacts);
-                      if (ids) claudeSlice.moveLocal(ctx, ids);
-                    }}
+                    pooled={false}
                   >
                     <For each={group.logins}>
                       {(l, li) => (
@@ -187,10 +177,6 @@ export function ClaudeBody(
                           pooled={false}
                           index={li()}
                           count={group.logins.length}
-                          onMove={(by) => {
-                            const ids = moveLogin(accountGroups(localLogins(), loginFacts), gi(), li(), by, loginFacts);
-                            if (ids) claudeSlice.moveLocal(ctx, ids);
-                          }}
                         />
                       )}
                     </For>

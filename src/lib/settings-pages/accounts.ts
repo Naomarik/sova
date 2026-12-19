@@ -46,7 +46,13 @@ export const PAGE = {
           ],
           facts: ["accounts.claude-cli", "accounts.openai", "accounts.antigravity"],
           // Plain-data names for the buttons marked as a setting part (Kit 120): today's words.
-          copy: { replace: "Replace", "open-mesh": "Open Mesh", cancel: "Cancel" },
+          copy: {
+            replace: "Replace",
+            "open-mesh": "Open Mesh",
+            cancel: "Cancel",
+            "accounts.claude-order#move": { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" },
+            "accounts.pool-order#order": { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" },
+          },
         },
       ],
     },

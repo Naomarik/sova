@@ -134,8 +134,6 @@ export interface PartSlice {
   addLoginDisabled?(rt: AccountsRuntime): string | null;
   addLoginCancel?(rt: AccountsRuntime): ActionPartBinding;
   addLoginRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
-  movePool?(rt: AccountsRuntime, ids: string[]): void;
-  moveLocal?(rt: AccountsRuntime, ids: string[]): void;
   // OpenAI
   openaiSignInDisabled?(rt: AccountsRuntime): string | null;
   openaiSignOutQuestion?(rt: AccountsRuntime): string;

@@ -1,20 +1,8 @@
 import { createEffect, createRoot, on, Show } from "solid-js";
-import { CLAUDE_INSTALL_COMMAND } from "../../shared/account-setup";
 import { accountSetup } from "../lib/account-setup";
 import { type AccountTab, openSettings, settingsOpenAt } from "../lib/settings-nav";
-import { copyText } from "../lib/ui-state";
-import { CopyButton } from "./ui";
+import { ClaudeInstallCommand } from "./ClaudeInstallCommand";
 import "../connect-account.css";
-
-/** The line that installs Claude Code, to read and to copy. */
-export function ClaudeInstallCommand() {
-  return (
-    <div class="connect-account-command">
-      <code>{CLAUDE_INSTALL_COMMAND}</code>
-      <CopyButton label="Copy Command" text={() => CLAUDE_INSTALL_COMMAND} onCopy={(t) => copyText(t, "Command copied.")} />
-    </div>
-  );
-}
 
 /**
  * Settings at one provider's tab. When it closes with an account working, the button that opened it is gone with the

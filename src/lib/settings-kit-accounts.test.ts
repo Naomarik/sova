@@ -29,6 +29,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, afterEach, test } from "node:test";
+import { createComponent } from "solid-js";
+import { renderToString } from "solid-js/web";
 import type { AntigravityInfo } from "../../shared/antigravity";
 import type {
   ClaudeAccountsInfo,
@@ -51,7 +53,9 @@ import { actionLook } from "./settings-kit/actions";
 import { announcement, unannounce } from "./ui-state";
 import { takeBackError } from "./take-back";
 import { plainCells } from "./settings-kit/cells";
-import type { AccountsOverrides, AccountsScreen } from "./accounts-screen";
+import type { AccountsEditorCtx, AccountsOverrides, AccountsScreen } from "./accounts-screen";
+import { PAGE } from "./settings-pages/accounts";
+import type { EditorProps, PartBinding } from "../../shared/settings-kit";
 import { TEST_SLICES } from "./accounts-slices.test.helper";
 
 type Transport = import("../../shared/settings-kit").Transport;
@@ -60,6 +64,18 @@ const graph = (await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./ac
   createAccountsScreen: (forms: readonly unknown[], t: Transport, cells: typeof plainCells, live: AccountsLive, o?: AccountsOverrides) => AccountsScreen;
 };
 const createAccountsScreen = graph.createAccountsScreen;
+const rowsGraph = (await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./accounts-claude-rows.tsx", import.meta.url)))).href)) as {
+  pinPart: (edit: EditorProps<any>, live: AccountsLive, l: ClaudeLoginRow, name: string) => PartBinding<string | null>;
+  accountOrderPart: (edit: EditorProps<any>, live: AccountsLive, id: "accounts.claude-order" | "accounts.pool-order") => PartBinding<string[]>;
+  loginOrderPart: (edit: EditorProps<any>, live: AccountsLive, id: "accounts.claude-order" | "accounts.pool-order", account: string) => PartBinding<string[]>;
+  makeClaudeRows: (ctx: AccountsEditorCtx, edit: EditorProps<any>) => { PinSelect: (p: { l: ClaudeLoginRow; name: string }) => unknown };
+};
+const reorderGraph = (await import(pathToFileURL(compileSsr(fileURLToPath(new URL("../components/form/reorder.tsx", import.meta.url)))).href)) as {
+  reorderBy: <T>(field: PartBinding<T[]>, index: number, by: -1 | 1) => T[] | null;
+};
+const ACCOUNT_IDS = ["accounts.tab", "accounts.claude-logins", "accounts.claude-order", "accounts.pool-keeper", "accounts.pool-order", "accounts.pool-logins", "accounts.api-keys"] as const;
+const editorProps = (form: ReturnType<typeof makeAccountsForm>): EditorProps<any> =>
+  ({ fields: Object.fromEntries(ACCOUNT_IDS.map((id) => [id, form.field(id)])), part: (id: string, spec: unknown) => (form.part as Function)(id, spec), copy: (PAGE.sections[0].items[0] as { copy: unknown }).copy }) as unknown as EditorProps<any>;
 
 // This browser's storage for accounts.tab.
 const stored = new Map<string, string>();
@@ -348,6 +364,7 @@ interface Setup {
   sc: AccountsScreen;
   live: AccountsLive;
   reloads: () => number;
+  ctx: () => AccountsEditorCtx;
 }
 async function setup(o: { init?: Partial<Init>; open?: AccountPart; timing?: AccountsOverrides["timing"] } = {}): Promise<Setup> {
   stored.clear();
@@ -356,11 +373,16 @@ async function setup(o: { init?: Partial<Init>; open?: AccountPart; timing?: Acc
   const live = createAccountsLive(plainCells);
   const form = makeAccountsForm(srv.t, plainCells, live);
   let reloads = 0;
+  let ctx!: AccountsEditorCtx;
   const sc = createAccountsScreen([form], srv.t, plainCells, live, {
     slices: TEST_SLICES,
     timing: { pollMs: 8, usageTryMs: 6, usageTries: 3, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 15, ...(o.timing ?? {}) },
     reloadModels: async () => {
       reloads++;
+    },
+    editor: (_p: EditorProps<any>, c: AccountsEditorCtx) => {
+      ctx = c;
+      return null!;
     },
   });
   const initial = o.open ?? "claude";
@@ -369,7 +391,7 @@ async function setup(o: { init?: Partial<Init>; open?: AccountPart; timing?: Acc
   await form.load();
   await tick(3);
   cleanups.push(() => sc.state.reset());
-  return { srv, form, sc, live, reloads: () => reloads };
+  return { srv, form, sc, live, reloads: () => reloads, ctx: () => ctx };
 }
 const count = (srv: Server, method: string, path: string) => srv.reqs.filter((r) => r.method === method && r.path === path).length;
 const writes = (srv: Server) => srv.reqs.filter((r) => r.method !== "GET");
@@ -479,6 +501,84 @@ test("B2: a write carrying accounts.tab and a typed key saves the tab alone and 
   assert.equal(answer.values["accounts.tab"], "openai", "the tab is written");
   assert.deepEqual(answer.values["accounts.api-keys"], {}, "the typed key is never read back or sent");
   assert.deepEqual(sent, [], "the tab saves alone: no key PUT is sent");
+});
+
+test("PinSelect is a kit choice row over accounts.pool-logins: same options and words as today, one write per pick", async () => {
+  const claude = baseClaude();
+  claude.pool = basePool();
+  const { srv, form, live, sc, ctx } = await setup({ open: "claude", init: { claude } });
+  const props = editorProps(form);
+  sc.editors.accounts!(props);
+  const rows = rowsGraph.makeClaudeRows(ctx(), props);
+  const poolLogin = live.claude.get()!.pool!.logins[0]! as unknown as ClaudeLoginRow;
+  const html = renderToString((() => createComponent(rows.PinSelect as never, { l: poolLogin, name: "Free One" } as never)) as never).replace(/ data-hk="[^"]*"/g, "");
+  assert.match(html, /<span data-item="accounts\.pool-logins" aria-labelledby="pool-pin-title-p-free">/);
+  assert.match(html, /Always give to/);
+  assert.match(html, /<fieldset class="field row-choice row-select"/);
+  assert.match(html, /<legend class="field-label">Always give Free One of a@example\.com to<\/legend>/);
+  const options = [...html.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+  assert.deepEqual(options, ["No pin", "Pin to This device", "Pin to Laptop"], "the same options and words as today's select");
+  const binding = rowsGraph.pinPart(props, live, poolLogin, "Free One");
+  assert.deepEqual(binding.decl.choices, [null, "self", "d-laptop"], "the part holds no pin and the pool's devices");
+  srv.reqs.length = 0;
+  binding.pick("d-laptop");
+  await waitFor(() => count(srv, "PATCH", "/api/claude/pool/p-free") === 1);
+  await tick(5);
+  assert.equal(writes(srv).length, 1, "one write per pick");
+  assert.deepEqual(writes(srv)[0]!.body, { pin: "d-laptop" });
+  assert.equal(count(srv, "GET", "/api/claude/accounts"), 1, "old act read the accounts again after the pool change");
+  srv.reqs.length = 0;
+  binding.pick(null);
+  await waitFor(() => count(srv, "PATCH", "/api/claude/pool/p-free") === 1);
+  await tick(5);
+  assert.equal(writes(srv).length, 1, "one write per pick");
+  assert.deepEqual(writes(srv)[0]!.body, { pin: null });
+});
+
+test("Kit 123: the order list parts move accounts and logins and save the moved order as today", async () => {
+  const claude = baseClaude();
+  const { srv, form, live } = await setup({ open: "claude", init: { claude } });
+  const props = editorProps(form);
+  // Account order: l-1 and l-2 are two accounts; moving account 1 down puts l-2 before l-1.
+  srv.reqs.length = 0;
+  const accounts = rowsGraph.accountOrderPart(props, live, "accounts.claude-order");
+  assert.equal((accounts.value() as string[]).length, 2, "the two local accounts");
+  const initialAccounts = [...(accounts.value() as string[])];
+  assert.deepEqual(reorderGraph.reorderBy(accounts, 0, 1), [initialAccounts[1], initialAccounts[0]]);
+  await waitFor(() => count(srv, "PUT", "/api/claude/accounts/order") === 1);
+  await tick(5);
+  assert.equal(writes(srv).length, 1, "one write per move");
+  assert.deepEqual(writes(srv)[0]!.body, { order: ["l-2", "l-1", "default"] }, "the same PUT body as today");
+  // Login order within one account: two logins of the same account swap.
+  const same = baseClaude();
+  same.logins = [
+    same.logins[0]!,
+    { ...same.logins[1]!, identity: ident("work@example.com", { accountUuid: "u-same" }) },
+    { ...same.logins[2]!, identity: ident("work@example.com", { accountUuid: "u-same" }) },
+  ];
+  const one = await setup({ open: "claude", init: { claude: same } });
+  const sameProps = editorProps(one.form);
+  one.srv.reqs.length = 0;
+  const logins = rowsGraph.loginOrderPart(sameProps, one.live, "accounts.claude-order", "u-same");
+  assert.deepEqual(logins.value(), ["l-1", "l-2"], "the account's logins in order");
+  assert.deepEqual(reorderGraph.reorderBy(logins, 1, -1), ["l-2", "l-1"]);
+  await waitFor(() => count(one.srv, "PUT", "/api/claude/accounts/order") === 1);
+  await tick(5);
+  assert.equal(writes(one.srv).length, 1, "one write per move");
+  assert.deepEqual(writes(one.srv)[0]!.body, { order: ["l-2", "l-1", "default"] }, "the same PUT body as today");
+  // Pool order: two pool logins of one account swap in the pool's order.
+  const pooled = baseClaude();
+  pooled.pool = basePool();
+  const two = await setup({ open: "claude", init: { claude: pooled } });
+  const poolProps = editorProps(two.form);
+  two.srv.reqs.length = 0;
+  const pool = rowsGraph.loginOrderPart(poolProps, two.live, "accounts.pool-order", "u-a");
+  assert.deepEqual(pool.value(), ["p-free", "p-2"], "the pool's logins in order");
+  assert.deepEqual(reorderGraph.reorderBy(pool, 1, -1), ["p-2", "p-free"]);
+  await waitFor(() => count(two.srv, "PUT", "/api/claude/pool/order") === 1);
+  await tick(5);
+  assert.equal(writes(two.srv).length, 1, "one write per move");
+  assert.deepEqual(writes(two.srv)[0]!.body, { order: ["p-2", "p-free"] }, "the same pool order body as today");
 });
 
 test("request counts are today's: opening Claude reads keys, the Claude accounts, Antigravity and the CLI once; OpenAI adds its account and usage; Antigravity reads again; another parts reads nothing new", async () => {

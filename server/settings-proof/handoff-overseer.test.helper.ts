@@ -71,10 +71,6 @@ export const SETUP = async () => {
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova") } };
 };
 export const OPTIONS: HandOffTestOptions = {
-  known: {
-    // The folder rule's asking switch reaches the Overseer's loader (loader.folderRule.asking); no overseer follower.
-    "general.context-approval undeclared": "UNDECLARED: the folder rule's asking switch reaches the Overseer's loader (loader.folderRule.asking); ruled a follower at overseer, declaration fix pending on feat/settings-foundation",
-  },
   // A run's start is a turn's: its loadout, and the parts and note each run starts with.
   moments: ["next-turn", "next-message"], elsewhere: { ...MCP_ELSEWHERE, },
   outside: {

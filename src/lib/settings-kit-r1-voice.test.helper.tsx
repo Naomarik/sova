@@ -13,14 +13,14 @@
  */
 import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceCalibrationSentence, VoiceDeviceState, VoiceStatus } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
-import { VOICE_EDITORS, VOICE_VIEWS, VOICE_WORDS } from "../components/VoiceSettings";
+import { VOICE_EDITORS, VOICE_PROBE, VOICE_VIEWS, VOICE_WORDS } from "../components/VoiceSettings";
 import { voiceScreen, type VoiceOverrides, type VoiceState } from "./voice-screen";
 import { plainCells } from "./settings-kit/cells";
 import type { R1Bindings, R1State } from "./settings-kit/r1.test.helper";
 
 export { endVisit } from "../components/form/page";
 
-export { VOICE_EDITORS, VOICE_VIEWS, VOICE_WORDS, voiceScreen };
+export { VOICE_EDITORS, VOICE_PROBE, VOICE_VIEWS, VOICE_WORDS, voiceScreen };
 export type { VoiceState };
 
 const DEFAULT_MODEL = "ggml-large-v3-turbo-q5_0";
@@ -148,7 +148,7 @@ function state(shows: readonly string[], enter: (sc: VoiceState, forms: readonly
     async enter({ forms }) {
       const sc = voiceScreen(forms as FormBinding<any>[], OK_TRANSPORT, plainCells, { status: () => st, ...extra });
       const b = await enter(sc, forms);
-      return b ?? {};
+      return { probe: (id: string) => (id === "voice.status" ? (st?.state ?? "not-installed") : undefined), ...(b ?? {}) };
     },
   };
 }

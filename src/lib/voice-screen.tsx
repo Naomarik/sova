@@ -85,7 +85,7 @@ const done: SaveOutcome = { status: "saved", notes: [] };
 /** The room a download needs: the file, the engine on first use, and 50 MB to spare. */
 const needBytes = (m: VoiceModelState) => m.bytes + (m.engineBytes ?? 0) + 50e6;
 const modelsOnDisk = (s: VoiceStatus) => {
-  const kept = s.models.filter((m) => m.state === "ready" || m.state === "downloading" || m.state === "verifying" || m.state === "failed");
+  const kept = (s.models ?? []).filter((m) => m.state === "ready" || m.state === "downloading" || m.state === "verifying" || m.state === "failed");
   const engine = kept.some((m) => m.engine === "transcribe") ? "transcribe.cpp, " : "";
   return `${engine}${kept.length === 1 ? "the model" : `${kept.length} models`}`;
 };

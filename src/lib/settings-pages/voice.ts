@@ -11,9 +11,10 @@ import type { Page } from "../../../shared/settings-kit";
  * - `voice.status` and `voice.models` are the views' facts (the live GET /api/voice probe), and the eleven declared
  *   actions are drawn by the views and editors inside their wrapper parts.
  *
- * Two faces: the screen filters this page's sections by the host's live status before PageView (Setup only while
- * Voice isn't Ready; the other sections only when Ready). The declarations carry no `visibleWhen` for a probe fact,
- * so Kit's sectionState / the find box cannot hide the inactive face: a named known red (Kit 115).
+ * Two faces: the page's own conditions (Kit 115) over the `voice.status` probe show Setup while Voice isn't Ready
+ * (unsupported, not-installed, needs-packages, installing, failed) and the five ready sections only when it is
+ * Ready; the screen's `VOICE_PROBE` maps an unread status to not-installed, so Setup is drawn before the first read.
+ * The same conditions hide the inactive face from Find a setting (`find-facts.ts` reads `voice.status`).
  * The when-line prints nothing (ruling 8). The four templated confirms are Kit's own confirm (Kit 65 + 101): the
  * declaration's template filled from live data, its own yes label, asked once, Cancel sends nothing.
  */
@@ -23,6 +24,7 @@ export const PAGE = {
     {
       id: "setup",
       title: "Setup",
+      when: { setting: "voice.status", in: ["unsupported", "not-installed", "needs-packages", "installing", "failed"] },
       items: [
         {
           view: "setup",
@@ -49,6 +51,7 @@ export const PAGE = {
     {
       id: "engine",
       title: "Engine on this host",
+      when: { setting: "voice.status", equals: "ready" },
       items: [
         {
           view: "engine",
@@ -61,25 +64,27 @@ export const PAGE = {
     {
       id: "models",
       title: "Models",
+      when: { setting: "voice.status", equals: "ready" },
       items: [{ editor: "models", settings: ["voice.model"], facts: ["voice.models"], actions: ["voice.download-model", "voice.delete-model"] }],
     },
     {
       id: "this-device",
       title: "This device",
+      when: { setting: "voice.status", equals: "ready" },
       items: [{ editor: "this-device", settings: ["voice.device-settings"], actions: ["voice.calibrate", "voice.find-best", "voice.delete-clips"] }],
     },
     {
       id: "other-devices",
       title: "Other devices",
+      when: { setting: "voice.status", equals: "ready" },
       items: [{ view: "other-devices", parts: ["voice.device-settings#other-devices", "voice.forget-device#confirm"], actions: ["voice.forget-device"] }],
     },
     {
       id: "maintenance",
       title: "Maintenance",
+      when: { setting: "voice.status", equals: "ready" },
       items: [{ view: "maintenance", parts: ["voice.uninstall#open", "voice.uninstall#confirm"], actions: ["voice.repair", "voice.uninstall"] }],
     },
   ],
 } as const satisfies Page<"voice">;
 
-/** The sections that show only when Voice is Ready; `setup` shows only while it isn't. */
-export const VOICE_READY_SECTIONS: readonly string[] = ["engine", "models", "this-device", "other-devices", "maintenance"];

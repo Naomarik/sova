@@ -1,6 +1,6 @@
-import { Show, createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
+import { createEffect, on, onCleanup, onMount } from "solid-js";
 import type { VoiceStatus } from "../../shared/protocol";
-import { PAGE, VOICE_READY_SECTIONS } from "../lib/settings-pages/voice";
+import { PAGE } from "../lib/settings-pages/voice";
 import { makeVoiceForm, voiceStatusPort } from "../lib/settings-forms/voice";
 import { VOICE_EDITORS, VOICE_VIEWS, voiceScreen } from "../lib/voice-screen";
 import { adoptVoice, refreshVoice, voiceLog, voiceStatus, voiceStatusError, waitVoiceJob, watchVoice } from "../lib/voice/status";
@@ -32,11 +32,11 @@ const LIVE = voiceScreen([_form], pageTransport, solidCells, {
 export const VOICE_WORDS = LIVE.words;
 /** Voice's own parts that save nothing, by the page's view names. */
 export { VOICE_EDITORS, VOICE_VIEWS };
-
-/** The page for one face: Setup while Voice isn't ready; the ready sections only when it is. */
-function pageFor(ready: boolean) {
-  return { ...PAGE, sections: PAGE.sections.filter((s) => (s.id === "setup" ? !ready : ready && VOICE_READY_SECTIONS.includes(s.id))) };
-}
+/**
+ * The page's probe answer for its conditions (Kit 115): `voice.status` is the live status's state; an unread status
+ * answers not-installed, so Setup is drawn before the first read (today's face).
+ */
+export const VOICE_PROBE = (id: string): unknown => (id === "voice.status" ? (voiceStatus()?.state ?? "not-installed") : undefined);
 
 /**
  * Settings → Voice (design J; the brief's two faces): Setup while the host isn't Ready, today's ready tools when it is —
@@ -69,15 +69,18 @@ export function VoiceSettingsSection() {
     LIVE.reset();
     _form.reset();
   });
-  // The face is a string so the Show always draws (its child is only rendered while `when` is truthy): "setup" while
-  // the status is unread or Voice isn't Ready, "ready" once it is. PageView is remounted when the face changes.
-  const face = createMemo(() => (voiceStatus()?.state === "ready" ? "ready" : "setup"));
+  // The page's own `when` conditions over VOICE_PROBE show Setup while Voice isn't Ready (or is unread) and the
+  // ready sections only when it is (Kit 115); the same conditions hide the inactive face from Find a setting.
   return (
-    <Show when={face()} keyed>
-      {(f) => (
-        <PageView page={pageFor(f === "ready")} forms={[_form]} words={VOICE_WORDS} views={VOICE_VIEWS} editors={VOICE_EDITORS} actions={LIVE.pageActions()} />
-      )}
-    </Show>
+    <PageView
+      page={PAGE}
+      forms={[_form]}
+      words={VOICE_WORDS}
+      views={VOICE_VIEWS}
+      editors={VOICE_EDITORS}
+      actions={LIVE.pageActions()}
+      probe={VOICE_PROBE}
+    />
   );
 }
 

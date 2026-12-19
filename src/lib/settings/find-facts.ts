@@ -8,7 +8,7 @@
  * what it guards is left out.
  * No DOM, no Solid.
  */
-import { fetchMesh, getAgentCpu, getDecisionSettings, getMeshSettings, getWebSettings } from "../api";
+import { fetchMesh, getAgentCpu, getDecisionSettings, getMeshSettings, getVoiceStatus, getWebSettings } from "../api";
 import { getPublicLinks } from "../public-links";
 import type { SettingsFacts } from "./find-world";
 
@@ -22,6 +22,8 @@ export const FACT_READERS: {
     "mesh.on": async () => (await fetchMesh()).peers.length > 0,
     "mesh.sync-logins": async () => (await getMeshSettings()).sync.logins,
     "public-links.route": async () => (await getPublicLinks()).file.route,
+    // Voice's two faces: the page's sections (Setup vs the ready tools) show on the live status's state.
+    "voice.status": async () => (await getVoiceStatus()).state,
   },
   holds: {
     "agent-cpu": async () => (await getAgentCpu()).available,

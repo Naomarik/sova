@@ -22,6 +22,7 @@ import { VOICE_FORM, VOICE_READ_FAILED, makeVoiceForm, voiceStatusPort } from ".
 import { plainCells } from "./settings-kit/cells";
 import { UNREACHABLE } from "./settings-kit/http";
 import { diskSize, modelName } from "./voice/format";
+import { findSettings } from "./settings/find-index";
 
 const { compileSsr, loadR1Screen, textOf } = await import("./settings-kit/r1.test.helper");
 const helperUrl = new URL("./settings-kit-r1-voice.test.helper.tsx", import.meta.url);
@@ -35,8 +36,18 @@ const screen = await loadR1Screen("voice", {
   editors: "VOICE_EDITORS",
 });
 const { renderToString } = await import("solid-js/web");
-const html = (forms: readonly unknown[], views = screen.views, editors = screen.editors): string =>
-  renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views, editors } as never)) as never)
+const html = (forms: readonly unknown[], views = screen.views, editors = screen.editors, statusState: string = "ready"): string =>
+  renderToString(
+    (() =>
+      screen.PageView({
+        page: PAGE,
+        forms,
+        words: screen.words,
+        views,
+        editors,
+        probe: (id: string) => (id === "voice.status" ? statusState : undefined),
+      } as never)) as never,
+  )
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 
@@ -350,9 +361,9 @@ test("a long job's progress is the host's, not the screen's: a download or a set
   });
   const form2 = makeVoiceForm(t, plainCells);
   const sc2 = graph.voiceScreen([form2], t, plainCells, { status: () => setupStatus });
-  assert.ok(textOf(html([form2])).includes("Setting up voice · step 2 of 2"), "a reopened screen shows the running setup's step");
+  assert.ok(textOf(html([form2], screen.views, screen.editors, "installing")).includes("Setting up voice · step 2 of 2"), "a reopened screen shows the running setup's step");
   sc2.reset();
-  assert.ok(textOf(html([form2])).includes("Setting up voice · step 2 of 2"), "leaving does not cancel the setup");
+  assert.ok(textOf(html([form2], screen.views, screen.editors, "installing")).includes("Setting up voice · step 2 of 2"), "leaving does not cancel the setup");
 });
 
 test("temporary per-item state resets when the active model changes, when the screen is left and when it closes", async () => {
@@ -478,4 +489,50 @@ test("request counts and polling are today's (old status.ts watchVoice at a2524a
   assert.ok(voiceStatus()!.modelJob && !voiceStatus()!.modelJob!.outcome);
   adoptVoice(baseStatus({ activeModel: OTHER_MODEL, modelJob: { id: "j", model: OTHER_MODEL, kind: "switch", step: "switch", startedAt: 1, finishedAt: 2, outcome: "ok" } }));
   assert.equal((await waited)?.activeModel, OTHER_MODEL);
+});
+
+test("Kit 115: the page's conditions show one face — Setup while Voice is not Ready (or unread), the ready tools only when Ready", async () => {
+  const { t } = standIn(() => json({}));
+  const form = makeVoiceForm(t, plainCells);
+  graph.voiceScreen([form], t, plainCells, { status: () => null });
+  const draw = (state: unknown) =>
+    renderToString(
+      (() =>
+        screen.PageView({
+          page: PAGE,
+          forms: [form],
+          words: screen.words,
+          views: screen.views,
+          editors: screen.editors,
+          probe: (id: string) => (id === "voice.status" ? (state ?? "not-installed") : undefined),
+        } as never)) as never,
+    )
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  const readySections = ["engine", "models", "this-device", "other-devices", "maintenance"];
+  for (const st of ["unsupported", "not-installed", "needs-packages", "installing", "failed"]) {
+    const out = draw(st);
+    assert.ok(out.includes('data-item="frame:voice#section-setup"'), `${st}: Setup is drawn`);
+    for (const id of readySections) assert.ok(!out.includes(`data-item="frame:voice#section-${id}"`), `${st}: the ready section ${id} is hidden`);
+  }
+  const ready = draw("ready");
+  assert.ok(ready.includes('data-item="frame:voice#section-setup"') === false, "ready: Setup is hidden");
+  for (const id of readySections) assert.ok(ready.includes(`data-item="frame:voice#section-${id}"`), `ready: the ready section ${id} is drawn`);
+  // A status the probe hasn't answered (unread) draws Setup, as the face did.
+  const unread = draw(undefined);
+  assert.ok(unread.includes('data-item="frame:voice#section-setup"'), "unread: Setup is drawn");
+  for (const id of readySections) assert.ok(!unread.includes(`data-item="frame:voice#section-${id}"`), `unread: the ready section ${id} is hidden`);
+});
+
+test("Kit 115: Find a setting hides the inactive face — Setup only while Voice is not Ready, the ready sections only when it is", () => {
+  const facts = (state: string) => ({ values: { "voice.status": state }, holds: {} });
+  for (const st of ["unsupported", "not-installed", "needs-packages", "installing", "failed"]) {
+    assert.deepEqual(findSettings("Engine on this host", facts(st)).filter((e) => e.screen === "voice"), [], `${st}: no ready-face hit in Find a setting`);
+    assert.ok(findSettings("Setup", facts(st)).some((e) => e.screen === "voice" && e.kind === "section" && e.section === "setup"), `${st}: the Setup section is found`);
+  }
+  assert.ok(findSettings("Engine on this host", facts("ready")).some((e) => e.screen === "voice" && e.kind === "section" && e.section === "engine"), "ready: the Engine on this host section is found");
+  assert.deepEqual(findSettings("Setup", facts("ready")).filter((e) => e.screen === "voice" && e.section === "setup"), [], "ready: no Setup-section hit in Find a setting");
+  // Unknown facts hold nothing: neither face is offered.
+  assert.deepEqual(findSettings("Engine on this host", { values: {}, holds: {} }).filter((e) => e.screen === "voice" && e.section === "engine"), [], "unknown status: no ready-face hit");
+  assert.deepEqual(findSettings("Setup", { values: {}, holds: {} }).filter((e) => e.screen === "voice" && e.section === "setup"), [], "unknown status: no Setup hit");
 });

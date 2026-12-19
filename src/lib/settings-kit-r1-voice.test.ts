@@ -5,12 +5,19 @@
 // test helper beside the component (src/lib/settings-kit-r1-voice.test.helper.tsx).
 // Time (R6): 1.4-1.5 s fresh on a quiet machine, 3.8-4.0 s under load 85; most of it is Solid's SSR compile of the
 // component and helper (cached by content in .cache/settings-kit-ssr); the 53 states render at a few ms each.
+import type { VoiceStatus } from "../../shared/protocol";
 import { r1Render } from "./settings-kit/r1.test.helper";
+import { adoptVoice } from "./voice/status";
+
+// R1's own states (read, reading, save failed, saving, saved in part) draw the screen's probe export: with the module's
+// status Ready the ready tools (and their rows) are the face they edit; each named state answers its own probe.
+adoptVoice({ state: "ready", log: { seq: 0, lines: [] } } as unknown as VoiceStatus);
 
 await r1Render("voice", {
   component: new URL("./settings-kit-r1-voice.test.helper.tsx", import.meta.url),
   words: "VOICE_WORDS",
   views: "VOICE_VIEWS",
   editors: "VOICE_EDITORS",
+  probe: "VOICE_PROBE",
   states: "VOICE_STATES",
 });

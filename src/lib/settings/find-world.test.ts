@@ -10,9 +10,10 @@ import { PAGES as KIT_PAGES } from "../settings-pages";
 import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 import { worldOf } from "./find-conditions";
+import { pageConditions } from "../settings-kit/section";
 
 test("the conditions the declarations name: Team briefing's switch, whether the mesh is on, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
-  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "mesh.on", "mesh.sync-logins", "public-links.route"], holds: ["agent-cpu", "jev-key-not-from-env"] });
+  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "mesh.on", "mesh.sync-logins", "public-links.route", "voice.status"], holds: ["agent-cpu", "jev-key-not-from-env"] });
 });
 
 // The rule over every declaration, secret ones included, read here rather than through conditionsNamed: a condition no
@@ -20,7 +21,8 @@ test("the conditions the declarations name: Team briefing's switch, whether the 
 // Decisions' key once always said the key came from the environment).
 test("every visibleWhen and available any declaration names has a reader, and no reader answers a condition none names", () => {
   const decls = settingsList();
-  const values = [...new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])))].sort();
+  const pageIds = Object.values(KIT_PAGES).flatMap((p) => pageConditions(p as Page<Screen>).map((c) => c.setting));
+  const values = [...new Set([...decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])), ...pageIds])].sort();
   const holds = [...new Set(decls.flatMap((d) => (d.available ? [d.available.when] : [])))].sort();
   assert.deepEqual({ values: Object.keys(FACT_READERS.values).sort(), holds: Object.keys(FACT_READERS.holds).sort() }, { values, holds });
   assert.deepEqual(conditionsNamed(), { values, holds });

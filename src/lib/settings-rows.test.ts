@@ -616,9 +616,10 @@ describe("button row", () => {
     assert.doesNotMatch(out, /field-error|confirm/);
   });
 
-  test("running: the button waits and says it is busy", async () => {
+  test("running: the button waits, says it is busy, and is aria-disabled (not natively disabled) so focus stays (item 119)", async () => {
     const out = html(() => rows.ButtonRow({ action: action({ running: () => true }) }));
-    assert.ok(hasDisabled(out, "button"));
+    assert.equal(attr(out, "button", "aria-disabled"), "true");
+    assert.ok(!hasDisabled(out, "button"), "no native disabled while its own press runs");
     assert.equal(attr(out, "button", "aria-busy"), "true");
   });
 
@@ -781,6 +782,21 @@ describe("confirm options", () => {
     assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
   });
 
+  test("item 116: each option is one whole-row label.confirm-option (the phone tap target) wrapping only its checkbox and its .confirm-option-label words, in that order", async () => {
+    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
+    assert.equal(boxes.length, 2, `one label per option: ${out}`);
+    for (const [i, box] of boxes.entries()) {
+      assert.match(box, new RegExp(`^<label class="confirm-option" data-item="extensions\\.remove#${options[i]!.key}">`), `each is a label.confirm-option marked <id>#<key>: ${box}`);
+      const inner = box.replace(/^<label[^>]*>/, "").replace(/<\/label>$/, "");
+      assert.match(
+        inner,
+        new RegExp(`^<input\\b[^>]*type="checkbox"[^>]*><span class="confirm-option-label">${options[i]!.label}</span>$`),
+        `the label wraps only its checkbox and its .confirm-option-label words, so the whole row is the tap target: ${box}`,
+      );
+    }
+  });
+
   test("a button row draws no option before its confirm asks", async () => {
     const probe = declareAction({
       id: "extensions.probe-confirm",
@@ -884,5 +900,180 @@ describe("confirms (item 65, 101, 110)", () => {
     out = html(() => rows.ButtonRow({ action }));
     assert.doesNotMatch(yesOf(out), /\sdisabled/, "the exact word turns the confirm button on");
     assert.match(out, /data-item="general\.probe-gate#cancel"[^>]*>Cancel<\/button>/);
+  });
+});
+
+describe("item 119: a control off while its own write runs keeps keyboard focus (aria-disabled, no native disabled)", () => {
+  /** A staged form whose write hangs until released: its own save is in flight. */
+  const inFlight = async () => {
+    let release!: () => void;
+    const hang = new Promise<void>((r) => (release = r));
+    const spec: FormSpec<"alignment.visuals"> = {
+      screen: "alignment",
+      label: "Test",
+      save: "staged",
+      settings: ["alignment.visuals"],
+      read: async () => ({ values: { "alignment.visuals": false } }),
+      write: async () => {
+        await hang;
+        return { ok: true, read: { values: { "alignment.visuals": true } } };
+      },
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    form.field("alignment.visuals").pick(true);
+    const save = form.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(form.saving(), true, "the form's own write is in flight");
+    return { form, field: form.field("alignment.visuals"), release, save };
+  };
+
+  test("switch: while its form saves it is aria-disabled without the native disabled attribute, ignores input, and works again once the save lands", async () => {
+    const { field, release, save } = await inFlight();
+    const out = html(() => rows.SwitchRow({ field } as never));
+    assert.equal(attr(out, "input", "aria-disabled"), "true");
+    assert.ok(!hasDisabled(out, "input"), "no native disabled while its own write runs, so focus stays on the switch");
+    assert.equal(rows.controlOff(field as never).ignore, true, "a change while its own write runs is ignored");
+    release();
+    await save;
+    const after = html(() => rows.SwitchRow({ field } as never));
+    assert.equal(attr(after, "input", "aria-disabled"), undefined);
+    assert.ok(!hasDisabled(after, "input"), "on again once the save landed");
+    assert.equal(rows.controlOff(field as never).ignore, false);
+    (field as never as { pick(v: boolean): void }).pick(false);
+    assert.equal((field as never as { value(): unknown }).value(), false, "a second press works after the write lands");
+  });
+
+  test("item 124: a secret box over a part keeps what was typed after an unrelated switch saves (the box draws the typed text, never the read)", async () => {
+    const HOST = "decisions.jev-key" as const;
+    const B = "general.summary-line" as const;
+    const KEY = "jev_live_0123456789abcdef";
+    const spec: FormSpec<typeof HOST | typeof B> = {
+      screen: "decisions",
+      label: "Test",
+      save: "immediate",
+      settings: [HOST, B],
+      read: async () => ({ values: { [HOST]: "", [B]: true } }),
+      write: async (_t, next) => ({ ok: true, read: { values: next } }),
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const part = form.part(HOST, { key: "local", label: "Secret", kind: "text", secret: true, read: () => "", toValue: (w: unknown) => w ?? "" } as never);
+    (part as unknown as { input(raw: string): void }).input(KEY);
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), KEY, "the secret box shows what was typed");
+    form.field(B).pick(false);
+    assert.equal((await form.save()).status, "saved");
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), KEY, "the unrelated save didn't empty the secret box");
+  });
+
+  test("item 94: two rows over parts of one composite: saving part A leaves part B drawing no result; a failure on B leaves A drawing none", async () => {
+    const ID = "mcp-servers.servers" as const;
+    let mode: "ok" | "fail" = "ok";
+    const spec: FormSpec<typeof ID> = {
+      screen: "mcp-servers",
+      label: "Test",
+      save: "immediate",
+      settings: [ID],
+      read: async () => ({ values: { [ID]: { a: false, b: false } } } as never),
+      write: async (_t, next) => {
+        if (mode === "fail") return { ok: false, outcome: "failed", message: "disk full", partial: false, status: 500 };
+        return { ok: true, read: { values: next } as never };
+      },
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const PART_A = { key: "a", label: "A", kind: "switch" as const, read: (w: unknown) => !!((w as { a?: boolean } | null)?.a), toValue: (w: unknown, v: boolean) => ({ ...((w as Record<string, unknown> | null) ?? {}), a: v }) };
+    const PART_B = { key: "b", label: "B", kind: "switch" as const, read: (w: unknown) => !!((w as { b?: boolean } | null)?.b), toValue: (w: unknown, v: boolean) => ({ ...((w as Record<string, unknown> | null) ?? {}), b: v }) };
+    const a = form.part(ID, PART_A as never);
+    const b = form.part(ID, PART_B as never);
+    a.pick(true);
+    assert.equal((await form.save()).status, "saved");
+    const aSaved = html(() => rows.SwitchRow({ field: a as never }));
+    const bAfterA = html(() => rows.SwitchRow({ field: b as never }));
+    assert.match(aSaved, /#a#failed|role="status">Saved\.</, "A drew its own saved result");
+    assert.doesNotMatch(bAfterA, /#failed|role="status">Saved\.</, "B draws nothing for A's save");
+    mode = "fail";
+    b.pick(true);
+    assert.equal((await form.save()).status, "failed");
+    const aAfterB = html(() => rows.SwitchRow({ field: a as never }));
+    const bFailed = html(() => rows.SwitchRow({ field: b as never }));
+    assert.match(bFailed, /data-item="mcp-servers\.servers#b#failed"/, "B draws its own failure");
+    assert.doesNotMatch(aAfterB, /#failed/, "A draws nothing for B's failed save");
+  });
+
+  test("choice, number and text rows: every control is aria-disabled (no native disabled) while the row's own form saves, on again once it lands", async () => {
+    const hang = async <I extends "alignment.eagerness" | "general.worker-priority" | "mesh.host-name">(id: I, initial: unknown, next: unknown) => {
+      let release!: () => void;
+      const wait = new Promise<void>((r) => (release = r));
+      const read = { values: { [id]: initial } } as never;
+      const spec: FormSpec<I> = {
+        screen: id.slice(0, id.indexOf(".")) as FormSpec<I>["screen"],
+        label: "Test",
+        save: "staged",
+        settings: [id],
+        read: async () => read,
+        write: async () => {
+          await wait;
+          return { ok: true, read: { values: { [id]: next } } as never };
+        },
+      };
+      const form = createForm(spec, async () => new Response("{}"), plainCells);
+      await form.load();
+      const field = form.field(id);
+      if (field.decl.kind === "text" || field.decl.kind === "number") field.input("7");
+      else if (field.decl.kind === "choice") field.pick((field.decl.choices as readonly unknown[]).find((c) => c !== initial) as never);
+      const save = form.save();
+      await new Promise((r) => setTimeout(r, 0));
+      assert.equal(form.saving(), true);
+      return { field, release, save };
+    };
+    const rowsToCheck: { id: "alignment.eagerness" | "general.worker-priority" | "mesh.host-name"; initial: unknown; next: unknown; draw: (field: unknown) => unknown }[] = [
+      { id: "alignment.eagerness", initial: "eager", next: "careful", draw: (field) => rows.ChoiceRow({ field, copy: eagerCopy }) },
+      { id: "general.worker-priority", initial: 10, next: 12, draw: (field) => rows.NumberRow({ field }) },
+      { id: "mesh.host-name", initial: "atlas", next: "borealis", draw: (field) => rows.TextRow({ field }) },
+    ];
+    for (const r of rowsToCheck) {
+      const { field, release, save } = await hang(r.id, r.initial, r.next);
+      const out = html(() => r.draw(field));
+      const controls = [...out.matchAll(/<(?:input|textarea|button)\b[^>]*>/g)].map((m) => m[0]).filter((tag) => !/type="checkbox"[^>]*\sdisabled/.test(tag));
+      assert.ok(controls.length > 0, `${r.id}: a control is drawn`);
+      for (const tag of controls) {
+        assert.match(tag, /\saria-disabled="true"/, `${r.id}: ${tag} is aria-disabled while its own form saves`);
+        assert.ok(!/\sdisabled(?:=""|\s|>)/.test(tag), `${r.id}: ${tag} keeps no native disabled (focus stays)`);
+      }
+      release();
+      await save;
+      const after = html(() => r.draw(field));
+      assert.doesNotMatch(after, /aria-disabled="true"/, `${r.id}: on again once the save landed`);
+      assert.doesNotMatch(after, /\sdisabled(?:=""|\s|>)/, `${r.id}: no native disabled once landed`);
+    }
+  });
+
+  test("a declared reason keeps the native disabled attribute (not aria-disabled)", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false }, { disabled: () => "Turn on Experimental first." });
+    const out = html(() => rows.SwitchRow({ field } as never));
+    assert.ok(hasDisabled(out, "input"));
+    assert.equal(attr(out, "input", "aria-disabled"), undefined);
+    assert.equal(rows.controlOff(field as never).disabled, true);
+  });
+
+  test("button: while the action runs it is aria-disabled without native disabled; a declared reason keeps native disabled", () => {
+    const checkNow = SETTINGS["general.check-now"];
+    const a = (over: { running?: () => boolean; disabled?: () => string | null }) => ({
+      decl: checkNow,
+      press: async () => ({ status: "saved" as const, notes: [] }),
+      running: over.running ?? (() => false),
+      error: () => null,
+      disabled: over.disabled ?? (() => null),
+      asking: () => null,
+      typed: () => "",
+      input: () => {},
+    });
+    const running = html(() => rows.ButtonRow({ action: a({ running: () => true }) }));
+    assert.equal(attr(running, "button", "aria-disabled"), "true");
+    assert.ok(!hasDisabled(running, "button"), "no native disabled while its own press runs");
+    const declared = html(() => rows.ButtonRow({ action: a({ disabled: () => "Updates are off on this computer." }) }));
+    assert.ok(hasDisabled(declared, "button"));
+    assert.equal(attr(declared, "button", "aria-disabled"), undefined);
   });
 });

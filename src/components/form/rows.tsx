@@ -123,6 +123,31 @@ export const whyMark = (field: RowBinding<any>): string | undefined => (rowPinne
 /** A row's root while its form reads, and only then: busy, for screen readers only. */
 export const rowBusy = (field: RowBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
 
+/**
+ * How a row's controls are off (item 119): a control off for a declared reason (a condition, pinned, not read yet) keeps
+ * the native `disabled` attribute; one off because its own write runs (the binding's own "Saving…") uses
+ * `aria-disabled` and ignores input instead, so keyboard focus stays on the control the person acted on. The look is
+ * unchanged (base.css styles both).
+ */
+export interface ControlOff {
+  /** Native `disabled` attribute: a declared reason, or the form not read yet. */
+  disabled: boolean;
+  /** `aria-disabled` while the row's own write runs (no native disabled, so focus stays on it). */
+  ariaDisabled: "true" | undefined;
+  /** Whether a change must be ignored now (a control drawn aria-disabled is not blocked by the browser). */
+  ignore: boolean;
+}
+
+/** Whether `field` is off because its own write runs now: its form is saving (staged), or its own at-once write is. */
+export function controlOff(field: RowBinding<any>): ControlOff {
+  const why = field.disabled();
+  if (why === null) return { disabled: false, ariaDisabled: undefined, ignore: false };
+  // The form is writing now (staged or at once) and the binding says off: the control is off for its own write.
+  const own = field.form.saving();
+  if (own) return { disabled: false, ariaDisabled: "true", ignore: true };
+  return { disabled: true, ariaDisabled: undefined, ignore: true };
+}
+
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
 export const atOnceFailure = (field: RowBinding<any>): string | null => {
   const s = field.atOnce();
@@ -199,6 +224,7 @@ export function SwitchRow(props: RowProps<boolean>) {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const describedBy = rowDescribedBy(field, fid, why);
+  const off = () => controlOff(field);
   const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
   const text = () => (
     <>
@@ -212,10 +238,14 @@ export function SwitchRow(props: RowProps<boolean>) {
       role={role === "switch" ? "switch" : undefined}
       id={fid}
       checked={rowValue(field) === true}
-      disabled={field.disabled() !== null}
+      disabled={off().disabled}
+      aria-disabled={off().ariaDisabled}
       aria-invalid={problem() ? "true" : undefined}
       aria-describedby={describedBy()}
-      onChange={(e) => field.pick(e.currentTarget.checked)}
+      onChange={(e) => {
+        if (off().ignore) return;
+        field.pick(e.currentTarget.checked);
+      }}
     />
   );
   return (
@@ -261,6 +291,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const fid = `setting-${id}`;
   const problem = () => field.problem();
   const why = rowWhy(field);
+  const off = () => controlOff(field);
   // The group carries the row's lines; each radio names the page's reading line itself, as every control does.
   const describedBy = rowDescribedBy(field, fid, why, { reading: false });
   const words = (value: T): OptionCopy | undefined => {
@@ -289,11 +320,15 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     name={fid}
                     value={key}
                     checked={Object.is(rowValue(field), value)}
-                    disabled={field.disabled() !== null}
+                    disabled={off().disabled}
+                    aria-disabled={off().ariaDisabled}
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
                     aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
-                    onChange={() => field.pick(value)}
+                    onChange={() => {
+                      if (off().ignore) return;
+                      field.pick(value);
+                    }}
                   />
                   <span class="toggle-box" aria-hidden="true" />
                   <span class="choice-text">
@@ -331,6 +366,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
  */
 function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
   const why = rowWhy(field);
+  const off = () => controlOff(field);
   const label = (
     <>
       {field.decl.label}
@@ -367,12 +403,18 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     errorOnly: true,
     errorMark: `${id}#problems`,
     get disabled() {
-      return field.disabled() !== null;
+      return off().disabled;
+    },
+    get "aria-disabled"() {
+      return off().ariaDisabled;
     },
     get describedBy() {
       return [readingId(field), why() && `${fid}-why`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
-    onInput: (raw: string) => field.input(raw),
+    onInput: (raw: string) => {
+      if (off().ignore) return;
+      field.input(raw);
+    },
   };
 }
 
@@ -507,8 +549,11 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
               <input
                 type="checkbox"
                 checked={props.values[o.key] ?? o.default}
-                disabled={props.disabled}
-                onChange={(e) => props.onChange(o.key, e.currentTarget.checked)}
+                aria-disabled={props.disabled ? "true" : undefined}
+                onChange={(e) => {
+                  if (props.disabled) return;
+                  props.onChange(o.key, e.currentTarget.checked);
+                }}
               />
               <span class="confirm-option-label">{o.label}</span>
             </label>
@@ -620,10 +665,14 @@ export function ButtonRow(props: ButtonRowProps) {
             data-item={id}
             title={props.title}
             aria-label={props.name}
-            disabled={action.disabled() !== null || action.running()}
+            disabled={action.disabled() !== null}
+            aria-disabled={action.disabled() === null && action.running() ? "true" : undefined}
             aria-busy={action.running() ? "true" : undefined}
             aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
-            onClick={press}
+            onClick={() => {
+              if (action.disabled() !== null || action.running()) return;
+              press();
+            }}
           >
             {action.running() && look.busy ? look.busy : label()}
           </button>
@@ -642,7 +691,15 @@ export function ButtonRow(props: ButtonRowProps) {
                 <Show when={a().gate}>
                   {(g) => (
                     <div data-item={`${id}#input`}>
-                      <TextField id={`${id}-gate`} label={g().label} value={action.typed()} onInput={(v) => action.input(v)} disabled={action.running()} />
+                      <TextField
+                        id={`${id}-gate`}
+                        label={g().label}
+                        value={action.typed()}
+                        onInput={(v) => {
+                          if (!action.running()) action.input(v);
+                        }}
+                        aria-disabled={action.running() ? "true" : undefined}
+                      />
                     </div>
                   )}
                 </Show>
@@ -658,8 +715,12 @@ export function ButtonRow(props: ButtonRowProps) {
                     type="button"
                     class="button"
                     data-item={`${id}#${parts()?.yes ?? "now"}`}
-                    disabled={action.running() || gateOpen()}
-                    onClick={() => reply(true)}
+                    disabled={gateOpen()}
+                    aria-disabled={action.running() || gateOpen() ? "true" : undefined}
+                    onClick={() => {
+                      if (action.running() || gateOpen()) return;
+                      reply(true);
+                    }}
                   >
                     {props.confirmCopy?.confirm ?? label()}
                   </button>

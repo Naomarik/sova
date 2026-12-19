@@ -179,6 +179,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const landed = cells.cell<readonly string[] | null>(null);
   /** An immediate form's fields' own saves, by id, since each one's last change. */
   const atOnce = cells.cell<Readonly<Record<string, AtOnce>>>({});
+  /** The bound parts each setting's last save wrote (item 94): a part's result belongs only to the part it wrote. */
+  const writtenParts = new Map<string, ReadonlySet<string>>();
   /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
   let generation = 0;
   const u = cells.untracked;
@@ -202,6 +204,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
   /** The parts each composite's editor bound (`form.part`), in the order they were bound. */
   const partSpecs = new Map<string, Map<string, PartSpec<unknown, unknown>>>();
+  /** The part's value inside a whole composite value (its spec's read, else the whole object read by key). */
+  const readPartOf = (p: PartSpec<unknown, unknown>, whole: unknown): unknown =>
+    p.read ? p.read(whole) : whole && typeof whole === "object" ? (whole as AnyValues)[p.key] : undefined;
   const partProblem = (id: string, p: PartSpec<unknown, unknown>): string | null => {
     const raw = typed.get()[`${id}#${p.key}`];
     if (raw === undefined) return null;
@@ -245,9 +250,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
 
   /**
    * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
-   * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed.
+   * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed. Typed text is cleared
+   * only for the fields the save carried (item 124): a field the save didn't write keeps what was typed into it (its
+   * box and draft unchanged).
    */
-  const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>) => {
+  const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>, carried: ReadonlySet<string>) => {
     const d = draft.get();
     const t = typed.get();
     const next: AnyValues = {};
@@ -255,7 +262,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const id of ids) {
       const untouched = d === null || base === null || (same(d[id], base[id]) && sameTyped(t, typedBase, id));
       next[id] = untouched ? (fresh.values as AnyValues)[id] : d![id];
-      if (!untouched) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
+      if (!untouched || !carried.has(id)) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
     }
     read.set(fresh);
     draft.set(next);
@@ -283,7 +290,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     // A successful read clears any prior save error and its derived warnings (item 92); the draft and its Changed
     // marks stay, so Save is still offered for unsaved edits.
     ERROR_CLEARERS.get(form)?.();
-    u(() => settle(fresh, readValues(), {}));
+    writtenParts.clear();
+    u(() => settle(fresh, readValues(), {}, new Set()));
   }
 
   /** One write of the form as it is now: read afresh, rebase, write, take the answer. */
@@ -293,6 +301,17 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     // The draft as saved: every field's value now (a valid box's typed value included).
     const sent: AnyValues = u(() => Object.fromEntries(ids.map((id) => [id, valueNow(id)])));
     const typedAtStart = u(typed.get);
+    // The settings this save carries: those whose value sent differs from the read (item 124 clears typed text only for them).
+    const carried = new Set(ids.filter((id) => !same(sent[id], base[id])));
+    // Item 94: which bound parts of each setting this save writes (those whose value differs from the read).
+    writtenParts.clear();
+    for (const id of ids) {
+      const specs = partSpecs.get(id);
+      if (!specs) continue;
+      const keys = new Set<string>();
+      for (const [key, p] of specs) if (!same(readPartOf(p, sent[id]), readPartOf(p, base[id]))) keys.add(key);
+      writtenParts.set(id, keys);
+    }
     saving.set(true);
     error.set(null);
     landed.set(null);
@@ -303,12 +322,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const lockedNow = u(lockNow);
       if (lockedNow) {
         // Take the read as a load does: the edits stay edits, every field left alone follows the server.
-        u(() => settle(fresh, base, {}));
+        u(() => settle(fresh, base, {}, new Set()));
         return { status: "refused", message: lockedNow, partial: false };
       }
       const next = rebased(fresh, sent, base);
       if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
-        u(() => settle(fresh, sent, typedAtStart));
+        u(() => settle(fresh, sent, typedAtStart, carried));
         landed.set([]);
         return { status: "saved", notes: [] };
       }
@@ -316,7 +335,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (gen !== generation) return a.ok ? { status: "saved", notes: a.notes ?? [] } : { status: a.outcome, message: a.message, setting: a.setting, partial: a.partial, http: a.status };
       if (a.ok) {
         const answer = checked(a.read);
-        u(() => settle(answer, sent, typedAtStart));
+        u(() => settle(answer, sent, typedAtStart, carried));
         landed.set(a.notes ?? []);
         return { status: "saved", notes: a.notes ?? [] };
       }
@@ -325,7 +344,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
         // the rest stay edits. A read that fails here leaves the last one.
         const now = await spec.read(transport).then(checked).catch(() => null);
-        if (now && gen === generation) u(() => settle(now, readValues(), typed.get()));
+        if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
       }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
@@ -528,7 +547,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (b) return b as PartBinding<P>;
       if (!partSpecs.has(id)) partSpecs.set(id, new Map());
       partSpecs.get(id)!.set(p.key, p);
-      const readPart = (whole: unknown): unknown => (p.read ? p.read(whole) : whole && typeof whole === "object" ? (whole as AnyValues)[p.key] : undefined);
+      const readPart = (whole: unknown): unknown => readPartOf(p, whole);
       const withPart = (whole: unknown, part: unknown): unknown => (p.toValue ? p.toValue(whole, part) : { ...((whole as AnyValues | null) ?? {}), [p.key]: part });
       const wholeNow = (): unknown => draft.get()?.[id] ?? readValues()?.[id];
       const set = (part: unknown) => draft.set({ ...draft.get()!, [id]: withPart(wholeNow(), part) });
@@ -556,7 +575,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           const f = inForce();
           return f?.why === "overridden" ? (f.from ?? `${p.label} is set elsewhere.`) : null;
         },
-        atOnce: () => field.atOnce(),
+        // Item 94: only the part the last save wrote draws its result; another part of the same composite sees null.
+        atOnce: () => {
+          const s = field.atOnce();
+          return s !== null && writtenParts.get(id)?.has(p.key) === true ? s : null;
+        },
+        written: () => writtenParts.get(id)?.has(p.key) === true,
         input(raw: string) {
           if (u(lockNow)) return;
           u(() => {
@@ -604,6 +628,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       draft.set({ ...r });
       typed.set({});
       atOnce.set({});
+      writtenParts.clear();
     },
     reset() {
       HELD.get(form)?.hold?.close();
@@ -615,6 +640,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       loadError.set(null);
       landed.set(null);
       atOnce.set({});
+      writtenParts.clear();
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
   ERROR_CLEARERS.set(form, () => {

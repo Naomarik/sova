@@ -246,9 +246,10 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = []
  */
 const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {};
 
-/** Native `<button>` elements in a comment-stripped source text. */
+/** Native `<button>` elements without a `data-local` name in a comment-stripped source text: a named local button
+ * belongs to LOCAL_BUTTONS, not to the shrink-only interim list. */
 function rawButtons(text: string): number {
-  return [...text.matchAll(/<button\b/g)].length;
+  return rawButtonLocals(text).filter((b) => b.name === null).length;
 }
 
 /** What is wrong with the kit-drawn screens' raw button counts against the shrink-only interim list (empty when all is well). */
@@ -575,6 +576,13 @@ test("item 88: raw buttons waiting on kit work stay in the shrink-only BUTTON_IN
   assert.deepEqual(interimProblems({ [file]: 9 }, interim), [`${file}: listed 10, draws 9`]);
   assert.deepEqual(interimProblems({ "src/components/Other.tsx": 3 }, interim), ["src/components/Other.tsx: 3 raw <button>"]);
   assert.deepEqual(interimProblems({}, interim), [], "a file not yet kit-drawn is dormant in the interim list");
+  // A kit-drawn screen drawing one registered data-local button and no interim entry passes: the interim scan counts
+  // only unnamed raw buttons (a named local button belongs to LOCAL_BUTTONS, not the shrink-only interim list).
+  const fixture = "src/components/Fixture.tsx";
+  const text = `export const F = () => <button type="button" data-local="Copy Path">Copy Path</button>;`;
+  assert.deepEqual(localButtonProblems([{ file: fixture, text }], [{ file: fixture, name: "Copy Path", why: "copies the path" }], () => text), [], "the data-local button is registered");
+  assert.deepEqual(interimProblems({ [fixture]: rawButtons(stripComments(text)) }, {}), [], "a registered local button counts as no interim raw button");
+  assert.equal(rawButtons(stripComments(`<button type="button">Go</button>`)), 1, "an unnamed raw button still counts for the interim list");
   // The real tree: the interim counts match the kit-drawn screens' raw buttons (none waiting now).
   assert.deepEqual(kitDrawnInterimProblems(), []);
 });

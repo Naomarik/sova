@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./settings-kit/all-declarations.test.helper";
 import { FRAME_DRAWS } from "./settings/frame-draws";
+import { declOf } from "../../shared/settings/index";
 import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
 
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
@@ -1078,6 +1079,59 @@ test("item 52: R1 confirms a part action's open confirm under its own <base>#<ke
   assert.equal(confirmProblems("general", confirm(`<p>Try again?</p><button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button>`), [part]).length, 1);
 });
 
+test("item 123: R1 checks a reorder control's parity mark, plain-data labels and accessible names, and the list's ends", async () => {
+  const { reorderProblems } = await import("./settings-kit/r1.test.helper");
+  const COPY = { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" };
+  const page = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.claude-order#move": COPY } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="accounts">${body}</div>`;
+  const control = (index: number, count: number, o: { mark?: string | false; upLabel?: string; downLabel?: string; upName?: string; downName?: string; upOff?: boolean; downOff?: boolean } = {}) => {
+    const mark = o.mark === false ? "" : ` data-item="${o.mark ?? "accounts.claude-order#move"}"`;
+    const upOff = o.upOff ?? index === 0;
+    const downOff = o.downOff ?? index === count - 1;
+    return (
+      `<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="${index}" data-reorder-count="${count}"${mark}>` +
+      `<button type="button" class="button button-sm button-ghost" data-reorder-by="up" aria-label="${o.upName ?? `Move Login ${index + 1} up`}"${upOff ? " disabled" : ""}>${o.upLabel ?? "Up"}</button>` +
+      `<button type="button" class="button button-sm button-ghost" data-reorder-by="down" aria-label="${o.downName ?? `Move Login ${index + 1} down`}"${downOff ? " disabled" : ""}>${o.downLabel ?? "Down"}</button>` +
+      `</span>`
+    );
+  };
+  // A middle item passes: names match the plain-data templates with any item name filled in, labels are the copy's.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), []);
+  // First item's Up and last item's Down are off; a middle item's buttons on.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3) + control(2, 3))]), []);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the first item's Up is on"]);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(2, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the last item's Down is on"]);
+  // Fewer than two items draws no reorder controls.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 1))]), ["accounts.claude-order#move: draws reorder controls for a list of 1 item(s) (fewer than two draws none)"]);
+  // A screen literal for the label or the name is red (the words must be the plain-data copy's).
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upLabel: "Earlier" }))]), [
+    'accounts.claude-order#move: its up button says "Earlier", not the plain-data label "Up"',
+  ]);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upName: "Move Login 2" }))]), [
+    'accounts.claude-order#move: its up button is named "Move Login 2", not the plain-data template "Move {item} up" filled with the item',
+  ]);
+  // No aria-label: the visible label names it, not the template — red.
+  assert.deepEqual(
+    reorderProblems("accounts", page as never, [editor(`<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="1" data-reorder-count="3" data-item="accounts.claude-order#move"><button type="button" data-reorder-by="up">Up</button><button type="button" data-reorder-by="down" aria-label="Move Login 2 down">Down</button></span>`)]),
+    ['accounts.claude-order#move: its up button is named "Up", not the plain-data template "Move {item} up" filled with the item'],
+  );
+  // The parity mark is required and must name a declared setting of the editor.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: false }))]), [
+    "accounts.claude-order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
+  ]);
+  const wrongMark = { ...page, sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.pool-order#order": COPY } }] }] };
+  assert.deepEqual(reorderProblems("accounts", wrongMark as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: "accounts.pool-order#order" }))]), [
+    "accounts.pool-order#order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
+  ]);
+  // No plain-data words in the page editor's copy for that mark: red (never a screen literal).
+  const noCopy = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"] }] }] };
+  assert.deepEqual(reorderProblems("accounts", noCopy as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), [
+    'accounts.claude-order#move: has no plain-data reorder words in the copy of the editor accounts (a ReorderCopy under "accounts.claude-order#move")',
+  ]);
+  // A control outside the editor's region is not judged here.
+  assert.deepEqual(reorderProblems("accounts", noCopy as never, [control(1, 3, { upOff: false, downOff: false })]), []);
+});
+
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const { renderToString } = await import("solid-js/web");
@@ -1178,10 +1232,10 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
   const named = await r1.drawNamedStates(screen, page, specs, html);
   const held = named.find((n) => n.name === "visit-held")!;
   assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
-  assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
+  assert.equal((screen.actions?.["general.check-now"]! as import("../../shared/settings-kit").ButtonBinding).error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
   // Leaving the screen still clears it (item 92 stays green): the visit's end is given the page's own actions.
   endVisit([], [screen.actions!["general.check-now"]!]);
-  assert.equal(screen.actions?.["general.check-now"]!.error(), null);
+  assert.equal((screen.actions?.["general.check-now"]! as import("../../shared/settings-kit").ButtonBinding).error(), null);
 });
 
 test("desk 2 (c): R1's named states tick once before each state's enter, so the previous render's deferred cleanup has run and can't wipe what the next state prepared", async () => {
@@ -1265,4 +1319,44 @@ test("item 65: R1 confirms an open confirm draws every question line, its own ye
   assert.deepEqual(confirmProblems("general", "<p>nothing</p>", [action]), ['confirm general.probe-confirm-r1: its confirm group (role="group" marked general.probe-confirm-r1#<part>) isn\'t drawn']);
   // No open confirm (nothing asking): no checks.
   assert.deepEqual(confirmProblems("general", "<p>nothing</p>", []), []);
+});
+
+test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, named by the declaration's filled template, and at least one sample item drawn", async () => {
+  const { filledTemplateMatches, formsOver, isSwitchList, switchListProblems } = await import("./settings-kit/r1.test.helper");
+  const decl = declOf("models.providers-off")!;
+  assert.equal(isSwitchList(decl), true, "a list whose label is a template is a switch list");
+  assert.equal(isSwitchList(declOf("decisions.exclusions")!), false, "a list with a plain label is no switch list");
+  assert.ok(filledTemplateMatches("Enable <provider>", "Enable Z.ai"));
+  assert.ok(!filledTemplateMatches("Enable <provider>", "Enable <provider>"), "the literal placeholder is not a filled template");
+  assert.ok(!filledTemplateMatches("Enable <provider>", "Enable "), "a blank fill is not a filled template");
+  const spec = {
+    screen: "models",
+    label: "Models",
+    save: "staged",
+    settings: ["models.providers-off"],
+    read: async () => ({ values: { "models.providers-off": [] } }),
+    write: async () => ({ ok: true, read: { values: { "models.providers-off": [] } } }),
+  } as never;
+  const formWith = (key: string, label: string) => {
+    const form = formsOver([spec])[0]!;
+    form.part("models.providers-off" as never, { key, label, kind: "switch", read: () => true, toValue: (_w: unknown, on: unknown) => (on ? [] : [key]) } as never);
+    return form;
+  };
+  const row = (key: string, label: string) =>
+    `<div class="field setrow row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
+  const decls = [decl];
+  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [], "an item switch marked models.providers-off#zai and named Enable Z.ai passes");
+  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("groq", "Turn Groq off")] }], decls), [
+    'models.providers-off#groq: its label "Turn Groq off" isn\'t the declared template "Enable <provider>" filled in',
+  ]);
+  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Turn Z.ai off"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [
+    'models.providers-off#zai: named "Turn Z.ai off", not the declared template "Enable <provider>" filled in',
+  ]);
+  assert.deepEqual(switchListProblems("models", [{ out: "<div></div>", forms: [formWith("zai", "Enable Z.ai")] }], decls), [
+    "models.providers-off: no sample item switch is drawn (at least one <id>#<item> switch is expected)",
+  ]);
+  // Item 93's parity mark rule: the item marks stand for the setting's mark; no item mark leaves the item missing.
+  const items: [string, ParityItem][] = [["MOD-016", { to: "models.providers-off", text: 'Switch "Enable <provider>"' }]];
+  assert.deepEqual(missingMarks("models", items, new Set(["models.providers-off#zai"]), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), []);
+  assert.deepEqual(missingMarks("models", items, new Set(), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), ["MOD-016 → models.providers-off"]);
 });

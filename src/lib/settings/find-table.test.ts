@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Page } from "../../../shared/settings-kit";
-import { fact, searchLabelOf, setting, type Decl, type Screen } from "../../../shared/settings/declare";
+import { action, fact, searchLabelOf, setting, type Decl, type Screen } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
 import { sectionIds, sectionShape } from "../settings-kit/section";
@@ -315,6 +315,65 @@ test("the find box over the table answers as search over the declarations and Ki
     }
     assert.deepEqual(differ.slice(0, 5), [], `${name}: ${differ.length} of ${queries.length * facts.length} answers differ`);
   }
+});
+
+test("item 89: an action's find entry (parts included) follows the setting visibility rule: its own visibleWhen/available, and a section's 115 condition that hides where it is placed", () => {
+  const gate = setting<boolean>({
+    id: "organizations.r2-gate",
+    kind: "switch",
+    label: "R2 gate",
+    default: false,
+    store: "baton",
+    key: "r2Gate",
+    save: "staged",
+    followers: [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }],
+  });
+  const guarded = action({
+    id: "organizations.r2-act",
+    label: "R2 act",
+    words: ["r2 act"],
+    visibleWhen: { setting: "organizations.r2-gate", equals: true, because: "Turn the gate on first." },
+    available: { when: "r2-fact", because: "Not on this computer." },
+    parts: [{ key: "go", label: "R2 go" }],
+    effects: [{ context: "server", when: "at-once", by: ["server/x.ts"] }],
+  });
+  const placed = action({
+    id: "organizations.r2-plain",
+    label: "R2 plain",
+    words: ["r2 plain"],
+    effects: [{ context: "server", when: "at-once", by: ["server/x.ts"] }],
+  });
+  // The unconditioned action sits in a page section whose own 115 condition fails while the gate is off.
+  const page = {
+    screen: "organizations",
+    sections: [{ id: "acts", title: "Actions", when: { setting: "organizations.r2-gate", equals: true }, items: [{ button: "organizations.r2-plain" }] }],
+  } as unknown as Page<Screen>;
+  const table = findTable([gate, guarded, placed] as never, { organizations: page } as never, () => true);
+  const find = findIn(table);
+  const ids = (q: string, values: Record<string, unknown>, holds: Record<string, boolean>) =>
+    find(q, { values, holds })
+      .filter((e) => e.screen === "organizations" && e.id !== undefined)
+      .map((e) => e.id);
+  const gateOn = { "organizations.r2-gate": true };
+  // (1) The action's own visibleWhen and available: hidden or unavailable means not listed, and its part follows it.
+  assert.deepEqual(ids("R2 act", {}, { "r2-fact": true }), [], "hidden by its own visibleWhen: the action is not listed");
+  assert.deepEqual(ids("R2 act", gateOn, { "r2-fact": false }), [], "unavailable on this computer: the action is not listed");
+  assert.deepEqual(ids("R2 act", gateOn, { "r2-fact": true }), ["organizations.r2-act"], "shown and available: the action is listed");
+  assert.deepEqual(ids("R2 go", gateOn, { "r2-fact": true }), ["organizations.r2-act#go"], "its declared part is listed with it");
+  assert.deepEqual(ids("R2 go", {}, { "r2-fact": true }), [], "the part is unlisted with its base while hidden");
+  assert.deepEqual(ids("R2 go", gateOn, { "r2-fact": false }), [], "the part is unlisted with its base while unavailable");
+  // (2) The section's own 115 condition: while it fails, an unconditioned action placed there is not listed either.
+  //      It is the section's one item, so the action folds into the section's hit (item = the action's id).
+  assert.deepEqual(ids("R2 plain", {}, {}), [], "a page section's failing when hides the unconditioned action placed in it");
+  assert.deepEqual(
+    find("R2 plain", { values: gateOn, holds: {} })
+      .filter((e) => e.screen === "organizations")
+      .map((e) => [e.kind, e.section, e.item]),
+    [["section", "acts", "organizations.r2-plain"]],
+    "the action is found through its section's hit while the section's when holds",
+  );
+  assert.ok(!find("Actions", { values: {}, holds: {} }).some((e) => e.kind === "section" && e.screen === "organizations"), "the section is not listed while its when fails");
+  assert.ok(find("Actions", { values: gateOn, holds: {} }).some((e) => e.kind === "section" && e.screen === "organizations"), "the section is listed while its when holds");
 });
 
 test("item 134: a condition-only fact (named by a visibleWhen) has no find row and needs no section", () => {

@@ -36,7 +36,7 @@ import { watchUpdates } from "./lib/updates";
 import { actSessionCount, setAppBadge } from "./lib/push";
 import { firstBaseline, helloNews, weighHello, HELLO_POLL_MS, meshReadInit, pathOfViewKey, sessionViewKey, watchMove, HOST_CONFIRM_MS, seedPeerList, setHostCheck, type HelloBaseline, type PendingHost, type HelloChange, sessionHrefOn } from "./lib/mesh";
 import { activeHostFilter, hostScope, noteSessionsHidden, sessionsHiddenBy } from "./lib/mesh";
-import { hostLabel, hostOf, isMeshHash, joinHostLists, linkedSessionRow, meshRetryDelay, meshState, meshOn, meshPeers, mergePeerLists, noteHost, notePeerOrgs, notePeerProjects, notePeerSessions, peerCantOpen, peerInfo, sameMeshInfo, sessionRouteFromHash, updateNeededFor, setMeshState } from "./lib/mesh";
+import { hostLabel, hostOf, isMeshHash, joinHostLists, linkedSessionRow, meshRetryDelay, meshState, meshOn, meshPeers, mergePeerLists, noteHost, notePeerOrgs, notePeerProjects, notePeerSessions, peerCantOpen, peerInfo, sameMeshInfo, selfName, sessionRouteFromHash, updateNeededFor, setMeshState } from "./lib/mesh";
 import { bindKey } from "./commands/keys";
 import { composerOf } from "./commands/composers";
 import { DETAILS_BESIDE_QUERY, OVERLAY_CANDIDATES, startTyping } from "./lib/type-anywhere";
@@ -510,7 +510,7 @@ export function App() {
     fetchMesh(meshReadInit(meshOn()))
       .then((s) => {
         meshFailures = 0;
-        servedBy ??= { id: s.self.id, label: s.self.label || s.self.hostname };
+        servedBy ??= { id: s.self.id, label: selfName(s) };
         // An answer that says what the last one did keeps the last state: every poll would
         // otherwise hand each reader of the mesh a fresh object (lib/mesh `sameMeshInfo`).
         setMeshState((prev) => (sameMeshInfo(prev, s) ? prev : s));

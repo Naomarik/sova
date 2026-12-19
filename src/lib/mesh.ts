@@ -35,7 +35,13 @@ export const meshOn = (): boolean => meshPeers().length > 0;
 export const peerInfo = (id: string): PeerStatus | undefined => meshPeers().find((p) => p.id === id);
 /** What a host is called in the UI: its label, else its id. */
 export const hostLabel = (id: string): string => peerInfo(id)?.label || id;
-export const selfLabel = (): string => state()?.self.label || state()?.self.hostname || "This host";
+/** The name a mesh answer gives this host: its label, else its hostname, else "" (not yet named). */
+export const selfNameOf = (mesh: Pick<MeshInfo, "self"> | null | undefined): string => mesh?.self.label || mesh?.self.hostname || "";
+/** The name the page shows for this host: its label, else its hostname, else "This host". */
+export const selfName = (mesh: Pick<MeshInfo, "self"> | null | undefined): string => selfNameOf(mesh) || "This host";
+export const selfLabel = (): string => selfName(state());
+/** This host's machine name in a mesh answer: its dnsName, else its hostname (never the label). */
+export const selfHostName = (mesh: Pick<MeshInfo, "self"> | null | undefined): string | undefined => mesh?.self.dnsName ?? mesh?.self.hostname;
 
 /** Peers whose last session list answer was `denied` (§mesh.peers/grants): they answer, and keep
     their sessions from this host. */

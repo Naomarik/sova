@@ -60,7 +60,41 @@ async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keys
   };
 }
 /** An Accounts page already open keeps the row it loaded (createResource, once per mount) until it is opened again. */
-const ACCOUNTS_OPEN = { pending: "an Accounts page already open in another tab, which loads its row once when it opens: the page's modules load once per process here" } as const;
+const ACCOUNTS_OPEN = { pending: "an Accounts page already open in another tab, which loads its row once when it opens: closed by an Accounts client test over that page's own reads (or the lead's meshInForce consumer move) — the page's modules load once per process here" } as const;
+
+/** The open page's mesh state, filled from GET /api/mesh as the page fills it: the client source every host-name reader shares. */
+async function meshPageName(env: ProofEnv): Promise<string> {
+  const res = await env.request("/api/mesh");
+  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+  const state = await res.json();
+  const { setMeshState, selfLabel } = await import("../../../src/lib/mesh");
+  setMeshState(state as never);
+  return selfLabel();
+}
+
+/** The open Mesh page's Front door card: yourFrontDoor over the mesh state GET /api/mesh fills. */
+async function meshPageDoor(env: ProofEnv): Promise<string | null> {
+  const res = await env.request("/api/mesh");
+  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+  const state = await res.json();
+  const { setMeshState, meshState } = await import("../../../src/lib/mesh");
+  const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
+  setMeshState(state as never);
+  return yourFrontDoor(meshState());
+}
+
+/** The open Accounts page's pool banner source, read when its tab opens (GET /api/claude/accounts): keysOnlyNote's title. */
+async function accountsPoolBanner(env: ProofEnv): Promise<string | null> {
+  const res = await env.request("/api/claude/accounts");
+  if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
+  const pool = ((await res.json()) as { pool?: ClaudePoolInfo }).pool;
+  if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
+  const { keysOnlyNote } = await import("../../../src/lib/claude-pool");
+  return keysOnlyNote(pool)?.title ?? null;
+}
+const OPEN_PAGE_NAME = { take: meshPageName, observe: async (_h: unknown, env: ProofEnv) => meshPageName(env) };
+const OPEN_PAGE_DOOR = { take: meshPageDoor, observe: async (_h: unknown, env: ProofEnv) => meshPageDoor(env) };
+const OPEN_PAGE_BANNER = { take: accountsPoolBanner, observe: async (_h: unknown, env: ProofEnv) => accountsPoolBanner(env) };
 /**
  * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET
  * /api/settings/accounts/keys's meshSharesLogins): whether it asks to remove the key here and on the mesh computers.
@@ -245,7 +279,7 @@ export const MESH_BINDINGS = {
           opened: { none: PEER_REFUSAL_AFRESH },
         },
         {
-          pending: "a kept settings copy names this host only when b hands back a settings document this host made and it replaces a newer one here (server/sync/index.ts deviceName's own branch, into server/sync/docs.ts keep): no exchange in this world does",
+          pending: "a kept settings copy names this host only when b hands back a settings document this host made and it replaces a newer one here (server/sync/index.ts deviceName's own branch, into server/sync/docs.ts keep): closed by a sync docs exchange test where b hands back a settings copy this host made — no exchange in this world does",
           by: "server/sync/docs.ts",
         },
         {
@@ -331,14 +365,45 @@ export const MESH_BINDINGS = {
           expect: (v: string | null) => v ?? hostId,
           opened: { none: "the Transport agent's dependencies, made once before any save as at Sova's start, name the device anew at each sentence" },
         },
-        { pending: "the name a transport sent from here gives its destination (server/transport/source.ts's offer and package, sourceLabel and nodeLabel): needs a transport started from a chat here", by: "server/transport/routes.ts" },
+        { pending: "the name a transport sent from here gives its destination (server/transport/source.ts's offer and package, sourceLabel and nodeLabel): closed by a transport receiver test (server/settings-proof/transport.test.ts) with a transport started from a chat here — this world starts none", by: "server/transport/routes.ts" },
       ],
       page: [
-        { pending: "shows the name it polls (GET /api/mesh) in a Solid signal of its own module, which no proof loads", by: "src/lib/mesh.ts" },
-        { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/components/MeshView.tsx" },
-        { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/components/MeshHostMenu.tsx" },
-        { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/App.tsx" },
-        { pending: "the name a linked agent on this host is shown under (linkHostLabel over GET /api/mesh) needs the mesh's state to name this host's node, which only a running listener learns: this world runs none", by: "src/lib/links.ts" },
+        {
+          seam: "src/lib/mesh.ts selfLabel/selfName over the mesh state (meshState, filled from GET /api/mesh): the name the page calls this host",
+          observe: meshPageName,
+          expect: (v: string | null) => v ?? hostId,
+          opened: OPEN_PAGE_NAME,
+        },
+        {
+          seam: "src/components/MeshView.tsx the host name (selfName over the page's mesh state, src/lib/mesh.ts selfLabel): the Served by line and this host's row",
+          observe: meshPageName,
+          expect: (v: string | null) => v ?? hostId,
+          opened: OPEN_PAGE_NAME,
+        },
+        {
+          seam: "src/components/MeshHostMenu.tsx selfName (selfLabel over meshState, GET /api/mesh's state): the host menu's name for this host",
+          observe: meshPageName,
+          expect: (v: string | null) => v ?? hostId,
+          opened: OPEN_PAGE_NAME,
+        },
+        {
+          seam: "src/App.tsx loadMesh's servedBy (selfName over the GET /api/mesh answer it sets as meshState): the host a page reached through the front door says served it",
+          observe: meshPageName,
+          expect: (v: string | null) => v ?? hostId,
+          opened: OPEN_PAGE_NAME,
+        },
+        {
+          seam: "src/lib/links.ts linkHostLabel over the mesh state (selfNameOf of GET /api/mesh's self.label): the name a linked agent on this host is shown under",
+          observe: async (env) => {
+            const res = await env.request("/api/mesh");
+            if (!res.ok) throw new Error(`the mesh answered ${res.status}`);
+            const info = (await res.json()) as { self: { id: string; label: string; hostname: string } };
+            const { linkHostLabel } = await import("../../../src/lib/links");
+            return linkHostLabel({ self: false, nodeId: "n-proof", hostLabel: "session host" }, { self: { ...info.self, nodeId: "n-proof" }, peers: [] });
+          },
+          expect: (v: string | null) => v ?? hostId,
+          opened: OPEN_PAGE_NAME,
+        },
         {
           seam: "src/lib/mesh-resync.ts sheetText (over GET /api/mesh/resync, as the Update hosts sheet loads it): the host its job runs from",
           observe: async (env) => {
@@ -351,7 +416,7 @@ export const MESH_BINDINGS = {
             return sheetText(b, info.self).job.split(":")[0];
           },
           expect: (v: string | null) => `The job runs from ${v ?? hostId}`,
-          opened: { pending: "an Update hosts sheet already open says the name it loaded until it loads again: the page's modules load once per process here" },
+          opened: { none: "the Update hosts sheet freezes the words it opened with (src/components/MeshResyncSheet.tsx), while the page's mesh state takes the saved name at once (src/lib/mesh-page-open.browser.test.ts); a sheet opened after the save reads the new name" },
         },
       ],
     },
@@ -509,7 +574,7 @@ export const MESH_BINDINGS = {
           return keysOnlyNote(pool)?.title ?? null;
         },
         expect: (v: string) => (v === "api-keys" ? "This device syncs API keys only, so it never borrows or keeps a Claude login." : null),
-        opened: ACCOUNTS_OPEN,
+        opened: OPEN_PAGE_BANNER,
       },
     },
   },
@@ -546,9 +611,9 @@ export const MESH_BINDINGS = {
             return yourFrontDoor((await res.json()) as MeshInfoView);
           },
           expect: (v: string | null) => v,
-          opened: { pending: "a Mesh page already open shows the address it last polled until its next poll: the page's modules load once per process here" },
+          opened: OPEN_PAGE_DOOR,
         },
-        { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads)", by: "src/lib/mesh-details.ts" },
+        { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads): closed by a client test over fetchMeshDetails/frontDoorLine in a browser-conditions pass, or when details move onto the client mesh source", by: "src/lib/mesh-details.ts" },
       ],
       server: {
         seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",

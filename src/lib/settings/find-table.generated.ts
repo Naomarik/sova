@@ -198,7 +198,6 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["keyboard.delete-set","action","Delete Set","delete set keyboard set remove",["delete set"],0,0,0],
   ["keyboard.reset-all","action","Reset All Keys","reset all keys undo defaults",["reset all keys"],0,0,0],
   ["keyboard.dismiss-moved","action","Dismiss","dismiss changed defaults sova s defaults have changed",["dismiss"],0,0,0],
-  ["mesh.on","fact","The mesh is on","the mesh is on peers sync linked computers",["the mesh is on"],0,0,0],
   ["mesh.host-name","text","This host's name","this host s name host name new session s host",["this host s name"],0,0,0],
   ["mesh.sync-settings","switch","Settings","settings keep in sync peers model policy mode defaults",["settings"],0,0,0],
   ["mesh.sync-themes","switch","Themes","themes keep in sync peers themes folder",["themes"],0,0,0],

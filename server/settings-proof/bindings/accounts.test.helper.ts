@@ -329,8 +329,10 @@ const CLAUDE_LOGINS_PLACES = "server/settings-proof/receiver-claude-logins-place
 const CLAUDE_SUMMARIES_TESTS = "server/settings-proof/claude-logins-summaries.integration.test.ts";
 const CLAUDE_ELSEWHERE = {
   // A chat's and a worker's Claude process: unit proofs at the provider loadout's fake spawn port (a worker's
-  // own flags), the running child held across the save (receiver-claude-provider.test.ts); the kept real chat
-  // witness is claude-logins.integration.test.ts.
+  // own flags), the running child held across the save (receiver-claude-provider.test.ts). Those tests build the
+  // SessionBridge and its ClaudeLogins themselves and hand them to the provider; the provider's own construction of
+  // them (registerClaudeCodeProvider: the process-wide bridge over hostLogins) is seen only by the kept real chat
+  // witness, claude-logins.integration.test.ts.
   turn: { provenIn: CLAUDE_PROVIDER_TESTS, by: "pi-config/extensions/claude-code/provider/index.ts" },
   workers: { provenIn: CLAUDE_PROVIDER_TESTS, by: "pi-config/extensions/claude-code/provider/index.ts" },
   // A researched answer's helper: its CLAUDE_CONFIG_DIR at the fake spawn port, at each request.

@@ -7,6 +7,9 @@
 //   (which Sova's composer calls directly) resolves the pick through the same registry and refuses a
 //   login that is off or absent.
 // Settings covered: `accounts.claude-logins` and `accounts.claude-order` (file claude-accounts.json).
+// The bridge and its login registry are built here and handed to the provider (registerProviderIfEnabled); the
+// provider's own construction of them (registerClaudeCodeProvider: the process-wide bridge over hostLogins) is seen
+// only by the kept real chat witness, claude-logins.integration.test.ts.
 // Also the places proven in the unit tier through the engine (proveOnePlace, binding saved through the app's
 // routes): a chat's and a worker's Claude child at its start, observed at the fake spawn port's
 // CLAUDE_CONFIG_DIR; a child held running across the save keeps its login, while the next child takes the new one.

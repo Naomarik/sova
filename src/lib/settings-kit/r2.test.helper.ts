@@ -556,6 +556,12 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     for (const c of [d.visibleWhen, d.enabledWhen]) if (c && ids.includes(c.setting as SettingOnlyId)) keeps.set(c.setting, [...(keeps.get(c.setting) ?? []), c.equals]);
   }
   const seeded = new Map<SettingOnlyId, { value: unknown; rowKey?: string }>();
+  const chosen: { nid: SettingOnlyId; nf: FieldBinding<any> | PartBinding<any>; edge: R2Edge }[] = [];
+  /** Puts the form's drafts back to the saved values plus the already chosen neighbour edges. */
+  const restore = () => {
+    form.discard();
+    for (const c of chosen) applyEdge(c.nf, c.edge);
+  };
   for (const nid of [...ids.filter((id) => keeps.has(id)), ...ids.filter((id) => !keeps.has(id))]) {
     if (nid === decl.id || conditions.has(nid)) continue;
     const nd = form.field(nid).decl as Setting<any>;
@@ -567,7 +573,7 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     const n = nd;
     if (!nf.shown() || nf.disabled() !== null) continue;
     const keep = keeps.get(nid) ?? [];
-    const edge = edgesOf(n, world).find(
+    const candidates = edgesOf(n, world).filter(
       (e) =>
         e.valid &&
         (e.input !== undefined || e.pick !== undefined) &&
@@ -575,10 +581,24 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
         !isDeepStrictEqual(e.value, nf.saved()) &&
         keep.every((v) => isDeepStrictEqual(e.value, v)),
     );
-    if (!edge) continue;
-    applyEdge(nf, edge);
-    assert.equal(nf.problem(), null, `${decl.id}: seeding its neighbour ${nid} with ${edge.why} has a problem: ${nf.problem()}`);
-    seeded.set(nid, { value: edge.value, ...(nRow !== undefined ? { rowKey: nRow } : {}) });
+    let picked: R2Edge | null = null;
+    for (const edge of candidates) {
+      applyEdge(nf, edge);
+      // Item 140: a candidate that leaves the form's own cross-field check invalid (a two-field rule such as
+      // Memory's fallback differing from its primary) is not a seeded value; try the next, never weaken the check.
+      if (nf.problem() === null && form.problem() === null) {
+        picked = edge;
+        break;
+      }
+      restore();
+    }
+    if (!picked) {
+      restore();
+      assert.equal(form.problem(), null, `${decl.id}: no neighbour value keeps the form's own check valid (${form.problem()})`);
+      continue;
+    }
+    chosen.push({ nid, nf, edge: picked });
+    seeded.set(nid, { value: picked.value, ...(nRow !== undefined ? { rowKey: nRow } : {}) });
   }
   if (form.dirty()) {
     const out = await sendForm(form);
@@ -593,9 +613,39 @@ async function quiesce(form: FormBinding<any>): Promise<void> {
   if (form.spec.save === "immediate" && form.saving()) await form.save();
 }
 
+/**
+ * A setting whose typical value R2 neither generates nor proves itself (item 117 follow-up, main chat choice (c)): the
+ * proof binding that proves it, by the proof helper's exported table and its row. R2 keeps the empty-box edge it
+ * proves, and records the typical value as proven by that binding; the "proven-by" check resolves the name against
+ * the proof's exported bindings and fails if it is renamed, removed or pending.
+ */
+export interface R2ProvenBy {
+  /** The proof helper module (repo-relative path). */
+  readonly module: string;
+  /** The binding table it exports (e.g. POOL_BINDINGS). */
+  readonly exports: string;
+  /** The binding's id in that table (the setting's id). */
+  readonly binding: string;
+}
+export const R2_PROVEN_BY: Readonly<Record<string, R2ProvenBy>> = {
+  "accounts.pool-keeper": { module: "server/settings-proof/bindings/accounts-pool.test.helper.ts", exports: "POOL_BINDINGS", binding: "accounts.pool-keeper" },
+};
+
+/** Resolves one R2_PROVEN_BY entry against the proof helper's exported binding table; fails when the table, the binding or its proof is gone. */
+export async function provenByBinding(id: string, entry: R2ProvenBy): Promise<unknown> {
+  const url = new URL(`../../../${entry.module}`, import.meta.url).href;
+  const mod = (await import(url)) as Record<string, unknown>;
+  const table = mod[entry.exports];
+  assert.ok(table && typeof table === "object", `${id}: its typical value is proven by ${entry.exports}["${entry.binding}"] in ${entry.module}, which exports no such binding table`);
+  const binding = (table as Record<string, unknown>)[entry.binding];
+  assert.ok(binding && typeof binding === "object", `${id}: its typical value is proven by ${entry.exports}["${entry.binding}"] in ${entry.module}, which is gone (renamed or removed)`);
+  assert.ok(!("pending" in (binding as object)), `${id}: its typical value's proof binding ${entry.exports}["${entry.binding}"] in ${entry.module} is pending, not proven`);
+  return binding;
+}
+
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
-  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy";
+  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by";
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
@@ -725,6 +775,47 @@ export const R2_CHECKS: readonly R2Check[] = [
           await prepareConditions(decl, form, world);
           applyEdge(f, edge);
           assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);
+          // Item 140: the form's own cross-field check (e.g. Memory's fallback differs from its primary) must accept the
+          // combination too. If a seeded neighbour conflicts with this edge, move that neighbour to another valid value
+          // (saved first, so this edge's save still leaves it alone); if no combination exists, fail naming the sentence.
+          if (form.problem() !== null) {
+            let moved = false;
+            for (const [nid, n] of [...neighbours]) {
+              const nd = form.field(nid).decl as Setting<any>;
+              const nf = bindingOf(nd, form, n.rowKey);
+              if (!nf.shown() || nf.disabled() !== null) continue;
+              const candidates = edgesOf(nd, world).filter(
+                (e) => e.valid && (e.input !== undefined || e.pick !== undefined) && !isDeepStrictEqual(e.value, n.value) && !isDeepStrictEqual(e.value, nf.saved()),
+              );
+              for (const cand of candidates) {
+                form.discard();
+                applyEdge(nf, cand);
+                if (nf.problem() !== null || form.problem() !== null) continue;
+                applyEdge(f, edge);
+                if (f.problem() !== null || form.problem() !== null) continue;
+                // Compatible: save the moved neighbour alone (this declaration's edge back at its saved value as it saves).
+                form.discard();
+                applyEdge(nf, cand);
+                if (nf.problem() !== null || form.problem() !== null) continue;
+                const movedOut = await sendForm(form);
+                assert.ok(
+                  movedOut.status === "saved" || (movedOut.status === "skipped" && movedOut.why === "clean"),
+                  `${decl.id}: moving neighbour ${nid} to ${cand.why} answered ${shown(movedOut)}`,
+                );
+                assert.deepEqual(await world.readOwner(nid, n.rowKey), cand.value, `${decl.id}: the moved neighbour ${nid} doesn't read back ${shown(cand.value)}`);
+                neighbours.set(nid, { value: cand.value, ...(n.rowKey !== undefined ? { rowKey: n.rowKey } : {}) });
+                applyEdge(f, edge);
+                if (f.problem() === null && form.problem() === null) {
+                  moved = true;
+                  break;
+                }
+              }
+              if (moved) break;
+              form.discard();
+              applyEdge(f, edge);
+            }
+            assert.ok(moved, `${decl.id}: no valid combination with its neighbours for ${edge.why}: ${form.problem() ?? "the form's own check refused it"}`);
+          }
           // A value the form already has stored (two edges parsing alike): nothing to write; the owner must hold it.
           if (isDeepStrictEqual(edge.value, f.saved())) {
             assert.deepEqual(await world.readOwner(id, rowKey), edge.value, `${decl.id}: the owner does not hold the saved ${edge.why}`);
@@ -885,6 +976,16 @@ export const R2_CHECKS: readonly R2Check[] = [
       } finally {
         form.reset();
       }
+    },
+  },
+  {
+    key: "proven-by",
+    title: (id) => `${id}: its typical value is proven by the proof binding ${R2_PROVEN_BY[id]?.binding ?? "?"} in ${R2_PROVEN_BY[id]?.module ?? "?"} ${R2_PROVEN_BY[id]?.exports ?? "?"}`,
+    applies: (decl) => Object.hasOwn(R2_PROVEN_BY, decl.id),
+    async run(decl) {
+      const entry = R2_PROVEN_BY[decl.id];
+      assert.ok(entry, `${decl.id}: no provenBy entry`);
+      await provenByBinding(decl.id, entry);
     },
   },
 ];

@@ -339,9 +339,9 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
  * every action's error, are cleared; drafts, Changed marks and declarations stay (item 92). Kit-internal: PageView
  * calls it on mount and on cleanup; tests call it to end a visit.
  */
-export function endVisit(forms: readonly FormBinding<any>[]): void {
+export function endVisit(forms: readonly FormBinding<any>[], actions: readonly ActionBinding[] = []): void {
   for (const f of forms) clearFormSaveError(f);
-  clearActionErrors();
+  clearActionErrors(actions);
 }
 
 /** Try Again on a read that failed: reads the form again (what its button runs). */
@@ -456,8 +456,9 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   // Client visits only (item 111): a server render's deferred cleanup (cleanNode) runs during the next render (R1's
   // named states) and would clear the next state's action error before its HTML is built.
   if (!isServer) {
-    onMount(() => endVisit(view.forms));
-    onCleanup(() => endVisit(view.forms));
+    const pageActions = () => Object.values(view.actions ?? {});
+    onMount(() => endVisit(view.forms, pageActions()));
+    onCleanup(() => endVisit(view.forms, pageActions()));
   }
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>

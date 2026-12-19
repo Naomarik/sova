@@ -941,8 +941,27 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
  * when the mark it belongs to may no longer be drawn). A quoted word found in none of them is unsaid.
  */
 export function textsOfMark(to: string, own: string, named: readonly string[], spoken: readonly string[] = []): string[] {
-  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)])), ...spoken.filter(Boolean)];
+  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el), ...titlesOf(el)])), ...spoken.filter(Boolean)];
 }
+
+/**
+ * The title attributes of a marked element and of every element inside it (item 95): words a browser shows on hover.
+ * Entities are read as their characters and tags stay text, so a "<provider>" placeholder in a title still matches.
+ */
+export function titlesOf(el: string): string[] {
+  return [...el.matchAll(/\stitle="([^"]*)"/g)].map((m) => attrTextOf(m[1]!)).filter(Boolean);
+}
+
+/** An attribute's words as a browser reads them: entities decoded, whitespace collapsed, tags never stripped. */
+const attrTextOf = (s: string): string =>
+  s
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
 export function placeholdersOf(el: string): string[] {
@@ -1081,6 +1100,9 @@ export async function drawNamedStates(
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();
+    // Desk 2 (c) / item 111: one tick before the state sets itself up, so the previous render's deferred SSR cleanup
+    // (cleanNode: a view's or row's onCleanup) has run first and can't wipe what this state prepares (an action error).
+    await new Promise((r) => setTimeout(r, 0));
     const b = await state.enter({ forms });
     // The app's one live region (`GlobalRegions`, src/components/ui.tsx) speaks what `announce()` set; a state leaves
     // its announcement in it when `enter` resolves. Read it and clear it so it never leaks into the next state.

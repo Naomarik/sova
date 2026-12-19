@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import { readStore, writeJsonStore, type StoreParse } from "../state-file";
 import { stateRoot } from "../state-root";
 import type { LocalSearchPhase, LocalSearchState, SearchSettings } from "../../shared/protocol";
+import { SEARCH } from "../../shared/settings/search";
+import { inForce } from "../../shared/settings/in-force";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { configuredEngines, detectEngine, lastLine, lookEngines, noEngineReason, runEngine, type EngineCandidate, type EngineProbe, type EngineRunner } from "./local-engine";
 
 /**
@@ -73,10 +76,26 @@ function parseStored(raw: unknown): StoreParse<SearchSettings> {
   return { ok: true, value: { version: 1, localService: raw.localService === true } };
 }
 
-/** The stored settings; missing or unusable reads as the defaults (off). */
+/** The switch this file keeps: its value in force, what is stored and why (the kit's read point shape). */
+export type SearchInForce = InForceOf<"search.local-service">;
+
+/**
+ * The file's one read point (rule R3): the Local search service switch's value in force, what is stored and why, by the
+ * shared in-force rule over its declaration, read afresh at every call. The file is read through the state store
+ * (state-file.ts readStore), which sets a damaged file aside and refuses writes over a newer or unreadable one; a file
+ * it can't use holds nothing, so the switch is off. The server's service (LocalService.on) and the GET answer through it.
+ */
+export function searchInForce(file = searchSettingsFile()): SearchInForce {
+  const read = readStore(file, (raw): StoreParse<unknown> => {
+    const judged = parseStored(raw);
+    return judged.ok ? { ok: true, value: raw } : judged;
+  }, { label: "search settings" });
+  return { "search.local-service": inForce(SEARCH["search.local-service"], { doc: read.state === "ok" ? read.value : undefined }) };
+}
+
+/** The stored settings in their shape, through the read point; missing or unusable reads as the defaults (off). */
 export function readSearchSettings(file = searchSettingsFile()): SearchSettings {
-  const r = readStore(file, parseStored, { label: "search settings" });
-  return r.state === "ok" ? r.value : searchSettingsDefaults();
+  return { version: 1, localService: searchInForce(file)["search.local-service"].value };
 }
 
 /** Strict: a PUT body `{ localService: boolean }` (a `version: 1` may ride along). */
@@ -159,7 +178,8 @@ export class LocalService implements LocalWebService {
   private readonly runner: EngineRunner;
   private readonly rpc: Rpc;
 
-  private settings: SearchSettings | null = null;
+  /** The switch as this service last saw it (null: not yet read), so a change it didn't make itself is acted on. */
+  private seen: boolean | null = null;
   private phase: LocalSearchPhase = "off";
   private why: string | undefined;
   private since = 0;
@@ -186,16 +206,20 @@ export class LocalService implements LocalWebService {
 
   // ── Settings and state ──
 
-  private loadSettings(): SearchSettings {
-    if (!this.settings) {
-      this.settings = readSearchSettings(this.settingsFile());
-      this.setPhase(this.settings.localService ? "ready" : "off");
-    }
-    return this.settings;
-  }
-
+  /**
+   * The switch now, read afresh from the file at every call (searchInForce). The first read sets the standing; a
+   * change seen after it that this service didn't save (the file edited by hand, or by another server) acts as the
+   * switch does: off stops every use and removes Sova's container, on is ready to start at the next call.
+   */
   on(): boolean {
-    return this.loadSettings().localService;
+    const on = searchInForce(this.settingsFile())["search.local-service"].value;
+    if (on !== this.seen) {
+      const first = this.seen === null;
+      this.seen = on;
+      if (first) this.setPhase(on ? "ready" : "off");
+      else void this.switched(on, !on).catch(() => {});
+    }
+    return on;
   }
 
   usable(): boolean {
@@ -263,7 +287,12 @@ export class LocalService implements LocalWebService {
     const was = this.on();
     const next: SearchSettings = { version: 1, localService: on };
     writeJsonStore(this.settingsFile(), next, { pretty: true });
-    this.settings = next;
+    this.seen = on;
+    await this.switched(on, was);
+  }
+
+  /** What turning the switch does, saved by this service or seen in the file: `was`, the switch before. */
+  private async switched(on: boolean, was: boolean): Promise<void> {
     this.gen++;
     this.jobAbort?.abort();
     const pending = this.job;

@@ -142,7 +142,7 @@ import { providerLimitsInfo, providerWaiting, saveProviderLimits } from "./provi
 import { modelDenial, readModelPolicy, writeModelPolicy } from "./model-policy";
 import { listThemes } from "./themes";
 import { registerScheduleRoutes } from "./schedule-routes";
-import { readWebSettings, writeWebSettings } from "./web-settings";
+import { antigravityOn, readWebSettings, writeWebSettings } from "./web-settings";
 import { alignSettingsInfo, saveAlignSettingsBody } from "./align-settings";
 import { readSummarizerSettings, writeSummarizerSettings } from "./topic-outline-settings";
 import { setBranchBulletWriter, summaryLineWriter } from "./merge-queue/branch-summaries";
@@ -1425,11 +1425,11 @@ export function buildApp(deps: AppDeps) {
     } catch {
       return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
     }
-    const wasAntigravity = readWebSettings().experimental.antigravity;
+    const wasAntigravity = antigravityOn();
     const result = writeWebSettings(body);
     // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
     // Read from the file: a save that failed part way (`partial`) may still have written it.
-    const antigravity = readWebSettings().experimental.antigravity;
+    const antigravity = antigravityOn();
     if (antigravity !== wasAntigravity) void antigravitySwitched(antigravity);
     // `partial`: the rest of the save was written and the plan hand-off's own file refused its key.
     if ("error" in result) return c.json({ error: result.error, ...(result.partial ? { partial: true } : {}) }, 400);

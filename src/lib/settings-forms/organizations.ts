@@ -32,8 +32,26 @@ const valuesOf = (s: BatonSettings): Values<Ids> => ({
   "organizations.assistant-model": plainPick(s.assistant),
 });
 
+/** The hand-off settings' GET asked of each transport and not answered yet. */
+const inFlight = new WeakMap<Transport, Promise<BatonSettings>>();
+/**
+ * The hand-off settings' GET, one at a time: a read asked while another is on its way shares its answer, so the form's
+ * read and the price row's as the screen opens are one request, as today. A write ends the sharing first: no read asked
+ * after a save takes an answer from before it.
+ */
+export function readBaton(t: Transport): Promise<BatonSettings> {
+  let p = inFlight.get(t);
+  if (!p) {
+    const asked = readRoute<BatonSettings>(t, BATON).finally(() => {
+      if (inFlight.get(t) === asked) inFlight.delete(t);
+    });
+    inFlight.set(t, (p = asked));
+  }
+  return p;
+}
+
 async function read(t: Transport): Promise<FormRead<Ids>> {
-  return { values: valuesOf(await readRoute<BatonSettings>(t, BATON)) };
+  return { values: valuesOf(await readBaton(t)) };
 }
 
 const BATON_IDS = [
@@ -52,6 +70,7 @@ const BATON_IDS = [
  * the answer is partial, never "unchanged".
  */
 async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
+  inFlight.delete(t);
   const was = fresh.values;
   const batonChanged = BATON_IDS.some((id) => next[id] !== was[id]);
   const assistantChanged = !samePick(next["organizations.assistant-model"], was["organizations.assistant-model"]);

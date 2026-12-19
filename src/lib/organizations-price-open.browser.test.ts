@@ -1,9 +1,12 @@
 // Run: pnpm test -- src/lib/organizations-price-open.browser.test.ts
-// Settings → Hand-off defaults' price row on an open page (ORG-018): the price fact keeps the line it read, so the page
-// reads it again when a save changes the saved default (src/lib/organizations-assistant.ts reloadPriceOnSave). Solid's
-// reactive (browser) build, the screen's own form (baton-settings-draft.ts organizationsForm) and its price fact made as
-// the screen makes it, a fake server behind fetch, no DOM. A page that keeps the old default's price after the save fails
-// here. The last test holds src/components/BatonSettings.tsx to these very reads. Time (R6): well under a second.
+// Settings → Hand-off defaults' price row on an open page (ORG-018), and how often the screen reads the hand-off
+// settings' route. Solid's reactive (browser) build, the screen's own form (baton-settings-draft.ts organizationsForm)
+// and its price fact made as the screen makes it (at its module's load), opened as BatonSettingsSection opens (the form's
+// load and the price's read, with the price following saves through src/lib/organizations-assistant.ts
+// reloadPriceOnSave), a fake server behind fetch that counts the route's reads, no DOM. Each open reads the route once,
+// as today's screen does; the price is read again only after a save that changes the default, and an open page shows
+// the new default's price. The last test holds src/components/BatonSettings.tsx to these very reads.
+// Time (R6): well under a second.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -13,7 +16,8 @@ const MB = 1024 * 1024;
 const server = {
   file: { messagesMax: 60, photos: { enabled: true, perMessage: 4, maxBytes: 5 * MB, perConversation: 40 }, files: { maxBytes: 25 * MB } },
   assistant: { model: "zai/glm-5.3", price: { input: 1, output: 2 } } as { model: string; thinking?: string; price?: { input: number; output: number } } | null,
-  priceReads: 0,
+  /** GET /api/baton/settings, counted. */
+  reads: 0,
 };
 const PRICES: Record<string, { input: number; output: number }> = { "zai/glm-5.3": { input: 1, output: 2 }, "anthropic/claude-opus-5-5": { input: 5, output: 25 } };
 
@@ -21,7 +25,9 @@ globalThis.fetch = (async (input: unknown, init?: { method?: string; body?: unkn
   const path = String(typeof input === "string" ? input : (input as { url: string }).url).split("?")[0]!;
   if (path === "/api/baton/settings") {
     if (init?.method === "PUT") server.file = JSON.parse(String(init.body));
-    else server.priceReads++;
+    else server.reads++;
+    // An answer takes a moment, as a real one does: reads asked meanwhile overlap it.
+    await new Promise((r) => setTimeout(r, 5));
     return Response.json({ ...server.file, assistant: server.assistant });
   }
   if (path === "/api/settings/project-assistant" && init?.method === "PUT") {
@@ -35,47 +41,79 @@ globalThis.fetch = (async (input: unknown, init?: { method?: string; body?: unkn
 const solid = await import("solid-js");
 const { ORGANIZATIONS } = await import("../../shared/settings/organizations");
 const { organizationsForm } = await import("./baton-settings-draft");
-const { priceDraft, readAssistantPrice, reloadPriceOnSave, UNSAVED_PRICE } = await import("./organizations-assistant");
+const { PRICE_READ_FAILED, priceDraft, readAssistantPrice, reloadPriceOnSave, UNSAVED_PRICE } = await import("./organizations-assistant");
 const { createFact } = await import("./settings-kit/facts");
 const { pageTransport, solidCells } = await import("./settings-kit/solid");
 
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 6));
 };
 
-test("an open page's price follows a save that changes the default; a limits-only save keeps it", async () => {
-  const pick = () => organizationsForm.field("organizations.assistant-model");
-  const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, { draft: priceDraft(pick()) });
+/** The route's reads before the screen's module loaded: none. */
+const beforeLoad = server.reads;
+// As the screen's module makes them when its chunk loads (src/components/BatonSettings.tsx).
+const pick = () => organizationsForm.field("organizations.assistant-model");
+const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, {
+  draft: priceDraft(pick()),
+  failed: PRICE_READ_FAILED,
+});
+
+/** The screen opened, as BatonSettingsSection opens: the price follows saves; on mount the form loads and the price is read. */
+function open(): { seen: (string | null)[]; close: () => void } {
   const seen: (string | null)[] = [];
-  const dispose = solid.createRoot((dispose) => {
+  const close = solid.createRoot((dispose) => {
     reloadPriceOnSave(pick(), price);
+    solid.onMount(() => {
+      void organizationsForm.load();
+      void price.reload();
+    });
     solid.createRenderEffect(() => seen.push(price.text()));
     return dispose;
   });
-  try {
-    await organizationsForm.load();
-    await price.reload();
+  return { seen, close };
+}
+
+test("each open reads the hand-off settings' route once, the first open too", async () => {
+  // The first open comes right after the module's load, whose price read is still on its way.
+  for (const n of [1, 2, 3]) {
+    // The first open counts its module's load too: the price read the fact starts as it is made.
+    const before = n === 1 ? beforeLoad : server.reads;
+    const page = open();
     await settle();
-    assert.equal(seen.at(-1), "$1 in / $2 out per million tokens", "the saved default's price as the page opens");
-    const reads = server.priceReads;
-    pick().pick({ model: "anthropic/claude-opus-5-5" });
-    assert.equal(seen.at(-1), UNSAVED_PRICE);
-    assert.deepEqual(await organizationsForm.save(), { status: "saved", notes: [] });
-    await settle();
-    assert.equal(seen.at(-1), "$5 in / $25 out per million tokens", "the open page shows the new default's price, not the old one's");
-    assert.ok(server.priceReads > reads, "it read the price again");
-    organizationsForm.field("organizations.messages-max").input("70");
-    assert.deepEqual(await organizationsForm.save(), { status: "saved", notes: [] });
-    await settle();
-    assert.equal(seen.at(-1), "$5 in / $25 out per million tokens", "a limits-only save keeps the default and its price");
-  } finally {
-    dispose();
+    assert.equal(server.reads - before, 1, `open ${n} reads the route once`);
+    assert.equal(page.seen.at(-1), "$1 in / $2 out per million tokens", `open ${n} shows the saved default's price`);
+    page.close();
   }
 });
 
-test("Settings → Hand-off defaults makes its price and follows the saves with these very reads", () => {
+test("an open page's price follows a save that changes the default, read again once; a limits-only save reads it not again", async () => {
+  const page = open();
+  try {
+    await settle();
+    pick().pick({ model: "anthropic/claude-opus-5-5" });
+    assert.equal(page.seen.at(-1), UNSAVED_PRICE);
+    let before = server.reads;
+    assert.deepEqual(await organizationsForm.save(), { status: "saved", notes: [] });
+    await settle();
+    const changed = server.reads - before;
+    assert.equal(page.seen.at(-1), "$5 in / $25 out per million tokens", "the open page shows the new default's price, not the old one's");
+    organizationsForm.field("organizations.messages-max").input("70");
+    before = server.reads;
+    assert.deepEqual(await organizationsForm.save(), { status: "saved", notes: [] });
+    await settle();
+    const limitsOnly = server.reads - before;
+    assert.equal(page.seen.at(-1), "$5 in / $25 out per million tokens", "a limits-only save keeps the default and its price");
+    // Whatever a save itself reads, the save that changed the default reads the price once more, and only it.
+    assert.equal(changed, limitsOnly + 1, `the default's save read the route ${changed} times, a limits-only save ${limitsOnly}`);
+  } finally {
+    page.close();
+  }
+});
+
+test("Settings → Hand-off defaults makes its price, opens and follows the saves with these very reads", () => {
   const src = readFileSync(new URL("../components/BatonSettings.tsx", import.meta.url), "utf8");
   assert.match(src, /createFact\(ORGANIZATIONS\["organizations\.assistant-price"\], readAssistantPrice, pageTransport, solidCells, \{\s*draft: priceDraft\(pick\(\)\),\s*failed: PRICE_READ_FAILED,\s*\}\)/, "the price fact, its draft word from the pick on screen and its own words for a failed read");
   const section = src.slice(src.indexOf("export function BatonSettingsSection"));
   assert.match(section, /\n\s*reloadPriceOnSave\(pick\(\), price\);/, "the page reads the price again after a save that changes the default");
+  assert.match(section, /onMount\(\(\) => \{\s*void organizationsForm\.load\(\);\s*void price\.reload\(\);\s*\}\);/, "on mount: the form's load and the price's read");
 });

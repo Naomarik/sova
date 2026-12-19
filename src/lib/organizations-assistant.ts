@@ -1,12 +1,11 @@
 import { createEffect, on } from "solid-js";
-import type { BatonSettings } from "../../shared/baton";
 import type { Transport } from "../../shared/settings-kit";
+import type { ModelPick } from "../../shared/powers";
 import { settingsPath } from "../../shared/settings-screen-names";
 import { priceLine } from "./assistant-price";
 import { modelEnabled, modelPolicy } from "./model-policy";
 import { modelByRef, modelList } from "./models";
-import { BATON } from "./settings-forms/organizations";
-import { readRoute } from "./settings-kit/http";
+import { readBaton, samePick } from "./settings-forms/organizations";
 
 /**
  * Settings → Hand-off defaults' Project Assistant parts that save nothing: the default's warning and its price line
@@ -27,7 +26,8 @@ export function assistantWarning(ref: string | null | undefined): string | null 
 
 /** The saved default's price line, read from the hand-off settings' own route (its GET carries the price); none unset. */
 export async function readAssistantPrice(t: Transport): Promise<string | null> {
-  const s = await readRoute<BatonSettings>(t, BATON);
+  // Shared with the form's read when both are asked at once (the screen's open): one request.
+  const s = await readBaton(t);
   return s.assistant ? priceLine(s.assistant) : null;
 }
 
@@ -41,9 +41,18 @@ export const UNSAVED_PRICE = "Its price shows once saved.";
 export const priceDraft = (field: { dirty(): boolean }) => (): string | undefined => (field.dirty() ? UNSAVED_PRICE : undefined);
 
 /**
- * The price read again whenever a save changes the saved default, never at the page's first read (its mount reads it):
- * the price fact keeps the line it read, so an open page would otherwise show the old default's price.
+ * The price read again when a save changes the saved default, and only then: never at the form's first read (the
+ * page's mount reads the price with it), nor when a read or a limits-only save hands back the same pick. The price fact
+ * keeps the line it read, so an open page would otherwise show the old default's price.
  */
 export function reloadPriceOnSave(field: { saved(): unknown }, price: { reload(): Promise<void> }): void {
-  createEffect(on(() => field.saved(), () => void price.reload(), { defer: true }));
+  createEffect(
+    on(
+      () => field.saved() as ModelPick | null | undefined,
+      (now, before) => {
+        if (before !== undefined && !samePick(now, before)) void price.reload();
+      },
+      { defer: true },
+    ),
+  );
 }

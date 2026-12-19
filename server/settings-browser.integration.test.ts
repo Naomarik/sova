@@ -219,6 +219,41 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await saveButton().isDisabled(), true);
   });
 
+  test("Overseer: a limit is red as typed; a quick action's Edit/Done, Add (focus in Label), Move and Remove work", async () => {
+    const running = () => box('[id="setting-overseer.running-at-once"]');
+    await open("overseer", running);
+    await refused(running(), "abc", "Overseer");
+    await running().fill("10");
+    const editor = () => dialog().locator(".overseer-quick-actions");
+    const labels = async () => editor().locator(".overseer-action-label").allTextContents();
+    const rows = () => editor().locator(".overseer-action-row");
+    assert.deepEqual(await labels(), ["Get Things Moving", "Tidy Up"]);
+    await rows().first().getByRole("button", { name: "Edit", exact: true }).click();
+    const firstLabel = dialog().locator('[id="setting-overseer.quick-actions#label-get-moving"]');
+    await firstLabel.waitFor({ state: "visible" });
+    await firstLabel.fill("Get Things Moving Now");
+    await until("the row's label follows the box", async () => (await labels())[0] === "Get Things Moving Now");
+    await rows().first().getByRole("button", { name: "Done", exact: true }).click();
+    await until("Done closes the row's boxes", async () => (await firstLabel.count()) === 0);
+    await save("Overseer");
+    await open("overseer", running);
+    assert.deepEqual(await labels(), ["Get Things Moving Now", "Tidy Up"], "a reload keeps the edited quick action");
+    await editor().getByRole("button", { name: "Add Quick Action", exact: true }).click();
+    const added = dialog().locator('[id="setting-overseer.quick-actions#label-custom-3"]');
+    await added.waitFor({ state: "visible" });
+    await until("Add puts the cursor in the new row's Label", async () => (await page.evaluate(() => document.activeElement?.id)) === "setting-overseer.quick-actions#label-custom-3");
+    await added.fill("Tidy Desk");
+    await until("the count includes the added action", async () => /3 of at most 12\./.test((await editor().locator('[data-item="overseer.quick-actions#count"]').textContent()) ?? ""));
+    const addedRow = () => editor().locator(".overseer-action-row").filter({ hasText: "Tidy Desk" });
+    await addedRow().getByRole("button", { name: "Move Up", exact: true }).click();
+    await until("Move Up moves the row up one", async () => (await labels()).join("|") === "Get Things Moving Now|Tidy Desk|Tidy Up");
+    await addedRow().getByRole("button", { name: "Move Down", exact: true }).click();
+    await until("Move Down moves it back", async () => (await labels()).join("|") === "Get Things Moving Now|Tidy Up|Tidy Desk");
+    await addedRow().getByRole("button", { name: "Remove", exact: true }).click();
+    await until("Remove drops the row", async () => (await rows().count()) === 2 && !(await labels()).includes("Tidy Desk"));
+    assert.match((await editor().locator('[data-item="overseer.quick-actions#count"]').textContent()) ?? "", /2 of at most 12\./);
+  });
+
   test("Summaries: Session titles' minutes save, a half-typed one is red as typed, Reset to Defaults recovers", async () => {
     const interval = () => box("#session-titles-interval");
     await open("summaries", interval);
@@ -251,8 +286,8 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
 
   test("every box this file drives keeps its element and focus while typed key by key (a rebuilt box loses every key after the first: W1-D1)", async () => {
     const boxes: [string, string, () => ReturnType<Page["locator"]>][] = [
-      ["overseer", "Running at once", () => box("#setting-overseer.running-at-once")],
-      ["overseer", "Standing notes", () => box("#setting-overseer.notes")],
+      ["overseer", "Running at once", () => box('[id="setting-overseer.running-at-once"]')],
+      ["overseer", "Standing notes", () => box('[id="setting-overseer.notes"]')],
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
       ["general", "Sessions in Recent", () => box("#recent-count")],
       ["decisions", "Exclusions", () => box("#decisions-exclusions")],

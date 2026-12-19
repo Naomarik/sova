@@ -13,10 +13,11 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
-import type { Screen } from "../../../shared/settings/declare";
+import { conditionValue, type Condition, type Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
 import { clearActionErrors } from "../../lib/settings-kit/actions";
+import { sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
@@ -238,9 +239,42 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
   );
 }
 
+/** Whether a read-only fact's or a button's declaration is shown now: its `visibleWhen` over the form that holds the setting it names. */
+function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly FormBinding<any>[]): boolean {
+  const c = decl.visibleWhen;
+  if (!c) return true;
+  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(c.setting));
+  if (!form) return true;
+  const field = form.field(c.setting as SettingOnlyId);
+  return same(conditionValue(c, field.value()), c.equals);
+}
+
+/**
+ * The world `sectionState` reads for this page as drawn (item 40b): each item shown by its own binding — a setting's
+ * field (`shown()`), or a fact's or button's declaration — so a section whose every item is hidden draws nothing.
+ * Availability is not read here: an unavailable section is still drawn, its own rows' reasons saying why.
+ */
+function pageSectionWorld(view: PageViewProps<any>): SectionWorld {
+  return {
+    shown: (id) => {
+      const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+      if (form) return form.field(id as SettingOnlyId).shown();
+      const fact = view.facts?.[id];
+      if (fact) return declarationShown(fact.decl, view.forms);
+      const action = view.actions?.[id];
+      if (action) return declarationShown(action.decl, view.forms);
+      return true;
+    },
+    unavailable: () => null,
+  };
+}
+
 function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
+  // A section whose every declared item is hidden now (its items' visibleWhen; sectionState) draws nothing at all:
+  // no heading, no body — each route's section shows only on its own route. A hidden row draws no because words.
+  const hidden = () => sectionState(s, pageSectionWorld(props.view)).hidden !== undefined;
   // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
   // drawn without a title, and a name the screen doesn't supply throws as any named view does.
   const suffix = () => {
@@ -256,25 +290,27 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
     </h3>
   );
   return (
-    <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
-      <Show when={s.title || props.line}>
-        <div class="sec-head">
-          <Show when={props.line} fallback={title(s.title!)}>
-            {(line) => (
-              <div class="cluster">
-                <Show when={s.title}>{(t) => title(t())}</Show>
-                <ReadLine screen={screen} loading={line()()} />
-              </div>
-            )}
-          </Show>
-          <span class="sec-scope scope" data-when="" />
+    <Show when={!hidden()}>
+      <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
+        <Show when={s.title || props.line}>
+          <div class="sec-head">
+            <Show when={props.line} fallback={title(s.title!)}>
+              {(line) => (
+                <div class="cluster">
+                  <Show when={s.title}>{(t) => title(t())}</Show>
+                  <ReadLine screen={screen} loading={line()()} />
+                </div>
+              )}
+            </Show>
+            <span class="sec-scope scope" data-when="" />
+          </div>
+        </Show>
+        <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
+        <div class="sec-body stack-5">
+          <For each={s.items}>{(item) => <Item item={item} view={props.view} />}</For>
         </div>
-      </Show>
-      <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-      <div class="sec-body stack-5">
-        <For each={s.items}>{(item) => <Item item={item} view={props.view} />}</For>
-      </div>
-    </section>
+      </section>
+    </Show>
   );
 }
 

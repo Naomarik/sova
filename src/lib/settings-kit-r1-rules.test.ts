@@ -542,7 +542,9 @@ async function compositeScreen(screenId: "public-links" | "extensions", editor: 
     renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  return { r1, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
+  // The gateway fixture holds only the composite, whose visibleWhen names public-links.route (another form): outside.
+  const forms = ((s, mode, options) => r1.formsOver(s, mode, options ?? (() => ({ outside: () => "self" })))) as typeof r1.formsOver;
+  return { r1: { ...r1, formsOver: forms }, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
 }
 
 type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];

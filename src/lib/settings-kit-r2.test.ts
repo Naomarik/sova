@@ -594,6 +594,34 @@ describe("R2 generator: each planned break turns its named test red", () => {
     await R2_CHECKS.find((c) => c.key === "valid")!.run(hostName, spec, seen);
     assert.ok(writes.length > 0 && !writes.includes(""), `the front door was written as ${JSON.stringify(writes)}`);
   });
+  test("variant condition (item 40b): prepareConditions picks a value of the condition's kind through pick (the owner's sample via the world, else { kind: {} }), and the refusal probe carries it", async () => {
+    const routeDecl = declOf("public-links.route") as Setting<any>;
+    const portDecl = declOf("public-links.ingress-port") as Setting<any>;
+    assert.equal(portDecl.visibleWhen?.setting, "public-links.route");
+    assert.equal(portDecl.visibleWhen?.variant, true);
+    const spec = stubSpec([routeDecl, portDecl], "public-links", "Public links");
+    const withVariant = (variantValue?: R2World["variantValue"]) => {
+      const base = stubWorld([routeDecl, portDecl]);
+      const writes: Record<string, unknown>[] = [];
+      const transport: Transport = async (path, init) => {
+        if (init?.method && init.method !== "GET") writes.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return base.transport(path, init);
+      };
+      const makeForm: R2World["makeForm"] = (sp) => createForm(sp as never, transport, plainCells) as FormBinding<any> as never;
+      return { world: { ...base, transport, makeForm, ...(variantValue ? { variantValue } : {}) } as R2World, writes };
+    };
+    // Every applicable check passes over the real field model, both with the owner's sample and with the bare fallback.
+    const sample = withVariant((id, equals) => (id === "public-links.route" && equals === "via" ? { via: { nodeId: "n1" } } : undefined));
+    for (const c of R2_CHECKS) if (r2Applies(c, portDecl, sample.world)) await c.run(portDecl, spec, sample.world);
+    assert.ok(sample.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: { nodeId: "n1" } })), "the condition was picked through pick to a via value");
+    const bare = withVariant();
+    for (const c of R2_CHECKS) if (r2Applies(c, portDecl, bare.world)) await c.run(portDecl, spec, bare.world);
+    assert.ok(bare.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: {} })), "no sample: the bare { kind: {} } value");
+    // The refusal probe is the page's write of the draft: it carries the picked variant value beside the refused port.
+    const refusal = withVariant((id, equals) => (id === "public-links.route" && equals === "via" ? { via: { nodeId: "n1" } } : undefined));
+    await R2_CHECKS.find((c) => c.key === "refusal")!.run(portDecl, spec, refusal.world);
+    assert.ok(refusal.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: { nodeId: "n1" } }) && typeof w["public-links.ingress-port"] === "string"), "the refused probe sent the via route with the bad port");
+  });
   test("no sound check turns red for the same declaration", async () => {
     assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);
   });

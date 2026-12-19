@@ -336,3 +336,32 @@ test("a refused save a drawn row says: the row carries the reason and its words 
   const full = banner(plainPage, "frame:decisions#save-error");
   assert.equal(full?.body, "Fallback model: that model is off for subagents. Your saved settings are unchanged.");
 });
+
+test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {
+  const { s, t } = fakeServer({ "experimental.team-briefing": false, "experimental.briefing-mode": "all" });
+  const form = createForm(specOf(["experimental.team-briefing", "experimental.briefing-mode"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"experimental"> = {
+    screen: "experimental",
+    sections: [
+      { id: "briefing", title: "Briefing", items: [{ row: "experimental.briefing-mode", copy: { choices: { all: { label: "All at once" }, one: { label: "One at a time" } } } }] },
+      { id: "other", title: "Other", items: [{ row: "experimental.team-briefing" }] },
+    ],
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." } }));
+  // experimental.briefing-mode's visibleWhen (experimental.team-briefing true) doesn't hold: the section and its row vanish.
+  const hidden = draw();
+  assert.doesNotMatch(hidden, /data-section="briefing"/, "the hidden section's heading and body are not drawn");
+  assert.doesNotMatch(hidden, /frame:experimental#section-briefing/);
+  assert.doesNotMatch(hidden, /experimental\.briefing-mode/);
+  assert.ok(!hidden.includes("Turn on Team briefing first."), "a hidden row draws no because words");
+  assert.match(hidden, /data-section="other"/);
+  assert.match(hidden, /data-item="experimental\.team-briefing"/);
+  // Turn the switch on in the draft: the section is drawn again, its row too, still with no because words.
+  form.field("experimental.team-briefing").pick(true);
+  const shown = draw();
+  assert.match(shown, /data-section="briefing"/);
+  assert.match(shown, /frame:experimental#section-briefing/);
+  assert.match(shown, /data-item="experimental\.briefing-mode"/);
+  assert.ok(!shown.includes("Turn on Team briefing first."), "a shown row draws no because words either");
+});

@@ -255,7 +255,7 @@ describe("part rows' errors (item 91)", () => {
       read: async () => ({ values: { [GW]: null } }) as never,
       write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
     };
-    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
     await form.load();
     return { form, GW };
   }
@@ -435,7 +435,7 @@ describe("text row", () => {
       read: async () => ({ values: { [GW]: null }, inForce: { [GW]: { value: { token: LEAK }, why: "overridden", stored: null, from: "Set by SOVA_X." } } }) as never,
       write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
     };
-    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
     await form.load();
     const part = form.part(GW, { key: "token", label: "Token", kind: "text", secret: true, inForce: (w) => (w ? { ...w, value: (w.value as { token: string }).token, stored: undefined } : undefined) });
     assert.equal(part.disabled(), "Set by SOVA_X.", "pinned");

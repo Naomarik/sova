@@ -112,7 +112,7 @@ describe("editor host", () => {
       read: async () => ({ values: { "public-links.gateway": { publicUrl: "https://share.example.com", port: 4802 } } }),
       write: async (_t, next) => ({ ok: true, read: { values: next } }),
     };
-    const form = createForm(gwSpec, noTransport, plainCells);
+    const form = createForm(gwSpec, noTransport, plainCells, { outside: () => "self" });
     await form.load();
     const part: PartSpec<Gateway, number> = { key: "port", label: "Local port", kind: "number" };
     let seen!: EditorProps<"public-links.gateway">;
@@ -218,7 +218,7 @@ describe("editor host", () => {
         return r.ok ? { ok: true, read: { values: next } } : { ok: false, outcome: "refused", message: "Couldn't save.", partial: false };
       },
     };
-    const formA = createForm(specA, makeTransport("a"), plainCells);
+    const formA = createForm(specA, makeTransport("a"), plainCells, { outside: () => "self" });
     const formB = createForm(specB, makeTransport("b"), plainCells);
     await Promise.all([formA.load(), formB.load()]);
     const part: PartSpec<Record<string, unknown> | null, number> = { key: "port", label: "Local port", kind: "number" };

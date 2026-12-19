@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { check } from "../../../shared/form-rules";
-import { oldKeyPath, type Screen, type Setting } from "../../../shared/settings/declare";
+import { conditionValue, oldKeyPath, variantOf, type Screen, type Setting } from "../../../shared/settings/declare";
 import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, PartBinding, PartSpec, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
@@ -373,6 +373,11 @@ export interface R2World {
    * the owner reads the older file alone), answering the inherited value the owner's `inherited` reader declares.
    */
   seedLegacy?(decl: Setting<any>): Promise<unknown>;
+  /**
+   * A value whose variant matches a `variant: true` condition (`equals`, e.g. "via" over public-links.route): one of
+   * the owner's samples whose variant is `equals` ({ via: { nodeId } }), when the world knows the owner's samples.
+   */
+  variantValue?(settingId: string, equals: unknown): unknown;
 }
 
 /** A store's older file, read while the store's own file is missing (model-policy's subagents/settings.json). */
@@ -448,7 +453,7 @@ async function loadedForm(decl: Setting<any>, spec: FormSpec<any>, world: R2Worl
 }
 
 /** Sets the declaration's visibleWhen/enabledWhen conditions through the same form before typing it. */
-async function prepareConditions(decl: Setting<any>, form: FormBinding<any>): Promise<void> {
+async function prepareConditions(decl: Setting<any>, form: FormBinding<any>, world: R2World): Promise<void> {
   for (const c of [decl.visibleWhen, decl.enabledWhen]) {
     if (!c) continue;
     const condition = declOf(c.setting);
@@ -456,8 +461,14 @@ async function prepareConditions(decl: Setting<any>, form: FormBinding<any>): Pr
     const ids = form.spec.settings as readonly string[];
     assert.ok(ids.includes(c.setting), `${decl.id}: needs ${c.setting} set to ${shown(c.equals)} first, and ${c.setting} is not in its form (hand-written edges)`);
     const f = form.field(c.setting as SettingOnlyId) as FieldBinding<any>;
-    if (typeof c.equals === "boolean" || condition.kind === "choice") f.pick(c.equals);
-    else f.input(String(c.equals));
+    if (c.variant) {
+      // A variant condition compares the value's kind ({ via: { nodeId } } is "via"): pick a value of that kind (the
+      // owner's sample through the world, else { <kind>: {} }), unless the field already holds one.
+      if (isDeepStrictEqual(conditionValue(c, f.value()), c.equals)) continue;
+      f.pick((world.variantValue?.(c.setting, c.equals) ?? { [String(c.equals)]: {} }) as never);
+    } else if (condition.kind === "text" || condition.kind === "number") f.input(String(c.equals));
+    // A switch, choice, list, model or composite condition (public-links.route: "account", "self"): picked.
+    else f.pick(c.equals as never);
   }
 }
 
@@ -548,7 +559,7 @@ export const R2_CHECKS: readonly R2Check[] = [
       assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId, rowKey), decl.default, `${decl.id}: with nothing stored, the owner does not read the default`);
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         assert.deepEqual(f.saved(), decl.default, `${decl.id}: the form's read with nothing stored is not the default`);
         assert.deepEqual(f.value(), decl.default, `${decl.id}: the field's value with nothing stored is not the default`);
@@ -570,7 +581,7 @@ export const R2_CHECKS: readonly R2Check[] = [
       assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId, rowKey), inherited, `${decl.id}: with the legacy file present and the store's file missing, the owner does not read the inherited value`);
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         assert.deepEqual(f.saved(), inherited, `${decl.id}: the form's read with the legacy file present is not the inherited value`);
         assert.deepEqual(f.value(), inherited, `${decl.id}: the field's value with the legacy file present is not the inherited value`);
@@ -591,7 +602,7 @@ export const R2_CHECKS: readonly R2Check[] = [
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         for (const edge of typed) {
           f.input(edge.input!);
@@ -613,7 +624,7 @@ export const R2_CHECKS: readonly R2Check[] = [
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         for (const edge of edges) {
           if (edge.input === undefined && edge.pick === undefined) continue; // server-only malformed value: refusal check
@@ -651,14 +662,14 @@ export const R2_CHECKS: readonly R2Check[] = [
       if (rowKey !== undefined) await seedRowValue(decl, world, rowKey, decl.default);
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         const id = decl.id as SettingOnlyId;
         const ownConfirm = spec.save === "own-confirm";
         // P2: neighbours away from their defaults first, so a save that resets one is seen.
         const neighbours = await seedNeighbours(decl, form, world, rowKey);
         for (const edge of valid) {
-          await prepareConditions(decl, form);
+          await prepareConditions(decl, form, world);
           applyEdge(f, edge);
           assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);
           // A value the form already has stored (two edges parsing alike): nothing to write; the owner must hold it.
@@ -729,20 +740,22 @@ export const R2_CHECKS: readonly R2Check[] = [
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         /** The write's value for the setting: for a per-row store, the record keyed by row with this row's value. */
         const written = (fresh: Awaited<ReturnType<FormSpec<any>["read"]>>, value: unknown): unknown =>
           rowKey !== undefined ? { ...rowRecord((fresh.values as Record<string, unknown>)[decl.id]), [rowKey]: value } : value;
         // Every refused write leaves storage as it was, so one fresh read serves every probe in this check.
         let fresh: Awaited<ReturnType<FormSpec<any>["read"]>> | null = null;
+        /** The form's draft values (its condition picks included, a variant route too), as the page's own save sends them. */
+        const draftValues = (): Record<string, unknown> => Object.fromEntries((form.spec.settings as readonly string[]).map((sid) => [sid, form.field(sid as SettingOnlyId).value()]));
         for (const edge of invalid) {
-          await prepareConditions(decl, form);
+          await prepareConditions(decl, form, world);
           const before = await world.readOwner(decl.id as SettingOnlyId, rowKey);
           if (edge.input === undefined && edge.pick === undefined) {
             // Outside a choice's list: never a user state through pick; the server's write must refuse it and write nothing.
             fresh ??= await spec.read(world.transport);
-            const next = { ...fresh.values, [decl.id]: written(fresh, edge.server) } as typeof fresh.values;
+            const next = { ...fresh.values, ...draftValues(), [decl.id]: written(fresh, edge.server) } as typeof fresh.values;
             const answer = await spec.write(world.transport, next, fresh);
             assert.equal(answer.ok, false, `${decl.id}: the page's write took ${edge.why}; the server must refuse it`);
             if (answer.ok === false) assert.equal(answer.outcome, "refused", `${decl.id}: the write of ${edge.why} did not answer refused: ${shown(answer)}`);
@@ -776,7 +789,7 @@ export const R2_CHECKS: readonly R2Check[] = [
           // The server's own write: the same page write, with the value the rule or choices refuse.
           fresh ??= await spec.read(world.transport);
           const probe = edge.probe !== undefined ? edge.probe : edge.input !== undefined ? edge.input : edge.pick;
-          const next = { ...fresh.values, [decl.id]: written(fresh, probe) } as typeof fresh.values;
+          const next = { ...fresh.values, ...draftValues(), [decl.id]: written(fresh, probe) } as typeof fresh.values;
           const answer = await spec.write(world.transport, next, fresh);
           assert.equal(answer.ok, false, `${decl.id}: the page's write took ${edge.why}; the server must refuse it`);
           if (answer.ok === false) {
@@ -807,7 +820,7 @@ export const R2_CHECKS: readonly R2Check[] = [
       await seedRowValue(decl, world, otherKey, otherValue);
       const form = await loadedForm(decl, spec, world);
       try {
-        await prepareConditions(decl, form);
+        await prepareConditions(decl, form, world);
         const f = declOfForm(decl, form, rowKey);
         applyEdge(f, edge);
         assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);
@@ -948,6 +961,10 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
       const pick = OWNERS[id];
       assert.ok(pick, `r2: no owner pick for ${id}: add one or exempt the setting`);
       return pick.pick(owner.read(r2StoreDoc(agentDir, d.store, rowKey)));
+    },
+    variantValue: (settingId, equals) => {
+      const pick = OWNERS[settingId as SettingOnlyId];
+      return (pick?.samples ?? []).find((s) => isDeepStrictEqual(variantOf(s), equals));
     },
     remove: (id, rowKey) => {
       const d = settingOf(id);

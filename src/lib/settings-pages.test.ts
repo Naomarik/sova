@@ -34,6 +34,22 @@ export const REFUSED: Page<"alignment">[] = [
 // A switch names no options.
 // @ts-expect-error a view's parts are this screen's parity targets, never another screen's
 export const OTHER_PART: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ view: "v", parts: ["general.recent-count#x"] }] }] };
+// @ts-expect-error a view's part may not be an action's bare id: that is a reset's part only (change 5)
+export const VIEW_ACTION: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ view: "v", parts: ["alignment.reset"] }] }] };
+// A reset's part may be its screen's declared action by its own id (Alignment's reset).
+export const RESET_ACTION: Page<"alignment"> = { screen: "alignment", sections: [{ id: "reset", items: [{ reset: ["alignment.eagerness"], label: "Reset Alignment to Defaults", part: "alignment.reset" }] }] };
+// Item 80: an editor declares the actions it draws (its screen's declared buttons); a view the facts it draws.
+export const EDITOR_ACTIONS: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["alignment.reset"] }] }] };
+export const VIEW_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version"] }] }] };
+export const VIEW_ACTIONS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.check-now"] }] }] };
+// @ts-expect-error a view's actions are its screen's declared buttons, never a setting or a fact
+export const VIEW_ACTION_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.version"] }] }] };
+// @ts-expect-error nor another screen's button
+export const VIEW_ACTION_OTHER: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["alignment.reset"] }] }] };
+// @ts-expect-error an editor's actions are its screen's declared buttons, never another screen's
+export const EDITOR_ACTION_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["general.check-now"] }] }] };
+// @ts-expect-error a view's facts are its screen's declared facts, never a setting
+export const VIEW_FACT_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version", "general.summary-line"] }] }] };
 // @ts-expect-error a form of Alignment's names only Alignment's settings
 export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, settings: ["general.recent-count"] };
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };

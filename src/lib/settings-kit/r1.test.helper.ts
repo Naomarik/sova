@@ -24,7 +24,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
-import { declOf, isSetting } from "../../../shared/settings/index";
+import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
@@ -1081,6 +1081,43 @@ export function staleLoading(out: string, loading: readonly string[]): string[] 
 }
 
 /**
+ * Item 80's checks over a page's editors and views, from the renders of its states: an editor declares the actions it
+ * draws (`editor.actions`), and a view the facts (`view.facts`) and actions (`view.actions`) it draws. Each declared
+ * id's mark is drawn inside that editor's mark(s) (its settings' `data-item`) or inside the elements of the view's
+ * `parts` in some state; and an action drawn inside an editor (not a page-level button), or a fact or action drawn
+ * inside a view (not already named by its parts), is declared. Each problem is one line.
+ */
+export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<Screen>[], states: readonly string[]): string[] {
+  const problems: string[] = [];
+  const own = (kind: "action" | "fact") =>
+    settingsList()
+      .filter((d) => d.id.startsWith(`${screen}.`) && (kind === "action" ? isAction(d) : isFact(d)))
+      .map((d) => d.id);
+  const actions = own("action");
+  const facts = own("fact");
+  const draws = (out: string, mark: string) => out.includes(`data-item="${mark}"`);
+  const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
+  for (const it of flat(items)) {
+    if ("editor" in it) {
+      const roots = (out: string) => (it.settings as readonly string[]).flatMap((id) => elementsOf(out, id)).join("\n");
+      const declared = (it.actions ?? []) as readonly string[];
+      for (const a of declared) if (!states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: declares action ${a}, whose mark isn't drawn inside it in any state`);
+      for (const a of actions) if (!declared.includes(a) && states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: draws action ${a}, which it doesn't declare (actions)`);
+    }
+    if ("view" in it) {
+      const drawn = (out: string) => (it.parts as readonly string[]).flatMap((p) => elementsOf(out, p)).join("\n");
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      for (const f of declaredFacts) if (!states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && !(it.parts as readonly string[]).includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: draws fact ${f}, which it doesn't declare (facts)`);
+      const declaredActions = (it.actions ?? []) as readonly string[];
+      for (const a of declaredActions) if (!states.some((out) => draws(drawn(out), a))) problems.push(`view ${it.view}: declares action ${a}, whose mark isn't drawn inside it in any state`);
+      for (const a of actions) if (!declaredActions.includes(a) && !(it.parts as readonly string[]).includes(a) && states.some((out) => draws(drawn(out), a))) problems.push(`view ${it.view}: draws action ${a}, which it doesn't declare (actions)`);
+    }
+  }
+  return problems;
+}
+
+/**
  * What a page whose forms aren't read (reading, or the read failed) draws as a problem, and may not: a form not read
  * has no problem, so no row draws a problem line (`.field-error`) and no control is `aria-invalid`. A box empty only
  * because nothing was read is never red with its rule. Each offending element, as drawn.
@@ -1411,6 +1448,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
+    // Item 80: an editor declares the actions it draws, a view the facts; each direction is checked in every state.
+    const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)]);
+    assert.deepEqual(itemProblems, [], `${screen}: editors' actions and views' facts that don't match what they draw`);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
     assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);

@@ -6,7 +6,7 @@
 // editor's field changes the form and shows in the rows.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { EditorProps, FormRead, FormSpec } from "../../shared/settings-kit";
+import type { EditorProps, FormRead, FormSpec, PartSpec } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import "./settings-kit/all-declarations.test.helper";
@@ -99,6 +99,38 @@ describe("editor host", () => {
     const after = html(() => host.Editor({ item, form, editors }));
     assert.match(after, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
     assert.match(after, /Changed/);
+  });
+
+  test("the host hands the editor the form's own part, so a composite's parts bind through it (item 56b)", async () => {
+    type Gateway = Record<string, unknown> | null;
+    const gwSpec: FormSpec<"public-links.gateway"> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: ["public-links.gateway"],
+      read: async () => ({ values: { "public-links.gateway": { publicUrl: "https://share.example.com", port: 4802 } } }),
+      write: async (_t, next) => ({ ok: true, read: { values: next } }),
+    };
+    const form = createForm(gwSpec, noTransport, plainCells);
+    await form.load();
+    const part: PartSpec<Gateway, number> = { key: "port", label: "Local port", kind: "number" };
+    let seen!: EditorProps<"public-links.gateway">;
+    const out = html(() =>
+      host.Editor({
+        item: { editor: "probe", settings: ["public-links.gateway"] as const },
+        form,
+        editors: {
+          probe: (p: EditorProps<"public-links.gateway">) => {
+            seen = p;
+            return rows.NumberRow({ field: p.part("public-links.gateway", part), copy: { hint: "The port it listens on." } });
+          },
+        },
+      }),
+    );
+    assert.equal(seen.part("public-links.gateway", part), form.part("public-links.gateway", part), "the editor's part is the form's own binding");
+    assert.equal(seen.part("public-links.gateway", part).decl.id, "public-links.gateway#port");
+    assert.match(out, /data-item="public-links\.gateway#port"/);
+    assert.match(out, /The port it listens on\./);
   });
 
   test("only the item's settings become fields; an editor key the screen doesn't supply throws", async () => {

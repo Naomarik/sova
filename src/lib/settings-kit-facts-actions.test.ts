@@ -4,7 +4,8 @@
 // FactRow and ButtonRow (src/components/form/page.tsx, rendered with Solid's SSR build).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ConfirmOptionAsk, FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
@@ -170,6 +171,75 @@ test("createAction: a confirmBy declaration needs the screen's question builder;
   });
   assert.deepEqual(asked, ["Remove the login “Laptop”? Its saved sign-in is deleted."]);
   assert.deepEqual(declined, { status: "skipped", why: "clean" });
+});
+
+test("Extensions' four confirmBy declarations ask the shared builders' own words (item 55)", async () => {
+  const { reviewTitle, removeQuestion } = await import("../../shared/extension-questions");
+  const TITLE = "Stand-in";
+  const fill = (words: string) => words.replace("{title}", TITLE);
+  for (const [id, mode] of [
+    ["extensions.add", "install"],
+    ["extensions.approve", "approve"],
+    ["extensions.choose-folder", "folder"],
+  ] as const) {
+    const decl = SETTINGS[id];
+    assert.deepEqual(decl.confirmBy, { module: "shared/extension-questions.ts", name: "reviewTitle" }, id);
+    const built = reviewTitle(mode, TITLE);
+    assert.equal(built, fill(decl.confirm!), `${id}: the declared question is the builder's words`);
+    const asked: string[] = [];
+    // The screen's question is the builder's output, not a literal: the words asked equal what the builder built.
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => reviewTitle(mode, TITLE) });
+    assert.deepEqual(await action.press(async (q) => (asked.push(q), false)), { status: "skipped", why: "clean" });
+    assert.deepEqual(asked, [built], `${id}: the question asked is the builder's own output`);
+  }
+  const remove = SETTINGS["extensions.remove"];
+  assert.deepEqual(remove.confirmBy, { module: "shared/extension-questions.ts", name: "removeQuestion" });
+  const built = removeQuestion(TITLE);
+  assert.equal(built, fill(remove.confirm!));
+  const asked: string[] = [];
+  const action = createAction(remove, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => removeQuestion(TITLE) });
+  await action.press(async (q) => (asked.push(q), false));
+  assert.deepEqual(asked, [built]);
+});
+
+test("createAction: a confirm's options are offered with their declared defaults and the run gets each value (a plain boolean means the defaults)", async () => {
+  const probe = declareAction({
+    id: "extensions.probe-confirm",
+    label: "Probe",
+    confirm: "Do it?",
+    confirmOptions: [
+      { key: "delete-data", label: "Also delete its data" },
+      { key: "keep-copy", label: "Keep a copy", default: true },
+    ],
+    effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
+  });
+  const runs: Record<string, boolean>[] = [];
+  const binding = createAction(probe, async (_t, chosen) => (runs.push({ ...chosen }), { status: "saved", notes: [] }), okTransport, plainCells);
+  let askedQ = "";
+  let askedOptions: readonly ConfirmOptionAsk[] = [];
+  const out = await binding.press(async (q, options) => {
+    askedQ = q;
+    askedOptions = options;
+    return true;
+  });
+  assert.equal(askedQ, "Do it?");
+  assert.deepEqual(
+    askedOptions,
+    [
+      { key: "delete-data", label: "Also delete its data", default: false },
+      { key: "keep-copy", label: "Keep a copy", default: true },
+    ],
+    "each option is offered with a boolean default: off unless declared on",
+  );
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.deepEqual(runs[0], { "delete-data": false, "keep-copy": true }, "a plain yes leaves each option at its default");
+  await binding.press(async () => ({ yes: true, options: { "delete-data": true } }));
+  assert.deepEqual(runs[1], { "delete-data": true, "keep-copy": true }, "chosen values reach the run; a key left out is its default");
+  await binding.press(async () => ({ yes: true, options: { "delete-data": false, "keep-copy": false } }));
+  assert.deepEqual(runs[2], { "delete-data": false, "keep-copy": false });
+  const before = runs.length;
+  assert.deepEqual(await binding.press(async () => ({ yes: false, options: { "delete-data": true } })), { status: "skipped", why: "clean" }, "no: nothing runs");
+  assert.equal(runs.length, before);
 });
 
 const page: Page<"general"> = {

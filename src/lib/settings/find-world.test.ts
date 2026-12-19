@@ -1,19 +1,25 @@
 // What Settings knows of which declarations are shown and available: each declaration's own condition read
 // against the facts the server answered, a fact not known reading as not holding; and the facts the find box reads
-// are exactly the ones the listable declarations' conditions name.
+// are exactly the ones the declarations' conditions name, a secret declaration's included.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { declOf } from "../../../shared/settings/index";
-import { FACT_READERS, readSettingsFacts } from "./find-facts";
+import { declOf, settingsList } from "../../../shared/settings/index";
+import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 
-test("the conditions the listable declarations name are Team briefing's switch and this computer's CPU limit", () => {
-  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing"], holds: ["agent-cpu"] });
+test("the conditions the declarations name: Team briefing's switch, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
+  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing"], holds: ["agent-cpu", "jev-key-not-from-env"] });
 });
 
-test("the find box reads every fact a condition names, and no other", () => {
-  const named = conditionsNamed();
-  assert.deepEqual({ values: Object.keys(FACT_READERS.values).sort(), holds: Object.keys(FACT_READERS.holds).sort() }, named);
+// The rule over every declaration, secret ones included, read here rather than through conditionsNamed: a condition no
+// reader answers stays unknown forever, so what it guards is never shown or always says why not (a section link to
+// Decisions' key once always said the key came from the environment).
+test("every visibleWhen and available any declaration names has a reader, and no reader answers a condition none names", () => {
+  const decls = settingsList();
+  const values = [...new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])))].sort();
+  const holds = [...new Set(decls.flatMap((d) => (d.available ? [d.available.when] : [])))].sort();
+  assert.deepEqual({ values: Object.keys(FACT_READERS.values).sort(), holds: Object.keys(FACT_READERS.holds).sort() }, { values, holds });
+  assert.deepEqual(conditionsNamed(), { values, holds });
 });
 
 test("a declaration is shown while its condition's setting has the value it names, and available while its fact holds", () => {
@@ -46,4 +52,13 @@ test("a fact whose read fails stays unknown; the others are kept", async () => {
     holds: { c: async () => true, d: async () => Promise.reject(new Error("down")) },
   });
   assert.deepEqual(facts, { values: { a: 1 }, holds: { c: true } });
+});
+
+test("a fact whose read hangs counts as unknown after its time, and the others are kept: the read never waits on it", async () => {
+  assert.equal(FACT_READ_MS, 2000, "two seconds per read");
+  const hung = () => new Promise<never>(() => {});
+  const started = Date.now();
+  const facts = await readSettingsFacts({ values: { a: async () => 1, b: hung }, holds: { c: async () => true, d: hung } }, 50);
+  assert.deepEqual(facts, { values: { a: 1 }, holds: { c: true } });
+  assert.ok(Date.now() - started < 1000, "settled at the timeout, not later");
 });

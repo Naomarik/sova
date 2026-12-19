@@ -288,6 +288,14 @@ export interface ConfirmBy {
   name: string;
 }
 
+/** One checkbox a button's confirm asks beside its question: a boolean, off unless `default` is true. */
+export interface ConfirmOption {
+  /** Its mark's part after the action's id: `<action id>#<key>` (EXT-069: `extensions.remove#delete-data`). */
+  key: string;
+  label: string;
+  default?: boolean;
+}
+
 /** A button: what it does is its effect on the places it names. */
 interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
@@ -296,6 +304,8 @@ interface ActionSpec extends Common {
   confirm?: string;
   /** The pure function that builds its question (see ConfirmBy). */
   confirmBy?: ConfirmBy;
+  /** Checkboxes the confirm shows beside its question, each a boolean; the run gets them by key. */
+  confirmOptions?: readonly ConfirmOption[];
   effects: Followers;
 }
 
@@ -320,10 +330,22 @@ const ID = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/;
 function confirmByOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined): void {
   if (by && (!confirm?.trim() || !/^[\w./-]+\.tsx?$/.test(by.module) || !/^\w+$/.test(by.name))) throw new Error(`settings: ${id}'s question is built by ${by.module}#${by.name}: say what it asks (confirm), and name a module and its export`);
 }
+function confirmOptionsOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, options: readonly ConfirmOption[] | undefined): void {
+  if (options === undefined) return;
+  if (!confirm?.trim() && !by) throw new Error(`settings: ${id} has confirm options but no question to ask them beside`);
+  const keys = new Set<string>();
+  for (const o of options) {
+    if (!o.key.trim() || /[\s#]/.test(o.key)) throw new Error(`settings: ${id}'s confirm option "${o.key}" needs a key with no spaces or #`);
+    if (keys.has(o.key)) throw new Error(`settings: ${id} names confirm option "${o.key}" twice`);
+    keys.add(o.key);
+    if (!o.label.trim()) throw new Error(`settings: ${id}'s confirm option "${o.key}" has no label`);
+  }
+}
 function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
   if (!(SCREENS as readonly string[]).includes(c.id.slice(0, c.id.indexOf(".")))) throw new Error(`settings: "${c.id}" names no screen`);
   if (!c.label.trim()) throw new Error(`settings: ${c.id} has no label`);
+  if (c.searchLabel !== undefined && !c.searchLabel.trim()) throw new Error(`settings: ${c.id} has a blank searchLabel`);
 }
 function followersOk(id: string, list: readonly Follower[] | undefined): void {
   // The type already wants one; this holds a cast or a spread of an empty list to it too.
@@ -371,6 +393,7 @@ export function action(spec: ActionSpec): Action {
   if (spec.store !== undefined && !(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.effects);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
+  confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 

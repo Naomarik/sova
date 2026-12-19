@@ -6,6 +6,7 @@
 // Every field binding is made by a real form (src/lib/settings-kit/testing.ts bindForTest).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import type { FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
@@ -591,6 +592,46 @@ describe("button row", () => {
   test("a button that is on while the page reads doesn't wait", async () => {
     const out = inPage(true, action());
     assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
+  });
+});
+
+describe("confirm options", () => {
+  const options = [
+    { key: "delete-data", label: "Also delete its data", default: false },
+    { key: "keep-copy", label: "Keep a copy", default: true },
+  ];
+
+  test("each option is a checkbox labelled with the declared words, inside label.confirm-option marked <id>#<key>, checked by default or the value given", async () => {
+    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
+    assert.equal(boxes.length, 2, `one label per option: ${out}`);
+    assert.match(boxes[0]!, /^<label class="confirm-option" data-item="extensions\.remove#delete-data">/);
+    assert.match(boxes[0]!, /<input[^>]*type="checkbox"/);
+    assert.doesNotMatch(boxes[0]!, /checked/, "off unless its default or value says on");
+    assert.match(boxes[0]!, /Also delete its data/);
+    assert.match(boxes[1]!, /^<label class="confirm-option" data-item="extensions\.remove#keep-copy">/);
+    assert.match(boxes[1]!, /checked/, "checked by its default");
+    assert.match(boxes[1]!, /Keep a copy/);
+    const changed = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: { "delete-data": true, "keep-copy": false }, onChange: () => {} }));
+    assert.match(changed, /data-item="extensions\.remove#delete-data"><input[^>]*checked/, "the value given wins over the default");
+    assert.doesNotMatch(changed.match(/<label class="confirm-option" data-item="extensions\.remove#keep-copy">[\s\S]*?<\/label>/)![0]!, /checked/, "and can turn a default off");
+    const waiting = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
+    assert.equal((waiting.match(/<input[^>]*type="checkbox"[^>]*disabled/g) ?? []).length, 2, "busy: every box waits");
+    assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
+  });
+
+  test("a button row draws no option before its confirm asks", async () => {
+    const probe = declareAction({
+      id: "extensions.probe-confirm",
+      label: "Remove",
+      confirm: "Remove it?",
+      confirmOptions: options,
+      effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
+    });
+    const made = createAction(probe, async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
+    const out = html(() => rows.ButtonRow({ action: made }));
+    assert.match(out, />Remove<\/button>/);
+    assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
   });
 });
 

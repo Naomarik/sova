@@ -125,6 +125,15 @@ const client = () => {
   return { got, send: (m: ChatServerMessage | object) => void got.push(m as ChatServerMessage) };
 };
 
+/** Waits until `ok()` holds, checking every 10 ms; fails with `what` after `ms`. */
+async function until(ok: () => boolean, what: string, ms = 5000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > end) assert.fail(`${what}: not within ${ms} ms`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
 describe("SessionSummary.chat: sandbox and Claude login", () => {
   const singleId = "01a0d000-0000-7000-8000-0000000000d1";
   const doubleId = "01a0d000-0000-7000-8000-0000000000d2";
@@ -153,9 +162,21 @@ describe("SessionSummary.chat: sandbox and Claude login", () => {
   });
 
   test("two logins: the first attach bumps the list once, an unchanged re-send not at all, and the list reads no registry", async () => {
+    // Writing the logins file makes every held chat broadcast its login again once the file watch settles
+    // (server/chat-manager.ts followLogins, server/claude-login-state.ts followClaudeLogins), reading the registry and
+    // bumping the list. Wait for that broadcast at a chat held before the write, so it can't land inside the counts
+    // below. The client attaches first: its attach's own claude_login may already name the new login, and only the
+    // broadcast after it shows the watch has fired.
+    const watching = client();
+    (await acquireChat(singlePath, true)).attach(watching);
+    const attached = watching.got.length;
     twoLogins();
     const logins = new CountingLogins({ agentDir, env: loginsEnv });
     setHostLogins(logins);
+    await until(
+      () => watching.got.slice(attached).some((m) => m.type === "claude_login" && m.login?.id === A),
+      "the chat held before the write is told the new login by the file watch",
+    );
     const chat = await acquireChat(doublePath, true);
     await list(); // settle any open-time bump into a built listing
     const gen = listGeneration();

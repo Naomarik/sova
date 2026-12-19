@@ -263,7 +263,7 @@ export const FIND_CONDITIONS: Readonly<Record<string, { visibleWhen?: Condition;
 export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSectionRow[]>>> = {
   "general": [["server","Server",0,[]]],
   "models": [],
-  "accounts": [],
+  "accounts": [["providers","",1,["accounts.tab","accounts.claude-logins","accounts.claude-order","accounts.pool-keeper","accounts.pool-order","accounts.pool-logins","accounts.api-keys","accounts.add-login","accounts.sign-in-again","accounts.clear-login","accounts.remove-login","accounts.return-login","accounts.take-back","accounts.remove-key","accounts.test-key","accounts.openai-sign-in","accounts.openai-sign-out","accounts.antigravity-check","accounts.claude-cli","accounts.openai","accounts.antigravity"]]],
   "mcp-servers": [],
   "search": [],
   "extensions": [],

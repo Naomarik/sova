@@ -130,9 +130,10 @@ test("an already-open Accounts page takes a change saved elsewhere at the app's 
 });
 
 test("Settings → Accounts follows the setting with these very reads", () => {
+  // The rebuilt screen (src/components/AccountsSettings.tsx, src/lib/accounts-screen.tsx): the same follow and the
+  // same banner drawn from keysOnlyNote over the pool the Claude part read (ACC-017).
   const src = readFileSync(new URL("../components/AccountsSettings.tsx", import.meta.url), "utf8");
-  const section = src.slice(src.indexOf("export function AccountsSettingsSection"));
-  assert.match(section, /const \[info, \{ mutate, refetch \}\] = createResource\(getClaudeAccounts\);/, "the page's accounts resource");
-  assert.match(section, /\n\s*followMeshSubscriptions\(refetch\);/, "the page re-reads its accounts when the setting changes");
-  assert.match(src, /keysOnlyNote\(props\.pool\)/, "the banner is keysOnlyNote over the pool the page read");
+  assert.match(src, /\n\s*followMeshSubscriptions\(\(\) => \{/, "the page re-reads its accounts when the setting changes");
+  const screen = readFileSync(new URL("./accounts-screen.tsx", import.meta.url), "utf8");
+  assert.match(screen, /keysOnlyNote\(pl\(\)\)/, "the banner is keysOnlyNote over the pool the page read");
 });

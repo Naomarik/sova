@@ -215,21 +215,12 @@ test("an already-open Accounts page follows changed subscriptions alone, without
 });
 
 test("the Accounts screen's own modules use these follows", () => {
+  // The rebuilt screen (src/components/AccountsSettings.tsx): the same four reads' follows, wired to its live parts.
   const settings = readFileSync(new URL("../components/AccountsSettings.tsx", import.meta.url), "utf8");
-  const section = settings.slice(settings.indexOf("export function AccountsSettingsSection"));
-  assert.match(section, /const \[info, \{ mutate, refetch \}\] = createResource\(getClaudeAccounts\);/);
-  assert.match(section, /\n\s*followMeshSubscriptions\(refetch\);/);
-  assert.match(section, /\n\s*followMeshHostName\(refetch\);/);
-  const openai = readFileSync(new URL("../components/OpenAiAccount.tsx", import.meta.url), "utf8");
-  const oa = openai.slice(openai.indexOf("export function OpenAiAccountSection"));
-  assert.match(oa, /const \[info, \{ mutate, refetch \}\] = createResource\(getOpenAiAccount\);/);
-  assert.match(oa, /\n\s*followMeshLogins\(refetch\);/);
-  assert.match(oa, /\n\s*followMeshSubscriptions\(refetch\);/);
-  const panel = readFileSync(new URL("../components/ProviderKeys.tsx", import.meta.url), "utf8");
-  const p = panel.slice(panel.indexOf("export function AccountsPanel"));
-  assert.match(p, /const \[info, \{ mutate, refetch \}\] = createResource\(getProviderKeys\);/);
-  assert.match(p, /\n\s*followMeshLogins\(refetch\);/);
-  assert.match(p, /\n\s*followAccountSetupSubscriptions\(\);/);
+  assert.match(settings, /\n\s*followMeshHostName\(refetchClaude\);/);
+  assert.match(settings, /\n\s*followMeshSubscriptions\(\(\) => \{/);
+  assert.match(settings, /\n\s*followMeshLogins\(\(\) => \{/);
+  assert.match(settings, /\n\s*followAccountSetupSubscriptions\(\);/);
   const setup = readFileSync(new URL("./account-setup.ts", import.meta.url), "utf8");
   assert.match(setup, /followMeshSubscriptions\(\(\) => void readAccountSetup\(\)\)/);
 });

@@ -450,8 +450,9 @@ test("the buttons press the real bindings over a stand-in transport: route, body
   assert.equal(turnOn.decl.label, "Turn On");
   // The declared question, asked once; Cancel sends nothing.
   const asked: string[] = [];
+  const askText = (q: unknown): string => (typeof q === "string" ? q : (q as readonly string[]).join(" "));
   const declined = await turnOn.press(async (q) => {
-    asked.push(typeof q === "string" ? q : q.join(" "));
+    asked.push(askText(q));
     return false;
   });
   assert.deepEqual(asked, ["Turn on public links? Links you share will open from anywhere, through a free Cloudflare address. Nothing is public until you turn it on."]);
@@ -459,7 +460,7 @@ test("the buttons press the real bindings over a stand-in transport: route, body
   assert.deepEqual(calls.filter((c) => c.path === "/api/public-links/turn-on"), [], "Cancel sends nothing");
   // Accepting asks once and sends the route and body.
   const accepted = await turnOn.press(async (q) => {
-    asked.push(typeof q === "string" ? q : q.join(" "));
+    asked.push(askText(q));
     return true;
   });
   assert.equal(asked.length, 2, "one question per press");

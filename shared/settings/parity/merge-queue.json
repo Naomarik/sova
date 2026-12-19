@@ -529,7 +529,7 @@
     },
     "MQ-106": {
       "kind": "button",
-      "text": "“Cancel Save” cancels waiting or failed save unless busy; “Cancelled the waiting save. Nothing changed.” — saves: action; kept: computer; src/components/settings/MergeQueueSettings.tsx:358",
+      "text": "“Cancel Save” cancels waiting or failed save unless busy — saves: action; kept: computer; src/components/settings/MergeQueueSettings.tsx:358",
       "to": "merge-queue.save-project#cancel-waiting"
     },
     "MQ-107": {
@@ -556,6 +556,11 @@
       "kind": "state",
       "text": "Fact source tag: “Set by Sova” — saves: n/a; kept: n/a; src/components/settings/MergeQueueSettings.tsx:339",
       "to": "merge-queue.fixed#source"
+    },
+    "MQ-112": {
+      "kind": "state",
+      "text": "“Cancelled the waiting save. Nothing changed.” — saves: n/a; kept: browser; src/components/MergeQueueSettings.tsx:359",
+      "to": "merge-queue.save-project#cancelled-waiting"
     }
   },
   "dropped": {}

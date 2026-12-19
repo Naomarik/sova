@@ -9,8 +9,11 @@ import { scanInEffectWords, SCAN_HINT, SCAN_LABEL, SCAN_LEVELS } from "../lib/me
 import { HOW_HINT, HOW_LABEL, inEffectWords, signInWords, suggestionWords } from "../lib/merge-queue-requests";
 import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRow, type ChecksValue } from "../lib/merge-queue-form";
 import { modelWords } from "../lib/merge-queue-words";
-import { ChoiceRow, rowBusy, ChangedMark, changedId } from "./form/rows";
+import { ButtonRow, ChoiceRow, rowBusy, ChangedMark, changedId } from "./form/rows";
 import { NumberRow, SwitchRow } from "./form/rows";
+import { createActionPart } from "../lib/settings-kit/actions";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
+import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { MergeQueueChoice } from "./MergeQueueControls";
 import { chipOf, rd, sentence } from "./MergeQueueBits";
 import * as S from "../lib/merge-queue-state";
@@ -45,7 +48,20 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
   const inEffect = () => (land ? inEffectWords(how()) : scanInEffectWords(scan()));
   const legend = land ? "How it lands" : "Scan for private names and secrets";
   const rdNow = () => rd(projectField);
-  const disabled = () => projectField.disabled() !== null || thisField.disabled() !== null || S.busyNow();
+  const offReason = (): string | null => projectField.disabled() ?? thisField.disabled() ?? (S.busyNow() ? "The merge queue is busy right now." : null);
+  const disabled = () => offReason() !== null;
+  const clearPart = createActionPart(
+    land ? MERGE_QUEUE["merge-queue.land-here"] : MERGE_QUEUE["merge-queue.scan-here"],
+    "clear",
+    async () => {
+      if (land) await mergeQueueLive.clearLandOverride();
+      else await mergeQueueLive.clearScanOverride();
+      return { status: "saved", notes: [] };
+    },
+    pageTransport,
+    solidCells,
+    { disabled: offReason },
+  );
   const failed = () => {
     const a = thisField.atOnce();
     return a?.state === "failed" ? a.failure.message : null;
@@ -72,12 +88,7 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
       <div class={`mq-landhow${land ? "" : " mq-scan"}`} role="group" aria-labelledby={`mq-${kind}-label`}>
         <div class="spread mq-landhow-head">
           <span class="field-hint">{inEffect()}</span>
-          {((from() === "computer" && !disabled()) ? <button type="button" data-local="clear-override" class="button button-sm button-ghost" data-item={`${ids.computer}#clear`} disabled={rdNow() !== undefined || S.busyNow()} aria-describedby={rdNow()} onClick={() => void (land ? mergeQueueLive.clearLandOverride() : mergeQueueLive.clearScanOverride())}>
-              Clear Override
-            </button> : null)}
-          {((from() === "computer" && disabled()) ? <span class="chip mqs-tag" data-item={`${ids.computer}#clear`}>
-              Clear Override
-            </span> : null)}
+          {((from() === "computer") ? <ButtonRow action={clearPart} size="sm" look="quiet" /> : null)}
         </div>
         <ChoiceRow
           field={
@@ -102,7 +113,7 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
         {((signIn()) ? <p class="text-caption mq-landhow-warn" role="note" data-item="merge-queue.land#sign-in">
               {(signIn())!}
             </p> : null)}
-        {((picked()) ? <Save kind={kind} ids={ids} target={target} where={where} disabled={disabled} rdNow={rdNow} /> : null)}
+        {((picked()) ? <Save kind={kind} ids={ids} target={target} where={where} disabled={disabled} off={offReason} rdNow={rdNow} /> : null)}
         {((failed()) ? <span class="field-error mq-error" role="alert" data-item={`${ids.computer}#failed`}>
               {sentence((failed())!)}
             </span> : null)}
@@ -224,6 +235,17 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
   const value = () => field.value() as { model: string; thinking?: string } | null | undefined;
   const hasPick = () => value() !== null || !!model()?.picked;
   const choosing = () => S.modelChoosingNow() === which;
+  const useNewChat = createActionPart(
+    which === "review" ? MERGE_QUEUE["merge-queue.review-model"] : MERGE_QUEUE["merge-queue.thread-model"],
+    "use-new-chat-model",
+    async () => {
+      await mergeQueueLive.useNewChatModel(which);
+      return { status: "saved", notes: [] };
+    },
+    pageTransport,
+    solidCells,
+    { disabled: () => (rdNow() !== undefined ? "Not read yet." : null), hidden: () => !(hasPick() && !field.disabled()) },
+  );
   createEffect(() => {
     if (choosing() && field.atOnce()?.state === "saved") S.setModelChoosing(null);
   });
@@ -248,9 +270,7 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
         <button type="button" data-local="change-model" class="button button-sm button-ghost" data-item={chooseMark} disabled={rdNow() !== undefined || field.disabled() !== null} aria-describedby={rdNow()} aria-expanded={choosing()} onClick={() => mergeQueueLive.toggleModelPicker(which)}>
           Change
         </button>
-        {((hasPick() && !field.disabled()) ? <button type="button" data-local="use-new-chat-model" class="button button-sm button-ghost" data-item="merge-queue.review-model#use-new-chat-model" disabled={rdNow() !== undefined} aria-describedby={rdNow()} onClick={() => void mergeQueueLive.useNewChatModel(which)}>
-            Use New-Chat Model
-          </button> : null)}
+        {((hasPick() && !field.disabled()) ? <ButtonRow action={useNewChat} size="sm" look="quiet" /> : null)}
       </div>
       {((choosing() && S.viewNow() !== null) ? <div class="mq-model-picker" data-item={chooseMark}>
           <LazyModelPicker field={field as never} which={which} />

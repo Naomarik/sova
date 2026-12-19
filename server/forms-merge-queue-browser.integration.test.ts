@@ -104,7 +104,7 @@ describe("Settings → Merge Queue in the browser", { timeout: 240_000, skip }, 
     await panel().locator('[data-item="merge-queue.land#push-branch"]').click();
     await panel().locator('[data-item="merge-queue.land-here#save"]').waitFor({ state: "visible", timeout: 10_000 });
     const saved = page.waitForResponse((r) => r.url().endsWith(`/api/merge-queue/projects/${projectId}/land-how`) && r.request().method() === "PUT");
-    await panel().locator('[data-item="merge-queue.land-here#save"]').click();
+    await panel().locator('[data-item="merge-queue.land-here#save"] button').click();
     await saved;
     await until("the override saved", async () => ((await panel().innerText()).includes("on this computer, from the next Land.")));
     const refusal = "Commit or discard the edit in the project folder first. Nothing was saved.";
@@ -121,7 +121,7 @@ describe("Settings → Merge Queue in the browser", { timeout: 240_000, skip }, 
       assert.equal(text.includes("invalid-request"), false, "no raw error code on screen");
       const clear = page.waitForResponse((r) => r.url().endsWith(`/api/merge-queue/projects/${projectId}/land-how/override`) && r.request().method() === "DELETE");
       const reread = page.waitForResponse((r) => r.url().includes("/api/project-services/merge.status"));
-      await panel().locator('[data-item="merge-queue.land-here#clear"]').click();
+      await panel().locator('[data-item="merge-queue.land-here#clear"] button').click();
       await clear;
       await reread;
       await until("the refusal survives a re-read", async () => ((await panel().innerText()).includes(refusal)));
@@ -159,16 +159,14 @@ describe("Settings → Merge Queue in the browser", { timeout: 240_000, skip }, 
     await panel().locator('[data-item="merge-queue.land#push-branch"]').click();
     await panel().locator('[data-item="merge-queue.land-here#save"]').waitFor({ state: "visible", timeout: 10_000 });
     const saved = page.waitForResponse((r) => r.url().endsWith(`/api/merge-queue/projects/${projectId}/land-how`) && r.request().method() === "PUT");
-    await panel().locator('[data-item="merge-queue.land-here#save"]').click().catch(async () => {
-      await panel().locator('[data-local="save-computer"]').click();
-    });
+    await panel().locator('[data-item="merge-queue.land-here#save"] button').click();
     await saved;
     await until("the override saved", async () => ((await panel().innerText()).includes("on this computer, from the next Land.")));
     const failing = (r: import("playwright-core").Route) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "boom-reload-raw" }) });
     await page.route("**/api/project-services/merge.status", failing);
     try {
       const clear = page.waitForResponse((r) => r.url().endsWith(`/api/merge-queue/projects/${projectId}/land-how/override`) && r.request().method() === "DELETE");
-      await panel().locator('[data-item="merge-queue.land-here#clear"]').click();
+      await panel().locator('[data-item="merge-queue.land-here#clear"] button').click();
       await clear;
       await until("the read-failed banner shows", async () => ((await panel().innerText()).includes("Couldn't read this project's merge queue.")));
       const text = await panel().innerText();

@@ -7,7 +7,10 @@ import { confirmKeyDown } from "../lib/merge-queue-keys";
 import type { FieldBinding, FormBinding, RowCopy } from "../../shared/settings-kit";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
 import { turnOffWords } from "../lib/queue-switch";
-import { readLineId } from "./form/rows";
+import { ButtonRow, readLineId } from "./form/rows";
+import { createActionPart } from "../lib/settings-kit/actions";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
+import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { ModelRow } from "./form/model-row";
 import { MergeQueueChoice } from "./MergeQueueControls";
 import * as S from "../lib/merge-queue-state";
@@ -21,11 +24,25 @@ export interface MergeQueueOverrideSaveProps {
   target: () => string;
   where: () => "computer" | "project";
   disabled: () => boolean;
+  /** Why the save is off now (a field lock, reading, or a busy screen), or null. */
+  off: () => string | null;
   rdNow: () => string | undefined;
 }
 
 export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Element {
   const land = p.kind === "land";
+  const savePart = createActionPart(
+    land ? MERGE_QUEUE["merge-queue.land-here"] : MERGE_QUEUE["merge-queue.scan-here"],
+    "save",
+    async () => {
+      if (land) await mergeQueueLive.saveLandComputer();
+      else await mergeQueueLive.saveScanComputer();
+      return { status: "saved", notes: [] };
+    },
+    pageTransport,
+    solidCells,
+    { disabled: () => p.off() },
+  );
   return (
     <div class="mqs-confirm mq-landhow-save" role="group" aria-labelledby={`mq-keep-${p.kind}-name`} data-item={p.ids.computer}>
       <span id={`mq-keep-${p.kind}-name`} class="visually-hidden">
@@ -52,9 +69,7 @@ export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Elem
             {(p.where() === "project" ? projectLockNow() : null)!}
           </p> : null)}
       <div class="button-row">
-        {((p.where() === "computer") ? <button type="button" data-local="save-computer" class="button button-sm button-primary" data-item={`${p.ids.computer}#save`} disabled={p.disabled() || p.rdNow() !== undefined} aria-describedby={p.rdNow()} onClick={() => void (land ? mergeQueueLive.saveLandComputer() : mergeQueueLive.saveScanComputer())}>
-            Save on This Computer
-          </button> : 
+        {((p.where() === "computer") ? <ButtonRow action={savePart} size="sm" look="primary" /> : 
             <button type="button" data-local="save-project" class="button button-sm button-primary" data-item={`${p.ids.project}#save`} disabled={p.disabled() || p.rdNow() !== undefined || projectLockNow() !== null} aria-describedby={p.rdNow()} onClick={() => void (land ? mergeQueueLive.saveLandProject() : mergeQueueLive.saveScanProject())}>
               Save to Project File
             </button>
@@ -71,6 +86,20 @@ export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Elem
 export function MergeQueueQueueNote(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element {
   const ask = () => S.askingNow();
   const readLine = readLineId("merge-queue");
+  const turnOffInner = createActionPart(
+    MERGE_QUEUE["merge-queue.on"],
+    "turn-off",
+    async () => {
+      await mergeQueueLive.confirmSwitchOff();
+      return { status: "saved", notes: [] };
+    },
+    pageTransport,
+    solidCells,
+    { disabled: () => (ctx.reading() ? "Not read yet." : null) },
+  );
+  // While the switch is busy (the 409 confirm's press or R1's turning-off state), the part is busy: aria-busy and its
+  // busy words, so keyboard focus stays and R1 reads it as the busy part it is.
+  const turnOff = { ...turnOffInner, running: () => turnOffInner.running() || switchBusyNow() };
   return (
     <>
       <Show when={ask()}>
@@ -96,9 +125,7 @@ export function MergeQueueQueueNote(ctx: { forms: readonly FormBinding<any>[]; r
                 <button type="button" data-local="cancel-turn-off" class="button button-sm button-ghost" data-item="merge-queue.on#cancel-off" ref={(el) => queueMicrotask(() => el.isConnected && el.focus())} disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelSwitchOff()}>
                   Cancel
                 </button>
-                <button type="button" data-local="turn-off-queue" class="button button-sm button-destructive" data-item="merge-queue.on#turn-off" disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => void mergeQueueLive.confirmSwitchOff()}>
-                  {switchBusyNow() ? "Turning Off…" : w().confirm}
-                </button>
+                <ButtonRow action={turnOff} label={switchBusyNow() || turnOffInner.running() ? "Turning Off…" : undefined} size="sm" look="destructive" />
               </div>
             </div>
           );

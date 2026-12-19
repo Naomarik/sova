@@ -1,13 +1,16 @@
 // Settings → Merge Queue's Proposed changes: the list of staged project-file edits, the screen's own confirm
 // ("Confirm the save"), its outcome with the PR/MR link, and the save-error line. Its own lazily loaded module (the
 // panel appears only when something is staged, waiting or failed, or a save just reported its outcome).
-import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { PROJECT_IDS, projectChangesOf, type ProjectIds } from "../lib/merge-queue-diff";
 import { hasOriginOf } from "../lib/merge-queue-form";
 import { changeLines, saveConfirmWords } from "../lib/merge-queue-settings";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
 import { ButtonRow, readLineId } from "./form/rows";
+import { createActionPart } from "../lib/settings-kit/actions";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
+import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import * as S from "../lib/merge-queue-state";
 import { setSaveError } from "../lib/merge-queue-state-lazy";
 import { mergeQueueLive } from "../lib/merge-queue-live";
@@ -65,18 +68,44 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   // an MR / Push a Branch); the root carries merge-queue.save-project itself. The outcome link's #open-link stays on
   // its own anchor (a local link, never a ButtonRow opener).
   const triggerPart = () => (how() === "github-pr" ? "open-pr" : how() === "gitlab-mr" ? "open-mr" : how() === "push-branch" ? "push-branch" : undefined);
-  const pressMark = () =>
+  // The confirm press is a declared part of merge-queue.save-project (Kit 143) drawn through ButtonRow: its mark is
+  // the method/state variant (`#commit`, `#when-it-finishes`, `#open-pr`, `#open-mr`, `#push-branch`), its word comes
+  // from the declaration's 142 label template filled through values (101), and its press runs the screen's own
+  // confirm save (q2). While busy the commit part runs with "Saving…".
+  const pressKey = (): "commit" | "when-it-finishes" | "open-pr" | "open-mr" | "push-branch" =>
     busy()
-      ? "merge-queue.save-project#commit"
+      ? "commit"
       : !!view()?.current && !byRequest()
-        ? "merge-queue.save-project#when-it-finishes"
+        ? "when-it-finishes"
         : how() === "github-pr"
-          ? "merge-queue.save-project#open-pr"
+          ? "open-pr"
           : how() === "gitlab-mr"
-            ? "merge-queue.save-project#open-mr"
+            ? "open-mr"
             : how() === "push-branch"
-              ? "merge-queue.save-project#push-branch"
-              : "merge-queue.save-project#commit";
+              ? "push-branch"
+              : "commit";
+  const saveParts = createMemo(() => {
+    const decl = MERGE_QUEUE["merge-queue.save-project"];
+    const run = async () => {
+      await mergeQueueLive.confirmProjectSave();
+      return { status: "saved" as const, notes: [] };
+    };
+    const mk = (key: "commit" | "when-it-finishes" | "open-pr" | "open-mr" | "push-branch", values?: Readonly<Record<string, string>>) => {
+      const inner = createActionPart(decl, key, run, pageTransport, solidCells, {
+        ...(values ? { values } : {}),
+        disabled: () => (ctx.reading() ? "Not read yet." : locked() ? (projectLockNow() ?? "Locked.") : null),
+      });
+      return { ...inner, running: () => inner.running() || busy() };
+    };
+    return {
+      commit: mk("commit", { target: target() }),
+      "when-it-finishes": mk("when-it-finishes"),
+      "open-pr": mk("open-pr"),
+      "open-mr": mk("open-mr"),
+      "push-branch": mk("push-branch"),
+    };
+  });
+  const pressPart = () => saveParts()[pressKey()];
   const overrideLast = () => {
     const o = S.mergeQueueOverride();
     return !!o && Object.hasOwn(o, "lastSave");
@@ -141,9 +170,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             <button type="button" data-local="cancel-confirm" class="button button-sm button-ghost" data-item="merge-queue.save-project#cancel" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
               Cancel
             </button>
-            <button type="button" data-local="confirm-save" class="button button-sm button-primary" data-item={pressMark()} disabled={busy() || ctx.reading() || locked()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => void mergeQueueLive.confirmProjectSave()}>
-              {busy() ? "Saving…" : (cw()?.press ?? `Save to ${target()}`)}
-            </button>
+            <ButtonRow action={pressPart()} label={busy() ? "Saving…" : undefined} size="sm" look="primary" />
           </div>
         </div>
       </Show>
@@ -156,7 +183,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             <button type="button" data-local="discard-changes" class="button button-sm button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes
             </button>
-            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} part={triggerPart()} />
+            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} />
           </div>
         </div>
       </Show>

@@ -93,7 +93,7 @@ describe("Merge Queue's user-action chunks load only after their click", { timeo
     await until("./MergeQueueClickParts after picking a landing choice", async () => loaded(chunks.click));
 
     // Save on This Computer: the action and its write load -> ./merge-queue-actions and ../merge-queue-writes.
-    await dialog.locator('[data-item="merge-queue.land-here#save"]').click();
+    await dialog.locator('[data-item="merge-queue.land-here#save"] button').click();
     await until("./merge-queue-actions after Save on This Computer", async () => loaded(chunks.actions));
     await until("../merge-queue-writes after Save on This Computer", async () => loaded(chunks.writes));
   });

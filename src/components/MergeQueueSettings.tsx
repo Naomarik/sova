@@ -16,6 +16,8 @@ import { tildePath } from "../lib/format";
 import { settingsProject, closeSettings } from "../lib/settings-nav";
 import { projectTabHref } from "../lib/projects-route";
 import { ButtonRow, readLineId, SwitchRow } from "./form/rows";
+import { createActionPart } from "../lib/settings-kit/actions";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PageView, type FormWords, type MultiFormWords } from "./form/page";
 import { Banner, CopyButton } from "./ui";
 import { MergeQueueSelect } from "./MergeQueueControls";
@@ -85,6 +87,17 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
   const pending = () => settings()?.pendingSave ?? null;
   const readLine = readLineId("merge-queue");
   const desc = () => (ctx.reading() ? readLine : undefined);
+  const cancelSave = createActionPart(
+    MERGE_QUEUE["merge-queue.save-project"],
+    "cancel-waiting",
+    async () => {
+      await mergeQueueLive.cancelPendingSave();
+      return { status: "saved", notes: [] };
+    },
+    pageTransport,
+    solidCells,
+    { disabled: () => (ctx.reading() ? "Not read yet." : S.pendingBusyNow() ? "Cancelling…" : null) },
+  );
   const pendingBody = (p: NonNullable<ReturnType<typeof pending>>): string => {
     const s = settings();
     const lines = s ? changeLines(p.changes, s).join("; ") : "";
@@ -140,17 +153,13 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
                 tone={(pending())!.failed ? "warn" : "info"}
                 title={pendingSaveTitle((pending())! as never, !!(pending())!.failed)}
                 body={pendingBody((pending())! as never)}
-                action={
-                  <button type="button" data-local="cancel-save-waiting" class="button button-sm button-ghost" data-item="merge-queue.save-project#cancel-waiting" disabled={ctx.reading() || S.pendingBusyNow()} aria-describedby={desc()} onClick={() => void mergeQueueLive.cancelPendingSave()}>
-                    Cancel Save
-                  </button>
-                }
+                action={<ButtonRow action={cancelSave} size="sm" look="quiet" />}
               />
             </div> : null)}
         {((S.pendingErrorNow()) ? <p class="field-error" role="alert">
               {(S.pendingErrorNow())!}
             </p> : null)}
-        {((S.lastSaveNow()?.text === CANCELLED_WAITING) ? <p class="text-caption" role="status" data-item="merge-queue.save-project#cancel-waiting">
+        {((S.lastSaveNow()?.text === CANCELLED_WAITING) ? <p class="text-caption" role="status" data-item="merge-queue.save-project#cancelled-waiting">
             {CANCELLED_WAITING}
           </p> : null)}
       </div> : null);

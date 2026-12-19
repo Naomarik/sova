@@ -146,6 +146,18 @@ const runningSetup: ActionBinding = {
   input: () => {},
 };
 
+/** A declared part the named state has running (R1's rule: only a button the state declares running may be aria-busy). */
+const runningPart = (id: string): ActionBinding => ({
+  decl: { id } as never,
+  press: async () => ({ status: "skipped", why: "busy" }),
+  running: () => true,
+  error: () => null,
+  disabled: () => null,
+  asking: () => null,
+  typed: () => "",
+  input: () => {},
+});
+
 interface Named {
   shows?: readonly string[];
   settings?: Partial<MergeQueueSettings>;
@@ -270,7 +282,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
   }),
   "cancel-waiting-done": named({
     override: { lastSave: { text: "Cancelled the waiting save. Nothing changed." } },
-    shows: ["merge-queue.save-project#cancel-waiting"],
+    shows: ["merge-queue.save-project#cancelled-waiting"],
   }),
   "switch-confirm": named({
     override: { asking: { waiting: 1, checking: 0, branches: ["feat/x"], openRequests: ["feat/y"] } },
@@ -278,6 +290,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
   }),
   "switch-turning-off": named({
     override: { asking: { waiting: 1, checking: 0, branches: ["feat/x"] }, switchBusy: true },
+    actions: { "merge-queue.on#turn-off": runningPart("merge-queue.on#turn-off") },
     shows: ["merge-queue.on#turn-off"],
   }),
   "switch-outcome": named({
@@ -440,6 +453,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
   }),
   "proposed-saving": named({
     override: { confirmBusy: true },
+    actions: { "merge-queue.save-project#commit": runningPart("merge-queue.save-project#commit") },
     edit: openConfirm,
     shows: ["merge-queue.save-project#commit"],
   }),

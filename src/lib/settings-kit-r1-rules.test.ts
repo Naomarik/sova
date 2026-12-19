@@ -974,6 +974,50 @@ test("item 97: radios inside an editor's declared settings' rows are counted as 
   assert.deepEqual(choiceCardProblems("alignment", choicePage as never, editor("eagerness", card("alignment.eagerness#eager", "Eager") + card("alignment.eagerness#careful", "Careful"))), []);
 });
 
+test("item 120: R1 checks a part-pick button's accessible name against the editor's plain-data copy word, in every state that draws it, and refuses a literal or a missing word", async () => {
+  const { partPickProblems } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"], copy: { choose: "Use This Model" } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="models">${body}</div>`;
+  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+  // The mark is found in the read state or a named state that draws it; its name equals the editor's copy word.
+  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model"))]), []);
+  assert.deepEqual(partPickProblems("voice", page as never, ["<div></div>", editor(button("voice.model#choose", "Use This Model"))]), []);
+  // A screen literal (or a per-row aria-label that isn't the copy word) is red.
+  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use Model"))]), [
+    'voice.model#choose: named "Use Model", not the plain-data label "Use This Model" in the copy of the editor models',
+  ]);
+  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model", "Use This Model llama"))]), [
+    'voice.model#choose: named "Use This Model llama", not the plain-data label "Use This Model" in the copy of the editor models',
+  ]);
+  // No copy word for that part: red (never a screen literal).
+  const noCopy = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"] }] }] };
+  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(button("voice.model#choose", "Use This Model"))]), [
+    "voice.model#choose has no plain-data label in the copy of the editor models (choose)",
+  ]);
+  // A button outside the editor's region, or of a setting the editor doesn't declare, is not judged here.
+  assert.deepEqual(partPickProblems("voice", page as never, [button("voice.model#choose", "Elsewhere")]), []);
+  const other = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.device-settings"], copy: { choose: "Use This Model" } }] }] };
+  assert.deepEqual(partPickProblems("voice", other as never, [editor(button("voice.model#choose", "Elsewhere"))]), []);
+});
+
+test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
+  const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const offPick = `<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>Use This Model</button>`;
+  assert.deepEqual(savingControlProblems(inRow(offPick), [file!], review!), [], "off for its own reason while another form saves");
+  assert.deepEqual(savingControlProblems(inRow(offPick.replace(" disabled", "")), [file!], review!), [], "on while another form saves");
+  // While its own form saves, it must be off (item 119) and aria-disabled, never natively disabled.
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness">Use This Model</button>`), [file!], file!), [
+    'alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness">',
+  ]);
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" aria-disabled="true">Use This Model</button>`), [file!], file!), []);
+  assert.deepEqual(savingControlProblems(inRow(offPick), [file!], file!), [
+    'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>',
+  ]);
+});
+
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const { renderToString } = await import("solid-js/web");

@@ -1421,6 +1421,42 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
   return problems;
 }
 
+/**
+ * Item 120: a part-pick button — a `<button>` marked `<setting id>#<part>` inside an editor's drawn region for a
+ * setting the editor item declares — is named by the plain-data words the page gives for that part: the editor
+ * item's `copy[part]` (a string). Checked in every render state (the read state and the named states), so a button a
+ * state draws only is checked there; its accessible name must equal those words, never a screen literal. Each
+ * problem is one line.
+ */
+export function partPickProblems(screen: Screen, page: Page<Screen>, states: readonly string[]): string[] {
+  const problems = new Set<string>();
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("editor" in it)) continue;
+    const declared = new Set<string>(it.settings as readonly string[]);
+    const copy = (it as { copy?: Readonly<Record<string, unknown>> }).copy;
+    for (const out of states) {
+      for (const region of elementsByAttribute(out, "data-editor", it.editor)) {
+        for (const m of region.matchAll(/<button\b[^>]*>/g)) {
+          const tag = m[0];
+          const mark = /\sdata-item="([^"]*)"/.exec(tag)?.[1];
+          if (!mark || !mark.includes("#") || !mark.startsWith(`${screen}.`)) continue;
+          const hash = mark.indexOf("#");
+          if (!declared.has(mark.slice(0, hash))) continue;
+          const part = mark.slice(hash + 1);
+          const expected = copy?.[part];
+          if (typeof expected !== "string") {
+            problems.add(`${mark} has no plain-data label in the copy of the editor ${it.editor} (${part})`);
+            continue;
+          }
+          const name = accessibleOf(region, tag, elementAt(region, m.index!) ?? tag).name;
+          if (name !== expected) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
+        }
+      }
+    }
+  }
+  return [...problems];
+}
+
 /** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's, a composite's editor root the composite's. */
 export function rowNameProblems(out: string, forms: readonly FormBinding<any>[]): string[] {
   return drawnRows(out, forms).flatMap((r) => {
@@ -1474,6 +1510,9 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
       else if (nativeOff) problems.push(`${owner.id} (${inFlight.label}) uses native disabled while its own form saves (aria-disabled keeps focus): ${m[0]}`);
       continue;
     }
+    // A part-pick button (item 120) carries its own reason to be off (its value, the screen's `disabled`), which does
+    // not change because another form saves: only its own write's rule above applies to it.
+    if (/\sdata-part-pick=/.test(m[0])) continue;
     const lockedNow = owner.binding.disabled();
     if (off && lockedNow === null) problems.push(`${owner.id} (${owner.form.label}) is off while another form, ${inFlight.label}, saves: ${m[0]}`);
   }
@@ -1942,6 +1981,9 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     // description; every radio the page draws is one of these cards. A model row's switch-form none checks its #none
     // toggle's name instead.
     fail(choiceCardProblems(screen, page, ready), `${screen}: choice cards and the radios drawn outside them`);
+    // Item 120: a part-pick button's accessible name is the plain-data label in the page editor's copy, in every state
+    // that draws it (never a screen literal).
+    fail(partPickProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose accessible name isn't the plain-data label from the page copy`);
 
     // Each item's quoted words are inside its marked element, in the state it shows in or any named state drawing it.
     const renders: Record<string, string> = {

@@ -80,9 +80,7 @@ function SignInDialog(props: { row: McpServerRow; source: McpViewSource; part: P
     const f = s()?.flow;
     return f?.state === "waiting" ? f.url : null;
   };
-  const starting = () => s()?.flow?.state === "starting";
   const sending = () => s()?.sending === true;
-  const typed = () => props.part.text().trim();
   return (
     <>
       <div class="mcps-signin-scrim" onClick={() => props.source.closeSignIn()} />
@@ -121,28 +119,10 @@ function SignInDialog(props: { row: McpServerRow; source: McpViewSource; part: P
             )}
           </Show>
           <div class="button-row mcps-signin-actions">
-            <button type="button" class="button button-ghost" data-item="mcp-servers.sign-ins#cancel" onClick={() => props.source.closeSignIn()}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              class={url() ? "button" : "button button-primary"}
-              data-item="mcp-servers.sign-ins#open-page"
-              disabled={starting()}
-              onClick={() => void props.source.pressOpenPage(props.row)}
-            >
-              Open Sign-in Page
-            </button>
+            <ButtonRow action={props.source.cancelSignInAction(props.row)} look="quiet" />
+            <ButtonRow action={props.source.openPageAction(props.row)} />
             <Show when={url()}>
-              <button
-                type="button"
-                class="button button-primary"
-                data-item="mcp-servers.sign-ins#finish"
-                disabled={!typed() || sending()}
-                onClick={() => void props.source.pressFinish(props.row)}
-              >
-                {sending() ? "Signing In…" : "Finish Sign-In"}
-              </button>
+              <ButtonRow action={props.source.finishAction(props.row)} />
             </Show>
           </div>
         </div>
@@ -161,7 +141,6 @@ function SecretField(props: {
   replacing: boolean;
 }) {
   const s = () => props.secret;
-  const typed = () => String(props.part.value() ?? props.part.text());
   return (
     <div class="mcps-secret">
       <span class="text-mono mcps-secret-name">{s().name}</span>
@@ -196,15 +175,7 @@ function SecretField(props: {
           <fieldset class="mcps-plain" disabled={props.busy || undefined}>
             <TextRow field={props.part} />
           </fieldset>
-          <button
-            type="button"
-            class="button button-sm"
-            data-item="mcp-servers.secrets#save"
-            disabled={props.busy || !typed()}
-            onClick={() => void props.source.pressSaveSecret(props.row, s().name)}
-          >
-            Save Secret
-          </button>
+          <ButtonRow action={props.source.saveSecretAction(props.row, s().name)} />
           <Show when={props.replacing}>
             <button
               type="button"

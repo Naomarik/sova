@@ -166,11 +166,11 @@ test("the sign-in dialog opens its tab through the injected opener, starts the 1
     w.live.source.openSignIn(sentry);
     const signInTimer = w.timers.find((t) => t.ms === SIGN_IN_POLL_MS);
     assert.ok(signInTimer, "the 1.5 s sign-in poll started");
-    await w.live.source.pressOpenPage(sentry);
+    await w.live.source.openPageAction(sentry).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.openBlankCalls(), 1, "the tab opener was called");
     assert.deepEqual(w.navigated, ["https://signin.example/authorize"]);
-    w.live.source.closeSignIn();
+    await w.live.source.cancelSignInAction(sentry).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.live.source.signIn(), null);
     assert.equal(signInTimer!.stopped, true, "Cancel stops the sign-in poll");
@@ -185,7 +185,7 @@ test("leaving the screen (root dispose) stops every timer, cancels a sign-in in 
   const w = mount({ servers: [sentry] });
   await flush();
   w.live.source.openSignIn(sentry);
-  await w.live.source.pressOpenPage(sentry);
+  await w.live.source.openPageAction(sentry).press(() => Promise.resolve(true));
   await flush();
   assert.ok(w.timers.length >= 2);
   w.dispose();

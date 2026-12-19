@@ -149,7 +149,7 @@ test("Kit 124: typed secret text stays visible in its box after another server's
   // (a) The box still SHOWS the typed text (the rendered input, not only the binding's fallback).
   assert.equal(await box.inputValue(), "half-typed", "a switch save on another server cleared the visible secret box (Kit 124)");
   // (b) Save Secret then sends that same text.
-  const save = card("notes").locator('button[data-item="mcp-servers.secrets#save"]');
+  const save = card("notes").locator('[data-item="mcp-servers.secrets#save"] button');
   const put = page.waitForResponse((r) => r.url().includes("/secrets/") && r.request().method() === "PUT", { timeout: 15_000 });
   await save.click();
   const req = await put;

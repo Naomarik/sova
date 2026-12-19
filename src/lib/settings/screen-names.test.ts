@@ -56,8 +56,6 @@ const BASELINE: readonly { file: string; text: string }[] = [
   { file: "server/settings-proof/bindings/models.test.helper.ts", text: "/** The Project Assistant's default reply model set to PROOF_PI_MODEL, as Settings → Organizations saves it. */" },
   { file: "server/settings-proof/bindings/organizations.test.helper.ts", text: "* Settings → Organizations, proven (shared/settings/organizations.ts). Saved the way the screen saves:" },
   { file: "shared/settings/organizations.ts", text: "* Settings → Organizations (the hand-off sessions' defaults, §app.baton/goal-and-loadout): the message limit" },
-  { file: "pi-config/extensions/mode/create/overseers.md", text: "- By: Card or Screen. The default is the Sova-wide setting `assistant.default`, or Settings → Organizations; a project's is `overseer.assistant-models`. An organization's pick is on its Owner card, with no card of Create's." },
-  { file: "pi-config/extensions/mode/create/overseers.md", text: "- By: Screen. The organization's Settings tab, and Settings → Organizations." },
 ];
 const baselineKey = (file: string, text: string) => `${file}\0${text}`;
 const BASELINE_KEYS = new Set(BASELINE.map((b) => baselineKey(b.file, b.text)));

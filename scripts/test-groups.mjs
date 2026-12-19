@@ -254,6 +254,44 @@ export const GROUPS = [
       ...SELF,
     ],
   },
+  {
+    name: "settings-sweeps",
+    title: "Settings start records",
+    // Team Process's sweeps (R5 layer 1): every setting varied at each kind of start (a chat, a worker, a team member,
+    // a Claude Code launch, the Overseer) and the record compared; no process, but a record per setting.
+    files: ["server/settings-proof/handoff-*.integration.test.ts"],
+    except: [],
+    landing: "triggered",
+    triggers: [
+      // The declarations: a follower added or gone changes what each sweep may find.
+      "shared/settings/**",
+      // The start code: each kind's record function, the modules it carries (the kinds' HandOff `by` and `carries`), and
+      // what shapes a record beside them. The two pi-config extensions whole: a consumer can enter by any of their
+      // modules (subagents/teams.ts reaches a team member's record through index.ts), never only by the two named.
+      "pi-config/extensions/subagents/**",
+      "pi-config/extensions/claude-code/**",
+      "server/chat-manager.ts",
+      "server/default-start.ts",
+      "server/default-profile.ts",
+      "server/model-policy.ts",
+      "server/projects/folder-rule.ts",
+      "server/overseer.ts",
+      "server/overseer-store.ts",
+      "server/overseer-run-note.ts",
+      "server/align-settings.ts",
+      "server/session-profile-routes.ts",
+      // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app.
+      "server/settings-proof/bindings/**",
+      "server/settings-proof/engine.test.helper.ts",
+      "server/settings-proof/harness.test.helper.ts",
+      // The sweeps' helpers: each kind's record and options, the generated test; their stand-in pi pieces (the
+      // in-process subagents world, the Claude launch's context).
+      "server/settings-proof/handoff*.test.helper.ts",
+      "server/settings-proof/tests/**",
+      ...TEST_SETUP,
+      ...SELF,
+    ],
+  },
 ];
 
 /** The name of the everyday set: every integration file in no group. */

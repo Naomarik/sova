@@ -1,5 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { inForce } from "../shared/settings/in-force";
+import { GENERAL } from "../shared/settings/general";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 import { stateRoot } from "./state-root";
 
 /**
@@ -14,31 +17,53 @@ export const contextApprovalPath = (): string => join(stateRoot(), CONTEXT_APPRO
 
 let warned = "";
 /** One warning per distinct trouble: the file is read at every build. */
-function failClosed(why: string): false {
+function failClosed(file: string, why: string): false {
   if (why !== warned) {
     warned = why;
-    console.warn(`[context-approval] ${contextApprovalPath()}: ${why}; asking first until it is fixed or set again in Settings → General.`);
+    console.warn(`[context-approval] ${file}: ${why}; asking first until it is fixed or set again in Settings → General.`);
   }
   return false;
 }
 
-export function allowWithoutAsking(): boolean {
+/** One read of the file: the parsed document, and the trouble that makes it fail closed (a warning's words), if any. */
+function readState(file: string): { doc: unknown; trouble?: string } {
   let text: string;
   try {
-    text = readFileSync(contextApprovalPath(), "utf8");
+    text = readFileSync(file, "utf8");
   } catch (err) {
-    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return true;
-    return failClosed(`unreadable (${err instanceof Error ? err.message : String(err)})`);
+    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return { doc: undefined };
+    return { doc: null, trouble: `unreadable (${err instanceof Error ? err.message : String(err)})` };
   }
   let v: unknown;
   try {
-    v = (JSON.parse(text) as { allowWithoutAsking?: unknown } | null)?.allowWithoutAsking;
+    v = JSON.parse(text);
   } catch {
-    return failClosed("not JSON");
+    return { doc: null, trouble: "not JSON" };
   }
-  if (typeof v !== "boolean") return failClosed("no allowWithoutAsking true or false in it");
+  const allow = (v as { allowWithoutAsking?: unknown } | null)?.allowWithoutAsking;
+  if (typeof allow !== "boolean") return { doc: v ?? null, trouble: "no allowWithoutAsking true or false in it" };
   warned = "";
-  return v;
+  return { doc: v };
+}
+
+/** Settings → General's read point answer for the context-approval switch: its value, what is stored and why. */
+export type ContextApprovalInForce = InForceOf<"general.context-approval">;
+
+/**
+ * The one read point of Settings → General's context-approval switch (rule R3): general.context-approval from
+ * <state root>/context-approval.json, read afresh at every call through the shared in-force rule. A boolean
+ * allowWithoutAsking is stored; no file holds the default on (true); a file that is there and can't be read or parsed,
+ * or holds no boolean allowWithoutAsking, fails closed (false, asking first) with the owner's one warning per trouble.
+ * allowWithoutAsking and askingFirst answer through the same read.
+ */
+export function contextApprovalInForce(file: string = contextApprovalPath()): ContextApprovalInForce {
+  const state = readState(file);
+  if (state.trouble) failClosed(file, state.trouble);
+  return { "general.context-approval": inForce(GENERAL["general.context-approval"], { doc: state.doc }) };
+}
+
+export function allowWithoutAsking(file: string = contextApprovalPath()): boolean {
+  return contextApprovalInForce(file)["general.context-approval"].value;
 }
 
 /** Whether new chats ask first (the switch is off). */

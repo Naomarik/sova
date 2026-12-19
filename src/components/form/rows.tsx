@@ -187,7 +187,9 @@ export function AtOnceLines(props: { field: RowBinding<any>; fid: string }): JSX
   );
 }
 
-/** A switch: the whole row is the target, the label first and the switch at the end. */
+/** A switch: the whole row is the target, the label first and the switch at the end. `copy.form: "checkbox"` draws
+ * today's Profiles checkbox look instead (item 114: a checkbox with its label beside it, no switch track, no
+ * role=switch). */
 export function SwitchRow(props: RowProps<boolean>) {
   const field = props.field;
   const id = field.decl.id;
@@ -195,28 +197,47 @@ export function SwitchRow(props: RowProps<boolean>) {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const describedBy = rowDescribedBy(field, fid, why);
+  const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
+  const text = () => (
+    <>
+      {field.decl.label}
+      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
+    </>
+  );
+  const control = (role: "switch" | undefined) => (
+    <input
+      type="checkbox"
+      role={role === "switch" ? "switch" : undefined}
+      id={fid}
+      checked={rowValue(field) === true}
+      disabled={field.disabled() !== null}
+      aria-invalid={problem() ? "true" : undefined}
+      aria-describedby={describedBy()}
+      onChange={(e) => field.pick(e.currentTarget.checked)}
+    />
+  );
   return (
     <Show when={field.shown()}>
       <div class="field setrow row-switch" data-item={id} aria-busy={rowBusy(field)}>
-        <label class="toggle toggle-switch spread">
-          <span class="toggle-text">
-            <span class="toggle-title">
-              {field.decl.label}
-              <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            id={fid}
-            checked={rowValue(field) === true}
-            disabled={field.disabled() !== null}
-            aria-invalid={problem() ? "true" : undefined}
-            aria-describedby={describedBy()}
-            onChange={(e) => field.pick(e.currentTarget.checked)}
-          />
-          <span class="toggle-box" aria-hidden="true" />
-        </label>
+        <Show
+          when={checkbox()}
+          fallback={
+            <label class="toggle toggle-switch spread">
+              <span class="toggle-text">
+                <span class="toggle-title">{text()}</span>
+              </span>
+              {control("switch")}
+              <span class="toggle-box" aria-hidden="true" />
+            </label>
+          }
+        >
+          {/* Today's Profiles checkbox (Toggle without switch): input, box, then its label beside it. */}
+          <label class="toggle">
+            {control(undefined)}
+            <span class="toggle-box" aria-hidden="true" />
+            <span>{text()}</span>
+          </label>
+        </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />

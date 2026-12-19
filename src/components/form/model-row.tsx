@@ -58,7 +58,7 @@ function RowFrame(props: {
         <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
       </legend>
       <div class="picker-grid">{props.children}</div>
-      <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`}>{p()}</span>}</Show>
+      <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
         <RowLines id={props.id} copy={props.copy} />
       </span>

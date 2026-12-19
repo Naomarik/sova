@@ -9,7 +9,7 @@ import { BATON_RULES } from "../../shared/baton-limits";
 import { declOf, type Setting } from "../../shared/settings/index";
 import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
-import { createForm, parseTyped } from "./settings-kit/form";
+import { createForm, labelled, parseTyped } from "./settings-kit/form";
 import { route, readRoute } from "./settings-kit/http";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
@@ -335,6 +335,24 @@ test("a problem across fields: checked once each field passes its own rule, said
   assert.equal(form.problem(), null);
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   assert.equal(state.doc["organizations.messages-max"], 5);
+});
+
+test("a form's problem leaves off its \"{label}: \" when the sentence already starts with the label", async () => {
+  const { t } = fakeServer(orgDoc(), mbRule);
+  const spec: FormSpec<Org> = {
+    ...specOf(ORG, "staged", "Photos"),
+    check: (next) => (next["organizations.messages-max"] < 10 ? "Photos need at least 10 messages." : next["organizations.messages-max"] > 50 ? "Too many messages for photos." : null),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("5");
+  assert.equal(form.problem(), "Photos need at least 10 messages.", "never \"Photos: Photos need…\"");
+  form.field("organizations.messages-max").input("60");
+  assert.equal(form.problem(), "Photos: Too many messages for photos.", "a sentence that doesn't start with the label keeps the prefix");
+  assert.equal(labelled("Folders", "Folders must be one per line."), "Folders must be one per line.");
+  assert.equal(labelled("Folders", "Folders: none given."), "Folders: none given.");
+  assert.equal(labelled("Folder", "Folders must be one per line."), "Folder: Folders must be one per line.", "a label that is only the start of a word is no label");
+  assert.equal(labelled("Hand-off defaults", "Photos need at least 10 messages."), "Hand-off defaults: Photos need at least 10 messages.");
 });
 
 test("a save that landed in part reads again: what landed stops being an edit, the rest stays one; a failed re-read keeps the last read", async () => {

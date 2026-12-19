@@ -72,7 +72,7 @@ export function ListRow(props: RowProps<string[]>) {
             Add Item
           </button>
         </div>
-        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`}>{p()}</span>}</Show>
+        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${field.decl.id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>

@@ -62,11 +62,15 @@ test("while the Agents' CPU save is held, the cores box is readOnly and typing l
   assert.match(coresTag, /\saria-disabled="true"/, "the cores box is aria-disabled while its own save runs");
   assert.equal(/\sdisabled(?:=""|\s|>)/.test(coresTag), false, "no native disabled (focus stays on the box)");
   assert.match(coresTag, /\svalue="5"/, "the box shows the saved value 5");
-  // Typing into the held box runs the box's own input path: the DOM value goes back to 5 and nothing is applied.
+  // Typing into the held box runs the box's own input path: typing 7 onto 5 makes the DOM value 57, and the held
+  // guard puts the DOM value back to 5 and applies nothing.
   assert.equal(typeof kitForm.boxInput, "function", "the box's held-input guard (Kit 133) exists");
-  const el = { value: "57" };
+  const el = { value: "5" };
+  el.value += "7";
+  assert.equal(el.value, "57", "the browser typed 7 onto the box's 5");
   let applied = 0;
   const heldNow = /\sreadonly\b/i.test(coresTag);
+  assert.equal(heldNow, true, "the box is readOnly while held");
   assert.equal(kitForm.boxInput(el, heldNow, "5", () => applied++), false, "typing while held applies nothing");
   assert.equal(el.value, "5", "typing while held leaves the box at 5");
   assert.equal(applied, 0, "the field is not changed by typing while held");

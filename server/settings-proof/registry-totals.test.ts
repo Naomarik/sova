@@ -6,12 +6,17 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SCREENS, placesOf, settingsList } from "../../shared/settings";
 import { PARITY_FILE_SCREENS, parityFiles, readParity } from "../../shared/settings/parity-files.test.helper";
+import { localPartsFiles } from "../../shared/settings/action-parts.test.helper";
 import { readRegistry, registryFiles } from "./registry.test.helper";
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as T;
 
 test("shared/settings/parity has one file per screen and shell/ways", () => {
   assert.deepEqual(parityFiles(), [...PARITY_FILE_SCREENS].sort().map((s) => `${s}.json`));
+});
+
+test("shared/settings/action-parts/local has one file per screen", () => {
+  assert.deepEqual(localPartsFiles(), [...SCREENS].sort().map((s) => `${s}.ts`));
 });
 
 for (const name of ["pending", "none", "restart"] as const)

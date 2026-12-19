@@ -27,6 +27,16 @@ type VisitorIds = "public-links.log-visitors" | "public-links.forward-ip";
 const ANSWERED = new WeakMap<object, PublicLinksInfo>();
 /** The last answer's token fact, for the check (it sees the draft's values only). */
 let tokenHeld = false;
+/** Who hears each answer of the setting's route (a read or a save's), whole: the screen's facts follow it. */
+const answered = new Set<(info: PublicLinksInfo) => void>();
+/** Hear each answer of the setting's route: the address, its state and the route's facts the screen shows. */
+export function followLinksAnswers(f: (info: PublicLinksInfo) => void): () => void {
+  answered.add(f);
+  return () => answered.delete(f);
+}
+const heard = (info: PublicLinksInfo): void => {
+  for (const f of answered) f(info);
+};
 
 /** A typed public address as the setting stores it: trimmed, without a trailing slash (PUB-046). */
 export const normalizeUrl = (s: string): string => s.trim().replace(/\/+$/, "");
@@ -56,6 +66,7 @@ async function readLinks(t: Transport): Promise<FormRead<LinkIds>> {
   tokenHeld = !!info.account?.hasToken;
   const read: FormRead<LinkIds> = { values: linkValuesOf(info.file) };
   ANSWERED.set(read, info);
+  heard(info);
   return read;
 }
 
@@ -122,6 +133,7 @@ async function writeLinks(t: Transport, next: Values<LinkIds>, fresh: FormRead<L
   tokenHeld = !!answer.body.account?.hasToken;
   const read: FormRead<LinkIds> = { values: linkValuesOf(answer.body.file) };
   ANSWERED.set(read, answer.body);
+  heard(answer.body);
   return { ok: true, read };
 }
 
@@ -133,17 +145,21 @@ export function linkProblem(next: Values<LinkIds>, hasToken: boolean): string | 
   const r = next["public-links.route"];
   if (typeof r === "object" && r !== null && !(r as { via: { nodeId: string } }).via.nodeId) return "Pick the gateway.";
   if (r === "account") {
-    const a = asAccount(next["public-links.account"]);
-    const bad = problemOf(PUBLIC_URL_RULE, a?.publicUrl ?? "") ?? problemOf(PREVIEW_URL_RULE, a?.previewUrl ?? "");
+    const bad = accountProblem(asAccount(next["public-links.account"]));
     if (bad) return bad;
     if (!hasToken && !next["public-links.account-token"].trim()) return "Paste the tunnel's token first.";
   }
-  if (r === "self") {
-    const g = asGateway(next["public-links.gateway"]);
-    return problemOf(PUBLIC_URL_RULE, g?.publicUrl ?? "") ?? problemOf(SHARE_PORT_RULE, String(g?.sharePort ?? "")) ?? problemOf(PREVIEW_URL_RULE, g?.previewUrl ?? "");
-  }
+  if (r === "self") return gatewayProblem(asGateway(next["public-links.gateway"]));
   return null;
 }
+
+/** The Account's first problem, in its field's words (the public address, then the preview address), or null. */
+export const accountProblem = (a: CloudflareAccountSetting | null): string | null =>
+  problemOf(PUBLIC_URL_RULE, a?.publicUrl ?? "") ?? problemOf(PREVIEW_URL_RULE, a?.previewUrl ?? "");
+
+/** The gateway's first problem, in its field's words (PUB-073…PUB-077), or null. */
+export const gatewayProblem = (g: ShareGatewaySetting | null): string | null =>
+  problemOf(PUBLIC_URL_RULE, g?.publicUrl ?? "") ?? problemOf(SHARE_PORT_RULE, String(g?.sharePort ?? "")) ?? problemOf(PREVIEW_URL_RULE, g?.previewUrl ?? "");
 
 /** Where links open and its route's fields: one staged form, saved with the footer. */
 export const PUBLIC_LINKS_FORM: FormSpec<LinkIds> & { readonly screen: "public-links" } = {

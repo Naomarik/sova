@@ -20,9 +20,39 @@ export const PAGE = {
       id: "address",
       title: "Address",
       items: [
-        { view: "address", parts: ["public-links.route#address", "public-links.route#address-source", "public-links.route#port-closed", "public-links.route#unreadable"] },
+        {
+          view: "address",
+          parts: [
+            "public-links.route#address",
+            "public-links.route#address-source",
+            "public-links.route#not-listening",
+            "public-links.route#unreadable",
+            "public-links.route#starting",
+            "public-links.route#not-turned-on",
+            "public-links.route#needs-cloudflared",
+            "public-links.route#tunnel-down",
+            "public-links.route#off",
+            "public-links.route#not-verified",
+            "public-links.route#verified",
+            "public-links.route#unreachable",
+            "public-links.route#port-closed",
+            "public-links.route#unreadable-save",
+          ],
+        },
         { view: "candidate", parts: ["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"] },
-        { view: "verify", parts: ["public-links.verify", "public-links.verify#verified", "public-links.verify#unreachable"] },
+        {
+          view: "verify",
+          parts: [
+            "public-links.verify",
+            "public-links.verify#save-account-first",
+            "public-links.verify#save-gateway-first",
+            "public-links.verify#save-address-first",
+            "public-links.verify#verified",
+            "public-links.verify#preview-not-reaching",
+            "public-links.verify#preview-reaching",
+            "public-links.verify#unreachable",
+          ],
+        },
       ],
     },
     {
@@ -33,7 +63,22 @@ export const PAGE = {
     {
       id: "free",
       title: "Cloudflare Free",
-      items: [{ view: "tunnel", parts: ["public-links.route#tunnel", "public-links.route#tunnel-state", "public-links.route#tunnel-prompts"] }],
+      items: [
+        {
+          view: "tunnel",
+          parts: [
+            "public-links.route#tunnel",
+            "public-links.route#tunnel-state",
+            "public-links.route#tunnel-prompts",
+            "public-links.turn-on#confirm",
+            "public-links.turn-on",
+            "public-links.download#missing",
+            "public-links.download#by-hand",
+            "public-links.download#copy-command",
+            "public-links.download",
+          ],
+        },
+      ],
     },
     {
       id: "account",
@@ -49,13 +94,13 @@ export const PAGE = {
       title: "Gateway on this host",
       items: [
         { editor: "gateway", settings: ["public-links.gateway"] },
-        { view: "front-steps", parts: ["public-links.gateway#setup-after-save", "public-links.gateway#setup-steps"] },
+        { view: "front-steps", parts: ["public-links.gateway#setup-after-save", "public-links.gateway#setup-steps", "public-links.gateway#needs-root", "public-links.gateway#copy-step"] },
       ],
     },
     {
       id: "hosts-sending",
       title: "Hosts sending links here",
-      items: [{ view: "hosts-sending", parts: ["public-links.gateway#hosts-sending", "public-links.gateway#hosts-sending-empty"] }],
+      items: [{ view: "hosts-sending", parts: ["public-links.gateway#hosts-sending", "public-links.gateway#hosts-sending-empty", "public-links.gateway#host-links", "public-links.gateway#host-state"] }],
     },
     {
       id: "through",

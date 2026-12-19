@@ -1,536 +1,778 @@
-import { createEffect, createResource, createSignal, For, onCleanup, Show } from "solid-js";
-import { FRONT_LABELS, type PublicLinksInfo, type RoutedHost, type ShareFront, type VerifyResult } from "../../shared/public-links";
-import { keyOf, type OpensAtKey, type OpensAtOption } from "../lib/opens-at";
-import { agoTime, relativeTime } from "../lib/format";
+import { createSignal, For, Match, onMount, Show, Switch, type JSX } from "solid-js";
+import { FRONT_LABELS, type CloudflareAccountSetting, type PublicLinksInfo, type RoutedHost, type ShareGatewaySetting, type ShareRoute, type VerifyResult } from "../../shared/public-links";
+import type { ActionBinding, EditorProps, FormBinding, FormStatus, SaveOutcome, Transport } from "../../shared/settings-kit";
+import { settingsPath } from "../../shared/settings-screen-names";
+import { PUBLIC_LINKS } from "../../shared/settings/public-links";
 import { fetchMeshResync } from "../lib/api";
-import { meshPeers } from "../lib/mesh";
+import { agoTime, relativeTime } from "../lib/format";
+import { meshPeers, sessionHrefOn } from "../lib/mesh";
 import { type MeshResync, resyncView } from "../lib/mesh-resync";
-import {
-  acceptPublicLinksInfo,
-  deleteAccountToken,
-  gatewayBehind,
-  gatewayBehindText,
-  gatewayResync,
-  getPublicLinks,
-  PIN_OF,
-  publicLinksInfo,
-  getVisitorLogging,
-  sourceLabel,
-  stateChip,
-  verifyPublicLinks,
-  WEB_SERVER_FRONTS,
-} from "../lib/public-links";
-import {
-  normalizeUrl,
-  publicLinksDraft as draft,
-  publicLinksSaved as saved,
-  publicLinksSaveError,
-  publicLinksSaving as saving,
-  setPublicLinksDraft,
-  setVisitorLoggingDraft,
-  setVisitorLoggingSaved,
-  visitorLoggingDraft,
-  visitorLoggingSaveError,
-  visitorLoggingSaving,
-  type PublicLinksDraft,
-} from "../lib/public-links-draft";
-import { copyText } from "../lib/ui-state";
-import { MeshResyncSheet } from "./MeshResyncSheet";
-import { CandidateNotice, OpensAtChoices, OpensAtSetup, TunnelPrompts, TunnelState } from "./OpensAt";
-import { Banner, Chip, CopyButton } from "./ui";
-import { Choice, NumberField, Select, TextField, Toggle } from "./form";
+import { keyOf, needsCloudflared, needsTurnOn, opensAtSections, currentLine, STATE_WORDS, TURN_ON_QUESTION, type OpensAtKey, type OpensAtSetupKind } from "../lib/opens-at";
+import { gatewayBehind, gatewayBehindText, gatewayResync, PIN_OF, publicLinksInfo, sourceLabel, stateChip, WEB_SERVER_FRONTS } from "../lib/public-links";
+import { publicLinksForm, visitorLoggingForm } from "../lib/public-links-draft";
+import { gatewayProblem, normalizeUrl } from "../lib/settings-forms/public-links";
+import { PAGE } from "../lib/settings-pages/public-links";
+import { createAction } from "../lib/settings-kit/actions";
+import { route } from "../lib/settings-kit/http";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { closeSettings } from "../lib/settings-nav";
-import { INGRESS_PORT_RULE, PREVIEW_URL_RULE, PUBLIC_URL_RULE, SHARE_PORT_RULE } from "../../shared/public-links-limits";
+import { copyText } from "../lib/ui-state";
+import { PageView, type PageWords } from "./form/page";
+import { ButtonRow } from "./form/rows";
+import { MeshResyncSheet } from "./MeshResyncSheet";
+import { Banner, Chip, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
 
+/** The words each form's banners say (PUB-007, PUB-110, PUB-054): the setting's, and the visitor switches' own. */
+export const PUBLIC_LINKS_WORDS: PageWords = (form: FormStatus) =>
+  form.label === "Visitor logging"
+    ? { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save visitor logging." }
+    : { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save the public links setting." };
+
+type Tone = "success" | "warn" | "error" | "info";
+/** The Address state chip's part, by its word (PUB-010…PUB-019). */
+const CHIP_PART: Readonly<Record<string, string>> = {
+  "Not listening": "not-listening",
+  "Can't read setting": "unreadable",
+  Starting: "starting",
+  "Not turned on": "not-turned-on",
+  "Needs cloudflared": "needs-cloudflared",
+  "Tunnel down": "tunnel-down",
+  Off: "off",
+  "Not verified": "not-verified",
+  Verified: "verified",
+  Unreachable: "unreachable",
+};
+/** A route option's part, by its key (PUB-023…PUB-030). */
+const optionPart = (key: OpensAtKey): string =>
+  key === "web-server" ? "own-web-server" : key === "through:" ? "through-another" : key.startsWith("through:") ? "through-gateway" : key;
+
+/** What each setup help says, and whether a setup chat can do it (PUB-032…PUB-035). */
+const SETUP: Readonly<Record<OpensAtSetupKind, { title: string; body: string; part: string }>> = {
+  account: {
+    title: "Set up Cloudflare Account",
+    body: `Make a tunnel in your Cloudflare dashboard, point your domain at this computer, then paste the address and the tunnel's token in ${settingsPath("public-links")}.`,
+    part: "setup-account",
+  },
+  funnel: { title: "Set up Tailscale Funnel", body: `Turn on Funnel for this computer in Tailscale, then save its address in ${settingsPath("public-links")} and verify it.`, part: "setup-funnel" },
+  "web-server": {
+    title: "Set up your own web server",
+    body: `Point your domain at this computer and have Caddy or nginx forward it to Sova's share port, then save the address in ${settingsPath("public-links")} and verify it.`,
+    part: "setup-web-server",
+  },
+  through: {
+    title: "Set up Through another computer",
+    body: "Turn on public links on another of your computers on Tailscale, as its own web server. It shows up here once it offers to carry links.",
+    part: "setup-through-another",
+  },
+};
+
+/** A failed download as the prompt says it: a checksum mismatch in its own words, else the server's reason. */
+const downloadError = (reason: string): string =>
+  /checksum/i.test(reason) ? "The download didn't match its checksum, so it was deleted." : `Couldn't download cloudflared. ${sentence(reason)}`;
+
+const asGateway = (v: unknown): ShareGatewaySetting | null => (v && typeof v === "object" ? (v as ShareGatewaySetting) : null);
+const asAccount = (v: unknown): CloudflareAccountSetting | null => (v && typeof v === "object" ? (v as CloudflareAccountSetting) : null);
+const viaOf = (r: unknown): string | null => (r && typeof r === "object" ? (r as { via: { nodeId: string } }).via.nodeId : null);
+const failed = (message: string): SaveOutcome => ({ status: "failed", message, partial: false });
+const done: SaveOutcome = { status: "saved", notes: [] };
+
+/** The last Verify this page ran: the banner says why it failed, and how the preview host answered. */
+type VerifyRun = VerifyResult & { url: string };
+
+/** What a named state puts in place of the screen's own: an action's binding, the last Verify. */
+export interface ScreenOverrides {
+  actions?: Partial<Record<string, ActionBinding>>;
+  verify?: VerifyRun;
+}
+
 /**
- * Settings → Public links (§mesh.public/panel): where the people you send a link open it, as the
- * sectioned list (OpensAt.tsx: Cloudflare Free or Account, Tailscale Funnel or Through a computer,
- * Your own web server, Off), then the chosen option's own fields: Free's tunnel and its Turn On and
- * Download; Account's address and token; a gateway's address, front, port, steps and Verify. Every field is staged and written by the dialog's Save Changes
- * (lib/public-links.ts); a field an environment variable decides is shown, not editable. Works with
- * the mesh off, so it is its own tab.
+ * The screen's own parts over its two forms: the views (the address, its state and Verify; the tunnel; the token's
+ * state; the front's steps; the hosts sending links here; the gateway's state), the editors (the route, the Account,
+ * the gateway) and the buttons (createAction over the page's transport). What the server answered last
+ * (`publicLinksInfo`, fed by the forms' every read and save) is the saved setting the facts speak of; the forms'
+ * fields are the draft. Nothing is drawn until the setting is read (PUB-008).
  */
-export function PublicLinksSettingsSection() {
-  const [stored] = createResource(getPublicLinks);
-  const loaded = () => (stored.error ? undefined : stored());
-  createEffect(() => {
-    const i = loaded();
-    if (i) acceptPublicLinksInfo(i);
-  });
-  // The host's visitor switches (§mesh.public/visitor-log): their own small file and store.
-  const [visitors] = createResource(getVisitorLogging);
-  createEffect(() => {
-    const v = visitors.error ? undefined : visitors();
-    if (v) setVisitorLoggingSaved(v);
-  });
-  const visitorSwitches = [
-    { key: "logVisitors", label: "Log visitors", hint: "Records each visitor's IP address, browser, language and pages opened on this host's links." },
-    { key: "forwardIp", label: "Send the visitor's address to preview apps", hint: "Preview apps get X-Forwarded-For." },
-  ] as const;
-  /** What the server said last: the GET, or the answer to a save since. */
-  const info = (): PublicLinksInfo | undefined => publicLinksInfo() ?? loaded();
-  const pinned = () => info()?.pinnedByEnv ?? [];
-  const pinOf = (field: keyof typeof PIN_OF) => (pinned().includes(PIN_OF[field]) ? PIN_OF[field] : null);
+export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
+  const links = forms.find((f) => f.label === "Public links")!;
+  const info = (): PublicLinksInfo | null => (links.loaded() ? publicLinksInfo() : null);
+  const draftRoute = (): ShareRoute | undefined => links.field("public-links.route").value() as ShareRoute | undefined;
+  const draftGateway = () => asGateway(links.field("public-links.gateway").value());
+  const draftAccount = () => asAccount(links.field("public-links.account").value());
+  const pinOf = (field: keyof typeof PIN_OF) => ((info()?.pinnedByEnv ?? []).includes(PIN_OF[field]) ? PIN_OF[field] : null);
+  const reload = () => void links.load();
 
-  const edit = (patch: Partial<PublicLinksDraft>) => {
-    const d = draft();
-    if (d) setPublicLinksDraft({ ...d, ...patch });
-  };
-  const off = () => !draft() || saving();
+  /** Every button waits for the read, and for a save of the setting (PUB-008, PUB-069). */
+  const waits = (): string | null => (!links.loaded() ? "Not read yet." : links.saving() ? "Saving the public links setting." : null);
+  const act = (id: keyof typeof PUBLIC_LINKS, run: (t: Transport) => Promise<SaveOutcome>, disabled: () => string | null = waits) =>
+    o.actions?.[id] ?? createAction(PUBLIC_LINKS[id] as never, run, t, solidCells, { disabled });
 
-  const [verifying, setVerifying] = createSignal(false);
-  /** The last Verify this panel ran, when it failed: the banner says why. Success reads from the server's verifiedAt. */
-  const [failed, setFailed] = createSignal<(VerifyResult & { url: string }) | null>(null);
-  /** The preview half of the last Verify (§mesh.public/preview-address), when the gateway has a preview address. */
-  const [previewCheck, setPreviewCheck] = createSignal<VerifyResult["preview"] | null>(null);
-  const verifiedAt = () => (info()?.share.state === "verified" ? info()?.file.verifiedAt : undefined);
-  /** Verify checks the saved address: an unsaved edit has to be saved first. */
-  const verifyBlocked = () => {
-    const d = draft();
-    const s = saved();
-    if (d?.route === "account") {
-      if (!s || s.route !== "account") return "Save the Account setting first.";
-      return normalizeUrl(d.accountUrl) !== (s.account?.publicUrl ?? "") ? "Save the new address first." : null;
+  const [lastVerify, setLastVerify] = createSignal<VerifyRun | null>(o.verify ?? null);
+  /** Verify checks the saved address: an unsaved edit is saved first (PUB-096…PUB-098). */
+  const verifyBlocked = (): { why: string; part: string } | null => {
+    const d = draftRoute();
+    const s = info()?.file;
+    if (d === "account") {
+      if (s?.route !== "account") return { why: "Save the Account setting first.", part: "save-account-first" };
+      return normalizeUrl(draftAccount()?.publicUrl ?? "") !== (s.account?.publicUrl ?? "") ? { why: "Save the new address first.", part: "save-address-first" } : null;
     }
-    if (!d || !s || s.route !== "self" || d.route !== "self") return "Save the gateway setting first.";
-    if (normalizeUrl(d.publicUrl) !== (s.gateway?.publicUrl ?? "") && !pinOf("publicUrl")) return "Save the new address first.";
+    if (!s || s.route !== "self" || d !== "self") return { why: "Save the gateway setting first.", part: "save-gateway-first" };
+    if (normalizeUrl(draftGateway()?.publicUrl ?? "") !== (s.gateway?.publicUrl ?? "") && !pinOf("publicUrl")) return { why: "Save the new address first.", part: "save-address-first" };
     return null;
   };
-  const verify = async () => {
-    const url = info()?.share.publicUrl ?? (saved()?.route === "account" ? saved()?.account?.publicUrl : saved()?.gateway?.publicUrl) ?? "";
-    setVerifying(true);
-    setFailed(null);
-    try {
-      const r = await verifyPublicLinks();
-      if (!r.ok) setFailed({ ...r, url });
-      setPreviewCheck(r.preview ?? null);
-    } catch (err) {
-      setFailed({ ok: false, error: (err as Error).message, url });
-    } finally {
-      setVerifying(false);
-    }
-    // The state chip and the address row follow the server's answer.
-    const next = await getPublicLinks().catch(() => null);
-    if (next) acceptPublicLinksInfo(next);
-  };
+  const verify = act(
+    "public-links.verify",
+    async (tr) => {
+      const i = info();
+      const url = i?.share.publicUrl ?? (i?.file.route === "account" ? i.file.account?.publicUrl : i?.file.gateway?.publicUrl) ?? "";
+      setLastVerify(null);
+      const a = await route<VerifyResult>(tr, "/api/public-links/verify", { method: "POST" });
+      setLastVerify(a.ok ? { ...a.body, url } : { ok: false, error: a.message, url });
+      reload();
+      return done;
+    },
+    () => waits() ?? (info()?.candidate ? null : (verifyBlocked()?.why ?? null)),
+  );
+  const cancel =
+    o.actions?.["public-links.verify#cancel"] ??
+    createAction({ ...PUBLIC_LINKS["public-links.verify"], id: "public-links.verify#cancel", label: "Cancel" } as never, async (tr) => {
+      const a = await route<PublicLinksInfo>(tr, "/api/public-links/candidate", { method: "DELETE" });
+      reload();
+      return a.ok ? done : failed(a.message);
+    }, t, solidCells, { disabled: () => waits() ?? (verify.running() ? "Verifying the address." : null) });
+  const turnOn = act("public-links.turn-on", async (tr) => {
+    const a = await route<PublicLinksInfo>(tr, "/api/public-links/turn-on", { method: "POST", body: {} });
+    reload();
+    return a.ok ? done : failed(a.message);
+  });
+  const download = act("public-links.download", async (tr) => {
+    const a = await route<unknown>(tr, "/api/public-links/cloudflared/download", { method: "POST", body: {} });
+    reload();
+    return a.ok ? done : failed(downloadError(a.message));
+  });
+  const removeToken = act("public-links.remove-token", async (tr) => {
+    const a = await route<{ hasToken: boolean }>(tr, "/api/public-links/account-token", { method: "DELETE" });
+    reload();
+    return a.ok ? done : failed(`${sentence(a.message)} The token is unchanged.`);
+  });
+  /** Set Up With a Chat, one per route it can set up: a new chat, never a saved setting (PUB-037, PUB-038). */
+  const setupChat = (option: "account" | "web-server" | "funnel") =>
+    act("public-links.setup-chat", async (tr) => {
+      const a = await route<{ path: string }>(tr, "/api/public-links/setup-chat", { method: "POST", body: { option } });
+      if (!a.ok) return failed(`${sentence(a.message)} Nothing was set up.`);
+      closeSettings();
+      location.hash = sessionHrefOn(null, a.body.path);
+      return done;
+    });
+  const chats = { account: setupChat("account"), "web-server": setupChat("web-server"), funnel: setupChat("funnel") };
 
-  /** The option the draft picks (null while an unreadable setting is untouched: nothing is picked). */
-  const [touched, setTouched] = createSignal(false);
-  const selected = (): OpensAtKey | null => {
-    const d = draft();
-    if (!d || (info()?.broken && !touched())) return null;
-    return keyOf({ route: d.route === "via" ? { via: { nodeId: d.viaNodeId } } : d.route, gateway: { ...(saved()?.gateway ?? { publicUrl: "", sharePort: 0, acceptFrom: "all" }), front: d.front } });
+  /** The via gateway's Resync (PUB-109), as the host menu offers it: read once the older-gateway warning shows. */
+  const [resync, setResync] = createSignal<MeshResync | null>(null);
+  const [sheet, setSheet] = createSignal(false);
+  const resyncButton = () => {
+    const r = resync();
+    const via = info()?.share.via;
+    return r && via ? gatewayResync(resyncView(r.hosts.find((h) => h.id === via), r.self)) : null;
   };
-  /** The setup help an option not set up opened, under the list. */
-  const [help, setHelp] = createSignal<OpensAtOption | null>(null);
-  const pick = (o: OpensAtOption) => {
-    setTouched(true);
-    setHelp(o.state === "needs-setup" ? o : null);
-    const d = draft();
-    if (!d) return;
-    const web = WEB_SERVER_FRONTS.includes(d.front) ? d.front : WEB_SERVER_FRONTS.includes(saved()?.gateway?.front ?? "funnel") ? saved()!.gateway!.front : "vhost";
-    switch (o.key) {
-      case "free":
-        return edit({ route: "quick" });
-      case "account":
-        return edit({ route: "account" });
-      case "off":
-        return edit({ route: "off" });
-      case "you-run-it":
-        return edit({ route: "self", front: "cloudflared" });
-      case "funnel":
-        return edit({ route: "self", front: "funnel" });
-      case "web-server":
-        return edit({ route: "self", front: web });
-      default:
-        // Through: a computer that offers to carry links; none yet is only its help.
-        if (o.key !== "through:") edit({ route: "via", viaNodeId: o.key.slice("through:".length) });
-    }
-  };
-  /** The chosen gateway's name, for the advice line. */
+  const resyncAction = act(
+    "public-links.resync",
+    async () => {
+      setSheet(true);
+      return done;
+    },
+    () => waits() ?? resyncButton()?.reason ?? null,
+  );
+
   const viaName = () => {
-    const id = draft()?.viaNodeId;
+    const id = viaOf(draftRoute());
     return info()?.gateways?.find((g) => g.nodeId === id)?.peer ?? info()?.share.via ?? id ?? "";
   };
   /** The saved setting routes through the gateway the form shows: the share state is about it. */
   const viaSaved = () => {
-    const r = saved()?.route;
-    return typeof r === "object" && r.via.nodeId === draft()?.viaNodeId;
+    const id = viaOf(draftRoute());
+    return id !== null && viaOf(info()?.file.route) === id;
+  };
+  /** The draft's route is the saved one: its tunnel's state is about it (PUB-055). */
+  const tunnelShown = () => {
+    const d = draftRoute();
+    const s = info()?.file.route;
+    return (d === "quick" && s === "quick") || (d === "account" && s === "account");
   };
 
-  /** The accept list's rows: every peer, then a saved StableID with no peer any more (by its nodeId). */
-  const acceptRows = () => {
-    const rows = meshPeers().map((p) => ({ nodeId: p.nodeId, name: p.label || p.id }));
-    const list = draft()?.acceptFrom;
-    for (const id of list === "all" || !list ? [] : list) if (!rows.some((r) => r.nodeId === id)) rows.push({ nodeId: id, name: id });
-    return rows;
-  };
-  const toggleAccept = (nodeId: string, on: boolean) => {
-    const list = draft()?.acceptFrom;
-    const cur = list === "all" || !list ? [] : list;
-    edit({ acceptFrom: on ? [...cur.filter((x) => x !== nodeId), nodeId] : cur.filter((x) => x !== nodeId) });
-  };
+  /** Pressed through the row, which asks the declaration's question first (the row's own confirm). */
+  const Button = (p: { action: ActionBinding; part?: string | null }) => (
+    <div class="public-links-action" data-item={p.part ?? undefined}>
+      <ButtonRow action={p.action} />
+    </div>
+  );
+  /** A button whose failure has its own words under its part (`<id>#failed`). */
+  const failedPart = (a: ActionBinding, id: string) => (a.error() ? `${id}#failed` : null);
 
-  /** The front's steps, when the server generated them for the draft's front. */
-  const guide = () => info()?.front ?? null;
-  /** The form's front differs from the saved setting the guide was generated for. */
-  const guideStale = () => {
-    const d = draft();
-    const s = saved();
-    return !d || !s || s.route !== "self" || !guide() || d.front !== s.gateway?.front;
-  };
-
-  /** Verify Address and its answers: the gateway's and Account's alike. */
-  const VerifyRow = () => (
+  const VerifyResults = () => (
     <>
-          <div class="public-links-verify">
-            <button
-              type="button"
-              class="button button-sm"
-              disabled={verifying() || !!verifyBlocked()}
-              title={verifyBlocked() ?? undefined}
-              onClick={() => void verify()}
-            >
-              {verifying() ? "Verifying…" : "Verify Address"}
-            </button>
-            <Show when={verifyBlocked()}>{(why) => <span class="field-hint">{why()}</span>}</Show>
-            <Show when={!verifyBlocked() && !failed() && verifiedAt()}>
-              {(at) => (
-                <span class="field-hint" role="status">
-                  Verified {agoTime(at())}. {info()?.share.publicUrl} reaches this gateway.
-                </span>
-              )}
-            </Show>
+      <Show when={!verifyBlocked() && lastVerify()?.ok !== false && info()?.share.state === "verified" && info()?.file.verifiedAt}>
+        {(at) => (
+          <p class="field-hint" role="status" data-item="public-links.verify#verified">
+            Verified {agoTime(at())}. {info()?.share.publicUrl} reaches this gateway.
+          </p>
+        )}
+      </Show>
+      <Show when={!verifyBlocked() && lastVerify()?.preview}>
+        {(p) => (
+          <Show
+            when={p().ok}
+            fallback={
+              <div data-item="public-links.verify#preview-not-reaching">
+                <Banner
+                  tone="warn"
+                  title="Preview hosts don't reach this gateway yet."
+                  body={`${sentence(p().error ?? (p().status ? `It answered ${p().status}` : "No answer"))} Check the wildcard DNS record and the front, then verify again.`}
+                />
+              </div>
+            }
+          >
+            <p class="field-hint" role="status" data-item="public-links.verify#preview-reaching">
+              Preview hosts reach this gateway too.
+            </p>
+          </Show>
+        )}
+      </Show>
+      <Show when={!verifyBlocked() && lastVerify() && !lastVerify()!.ok ? lastVerify() : null}>
+        {(v) => (
+          <div data-item="public-links.verify#unreachable">
+            <Banner
+              tone="error"
+              title={`Couldn't reach ${v().url}.`}
+              body={`${sentence(v().error ?? (v().status ? `It answered ${v().status}` : "No answer"))} Links still open on your devices. Check the front, then verify again.`}
+            />
           </div>
-          <Show when={!verifyBlocked() && previewCheck()}>
-            {(p) => (
-              <Show
-                when={p().ok}
-                fallback={
-                  <Banner
-                    tone="warn"
-                    title="Preview hosts don't reach this gateway yet."
-                    body={`${sentence(p().error ?? (p().status ? `It answered ${p().status}` : "No answer"))} Check the wildcard DNS record and the front, then verify again.`}
-                  />
-                }
-              >
-                <span class="field-hint" role="status">
-                  Preview hosts reach this gateway too.
-                </span>
-              </Show>
-            )}
-          </Show>
-          <Show when={!verifyBlocked() && failed()}>
-            {(v) => (
-              <Banner
-                tone="error"
-                title={`Couldn't reach ${v().url}.`}
-                body={`${sentence(v().error ?? (v().status ? `It answered ${v().status}` : "No answer"))} Links still open on your devices. Check the front, then verify again.`}
-              />
-            )}
-          </Show>
+        )}
+      </Show>
     </>
   );
 
-  return (
-    <section class="stack public-links-settings" aria-labelledby="settings-public-links-title">
-      <div class="settings-type-head">
-        <h3 class="settings-type-title" id="settings-public-links-title">
-          Public links
-        </h3>
-        <Show when={info()}>{(i) => <Chip tone={stateChip(i().share, i()).tone}>{stateChip(i().share, i()).word}</Chip>}</Show>
-      </div>
-      <p class="settings-intro">People you send a link to open it at this address.</p>
-      <Show when={stored.error}>
-        {(err) => <Banner tone="error" title="Couldn't read the public links setting." body={`Nothing was changed. ${sentence((err() as Error).message)}`} />}
-      </Show>
-
+  const views: Record<string, () => JSX.Element> = {
+    /** The address in force, where it comes from, and its state (PUB-009…PUB-021, PUB-056). */
+    address: () => (
       <Show when={info()}>
-        {(i) => (
-          <dl class="public-links-address">
-            <dt>Address</dt>
-            <dd>
-              <Show when={i().share.publicUrl} fallback={<span class="text-muted">None</span>}>
-                {(u) => <code class="text-mono public-links-url">{u()}</code>}
+        {(i) => {
+          const chip = () => stateChip(i().share, i());
+          return (
+            <div class="stack-2 public-links-address-view">
+              <dl class="public-links-address" data-item="public-links.route#address">
+                <dt>Address</dt>
+                <dd>
+                  <Show when={i().share.publicUrl} fallback={<span class="text-muted">None</span>}>
+                    {(u) => <code class="text-mono public-links-url">{u()}</code>}
+                  </Show>
+                  <Show when={i().share.publicUrl}>
+                    <span class="public-links-source" data-item="public-links.route#address-source">
+                      {sourceLabel(i().share, i().pinnedByEnv)}
+                    </span>
+                  </Show>
+                  <span data-item={`public-links.route#${CHIP_PART[chip().word]}`}>
+                    <Chip tone={chip().tone as Tone | undefined}>{chip().word}</Chip>
+                  </span>
+                </dd>
+              </dl>
+              <Show when={i().share.listener}>
+                {(l) => (
+                  <div data-item="public-links.route#port-closed">
+                    <Banner
+                      tone="error"
+                      title="The share port isn't open."
+                      body={`${l().reason} Links from this host can't be opened from outside until it is. Fix it, then save a different port or restart Sova.`}
+                    />
+                  </div>
+                )}
               </Show>
-              <Show when={i().share.publicUrl}>
-                <span class="public-links-source">{sourceLabel(i().share, i().pinnedByEnv)}</span>
+              <Show when={i().broken}>
+                <div data-item="public-links.route#unreadable">
+                  <Banner tone="warn" title="Your public links setup can't be read." body={<span data-item="public-links.route#unreadable-save">Fix it or save it again in {settingsPath("public-links")}.</span>} />
+                </div>
               </Show>
-            </dd>
-          </dl>
-        )}
+            </div>
+          );
+        }}
       </Show>
-      <Show when={info()?.share.listener}>
-        {(l) => (
-          <Banner
-            tone="error"
-            title="The share port isn't open."
-            body={`${l().reason} Links from this host can't be opened from outside until it is. Fix it, then save a different port or restart Sova.`}
-          />
-        )}
+    ),
+    /** A saved address waiting for its Verify (PUB-039…PUB-042). */
+    candidate: () => (
+      <Show when={info()?.candidate}>
+        {(c) => {
+          const name = () => (c().route === "account" ? "Cloudflare Account" : c().front === "funnel" ? "Tailscale Funnel" : c().front === "cloudflared" ? "your own Cloudflare tunnel" : "Your own web server");
+          const error = () => (!c().failure && lastVerify() && !lastVerify()!.ok ? (lastVerify()!.error ?? (lastVerify()!.status ? `It answered ${lastVerify()!.status}` : "No answer")) : null);
+          return (
+            <div data-item="public-links.verify#waiting">
+              <Banner
+                tone={c().failure ? "warn" : "info"}
+                title="Waiting for verification"
+                body={
+                  <span class="stack-2">
+                    <span>
+                      <code class="text-mono public-links-url">{c().publicUrl}</code> ({name()}) is saved, not in use yet. Links keep opening with {currentLine(info()!)} until it passes Verify.
+                    </span>
+                    <Show when={c().failure?.reason ?? error() ?? cancel.error()?.message}>
+                      {(why) => (
+                        <span class="field-error" data-item="public-links.verify#failed">
+                          {c().failure ? "Verify failed: " : ""}
+                          {sentence(why())}
+                        </span>
+                      )}
+                    </Show>
+                  </span>
+                }
+                action={
+                  <div class="cluster">
+                    <Button action={verify} />
+                    <Button action={cancel} />
+                  </div>
+                }
+              />
+            </div>
+          );
+        }}
       </Show>
-
-      <Show when={info()?.broken}>
-        <TunnelPrompts info={info()!} />
-      </Show>
-      <fieldset class="field public-links-route">
-        <legend class="field-label">Where links open</legend>
-        <Show when={info()}>{(i) => <OpensAtChoices info={i()} selected={selected()} withOff disabled={off()} idPrefix="settings" onPick={pick} />}</Show>
-        <Show when={help()}>{(o) => <OpensAtSetup kind={o().setup ?? "through"} inSettings onOpened={closeSettings} />}</Show>
-      </fieldset>
-      <Show when={info()}>{(i) => <CandidateNotice info={i()} />}</Show>
-
-      <fieldset class="field public-links-route">
-        <legend class="field-label">Visitor logging</legend>
-        <For each={visitorSwitches}>
-          {(s) => (
-            <Toggle
-              class="public-links-choice"
-              label={<span class="public-links-choice-main"><span class="public-links-choice-name">{s.label}</span><span class="public-links-choice-meta">{s.hint}</span></span>}
-              checked={visitorLoggingDraft()?.[s.key] ?? false}
-              disabled={!visitorLoggingDraft() || visitorLoggingSaving()}
-              onChange={(v) => {
-                const d = visitorLoggingDraft();
-                if (d) setVisitorLoggingDraft({ ...d, [s.key]: v });
-              }}
-            />
-          )}
-        </For>
-        <Show when={visitorLoggingSaveError()}>
-          {(e) => <Banner tone="error" title="Couldn't save visitor logging." body={`${sentence(e().message)} Your saved setting is unchanged.`} />}
-        </Show>
-      </fieldset>
-
-      <Show when={draft()?.route === "quick" && saved()?.route === "quick" && info()}>
-        {(i) => (
-          <div class="stack public-links-gateway">
-            <TunnelState info={i()} />
-            <TunnelPrompts info={i()} />
-          </div>
-        )}
-      </Show>
-
-      <Show when={draft()?.route === "account"}>
-        <div class="stack public-links-gateway">
-          <TextField
-            class="settings-field public-links-url"
-            inputClass="input-mono"
-            id="public-links-account-url"
-            label="Public address"
-            rule={PUBLIC_URL_RULE}
-            autocomplete="off"
-            spellcheck={false}
-            inputmode="url"
-            placeholder="https://share.example.com"
-            value={draft()?.accountUrl ?? ""}
-            disabled={off()}
-            onInput={(raw) => edit({ accountUrl: raw })}
-          />
-          <TextField
-            class="settings-field public-links-url"
-            inputClass="input-mono"
-            id="public-links-account-preview"
-            label="Preview address (optional)"
-            rule={PREVIEW_URL_RULE}
-            autocomplete="off"
-            spellcheck={false}
-            inputmode="url"
-            placeholder="https://*.example.com"
-            value={draft()?.accountPreviewUrl ?? ""}
-            disabled={off()}
-            onInput={(raw) => edit({ accountPreviewUrl: raw })}
-          />
-          <AccountToken disabled={off()} hasToken={!!info()?.account?.hasToken} value={draft()?.accountToken ?? ""} onInput={(raw) => edit({ accountToken: raw })} />
-          <Show when={saved()?.route === "account" && info()}>{(i) => <TunnelState info={i()} />}</Show>
-          <Show when={saved()?.route === "account" && info()}>{(i) => <TunnelPrompts info={i()} />}</Show>
-          <VerifyRow />
+    ),
+    /** Verify Address for the saved gateway or Account, and what it found (PUB-095…PUB-102). */
+    verify: () => (
+      <Show when={info() && !info()!.candidate && (draftRoute() === "account" || draftRoute() === "self")}>
+        <div class="stack-2">
+          <Button action={verify} part={verifyBlocked() ? `public-links.verify#${verifyBlocked()!.part}` : null} />
+          <VerifyResults />
         </div>
       </Show>
-
-      <Show when={draft()?.route === "self"}>
-        <div class="stack public-links-gateway">
-          <TextField
-            class="settings-field public-links-url"
-            inputClass="input-mono"
-            id="public-links-url"
-            label="Public address"
-            hint={pinOf("publicUrl") && `Set by environment (${pinOf("publicUrl")}). Change it there, then restart Sova.`}
-            rule={pinOf("publicUrl") ? undefined : PUBLIC_URL_RULE}
-            autocomplete="off"
-            spellcheck={false}
-            inputmode="url"
-            placeholder="https://share.example.com"
-            value={pinOf("publicUrl") ? (info()?.share.publicUrl ?? "") : (draft()?.publicUrl ?? "")}
-            disabled={off()}
-            readOnly={!!pinOf("publicUrl")}
-            onInput={(raw) => edit({ publicUrl: raw })}
-          />
-          <TextField
-            class="settings-field public-links-url"
-            inputClass="input-mono"
-            id="public-links-preview"
-            label="Preview address"
-            hint={
-              pinOf("previewUrl") ? `Set by environment (${pinOf("previewUrl")}). Change it there, then restart Sova.`
-                : "Optional. Preview links open each app at its own name under this domain. It needs a wildcard DNS record and certificate; the steps below say how."
+    ),
+    /** The share tunnel's state and its prompts, for the saved Free or Account route (PUB-055…PUB-064). */
+    tunnel: () => (
+      <Show when={tunnelShown() ? info() : null}>
+        {(i) => {
+          const tun = () => i().tunnel?.share;
+          const chip = (): { word: string; tone?: Tone } => {
+            if (needsTurnOn(i())) return { word: "Not turned on", tone: "warn" };
+            switch (tun()?.state) {
+              case "up":
+                return { word: "Verified", tone: "success" };
+              case "starting":
+                return { word: "Starting", tone: "info" };
+              case "needs-cloudflared":
+                return { word: "Needs cloudflared", tone: "warn" };
+              case "degraded":
+              case "failed":
+                return { word: "Tunnel down", tone: "error" };
+              default:
+                return { word: "Starts when you share" };
             }
-            rule={pinOf("previewUrl") ? undefined : PREVIEW_URL_RULE}
-            autocomplete="off"
-            spellcheck={false}
-            inputmode="url"
-            placeholder="https://*.example.com"
-            value={pinOf("previewUrl") ? (info()?.preview?.url ?? "") : (draft()?.previewUrl ?? "")}
-            disabled={off()}
-            readOnly={!!pinOf("previewUrl")}
-            onInput={(raw) => edit({ previewUrl: raw })}
-          />
-
-          <div class="public-links-row">
-            <Show when={WEB_SERVER_FRONTS.includes(draft()?.front ?? "vhost")}>
-              <Select
-                class="settings-field"
-                id="public-links-front"
-                label="Front"
-                value={draft()?.front ?? ""}
-                options={WEB_SERVER_FRONTS.map((f) => ({ value: f, label: FRONT_LABELS[f] }))}
-                disabled={off()}
-                onChange={(v) => edit({ front: v as ShareFront })}
-              />
-            </Show>
-            <NumberField
-              class="settings-field public-links-port"
-              inputClass="input-mono"
-              id="public-links-port"
-              label="Local port"
-              hint={pinOf("sharePort") && `Set by environment (${pinOf("sharePort")}). Change it there, then restart Sova.`}
-              rule={pinOf("sharePort") ? undefined : SHARE_PORT_RULE}
-              value={draft()?.sharePort ?? ""}
-              disabled={off()}
-              readOnly={!!pinOf("sharePort")}
-              onInput={(raw) => edit({ sharePort: raw })}
-            />
-          </div>
-
-          <fieldset class="field public-links-accept">
-            <legend class="field-label">Accept links from</legend>
-            <Choice
-              class="public-links-accept-modes public-links-choices"
-              label="Accept links from"
-              value={Array.isArray(draft()?.acceptFrom) ? "some" : "all"}
-              options={[{ value: "all", label: <span class="public-links-choice-name">All hosts</span> }, { value: "some", label: <span class="public-links-choice-name">These hosts</span> }]}
-              disabled={off()}
-              onChange={(v) => edit({ acceptFrom: v === "all" ? "all" : [] })}
-            />
-            <Show when={Array.isArray(draft()?.acceptFrom)}>
-              <ul class="public-links-accept-list">
-                <For each={acceptRows()}>
-                  {(row) => (
-                    <li>
-                      <Toggle
-                        class="public-links-check"
-                        label={<span class="public-links-choice-name">{row.name}</span>}
-                        checked={(draft()?.acceptFrom as string[]).includes(row.nodeId)}
-                        disabled={off()}
-                        onChange={(v) => toggleAccept(row.nodeId, v)}
-                      />
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
-          </fieldset>
-
-          <Show when={guideStale()}>
-            <section class="public-links-front" aria-labelledby="public-links-front-title">
+          };
+          const cf = () => i().tunnel?.cloudflared;
+          return (
+            <div class="stack-2">
+              <Show when={tun()}>
+                {(s) => (
+                  <dl class="public-links-address" data-item="public-links.route#tunnel">
+                    <dt>Tunnel</dt>
+                    <dd>
+                      <span data-item="public-links.route#tunnel-state">
+                        <Chip tone={chip().tone}>{chip().word}</Chip>
+                      </span>
+                      <Show when={s().origin}>{(origin) => <code class="text-mono public-links-url">{origin()}</code>}</Show>
+                      <Show when={s().epoch && s().state === "up"}>
+                        <span class="public-links-source">Since {agoTime(s().epoch!)}</span>
+                      </Show>
+                    </dd>
+                    <Show when={s().reason}>
+                      <dt class="visually-hidden">Why</dt>
+                      <dd class="field-hint">{s().reason}</dd>
+                    </Show>
+                  </dl>
+                )}
+              </Show>
+              <div data-item="public-links.route#tunnel-prompts">
+                <Switch>
+                  <Match when={needsTurnOn(i())}>
+                    <div data-item="public-links.turn-on#confirm">
+                      <Banner tone="info" title={TURN_ON_QUESTION.title} body={TURN_ON_QUESTION.body} action={<Button action={turnOn} />} />
+                    </div>
+                  </Match>
+                  <Match when={needsCloudflared(i()) && cf()}>
+                    {(c) => (
+                      <div data-item="public-links.download#missing">
+                        <Banner
+                          tone="info"
+                          title="Cloudflare's tunnel program isn't on this computer."
+                          body={
+                            <span class="stack-2 opens-at-cloudflared">
+                              <Show when={c().reason}>{(r) => <span>{sentence(r())}</span>}</Show>
+                              <Show
+                                when={c().canDownload}
+                                fallback={
+                                  <span class="stack-2" data-item="public-links.download#by-hand">
+                                    <span>Install cloudflared yourself, then reload this page.</span>
+                                    <Show when={c().install}>{(cmd) => <code class="text-mono opens-at-install">{cmd()}</code>}</Show>
+                                  </span>
+                                }
+                              >
+                                <Show when={c().install}>
+                                  {(cmd) => (
+                                    <span class="cluster">
+                                      <span>Or install it yourself:</span>
+                                      <code class="text-mono opens-at-install">{cmd()}</code>
+                                      <span data-item="public-links.download#copy-command">
+                                        <CopyButton label="Copy Command" text={() => cmd()} onCopy={(x) => copyText(x, "Copied the command.")} />
+                                      </span>
+                                    </span>
+                                  )}
+                                </Show>
+                              </Show>
+                            </span>
+                          }
+                          action={
+                            <Show when={c().canDownload}>
+                              <Button action={download} />
+                            </Show>
+                          }
+                        />
+                      </div>
+                    )}
+                  </Match>
+                </Switch>
+              </div>
+            </div>
+          );
+        }}
+      </Show>
+    ),
+    /** Whether a connector token is needed, and Remove Token while one is held (PUB-068…PUB-070). */
+    "account-token": () => (
+      <Show when={info() && draftRoute() === "account"}>
+        <div class="stack-2">
+          <Show when={!info()!.account?.hasToken && !String(links.field("public-links.account-token").value() ?? "").trim()}>
+            <p class="field-hint" data-item="public-links.account-token#needed">
+              Paste the tunnel's token first.
+            </p>
+          </Show>
+          <Show when={info()!.account?.hasToken}>
+            <Button action={removeToken} part={failedPart(removeToken, "public-links.remove-token")} />
+          </Show>
+        </div>
+      </Show>
+    ),
+    /** Set up the front once: stale until saved, else the saved front's steps (PUB-087…PUB-090). */
+    "front-steps": () => (
+      <Show when={info() && draftRoute() === "self"}>
+        {(_) => {
+          const guide = () => info()!.front ?? null;
+          const saved = () => info()!.file;
+          const stale = () => saved().route !== "self" || !guide() || draftGateway()?.front !== saved().gateway?.front;
+          return (
+            <section class="public-links-front" aria-labelledby="public-links-front-title" data-item={stale() ? "public-links.gateway#setup-after-save" : "public-links.gateway#setup-steps"}>
               <h4 class="public-links-front-title" id="public-links-front-title">
                 Set up the front once
               </h4>
-              <p class="settings-intro">Save Changes to see the step for this setting.</p>
+              <Show
+                when={!stale() && guide()}
+                fallback={
+                  <p class="settings-intro">
+                    Save Changes to see the step for this setting.
+                  </p>
+                }
+              >
+                {(g) => (
+                  <div class="stack-2">
+                    <p class="settings-intro">
+                      Anything that serves {saved().gateway?.publicUrl || "your public address"} and forwards to 127.0.0.1:{saved().gateway?.sharePort} works. Sova doesn't run this
+                      step for you.
+                    </p>
+                    <ol class="public-links-steps">
+                      <For each={g().steps}>
+                        {(s) => (
+                          <li class="public-links-step">
+                            <div class="public-links-step-head">
+                              <span class="public-links-step-label">{s.label}</span>
+                              <Show when={s.root}>
+                                <span data-item="public-links.gateway#needs-root">
+                                  <Chip tone="warn">Needs root</Chip>
+                                </span>
+                              </Show>
+                              <span data-item="public-links.gateway#copy-step">
+                                <CopyButton label="Copy Step" text={() => s.text} onCopy={(x) => copyText(x, "Copied the step.")} />
+                              </span>
+                            </div>
+                            <pre class="public-links-step-text">{s.text}</pre>
+                          </li>
+                        )}
+                      </For>
+                    </ol>
+                    <For each={g().notes ?? []}>{(n) => <p class="settings-intro">{n}</p>}</For>
+                  </div>
+                )}
+              </Show>
             </section>
+          );
+        }}
+      </Show>
+    ),
+    /** Hosts sending links here, while this host is the gateway (PUB-091…PUB-094). */
+    "hosts-sending": () => (
+      <Show when={info() && draftRoute() === "self"}>
+        <div data-item="public-links.gateway#hosts-sending">
+          <Show
+            when={(info()!.routed ?? []).length > 0}
+            fallback={
+              <p class="settings-intro" data-item="public-links.gateway#hosts-sending-empty">
+                No other host sends its links here yet.
+              </p>
+            }
+          >
+            <ul class="list public-links-routed-list">
+              <For each={info()!.routed ?? []}>{(h) => <RoutedRow host={h} />}</For>
+            </ul>
           </Show>
-          <Show when={!guideStale() && guide()}>
-            {(g) => (
-              <section class="public-links-front" aria-labelledby="public-links-front-title">
-                <h4 class="public-links-front-title" id="public-links-front-title">
-                  Set up the front once
-                </h4>
-                <p class="settings-intro">
-                  Anything that serves {hostOf(saved()?.gateway?.publicUrl ?? "")} and forwards to 127.0.0.1:{saved()?.gateway?.sharePort} works. Sova doesn't
-                  run this step for you.
-                </p>
-                <ol class="public-links-steps">
-                  <For each={g().steps}>
-                    {(s) => (
-                      <li class="public-links-step">
-                        <div class="public-links-step-head">
-                          <span class="public-links-step-label">{s.label}</span>
-                          <Show when={s.root}>
-                            <Chip tone="warn">Needs root</Chip>
+        </div>
+      </Show>
+    ),
+    /** Through another computer: the gateway must be on, and which one (PUB-103, PUB-105). */
+    through: () => (
+      <Show when={info() && viaOf(draftRoute()) !== null}>
+        <div class="stack-2">
+          <Show when={viaOf(draftRoute())}>
+            <p class="settings-intro" data-item="public-links.route#gateway-must-be-on">
+              Links open only while {viaName()} is on. Keep a client's organization on an always-on host.
+            </p>
+          </Show>
+          <Show when={viaOf(draftRoute()) === ""}>
+            <p class="field-error" data-item="public-links.route#pick-gateway">
+              Pick the gateway.
+            </p>
+          </Show>
+        </div>
+      </Show>
+    ),
+    /** The saved gateway's state: unreachable, asleep, older, with Resync (PUB-106…PUB-109). */
+    "gateway-state": () => (
+      <Show when={viaSaved() ? info()?.share : null}>
+        {(sh) => {
+          onMount(() => {
+            if (gatewayBehind(info()))
+              fetchMeshResync().then(setResync, () => {
+                // No Resync: the warning still says what it means.
+              });
+          });
+          return (
+            <div class="stack-2">
+              <Show when={(sh().warningCode === "unreachable" || sh().warningCode === "not-accepted") && sh().warning}>
+                {(w) => (
+                  <div data-item="public-links.route#gateway-unreachable">
+                    <Banner tone="warn" title={w()} />
+                  </div>
+                )}
+              </Show>
+              <Show when={sh().warningCode === "sleeps" && sh().warning}>
+                {(w) => (
+                  <p class="field-hint" data-item="public-links.route#gateway-sleeping">
+                    {w()}
+                  </p>
+                )}
+              </Show>
+              <Show when={gatewayBehind(info())}>
+                <div data-item="public-links.route#gateway-older">
+                  <Banner tone="warn" title={gatewayBehindText(viaName()).title} body={gatewayBehindText(viaName()).body} />
+                  {/* Kit item 16 (a button hidden by state): shown only when the host menu has a word about the gateway. */}
+                  <Show when={resyncButton() || o.actions?.["public-links.resync"]}>
+                    <Button action={resyncAction} />
+                  </Show>
+                </div>
+              </Show>
+              <Show when={sheet() ? resync() : null}>
+                {(r) => <MeshResyncSheet hostId={sh().via ?? ""} info={r()} onChanged={setResync} onClose={() => setSheet(false)} />}
+              </Show>
+            </div>
+          );
+        }}
+      </Show>
+    ),
+  };
+
+  const editors = {
+    /**
+     * Where links open (PUB-022…PUB-036): each route with its state and, for one not set up, its setup help and Set
+     * Up With a Chat. Read-only here: picking a route waits on the kit's choice over a composite (its item 47), so no
+     * radio is drawn by hand.
+     */
+    route: (_p: EditorProps<"public-links.route">) => (
+      <Show when={info()}>
+        {(i) => {
+          const selected = (): OpensAtKey | null => {
+            const r = draftRoute();
+            return r === undefined || i().broken ? null : keyOf({ route: r, gateway: draftGateway() ?? i().file.gateway });
+          };
+          return (
+            <fieldset class="field opens-at stack-2" data-item="public-links.route">
+              <legend class="field-label">Where links open</legend>
+              <For each={opensAtSections(i(), { selected: selected(), withOff: true })}>
+                {(s) => (
+                  <div class="opens-at-section" role="group" aria-label={s.title}>
+                    <p class="opens-at-section-title">{s.title}</p>
+                    <For each={s.options}>
+                      {(opt) => (
+                        <div class={`public-links-choice opens-at-option${opt.state === "needs-setup" ? " opens-at-needs-setup" : ""}`} data-item={`public-links.route#${optionPart(opt.key)}`}>
+                          <span class="public-links-choice-main">
+                            <span class="public-links-choice-name">
+                              {opt.label}
+                              <Show when={opt.badge}>{(b) => <span class="chip opens-at-badge">{b()}</span>}</Show>
+                              <span class="opens-at-tag" data-item="public-links.route#option-state">
+                                {" "}
+                                · {opt.stateWord ?? STATE_WORDS[opt.state]}
+                              </span>
+                            </span>
+                            <span class="public-links-choice-meta">{opt.hint}</span>
+                            <Show when={opt.note}>{(n) => <span class="public-links-choice-meta opens-at-note">{n()}</span>}</Show>
+                          </span>
+                          <Show when={opt.state === "needs-setup" && opt.setup}>
+                            {(kind) => (
+                              <div class="opens-at-setup stack-2" role="region" aria-label={SETUP[kind()].title} data-item={`public-links.route#${SETUP[kind()].part}`}>
+                                <p class="opens-at-setup-title">{SETUP[kind()].title}</p>
+                                <p class="field-hint">{SETUP[kind()].body}</p>
+                                <p class="field-hint" data-item="public-links.route#until-saved">
+                                  Your links keep opening where they open now until you save this.
+                                </p>
+                                <Show when={kind() !== "through" ? chats[kind() as keyof typeof chats] : null}>
+                                  {(chat) => <Button action={chat()} part={failedPart(chat(), "public-links.setup-chat")} />}
+                                </Show>
+                              </div>
+                            )}
                           </Show>
-                          <CopyButton label="Copy Step" text={() => s.text} onCopy={(t) => copyText(t, "Copied the step.")} />
                         </div>
-                        <pre class="public-links-step-text">{s.text}</pre>
-                      </li>
+                      )}
+                    </For>
+                  </div>
+                )}
+              </For>
+              <p class="field-hint">Applies to every link from this computer.</p>
+            </fieldset>
+          );
+        }}
+      </Show>
+    ),
+    /** Cloudflare Account's addresses (PUB-065, PUB-066), read-only until the kit's part fields (its item 46). */
+    account: (p: EditorProps<"public-links.account">) => (
+      <Show when={info() && draftRoute() === "account"}>
+        <fieldset class="field" data-item="public-links.account">
+          <legend class="field-label">Cloudflare Account</legend>
+          <dl class="public-links-address">
+          <dt>Public address</dt>
+          <dd>
+            <code class="text-mono public-links-url">{asAccount(p.fields["public-links.account"].value())?.publicUrl || "None"}</code>
+          </dd>
+          <dt>Preview address (optional)</dt>
+          <dd>
+            <code class="text-mono public-links-url">{asAccount(p.fields["public-links.account"].value())?.previewUrl || "None"}</code>
+          </dd>
+          </dl>
+        </fieldset>
+      </Show>
+    ),
+    /**
+     * This host as a gateway (PUB-071…PUB-086): its addresses, front, port and who may send links, each pinned by the
+     * environment shown as such; read-only until the kit's part fields (its item 46) and env-pinned parts (item 41).
+     */
+    gateway: (p: EditorProps<"public-links.gateway">) => (
+      <Show when={info() && draftRoute() === "self"}>
+        {(_) => {
+          const g = () => asGateway(p.fields["public-links.gateway"].value());
+          const pinned = (field: keyof typeof PIN_OF) => (
+            <Show when={pinOf(field)}>
+              {(name) => (
+                <span class="field-hint" data-item="public-links.gateway#pinned">
+                  Set by environment ({name()}). Change it there, then restart Sova.
+                </span>
+              )}
+            </Show>
+          );
+          const accept = () => g()?.acceptFrom ?? "all";
+          const hosts = () => {
+            const rows = meshPeers().map((peer) => ({ nodeId: peer.nodeId, name: peer.label || peer.id }));
+            const list = accept();
+            for (const id of list === "all" ? [] : list) if (!rows.some((r) => r.nodeId === id)) rows.push({ nodeId: id, name: id });
+            return rows;
+          };
+          return (
+            <fieldset class="field stack-2" data-item="public-links.gateway">
+              <legend class="field-label">Gateway on this host</legend>
+              <dl class="public-links-address">
+                <dt>Public address</dt>
+                <dd>
+                  <code class="text-mono public-links-url">{(pinOf("publicUrl") ? info()!.share.publicUrl : g()?.publicUrl) || "None"}</code>
+                  {pinned("publicUrl")}
+                </dd>
+                <dt>Preview address</dt>
+                <dd>
+                  <code class="text-mono public-links-url">{(pinOf("previewUrl") ? info()!.preview?.url : g()?.previewUrl) || "None"}</code>
+                  {pinned("previewUrl")}
+                </dd>
+                <dt>Local port</dt>
+                <dd>
+                  <code class="text-mono">{g()?.sharePort ?? 4802}</code>
+                  {pinned("sharePort")}
+                </dd>
+              </dl>
+              <Show when={WEB_SERVER_FRONTS.includes(g()?.front ?? "vhost")}>
+                <div class="public-links-row" role="group" aria-label="Front">
+                  <span class="field-label">Front</span>
+                  <For each={WEB_SERVER_FRONTS}>
+                    {(f) => (
+                      <span class="public-links-choice" data-item={`public-links.gateway#${f === "caddy" ? "front-caddy" : "front-web-server"}`}>
+                        {FRONT_LABELS[f]} · {(g()?.front ?? "vhost") === f ? "On" : "Off"}
+                      </span>
                     )}
                   </For>
-                </ol>
-                <For each={g().notes ?? []}>{(n) => <p class="settings-intro">{n}</p>}</For>
-              </section>
-            )}
-          </Show>
-
-          <VerifyRow />
-
-          <section class="public-links-routed" aria-labelledby="public-links-routed-title">
-            <h4 class="public-links-front-title" id="public-links-routed-title">
-              Hosts sending links here
-            </h4>
-            <Show when={(info()?.routed ?? []).length > 0} fallback={<p class="settings-intro">No other host sends its links here yet.</p>}>
-              <ul class="list public-links-routed-list">
-                <For each={info()?.routed ?? []}>{(h) => <RoutedRow host={h} />}</For>
-              </ul>
-            </Show>
-          </section>
-        </div>
-      </Show>
-
-      <Show when={draft()?.route === "via"}>
-        <div class="stack public-links-gateway">
-          <p class="settings-intro">Links open only while {viaName()} is on. Keep a client's organization on an always-on host.</p>
-          <NumberField
-            class="settings-field public-links-port"
-            inputClass="input-mono"
-            id="public-links-ingress"
-            label="Ingress port"
-            rule={INGRESS_PORT_RULE}
-            value={draft()?.ingressPort ?? ""}
-            disabled={off()}
-            onInput={(raw) => edit({ ingressPort: raw })}
-          />
-          <Show when={viaSaved() && info()?.share}>
-            {(sh) => (
-              <>
-                <Show when={(sh().warningCode === "unreachable" || sh().warningCode === "not-accepted") && sh().warning}>
-                  {(w) => <Banner tone="warn" title={w()} />}
+                </div>
+              </Show>
+              <div class="public-links-accept" role="group" aria-label="Accept links from">
+                <span class="field-label">Accept links from</span>
+                <span class="public-links-choice" data-item="public-links.gateway#accept-all">
+                  All hosts · {accept() === "all" ? "On" : "Off"}
+                </span>
+                <span class="public-links-choice" data-item="public-links.gateway#accept-these">
+                  These hosts · {accept() === "all" ? "Off" : "On"}
+                </span>
+                <Show when={accept() !== "all"}>
+                  <ul class="public-links-accept-list">
+                    <For each={hosts()}>
+                      {(h) => (
+                        <li data-item="public-links.gateway#accept-host">
+                          {h.name} · {(accept() as string[]).includes(h.nodeId) ? "On" : "Off"}
+                        </li>
+                      )}
+                    </For>
+                  </ul>
                 </Show>
-                <Show when={sh().warningCode === "sleeps" && sh().warning}>{(w) => <p class="field-hint">{w()}</p>}</Show>
-                <Show when={gatewayBehind(info()) && sh().via}>{(id) => <GatewayBehind peerId={id()} name={viaName()} />}</Show>
-              </>
-            )}
-          </Show>
-        </div>
+              </div>
+              <Show when={gatewayProblem(g())}>
+                {(why) => (
+                  <p class="field-error" data-item="public-links.gateway#problems">
+                    {why()}
+                  </p>
+                )}
+              </Show>
+            </fieldset>
+          );
+        }}
       </Show>
+    ),
+  };
 
-      <Show when={publicLinksSaveError()}>
-        {(e) => <Banner tone="error" title="Couldn't save the public links setting." body={`${sentence(e().message)} Your saved setting is unchanged.`} />}
-      </Show>
-    </section>
-  );
+  const screen = { views, editors, actions: { "public-links.verify": verify, "public-links.turn-on": turnOn, "public-links.download": download, "public-links.remove-token": removeToken, "public-links.resync": resyncAction } };
+  SCREENS.set(links, screen);
+  return screen;
 }
 
-/** "https://share.example.com" as the step line names it. */
-const hostOf = (url: string): string => url || "your public address";
+/** Each form's screen parts, by its setting's form: an editor is handed its fields only, and finds its form's parts here. */
+const SCREENS = new WeakMap<object, ReturnType<typeof screenOver>>();
+const screenOf = (field: { form: FormStatus }) => {
+  const form = field.form as FormBinding<any>;
+  return SCREENS.get(form) ?? screenOver([form]);
+};
 
 /** One host sending its links here: its name, how many, up or down (or not accepted), and its last push. Read-only. */
 function RoutedRow(props: { host: RoutedHost }) {
@@ -539,125 +781,43 @@ function RoutedRow(props: { host: RoutedHost }) {
     <li class="list-row public-links-routed-row">
       <span class="list-main">
         <span class="list-title">{h().peer ?? h().nodeId}</span>
-        <span class="list-meta">
+        <span class="list-meta" data-item="public-links.gateway#host-links">
           {h().links === 1 ? "1 link" : `${h().links} links`} · {h().lastPushAt === null ? "Never pushed" : `Last push ${relativeTime(h().lastPushAt!)}`}
         </span>
       </span>
-      <Show when={h().accepted} fallback={<Chip tone="warn">Not accepted</Chip>}>
-        <Chip tone={h().up ? "success" : undefined}>{h().up ? "Up" : "Down"}</Chip>
-      </Show>
+      <span data-item="public-links.gateway#host-state">
+        <Show when={h().accepted} fallback={<Chip tone="warn">Not accepted</Chip>}>
+          <Chip tone={h().up ? "success" : undefined}>{h().up ? "Up" : "Down"}</Chip>
+        </Show>
+      </span>
     </li>
   );
 }
 
-/**
- * The via gateway runs an older share protocol (§mesh.public/panel): a warn banner with the host
- * menu's Resync for that peer (§mesh.peers/resync), its confirm sheet, and its reason when it can't.
- * /api/mesh/resync is read once when the banner shows; no answer, or no word about the peer: no button.
- */
-function GatewayBehind(props: { peerId: string; name: string }) {
-  const [resync, setResync] = createSignal<MeshResync | null>(null);
-  const [sheet, setSheet] = createSignal(false);
-  let closed = false;
-  onCleanup(() => (closed = true));
-  fetchMeshResync().then(
-    (r) => !closed && setResync(r),
-    () => {
-      // no button: the banner still says what it means
-    },
-  );
-  const button = () => {
-    const r = resync();
-    return r ? gatewayResync(resyncView(r.hosts.find((h) => h.id === props.peerId), r.self)) : null;
-  };
-  let trigger: HTMLButtonElement | undefined;
-  const text = () => gatewayBehindText(props.name);
-  return (
-    <>
-      <Banner
-        tone="warn"
-        title={text().title}
-        body={text().body}
-        action={
-          <Show when={button()}>
-            {(b) => (
-              <button
-                ref={trigger}
-                type="button"
-                class="button button-sm"
-                aria-label={`Resync ${props.name}`}
-                aria-disabled={b().reason ? "true" : undefined}
-                title={b().reason ?? `Bring ${props.name} up to this host's build`}
-                onClick={() => !b().reason && setSheet(true)}
-              >
-                Resync
-              </button>
-            )}
-          </Show>
-        }
-      />
-      <Show when={button()?.reason}>{(why) => <p class="field-hint">{why()}</p>}</Show>
-      <Show when={sheet() ? resync() : null}>
-        {(r) => (
-          <MeshResyncSheet
-            hostId={props.peerId}
-            info={r()}
-            onChanged={setResync}
-            onClose={() => {
-              setSheet(false);
-              trigger?.focus();
-            }}
-          />
-        )}
-      </Show>
-    </>
-  );
-}
+const SCREEN = screenOver([publicLinksForm, visitorLoggingForm]);
+/** Public links' own parts, by the page's view names. */
+export const PUBLIC_LINKS_VIEWS = SCREEN.views;
+/** Public links' bespoke editors, by the page's editor names: each over the form its fields come from. */
+export const PUBLIC_LINKS_EDITORS = {
+  route: (p: EditorProps<"public-links.route">) => screenOf(p.fields["public-links.route"]).editors.route(p),
+  account: (p: EditorProps<"public-links.account">) => screenOf(p.fields["public-links.account"]).editors.account(p),
+  gateway: (p: EditorProps<"public-links.gateway">) => screenOf(p.fields["public-links.gateway"]).editors.gateway(p),
+};
 
 /**
- * Cloudflare Account's connector token (§mesh.tunnel/account): pasted, staged like the panel's other
- * fields and written by Save Changes, never shown back. Saved: "Token saved." and Remove Token.
+ * Settings → Public links (tab id `public-links`, §mesh.public/panel): where the people you send a link open it. Drawn
+ * by the Settings kit from its page (src/lib/settings-pages/public-links.ts) over its two staged forms
+ * (public-links-draft.ts): the address and its state with Verify Address, where links open, the chosen route's own
+ * fields, the hosts sending links here and the visitor switches. Works with the mesh off, so it is its own tab. Read
+ * when the tab opens (the panel is mounted only while its tab is): a clean form starts from what's saved, a form
+ * holding edits keeps them and rebases on the read.
  */
-function AccountToken(props: { hasToken: boolean; value: string; disabled: boolean; onInput(raw: string): void }) {
-  const [removing, setRemoving] = createSignal(false);
-  const [error, setError] = createSignal<string | null>(null);
-  const remove = async () => {
-    setRemoving(true);
-    setError(null);
-    try {
-      await deleteAccountToken();
-      const next = await getPublicLinks().catch(() => null);
-      if (next) acceptPublicLinksInfo(next);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setRemoving(false);
-    }
-  };
-  return (
-    <div class="stack-2">
-      <TextField
-        class="settings-field public-links-url"
-        inputClass="input-mono"
-        id="public-links-account-token"
-        type="password"
-        label="Connector token"
-        hint={props.hasToken && !props.value ? "Token saved." : undefined}
-        autocomplete="off"
-        spellcheck={false}
-        placeholder="Paste the token from the Cloudflare dashboard"
-        value={props.value}
-        disabled={props.disabled}
-        onInput={props.onInput}
-      />
-      <Show when={props.hasToken}>
-        <div class="cluster">
-          <button type="button" class="button button-sm button-destructive" disabled={props.disabled || removing()} onClick={() => void remove()}>
-            {removing() ? "Removing…" : "Remove Token"}
-          </button>
-        </div>
-      </Show>
-      <Show when={error()}>{(e) => <span class="field-error">{sentence(e())} The token is unchanged.</span>}</Show>
-    </div>
-  );
+export function PublicLinksSettingsSection() {
+  onMount(() => {
+    void publicLinksForm.load();
+    void visitorLoggingForm.load();
+  });
+  return <PageView page={PAGE} forms={[publicLinksForm, visitorLoggingForm]} words={PUBLIC_LINKS_WORDS} views={PUBLIC_LINKS_VIEWS} editors={PUBLIC_LINKS_EDITORS} />;
 }
+
+export { PUBLIC_LINKS_STATES } from "./PublicLinksSettings.states";

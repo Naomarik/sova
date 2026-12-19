@@ -213,6 +213,23 @@ describe("choice row", () => {
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
     assert.match(out, /Read the settings first\./);
   });
+
+  test("pinned while overridden: the value in force is checked, every radio waits, and the read point's words are under #pinned", async () => {
+    const from = "Set by SOVA_SYNC_LOGIN_KINDS on this host.";
+    const pinned = { value: "api-keys", why: "overridden", stored: "all", from };
+    const field = await bindForTest("mesh.subscriptions", { stored: "all" }, { inForce: () => pinned, disabled: () => from });
+    const copy = { choices: { all: { label: "All" }, "api-keys": { label: "API keys only" } } };
+    const out = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(out, /<input[^>]*value="api-keys"[^>]*checked/, "the value in force, never the stored one");
+    assert.doesNotMatch(out, /<input[^>]*value="all"[^>]*checked/);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
+    assert.match(out, /<span class="field-hint row-why" id="setting-mesh\.subscriptions-why" data-item="mesh\.subscriptions#pinned">Set by SOVA_SYNC_LOGIN_KINDS on this host\.<\/span>/);
+    // Overridden by a profile (not pinned): its own value, no #pinned line.
+    const own = await bindForTest("alignment.eagerness", { stored: "eager" }, { inForce: () => ({ value: "careful", why: "overridden", stored: "eager", from: "Its profile." }) });
+    const ownOut = html(() => rows.ChoiceRow({ field: own, copy: eagerCopy }));
+    assert.match(ownOut, /<input[^>]*value="eager"[^>]*checked/);
+    assert.doesNotMatch(ownOut, /#pinned/);
+  });
 });
 
 describe("number row", () => {

@@ -18,9 +18,15 @@ const ASSISTANT = "/api/settings/project-assistant";
 /** A pick as stored: the model and its thinking only (a GET's price is dropped). */
 export const plainPick = (p: ModelPick | PricedPick | null | undefined): ModelPick | null => (p ? { model: p.model, ...(p.thinking ? { thinking: p.thinking } : {}) } : null);
 
-/** Two picks are the same: model and thinking. */
-export const samePick = (a: ModelPick | null | undefined, b: ModelPick | null | undefined): boolean =>
-  (a?.model ?? null) === (b?.model ?? null) && (a?.thinking ?? null) === (b?.thinking ?? null);
+/** A value shaped like a pick (a malformed value sent to the write is never one). */
+const isPick = (p: unknown): p is ModelPick => typeof p === "object" && p !== null && typeof (p as ModelPick).model === "string";
+
+/** Two picks are the same: model and thinking. A malformed value is only the same as itself. */
+export const samePick = (a: ModelPick | null | undefined, b: ModelPick | null | undefined): boolean => {
+  if (a == null || b == null) return (a ?? null) === (b ?? null);
+  if (!isPick(a) || !isPick(b)) return a === b;
+  return a.model === b.model && (a.thinking ?? null) === (b.thinking ?? null);
+};
 
 const valuesOf = (s: BatonSettings): Values<Ids> => ({
   "organizations.messages-max": s.messagesMax,

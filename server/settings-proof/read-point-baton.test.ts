@@ -16,6 +16,7 @@ import { valueAt } from "../../shared/settings/in-force";
 import { batonInForce, readBatonSettings, writeAssistantDefault, writeBatonSettings, type BatonInForce } from "../baton-settings";
 import { stateRoot } from "../state-root";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, setAt } from "./read-point.test.helper";
 
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "baton");
 const FILE = () => join(stateRoot(), "baton-settings.json");
@@ -67,14 +68,9 @@ function save(id: Id, v: unknown): void {
   assert.ok(!("error" in r), JSON.stringify(r));
 }
 
-/** Write the file by hand: the document as it is, `key` (dotted) set to `v`. */
-function byHand(key: string, v: unknown): void {
-  const doc = JSON.parse(readFileSync(FILE(), "utf8")) as Record<string, unknown>;
-  const parts = key.split(".");
-  let at: Record<string, unknown> = doc;
-  for (const p of parts.slice(0, -1)) at = (at[p] ??= {}) as Record<string, unknown>;
-  at[parts[parts.length - 1]!] = v;
-  writeFileSync(FILE(), JSON.stringify(doc));
+/** Write the file by hand through the shared handEdit: the document as it is, `key` (dotted) set to `v`. */
+function byHand<R>(key: string, v: unknown, read: () => R): { before: R; after: R } {
+  return handEdit(FILE(), (doc) => setAt(doc, key, v), read);
 }
 
 describe("the baton store's read point follows every write", () => {
@@ -90,9 +86,9 @@ describe("the baton store's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(a), "after the first save");
         save(id, b);
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        byHand(d.key, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = byHand(d.key, a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         assert.deepEqual(batonInForce()[id], { value: a, why: "stored", stored: a });
       });
 });

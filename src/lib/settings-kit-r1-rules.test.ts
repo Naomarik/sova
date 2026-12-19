@@ -134,3 +134,21 @@ test("a screen's named states (R1Parts.states): an item only a state draws is fo
   assert.deepEqual(stateProblems("off", { shows: [to] }, targets, marksOf(running)), ["off: search.local-service#off isn't drawn in this state"]);
   assert.deepEqual(stateProblems("off", { shows: ["search.local-servce#off"] }, targets, marksOf(off)), ["off: search.local-servce#off is no parity target of the screen"]);
 });
+
+test("R1 loads a screen's named states (R1Parts.states) and draws each one its own enter() put in place", async () => {
+  const { loadR1Screen, drawNamedStates, elementsOf } = await import("./settings-kit/r1.test.helper");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_STATES" });
+  assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on", "alignment.review#off"], "the states export isn't loaded");
+  await assert.rejects(() => loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "NO_SUCH_STATES" }), /exports no states "NO_SUCH_STATES"/);
+
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual(named.map((n) => n.name), ["alignment.review#on", "alignment.review#off"]);
+  const checked = (out: string) => /<input\b[^>]*\schecked/.test(elementsOf(out, "alignment.review")[0] ?? "");
+  assert.deepEqual(named.map((n) => checked(n.out)), [true, false], "a state isn't drawn as its own enter() put it");
+  for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
+});

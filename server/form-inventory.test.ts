@@ -98,7 +98,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/ExperimentalSettings.tsx": 4,
   "src/components/ExtensionsSettings.tsx": 4,
   "src/components/GeneralSettings.tsx": 4,
-  "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpAddServer.tsx": 7,
   "src/components/McpServerRow.tsx": 4,
   "src/components/McpSettings.tsx": 1,

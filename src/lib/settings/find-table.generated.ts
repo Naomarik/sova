@@ -273,7 +273,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "organizations": [],
   "merge-queue": [],
   "themes": [],
-  "keyboard": [],
+  "keyboard": [["keyboard-set","Keyboard set",1,["keyboard.set","keyboard.dismiss-moved","keyboard.new-set","keyboard.rename-set","keyboard.delete-set"]],["find-action","Find an action",1,["keyboard.sets"]],["reset-all-keys","Reset all keys",1,["keyboard.reset-all"]]],
   "mesh": [],
   "public-links": [],
   "outreach": [],

@@ -1,0 +1,203 @@
+// Settings → Merge Queue's Proposed changes: the list of staged project-file edits, the screen's own confirm
+// ("Confirm the save"), its outcome with the PR/MR link, and the save-error line. Its own lazily loaded module (the
+// panel appears only when something is staged, waiting or failed, or a save just reported its outcome).
+import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import type { FieldBinding, FormBinding } from "../../shared/settings-kit";
+import { PROJECT_IDS, projectChangesOf, type ProjectIds } from "../lib/merge-queue-diff";
+import { hasOriginOf } from "../lib/merge-queue-form";
+import { changeLines, saveConfirmWords } from "../lib/merge-queue-settings";
+import { projectLockNow } from "../lib/settings-forms/merge-queue";
+import { createHeld } from "../lib/settings-kit/held";
+import { ButtonRow, readLineId } from "./form/rows";
+import * as S from "../lib/merge-queue-state";
+import { mergeQueueLive } from "../lib/merge-queue-live";
+
+const sentence = (t: string): string => (/[.?!]$/.test(t) ? t : `${t}.`);
+
+function Btn(p: {
+  mark?: string;
+  children: JSX.Element;
+  onClick(): void;
+  ghost?: boolean;
+  primary?: boolean;
+  destructive?: boolean;
+  disabled?: boolean;
+  describedBy?: string;
+  expanded?: boolean;
+}): JSX.Element {
+  const look = p.primary ? " button-primary" : p.destructive ? " button-destructive" : p.ghost ? " button-ghost" : "";
+  return (
+    <button type="button" class={`button button-sm${look}`} data-item={p.mark} disabled={p.disabled} aria-describedby={p.describedBy} aria-expanded={p.expanded} onClick={p.onClick}>
+      {p.children}
+    </button>
+  );
+}
+
+export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element | null {
+  const form = () => ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("merge-queue.land"));
+  const held = () => (form() ? createHeld(form()!) : null);
+  const fld = (id: ProjectIds) => form()?.field(id as never) as FieldBinding<any> | undefined;
+  const readLine = readLineId("merge-queue");
+  const busy = () => form()?.saving() === true || S.busyNow() || S.confirmBusyNow();
+  const confirming = () => held()?.confirming() === true;
+  const view = () => S.viewNow();
+  const settings = () => S.settingsNow();
+  const target = () => view()?.target ?? settings()?.landing.target ?? "the target";
+  const values = (kind: "value" | "saved"): Record<string, unknown> | null => {
+    const out: Record<string, unknown> = {};
+    for (const id of PROJECT_IDS) {
+      const v = kind === "value" ? fld(id)?.value() : fld(id)?.saved();
+      if (v === undefined) return null;
+      out[id] = v;
+    }
+    return out;
+  };
+  const changes = () => {
+    const n = values("value");
+    const s = values("saved");
+    return n && s ? projectChangesOf(n as never, s as never) : null;
+  };
+  const problem = () => form()?.problem() ?? null;
+  const cw = () => {
+    const ch = changes();
+    const s = settings();
+    if (!ch || !s) return null;
+    return saveConfirmWords(ch, s, { running: !!view()?.current, pushesAfter: (values("value")?.["merge-queue.push"] as boolean | undefined) === true && hasOriginOf(view()) });
+  };
+  const count = () => {
+    const ch = changes();
+    const s = settings();
+    if (!ch || !s) return 0;
+    try {
+      return changeLines(ch, s).length;
+    } catch {
+      return 0;
+    }
+  };
+  const how = () => settings()?.how?.effective ?? "local";
+  const byRequest = () => how() !== "local";
+  const verb = () => (how() === "github-pr" ? "Open a PR" : how() === "gitlab-mr" ? "Open an MR" : "Push a Branch");
+  const triggerLabel = () => (byRequest() ? `${verb()}…` : `Save to ${target()}…`);
+  const pressMark = () =>
+    busy()
+      ? "merge-queue.save-project#commit"
+      : !!view()?.current && !byRequest()
+        ? "merge-queue.save-project#when-it-finishes"
+        : how() === "github-pr"
+          ? "merge-queue.save-project#open-pr"
+          : how() === "gitlab-mr"
+            ? "merge-queue.save-project#open-mr"
+            : how() === "push-branch"
+              ? "merge-queue.save-project#push-branch"
+              : "merge-queue.save-project#commit";
+  const overrideLast = () => {
+    const o = S.mergeQueueOverride();
+    return !!o && Object.hasOwn(o, "lastSave");
+  };
+  const outcome = () => {
+    const o = S.lastSaveNow();
+    if (!o) return null;
+    return overrideLast() || form()?.said() !== null ? o : null;
+  };
+  const locked = () => projectLockNow() !== null;
+  createEffect(() => {
+    if (form()?.dirty()) S.setLastSave(null);
+  });
+  const show = () =>
+    confirming() || changes() !== null || problem() !== null || outcome() !== null || form()?.error() !== null || S.saveErrorNow() !== null;
+  // On a phone the panel is one folded bar above the sections (design J); on a desk it is the open right column.
+  const [open, setOpen] = createSignal(typeof window === "undefined" || window.innerWidth > 780);
+  onMount(() => {
+    const mq = window.matchMedia("(max-width: 780px)");
+    const apply = () => setOpen(!mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    onCleanup(() => mq.removeEventListener("change", apply));
+  });
+  if (!show()) return null;
+  return (
+    <details class="mq-proposed" open={open()}>
+      <summary class="mq-proposed-summary">Proposed changes · {count()} change{count() === 1 ? "" : "s"}</summary>
+    <div class="mqs-save" role="region" aria-label="Save to the project file">
+      <SaveErrorOverride />
+      <Show when={confirming() && changes() && !problem()}>
+        <div class="mqs-confirm" role="group" aria-label="Confirm the save" data-item="merge-queue.save-project#confirm">
+          <p class="field-label">Confirm the save</p>
+          <Show when={cw()}>
+            {(w) => (
+              <>
+                <p class="text-body">
+                  {w().lead}
+                  <span class="text-mono">{w().file}</span>
+                  {w().tail}
+                </p>
+                <ul class="mqs-confirm-list">
+                  <For each={w().lines}>{(l) => <li>{l}</li>}</For>
+                </ul>
+                <p class="text-caption text-muted">{w().applies}</p>
+              </>
+            )}
+          </Show>
+          <div class="button-row">
+            <Btn mark="merge-queue.save-project#cancel" ghost disabled={busy() || ctx.reading()} describedBy={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
+              Cancel
+            </Btn>
+            <Btn
+              mark={pressMark()}
+              primary
+              disabled={busy() || ctx.reading() || locked()}
+              describedBy={ctx.reading() ? readLine : undefined}
+              onClick={() => void mergeQueueLive.confirmProjectSave()}
+            >
+              {busy() ? "Saving…" : (cw()?.press ?? `Save to ${target()}`)}
+            </Btn>
+          </div>
+        </div>
+      </Show>
+      <Show when={!confirming() || problem()}>
+        <div data-item="merge-queue.save-project#count">
+          <Show when={problem()} fallback={<span class="text-caption">{count()} change{count() === 1 ? "" : "s"} to the project file.</span>}>
+            {(p) => <span class="field-error">{p()}</span>}
+          </Show>
+          <div class="button-row">
+            <Btn mark="merge-queue.save-project#discard" ghost disabled={busy() || ctx.reading()} describedBy={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
+              Discard Changes
+            </Btn>
+            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} />
+          </div>
+        </div>
+      </Show>
+      <Show when={changes() === null && problem() === null ? outcome() : null}>
+        {(o) => (
+          <p class="text-caption" role="status" data-item="merge-queue.save-project#outcome">
+            {o().text}
+            <Show when={o().link}>
+              {(l) => (
+                <>
+                  {" "}
+                  <a data-item="merge-queue.save-project#open-link" href={l().href} target="_blank" rel="noopener noreferrer">
+                    {l().label}
+                  </a>
+                </>
+              )}
+            </Show>
+          </p>
+        )}
+      </Show>
+    </div>
+    </details>
+  );
+}
+
+/** The save-error line R1's named state draws for MQ-107 (the live page's own banner is the kit's SaveLines). */
+function SaveErrorOverride(): JSX.Element | null {
+  const message = S.saveErrorNow();
+  if (!message || !S.mergeQueueOverride() || !Object.hasOwn(S.mergeQueueOverride()!, "saveError")) return null;
+  return (
+    <div data-item="frame:merge-queue#save-error" role="alert">
+      <p class="text-body">Couldn't save the queue settings.</p>
+      <p class="text-caption">{sentence(message)} Nothing changed on {S.viewNow()?.target ?? "the target"}.</p>
+    </div>
+  );
+}
+

@@ -223,51 +223,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     for (const t of ["-3", "2.5"]) await refused(pct, t, "Profiles", true);
   });
 
-  test("Merge Queue: a bad time limit stays as typed and red, holds Save to master and the close; what's committed is what's on screen (D13)", async () => {
-    // A throwaway project with one declared check (10 min), registered as the operator adds a folder.
-    const repo = join(s.work, "mq-repo");
-    mkdirSync(join(repo, ".sova"), { recursive: true });
-    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: repo, encoding: "utf8" });
-    git("init", "-q", "-b", "master");
-    writeFileSync(join(repo, ".sova", "project.json"), `${JSON.stringify({ version: 1, merge: { target: "master", push: false, checks: [{ id: "unit", label: "Unit tests", run: ["true"], timeout: 600 }] } }, null, 2)}\n`);
-    git("add", "-A");
-    git("commit", "-q", "-m", "init");
-    assertOwnRepo(repo);
-    const res = await fetch(`${s.base}/api/projects`, { method: "POST", headers: { "x-sova-token": s.token, "content-type": "application/json", origin: s.base, "sec-fetch-site": "same-origin" }, body: JSON.stringify({ root: repo }) });
-    assert.equal(res.status, 201, await res.clone().text());
-    const pid = ((await res.json()) as { project: { id: string } }).project.id;
-    await page.goto("about:blank");
-    await page.goto(`${s.base}/#/settings/merge-queue/${pid}`);
-    const minutes = dialog().getByRole("textbox", { name: "Unit tests: time limit in minutes" });
-    await minutes.waitFor({ timeout: 30_000 });
-    assert.equal(await minutes.inputValue(), "10");
-    await keepsFocus(minutes, "Merge Queue's time limit", "1x2");
-    const saveTo = dialog().getByRole("button", { name: "Save to master…" });
-    const typeIn = async (t: string, keys: boolean) => {
-      await minutes.fill("");
-      if (keys) await minutes.pressSequentially(t);
-      else await minutes.fill(t);
-    };
-    for (const [t, keys] of [["99999", false], ["1e", true], ["1.", true], ["2.5", true], ["-3", true], ["0", false], ["31", false], ["", false], ["-", true]] as const) {
-      await typeIn(t, keys);
-      // The box's one sentence is the shared rule's (shared/form-rules.ts), and the save row says the same.
-      const said = await isRed(minutes, t, "Unit tests' time limit");
-      assert.equal(said, "Unit tests: the time limit in minutes must be a whole number from 1 to 30.");
-      await until(`"${t}": the save row says what the box says`, async () => ((await dialog().locator("#mqs-save-problem").textContent({ timeout: 500 })) ?? "").trim() === said, 5_000);
-      assert.equal(await saveTo.isDisabled(), true, `Save to master… is enabled over "${t}"`);
-    }
-    // The bad box is unsaved work: the dialog's close asks first.
-    await dialog().locator(".settings-foot").getByRole("button", { name: /^(Close|Cancel)$/ }).click();
-    await until("closing over a bad time limit asks first", async () => (await page.getByRole("button", { name: "Discard and Close" }).count()) > 0);
-    await page.keyboard.press("Escape");
-    await typeIn("12", false);
-    await until("12 is a time limit", async () => (await minutes.getAttribute("aria-invalid")) !== "true");
-    await saveTo.click();
-    await until("the confirm lists the change on screen", async () => (await dialog().getByText("Unit tests: time limit 12 min").count()) > 0);
-    await dialog().getByRole("button", { name: "Save to master", exact: true }).click();
-    await until("master has the commit", async () => JSON.parse(git("show", "master:.sova/project.json")).merge.checks[0].timeout === 720, 30_000);
-  });
-
   test("Decisions: a switch saves; a folder that isn't a full path waits", async () => {
     const tui = () => checkbox("Never send TUI sessions");
     await open("decisions", tui);

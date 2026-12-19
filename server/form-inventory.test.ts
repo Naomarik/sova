@@ -119,9 +119,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/ThemesSettings.tsx": 1,
   "src/components/TypographySection.tsx": 2,
   "src/components/UpdatesSettings.tsx": 5,
-  "src/components/settings/MergeQueueLandHow.tsx": 2,
-  "src/components/settings/MergeQueueScan.tsx": 2,
-  "src/components/settings/MergeQueueSettings.tsx": 10,
   "src/components/settings/QueueSwitch.tsx": 1,
 };
 

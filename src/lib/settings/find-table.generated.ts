@@ -275,7 +275,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "summaries": [],
   "memory": [],
   "organizations": [],
-  "merge-queue": [],
+  "merge-queue": [["frame","",1,["merge-queue.source","merge-queue.setup-chat"]],["setup","",1,["merge-queue.setup"]],["queue","Merge queue",1,["merge-queue.on"]],["landing","Landing",1,["merge-queue.land","merge-queue.land-here","merge-queue.squash","merge-queue.push","merge-queue.delete-branches","merge-queue.target"]],["scan","Scan for private names and secrets",1,["merge-queue.scan","merge-queue.scan-here","merge-queue.names"]],["checks","Checks",1,["merge-queue.checks","merge-queue.reuse","merge-queue.fixed"]],["before-checks","Before the checks",1,["merge-queue.before-checks"]],["review","Review",1,["merge-queue.review","merge-queue.review-kit","merge-queue.review-model"]],["merge-thread","Merge thread",1,["merge-queue.thread-model","merge-queue.thread-playbooks"]],["where","Where it checks",1,["merge-queue.where"]],["proposed","Proposed changes",1,["merge-queue.save-project"]]],
   "themes": [],
   "keyboard": [],
   "mesh": [],

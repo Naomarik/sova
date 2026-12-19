@@ -171,6 +171,23 @@ test("a named state may draw busy only a button it has running; a row busy as if
   assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
 });
 
+test("a named state may draw busy a loading mark it declares (R1State.loading), and nothing else undeclared", async () => {
+  const { busyInState, staleLoading } = await import("./settings-kit/r1.test.helper");
+  // Extensions' Add: the reused FolderPicker's list, loading under extensions.add#folders.
+  const folders = `<div class="folder-list" data-item="extensions.add#folders" aria-busy="true">`;
+  const drawn = `<div>${folders}Loading…</div></div>`;
+  assert.deepEqual(busyInState(drawn, new Set(), new Set(["extensions.add#folders"])), [], "a declared loading mark is allowed");
+  assert.deepEqual(busyInState(drawn, new Set()), [folders], "an undeclared loading mark is refused");
+  const other = `<div class="row-text" data-item="extensions.add#name" aria-busy="true">`;
+  assert.deepEqual(busyInState(`${drawn}${other}</div>`, new Set(), new Set(["extensions.add#folders"])), [other], "another busy element stays refused");
+  const unmarked = `<ul aria-busy="true">`;
+  assert.deepEqual(busyInState(`${unmarked}</ul>`, new Set(), new Set(["extensions.add#folders"])), [unmarked], "a busy element with no mark is refused");
+  // A declared mark the state draws not busy (or not at all) is stale.
+  assert.deepEqual(staleLoading(drawn, ["extensions.add#folders"]), []);
+  assert.deepEqual(staleLoading(`<div data-item="extensions.add#folders">x</div>`, ["extensions.add#folders"]), ["extensions.add#folders"]);
+  assert.deepEqual(staleLoading("<div></div>", ["extensions.add#folders"]), ["extensions.add#folders"]);
+});
+
 test("R1: a form not read draws no problem: the kit's boxes, reading or after a failed read, are never red with their rule", async () => {
   const { unreadProblems } = await import("./settings-kit/r1.test.helper");
   const { bindForTest } = await import("./settings-kit/testing.test.helper");
@@ -411,4 +428,141 @@ test("R1's named states: the buttons a state has running are the ones it may dra
   assert.match(n!.out, /<button[^>]*data-item="alignment\.reset"[^>]*aria-busy="true"/);
   assert.deepEqual(busyInState(n!.out, n!.running), [], "the running button refused");
   assert.equal(busyInState(n!.out, new Set()).length, 1);
+});
+
+/** A screen of composites only (r1-composite.test.helper.tsx), each drawn by one of its editors; R1's renders of it. */
+async function compositeScreen(screenId: "public-links" | "extensions", editor: string) {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const fx = await import("./settings-kit/r1-composite-specs.test.helper");
+  const screen = await r1.loadR1Screen(screenId, { component: new URL("./settings-kit/r1-composite.test.helper.tsx", import.meta.url), words: "COMPOSITE_WORDS", editors: "COMPOSITE_EDITORS" });
+  const specs = screenId === "public-links" ? fx.GATEWAY_SPECS : fx.TRUST_SPECS;
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: screenId, sections: [{ id: "all", title: "All", items: [{ editor, settings: specs[0]!.settings }] }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  return { r1, fx, screen, specs, draw };
+}
+
+type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];
+
+/**
+ * The other way an editor may draw a composite: its root alone (`data-item="<id>"`) says it all, busy while reading,
+ * and its controls carry no part mark. Made from the fixture's render: the part marks taken off (a part's failure line
+ * becomes the root's `<id>#failed`), the root busy until read.
+ */
+const rootOnly = (id: string) => (out: string, forms: Forms) =>
+  out
+    .replace(new RegExp(`data-item="${id.replace(/\./g, "\\.")}#[a-zA-Z]+#failed"`, "g"), `data-item="${id}#failed"`)
+    .replace(new RegExp(` data-item="${id.replace(/\./g, "\\.")}#(?!problems"|failed")[a-zA-Z]+"`, "g"), "")
+    .replace(`data-item="${id}"`, forms[0]!.loaded() ? `data-item="${id}"` : `data-item="${id}" aria-busy="true"`);
+
+const asDrawn = (out: string) => out;
+
+test("R1 drives a composite through the parts its editor binds: a valid edit of a part, its rows busy while reading, Changed and named by the part", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  for (const [variant, as] of [["part rows", asDrawn], ["root only", rootOnly(fx.GW)]] as const) {
+    const show = (forms: Forms) => as(draw(forms), forms);
+    // Reading: the parts are bound as the editor draws, and the composite is busy (each part row, or its root).
+    const reading = r1.formsOver(specs);
+    const readingOut = show(reading);
+    assert.deepEqual(r1.partsOf(reading[0]!, fx.GW).map((p) => p.decl.id), [`${fx.GW}#publicUrl`, `${fx.GW}#port`], `${variant}: the editor's parts aren't recorded`);
+    assert.ok(r1.drawnRows(readingOut, reading).length > 0, `${variant}: no row of the composite drawn while reading`);
+    assert.deepEqual(r1.readingRowProblems(readingOut, reading), [], `${variant}: reading`);
+    // Read: nothing busy; an edit of a part is a valid edit of the form, and its row (or the root) says Changed.
+    const forms = r1.formsOver(specs);
+    for (const f of forms) await f.load();
+    assert.deepEqual(r1.stillBusyRows(show(forms), forms), [], `${variant}: read`);
+    assert.equal(r1.makeDirty(forms), `${fx.GW}#publicUrl`, `${variant}: the edit isn't the first part's`);
+    assert.ok(forms[0]!.dirty() && forms[0]!.problem() === null);
+    assert.deepEqual(r1.changedRowProblems(show(forms), forms), { checked: 1, problems: [] }, `${variant}: changed`);
+    assert.deepEqual(r1.rowNameProblems(show(forms), forms), [], `${variant}: a part row is named by its part's label`);
+  }
+});
+
+test("R1 over composites: a part row without Changed after its edit, and one still busy after the read, are red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  draw(forms);
+  r1.makeDirty(forms);
+  const out = draw(forms);
+  const url = `${fx.GW}#publicUrl`;
+  // The part row's Changed taken off; then the root's, when the root alone says it.
+  const noChanged = (html: string) => html.replace(/<span class="chip row-changed"[\s\S]*?<\/span>\s*<span class="visually-hidden"[^>]*>\s*Changed\s*<\/span>/g, "");
+  assert.notEqual(noChanged(out), out);
+  assert.deepEqual(r1.changedRowProblems(noChanged(out), forms).problems, [`the changed row ${url} draws no Changed word`]);
+  assert.deepEqual(r1.changedRowProblems(noChanged(rootOnly(fx.GW)(out, forms)), forms).problems, [`the changed row ${fx.GW} draws no Changed word`]);
+  // The port's row left busy once read.
+  const port = `${fx.GW}#port`;
+  assert.deepEqual(r1.stillBusyRows(out.replace(`data-item="${port}"`, `data-item="${port}" aria-busy="true"`), forms), [port]);
+  // While reading, a part row that isn't busy (and no busy root) is red; a busy root covers its parts; a root alone must be busy.
+  const reading = r1.formsOver(specs);
+  const readingOut = draw(reading);
+  const portRow = r1.elementsOf(readingOut, port)[0]!;
+  const notBusy = readingOut.replace(portRow, portRow.replace(/^(<[^>]*?)\saria-busy="true"/, "$1"));
+  assert.deepEqual(r1.readingRowProblems(notBusy, reading), [port]);
+  assert.deepEqual(r1.readingRowProblems(notBusy.replace(`data-item="${fx.GW}"`, `data-item="${fx.GW}" aria-busy="true"`), reading), []);
+  assert.deepEqual(r1.readingRowProblems(rootOnly(fx.GW)(readingOut, reading).replace(`data-item="${fx.GW}" aria-busy="true"`, `data-item="${fx.GW}"`), reading), [fx.GW]);
+});
+
+test("R1 over composites: a form's check across a composite's parts is said under <id>#problems; a page saying it nowhere is red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  for (const [variant, as] of [["part rows", asDrawn], ["root only", rootOnly(fx.GW)]] as const) {
+    const show = (forms: Forms) => as(draw(forms), forms);
+    assert.deepEqual(await r1.checkLineProblems(() => r1.formsOver(specs), show), { states: 1, problems: [] }, `${variant}: said`);
+    const silent = (forms: Forms) => show(forms).replace(new RegExp(`<span[^>]*data-item="${fx.GW}#problems"[^>]*>[^<]*</span>`), "");
+    assert.deepEqual(
+      await r1.checkLineProblems(() => r1.formsOver(specs), silent),
+      { states: 1, problems: [`Gateway: "${fx.LAST_PORT}" (its check, after an edit of ${fx.GW}#port) is said under no <id>#problems line of its settings (${fx.GW}#problems)`] },
+      `${variant}: unsaid`,
+    );
+  }
+});
+
+test("R1 over an immediate composite: its failed change is said on the edited part's row (<id>#<key>#failed) or on the editor root (<id>#failed)", async () => {
+  const { r1, fx, screen, specs, draw } = await compositeScreen("extensions", "trust-rows");
+  const banners = (state: import("./settings-kit/r1.test.helper").FormState) =>
+    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partial: state, savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
+  for (const [variant, as, mark] of [
+    ["part rows", asDrawn, `${fx.TRUST}#browser#failed`],
+    ["root only", rootOnly(fx.TRUST), `${fx.TRUST}#failed`],
+  ] as const) {
+    const forms = r1.formsOver(specs, { write: "fail" });
+    for (const f of forms) await f.load();
+    draw(forms);
+    const edited = r1.makeDirty(forms);
+    assert.equal(edited, `${fx.TRUST}#browser`, variant);
+    await forms[0]!.save();
+    const out = as(draw(forms), forms);
+    assert.ok(r1.marksOf(out).has(mark), `${variant}: no ${mark}`);
+    const state = { out, sentences: screen.sentencesOf(forms[0]!), immediate: true, edited: edited! };
+    assert.deepEqual(banners(state), [], variant);
+    // The failure said on another setting's line: red.
+    assert.deepEqual(
+      banners({ ...state, out: out.replace(`data-item="${mark}"`, `data-item="extensions.installed#failed"`) }),
+      [
+        `an immediate form's failed save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
+        `an immediate form's partial save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
+      ],
+      variant,
+    );
+  }
+});
+
+test("R1 over composites while their form saves: each part row's controls are off; one left on is red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  const r = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), draw);
+  assert.deepEqual(r, { states: 1, problems: [] });
+  // The port's box drawn on while its form saves.
+  const port = `${fx.GW}#port`;
+  const leftOn = (forms: Forms) => {
+    const out = draw(forms);
+    const row = r1.elementsOf(out, port)[0]!;
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\sdisabled(?:="")?/, "$1"));
+  };
+  const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
+  assert.equal(on.problems.length, 1);
+  assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
 });

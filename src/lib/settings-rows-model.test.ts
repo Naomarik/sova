@@ -6,6 +6,7 @@
 // ref (a model ref over the model list), for every state (default, null, changed, problem,
 // disabled-with-why, hidden, a saved model the list doesn't hold, a missing picker throws).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import type { DelegateOptions, ModelInfo, WorkerChoice } from "../../shared/protocol";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
@@ -246,5 +247,60 @@ describe("model row: picker is required", () => {
   test("a model-kind row with no copy.picker throws (the page names one)", async () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     assert.throws(() => rows.ModelRow({ field }), /memory\.fallback is a model row with no picker/);
+  });
+});
+
+describe("model row: the dialog's stylesheet draws it (src/components/SettingsDialog.css)", () => {
+  /** The stylesheet's rules, comments out: each one's selectors, its declarations, and the @container it sits in, if any. */
+  const rulesOf = (css: string): { selectors: string[]; decls: Record<string, string>; container: string | null }[] => {
+    const out: { selectors: string[]; decls: Record<string, string>; container: string | null }[] = [];
+    const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const block = (body: string, container: string | null) => {
+      for (const m of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const decls: Record<string, string> = {};
+        for (const d of m[2]!.split(";")) {
+          const at = d.indexOf(":");
+          if (at > 0) decls[d.slice(0, at).trim()] = d.slice(at + 1).trim();
+        }
+        out.push({ selectors: m[1]!.split(",").map((s) => s.trim().replace(/\s+/g, " ")), decls, container });
+      }
+    };
+    let rest = text;
+    for (let at = rest.search(/@container\b/); at >= 0; at = rest.search(/@container\b/)) {
+      const open = rest.indexOf("{", at);
+      let depth = 0;
+      let end = open;
+      for (; end < rest.length; end++) {
+        if (rest[end] === "{") depth++;
+        else if (rest[end] === "}" && --depth === 0) break;
+      }
+      block(rest.slice(0, at), null);
+      block(rest.slice(open + 1, end), rest.slice(at, open).trim());
+      rest = rest.slice(end + 1);
+    }
+    block(rest, null);
+    return out;
+  };
+  const rules = rulesOf(readFileSync(new URL("../components/SettingsDialog.css", import.meta.url), "utf8"));
+  const ruleFor = (selector: string, container: string | null = null) => rules.filter((r) => r.selectors.includes(selector) && (container === null ? r.container === null : r.container?.includes(container)));
+
+  test("its fieldset is reset like the other fieldset rows, its legend is a row label, and its pickers sit in one grid: one column, three side by side in a wide panel", async () => {
+    // The row as drawn: a fieldset.row-model, its legend a .field-label, the selects inside its .picker-grid.
+    const field = await bindForTest("memory.summarizer", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker" } }));
+    assert.match(out, /^<fieldset class="field picker row-model"[^>]*><legend class="field-label">/);
+    const grid = /<div class="picker-grid">([\s\S]*)<\/div>/.exec(out)?.[1] ?? "";
+    assert.equal(count(grid, /<select\b/g), 3, "the three selects aren't in the picker grid");
+    // The fieldset reset: no border, margin or padding, as row-choice and row-group have.
+    const reset = ruleFor(".settings-modal fieldset.row-model");
+    assert.ok(reset.some((r) => r.decls.border === "0" && r.decls.margin === "0" && r.decls.padding === "0" && r.selectors.includes(".settings-modal fieldset.row-choice")), "fieldset.row-model isn't in the fieldset rows' reset");
+    assert.ok(ruleFor(".settings-modal .row-model > .field-label").some((r) => r.decls.display === "block"), "its legend isn't drawn as a row label");
+    // The pickers: a grid of one column, three once the panel (a container) is wide enough.
+    assert.ok(ruleFor(".settings-modal .settings-panel").some((r) => /^settings-panel\s*\/\s*inline-size$/.test(r.decls.container ?? "")), "the panel isn't a size container");
+    const one = ruleFor(".settings-modal .row-model .picker-grid");
+    assert.ok(one.some((r) => r.decls.display === "grid" && r.decls["grid-template-columns"] === "minmax(0, 1fr)"), ".picker-grid isn't a one-column grid");
+    const wide = ruleFor(".settings-modal .row-model .picker-grid", "settings-panel");
+    assert.equal(wide.length, 1, "no container query for the wide panel");
+    assert.equal((wide[0]!.decls["grid-template-columns"] ?? "").split(/\)\s+minmax/).length, 3, "the wide panel doesn't put the three pickers side by side");
   });
 });

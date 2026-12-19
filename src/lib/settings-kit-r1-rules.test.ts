@@ -723,6 +723,10 @@ test("R1 over an immediate composite: its failed change is said on the edited pa
       ],
       variant,
     );
+    // Item 94: the same failure also drawn on another part row of the composite is red (only the part the save wrote).
+    const dup = banners({ ...state, out: `${out}<span data-item="${fx.TRUST}#other#failed"></span>` });
+    assert.ok(dup.every((p) => p.includes(`is also drawn on another row: ${fx.TRUST}#other#failed`)), `${variant}: another part's failed mark is red: ${dup.join(" | ")}`);
+    assert.equal(dup.length, 2, variant);
   }
 });
 

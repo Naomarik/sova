@@ -944,6 +944,63 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.equal((field as never as { value(): unknown }).value(), false, "a second press works after the write lands");
   });
 
+  test("item 124: a secret box over a part keeps what was typed after an unrelated switch saves (the box draws the typed text, never the read)", async () => {
+    const HOST = "decisions.jev-key" as const;
+    const B = "general.summary-line" as const;
+    const KEY = "jev_live_0123456789abcdef";
+    const spec: FormSpec<typeof HOST | typeof B> = {
+      screen: "decisions",
+      label: "Test",
+      save: "immediate",
+      settings: [HOST, B],
+      read: async () => ({ values: { [HOST]: "", [B]: true } }),
+      write: async (_t, next) => ({ ok: true, read: { values: next } }),
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const part = form.part(HOST, { key: "local", label: "Secret", kind: "text", secret: true, read: () => "", toValue: (w: unknown) => w ?? "" } as never);
+    (part as unknown as { input(raw: string): void }).input(KEY);
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), KEY, "the secret box shows what was typed");
+    form.field(B).pick(false);
+    assert.equal((await form.save()).status, "saved");
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), KEY, "the unrelated save didn't empty the secret box");
+  });
+
+  test("item 94: two rows over parts of one composite: saving part A leaves part B drawing no result; a failure on B leaves A drawing none", async () => {
+    const ID = "mcp-servers.servers" as const;
+    let mode: "ok" | "fail" = "ok";
+    const spec: FormSpec<typeof ID> = {
+      screen: "mcp-servers",
+      label: "Test",
+      save: "immediate",
+      settings: [ID],
+      read: async () => ({ values: { [ID]: { a: false, b: false } } } as never),
+      write: async (_t, next) => {
+        if (mode === "fail") return { ok: false, outcome: "failed", message: "disk full", partial: false, status: 500 };
+        return { ok: true, read: { values: next } as never };
+      },
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const PART_A = { key: "a", label: "A", kind: "switch" as const, read: (w: unknown) => !!((w as { a?: boolean } | null)?.a), toValue: (w: unknown, v: boolean) => ({ ...((w as Record<string, unknown> | null) ?? {}), a: v }) };
+    const PART_B = { key: "b", label: "B", kind: "switch" as const, read: (w: unknown) => !!((w as { b?: boolean } | null)?.b), toValue: (w: unknown, v: boolean) => ({ ...((w as Record<string, unknown> | null) ?? {}), b: v }) };
+    const a = form.part(ID, PART_A as never);
+    const b = form.part(ID, PART_B as never);
+    a.pick(true);
+    assert.equal((await form.save()).status, "saved");
+    const aSaved = html(() => rows.SwitchRow({ field: a as never }));
+    const bAfterA = html(() => rows.SwitchRow({ field: b as never }));
+    assert.match(aSaved, /#a#failed|role="status">Saved\.</, "A drew its own saved result");
+    assert.doesNotMatch(bAfterA, /#failed|role="status">Saved\.</, "B draws nothing for A's save");
+    mode = "fail";
+    b.pick(true);
+    assert.equal((await form.save()).status, "failed");
+    const aAfterB = html(() => rows.SwitchRow({ field: a as never }));
+    const bFailed = html(() => rows.SwitchRow({ field: b as never }));
+    assert.match(bFailed, /data-item="mcp-servers\.servers#b#failed"/, "B draws its own failure");
+    assert.doesNotMatch(aAfterB, /#failed/, "A draws nothing for B's failed save");
+  });
+
   test("choice, number and text rows: every control is aria-disabled (no native disabled) while the row's own form saves, on again once it lands", async () => {
     const hang = async <I extends "alignment.eagerness" | "general.worker-priority" | "mesh.host-name">(id: I, initial: unknown, next: unknown) => {
       let release!: () => void;

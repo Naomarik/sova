@@ -32,7 +32,7 @@ import { addressRow, sampleRow, serversOf } from "./mcp-servers-states.test.help
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { UNREACHABLE } from "./settings-kit/http";
-import { MCP_ROWS_FORM, MCP_SERVERS_FORM, mcpApi } from "./settings-forms/mcp-servers";
+import { MCP_ROWS_FORM, MCP_SERVERS_FORM, mcpApi, rowValuesOf } from "./settings-forms/mcp-servers";
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
@@ -1120,6 +1120,45 @@ describe("Desk 3 P5: typed secret text survives any form save or re-read", () =>
     w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
     await flush();
     assert.equal(box.text(), "https://signin.example/return", "a list re-read cleared the sign-in address box");
+    w.live.dispose();
+  });
+});
+
+describe("Desk 3 re-check: smaller holds", () => {
+  test("a switch save that lands in part reads the list again so the landed row shows the server's value", async () => {
+    const one = sampleRow({ id: "one", name: "one", newChats: true });
+    const two = sampleRow({ id: "two", name: "two", newChats: true });
+    let oneOn = true;
+    let listReads = 0;
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "PATCH" && path === "/api/mcp/rows/one") {
+        oneOn = false;
+        return Response.json({ ...one, newChats: oneOn });
+      }
+      if (method === "PATCH" && path === "/api/mcp/rows/two") return Response.json({ error: "That row is locked." }, { status: 409 });
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({
+      transport: fake,
+      fetchServers: async () => {
+        listReads++;
+        return { servers: [sampleRow({ ...one, newChats: oneOn }), two] };
+      },
+    });
+    await w.live.open();
+    const before = listReads;
+    // One write carrying both switches (the screen's form write): the first PATCH lands, the second is refused.
+    const fresh = { values: rowValuesOf(serversOf([one, two])) };
+    const next = { ...(fresh.values as unknown as Record<string, unknown>), "mcp-servers.new-chats": { one: false, two: false } };
+    const out = await w.live.formRows.spec.write(fake, next as never, fresh as never);
+    await flush();
+    assert.equal(out.ok, false);
+    assert.equal(out.ok === false ? out.outcome : null, "refused");
+    assert.equal(out.ok === false ? out.partial : null, true);
+    assert.ok(listReads > before, "a partial write reads the list again");
+    assert.equal(w.live.source.servers().find((r) => r.id === "one")!.newChats, false, "the landed row shows the server's value");
+    assert.equal(w.live.source.servers().find((r) => r.id === "two")!.newChats, true, "the refused row kept the server's value");
     w.live.dispose();
   });
 });

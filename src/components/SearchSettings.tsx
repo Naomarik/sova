@@ -192,7 +192,7 @@ function Helpers(props: { source: SearchViewSource }) {
 /** Copy Path: copies the settings file path (J-150); the screen's toast says it was copied. */
 function CopyPath(props: { path: string; copy: (text: string) => Promise<boolean> }) {
   return (
-    <button type="button" class="button button-sm button-ghost search-copy-path" onClick={() => void props.copy(props.path)}>
+    <button type="button" class="button button-sm button-ghost search-copy-path" data-local="Copy Path" onClick={() => void props.copy(props.path)}>
       Copy Path
     </button>
   );

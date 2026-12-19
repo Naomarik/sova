@@ -178,6 +178,33 @@ test("the help is drawn in place: the ? button, 'How memory works', the credit l
   for (const word of ["?", "How memory works", "Read the design ↗", "What the settings change"]) assert.ok(help.includes(word), `help mark holds ${word}`);
 });
 
+test("Reset to Defaults is off while every setting it names holds its default, on again once one doesn't", async () => {
+  const button = (out: string, mark: string) => new RegExp(`<div class="cluster" data-item="${mark}"><button ([^>]*)>`).exec(out)?.[1] ?? "";
+  const summarizer = (out: string) => button(out, "memory\\.summarizer#reset");
+  const sizes = (out: string) => button(out, "memory\\.size-uniichat#reset");
+  const { form } = await loaded();
+  const off = render(form);
+  assert.match(summarizer(off), /disabled/, "the summarizer and its fallback at their defaults: nothing to reset");
+  assert.match(sizes(off), /disabled/, "both sizes at their defaults: nothing to reset");
+  form.field("memory.summarizer").pick(SONNET);
+  const moved = render(form);
+  assert.doesNotMatch(summarizer(moved), /disabled/, "a staged edit away from the default: the summarizer's Reset has work");
+  assert.match(sizes(moved), /disabled/, "the sizes' Reset names no summarizer setting");
+  form.field("memory.summarizer").pick(HAIKU);
+  form.field("memory.fallback").pick(SONNET);
+  assert.doesNotMatch(summarizer(render(form)), /disabled/, "the fallback is one it names");
+  form.field("memory.fallback").pick(null);
+  assert.match(summarizer(render(form)), /disabled/, "back at the defaults, nothing to reset");
+  form.field("memory.size-uniichat").pick(64);
+  assert.match(summarizer(render(form)), /disabled/, "the summarizer's Reset names no size");
+  assert.doesNotMatch(sizes(render(form)), /disabled/, "a staged size edit: the sizes' Reset has work");
+  form.field("memory.size-uniichat").pick(128);
+  assert.match(sizes(render(form)), /disabled/, "the sizes are back at their defaults");
+  const { form: saved } = await loaded({ settings: { ...defaults(), sizes: { uniichat: 64, zoomable: 256 } } });
+  assert.doesNotMatch(sizes(render(saved)), /disabled/, "a saved value away from the default");
+  assert.match(summarizer(render(saved)), /disabled/, "the summarizer's Reset names no size");
+});
+
 test("Reset to Defaults (summarizer) stages the primary and fallback's defaults only; Reset to Defaults (sizes) the two sizes only", async () => {
   const { s, form } = await loaded({
     settings: { version: 1, summarizer: { primary: { backend: "pi", model: "proof-pi/other", effort: "low" }, fallback: { ...SONNET } }, sizes: { uniichat: 64, zoomable: 256 } },

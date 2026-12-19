@@ -101,13 +101,39 @@ async function aChat(env: ProofEnv, where: Where, type?: "uniichat" | "zoomable"
 }
 const projectId = async (env: ProofEnv) => (await (await import("./organizations.test.helper")).theWorld(env)).projectId;
 
+/**
+ * One chat of `where`'s kind kept for the proof's repeated observations under `scope` (the setting or kind that
+ * owns it): the observers below read the saved value on this same held chat, as a page keeps its chat open across
+ * saves, instead of making a new chat (and writing its mode, or the overseer's switch) for every observation. A
+ * type change on an overseer's single conversation is saved again before the chat is read.
+ */
+const heldChats = new Map<string, string>();
+const heldOverseerTypes = new Map<Where, "uniichat" | "zoomable" | undefined>();
+async function heldChat(env: ProofEnv, scope: string, where: Where, type?: "uniichat" | "zoomable"): Promise<string> {
+  const key = `${scope}|${where}|${type ?? ""}`;
+  const had = heldChats.get(key);
+  if (had) {
+    if (where !== "chat" && type && heldOverseerTypes.get(where) !== type) {
+      const route = where === "overseer" ? "/api/overseer/memory" : `/api/projects/${encodeURIComponent(await projectId(env))}/overseer/memory`;
+      const res = await env.request(route, json("PUT", { on: true, type }));
+      if (!res.ok) throw new Error(`its memory switch: ${res.status} ${await res.text()}`);
+      heldOverseerTypes.set(where, type);
+    }
+    return had;
+  }
+  const path = await aChat(env, where, type);
+  heldChats.set(key, path);
+  if (where !== "chat" && type) heldOverseerTypes.set(where, type);
+  return path;
+}
+
 let sent = 0;
 /** One message into the held chat at `path`, as a page sends it, and its turn to its end: the message's own words. */
 async function aMessage(path: string, long = false): Promise<string> {
   const [{ acquireChat }, { acquireChatHandle }, { until }] = await Promise.all([import("../../chat-manager"), import("../../chat-handle"), import("../../merge-queue/testing/queue-kit")]);
   const chat = await acquireChat(path);
   const h = await acquireChatHandle(path);
-  const words = `Proof message ${++sent}.${long ? " Keep this in mind for later.".repeat(30) : ""}`;
+  const words = `Proof message ${++sent}.${long ? " Keep this in mind for later.".repeat(20) : " Please keep this note in mind for now, nothing else."}`;
   const errors: string[] = [];
   const leaf = h.mirror.leafId;
   chat.handle({ send: (m: { type?: string; message?: string }) => void (m.type === "error" && errors.push(String(m.message))) } as never, { type: "prompt", text: words } as never);
@@ -127,18 +153,24 @@ async function turnBudget(path: string): Promise<number | null> {
   await aMessage(path);
   return handed.slice(since).find((r) => r.engine === engine && r.at === "turn")?.size ?? null;
 }
-/** The budget the chat's next compaction is given (Zoomable), in KB: a long message and a short one first, so it has a part to compact. */
+/** The budget the chat's next compaction is given (Zoomable), in KB: a message and then a note longer than the
+ *  world's keep-recent threshold (10 tokens), so the first message is the part to compact. */
 async function compactionBudget(path: string): Promise<number | null> {
-  await aMessage(path, true);
-  await aMessage(path, true);
   await aMessage(path);
-  const [{ acquireChat }, { until }] = await Promise.all([import("../../chat-manager"), import("../../merge-queue/testing/queue-kit")]);
+  await aMessage(path);
+  const { acquireChat } = await import("../../chat-manager");
   const chat = await acquireChat(path);
   const engine = chat.memory.engine();
   const since = handed.length;
   const answers: { type?: string; message?: string }[] = [];
-  chat.handle({ send: (m: { type?: string }) => void answers.push(m) } as never, { type: "compact", id: `proof-compact-${++sent}` } as never);
-  await until(() => answers.some((m) => m.type === "compacted" || m.type === "compact_refused" || m.type === "error"), "the compaction's end");
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed out waiting for the compaction's end")), 10_000);
+    const ended = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    chat.handle({ send: (m: { type?: string }) => (answers.push(m), m.type === "compacted" || m.type === "compact_refused" || m.type === "error" ? ended() : undefined) } as never, { type: "compact", id: `proof-compact-${++sent}` } as never);
+  });
   const got = handed.slice(since).find((r) => r.engine === engine && r.at === "compaction")?.size;
   if (got === undefined) throw new Error(`no compaction asked the engine: ${JSON.stringify(answers.filter((m) => m.type !== "compacted")).slice(0, 300)}`);
   return got;
@@ -169,10 +201,10 @@ const runs = (v: WorkerChoice | null | undefined): { model: string; effort: stri
 function summarizerBinding(slot: "primary" | "fallback", values: readonly (WorkerChoice | null)[]): SettingBinding {
   const place = (where: Where) => ({
     seam: `server/memory/chat.ts summarizeForChat (${slot}, a ${where}'s ChatMemory engine) → server/memory/summarizer.ts summarize → the model asked`,
-    observe: async (env: ProofEnv) => summarizedWith(await aChat(env, where)),
+    observe: async (env: ProofEnv) => summarizedWith(await heldChat(env, "summarizer", where)),
     expect: runs,
     // A chat held before the save asks the saved summarizer at its next summary.
-    opened: { take: (env: ProofEnv) => aChat(env, where), observe: (h: unknown) => summarizedWith(h as string) },
+    opened: { take: (env: ProofEnv) => heldChat(env, "summarizer", where), observe: (h: unknown) => summarizedWith(h as string) },
   });
   return {
     values,
@@ -187,10 +219,10 @@ function sizeBinding(type: "uniichat" | "zoomable"): SettingBinding<number> {
   const own: Record<Where, string> = { chat: "server/memory/chat.ts ChatMemory.choice (its record's type)", overseer: "server/chat-manager.ts overseerMemoryNow (its switch's type)", "project-overseer": "server/chat-manager.ts overseerMemoryNow (its switch's type)" };
   const place = (where: Where) => ({
     seam: `${own[where]} → server/harness/pi/memory.ts ${hook}: the size handed over`,
-    observe: async (env: ProofEnv) => budget(await aChat(env, where, type)),
+    observe: async (env: ProofEnv) => budget(await heldChat(env, type, where, type)),
     expect: (v: number) => v,
     // A chat held before the save is given the saved size at its next turn or compaction.
-    opened: { take: (env: ProofEnv) => aChat(env, where, type), observe: (h: unknown) => budget(h as string) },
+    opened: { take: (env: ProofEnv) => heldChat(env, type, where, type), observe: (h: unknown) => budget(h as string) },
   });
   return {
     save: (v, env) => saveMemory(env, (s) => (s.sizes = { ...s.sizes, [type]: v })),
@@ -223,9 +255,18 @@ async function nextLoad(h: { path: string; bundle: { id: string; dir: string; en
   payload ??= (await import("../../schedule-routes")).startScheduleKeeper(async () => new Response("{}")).deps.payload as typeof payload;
   return /load="([a-z]+)"/.exec((await payload!(h.path, h.bundle)).block)?.[1] ?? null;
 }
-const withPlaybook = async (env: ProofEnv) => {
-  const path = await aChat(env, "chat");
-  return { path, bundle: await heldPlaybook(env, path) };
+/** One chat holding a playbook, made once per world: a chat that already holds it is the handle the opened proof keeps. */
+const playedPlaybooks = new WeakMap<ProofEnv, Promise<{ path: string; bundle: { id: string; dir: string; entry: string } }>>();
+const withPlaybook = (env: ProofEnv) => {
+  let held = playedPlaybooks.get(env);
+  if (!held) {
+    held = (async () => {
+      const path = await aChat(env, "chat");
+      return { path, bundle: await heldPlaybook(env, path) };
+    })();
+    playedPlaybooks.set(env, held);
+  }
+  return held;
 };
 
 /** A chat with memory on and no choice of its own that no one holds now (its page closed). */
@@ -247,10 +288,10 @@ const NEW_CHATS_TYPE: SettingBinding<"uniichat" | "zoomable"> = {
     "new-chats": [
       {
         seam: "server/memory/chat.ts ChatMemory.choiceNow (no record: the saved default) → server/harness/pi/memory.ts context: the type a turn runs",
-        observe: async (env) => typeAtTurn(await aChat(env, "chat")),
+        observe: async (env) => typeAtTurn(await heldChat(env, "new-chats", "chat")),
         expect: (v) => v,
         // A chat with no choice of its own, made before the save, runs the saved type from its next message.
-        opened: { take: (env) => aChat(env, "chat"), observe: (h) => typeAtTurn(h as string) },
+        opened: { take: (env) => heldChat(env, "new-chats", "chat"), observe: (h) => typeAtTurn(h as string) },
       },
       {
         seam: "server/schedule-routes.ts payloadFor → server/playbook-payload.ts playbookPayload (memoryReplacesHistory): the load of a playbook the chat holds",

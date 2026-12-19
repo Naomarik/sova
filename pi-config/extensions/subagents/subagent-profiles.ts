@@ -281,6 +281,30 @@ export function readSubagentProfiles(agentDir: string): ProfilesState {
 	return parsed.ok ? { state: "ok", file, value: parsed.value } : { state: "malformed", file, errors: parsed.errors };
 }
 
+/** Settings → Profiles' read point answer for the helper library: its profiles in force, what is stored and why. */
+export interface SubagentProfilesInForce {
+	"profiles.helpers": {
+		value: SubagentProfile[];
+		why: "stored" | "default" | "inherited";
+		stored: SubagentProfile[] | undefined;
+		from?: string;
+	};
+}
+
+/**
+ * The one read point of Settings → Profiles' helper library (rule R3): profiles.helpers in force from
+ * <agent dir>/subagent-profiles.json, read afresh at every call through readSubagentProfiles. A valid version 1 file is
+ * stored (an empty library included); a missing file is the empty library (default []); a file that is there and can't
+ * be read or parsed is the older helper files as one profile (inherited, from "the older helper files"), the same
+ * fallback resolveSubagents takes. pi-config stays self-contained (built-ins and its own siblings only).
+ */
+export function subagentProfilesInForce(agentDir: string = defaultAgentDir()): SubagentProfilesInForce {
+	const state = readSubagentProfiles(agentDir);
+	if (state.state === "ok") return { "profiles.helpers": { value: state.value.profiles, why: "stored", stored: state.value.profiles } };
+	if (state.state === "absent") return { "profiles.helpers": { value: [], why: "default", stored: undefined } };
+	return { "profiles.helpers": { value: [legacyProfile(agentDir)], why: "inherited", stored: undefined, from: "the older helper files" } };
+}
+
 /** Strict validation of the default file (or its raw text). */
 export function parseProfilesDefault(input: unknown): DefaultParse {
 	let json = input;

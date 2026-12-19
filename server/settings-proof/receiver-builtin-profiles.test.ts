@@ -24,7 +24,7 @@ const root = mkdtempSync(join(tmpdir(), "sova-receiver-builtin-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 const { readConnectedAccounts, builtinsFor, builtinDefaultFor, shadowOf, BUILTIN_PROFILE_NAMES } = await import("../../pi-config/extensions/subagents/builtin-profiles.ts");
-const { writeAccounts } = await import("../../pi-config/extensions/claude-code/accounts.ts");
+const { writeAccounts, claudeAccountsInForce } = await import("../../pi-config/extensions/claude-code/accounts.ts");
 
 const LOGIN_A = "l-0000000a";
 let n = 0;
@@ -122,6 +122,35 @@ test("accounts.claude-logins: a signed-in Claude login offers the built-in Claud
   assert.equal(connected(f).claude, true);
   saveAccounts(f.agentDir, []);
   assert.equal(connected(f).claude, false, "a login removed from the registry no longer counts");
+});
+
+test("S1: a versionless or malformed registry with a signed-in added login offers no Claude connection, as the owner's read point says", () => {
+  const f = fixture();
+  const registry = join(f.agentDir, "claude-accounts.json");
+  signIn(f.agentDir, LOGIN_A);
+  const raw = (text: string) => {
+    writeFileSync(registry, text);
+    utimesSync(registry, stamp, stamp);
+    stamp += 10;
+  };
+  for (const [label, text] of [
+    ["versionless", JSON.stringify({ logins: [login(LOGIN_A, true)] })],
+    ["version 2", JSON.stringify({ version: 2, logins: [login(LOGIN_A, true)] })],
+    ["bad login record", JSON.stringify({ version: 1, logins: [{ ...login(LOGIN_A, true), enabled: "yes" }] })],
+    ["not JSON", "{ nope"],
+  ] as [string, string][]) {
+    raw(text);
+    assert.deepEqual(
+      claudeAccountsInForce(f.agentDir),
+      { "accounts.claude-logins": { value: [], why: "default", stored: undefined }, "accounts.claude-order": { value: {}, why: "default", stored: undefined } },
+      `${label}: the owner holds no added login`,
+    );
+    assert.equal(connected(f).claude, false, `${label}: a signed-in added login doesn't count`);
+  }
+  const valid = fixture();
+  saveAccounts(valid.agentDir, [login(LOGIN_A, true)]);
+  signIn(valid.agentDir, LOGIN_A);
+  assert.equal(connected(valid).claude, true, "a valid version 1 registry still counts its signed-in login");
 });
 
 test("Claude Code's own login counts while signed in, whatever this device's Use switch says (the switch chooses which login runs, not whether Claude is connected)", () => {

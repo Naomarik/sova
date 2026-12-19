@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { R2_CHECKS, R2_PI_MODEL_REFS, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
@@ -447,6 +447,25 @@ describe("R2 generator: edges from the declaration", () => {
     // A model whose shape nothing names fails generation by name.
     const unknown = setting<unknown>({ id: "organizations.r2-unknown-model", kind: "model", label: "Unknown", default: null, store: "baton", key: "r2Unknown", save: "staged", followers });
     assert.throws(() => r2Edges(unknown), /organizations\.r2-unknown-model: no sample shape for its model value/);
+  });
+  test("model samples draw from the R2 world's own offered pi models: the stub offers every ref its worker, pick and ref samples use", () => {
+    const json = r2PiModelsJson();
+    const offered = Object.entries(json.providers).flatMap(([provider, p]) => (p as { models: { id: string }[] }).models.map((m) => `${provider}/${m.id}`));
+    for (const ref of R2_PI_MODEL_REFS) assert.ok(offered.includes(ref), `the stub offers ${ref}`);
+    const fallback = declOf("decisions.fallback") as Setting<any>;
+    const piValid = r2Edges(fallback).filter((e) => e.valid && e.value !== null && typeof e.value === "object" && (e.value as { backend?: string }).backend === "pi");
+    assert.ok(piValid.length > 0, "decisions.fallback has a pi worker sample");
+    for (const e of piValid) assert.ok((R2_PI_MODEL_REFS as readonly string[]).includes((e.value as { model: string }).model), `${(e.value as { model: string }).model} is a stub ref`);
+    const picks = r2Edges(declOf("merge-queue.review-model") as Setting<any>)
+      .filter((e) => e.valid && e.pick !== null && typeof e.pick === "object" && "model" in (e.pick as object))
+      .map((e) => (e.pick as { model: string }).model);
+    assert.ok(picks.length > 0, "merge-queue.review-model has pick samples");
+    for (const ref of picks) assert.ok((R2_PI_MODEL_REFS as readonly string[]).includes(ref), `pick sample ${ref} is a stub ref`);
+    const refs = r2Edges(declOf("overseer.model") as Setting<any>)
+      .filter((e) => e.valid && typeof e.pick === "string")
+      .map((e) => e.pick as string);
+    assert.ok(refs.length > 0, "overseer.model has ref samples");
+    for (const ref of refs) assert.ok((R2_PI_MODEL_REFS as readonly string[]).includes(ref), `ref sample ${ref} is a stub ref`);
   });
 });
 

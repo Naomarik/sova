@@ -135,14 +135,8 @@ const KEPT_ANTIGRAVITY_MODEL = "gemini-4-neon";
 export const ANTIGRAVITY_REFRESH_PLACE: PlaceProof<boolean, string[]> = {
   seam: "server/harness/pi/antigravity.ts antigravityProviderConfig refreshModels (antigravityOn, read at each refresh) → pi's runtime model list after a refresh",
   observe: async () => {
-    const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
-    const { keepRecordedAntigravityModel, syncAntigravityProvider } = await import("../../../server/harness/pi/antigravity");
-    const { ANTIGRAVITY_PROVIDER } = await import("../../../shared/antigravity");
-    const runtime = await ModelRuntime.create({ refreshOnCreate: false });
-    keepRecordedAntigravityModel(runtime, { provider: ANTIGRAVITY_PROVIDER, modelId: KEPT_ANTIGRAVITY_MODEL });
-    syncAntigravityProvider(runtime);
-    await runtime.refresh({ allowNetwork: false, providers: [ANTIGRAVITY_PROVIDER] });
-    return (await runtime.getAvailable()).filter((m) => m.provider === ANTIGRAVITY_PROVIDER).map((m) => m.id).sort();
+    const { refreshedAntigravityModels } = await import("../tests/antigravity-refresh.test.helper");
+    return refreshedAntigravityModels(KEPT_ANTIGRAVITY_MODEL);
   },
   expect: (v) => (v ? AGY_MODELS : [KEPT_ANTIGRAVITY_MODEL]),
   opened: { none: "the provider's own list refresh reads the switch at each refresh; nothing keeps it" },

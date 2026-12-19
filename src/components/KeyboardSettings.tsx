@@ -10,6 +10,7 @@ import "./KeyboardSettings.css";
 /** The words Keyboard's form banners say: the read-failed title and today's sentences (KEY-010, KEY-008). */
 const _form = makeKeyboardForm(pageTransport, solidCells);
 const LIVE = keyboardScreen([_form], pageTransport, solidCells);
+const ALL_ACTIONS = { ...LIVE.actions, ...LIVE.confirms };
 
 /** The words Keyboard's form banners say. */
 export const KEYBOARD_WORDS = LIVE.words;
@@ -74,12 +75,12 @@ export function KeyboardSettingsSection() {
   createEffect(() => {
     const before = undoableReset();
     if (before && before.id === activeSetId() && typeof document !== "undefined") {
-      queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all#undo"]') as HTMLElement | null)?.focus?.());
+      queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all#undo"] button') as HTMLElement | null)?.focus?.());
     }
   });
   onCleanup(() => {
     LIVE.reset();
     _form.reset();
   });
-  return <PageView page={PAGE} forms={[_form]} words={KEYBOARD_WORDS} views={KEYBOARD_VIEWS} editors={KEYBOARD_EDITORS} actions={LIVE.actions} />;
+  return <PageView page={PAGE} forms={[_form]} words={KEYBOARD_WORDS} views={KEYBOARD_VIEWS} editors={KEYBOARD_EDITORS} actions={ALL_ACTIONS} />;
 }

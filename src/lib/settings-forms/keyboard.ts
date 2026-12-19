@@ -18,7 +18,7 @@
  * A failed read throws the screen's own words, never the server's text: the reason is "The Sova server isn't
  * reachable." or "Sova couldn't read the keyboard sets file right now.".
  */
-import { defaultKeyboardSets, type KeyboardSets, type KeyboardSetsAnswer, type KeyboardSetsRefusal } from "../../../shared/keyboard-sets";
+import { defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets, type KeyboardSetsAnswer, type KeyboardSetsRefusal } from "../../../shared/keyboard-sets";
 import type { FormBinding, FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { KEYBOARD } from "../../../shared/settings/keyboard";
 import { currentPick, applyKeyboardSetsAnswer, confirmedSets, keysReadOnly, noteSetsSaveStarted, restoreConfirmed, setKeyboardNotice, writePickChoice, STALE_LINE, NEWER_LINE } from "../keyboard-sets";
@@ -26,6 +26,7 @@ import { announce } from "../ui-state";
 import type { Cells } from "../settings-kit/cells";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { same, createForm } from "../settings-kit/form";
+import { optionsFromProblem } from "../settings-kit/options-from";
 import { UNREACHABLE } from "../settings-kit/http";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
@@ -117,6 +118,10 @@ async function writeKeyboardForm(t: Transport, next: Values<Ids>, fresh: FormRea
   if (!pickChanged && !setsChanged) return { ok: true, read: { values: valuesNow() } };
   const base = confirmedSets();
   if (setsChanged && !base) return { ok: false, outcome: "refused", message: "Your keyboard sets are still loading. Try again in a moment.", partial: false };
+  // Kit 142: the pick must be a set in the document (optionsFrom keyboard.sets); anything else is the field's own sentence.
+  if (nextPick !== null && !nextSets.some((x) => !!x && typeof x === "object" && (x as KeyboardSet).id === (nextPick as KeyboardSetPick).id && (x as KeyboardSet).name === (nextPick as KeyboardSetPick).name)) {
+    return { ok: false, outcome: "refused", message: optionsFromProblem(KEYBOARD["keyboard.set"]), setting: "keyboard.set", partial: false };
+  }
   if (pickChanged) writePickChoice(nextPick);
   if (!setsChanged) return { ok: true, read: { values: valuesNow() } };
   const finish = noteSetsSaveStarted();

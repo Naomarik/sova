@@ -31,10 +31,11 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets } from "../../shared/keyboard-sets";
-import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
-import { KeyRecorderRow } from "../components/form/key-recorder";
-import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
-import { SearchField, Select, TextField } from "../components/form";
+import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, RowConfirmBinding, Transport } from "../../shared/settings-kit";
+import { KeyRecorderRow, type KeyRecorderConfirm } from "../components/form/key-recorder";
+import { RowConfirm } from "../components/form/row-confirm";
+import { ButtonRow, ChoiceRow, readLineId, rowBusy } from "../components/form/rows";
+import { SearchField, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
 import { formatChord } from "./key-bindings";
 import {
@@ -82,7 +83,7 @@ import {
   undoableReset,
 } from "./keyboard-sets";
 import { makeKeyboardActions } from "./keyboard-actions";
-import { clearActionConfirms } from "./settings-kit/actions";
+import { clearActionConfirms, createActionPart, createRowConfirm } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { solidCells } from "./settings-kit/solid";
@@ -110,6 +111,8 @@ const listOf = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `
 export interface KeyboardState {
   words: { readFailed: string; get readUnchanged(): string; saveFailed: string; saveUnchanged: string };
   actions: Record<string, ActionBinding>;
+  /** Each key row's judged-key confirm binding (Kit 142), for PageView's visit end and R1. */
+  confirms: Record<string, RowConfirmBinding>;
   reset(): void;
   syncSet(): void;
   renderPick(field: FieldBinding<KeyboardSetPick | null>): JSX.Element;
@@ -138,8 +141,10 @@ export interface KeyboardState {
   removeKey(id: KeyId): Promise<void>;
   resetRow(id: KeyId): Promise<void>;
   keepKeyWith(id: KeyId, others: readonly KeyRow[]): Promise<void>;
-  accept(id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>): Promise<void>;
+  accept(id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>, resetArg?: boolean): Promise<void>;
   dismissJudged(id: KeyId): void;
+  /** Raise the judged-key kit confirm under `id` (Reset Anyway uses a reset Recording with no chord). */
+  raiseJudged(id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>, reset?: boolean): void;
   startNew(): void;
   startRename(): void;
   submitName(): Promise<void>;
@@ -191,6 +196,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const [focusedRow, setFocusedRow] = createSignal<KeyId | null>(null);
   const [recordingRow, setRecordingRow] = createSignal<KeyId | null>(null);
   const [stoppingRow, setStoppingRow] = createSignal<KeyId | null>(null);
+  const [manualConfirm, setManualConfirm] = createSignal<{ id: KeyId; r: Extract<Recording, { kind: "clash" | "ok" }>; reset: boolean } | null>(null);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");
@@ -210,13 +216,18 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all"] button') as HTMLElement | null)?.focus?.());
   };
 
+  const confirms: Record<string, RowConfirmBinding> = {};
+  for (const r of REBINDABLE) confirms[`keyboard.sets#confirm:${r.id}`] = createRowConfirm(KEYBOARD["keyboard.sets"], cells);
+  const confirmFor = (id: KeyId): RowConfirmBinding => confirms[`keyboard.sets#confirm:${id}`]!;
+
   const resetAllState = (): void => {
     const rec = recordingRow();
     if (rec !== null) setStoppingRow(rec); // the kit row stops its capture session when its field turns off
     setFocusedRow(null);
     setRecordingRow(null);
     setNaming(null);
-    clearActionConfirms(Object.values(actions));
+    clearActionConfirms([...Object.values(actions), ...Object.values(confirms)]);
+    setManualConfirm(null);
     setJudged(null);
     setOnly(null);
     setQuery("");
@@ -225,6 +236,8 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const recordingChange = (id: KeyId, on: boolean): void => {
     if (on) {
       setStoppingRow(null);
+      for (const b of Object.values(confirms)) if (b.asking() !== null) b.cancel();
+      setManualConfirm(null);
       setJudged(null);
       setRecordingRow(id);
     } else {
@@ -295,7 +308,62 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     return landed;
   };
 
-  // ---- recording (the key-recorder row, Kit item 100, captures the chord and calls the part's pick) ----
+  // ---- recording and judged keys (Kit 100's row + Kit 142's RowConfirm raised from keyboard.sets' confirmBy) ----
+  /** The confirm's words and marks for a judged key (warning or taken key, recorded or reset). */
+  const confirmSpec = (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>, reset: boolean): { question: string; yes: string; parts?: { actions: "swap" } } | null => {
+    const row = keyOf(id);
+    const question = recordingQuestion(r, set(), chordIn(set(), row, mac), mac);
+    if (!question) return null;
+    const yes = r.kind === "clash" ? (r.swaps ? "Swap Keys" : "Use It Here") : reset && r.chord === null ? "Reset Anyway" : "Use It Anyway";
+    return { question, yes, ...(r.kind === "clash" ? { parts: { actions: "swap" as const } } : {}) };
+  };
+  /** Raise the kit's row confirm for a judged key under `id` (one ask at a time). */
+  const raiseJudged = (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>, reset = false): void => {
+    const binding = confirmFor(id);
+    if (binding.asking() !== null) return;
+    const spec = confirmSpec(id, r, reset);
+    setActionFailure(null);
+    syncSet();
+    setJudged({ id, r, reset });
+    const mine = { id, r, reset };
+    setManualConfirm(mine);
+    void binding.ask(spec?.question ?? recordingQuestion(r, set(), null, mac) ?? "").then((reply) => {
+      if (manualConfirm() !== mine) return; // a newer confirm (or a cancel) replaced this ask
+      const yes = typeof reply === "boolean" ? reply : reply.yes;
+      setManualConfirm(null);
+      if (yes) void accept(id, r, reset);
+      else dismissJudged(id);
+    });
+  };
+  /** KeyRecorderRow's confirm for one row: a free key picks straight away; a refused key says why; warned/taken keys ask. */
+  const recConfirm = (id: KeyId): KeyRecorderConfirm => ({
+    binding: confirmFor(id),
+    ask: (chord) => {
+      syncSet();
+      setActionFailure(null);
+      const row = keyOf(id);
+      const r = judgeRecording(set(), id, chord);
+      if (r.kind === "same") {
+        announce(`${row.label} keeps ${fmt(chord)}.`);
+        return null;
+      }
+      if (r.kind === "refused") {
+        setJudged({ id, r });
+        return null;
+      }
+      if (r.kind === "ok" && !r.warn) return null;
+      const spec = confirmSpec(id, r, false);
+      if (!spec) return null;
+      setJudged({ id, r });
+      return { question: spec.question, yes: spec.yes, ...(spec.parts ? { parts: spec.parts } : {}) };
+    },
+    onConfirmed: (chord) => {
+      const r = judgeRecording(set(), id, chord);
+      if (r.kind === "clash" || (r.kind === "ok" && r.warn)) void accept(id, r, false);
+      else void recorded(id, chord);
+    },
+    onCancel: () => dismissJudged(id),
+  });
   /** A chord captured by the key-recorder row: judged first; a refused, warned or taken key asks under the row. */
   const recorded = async (id: KeyId, chord: string): Promise<void> => {
     setActionFailure(null);
@@ -304,7 +372,8 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     const row = keyOf(id);
     const r = judgeRecording(s, id, chord);
     if (r.kind === "same") return void announce(`${row.label} keeps ${fmt(chord)}.`);
-    if (r.kind === "refused" || r.kind === "clash" || (r.kind === "ok" && r.warn)) return void setJudged({ id, r });
+    if (r.kind === "refused") return void setJudged({ id, r });
+    if (r.kind === "clash" || (r.kind === "ok" && r.warn)) return void raiseJudged(id, r, false);
     const part = editorPart(id);
     if (!part) return;
     const next = editedDoc(id, "set", false, r.chord);
@@ -332,7 +401,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     syncSet();
     const row = keyOf(id);
     const r = judgeReset(set(), id);
-    if (r && (r.kind === "clash" || (r.kind === "ok" && r.warn))) return void setJudged({ id, r, reset: true });
+    if (r && (r.kind === "clash" || (r.kind === "ok" && r.warn))) return raiseJudged(id, r as Extract<Recording, { kind: "clash" | "ok" }>, true);
     const part = editorPart(id);
     if (!part) return;
     const next = editedDoc(id, "reset", false, null);
@@ -348,10 +417,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     await landedSaid(next, `${others.map((o) => o.label).join(" and ")} ${others.length === 1 ? "has" : "have"} no key now.`);
     focusRowButton(id);
   };
-  const accept = async (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>): Promise<void> => {
+  const accept = async (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>, resetArg?: boolean): Promise<void> => {
     setActionFailure(null);
     syncSet();
-    const reset = judged()?.reset === true;
+    const reset = resetArg ?? judged()?.reset === true;
+    const binding = confirmFor(id);
+    if (binding.asking() !== null) binding.cancel();
+    if (manualConfirm()?.id === id) setManualConfirm(null);
     setJudged(null);
     const row = keyOf(id);
     const swap = r.kind === "clash" && r.swaps;
@@ -365,6 +437,9 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     focusRowButton(id);
   };
   const dismissJudged = (id: KeyId): void => {
+    const binding = confirmFor(id);
+    if (binding.asking() !== null) binding.cancel();
+    if (manualConfirm()?.id === id) setManualConfirm(null);
     setJudged(null);
     focusRowButton(id);
   };
@@ -383,17 +458,24 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     setActionFailure,
     told,
     focusId,
+    clearKeyConfirms: () => {
+      for (const b of Object.values(confirms)) if (b.asking() !== null) b.cancel();
+      setManualConfirm(null);
+      setJudged(null);
+    },
   });
 
   const startNew = (): void => {
     syncSet();
-    clearActionConfirms(Object.values(actions));
+    clearActionConfirms([...Object.values(actions), ...Object.values(confirms)]);
+    setManualConfirm(null);
     setJudged(null);
     setNaming({ mode: "new", text: "", error: null });
   };
   const startRename = (): void => {
     syncSet();
-    clearActionConfirms(Object.values(actions));
+    clearActionConfirms([...Object.values(actions), ...Object.values(confirms)]);
+    setManualConfirm(null);
     setJudged(null);
     setNaming({ mode: "rename", text: set().name, error: null });
   };
@@ -497,42 +579,21 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   };
   const noticeMark = (text: string): string | undefined => (text === DAMAGED_LINE ? "keyboard.sets#damaged" : text === STALE_LINE ? "keyboard.sets#stale" : undefined);
   const renderPick = (field: FieldBinding<KeyboardSetPick | null>): JSX.Element => {
-    // Interim until Kit 142's runtime-choice select row (KEY-003): the kit's Select primitive over the keyboard.set
-    // field binding, options per set from keyboard.sets, saved in this browser with no request, off while naming.
-    const pickBox = {
-      get id() {
-        return "kb-set";
+    // Kit 142: Kit's choice row (a native select) over keyboard.set's optionsFrom (keyboard.sets -> keyboard.set);
+    // saved in this browser with no request, off while naming.
+    const row = {
+      ...field,
+      disabled: () => field.disabled() ?? (naming() !== null ? "Finish naming the set first." : null),
+      pick: (v: KeyboardSetPick | null) => {
+        field.pick(v);
+        if (v) announce(`${v.name} is in force in this browser now.`);
       },
-      get label() {
-        return "Keyboard set";
-      },
-      get hint() {
-        return "Sets are shared by every device; the one you pick is in force in this browser.";
-      },
-      get value() {
-        return set().id;
-      },
-      get disabled() {
-        return field.disabled() !== null || naming() !== null;
-      },
-      get describedBy() {
-        return reading() ? line() : undefined;
-      },
-      get options() {
-        return doc().sets.map((x) => ({ value: x.id, label: x.name }));
-      },
-      onChange: (id: string) => {
-        const chosen = doc().sets.find((x) => x.id === id);
-        if (!chosen) return;
-        pickField().pick({ id: chosen.id, name: chosen.name });
-        announce(`${chosen.name} is in force in this browser now.`);
+      atOnce: () => {
+        const a = field.atOnce();
+        return a?.state === "failed" ? null : a;
       },
     };
-    return (
-      <div class="kb-set" data-item="keyboard.set" aria-busy={rowBusy(field)}>
-        <Select {...pickBox} />
-      </div>
-    );
+    return <ChoiceRow field={row as FieldBinding<KeyboardSetPick | null>} copy={{ as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." }} />;
   };
 
   const renderNotices = (): JSX.Element => (
@@ -643,27 +704,15 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
               <Icon name="pencil" small />
               Rename Set
             </button>
-            {/* Kit 142 gap (KEY-022): ButtonRow disables natively; the last-set button stays focusable today until Kit's
-                focusable disabled ButtonRow lands, so it stays a raw, unnamed button here (known red). */}
-            <Show
-              when={deleteRefusal(doc())}
-              fallback={<ButtonRow action={actions["keyboard.delete-set"]!} look="destructive" size="sm" title="Delete this set" confirmCopy={{ name: "Delete this set" }} />}
-            >
-              {(why) => (
-                <button
-                  type="button"
-                  class="button button-sm button-destructive"
-                  title={why()}
-                  data-item="keyboard.delete-set"
-                  aria-disabled="true"
-                  disabled={busyLock() !== null}
-                  aria-describedby={described("kb-delete-why")}
-                  onClick={openDelete}
-                >
-                  Delete Set
-                </button>
-              )}
-            </Show>
+            {/* KEY-022 (Kit 142): off on the last set but focusable (aria-disabled, no native disabled) with its reason. */}
+            <ButtonRow
+              action={actions["keyboard.delete-set"]!}
+              look="destructive"
+              size="sm"
+              title={deleteRefusal(doc()) ?? "Delete this set"}
+              confirmCopy={{ name: "Delete this set" }}
+              focusableWhenDisabled={!reading()}
+            />
           </div>
           <Show when={deleteRefusal(doc())}>
             {(why) => (
@@ -691,9 +740,9 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
               <div class="kb-name-actions">
                 <Show
                   when={n().mode === "new"}
-                  fallback={<ButtonRow action={actions["keyboard.rename-set"]!} label="Rename Set" size="sm" />}
+                  fallback={<ButtonRow action={actions["keyboard.rename-set"]!} label="Rename Set" look="primary" size="sm" />}
                 >
-                  <ButtonRow action={actions["keyboard.new-set"]!} label="Create Set" size="sm" />
+                  <ButtonRow action={actions["keyboard.new-set"]!} label="Create Set" look="primary" size="sm" />
                 </Show>
                 <button type="button" id="kb-set-cancel" class="button button-sm button-ghost" data-local="Cancel Naming" data-item="keyboard.new-set#cancel" onClick={() => setNaming(null)}>
                   Cancel
@@ -707,6 +756,20 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     );
   };
 
+  const undoAct = createActionPart(
+    KEYBOARD["keyboard.reset-all"],
+    "undo",
+    async () => {
+      await undoAll();
+      return { status: "skipped", why: "clean" };
+    },
+    transport,
+    cells,
+    {
+      hidden: () => undoableReset()?.id !== set().id,
+      disabled: () => busyLock(),
+    },
+  );
   const renderResetAll = (): JSX.Element => (
     <Show when={!keysReadOnly()}>
       <div class="kb-foot" data-item="keyboard.reset-all#foot">
@@ -721,11 +784,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
         <Show when={undoableReset()?.id === set().id}>
           <div class="kb-line">
             <p>{`Every key in ${set().name} is on Sova's defaults now.`}</p>
-            {/* Kit 142 gap (keyboard.reset-all#undo, find:false): stays raw until the part is declared. */}
-            <button type="button" class="button button-sm" data-item="keyboard.reset-all#undo" disabled={busyLock() !== null} aria-describedby={described()} title={`Give ${set().name} back the keys it had`} onClick={() => void undoAll()}>
-              <Icon name="undo" small />
-              Undo
-            </button>
+            <ButtonRow action={undoAct} title={`Give ${set().name} back the keys it had`} />
           </div>
         </Show>
       </div>
@@ -819,6 +878,15 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                             return a?.state === "failed" ? null : a;
                           },
                         };
+                        const recConf = recConfirm(id);
+                        const okRun = (fn: () => Promise<void>) => async () => {
+                          await fn();
+                          return { status: "skipped" as const, why: "clean" as const };
+                        };
+                        const noKeyAct = createActionPart(KEYBOARD["keyboard.sets"], "no-key", okRun(() => removeKey(id)), transport, cells, {
+                          hidden: () => !(recordingRow() === id && chord() !== null),
+                          disabled: () => p.disabled(),
+                        });
                         return (
                           <li
                             class="list-row kb-row"
@@ -832,6 +900,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                               copy={{ hint: row.does }}
                               buttonMark="keyboard.sets#entry"
                               onRecording={(on) => recordingChange(id, on)}
+                              confirm={recConf}
                             />
                             <Show when={note()}>
                               {(n) => (
@@ -850,23 +919,18 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                               </p>
                             </Show>
                             <div class="kb-row-keys">
-                              <Show when={recordingRow() === id && chord() !== null}>
-                                <button type="button" class="button button-sm button-ghost" title={`${row.label} gets no key`} data-item="keyboard.sets#no-key" onClick={() => void removeKey(id)}>
-                                  No Key
-                                </button>
-                              </Show>
+                              <ButtonRow action={noKeyAct} look="quiet" title={`${row.label} gets no key`} />
                               <Show when={changed() && !keysReadOnly() && p.disabled() === null && recordingRow() !== id}>
-                                <button
-                                  type="button"
-                                  class="button button-sm button-ghost"
-                                  data-item="keyboard.sets#reset"
-                                  title={moved().has(id) ? `Put ${row.label} on Sova's default` : `Back to ${back()}`}
-                                  aria-label={moved().has(id) ? `${backLabel()}: reset the key for ${row.label}` : `Reset the key for ${row.label} (back to ${back()})`}
-                                  onClick={() => void resetRow(id)}
-                                >
-                                  <Icon name="undo" small />
-                                  {moved().has(id) ? backLabel() : "Reset"}
-                                </button>
+                                <For each={[`${id}|${moved().has(id) ? backLabel() : "Reset"}`]}>
+                                  {() => {
+                                    const vals: Readonly<Record<string, string>> | undefined = moved().has(id) ? { default: fmt(defaultChordOf(row, mac)) || "No Key" } : undefined;
+                                    const act = createActionPart(KEYBOARD["keyboard.sets"], "reset", okRun(() => resetRow(id)), transport, cells, {
+                                      ...(vals ? { values: vals } : {}),
+                                      disabled: () => p.disabled(),
+                                    });
+                                    return <ButtonRow action={act} title={moved().has(id) ? `Put ${row.label} on Sova's default` : `Back to ${back()}`} />;
+                                  }}
+                                </For>
                               </Show>
                             </div>
                             <Show when={clashing()}>
@@ -877,55 +941,30 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                                     {listOf(others().map((o) => o.label))} with no key on every system.
                                   </p>
                                   <div class="kb-name-actions">
-                                    <button type="button" class="button button-sm" data-item="keyboard.sets#take" disabled={p.disabled() !== null} onClick={() => void keepKeyWith(id, others())}>
-                                      {others().length === 1 ? `Take It From ${titleCase(others()[0]!.label)}` : others().length === 2 ? "Take It From Both" : `Take It From All ${others().length}`}
-                                    </button>
+                                    <For each={[`${id}|${others().length}|${others().map((o) => o.id).join(",")}`]}>
+                                      {() => {
+                                        const vals: Readonly<Record<string, string>> | undefined =
+                                          others().length === 1 ? { action: titleCase(others()[0]!.label) } : others().length >= 3 ? { count: String(others().length) } : undefined;
+                                        const act = createActionPart(KEYBOARD["keyboard.sets"], "take", okRun(() => keepKeyWith(id, others())), transport, cells, {
+                                          ...(vals ? { values: vals } : {}),
+                                          disabled: () => p.disabled(),
+                                        });
+                                        return <ButtonRow action={act} />;
+                                      }}
+                                    </For>
                                   </div>
                                 </div>
                               )}
                             </Show>
-                            <Show when={j()}>
-                              {(cur) => {
-                                const rec = () => cur().r;
+                            <Show when={manualConfirm()?.id === id ? manualConfirm() : null}>
+                              {(m) => {
+                                const spec = () => confirmSpec(id, m().r, m().reset);
                                 return (
-                                  <Show when={rec().kind !== "refused"}>
-                                    <div class="kb-judged" data-item="keyboard.sets#confirm">
-                                      <Show when={rec().kind === "ok" && (rec() as Extract<Recording, { kind: "ok" }>).warn ? (rec() as Extract<Recording, { kind: "ok" }>) : null}>
-                                        {(ok) => (
-                                          <>
-                                            <p class="kb-clash" role="alert">
-                                              {recordingQuestion(ok(), set(), chord(), mac)}
-                                            </p>
-                                            <div class="kb-name-actions">
-                                              <button type="button" class="button button-sm" onClick={() => void accept(id, ok())}>
-                                                {ok().chord === null ? "Reset Anyway" : "Use It Anyway"}
-                                              </button>
-                                              <button type="button" class="button button-sm button-ghost" data-local="Cancel Key Change" onClick={() => dismissJudged(id)}>
-                                                Cancel
-                                              </button>
-                                            </div>
-                                          </>
-                                        )}
-                                      </Show>
-                                      <Show when={rec().kind === "clash" ? (rec() as Extract<Recording, { kind: "clash" }>) : null}>
-                                        {(c) => (
-                                          <>
-                                            <p class="kb-clash" role="alert">
-                                              {recordingQuestion(c(), set(), chord(), mac)}
-                                            </p>
-                                            <div class="kb-name-actions" data-item="keyboard.sets#swap">
-                                              <button type="button" class="button button-sm" onClick={() => void accept(id, c())}>
-                                                {c().swaps ? "Swap Keys" : "Use It Here"}
-                                              </button>
-                                              <button type="button" class="button button-sm button-ghost" data-local="Cancel Key Change" onClick={() => dismissJudged(id)}>
-                                                Cancel
-                                              </button>
-                                            </div>
-                                          </>
-                                        )}
-                                      </Show>
-                                    </div>
-                                  </Show>
+                                  <RowConfirm
+                                    binding={confirmFor(id)}
+                                    confirmLabel={spec()?.yes ?? "Use It Anyway"}
+                                    copy={spec()?.parts ? { parts: spec()!.parts! } : undefined}
+                                  />
                                 );
                               }}
                             </Show>
@@ -955,6 +994,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
 
   const state: KeyboardState = {
     actions,
+    confirms,
     words: {
       readFailed: "Your keyboard sets couldn't be read.",
       get readUnchanged() {
@@ -997,6 +1037,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     keepKeyWith,
     accept,
     dismissJudged,
+    raiseJudged,
     startNew,
     startRename,
     submitName,

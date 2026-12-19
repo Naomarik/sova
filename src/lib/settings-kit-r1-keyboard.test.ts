@@ -13,12 +13,6 @@ await r1Render("keyboard", {
   editors: "KEYBOARD_EDITORS",
   options: "KEYBOARD_OPTIONS",
   states: "KEYBOARD_STATES",
-  unquoted: {
-    // "Reset Anyway" is the Reset button's word when a reset's default has no key on this system but would clash on the
-    // other (a later Sova's moved default). This release's defaults have no such half, so no state reaches it; the
-    // button still chooses it when the judged reset's chord is no key (the factory test holds today's judgement).
-    "KEY-032": { "Reset Anyway": "reachable only with a later Sova's default that has no key here and clashes on the other system; today's release has no such default" },
-  },
   provenBy: {
     // An immediate form says a failed save on its row (Kit change 2), never in a page banner: the editor root draws
     // keyboard.sets#failed with "Couldn't save that." + the reason + "Nothing changed." (the test asserts the words).

@@ -250,7 +250,6 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/lib/keyboard-screen.tsx", name: "New Set", why: "opens the naming form; the set is saved by the declared keyboard.new-set action" },
   { file: "src/lib/keyboard-screen.tsx", name: "Rename Set", why: "opens the naming form; the rename is saved by the declared keyboard.rename-set action" },
   { file: "src/lib/keyboard-screen.tsx", name: "Cancel Naming", why: "closes the naming form; saves nothing" },
-  { file: "src/lib/keyboard-screen.tsx", name: "Cancel Key Change", why: "dismisses a judged key warning or clash under its row; saves nothing" },
 ];
 
 /**

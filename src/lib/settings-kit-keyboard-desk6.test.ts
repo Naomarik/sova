@@ -217,9 +217,90 @@ test("S1: starting one item closes the others (confirms, naming, judged)", async
   void form;
 });
 
+test("Kit 142 (1): the set pick draws Kit's ChoiceRow select over optionsFrom, each option marked keyboard.set#<set id>", async () => {
+  const { form } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
+  const out = render(form);
+  const pick = elementsOf(out, "keyboard.set")[0] ?? "";
+  assert.ok(pick.includes('data-item="keyboard.set#default"'), "the select's options carry Kit's parity marks");
+  assert.ok(pick.includes('data-item="keyboard.set#laptop"'));
+  assert.match(pick, /<option value="laptop"[^>]*>Laptop<\/option>/);
+});
+
+test("Kit 142 (2): No Key and Undo are declared part ButtonRows with their declared labels and icons", async () => {
+  const { form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
+  render(form);
+  sc.setRecording("session.new");
+  const noKey = elementsOf(render(form), "keyboard.sets#no-key")[0] ?? "";
+  assert.match(noKey, /class="[^"]*\brow-button\b[^"]*"/, "No Key is a Kit ButtonRow root");
+  assert.match(noKey, /> ?No Key<\/button>/);
+  sc.setRecording(null);
+  await sc.actions["keyboard.reset-all"]!.press(async () => true);
+  const undo = elementsOf(render(form), "keyboard.reset-all#undo")[0] ?? "";
+  assert.match(undo, /class="[^"]*\brow-button\b[^"]*"/, "Undo is a Kit ButtonRow root");
+  assert.match(undo, /> ?Undo<\/button>/);
+  assert.match(undo, /icon-sm/, "Undo draws the small undo icon");
+});
+
+test("Kit 142 (3): Reset and Take It From are declared part ButtonRows with filled labels", async () => {
+  const moved = { ...DEFAULT_KEYS, defaults: { ...KEY_DEFAULTS, "session.new": "Alt+J" }, overrides: {} } as unknown as KSet;
+  const { form, sc } = await setup({ sets: [moved] });
+  render(form);
+  const reset = elementsOf(render(form), "keyboard.sets#reset")[0] ?? "";
+  assert.match(reset, /class="[^"]*\brow-button\b[^"]*"/, "Reset is a Kit ButtonRow root");
+  const resetName = /aria-label="([^"]*)"/.exec(reset)?.[1] ?? textOf(reset);
+  assert.equal(resetName, "Back to Alt+N", "the Reset part's label is filled through Kit 101's values");
+  void sc;
+});
+
+test("Kit 142 (4): the judged key confirm is Kit's RowConfirm group (marks #confirm, #swap, yes/cancel) and Reset Anyway is reachable", async () => {
+  const { form, sc } = await setup();
+  render(form);
+  sc.judgeKey("session.new", "Alt+D");
+  await new Promise((r) => setTimeout(r, 0));
+  const warn = elementsOf(render(form), "keyboard.sets#confirm")[0] ?? "";
+  assert.match(warn, /class="confirm"[^>]*role="group"/, "Kit's confirm group");
+  assert.match(warn, /data-item="keyboard\.sets#now"[^>]*>Use It Anyway<\/button>/);
+  assert.match(warn, /data-item="keyboard\.sets#cancel"[^>]*>Cancel<\/button>/);
+  sc.dismissJudged("session.new");
+  sc.raiseJudged("session.new", { kind: "ok", chord: null, warn: "Alt+D moves to the address bar in browsers on Windows and Linux." } as never, true);
+  await new Promise((r) => setTimeout(r, 0));
+  const resetAnyway = elementsOf(render(form), "keyboard.sets#confirm")[0] ?? "";
+  assert.match(resetAnyway, /data-item="keyboard\.sets#now"[^>]*>Reset Anyway<\/button>/);
+  sc.dismissJudged("session.new");
+  sc.judgeKey("session.new", "Alt+O");
+  await new Promise((r) => setTimeout(r, 0));
+  const clash = elementsOf(render(form), "keyboard.sets#confirm")[0] ?? "";
+  const swap = elementsOf(clash, "keyboard.sets#swap")[0] ?? "";
+  assert.match(swap, /data-item="keyboard\.sets#now"[^>]*>Swap Keys<\/button>/);
+  assert.match(swap, /data-item="keyboard\.sets#cancel"[^>]*>Cancel<\/button>/);
+});
+
+test("Kit 142 (5): Delete Set's last-set ButtonRow stays focusable with its reason, not natively disabled", async () => {
+  const { form } = await setup({ sets: [DEFAULT_KEYS] });
+  const out = render(form);
+  const del = elementsOf(out, "keyboard.delete-set")[0] ?? "";
+  assert.match(del, /class="[^"]*\brow-button\b[^"]*"/, "Delete Set is always a Kit ButtonRow now");
+  assert.match(del, /<button[^>]*aria-disabled="true"[^>]*>Delete Set<\/button>/);
+  assert.ok(!/<button[^>]*\sdisabled(?:=""|\s|>)/.test(del), "the last-set Delete Set keeps focus (no native disabled)");
+  assert.ok((del.includes("aria-describedby=") || textOf(del).includes("Sova keeps at least 1 set")), "its reason is named/visible");
+  assert.ok(textOf(out).includes("Sova keeps at least 1 set: make another to delete this one."));
+});
+
+test("Kit 142 (6): the naming submit carries button-primary", async () => {
+  const { form, sc } = await setup();
+  render(form);
+  sc.startNew();
+  const created = elementsOf(render(form), "keyboard.new-set#form")[0] ?? "";
+  assert.match(created, /<button[^>]*class="button button-primary button-sm"[^>]*>Create Set<\/button>/);
+  sc.startRename();
+  const renamed = elementsOf(render(form), "keyboard.new-set#form")[0] ?? "";
+  assert.match(renamed, /<button[^>]*class="button button-primary button-sm"[^>]*>Rename Set<\/button>/);
+});
+
 test("S6: the screen wires its actions into PageView (visit end) and resets on cleanup", () => {
   const src = readFileSync("src/components/KeyboardSettings.tsx", "utf8");
-  assert.match(src, /actions=\{LIVE\.actions\}/, "PageView gets the screen's action bindings so endVisit clears their errors and confirms");
+  assert.match(src, /const ALL_ACTIONS = \{ \.\.\.LIVE\.actions, \.\.\.LIVE\.confirms \};/, "the screen hands PageView its action and row-confirm bindings so endVisit clears their errors and confirms");
+  assert.match(src, /actions=\{ALL_ACTIONS\}/, "PageView gets those bindings");
   assert.match(src, /onCleanup\(\(\) => \{[\s\S]*LIVE\.reset\(\)[\s\S]*_form\.reset\(\)/, "leaving or closing resets the screen and its form");
 });
 

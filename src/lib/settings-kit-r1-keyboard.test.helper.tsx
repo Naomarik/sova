@@ -62,7 +62,7 @@ function state(
       fresh();
       const sc = keyboardScreen(forms as FormBinding<any>[], pageTransport, plainCells);
       await enter(forms, sc);
-      return { actions: sc.actions };
+      return { actions: { ...sc.actions, ...sc.confirms } };
     },
   };
 }
@@ -149,6 +149,10 @@ export const KEYBOARD_STATES: Readonly<Record<string, R1State>> = {
   "taken key, use it here": state(["keyboard.sets#confirm", "keyboard.sets#swap"], async (forms, sc) => {
     await setForm(forms, { "keyboard.sets": [setDefault({ overrides: { "session.new": null } })] });
     sc.judgeKey("session.new", "Alt+O");
+  }),
+
+  "reset anyway": state(["keyboard.sets#confirm"], async (_forms, sc) => {
+    sc.raiseJudged("session.new", { kind: "ok", chord: null, warn: "Alt+D moves to the address bar in browsers on Windows and Linux." } as never, true);
   }),
 
   "standing clash, take from one": state(["keyboard.sets#clashes", "keyboard.sets#take"], async (forms) => {

@@ -8,7 +8,7 @@
 import type { ActionBinding, FieldBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets } from "../../shared/keyboard-sets";
 import { KEYBOARD } from "../../shared/settings/keyboard";
-import { addSet, canResetAll, deleteQuestion, deleteSet, dismissMoved, forgetDismissed, renameSet, resetAllKeys, resetAllQuestion } from "./keyboard-edits";
+import { addSet, canResetAll, deleteQuestion, deleteRefusal, deleteSet, dismissMoved, forgetDismissed, renameSet, resetAllKeys, resetAllQuestion } from "./keyboard-edits";
 import { activeSet, confirmedSets, keysReadOnly, NEWER_LINE, offerResetUndo, pickSet } from "./keyboard-sets";
 import { clearActionConfirms, createAction, type ActionRun } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
@@ -32,6 +32,8 @@ export interface KeyboardActionArgs {
   setActionFailure(v: string | null): void;
   told(): boolean;
   focusId(id: string): void;
+  /** Close any open judged-key row confirm (Keyboard's screen passes its row confirms; the proof leaves it out). */
+  clearKeyConfirms?(): void;
 }
 
 const done: SaveOutcome = { status: "saved", notes: [] };
@@ -39,7 +41,7 @@ const skipped: SaveOutcome = { status: "skipped", why: "clean" };
 
 /** The screen's five declared action bindings (the screen and the proof share these runs). */
 export function makeKeyboardActions(args: KeyboardActionArgs): Record<string, ActionBinding> {
-  const { form, transport, cells, overrides, naming, setNaming, resetting, setResetting, setJudged, setActionFailure, told, focusId } = args;
+  const { form, transport, cells, overrides, naming, setNaming, resetting, setResetting, setJudged, setActionFailure, told, focusId, clearKeyConfirms } = args;
   const setsField = (): FieldBinding<KeyboardSet[]> => form.field("keyboard.sets" as never) as unknown as FieldBinding<KeyboardSet[]>;
   const pickField = (): FieldBinding<KeyboardSetPick | null> => form.field("keyboard.set" as never) as unknown as FieldBinding<KeyboardSetPick | null>;
   const doc = (): KeyboardSets => ({ sets: setsField().value() ?? defaultKeyboardSets().sets });
@@ -58,6 +60,7 @@ export function makeKeyboardActions(args: KeyboardActionArgs): Record<string, Ac
       id === "keyboard.delete-set"
         ? () => {
             clearActionConfirms([actions["keyboard.reset-all"]!]);
+            clearKeyConfirms?.();
             setNaming(null);
             setJudged(null);
             return deleteQuestion(set());
@@ -65,6 +68,7 @@ export function makeKeyboardActions(args: KeyboardActionArgs): Record<string, Ac
         : id === "keyboard.reset-all"
           ? () => {
               clearActionConfirms([actions["keyboard.delete-set"]!]);
+              clearKeyConfirms?.();
               setNaming(null);
               setJudged(null);
               return resetAllQuestion(set(), mac);
@@ -74,6 +78,10 @@ export function makeKeyboardActions(args: KeyboardActionArgs): Record<string, Ac
       disabled: () => {
         if (!form.loaded()) return form.loadError() === null ? "Not read yet." : "Your keyboard sets couldn't be read.";
         if (keysReadOnly()) return NEWER_LINE;
+        if (id === "keyboard.delete-set") {
+          const why = deleteRefusal(doc());
+          if (why) return why;
+        }
         if (id === "keyboard.reset-all" && !canResetAll(set())) return `Every key in ${set().name} is Sova's default, on every system.`;
         return null;
       },
@@ -131,6 +139,8 @@ export function makeKeyboardActions(args: KeyboardActionArgs): Record<string, Ac
       return { status: "skipped", why: "invalid" };
     }
     setsField().pick(r.doc.sets);
+    // Renaming the picked set updates this browser's pick name with it, so keyboard.set stays a listed option.
+    if (pickId() === s.id) pickField().pick({ id: s.id, name: activeSet(r.doc, s.id).name });
     const out = await form.save();
     if (out.status === "refused" || out.status === "failed") {
       if (form.error()) {
@@ -152,7 +162,10 @@ export function makeKeyboardActions(args: KeyboardActionArgs): Record<string, Ac
     if (!d || !s) return skipped;
     const r = deleteSet(d, s.id);
     if ("error" in r) return { status: "refused", message: r.error, partial: false };
+    const pickedDeleted = pickId() === s.id;
     setsField().pick(r.doc.sets);
+    // Removing the picked set clears the pick in this form too (the draft option is gone); a failed save reverts both.
+    if (pickedDeleted) pickField().pick(null);
     const out = await form.save();
     const c = confirmedSets();
     const landed = out.status === "saved" && !!c && same(c.document.sets, r.doc.sets);

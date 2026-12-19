@@ -271,5 +271,51 @@ test("S3: Reset All Keys focuses its confirm and Undo; Cancel returns focus to i
   await page.locator(SEL.resetConfirm).waitFor();
   await page.locator(`${SEL.resetConfirm} button`, { hasText: "Reset All Keys" }).click();
   await page.locator('#settings-panel-keyboard [data-item="keyboard.reset-all#undo"]').waitFor();
-  await until("a successful reset focuses Undo", () => page.evaluate(() => document.activeElement?.getAttribute("data-item") === "keyboard.reset-all#undo"));
+  await until("a successful reset focuses Undo", () => page.evaluate(() => document.activeElement?.tagName === "BUTTON" && !!document.activeElement?.closest('[data-item="keyboard.reset-all#undo"]')));
+});
+
+test("Kit 142: pick optionsFrom option marks, No Key/Reset/Undo part ButtonRows, Delete Set focusable on the last set, naming submit primary", { timeout: 60000, skip }, async () => {
+  await openWith([{ ...DEFAULT_SET, overrides: { "session.new": "Alt+Y" } }]);
+  // Delete Set is a ButtonRow, focusable (aria-disabled, no native disabled) with its visible reason on the last set.
+  const del = await page.evaluate(() => {
+    const row = document.querySelector('#settings-panel-keyboard [data-item="keyboard.delete-set"]') as HTMLElement | null;
+    const b = row?.querySelector("button") as HTMLButtonElement | null;
+    return { row: row?.classList.contains("row-button") ?? false, aria: b?.getAttribute("aria-disabled") ?? null, disabled: b?.disabled ?? null, reason: document.querySelector("#settings-panel-keyboard")?.textContent?.includes("Sova keeps at least 1 set: make another to delete this one.") ?? false };
+  });
+  assert.equal(del.row, true, "Delete Set is a Kit ButtonRow");
+  assert.equal(del.aria, "true", "off on the last set via aria-disabled");
+  assert.equal(del.disabled, false, "focusable: no native disabled");
+  assert.ok(del.reason, "its reason is visible");
+  // Pick options carry the optionsFrom parity marks.
+  assert.ok((await page.locator('#settings-panel-keyboard [data-item="keyboard.set#default"]').count()) >= 1, "the pick select's option is marked keyboard.set#default");
+  // Reset on a changed row is the declared part ButtonRow.
+  const resetRow = await page.evaluate(() => {
+    const row = document.querySelector('#settings-panel-keyboard [data-item="keyboard.sets#reset"]') as HTMLElement | null;
+    return { row: row?.classList.contains("row-button") ?? false, text: (row?.querySelector("button")?.textContent ?? "").trim() };
+  });
+  assert.equal(resetRow.row, true, "Reset is a Kit ButtonRow root");
+  assert.equal(resetRow.text, "Reset");
+  // Recording shows No Key as the declared part ButtonRow.
+  await page.locator(`${SEL.row("session.new")} button.kb-key`).first().click();
+  await page.locator('#settings-panel-keyboard [data-item="keyboard.sets#no-key"]').waitFor({ timeout: 5000 });
+  const noKeyRow = await page.evaluate(() => document.querySelector('#settings-panel-keyboard [data-item="keyboard.sets#no-key"]')?.classList.contains("row-button") ?? false);
+  assert.equal(noKeyRow, true, "No Key is a Kit ButtonRow root");
+  await page.locator(`${SEL.row("session.new")} button.kb-key`).first().click();
+  // Reset All Keys confirm, then Undo appears as the declared part ButtonRow with its icon.
+  await page.locator(SEL.resetOpen).click();
+  await page.locator(SEL.resetConfirm).waitFor();
+  await page.locator(`${SEL.resetConfirm} button`, { hasText: "Reset All Keys" }).click();
+  await page.locator('#settings-panel-keyboard [data-item="keyboard.reset-all#undo"]').waitFor({ timeout: 10_000 });
+  const undoRow = await page.evaluate(() => {
+    const row = document.querySelector('#settings-panel-keyboard [data-item="keyboard.reset-all#undo"]') as HTMLElement | null;
+    return { row: row?.classList.contains("row-button") ?? false, icon: !!row?.querySelector(".icon-sm"), text: (row?.querySelector("button")?.textContent ?? "").trim() };
+  });
+  assert.equal(undoRow.row, true, "Undo is a Kit ButtonRow root");
+  assert.equal(undoRow.icon, true, "Undo draws the small undo icon");
+  assert.equal(undoRow.text, "Undo");
+  // The naming submit carries button-primary.
+  await page.locator(SEL.newSet).click();
+  await page.locator(SEL.name).waitFor();
+  const submitClass = await page.locator('[data-item="keyboard.new-set#form"] [data-row="keyboard.new-set"] button').getAttribute("class");
+  assert.match(submitClass ?? "", /\bbutton-primary\b/, "Create Set keeps today's primary look");
 });

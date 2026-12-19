@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
-import { declOf } from "../../shared/settings/index";
+import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
 import { FORMS, FORM_TO_COME } from "./settings-forms/index";
 import { PAGES } from "./settings-pages/index";
@@ -179,37 +179,68 @@ test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an addre
 
 /**
  * Page resets whose declaration is still to come, by the declaration their mark names, with why. Shrink-only: an entry
- * whose declaration exists fails below, so the mark is pointed at it and the label checked as soon as it lands.
+ * whose declaration exists fails below, so the mark is pointed at it and the label checked as soon as it lands; and
+ * the list is pinned to RESET_TO_COME_ALLOWED, so a new undeclared reset can't wait on it.
  */
 const RESET_DECLARATION_TO_COME: Readonly<Record<string, string>> = {};
+/** Every entry RESET_DECLARATION_TO_COME may hold: only ever shrinks. */
+const RESET_TO_COME_ALLOWED: readonly string[] = [];
 
-/** The declaration a reset's mark names: frame:<screen>#<name> → <screen>.<name>; <id>#<part> → <id>; a bare <id> → <id>. */
-const declaredBy = (mark: string): string =>
-  mark.startsWith("frame:") ? mark.slice("frame:".length).replace("#", ".") : mark.includes("#") ? mark.slice(0, mark.indexOf("#")) : mark;
+/**
+ * What a reset's mark names. A button's own declaration (`frame:<screen>#<name>` → `<screen>.<name>`, or a bare
+ * `<id>`): an action, whose label is the reset's. A part of a setting (`<id>#<part>`): that setting, which must
+ * exist; the reset's label is its own (the screen's R1 render check finds a parity item's quoted words inside it).
+ */
+const resetMarkNames = (mark: string): { action: string } | { setting: string } =>
+  mark.startsWith("frame:") ? { action: mark.slice("frame:".length).replace("#", ".") } : mark.includes("#") ? { setting: mark.slice(0, mark.indexOf("#")) } : { action: mark };
 
-test(`each page reset's typed label is its declaration's, matched by its mark (waiting for its declaration: ${Object.keys(RESET_DECLARATION_TO_COME).join(", ") || "none"})`, () => {
+/** A page reset's problems, by its mark (see resetMarkNames); `waiting` is RESET_DECLARATION_TO_COME. */
+function resetProblems(screen: string, item: { label: string; part?: string }, waiting: Readonly<Record<string, string>>, seen: Set<string>): string[] {
+  if (!item.part) return [`${screen}: the reset "${item.label}" has no mark`];
+  const named = resetMarkNames(item.part);
+  if ("setting" in named) {
+    const d = declOf(named.setting);
+    return d && isSetting(d) ? [] : [`${screen}: the reset "${item.label}" marks ${item.part}, a part of ${named.setting}, which is no declared setting`];
+  }
+  const id = named.action;
+  const d = declOf(id);
+  if (Object.hasOwn(waiting, id)) {
+    seen.add(id);
+    return d ? [`${screen}: ${id} is declared now: take it off RESET_DECLARATION_TO_COME`] : [];
+  }
+  if (!d) return [`${screen}: the reset "${item.label}" marks ${item.part}, which names no declaration (${id})`];
+  if (d.kind !== "action") return [`${screen}: the reset "${item.label}" marks ${item.part}, which names the ${d.kind} ${id}, not an action: mark a part of a setting as <id>#<part>`];
+  return d.label === item.label ? [] : [`${screen}: the reset's label "${item.label}" isn't its declaration's "${d.label}" (${id})`];
+}
+
+test(`each page reset's mark names its action (the label its declaration's) or a part of a declared setting (waiting for its declaration: ${Object.keys(RESET_DECLARATION_TO_COME).join(", ") || "none"})`, () => {
+  const keys = Object.keys(RESET_DECLARATION_TO_COME);
+  assert.ok(keys.every((id) => RESET_TO_COME_ALLOWED.includes(id)), `RESET_DECLARATION_TO_COME may only shrink: ${keys.filter((id) => !RESET_TO_COME_ALLOWED.includes(id))} added`);
   const bad: string[] = [];
   const waiting = new Set<string>();
   for (const s of SCREENS) {
     for (const i of itemsOf(pageOf(s))) {
-      if (!("reset" in i)) continue;
-      if (!i.part) {
-        bad.push(`${s}: the reset "${i.label}" has no mark`);
-        continue;
-      }
-      const id = declaredBy(i.part);
-      const d = declOf(id);
-      if (Object.hasOwn(RESET_DECLARATION_TO_COME, id)) {
-        waiting.add(id);
-        if (d) bad.push(`${s}: ${id} is declared now: take it off RESET_DECLARATION_TO_COME`);
-        continue;
-      }
-      if (!d) bad.push(`${s}: the reset "${i.label}" marks ${i.part}, which names no declaration (${id})`);
-      else if (d.label !== i.label) bad.push(`${s}: the reset's label "${i.label}" isn't its declaration's "${d.label}" (${id})`);
+      if ("reset" in i) bad.push(...resetProblems(s, i, RESET_DECLARATION_TO_COME, waiting));
     }
   }
-  for (const id of Object.keys(RESET_DECLARATION_TO_COME)) if (!waiting.has(id)) bad.push(`${id} is on RESET_DECLARATION_TO_COME but no page reset marks it`);
+  for (const id of keys) if (!waiting.has(id)) bad.push(`${id} is on RESET_DECLARATION_TO_COME but no page reset marks it`);
   assert.deepEqual(bad, []);
+});
+
+test("a reset marked as a part of a setting needs that setting, never its label; one marked by an action needs the action's label", () => {
+  const none = (item: { label: string; part?: string }) => resetProblems("alignment", item, {}, new Set());
+  // A part of a setting: the setting must exist; its label is the reset's own.
+  assert.deepEqual(none({ label: "Reset to Defaults", part: "alignment.review#reset" }), []);
+  assert.match(none({ label: "Reset to Defaults", part: "alignment.nothing#reset" }).join(), /a part of alignment\.nothing, which is no declared setting/);
+  // A button's own declaration: an action, whose label is the reset's.
+  assert.match(none({ label: "Adversarial review", part: "alignment.review" }).join(), /names the switch alignment\.review, not an action/);
+  assert.match(none({ label: "Reset", part: "frame:alignment#nothing" }).join(), /names no declaration \(alignment\.nothing\)/);
+  assert.match(none({ label: "Reset" }).join(), /has no mark/);
+  const action = (Object.values(SETTINGS) as { id: string; kind: string; label: string }[]).find((d) => d.kind === "action")!;
+  assert.deepEqual(none({ label: action.label, part: action.id }), []);
+  assert.match(none({ label: `${action.label}!`, part: action.id }).join(), /isn't its declaration's/);
+  // Waiting for its declaration: one that exists is told to come off.
+  assert.match(resetProblems("alignment", { label: "x", part: action.id }, { [action.id]: "why" }, new Set()).join(), /is declared now/);
 });
 
 /** The kit's product files (pages, forms, rows, the model, the contracts) and every rebuilt screen's component. */

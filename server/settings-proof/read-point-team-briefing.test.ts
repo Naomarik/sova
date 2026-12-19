@@ -139,7 +139,7 @@ const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = { "server/web-s
  */
 const ALL = () => SETTINGS.map((d) => d.id as Id);
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
-  teamBriefingInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  teamBriefingInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL()),
   readTeamBriefing: (u) => ("whole" in u || u.field === "value" ? ALL() : []),
   teamBriefingOf: () => ALL(),
   teamBriefingOn: () => ["experimental.team-briefing"],

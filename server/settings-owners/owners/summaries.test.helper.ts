@@ -13,7 +13,8 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       [{ backend: "x", model: "y" }, { backend: "pi", model: "" }],
       [],
     ],
-    // The chain the extension keeps (an entry it can't run skipped), or nothing when it keeps none: the owner's parse.
+    // The chain the extension keeps (an entry it can't run skipped), or nothing when it keeps none; each kept
+    // entry's timeoutMs and maxBudgetUsd are members of it (item 76), the owner's parse.
     parse: (raw) => parseLineModels(raw),
   },
   "summaries.titles-on": titles((s) => s.enabled),

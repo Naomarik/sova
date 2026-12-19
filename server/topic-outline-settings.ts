@@ -30,14 +30,20 @@ export const topicOutlineFile = () => topicOutlinePath(agentRoot());
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const BACKENDS: readonly SummarizerBackend[] = ["claude-code", "pi"];
 
+/** The screen's GET shape from the read point's value: each model's backend and model only (its timeoutMs and maxBudgetUsd are the value's own members, not the model picker's fields). */
+const choicesOf = (v: { primary: { backend: SummarizerChoice["backend"]; model: string }; fallback: { backend: SummarizerChoice["backend"]; model: string } | null }): SummarizerSettings => ({
+  primary: { backend: v.primary.backend, model: v.primary.model },
+  fallback: v.fallback ? { backend: v.fallback.backend, model: v.fallback.model } : null,
+});
+
 /** GET: what the extension would run, read through the owner's read point; a file it would ignore reads as the defaults, as it does there. */
 export function readSummarizerSettings(file = topicOutlineFile()): SummarizerSettingsInfo {
   const dir = dirname(file);
   const point = lineModelsInForce(dir)["summaries.line-models"];
   const outline = readOutlineSummarizers(dir);
   const info: SummarizerSettingsInfo = {
-    settings: point.value,
-    defaults: defaultLineModels(),
+    settings: choicesOf(point.value),
+    defaults: choicesOf(defaultLineModels()),
     usingDefaults: point.why === "default",
     beyond: Math.max(0, outline.chain.length - 2),
     file,

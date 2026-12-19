@@ -35,13 +35,14 @@ const screenDesc = (screen: SettingsTab) => PAGE_GROUPS.find((g) => g.id === PAG
 function hitOption(hit: SearchEntry, i: number): FindOption {
   const page = PAGES_BY_ID[hit.screen];
   const section = hit.kind === "section" ? undefined : hit.sectionTitle;
+  const item = hit.item ?? hit.id;
   return {
     key: `settings-find-hit-${i}`,
     label: hit.label,
     desc: hit.kind === "screen" ? screenDesc(hit.screen) : `In ${page.title}${section ? ` · ${section}` : ""}`,
     screen: hit.screen,
     ...(hit.section ? { section: hit.section } : {}),
-    ...(hit.id ? { item: hit.id } : {}),
+    ...(item ? { item } : {}),
   };
 }
 

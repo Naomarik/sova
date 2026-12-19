@@ -4,7 +4,7 @@
 // to r1Render in src/lib/settings-kit/r1.test.helper.ts), and no stale test names a screen that draws nothing. No hand-kept list.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import type { Page, PageItem } from "../../shared/settings-kit";
 import { SCREENS, type Screen } from "../../shared/settings/declare";
@@ -57,4 +57,47 @@ test("every screen with a kit form has its R2 generated suite, derived from its 
   assert.deepEqual(missing, [], `screens with a kit form but no R2 generated suite: ${missing.join(", ")}`);
   const stale = [...covered.keys()].filter((s) => !screens.includes(s as Screen));
   assert.deepEqual(stale, [], `R2 suites for screens with no kit form: ${stale.join(", ")}`);
+});
+
+/** Every product component under src/components (no test, no helper). */
+function componentFiles(dir = resolve(import.meta.dirname, "../components")): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) return componentFiles(p);
+    return /\.(?:[cm]?[jt]sx?)$/.test(e.name) && !/\.test\./.test(e.name) ? [p] : [];
+  });
+}
+
+/** The names a component exports as a binding (`export const|let|var|function|class`, `export { ... }`), code only. */
+function exportedNames(code: string): string[] {
+  const out: string[] = [];
+  for (const m of code.matchAll(/\bexport\s+(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g)) out.push(m[1]!);
+  for (const m of code.matchAll(/\bexport\s*\{([^}]*)\}/g)) {
+    for (const part of m[1]!.split(",")) {
+      const spec = part.trim().replace(/^type\s+/, "");
+      if (!spec) continue;
+      const as = /\bas\s+([A-Za-z_$][\w$]*)$/.exec(spec);
+      out.push(as ? as[1]! : spec);
+    }
+  }
+  return out;
+}
+
+test("no screen component exports R1 named states: they live in a test helper beside it, never in the screen's chunk", () => {
+  // A component that exports a `*STATES` binding (R1's named states: shows/enter maps) or names the R1States type
+  // ships its R1 fixtures in the app chunk. A screen's R1 named states belong in a test-side helper beside the
+  // component (R1Parts.helper, or a helper named as R1Parts.component), which only tests load.
+  const root = resolve(import.meta.dirname, "../..");
+  const bad: string[] = [];
+  for (const file of componentFiles()) {
+    const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const where = relative(root, file);
+    if (/\bR1States\b/.test(code)) bad.push(`${where}: names R1States`);
+    for (const name of exportedNames(code)) if (/^[A-Za-z_$][\w$]*STATES$/.test(name)) bad.push(`${where}: exports ${name}`);
+  }
+  assert.deepEqual(bad, [], "screen components exporting R1 named states: move them to a test helper beside the component (e.g. <Screen>.r1.test.helper.tsx) named in R1Parts.helper");
+  // Not vacuous: the scan sees the screens' components, and would see a states export added to one.
+  assert.ok(componentFiles().some((f) => f.endsWith("AlignmentSettings.tsx")), "the component scan found no screen component");
+  assert.ok(exportedNames("export const X_STATES: R1States = {};").includes("X_STATES"));
+  assert.ok(exportedNames("export { EXTENSIONS_STATES } from './x';").includes("EXTENSIONS_STATES"));
 });

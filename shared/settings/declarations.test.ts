@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { defaultConfig } from "../../pi-config/extensions/topic-outline/config.ts";
 import { describe, test } from "node:test";
 import {
   CONTEXTS,
@@ -83,7 +84,19 @@ describe("every declaration", () => {
     for (const d of all) for (const c of [d.visibleWhen, d.enabledWhen]) if (c) assert.ok(declOf(c.setting), `${d.id} depends on ${c.setting}`);
   });
 
-  test("two settings never share one key of one store", () => {
+  test("summaries.line-models' default carries each summarizer's limit from topic-outline's defaultConfig (item 76)", () => {
+  const d = declOf("summaries.line-models")!;
+  assert.ok(isSetting(d), "summaries.line-models is a declared setting");
+  const def = d.default as { primary: { timeoutMs?: number; maxBudgetUsd?: number }; fallback: { timeoutMs?: number; maxBudgetUsd?: number } | null };
+  for (const [i, model] of [def.primary, def.fallback].entries()) {
+    const built = defaultConfig().summarizers[i]!;
+    assert.equal(model?.timeoutMs, built.timeoutMs, `summarizer ${i}'s timeoutMs is defaultConfig's`);
+    assert.equal(model?.maxBudgetUsd, built.maxBudgetUsd, `summarizer ${i}'s maxBudgetUsd is defaultConfig's`);
+  }
+  assert.equal(declOf("summaries.line-models") && (d as { setElsewhere?: { by: string[] } }).setElsewhere?.by[0], "server/sova-settings.ts", "the summaries.limits card sets the limits");
+});
+
+test("two settings never share one key of one store", () => {
     const seen = new Map<string, string>();
     for (const d of all.filter(isSetting)) {
       const at = `${d.store}:${d.key}`;
@@ -137,6 +150,17 @@ describe("the factories refuse a declaration that isn't one", () => {
       const text = readFileSync(join(import.meta.dirname, "..", "..", c.module), "utf8");
       assert.match(text, new RegExp(`export function ${c.name}\\(`), `${d.id}: ${c.module} exports no function ${c.name}`);
     }
+  });
+  test("a button's confirm options are boolean checkboxes beside its question, with a key for each mark", () => {
+    const ok = action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "delete-data", label: "Also delete its data" }, { key: "keep-copy", label: "Keep a copy", default: true }], effects: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] });
+    assert.deepEqual(ok.confirmOptions?.map((o) => [o.key, o.default]), [["delete-data", undefined], ["keep-copy", true]]);
+    const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "", label: "X" }], effects: [...effects] }), /no spaces or #/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a#b", label: "X" }], effects: [...effects] }), /no spaces or #/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a b", label: "X" }], effects: [...effects] }), /no spaces or #/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a", label: " " }], effects: [...effects] }), /no label/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a", label: "A" }, { key: "a", label: "B" }], effects: [...effects] }), /twice/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirmOptions: [{ key: "a", label: "A" }], effects: [...effects] }), /no question to ask them beside/);
   });
   test("only a project's file saves by its own confirm, and it always does", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", save: "own-confirm" }), /isn't in a project's file/);

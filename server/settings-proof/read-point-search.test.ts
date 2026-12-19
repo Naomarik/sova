@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import type { EngineRunner, RunResult } from "../web/local-engine";
-import { CONTAINER_NAME, LocalService, searchInForce } from "../web/local-service";
+import { CONTAINER_NAME, LocalService, readSearchSettings, searchInForce } from "../web/local-service";
 import { searchSettingsInfo } from "../web/search-settings-routes";
 import { StoreBlockedError } from "../state-file";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
@@ -129,6 +129,49 @@ describe("a settings file that can't be used keeps the service's standing (desk 
     return { file, calls, svc };
   }
   const aside = (file: string) => readdirSync(dirname(file)).filter((n) => n.startsWith(`${file.split("/").pop()!}.damaged-`));
+
+  test("a half-written file during a hand edit: the read point and the GET leave it in place, and the service's next use keeps its standing", async () => {
+    const { file, calls, svc } = await running();
+    const before = calls.length;
+    writeFileSync(file, '{"version": 1, "localService": ');
+    const point = searchInForce(file)[ID];
+    assert.equal(point.value, false, "the read point answers the default for a file it can't use");
+    assert.equal(point.why, "default");
+    assert.match(point.from ?? "", /unreadable/, "the answer says why it can't be read");
+    assert.equal(readSearchSettings(file).localService, false, "the stored shape reads as off, through the same read");
+    assert.ok(existsSync(file), "the read point leaves the half-written file in place");
+    assert.deepEqual(aside(file), [], "the read point sets nothing aside");
+    const info = await searchSettingsInfo({ service: () => svc, found: FOUND, file: () => file });
+    assert.equal(info.settings.localService, true, "the GET shows the standing");
+    assert.equal(info.local.on, true);
+    assert.equal(svc.on(), true, "the service's next use keeps its standing");
+    assert.equal(svc.usable(), true, "searches and reads still use it");
+    for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+    assert.ok(!calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), "no container was removed");
+    assert.ok(existsSync(file), "the half-written file is still in place");
+    assert.equal(readFileSync(file, "utf8"), '{"version": 1, "localService": ');
+    assert.deepEqual(aside(file), [], "nothing was set aside");
+    // The save finishes saying off: that turns it off and removes Sova's container.
+    writeFileSync(file, JSON.stringify({ version: 1, localService: false }));
+    assert.equal(svc.on(), false, "a file that says off turns it off");
+    await settle(() => calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`));
+    assert.ok(calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), `removed: ${calls.slice(before).join("; ")}`);
+  });
+
+  test("only the service's first read may set a damaged file aside; the read point and later reads never move it", () => {
+    const file = freshFile();
+    writeFileSync(file, "not json at all");
+    const point = searchInForce(file)[ID];
+    assert.deepEqual([point.value, point.why], [false, "default"]);
+    assert.match(point.from ?? "", /unreadable/);
+    assert.ok(existsSync(file), "the read point leaves the damaged file in place");
+    assert.deepEqual(aside(file), [], "the read point sets nothing aside");
+    const { runner } = engine();
+    const svc = service(file, runner);
+    assert.equal(svc.on(), false, "a fresh service's first read answers off");
+    assert.equal(existsSync(file), false, "the first read sets the damaged file aside, as the store does");
+    assert.equal(aside(file).length, 1);
+  });
 
   test("a half-written file during a hand edit changes nothing, removes no container and is left where it is", async () => {
     const { file, calls, svc } = await running();

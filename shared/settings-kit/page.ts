@@ -13,8 +13,8 @@
  *
  * These pages are the one source of a screen's sections: the frame's address resolver, its search and the screen
  * itself read them here, and nothing keeps a second list. Whether a section is hidden or unavailable, and why, is
- * not written in it: it is derived at run time from its items' declarations (`visibleWhen`, `enabledWhen`) by
- * src/lib/settings-kit/section.ts `sectionState`.
+ * not written in it: it is derived at run time from its items' declarations (`visibleWhen`, `enabledWhen`) and a
+ * section's or view's own page condition (`when`, item 115) by src/lib/settings-kit/section.ts `sectionState`.
  *
  * What the types can't hold (a declaration's kind isn't in its type), rule tests over every page do
  * (src/lib/settings-pages.test.ts): a row's declared kind is one `ROW_KINDS` names, and a model row names its
@@ -24,7 +24,7 @@
 import type { SETTINGS, SettingId } from "../settings/index";
 import type { Screen } from "../settings/declare";
 import type { SettingIdsOf, ValueOf } from "./read-point";
-import type { IsChoice, RowCopy } from "./field";
+import type { EditorCopy, IsChoice, RowCopy } from "./field";
 
 type Decls = typeof SETTINGS;
 type OwnIds<S extends Screen> = Extract<SettingId, `${S}.${string}`>;
@@ -69,12 +69,20 @@ export type PageItem<S extends Screen> =
   /**
    * A bespoke editor (gate G3), drawn by the screen's own component over these settings' field bindings
    * (field.ts `EditorProps`), with the page's words for it by part. `actions`: the declared buttons whose marks
-   * the editor draws inside it (each counted for its section, and R1 checks each is drawn inside the editor, and
-   * that no other action's mark is).
+   * the editor draws inside it, and `facts`: the declared read-only facts whose marks it draws (each counted for its
+   * section, and R1 checks each declared action's or fact's mark is drawn inside the editor, and that no other
+   * action's or fact's mark is).
    */
-  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>>; actions?: readonly IdsOfKind<S, "action">[] } & Addressed)
+  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
+  /**
+   * A group whose legend is the switch's own row (item 21; Experimental's three Features parts): the switch's label
+   * and control in the legend, marked `<id>`, with `copy` for its words (hint, notes, title). The items under it are
+   * the group's body; the switch is never also a row inside the group. `hint` is the group's shared line under the
+   * legend.
+   */
+  | ({ group: { switch: SettingIdsOf<S> }; copy?: RowCopy<ValueOf<SettingIdsOf<S>>>; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
   | { reset: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> }
   /**
@@ -84,7 +92,21 @@ export type PageItem<S extends Screen> =
    * section, and R1 checks each is drawn inside the view's parts, and that no other fact's or action's mark is,
    * unless the view's parts already name it).
    */
-  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[]; actions?: readonly IdsOfKind<S, "action">[] } & Addressed);
+  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[]; actions?: readonly IdsOfKind<S, "action">[]; when?: PageCondition } & Addressed);
+
+/**
+ * A page-level visibility condition (item 115), on a section or a view item: shown while the value of the declaration
+ * it names matches. `setting` names a setting of the screen (its draft value) or a probe fact (the screen's answer,
+ * through PageView's `probe`). Plain data: `equals` one value, or `in` a list of values, never both. `variant`
+ * compares a composite's variant (`variantOf` in declare.ts: `{ via: {…} }` is "via"), as a declaration's
+ * visibleWhen does. A failing condition hides the section or the view; no because words are drawn.
+ */
+export interface PageCondition {
+  setting: string;
+  equals?: unknown;
+  in?: readonly unknown[];
+  variant?: true;
+}
 
 /**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the
@@ -102,6 +124,8 @@ export interface Section<S extends Screen> {
    */
   suffix?: string;
   hint?: string;
+  /** Shown only while this condition holds (item 115): a page-level condition over the draft or a probe fact. */
+  when?: PageCondition;
   items: readonly PageItem<S>[];
 }
 

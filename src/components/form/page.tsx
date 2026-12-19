@@ -11,15 +11,21 @@
  * an item's address `data-address`. The where-and-when line of a section heading is the frame's
  * (`span.sec-scope[data-when]`, empty until its words function lands).
  */
-import { For, Match, Show, Switch, type JSX } from "solid-js";
-import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
-import type { Screen } from "../../../shared/settings/declare";
+import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
+import { isServer } from "solid-js/web";
+import type { ActionBinding, ButtonBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageCondition, PageItem, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
+import type { SyncCategory } from "../../../shared/settings/stores";
+import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
-import { same } from "../../lib/settings-kit/form";
+import { clearFormSaveError, same } from "../../lib/settings-kit/form";
+import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/actions";
+import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
+import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
-import { ListRow } from "./list-row";
-import { ModelRow } from "./model-row";
-import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, controlOff, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+
+export type { OfferRead } from "../../../shared/settings-kit";
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
@@ -40,16 +46,21 @@ export const FORM_SENTENCES = {
 export interface FormWords {
   /** The read-failed title: "Couldn't read the alignment settings.". */
   readFailed: string;
-  /** After the reason, on a failed read (Profiles: "Your profiles are unchanged."). */
+  /** The failed-read banner's body (Profiles: "Your profiles are unchanged."). */
   readUnchanged?: string;
   /** The save-failed title (Experimental: "Couldn't save the experimental settings."). */
   saveFailed?: string;
   /** After the reason, never on a save that landed in part. */
   saveUnchanged?: string;
+  /**
+   * After the reason on a save that landed in part (Overseer: "Your other changes were saved."). Left out: the kit
+   * writes nothing there (the reason alone, as today's default). Plain data, no function.
+   */
+  savePartial?: string;
 }
 
 /** A screen's words with the kit's filled in where it says none: what its banners say, and what R1 looks for. */
-export type ResolvedFormWords = Required<FormWords> & { readonly savedWithNotes: string };
+export type ResolvedFormWords = Required<Omit<FormWords, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
 /**
  * A page's words: one set for every form of the screen, or each form's own (a screen with two forms that save
@@ -78,9 +89,9 @@ export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<a
   return formWordsFor(words, failed[0]!).readFailed;
 };
 
-/** The failed-read banner's body: each failed form's reason and its unchanged words, once each (a shared reason once). */
+/** The failed-read banner's body: each failed form's unchanged words, once each; never the read's error text (item 118). */
 export const readFailedBodies = (words: PageWords, failed: readonly FormBinding<any>[]): string =>
-  [...new Set(failed.map((f) => readFailedBody(f.loadError() ?? "", formWordsFor(words, f))))].join(" ");
+  [...new Set(failed.map((f) => readFailedBody(formWordsFor(words, f))))].join(" ");
 
 /** The words one form's banners say on this page, resolved. */
 export const formWordsFor = (words: PageWords, form: FormStatus): ResolvedFormWords => formWordsOf(typeof words === "function" ? words(form) : words);
@@ -90,15 +101,20 @@ export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
   readUnchanged: w.readUnchanged ?? FORM_SENTENCES.readUnchanged,
   saveFailed: w.saveFailed ?? FORM_SENTENCES.saveFailed,
   saveUnchanged: w.saveUnchanged ?? FORM_SENTENCES.saveUnchanged,
+  ...(w.savePartial !== undefined ? { savePartial: w.savePartial } : {}),
   savedWithNotes: FORM_SENTENCES.savedWithNotes,
 });
 
-/** A failed read's banner body: the reason, then that nothing changed. */
-export const readFailedBody = (reason: string, w: ResolvedFormWords): string => `${sentence(reason)} ${w.readUnchanged}`;
+/** A failed read's banner body: the screen's own unchanged words only, never the read's error text (item 118). */
+export const readFailedBody = (w: ResolvedFormWords): string => w.readUnchanged;
 
-/** A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. */
+/**
+ * A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. A save
+ * that landed in part never says the saved setting is unchanged: it adds the form's `savePartial` sentence when it
+ * has one, else the reason alone.
+ */
 export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string =>
-  failure.partial ? sentence(failure.message) : `${sentence(failure.message)} ${w.saveUnchanged}`;
+  failure.partial ? (w.savePartial ? `${sentence(failure.message)} ${w.savePartial}` : sentence(failure.message)) : `${sentence(failure.message)} ${w.saveUnchanged}`;
 
 /**
  * Whether the page draws a form's save-failed banner. An immediate form whose field rows already say how their own
@@ -122,14 +138,43 @@ export interface PageViewProps<S extends Screen> {
   forms: readonly FormBinding<any>[];
   /** The banners' words: the screen's, or each form's own (PageWords); a page with several forms adds `readFailedPage`. */
   words: PageWords;
+  /** The screen's live offer read (item 107): its failure state and retry drive each model row's "couldn't check" banner. */
+  offer?: OfferRead;
+  /**
+   * A probe fact's answer now for a page-level condition (item 115: a section's or view's `when` naming a fact such as
+   * voice.status): id -> value. A condition naming a setting on the page reads its form's draft instead. An absent
+   * answer holds no condition.
+   */
+  probe?: (id: string) => unknown;
+  /**
+   * The screen's template values for page-row plain-data templates (item 24: RowCopy.outside / outsideHint), by
+   * setting id: a function from the stored or drafted value to the `{…}` placeholder values (Memory supplies
+   * `{ range: sizeLabel(...), tokens: uniichatTokens(...) }`). Called at render and re-evaluated as the value
+   * changes; a placeholder key the function doesn't return throws naming the setting and placeholder. Functions in
+   * props are allowed; wording stays data.
+   */
+  values?: Readonly<Record<string, (value: unknown) => Readonly<Record<string, string>>>>;
+  /**
+   * The live sync switch Frame's head reads (`SyncCategory` -> synced now), for a section's or group's derived where
+   * tag (item 21). Absent, every store reads not synced. The tag is omitted when it is the head's own place.
+   */
+  syncing?: Syncing;
   /** The screen's own parts that save nothing, by the page's `view` name; each gets the page's context. */
   views?: Readonly<Record<string, View>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
   editors?: Readonly<Record<string, EditorDraw<any>>>;
+  /**
+   * Row drawers for the page rows the shared page doesn't draw itself (item 138): a screen whose page draws a `model`
+   * row passes `{ model: MODEL_ROW_DRAWER }` (src/components/form/model-row.tsx), one whose page draws a `list` row
+   * passes `{ list: LIST_ROW_DRAWER }` (src/components/form/list-row.tsx), imported in the screen's own module so the
+   * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
+   * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+   */
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
   facts?: Readonly<Record<string, FactBinding>>;
   /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts). */
-  actions?: Readonly<Record<string, ActionBinding>>;
+  actions?: Readonly<Record<string, ButtonBinding>>;
 }
 
 /** The field of `id` from the one form that holds it. */
@@ -147,9 +192,25 @@ export function atDefaults(fields: readonly FieldBinding<unknown>[]): boolean {
   return fields.every((f) => f.problem() === null && f.value() !== undefined && same(f.value(), f.decl.default));
 }
 
-/** A setting's row, by its declared kind. */
-function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown> }): JSX.Element {
+/**
+ * A setting's row, by its declared kind. A model or list row is drawn by the screen's own drawer (item 138), so the
+ * row's code sits in that screen's chunk, never the shared page chunk; with no drawer PageView throws, naming the
+ * prop and the setting, never drawing a silent blank row.
+ */
+function Row(props: {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+  drawers?: PageViewProps<Screen>["rowDrawers"];
+  values?: (value: unknown) => Readonly<Record<string, string>>;
+}): JSX.Element {
   const kind = props.field.decl.kind;
+  if (kind === "model" || kind === "list") {
+    const drawer = props.drawers?.[kind];
+    if (!drawer) throw new Error(`PageView needs rowDrawers.${kind} for ${props.field.decl.id}`);
+    const Drawer = drawer as unknown as Component<RowDrawerProps>;
+    return <Drawer field={props.field} copy={props.copy} offer={props.offer} />;
+  }
   const p = props as never;
   switch (kind) {
     case "switch":
@@ -160,10 +221,6 @@ function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown> }): 
       return NumberRow(p);
     case "text":
       return TextRow(p);
-    case "list":
-      return ListRow(p);
-    case "model":
-      return ModelRow(p);
     default:
       throw new Error(`settings kit: ${props.field.decl.id} is a ${kind}: an editor draws it, never a row`);
   }
@@ -173,7 +230,16 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   const item = props.item as PageItem<Screen>;
   const forms = props.view.forms;
   const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
-  if ("row" in item) return addressed(<Row field={fieldOf(forms, item.row)} copy={item.copy as RowCopy<unknown> | undefined} />);
+  if ("row" in item)
+    return addressed(
+      <Row
+        field={fieldOf(forms, item.row)}
+        copy={item.copy as RowCopy<unknown> | undefined}
+        offer={props.view.offer}
+        drawers={props.view.rowDrawers}
+        values={props.view.values?.[item.row]}
+      />,
+    );
   if ("fact" in item) {
     const fact = props.view.facts?.[item.fact];
     if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
@@ -185,9 +251,34 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(<ButtonRow action={action} hint={item.hint} />);
   }
   if ("group" in item) {
+    const head = item.group as string | { switch: string };
+    const switchId = typeof head === "object" && head !== null ? (head as { switch: string }).switch : undefined;
+    const groupCopy = (item as { copy?: RowCopy<unknown> }).copy;
+    const where = () =>
+      pageWhereTag(
+        props.view,
+        groupWhere(switchId, item.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)),
+      );
+    const scope = () => (
+      <Show when={where()}>{(w) => <span class="scope">{w().word}</span>}</Show>
+    );
     return addressed(
       <fieldset class="field row-group">
-        <legend class="legend">{item.group}</legend>
+        <Show
+          when={switchId}
+          fallback={
+            <legend class="legend">
+              {head as string} {scope()}
+            </legend>
+          }
+        >
+          {(id) => (
+            <legend class="legend">
+              <SwitchRow field={fieldOf(forms, id() as never) as never} copy={groupCopy as never} />
+              {scope()}
+            </legend>
+          )}
+        </Show>
         <Show when={item.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
         <div class="rows">
           <For each={item.items}>{(inner) => <Item item={inner} view={props.view as PageViewProps<Screen>} />}</For>
@@ -198,25 +289,36 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   if ("view" in item) {
     const draw = props.view.views?.[item.view];
     if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
-    return addressed(draw({ forms, reading: pageReading(forms) }));
+    const when = item.when;
+    // A view's own page condition (item 115): hidden (drawing nothing) while it fails.
+    return addressed(
+      <Show when={when === undefined || (pageSectionWorld(props.view).holds?.(when) ?? true)}>
+        {draw({ forms, reading: pageReading(forms) })}
+      </Show>,
+    );
   }
   if ("editor" in item) {
-    // One editor saves with one form: the form that holds all its settings.
-    const form = forms.find((f) => item.settings.every((id) => (f.spec.settings as readonly string[]).includes(id)));
-    if (!form) throw new Error(`settings kit: the editor ${item.editor}'s settings aren't all in one of the screen's forms`);
-    return addressed(<Editor item={item} form={form} editors={props.view.editors ?? {}} />);
+    // An editor's settings may span several forms (item 98): each field is its form's, and each form saves on its own.
+    return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} offer={props.view.offer} />);
   }
   if ("reset" in item) {
-    // Stages each named setting's default, as any edit: Save Changes writes them.
+    // Stages each named setting's default, as any edit: Save Changes writes them. Item 119: off because its own form
+    // saves (no other declared reason), it is aria-disabled and ignores presses, so focus stays on it.
     const fields = item.reset.map((id) => fieldOf(forms, id));
+    const ownSaving = () => !atDefaults(fields) && fields.some((f) => controlOff(f).ariaDisabled === "true");
+    const nativeOff = () => atDefaults(fields) || fields.some((f) => controlOff(f).disabled);
     return (
       <div class="cluster" data-item={item.part}>
         <button
           type="button"
           class="button button-ghost"
-          disabled={fields.some((f) => f.disabled() !== null) || atDefaults(fields)}
+          disabled={nativeOff()}
+          aria-disabled={nativeOff() || ownSaving() ? "true" : undefined}
           aria-describedby={fields.some(rowReading) ? readLineId(props.view.page.screen) : undefined}
-          onClick={() => fields.forEach((f) => f.toDefault())}
+          onClick={() => {
+            if (nativeOff() || ownSaving()) return;
+            fields.forEach((f) => f.toDefault());
+          }}
         >
           {item.label}
         </button>
@@ -239,9 +341,75 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
   );
 }
 
+/**
+ * Whether a read-only fact's or a button's declaration is shown now: its `visibleWhen` holds over the form that holds
+ * the setting it names, and that declaration is itself shown (transitive, item 11).
+ */
+function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly FormBinding<any>[]): boolean {
+  const c = decl.visibleWhen;
+  if (!c) return true;
+  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(c.setting));
+  if (!form) return true;
+  const field = form.field(c.setting as SettingOnlyId);
+  return field.shown() && same(conditionValue(c, field.value()), c.equals);
+}
+
+/**
+ * The world `sectionState` reads for this page as drawn (item 40b): each item shown by its own binding — a setting's
+ * field (`shown()`), or a fact's or button's declaration — so a section whose every item is hidden draws nothing.
+ * Availability is not read here: an unavailable section is still drawn, its own rows' reasons saying why.
+ */
+function pageSectionWorld(view: PageViewProps<any>): SectionWorld {
+  /** What a condition names: a form's draft value, or the screen's probe answer for a fact. */
+  const valueOf = (id: string): unknown => {
+    const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+    return form ? form.field(id as SettingOnlyId).value() : view.probe?.(id);
+  };
+  return {
+    holds: (when: PageCondition) => pageConditionHolds(when, valueOf(when.setting)),
+    shown: (id) => {
+      const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+      if (form) return form.field(id as SettingOnlyId).shown();
+      const fact = view.facts?.[id];
+      if (fact) return declarationShown(fact.decl, view.forms);
+      const action = view.actions?.[id];
+      if (action) return declarationShown("of" in action.decl ? action.decl.of : action.decl, view.forms);
+      return true;
+    },
+    unavailable: () => null,
+  };
+}
+
+/** The live sync switch PageView reads: the screen's, or every store not synced. */
+const pageSyncing = (view: PageViewProps<any>): Syncing => view.syncing ?? (() => false);
+
+/** A declaration the page draws, by id: a form's field, a bound fact or a bound action. */
+function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
+  for (const f of view.forms) if ((f.spec.settings as readonly string[]).includes(id)) return f.field(id as SettingOnlyId).decl;
+  const action = view.actions?.[id];
+  return view.facts?.[id]?.decl ?? (action ? ("of" in action.decl ? action.decl.of : action.decl) : undefined);
+}
+
+/** The page's settings declarations, for the screen head's scope (screenScope counts settings only). */
+function pageDecls(view: PageViewProps<any>): Decl[] {
+  const out: Decl[] = [];
+  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) out.push(f.field(id as SettingOnlyId).decl);
+  return out;
+}
+
+/** A derived where tag as PageView draws it (item 21): omitted when it is the screen head's own place. */
+function pageWhereTag(view: PageViewProps<any>, word: WhereWord | undefined): WhereWord | undefined {
+  return visibleWhere(word, pageHeadWhere(view.page.screen, pageSyncing(view), pageDecls(view)));
+}
+
 function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
+  // A section whose every declared item is hidden now (its items' visibleWhen; sectionState) draws nothing at all:
+  // no heading, no body — each route's section shows only on its own route. A hidden row draws no because words.
+  const hidden = () => sectionState(s, pageSectionWorld(props.view)).hidden !== undefined;
+  // A section's derived where tag (item 21): the place its declared items agree on, never typed on the page.
+  const where = () => pageWhereTag(props.view, sectionWhere(s.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)));
   // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
   // drawn without a title, and a name the screen doesn't supply throws as any named view does.
   const suffix = () => {
@@ -257,26 +425,41 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
     </h3>
   );
   return (
-    <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
-      <Show when={s.title || props.line}>
-        <div class="sec-head">
-          <Show when={props.line} fallback={title(s.title!)}>
-            {(line) => (
-              <div class="cluster">
-                <Show when={s.title}>{(t) => title(t())}</Show>
-                <ReadLine screen={screen} loading={line()()} />
-              </div>
-            )}
-          </Show>
-          <span class="sec-scope scope" data-when="" />
+    <Show when={!hidden()}>
+      <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
+        <Show when={s.title || props.line}>
+          <div class="sec-head">
+            <Show when={props.line} fallback={title(s.title!)}>
+              {(line) => (
+                <div class="cluster">
+                  <Show when={s.title}>{(t) => title(t())}</Show>
+                  <ReadLine screen={screen} loading={line()()} />
+                </div>
+              )}
+            </Show>
+            <span class="sec-scope scope" data-when="">
+              {where()?.word}
+            </span>
+          </div>
+        </Show>
+        <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
+        <div class="sec-body stack-5">
+          <For each={s.items}>{(item) => <Item item={item} view={props.view} />}</For>
         </div>
-      </Show>
-      <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-      <div class="sec-body stack-5">
-        <For each={s.items}>{(item) => <Item item={item} view={props.view} />}</For>
-      </div>
-    </section>
+      </section>
+    </Show>
   );
+}
+
+/**
+ * A page visit ends (leaving the screen or closing Settings): every form's save error and failed at-once states, and
+ * every action's error, are cleared; drafts, Changed marks and declarations stay (item 92). Kit-internal: PageView
+ * calls it on mount and on cleanup; tests call it to end a visit.
+ */
+export function endVisit(forms: readonly FormBinding<any>[], actions: readonly ButtonBinding[] = []): void {
+  for (const f of forms) clearFormSaveError(f);
+  clearActionErrors(actions);
+  clearActionConfirms(actions);
 }
 
 /** Try Again on a read that failed: reads the form again (what its button runs). */
@@ -288,8 +471,9 @@ export const tryAgainFailed = (forms: readonly FormBinding<any>[]) => (): void =
 };
 
 /**
- * The page's one failed read, at the top of the page, in the screen's words and the server's, with one Try Again that
- * reads every failed form again (item 85: one banner for the page, never one per form).
+ * The page's one failed read, at the top of the page, in the screen's own words only (never the server's error text,
+ * item 118), with one Try Again that reads every failed form again (item 85: one banner for the page, never one per
+ * form).
  */
 function ReadFailed(props: { forms: readonly FormBinding<any>[]; words: PageWords; screen: Screen }): JSX.Element {
   const failed = () => props.forms.filter((f) => f.loadError() !== null);
@@ -386,6 +570,21 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const view = props as unknown as PageViewProps<S>;
   const screen = view.page.screen;
   const loading = pageReading(view.forms);
+  // Item 132: the page's one "Not read yet." line goes to the first section that isn't hidden by its condition (a
+  // hidden first section must not take the line with it).
+  const firstShown = (): number => {
+    const world = pageSectionWorld(view);
+    return view.page.sections.findIndex((s) => sectionState(s, world).hidden === undefined);
+  };
+  // One rule inside the kit (item 92): a visit starts and ends with no stale save error or warning derived from one;
+  // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.
+  // Client visits only (item 111): a server render's deferred cleanup (cleanNode) runs during the next render (R1's
+  // named states) and would clear the next state's action error before its HTML is built.
+  if (!isServer) {
+    const pageActions = () => Object.values(view.actions ?? {});
+    onMount(() => endVisit(view.forms, pageActions()));
+    onCleanup(() => endVisit(view.forms, pageActions()));
+  }
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={view.page.intro}>
@@ -396,9 +595,9 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
         )}
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
-      {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
+      {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
-        <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === 0 ? loading : undefined} />}</For>
+        <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === firstShown() ? loading : undefined} />}</For>
       </ReadingScope>
       <For each={view.forms}>{(form) => <SaveLines form={form} words={formWordsFor(view.words, form)} screen={screen} page={view.page} forms={view.forms} />}</For>
     </div>

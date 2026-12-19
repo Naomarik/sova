@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { problemOf } from "../../shared/form-rules";
 import { BATON_RULES } from "../../shared/baton-limits";
-import { declOf, type Setting } from "../../shared/settings/index";
+import { declOf, settingsList, type Setting } from "../../shared/settings/index";
+import { fact, setting } from "../../shared/settings/declare";
+import { knowDeclarations } from "./settings-kit/declarations";
 import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
 import { createForm, labelled, parseTyped } from "./settings-kit/form";
@@ -144,6 +146,111 @@ test("a declared condition: Largest photo waits, in its declaration's words, whi
   assert.equal(mb.disabled(), null);
   form.field("organizations.photos").pick(false);
   assert.equal(mb.disabled(), (declOf("organizations.photo-mb") as Setting<number>).enabledWhen!.because);
+});
+
+test("item 11: visibleWhen is transitive: a row is shown only while its condition holds and the declaration it names is shown", async () => {
+  const { t } = fakeServer({ "experimental.probe-mid": true, "experimental.probe-leaf": false });
+  // A test-only chain: leaf -> mid -> outside probe fact.
+  const rootDecl = fact({ id: "mesh.probe-on", label: "Probe on", source: "probe" });
+  const midDecl = setting<boolean>({
+    id: "experimental.probe-mid" as never,
+    kind: "switch",
+    label: "Mid",
+    default: true,
+    store: "decisions",
+    key: "probeMid",
+    save: "staged",
+    visibleWhen: { setting: "mesh.probe-on", equals: true, because: "Turn the probe on first." },
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  } as never);
+  const leafDecl = setting<boolean>({
+    id: "experimental.probe-leaf" as never,
+    kind: "switch",
+    label: "Leaf",
+    default: false,
+    store: "decisions",
+    key: "probeLeaf",
+    save: "staged",
+    visibleWhen: { setting: "experimental.probe-mid", equals: true, because: "Turn Mid on first." },
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  } as never);
+  knowDeclarations({ "mesh.probe-on": rootDecl, "experimental.probe-mid": midDecl as never, "experimental.probe-leaf": leafDecl as never });
+  let on = true;
+  const form = createForm(specOf(["experimental.probe-mid", "experimental.probe-leaf"] as never, "staged"), t, plainCells, { outside: (id) => (id === "mesh.probe-on" ? on : undefined) });
+  await form.load();
+  const mid = form.field("experimental.probe-mid" as never);
+  const leaf = form.field("experimental.probe-leaf" as never);
+  assert.equal(mid.shown(), true);
+  assert.equal(leaf.shown(), true);
+  mid.pick(false);
+  assert.equal(mid.shown(), true, "its own condition still holds");
+  assert.equal(leaf.shown(), false, "the declaration its condition names is hidden, so it is too");
+  mid.pick(true);
+  assert.equal(leaf.shown(), true);
+  // The outside answer changes between two reads: the form asks again on each read.
+  on = false;
+  await form.load();
+  assert.equal(mid.shown(), false, "mid's condition failed on the new read");
+  assert.equal(leaf.shown(), false, "leaf follows mid through the chain");
+  on = true;
+  await form.load();
+  assert.equal(mid.shown(), true);
+  assert.equal(leaf.shown(), true);
+});
+
+test("item 11: Mesh's real chain: mesh.on hides sync-logins, and sync-logins' draft hides subscriptions; outside is asked again on each read", async () => {
+  const decls = ["mesh.sync-logins", "mesh.subscriptions"] as const;
+  const { t } = fakeServer({ "mesh.sync-logins": true, "mesh.subscriptions": "all" });
+  let meshOn = true;
+  const form = createForm(specOf(decls, "staged"), t, plainCells, { outside: (id) => (id === "mesh.on" ? meshOn : undefined) });
+  await form.load();
+  const logins = form.field("mesh.sync-logins");
+  const subs = form.field("mesh.subscriptions");
+  assert.equal(declOf("mesh.on")?.kind, "fact", "mesh.on is a declared fact");
+  assert.equal(declOf("mesh.sync-logins")?.visibleWhen?.setting, "mesh.on");
+  assert.equal(declOf("mesh.subscriptions")?.visibleWhen?.setting, "mesh.sync-logins");
+  assert.equal(logins.shown(), true);
+  assert.equal(subs.shown(), true);
+  logins.pick(false);
+  assert.equal(logins.shown(), true, "Logins itself still shows while the mesh is on");
+  assert.equal(subs.shown(), false, "subscriptions hides while the draft Logins switch is off");
+  logins.pick(true);
+  assert.equal(subs.shown(), true);
+  meshOn = false;
+  await form.load();
+  assert.equal(logins.shown(), false, "the mesh is off on the new read");
+  assert.equal(subs.shown(), false, "subscriptions follows Logins through the chain");
+  meshOn = true;
+  await form.load();
+  assert.equal(logins.shown(), true, "on again on the next read");
+  assert.equal(subs.shown(), true);
+});
+
+test("item 11: no declaration's visibleWhen chain loops (a cycle is refused by a rule test)", () => {
+  for (const d of settingsList()) {
+    const seen = new Set([d.id]);
+    let c = d.visibleWhen;
+    while (c) {
+      assert.ok(!seen.has(c.setting), `${d.id}: visibleWhen loops through ${c.setting}`);
+      seen.add(c.setting);
+      c = declOf(c.setting)?.visibleWhen;
+    }
+  }
+});
+
+test("item 11: available: FormOptions.available answers it (required when a setting declares available); disabled() gives its because", async () => {
+  const id = "general.agent-cpu" as const;
+  const { t } = fakeServer({ [id]: 2 });
+  assert.throws(() => createForm(specOf([id], "immediate"), t, plainCells), /general\.agent-cpu is available only when agent-cpu holds: give the form available/);
+  let can = false;
+  const form = createForm(specOf([id], "immediate"), t, plainCells, { available: (when) => when === "agent-cpu" && can });
+  await form.load();
+  const decl = declOf(id) as Setting<number | null>;
+  assert.equal(decl.available!.because, "This computer can't limit the agents' CPU.");
+  assert.equal(form.field(id).disabled(), decl.available!.because);
+  assert.equal(form.field(id).value(), 2, "it still holds its value");
+  can = true;
+  assert.equal(form.field(id).disabled(), null, "read live, as outside is");
 });
 
 test("Discard goes back to what was read; reset forgets the read, and a load after it reads afresh", async () => {
@@ -339,7 +446,7 @@ test("item 86: a secret box after a 422 keeps what was typed and a retry sends e
     return a.ok ? { ok: true, read: { values: { [key]: "" } as Values<typeof key> } } : a;
   };
   void read;
-  const form = createForm(spec, server.t, plainCells);
+  const form = createForm(spec, server.t, plainCells, { available: () => true });
   await form.load();
   const f = form.field(key);
   f.input(KEY);
@@ -365,12 +472,41 @@ test("item 86: a secret box after a 422 keeps what was typed and a retry sends e
   assert.equal(form.dirty(), false);
 });
 
+test("item 92: a successful form.load() clears a prior save error and failed at-once states; the draft and its Changed mark stay", async () => {
+  // Staged: a refused save keeps the edit; a successful reload clears the error, the edit stays dirty.
+  const id = "alignment.style" as const;
+  const { t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const form = createForm(specOf([id], "staged", "Alignment"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.pick("default");
+  assert.equal((await form.save()).status, "refused");
+  assert.equal(form.error()?.message, "Not that one.");
+  assert.equal(f.dirty(), true);
+  await form.load();
+  assert.equal(form.error(), null, "a successful load clears the prior save error");
+  assert.equal(f.value(), "default", "the draft stays");
+  assert.equal(f.dirty(), true, "Changed stays, so Save is still offered");
+  // Immediate: a failed pick's row marker clears on a successful load too.
+  const n = "general.summary-line" as const;
+  const box = fakeServer({ [n]: false }, { [n]: (v) => (v === true ? "Summary lines are off on this host." : null) });
+  const iform = createForm(specOf([n], "immediate", "Summary line"), box.t, plainCells);
+  await iform.load();
+  const g = iform.field(n);
+  g.pick(true);
+  assert.equal((await iform.save()).status, "refused");
+  assert.equal(g.atOnce()?.state, "failed");
+  await iform.load();
+  assert.equal(g.atOnce(), null, "the failed at-once marker clears on a successful load");
+  assert.equal(iform.error(), null);
+});
+
 test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {
   const key = "public-links.account-token" as const;
   const LEAK = "cf_live_x";
   // The read itself: the form stays unread, and its error names the setting, never the value.
   const leaky = fakeServer({ [key]: LEAK });
-  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells);
+  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells, { outside: () => "account" });
   await form.load();
   assert.match(form.loadError() ?? "", /public-links\.account-token is a secret/);
   assert.doesNotMatch(form.loadError() ?? "", new RegExp(LEAK));
@@ -378,7 +514,7 @@ test("a read that hands a secret anything but its default is refused: the form i
   assert.equal(form.field(key).saved(), undefined);
   // The read a save makes first: nothing is sent.
   const later = fakeServer({ [key]: "" });
-  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells, { outside: () => "account" });
   await saving.load();
   saving.field(key).input("cf_new");
   later.state.doc[key] = LEAK;
@@ -391,11 +527,12 @@ test("a read that hands a secret anything but its default is refused: the form i
     { ...specOf([key], "staged", "Public links"), read: async () => ({ values: { [key]: "" }, inForce: { [key]: { value: LEAK, why: "inherited", stored: undefined } } }) as never },
     leaky.t,
     plainCells,
+    { outside: () => "account" },
   );
   await inForce.load();
   assert.match(inForce.loadError() ?? "", /is a secret/);
   // Its default is taken.
-  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells, { outside: () => "account" });
   later.state.doc[key] = "";
   await fine.load();
   assert.equal(fine.loadError(), null);
@@ -534,4 +671,148 @@ test("a text whose default is none (null) holds none for an empty box, as its ow
   // A text whose default is a string keeps "" as typed: only a declared none maps to none.
   const named = { ...(declOf("mesh.front-door") as Setting<unknown>), default: "" };
   assert.deepEqual(parseTyped(named, ""), { ok: true, value: "" });
+});
+
+test("item 112: an immediate form with dropLaterEditsOnFailure drops an edit made while a write that fails was in flight (no follow-up write, the draft back to what is saved); without it the edit is saved right after; a retry, a reload or the visit's end clears the failed state", async () => {
+  const id = "keyboard.sets" as const;
+  type Sets = { sets: { id: string }[] };
+  const saved: Sets = { sets: [{ id: "default" }] };
+  const first: Sets = { sets: [{ id: "first" }] };
+  const later: Sets = { sets: [{ id: "later" }] };
+  const run = async (flag: boolean) => {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const writes: unknown[] = [];
+    const spec: FormSpec<any> = {
+      screen: "keyboard",
+      label: "Keyboard",
+      save: "immediate",
+      settings: [id],
+      ...(flag ? { dropLaterEditsOnFailure: true } : {}),
+      read: async () => ({ values: { [id]: saved } }),
+      write: async (_t: Transport, next: Record<string, unknown>) => {
+        writes.push(next[id]);
+        if (writes.length === 1) {
+          await hold;
+          return { ok: false, outcome: "failed", message: "disk is full", partial: false };
+        }
+        return { ok: true, read: { values: { [id]: next[id] } } };
+      },
+    };
+    const form = createForm(spec as FormSpec<any>, (async () => Response.json({})) as Transport, plainCells);
+    await form.load();
+    const f = form.field(id as never);
+    f.pick(first as never); // write 1 starts (held)
+    await new Promise((r) => setTimeout(r, 0));
+    f.pick(later as never); // an edit made while that write is in flight
+    const follow = form.save(); // the follow save (or the write's own answer when nothing changed)
+    release();
+    const out = await follow;
+    await new Promise((r) => setTimeout(r, 0));
+    return { form, f, writes, out };
+  };
+  const dropped = await run(true);
+  assert.equal(dropped.out.status, "failed");
+  assert.deepEqual(dropped.writes, [first], "with the flag, no follow-up write after the failed one");
+  assert.deepEqual(dropped.f.value(), saved, "the later edit is dropped: the draft is back to what is saved");
+  assert.equal(dropped.form.dirty(), false);
+  assert.deepEqual(dropped.f.atOnce(), { state: "failed", failure: { message: "disk is full", partial: false } }, "the failed write still shows under the row");
+  assert.equal(dropped.form.error()?.message, "disk is full");
+  // A retry (a new edit after the failure) saves normally.
+  dropped.f.pick(first as never);
+  assert.equal((await dropped.form.save()).status, "saved");
+  assert.deepEqual(dropped.writes, [first, first], "a retry sends a new write");
+  assert.deepEqual(dropped.f.atOnce(), { state: "saved", notes: [] });
+  // A reload clears the failed state (and the edit then saves).
+  const reloaded = await run(true);
+  assert.equal(reloaded.f.atOnce()?.state, "failed");
+  await reloaded.form.load();
+  assert.equal(reloaded.f.atOnce(), null, "a successful reload clears the failed state");
+  assert.equal(reloaded.form.error(), null);
+  reloaded.f.pick(later as never);
+  assert.equal((await reloaded.form.save()).status, "saved");
+  assert.deepEqual(reloaded.writes, [first, later]);
+  // The end of a visit clears it too (endVisit calls clearFormSaveError, item 92).
+  const visited = await run(true);
+  assert.equal(visited.f.atOnce()?.state, "failed");
+  const { clearFormSaveError } = await import("./settings-kit/form");
+  clearFormSaveError(visited.form);
+  assert.equal(visited.f.atOnce(), null, "ending the visit clears the failed state");
+  assert.equal(visited.form.error(), null);
+  // Without the flag, today's behaviour: the latest edit is saved right after the failed write.
+  const plain = await run(false);
+  assert.equal(plain.out.status, "saved");
+  assert.deepEqual(plain.writes, [first, later], "without the flag, the later edit follows in its own write");
+  assert.deepEqual(plain.f.value(), later);
+  assert.equal(plain.form.dirty(), false);
+});
+
+test("item 124: a save clears typed text only for the fields it carried: typing in A then saving B (staged) keeps A's typed text, draft and dirty state", async () => {
+  const A = "mesh.host-name" as const;
+  const B = "alignment.visuals" as const;
+  const { state, t } = fakeServer({ [A]: "atlas", [B]: false });
+  const form = createForm(specOf([A, B], "staged", "Test"), t, plainCells);
+  await form.load();
+  const a = form.field(A);
+  const b = form.field(B);
+  // Typed text that parses to the stored value (HOST_LABEL_RULE trims): the draft and dirty state stay as they were.
+  a.input(" atlas ");
+  assert.equal(a.text(), " atlas ", "the box keeps what was typed");
+  assert.equal(a.value(), "atlas", "the draft is the stored value");
+  assert.equal(a.dirty(), false, "nothing changed");
+  b.pick(true);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.writes, [{ [A]: "atlas", [B]: true }]);
+  assert.equal(a.text(), " atlas ", "the save of B did not carry A: its typed text stays in the box");
+  assert.equal(a.value(), "atlas", "A's draft is unchanged");
+  assert.equal(a.dirty(), false, "A's dirty state is unchanged");
+});
+
+test("item 126: a composite's save clears typed text only for the parts it wrote, so a sibling part's typed text survives (item 124's rule)", async () => {
+  const GW = "public-links.gateway" as const;
+  type Gateway = { publicUrl?: string; port?: number } | null;
+  const { PUBLIC_URL_RULE, SHARE_PORT_RULE } = await import("../../shared/public-links-limits");
+  const { state, t } = fakeServer({ [GW]: { publicUrl: "https://share.example.com", port: 4802 } });
+  const form = createForm(specOf([GW], "staged", "Public links"), t, plainCells, { outside: () => "self" });
+  await form.load();
+  const url = form.part(GW, { key: "publicUrl", label: "Public address", kind: "text", rule: PUBLIC_URL_RULE } as import("../../shared/settings-kit").PartSpec<Gateway, string>);
+  const port = form.part(GW, { key: "port", label: "Local port", kind: "number", rule: SHARE_PORT_RULE } as import("../../shared/settings-kit").PartSpec<Gateway, number>);
+  // The sibling's typed text trims to what is saved: it parses to the stored value, so the save does not write that part.
+  url.input(" https://share.example.com ");
+  assert.equal(url.value(), "https://share.example.com");
+  assert.equal(url.dirty(), false);
+  port.input("4900");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(state.writes, [{ [GW]: { publicUrl: "https://share.example.com", port: 4900 } }]);
+  assert.equal(url.text(), " https://share.example.com ", "the sibling part the save didn't write keeps what was typed into it");
+  assert.equal(url.value(), "https://share.example.com");
+  assert.equal(url.dirty(), false);
+  assert.equal(port.text(), "4900");
+  // A part the save wrote clears its typed text (item 86): the saved value shows without the spaces typed around it.
+  port.input(" 4901 ");
+  url.input(" https://other.example.com ");
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(url.text(), "https://other.example.com", "a written part shows the saved value once its typed text cleared");
+  assert.equal(port.text(), "4901");
+  assert.equal(url.dirty(), false);
+});
+
+test("item 124: a secret box over a part its immediate save didn't carry keeps what was typed after an unrelated switch saves", async () => {
+  const HOST = "decisions.jev-key" as const;
+  const B = "general.summary-line" as const;
+  const KEY = "jev_live_0123456789abcdef";
+  const { state, t } = fakeServer({ [HOST]: "", [B]: true });
+  const form = createForm(specOf([HOST, B], "immediate", "Test"), t, plainCells, { available: () => true });
+  await form.load();
+  const part = form.part(HOST, { key: "local", label: "Secret", kind: "text", secret: true, read: () => "", toValue: (w: unknown) => w ?? "" } as never);
+  (part as unknown as { input(raw: string): void }).input(KEY);
+  assert.equal(part.text(), KEY, "the secret box holds what was typed");
+  const draftBefore = form.field(HOST).value();
+  const dirtyBefore = part.dirty();
+  form.field(B).pick(false);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.writes, [{ [HOST]: "", [B]: false }], "only the switch was written");
+  assert.equal(part.text(), KEY, "the unrelated save did not carry the part: the secret box still shows what was typed");
+  assert.equal(form.field(HOST).value(), draftBefore, "the draft is unchanged");
+  assert.equal(part.dirty(), dirtyBefore, "the dirty state is unchanged");
 });

@@ -373,10 +373,11 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
       assert.deepEqual(failed, [], `${decl.id}: checks failed on a sound stub: ${failed.join("; ")}`);
     });
   }
-  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed)", () => {
+  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
     for (const decl of SYNTHETIC) {
       const keys = R2_CHECKS.filter((c) => c.applies(decl)).map((c) => c.key);
-      assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid") && keys.includes("refusal"), decl.id);
+      assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid"), decl.id);
+      assert.equal(keys.includes("refusal"), r2Edges(decl).some((e) => !e.valid), `${decl.id}: refusal applies exactly when an invalid edge exists`);
       if (decl.kind === "number" || decl.kind === "text") assert.ok(keys.includes("raw"), decl.id);
       else assert.ok(!keys.includes("raw"), decl.id);
     }

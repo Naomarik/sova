@@ -31,6 +31,7 @@ import { searchInForce } from "../web/local-service";
 import { agentRoot } from "../state-root";
 import { teamBriefingInForce } from "../../pi-config/extensions/subagents/briefing.ts";
 import { alignWorkerCardInForce } from "../../pi-config/extensions/mode/align-worker-card.ts";
+import { keyboardSetsInForce } from "../keybindings";
 
 export const READ_POINTS: ReadPoints = {
   // Every field of the file, with no profile (a chat's profile is the read point's own argument).
@@ -70,6 +71,8 @@ export const READ_POINTS: ReadPoints = {
   "topic-outline": { by: "pi-config/extensions/topic-outline/config.ts#lineModelsInForce", read: () => lineModelsInForce() },
   // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
   "session-titles": { by: "server/session-titles-settings.ts#sessionTitleInForce", read: () => sessionTitleInForce() },
+  // Settings → Keyboard's sets: keyboard-sets.json's sets with Sova's defaults frozen in (a newer or damaged file holds the defaults).
+  "keyboard-sets": { by: "server/keybindings.ts#keyboardSetsInForce", read: () => keyboardSetsInForce() },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
@@ -86,7 +89,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "claude-accounts", "claude-pool", "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
-      "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
+      "browser-text-size", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),

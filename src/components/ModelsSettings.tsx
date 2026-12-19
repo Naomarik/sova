@@ -21,7 +21,7 @@ import { LIST_ROW_DRAWER } from "./form/list-row";
 import { ButtonRow, NumberRow, readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { ModelsSearch } from "./ModelsSearch";
 import { Banner, Icon } from "./ui";
-import { sentence } from "./WorkerSlotRow";
+import { sentence } from "../lib/sentence";
 import "./ModelsSettings.css";
 
 const OLLAMA_CLOUD = "ollama-cloud";

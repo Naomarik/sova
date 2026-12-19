@@ -29,7 +29,7 @@ import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
 import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageAction, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
-import { LOCAL_BUTTONS, type LocalButtonEntry } from "./local-buttons.test.helper";
+import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
@@ -1058,16 +1058,27 @@ const readLocalSource = (file: string): string | null => {
 };
 
 /**
- * Item 145: whether a drawn control is a registered view-only local button. It changes no setting and sends no
- * write, so R1's off-before-read and reading-line rules skip it (it stays usable while the page reads, as today's
- * Memory help does). It takes BOTH the control's `data-local="<name>"` attribute AND a LOCAL_BUTTONS entry naming the
- * button's file and that name, whose file draws that literal button — never data-local alone, so an unregistered
- * button can't escape the rules. `registry` and `source` let tests supply their own registry and files.
+ * Items 145 + 150: whether a drawn control is a registered view-only local control — a button (kind left out) or an
+ * input (`kind: "input"`, a search or filter box) — that changes no setting and sends no write, so R1's
+ * off-before-read and reading-line rules skip it (it stays usable while the page reads, as today's Memory help does).
+ * It takes BOTH the control's `data-local="<name>"` attribute AND a LOCAL_BUTTONS entry naming its file, its name and
+ * its kind (an `<input>`/`<textarea>`/`<select>` tag is an input, any other control a button), whose file draws that
+ * literal control — never data-local alone, so an unregistered control can't escape the rules. A registered input
+ * whose file is bound to a setting (a field binding or a form write, item 150) is never skipped. `registry` and
+ * `source` let tests supply their own registry and files.
  */
 export function isLocalButton(tag: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): boolean {
   const name = /\sdata-local="([^"]+)"/.exec(tag)?.[1];
   if (!name) return false;
-  return registry.some((e) => e.name === name && e.why.trim() !== "" && (source(e.file) ?? "").includes(`data-local="${name}"`));
+  const kind = /^<(?:input|textarea|select)\b/.test(tag) ? "input" : "button";
+  return registry.some(
+    (e) =>
+      e.name === name &&
+      (e.kind ?? "button") === kind &&
+      e.why.trim() !== "" &&
+      (source(e.file) ?? "").includes(`data-local="${name}"`) &&
+      !(e.kind === "input" && settingBoundReason(source(e.file) ?? "") !== null),
+  );
 }
 
 /** Controls left on before the page's read (item 145: registered view-only local buttons are skipped). One tag each. */

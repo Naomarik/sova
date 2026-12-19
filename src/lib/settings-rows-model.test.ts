@@ -291,9 +291,10 @@ describe("model row: the dialog's stylesheet draws it (src/components/SettingsDi
     assert.match(out, /^<fieldset class="field picker row-model"[^>]*><legend class="field-label">/);
     const grid = /<div class="picker-grid">([\s\S]*)<\/div>/.exec(out)?.[1] ?? "";
     assert.equal(count(grid, /<select\b/g), 3, "the three selects aren't in the picker grid");
-    // The fieldset reset: no border, margin or padding, as row-choice and row-group have.
-    const reset = ruleFor(".settings-modal fieldset.row-model");
-    assert.ok(reset.some((r) => r.decls.border === "0" && r.decls.margin === "0" && r.decls.padding === "0" && r.selectors.includes(".settings-modal fieldset.row-choice")), "fieldset.row-model isn't in the fieldset rows' reset");
+    // The fieldset reset: no border, margin or padding, as row-choice and row-group have (the trunk's one :is() rule
+    // names them all, a composite editor's fieldset included; a rule per fieldset would pass too).
+    const reset = rules.filter((r) => r.decls.border === "0" && r.decls.margin === "0" && r.decls.padding === "0" && r.selectors.join(", ").includes("fieldset.row-model"));
+    assert.ok(reset.some((r) => r.selectors.join(", ").includes("fieldset.row-choice") || rules.some((q) => q.decls.border === "0" && q.selectors.includes(".settings-modal fieldset.row-choice"))), "fieldset.row-model isn't in the fieldset rows' reset");
     assert.ok(ruleFor(".settings-modal .row-model > .field-label").some((r) => r.decls.display === "block"), "its legend isn't drawn as a row label");
     // The pickers: a grid of one column, three once the panel (a container) is wide enough.
     assert.ok(ruleFor(".settings-modal .settings-panel").some((r) => /^settings-panel\s*\/\s*inline-size$/.test(r.decls.container ?? "")), "the panel isn't a size container");

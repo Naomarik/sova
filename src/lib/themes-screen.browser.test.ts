@@ -316,19 +316,38 @@ function unmount(): void {
   form = null;
 }
 
-/** A card click as a browser delivers it: the radio's click guard, then its change (which picks through the field). */
+/** Fires an event on `node` and bubbles it up the shim tree, calling every matching `on<Type>` handler. */
+function fire(node: El, type: string, init: Record<string, unknown> = {}): { prevented: boolean } {
+  const prop = `on${type[0]!.toUpperCase()}${type.slice(1)}`;
+  const low = prop.toLowerCase();
+  let prevented = false;
+  const ev: Record<string, unknown> = { target: node, relatedTarget: null, ...init, preventDefault: () => (prevented = true), stopPropagation: () => {} };
+  for (let p: El | null | undefined = node; p; p = p.parent) {
+    ev.currentTarget = p;
+    const h = (p.props?.[prop] ?? p.props?.[low]) as ((e: unknown) => void) | undefined;
+    h?.(ev);
+  }
+  return { prevented };
+}
+
+/**
+ * A card click with the real mouse focus order (desk 6): pointerdown, then the focus move (focusout on the previous
+ * focused element and focusin on the radio with relatedTarget set), then the radio's focus, then click, then change
+ * (which picks through the field).
+ */
 function clickCard(slot: "dark" | "light", key: string): void {
   const card = byMark(root!, `themes.${slot}#${key}`)[0];
   assert.ok(card, `${slot} card ${key} exists`);
   const input = radioOf(card!);
   assert.ok(input, `${slot} card ${key} has a radio`);
-  const click = (input!.props!.onClick ?? input!.props!.onclick) as ((e: unknown) => void) | undefined;
-  const ev = { currentTarget: input, target: input, preventDefault() {}, stopPropagation() {}, relatedTarget: null };
-  click?.(ev);
+  const prev = doc.activeElement;
+  fire(card!, "pointerdown", { button: 0, pointerType: "mouse" });
+  if (prev && prev !== input) fire(prev, "focusout", { relatedTarget: input });
+  if (prev !== input) fire(input!, "focusin", { relatedTarget: prev });
+  if (doc.activeElement !== input) input!.focus!();
+  fire(input!, "click", { detail: 1 });
   input!.checked = true;
-  const change = (input!.props!.onChange ?? input!.props!.onchange) as ((e: unknown) => void) | undefined;
-  assert.ok(change, `${slot} card ${key} radio has onChange`);
-  change!(ev);
+  fire(input!, "change");
 }
 
 /** A key press on the focused radio: the grid's list handler first, then the wrapper's (bubbling). */

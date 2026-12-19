@@ -203,7 +203,7 @@ export function screenOver(forms: readonly FormBinding<any>[]) {
       const error = () => snapshotError();
       return (
         <Show when={titlesLoaded()}>
-          <div class="field">
+          <div class="field" data-item="summaries.shorten-titles#block">
             <div>
               <button
                 type="button"

@@ -18,14 +18,16 @@
  */
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { check } from "../../../shared/form-rules";
 import { oldKeyPath, type Screen, type Setting } from "../../../shared/settings/declare";
 import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
+import { plainCells } from "./cells";
+import { createForm } from "./form";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
 export interface R2Edge {
@@ -369,7 +371,7 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "refusal",
     title: (id) => `${id}: a refused value is refused in the field's own words`,
-    applies: () => true,
+    applies: (decl) => r2Edges(decl).some((e) => !e.valid),
     async run(decl, spec, world) {
       const invalid = r2Edges(decl).filter((e) => !e.valid);
       const form = await loadedForm(decl, spec, world);
@@ -458,11 +460,82 @@ export interface R2SuiteOptions {
 }
 
 /**
- * The kit's form factory and the in-process app, for a real per-screen suite. Wired when G1 lands
- * (`src/lib/settings-kit/`); the generator itself is written against the G0 interfaces and needs nothing else.
+ * The in-process world a real screen's suite runs in: a scratch agent dir, the real app through `testApp()` (no
+ * listener, no socket), the page's headers on a request handed to `app.fetch`, the kit's own form factory over plain
+ * cells and that transport (`createForm(spec, transport, plainCells)`), and the owner re-read from the store itself
+ * (never the GET route). `after` removes the scratch dir. No product module is replaced: only the transport differs
+ * from the page's.
  */
 async function defaultWorld(): Promise<R2World> {
-  throw new Error("r2: the kit's form factory (G1, src/lib/settings-kit/) has not landed yet; pass opts.world (the self-test uses a stub world)");
+  // Before any server module loads: the scratch agent dir (and no real `claude` on PATH, as the round-trip test).
+  const { scratchRoot } = await import("../../../server/test-scratch");
+  const agentDir = scratchRoot("sova-settings-r2-");
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
+  const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
+  process.env.PATH = pathWithoutClaude();
+
+  const { testApp } = await import("../../../server/mesh/app-test-fixtures");
+  const app = await testApp();
+  // A check-only install, as src/lib/settings-forms-roundtrip.test.ts: Updates' read needs no `systemctl` probe.
+  const { setInstallForTest } = await import("../../../server/updates/routes");
+  setInstallForTest({ kind: "check-only", whyNot: "test", checkout: null, unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false });
+  const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = await import("../../../server/auth");
+  // The port the listener would be bound to: no socket is opened (server/auth-gate.test.ts).
+  const port = 47_916;
+  initAuthToken();
+  setAuthPort(port);
+  const self = `127.0.0.1:${port}`;
+  const transport: Transport = async (path, init) => {
+    const headers = new Headers(init?.headers);
+    for (const [k, v] of Object.entries({ Host: self, Origin: `http://${self}`, "Sec-Fetch-Site": "same-origin", Cookie: `${AUTH_COOKIE}=${sovaToken()}` })) headers.set(k, v);
+    if (init?.body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
+    const lower: Record<string, string> = {};
+    headers.forEach((v, k) => (lower[k] = v));
+    const incoming = { headers: lower, socket: { remoteAddress: "127.0.0.1" }, url: path, method: init?.method ?? "GET" };
+    return app.fetch(new Request(`http://${self}${path}`, { ...init, headers }), { incoming });
+  };
+  installBrowserStorage();
+  const { STORE_OWNERS, OWNERS } = await import("../../../server/settings-owners.test.helper");
+  after(() => {
+    setInstallForTest(null);
+    rmSync(agentDir, { recursive: true, force: true });
+  });
+  const settingOf = (id: SettingOnlyId): Setting<any> => {
+    const d = declOf(id);
+    assert.ok(d && isSetting(d), `r2: ${id} is no declared setting`);
+    return d;
+  };
+  return {
+    makeForm: (spec) => createForm(spec, transport, plainCells),
+    transport,
+    readOwner: (id) => {
+      const d = settingOf(id);
+      const owner = STORE_OWNERS[d.store];
+      assert.ok(owner, `r2: no owner read for store ${d.store} (${id}): add one or exempt the setting`);
+      const pick = OWNERS[id];
+      assert.ok(pick, `r2: no owner pick for ${id}: add one or exempt the setting`);
+      return pick.pick(owner.read(r2StoreDoc(agentDir, d.store)));
+    },
+    remove: (id) => r2RemoveStored(agentDir, settingOf(id)),
+  };
+}
+
+/** A stand-in localStorage for browser stores, installed once as the global the page uses (as the proof harness). */
+function installBrowserStorage(): void {
+  const g = globalThis as { localStorage?: Storage };
+  if (g.localStorage) return;
+  const items = new Map<string, string>();
+  g.localStorage = {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (k) => items.get(k) ?? null,
+    key: (i) => [...items.keys()][i] ?? null,
+    removeItem: (k) => void items.delete(k),
+    setItem: (k, v) => void items.set(k, String(v)),
+  };
 }
 
 /**

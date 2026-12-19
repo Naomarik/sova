@@ -34,7 +34,9 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     alignChanged
       ? route<AlignSettingsInfo>(t, ALIGN, {
           method: "PUT",
-          body: { version: 1, style: next["alignment.style"], visuals: next["alignment.visuals"], ...(next["alignment.eagerness"] === "careful" ? { eagerness: "careful" } : {}) },
+          // Eager is written as no field (the bytes an older device accepts); every other value — Careful, or a value
+          // the form should never carry — goes to the server, which refuses an outside choice in its own words.
+          body: { version: 1, style: next["alignment.style"], visuals: next["alignment.visuals"], ...(next["alignment.eagerness"] === "eager" ? {} : { eagerness: next["alignment.eagerness"] }) },
         })
       : null,
     reviewChanged ? route<WebSettings>(t, WEB, { method: "PUT", body: { alignment: { review: next["alignment.review"] } } }) : null,

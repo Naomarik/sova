@@ -126,10 +126,10 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   // C4: the rename box and its typed text do not survive switching parts away and back.
   await openRename();
   await box.fill("Typed");
-  await page.locator('[data-part="openai"] > summary').click();
-  await until("OpenAI opened", async () => (await page.locator('[data-part="openai"]').getAttribute("open")) !== null);
-  await page.locator('[data-part="claude"] > summary').click();
-  await until("Claude opened again", async () => (await page.locator('[data-part="claude"]').getAttribute("open")) !== null);
+  await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+  await until("OpenAI opened", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await box.count(), 0, "the rename box is closed after the round trip");
   assert.equal(await row.locator(".accounts-login-name").innerText(), "Work");
   await openRename();
@@ -140,20 +140,20 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   // C3: the Remove Login confirm does not survive the round trip.
   await row.getByRole("button", { name: /^Remove / }).click();
   await row.locator(".confirm").waitFor();
-  await page.locator('[data-part="openai"] > summary').click();
-  await until("OpenAI opened", async () => (await page.locator('[data-part="openai"]').getAttribute("open")) !== null);
-  await page.locator('[data-part="claude"] > summary').click();
-  await until("Claude opened again", async () => (await page.locator('[data-part="claude"]').getAttribute("open")) !== null);
+  await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+  await until("OpenAI opened", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await row.locator(".confirm").count(), 0, "the Remove Login confirm is closed after the round trip");
 
   // C2: the Remove Key confirm does not survive the round trip.
   const keyRow = page.getByTestId("key-row-anthropic");
   await keyRow.getByRole("button", { name: "Remove" }).click();
   await keyRow.locator(".confirm").waitFor();
-  await page.locator('[data-part="openai"] > summary').click();
-  await until("OpenAI opened", async () => (await page.locator('[data-part="openai"]').getAttribute("open")) !== null);
-  await page.locator('[data-part="claude"] > summary').click();
-  await until("Claude opened again", async () => (await page.locator('[data-part="claude"]').getAttribute("open")) !== null);
+  await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+  await until("OpenAI opened", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await keyRow.locator(".confirm").count(), 0, "the Remove Key confirm is closed after the round trip");
   await page.unroute("**/api/settings/accounts/keys/anthropic/test");
 });
@@ -181,12 +181,12 @@ test("B2: a typed key is not sent by a part switch, its failed save error clears
   await box.waitFor();
   await box.fill("sk-ant-unsaved-key");
   writes.length = 0;
-  await page.locator('[data-part="deepseek"] > summary').click();
-  await until("DeepSeek opened", async () => (await page.locator('[data-part="deepseek"]').getAttribute("open")) !== null);
+  await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
+  await until("DeepSeek opened", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true");
   await page.waitForTimeout(100);
   assert.equal(writes.length, 0, "the part switch sends no key PUT and no other write");
-  await page.locator('[data-part="claude"] > summary').click();
-  await until("Claude opened again", async () => (await page.locator('[data-part="claude"]').getAttribute("open")) !== null);
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   await keyRow.locator('[data-local="Replace Key"]').click();
   await box.waitFor();
   assert.equal(await box.inputValue(), "", "the key box is empty when you return");
@@ -200,10 +200,10 @@ test("B2: a typed key is not sent by a part switch, its failed save error clears
   assert.equal(await errLine.innerText(), "The server isn't reachable.");
   assert.equal(writes.filter((w) => w.method === "PUT" && w.path === "/api/settings/accounts/keys/anthropic").length, 1);
   writes.length = 0;
-  await page.locator('[data-part="deepseek"] > summary').click();
-  await until("DeepSeek opened", async () => (await page.locator('[data-part="deepseek"]').getAttribute("open")) !== null);
-  await page.locator('[data-part="claude"] > summary').click();
-  await until("Claude opened again", async () => (await page.locator('[data-part="claude"]').getAttribute("open")) !== null);
+  await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
+  await until("DeepSeek opened", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await keyRow.locator('[data-item="accounts.api-keys#action-failed"]').count(), 0, "the failed key error is gone after the switch");
   await page.waitForTimeout(100);
   assert.equal(writes.length, 0, "the switch does not retry the failed PUT");
@@ -225,12 +225,12 @@ test("B1: opening OpenAI or Antigravity first draws its body from Claude and fro
     await page.goto("about:blank");
     if (fromClaude) {
       await page.goto(`${s.base}/#/settings/accounts/claude`);
-      await page.locator('[data-part="claude"] > summary').waitFor();
-      await page.locator(`[data-part="${part}"] > summary`).click();
+      await page.locator('[data-fold-group="providers-claude"] .fold-summary').waitFor();
+      await page.locator(`[data-fold-group="providers-${part}"] .fold-summary`).click();
     } else await page.goto(`${s.base}/#/settings/accounts/${part}`);
-    const body = page.locator(`[data-part="${part}"][open]`);
+    const body = page.locator(`.accounts-part-body[data-part="${part}"]`);
     await body.locator(part === "openai" ? '[data-testid="key-row-openai"]' : '[data-item="accounts.antigravity"]').waitFor();
-    assert.equal(await page.locator(`[data-part="${part}"] .accounts-part-loading`).count(), 0, `${part}: no Loading… fallback remains`);
+    assert.equal(await page.locator(`[data-fold-group="providers-${part}"] .accounts-part-loading`).count(), 0, `${part}: no Loading… fallback remains`);
   };
   await open("openai", true);
   await open("openai", false);

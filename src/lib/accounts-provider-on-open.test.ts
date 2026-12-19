@@ -1,10 +1,11 @@
 // Run: pnpm test -- src/lib/accounts-provider-on-open.test.ts
-// The exclusivity proof for the on-open one-of group `accounts-provider` (scripts/on-open-groups.json): at most one
-// provider part's editor is mounted at a time. The real panel (src/lib/accounts-parts.tsx) is rendered with the
-// screen's own open-part state (the real factory's setOpenPart, src/lib/accounts-screen.tsx) and the screen's tab
-// field binding: the rendered output's real `<details open>` attribute is only on the open part, and only its body
-// is mounted. Opening B from A closes A (its details is closed and its body gone); closing the open part leaves no
-// details open and mounts no body. The size guard's on-open group marker depends on this.
+// The exclusivity proof for the on-open one-of group `accounts-provider` (scripts/on-open-groups.json), on Kit 68's
+// folded groups (exclusive accounts.tab): on open exactly one provider part's editor is mounted; the others mount
+// only after the user opens them. The real panel (src/lib/accounts-parts.tsx, folded groups drawn by GROUP_DRAWER) is
+// rendered with the screen's own form and open-part state (the real factory's setOpenPart, src/lib/accounts-screen.tsx);
+// the group drawn open is the one whose accounts.tab value the form holds, its body is mounted, and no other part's
+// editor is drawn. Switching to another part moves the open fold to it. The size guard's on-open group marker depends
+// on this.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { createComponent } from "solid-js";
@@ -60,12 +61,23 @@ const t: Transport = async (path) => {
 };
 
 const IDS = ["accounts.tab", "accounts.claude-logins", "accounts.claude-order", "accounts.pool-keeper", "accounts.pool-order", "accounts.pool-logins", "accounts.api-keys"] as const;
+const LABELS: Record<AccountPart, string> = {
+  claude: "Claude",
+  openai: "OpenAI",
+  antigravity: "Antigravity",
+  "ollama-cloud": "Ollama Cloud",
+  deepseek: "DeepSeek",
+  zai: "Z.ai",
+  fireworks: "Fireworks",
+  other: "Other provider",
+};
 
-/** The open `<details>` parts in the panel's real HTML output. */
-const openParts = (html: string): string[] => [...html.matchAll(/<details[^>]*data-part="([^"]+)"[^>]*>/g)].filter((m) => /\sopen(?:\s|>|=)/.test(m[0])).map((m) => m[1]!);
-const summaryNames = (html: string): string[] => [...html.matchAll(/<summary[^>]*>[\s\S]*?<span class="accounts-part-name">([^<]*)<\/span>/g)].map((m) => m[1]!);
+/** The provider summaries the folded groups draw, in order: name and whether its summary button says open. */
+const summaries = (html: string): { name: string; open: boolean }[] =>
+  [...html.matchAll(/<button type="button" class="fold-summary group-fold" aria-expanded="(true|false)"[^>]*>[\s\S]*?<span class="fold-summary-text">([^<]*)<\/span>/g)].map((m) => ({ name: m[2]!, open: m[1] === "true" }));
 
-test("accounts-provider: the real setOpenPart and rendered summaries open only one part at a time; opening another closes the one before", async () => {
+test("accounts-provider: on open exactly one provider part's editor is mounted; the others mount only after the user opens them", async () => {
+  stored.clear();
   const live = createAccountsLive(plainCells);
   const form = makeAccountsForm(t, plainCells, live);
   let ctx!: AccountsEditorCtx;
@@ -84,48 +96,48 @@ test("accounts-provider: the real setOpenPart and rendered summaries open only o
   try {
     live.opened.set(new Set(["claude"]));
     await form.load();
-    for (const a of ACCOUNT_PARTS) {
-      for (const b of ACCOUNT_PARTS) {
-        if (a === b) continue;
-        sc.state.setOpen(a);
-        await new Promise((r) => setTimeout(r, 2));
-        const mounts: AccountPart[] = [];
-        const out = renderPanel((part) => {
-          mounts.push(part);
-          return `[editor:${part}]`;
-        });
-        assert.deepEqual(openParts(out), [a], `${a} open: only ${a}'s <details> is open`);
-        assert.deepEqual(mounts, [a], `${a} open: only ${a}'s editor is mounted`);
-        assert.ok(out.includes(`[editor:${a}]`), `${a}: its body is drawn inside its part`);
-        for (const other of ACCOUNT_PARTS) if (other !== a) assert.ok(!out.includes(`[editor:${other}]`), `${a} open: ${other}'s editor is not drawn`);
-        assert.deepEqual(summaryNames(out), ACCOUNT_PARTS.map((p) => (p === "claude" ? "Claude" : p === "openai" ? "OpenAI" : p === "antigravity" ? "Antigravity" : p === "ollama-cloud" ? "Ollama Cloud" : p === "deepseek" ? "DeepSeek" : p === "zai" ? "Z.ai" : p === "fireworks" ? "Fireworks" : "Other provider")), "the panel draws its own summaries for every provider");
-
-        // The person opens part B: the screen's own setOpenPart closes A and opens B (one part open at a time).
-        sc.state.setOpen(b);
-        await new Promise((r) => setTimeout(r, 2));
-        assert.equal(sc.state.openPart(), b, `switching to ${b}: ${a} is closed`);
-        mounts.length = 0;
-        const next = renderPanel((part) => {
-          mounts.push(part);
-          return `[editor:${part}]`;
-        });
-        assert.deepEqual(openParts(next), [b], `switched ${a} -> ${b}: only ${b}'s <details> is open`);
-        assert.deepEqual(mounts, [b], `switched ${a} -> ${b}: only ${b}'s editor is mounted`);
-        assert.ok(next.includes(`[editor:${b}]`), `${b}: its body is drawn`);
-        assert.ok(!next.includes(`[editor:${a}]`), `${a}'s editor is unmounted after switching to ${b}`);
-      }
-    }
-    // Opening the part that is already open closes it (the summary's own toggle): no details open, no body mounted.
+    // Nothing stored in this browser and no link asked: on open Claude's part is the one value accounts.tab holds.
     sc.state.setOpen("claude");
-    await new Promise((r) => setTimeout(r, 2));
-    sc.state.setOpen(sc.state.openPart() === "claude" ? null : "claude");
-    const mounts: AccountPart[] = [];
-    const closed = renderPanel((part) => {
-      mounts.push(part);
+    assert.equal(form.field("accounts.tab").value(), "claude", "on open accounts.tab holds Claude");
+    const mountedOnOpen: AccountPart[] = [];
+    const openHtml = renderPanel((part) => {
+      mountedOnOpen.push(part);
       return `[editor:${part}]`;
     });
-    assert.deepEqual(openParts(closed), [], "no part is open after closing the open one");
-    assert.deepEqual(mounts, [], "no part's editor is mounted after closing it");
+    assert.deepEqual(mountedOnOpen, ["claude"], "on open exactly one member is mounted (Claude); no other part's editor mounts before the user opens it");
+    assert.ok(openHtml.includes("[editor:claude]"), "Claude's body is drawn inside its part");
+    for (const other of ACCOUNT_PARTS) if (other !== "claude") assert.ok(!openHtml.includes(`[editor:${other}]`), `on open ${other}'s editor is not drawn`);
+    assert.deepEqual(summaries(openHtml).map((s) => s.name), ACCOUNT_PARTS.map((part) => LABELS[part]), "the panel draws a summary for every provider, in order");
+    assert.deepEqual(summaries(openHtml).filter((s) => s.open).map((s) => s.name), ["Claude"], "only Claude's summary is expanded on open");
+    assert.ok(!/data-fold-group="providers-openai"[\s\S]*?<div class="accounts-part-body"/.test(openHtml.replace(/<fieldset[^>]*data-fold-group="providers-claude"[\s\S]*?<\/fieldset>/, "")), "a closed, never-opened part draws no body");
+
+    for (const a of ACCOUNT_PARTS) {
+      if (a === "claude") continue;
+      // The person opens part a through the screen's own open-part switch: it picks accounts.tab, the exclusive field.
+      sc.state.setOpen(a);
+      await new Promise((r) => setTimeout(r, 2));
+      assert.equal(form.field("accounts.tab").value(), a, `opening ${a} picks accounts.tab`);
+      const mounts: AccountPart[] = [];
+      const out = renderPanel((part) => {
+        mounts.push(part);
+        return `[editor:${part}]`;
+      });
+      assert.deepEqual(mounts, [a], `${a} opened: ${a}'s editor mounts and no other part's editor mounts`);
+      assert.ok(out.includes(`[editor:${a}]`), `${a}: its body is drawn inside its part`);
+      for (const other of ACCOUNT_PARTS) if (other !== a) assert.ok(!out.includes(`[editor:${other}]`), `${a} opened: ${other}'s editor is not drawn before it is opened`);
+      assert.deepEqual(summaries(out).filter((s) => s.open).map((s) => s.name), [LABELS[a]], `${a} opened: only its summary is expanded`);
+      // Open another part: the one open before closes in the field, so the exclusive group keeps one member open.
+      const next = ACCOUNT_PARTS[(ACCOUNT_PARTS.indexOf(a) + 1) % ACCOUNT_PARTS.length]!;
+      sc.state.setOpen(next);
+      await new Promise((r) => setTimeout(r, 2));
+      assert.equal(form.field("accounts.tab").value(), next, `opening ${next} after ${a} picks ${next}`);
+      const mountsNext: AccountPart[] = [];
+      renderPanel((part) => {
+        mountsNext.push(part);
+        return `[editor:${part}]`;
+      });
+      assert.deepEqual(mountsNext, [next], `opened ${next} after ${a}: only ${next}'s editor mounts on open`);
+    }
   } finally {
     sc.state.reset();
   }

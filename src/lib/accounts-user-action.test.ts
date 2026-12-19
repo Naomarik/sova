@@ -168,10 +168,11 @@ test("B1: opening OpenAI first or Antigravity first registers its slice before t
     const props = { fields: Object.fromEntries(IDS.map((id) => [id, form.field(id)])), part: (id: string, spec: unknown) => (form.part as Function)(id, spec), copy: { replace: "Replace", "open-mesh": "Open Mesh", cancel: "Cancel" } } as unknown as EditorProps<any>;
     sc.editors.accounts!(props);
     live.opened.set(new Set([part]));
+    await form.load();
     live.keys.set({ rows: [], others: [], revealAllowed: false, meshSharesLogins: false, signIns: { claude: false, openai: false } });
     if (part === "openai") live.openai.set({ signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
     else live.anti.set({ enabled: true, status: { state: "signed-in", version: "1.2.3", checkedAt: NOW }, usage: null, checking: false });
-    sc.state.ui.open[1](part);
+    sc.state.setOpen(part);
     const html = (await renderToStringAsync((() => shell.drawAccountsShell(props, ctx)) as never)).replace(/<!--[\s\S]*?-->/g, "");
     assert.match(html, part === "openai" ? /data-item="accounts\.openai-sign-in#intro"/ : /data-item="accounts\.antigravity#intro"/, `${part} body drew`);
     sc.state.reset();

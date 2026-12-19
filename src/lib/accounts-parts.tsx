@@ -1,31 +1,47 @@
 /**
  * Settings → Accounts' provider parts panel (§1 Providers, design J): the eight provider parts, in today's order, as
- * disclosures closed to a status line (twisty + name + status dot and spoken status), the browser's remembered part
- * (`accounts.tab`, saved through its kit field when a part is opened) and the hidden marks the parity inventory reads.
- * The panel lives in the screen's entry chunk so the closed parts draw on open without any provider's editor code;
- * the caller supplies each part's body — the app's shell (src/lib/accounts-shell.tsx) loads the opened provider's
- * editor lazily, while the static editor (src/lib/accounts-editor.tsx, R1's SSR render) supplies them synchronously.
- * At most one part is open (and its body mounted) at a time: opening another closes the one before it.
+ * Kit 68 folded groups closed to a status line (twisty + name + status dot and spoken status), the browser's remembered
+ * part (`accounts.tab`, through its kit choice field: the open member is the one the field holds, and opening another
+ * picks its value, saving at once), and the hidden marks the parity inventory reads. The panel lives in the screen's
+ * entry chunk so the closed parts draw on open without any provider's editor code; the caller supplies each part's
+ * body — the app's shell (src/lib/accounts-shell.tsx) loads the opened provider's editor lazily, while the static
+ * editor (src/lib/accounts-editor.tsx, R1's SSR render) supplies them synchronously. Kit's fold drawer mounts a body
+ * when first opened and keeps it mounted hidden once seen (ACC-006: a sign-in in progress survives a switch until the
+ * visit ends); the exclusive group keeps exactly one member open.
  */
-import { For, Show, type JSX } from "solid-js";
-import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
+import { For, Show, type Component, type JSX } from "solid-js";
+import type { EditorProps, FieldBinding, FoldView, FormBinding, GroupDrawerProps } from "../../shared/settings-kit";
+import { GROUP_DRAWER } from "../components/form/group";
+import { ACCOUNT_PARTS, isPart, type AccountPart } from "./settings-forms/accounts";
 import { ACCOUNT_TAB_LABELS, tabMark, type ChipTone } from "./provider-keys-view";
 import { antigravityChip } from "./antigravity-chip";
 import { sentence } from "./accounts-text";
 import type { AccountsEditorCtx } from "./accounts-runtime";
-import type { AccountPart } from "./settings-forms/accounts";
 
 const Dot = (props: { tone: ChipTone }) => <i class={`accounts-tab-dot${props.tone ? ` accounts-tab-dot-${props.tone}` : ""}`} aria-hidden="true" />;
 
 /** One provider part's body renderer: the opened part's editor, given the editor props and the factory's context. */
 export type AccountPartBody = (part: AccountPart, props: EditorProps<any>, ctx: AccountsEditorCtx) => JSX.Element;
 
-/** The panel: the provider parts' disclosures and summaries, with each opened part's body drawn by `body`. */
+const Drawer = GROUP_DRAWER as unknown as Component<GroupDrawerProps>;
+
+/** The panel: the provider parts' folded groups and summaries, with each opened part's body drawn by `body`. */
 export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorCtx; body: AccountPartBody }): JSX.Element {
   const { props, ctx } = p;
-  const { live, open, setOpenPart } = ctx;
-  const openSection = (part: AccountPart): boolean => open() === part;
+  const { live } = ctx;
   const tabF = (): FieldBinding<string> => props.fields["accounts.tab"] as FieldBinding<string>;
+  /** The part open now, as the factory holds it (null before the screen opens on a part: all folded closed). */
+  const openNow = (): string | undefined => ctx.open() ?? undefined;
+  // Kit 68's exclusive fold reads its choice field through the binding's value()/pick(). This adapter presents the
+  // screen's own open part as that field's value and sends a fold summary's own pick through the factory's
+  // setOpenPart (which remembers the part in accounts.tab, reads its endpoints and clears per-item state).
+  const openField = (): FieldBinding<string> => {
+    const real = tabF();
+    return { ...real, value: openNow, pick: (v: string) => ctx.setOpenPart(isPart(v) ? v : null) };
+  };
+  const viewForm = (): FormBinding<any> =>
+    ({ spec: { screen: "accounts", label: "Accounts", saves: "immediate", settings: ["accounts.tab"] }, field: () => openField() }) as unknown as FormBinding<any>;
+  const reading = (): boolean => !tabF().form.loaded() && tabF().form.loadError() === null;
   const tabAtOnce = () => {
     const at = tabF().atOnce();
     return at?.state === "failed" ? sentence(at.failure.message) : null;
@@ -37,37 +53,20 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
     }
     return tabMark(part, live.keys.get() ?? undefined);
   };
-  const choose = (part: AccountPart) => setOpenPart(open() === part ? null : part);
-
-  const Summary = (sp: { part: AccountPart }): JSX.Element => {
+  const Mark = (sp: { part: AccountPart }): JSX.Element => {
     const m = () => tabRow(sp.part);
-    const isOpen = () => openSection(sp.part);
     return (
-      <summary
-        class="accounts-part-summary"
-        onClick={(e) => {
-          e.preventDefault();
-          choose(sp.part);
-        }}
-      >
-        <span class="accounts-part-twisty" aria-hidden="true">{isOpen() ? "▾" : "▸"}</span>
-        <span class="accounts-part-name">{ACCOUNT_TAB_LABELS[sp.part]}</span>
-        <span class="accounts-part-mark" data-item="accounts.tab#marks" aria-label={m().words ? `${ACCOUNT_TAB_LABELS[sp.part]}: ${m().words}` : ACCOUNT_TAB_LABELS[sp.part]}>
-          <Dot tone={m().tone} />
-          <span>{m().words}</span>
-        </span>
-      </summary>
+      <span class="accounts-part-mark" data-item="accounts.tab#marks" aria-label={m().words ? `${ACCOUNT_TAB_LABELS[sp.part]}: ${m().words}` : ACCOUNT_TAB_LABELS[sp.part]}>
+        <Dot tone={m().tone} />
+        <span>{m().words}</span>
+      </span>
     );
   };
-
-  const Part = (sp: { part: AccountPart }): JSX.Element => (
-    <details class="disc boxed accounts-part" data-part={sp.part} open={openSection(sp.part)}>
-      <Summary part={sp.part} />
-      <div class="disc-body" hidden={!openSection(sp.part)}>
-        <Show when={openSection(sp.part)}>{p.body(sp.part, props, ctx)}</Show>
-      </div>
-    </details>
+  // One status view per part's fold summary: the live dot and words (fold.status names one of these views).
+  const views: NonNullable<FoldView["views"]> = Object.fromEntries(
+    ACCOUNT_PARTS.map((part) => [`accounts-status-${part}`, () => <Mark part={part} />]),
   );
+  const view: FoldView = { page: { screen: "accounts" }, forms: [viewForm()], views };
 
   return (
     <div
@@ -104,11 +103,25 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
           A sign-in section stays alive once opened; a shown key hides when its part closes.
         </div>
 
-        <Part part="claude" />
-        <Part part="openai" />
-        <Part part="antigravity" />
-        <For each={["ollama-cloud", "deepseek", "zai", "fireworks"] as const}>{(part) => <Part part={part} />}</For>
-        <Part part="other" />
+        <Show when={!reading()}>
+          <For each={ACCOUNT_PARTS}>
+            {(part) => (
+              <Drawer
+                view={view}
+                group={ACCOUNT_TAB_LABELS[part]}
+                fold={{ summary: ACCOUNT_TAB_LABELS[part], status: `accounts-status-${part}`, exclusive: { field: "accounts.tab", value: part } }}
+                items={[]}
+                sectionId="providers"
+                path={`providers-${part}`}
+                renderItems={() => (
+                  <div class="accounts-part-body" data-part={part}>
+                    {p.body(part, props, ctx)}
+                  </div>
+                )}
+              />
+            )}
+          </For>
+        </Show>
       </div>
     </div>
   );

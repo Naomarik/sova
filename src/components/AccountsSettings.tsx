@@ -9,7 +9,12 @@ import { followMeshHostName, followMeshLogins, followMeshSubscriptions } from ".
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { accountTabRequest } from "../lib/settings-nav";
 import { PageView } from "./form/page";
+import { FOLD_DRAWER } from "./form/fold";
+import { GROUP_DRAWER } from "./form/group";
 import "./ProviderKeys.css";
+
+/** Accounts' page drawers (Kit 68): its provider parts are folded groups with an exclusive accounts.tab. */
+export const ACCOUNTS_ROW_DRAWERS = { fold: FOLD_DRAWER, group: GROUP_DRAWER };
 
 const accountsLive = createAccountsLive(solidCells);
 const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
@@ -94,7 +99,7 @@ export function AccountsSettings() {
   createEffect(() => {
     const target = accountScreen.state.scrollTo();
     if (!target || typeof document === "undefined") return;
-    const el = document.querySelector(`[data-part="${target}"]`);
+    const el = document.querySelector(`[data-fold-group="providers-${target}"]`);
     el?.scrollIntoView?.({ block: "start" });
     accountScreen.state.clearScroll();
   });
@@ -105,7 +110,7 @@ export function AccountsSettings() {
     accountsForm.reset();
   });
 
-  return <PageView page={PAGE} forms={[accountsForm]} words={ACCOUNTS_WORDS} editors={accountScreen.editors} actions={accountScreen.actions} facts={accountScreen.facts} />;
+  return <PageView page={PAGE} forms={[accountsForm]} words={ACCOUNTS_WORDS} editors={accountScreen.editors} actions={accountScreen.actions} facts={accountScreen.facts} rowDrawers={ACCOUNTS_ROW_DRAWERS} />;
 }
 
 export default AccountsSettings;

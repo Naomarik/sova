@@ -159,7 +159,7 @@ function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.E
  * list source; the tests call this same factory over their own forms and transport.
  */
 export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
-  const { actions, refresh, tryAgain, themeFonts } = themesActions(forms, t, o);
+  const { actions, refresh, themeFonts } = themesActions(forms, t, o);
   const facts = themesFacts(t, solidCells);
 
   /** Theme files: the load error, the folder error and the failed files gathered with their reasons. */
@@ -179,7 +179,7 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
                 tone="error"
                 title="Couldn't load the theme list"
                 body={`The theme you're wearing is unchanged. ${message()}`}
-                action={<ButtonRow action={tryAgain} />}
+                action={<ButtonRow action={refresh} label="Try Again" />}
               />
             </div>
           )}
@@ -195,6 +195,7 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
                   </>
                 }
                 body="Your own themes aren't listed; the built-in ones still work. Retry or check the folder's permissions."
+                action={<ButtonRow action={refresh} label="Retry" />}
               />
             </div>
           )}
@@ -263,7 +264,7 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
     preview,
   };
 
-  return { words: THEMES_WORDS, views, editors, facts, actions, refresh, tryAgain, themeFonts };
+  return { words: THEMES_WORDS, views, editors, facts, actions, refresh, themeFonts };
 }
 
 // ---- The live screen's one form and its factory parts (the screen component imports these).

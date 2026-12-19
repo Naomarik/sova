@@ -89,8 +89,9 @@ export interface ScreenOverrides {
 
 /**
  * The screen's declared buttons over one form: Refresh (the page's button row, after the Theme files view's count),
- * Try Again (the list-error banner) and Use Theme Fonts (off on Theme default). The one refresh run reads the list
- * again, reconciles the picks and brings the row values along.
+ * and Use Theme Fonts (off on Theme default). The list-error banner's Try Again and the folder-error banner's Retry
+ * are placements of the same declared themes.refresh (Kit 82), so no declaration is copied and nothing is cast. The
+ * one refresh run reads the list again, reconciles the picks and brings the row values along.
  */
 export function themesActions(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
   const form = (forms.find((f) => f.label === "Themes") ?? forms[0])!;
@@ -98,7 +99,6 @@ export function themesActions(forms: readonly FormBinding<any>[], t: Transport =
   const waits = (): string | null => (!form.loaded() ? (form.loadError() ?? "Not read yet.") : form.saving() ? "Saving…" : null);
 
   const refreshDecl = THEMES["themes.refresh"] as Action;
-  const tryAgainDecl = { ...refreshDecl, id: "themes.refresh#try-again", label: "Try Again" } as unknown as Action;
   const fontsDecl = THEMES["themes.theme-fonts"] as Action;
 
   const runRefresh = async (tr: Transport): Promise<SaveOutcome> => {
@@ -113,7 +113,6 @@ export function themesActions(forms: readonly FormBinding<any>[], t: Transport =
   };
 
   const refresh = o.actions?.["themes.refresh"] ?? createAction(refreshDecl, runRefresh, t, solidCells, { disabled: waits });
-  const tryAgain = createAction(tryAgainDecl, runRefresh, t, solidCells, { disabled: waits });
   const fontsAtDefault = (): boolean => field<string | null>("themes.text-font").value() === null && field<string | null>("themes.code-font").value() === null;
   const themeFonts =
     o.actions?.["themes.theme-fonts"] ??
@@ -133,5 +132,5 @@ export function themesActions(forms: readonly FormBinding<any>[], t: Transport =
     "themes.refresh": refresh,
     "themes.theme-fonts": themeFonts,
   };
-  return { actions, refresh, tryAgain, themeFonts };
+  return { actions, refresh, themeFonts };
 }

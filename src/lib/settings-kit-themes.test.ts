@@ -260,10 +260,26 @@ test("Theme files shows the folder error, the failed files, the count and the pa
   assert.match(banner, />Try Again</);
   served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA]);
   const a = themesActions([form], transport);
-  assert.deepEqual(await a.tryAgain.press(() => Promise.resolve(true)), { status: "saved", notes: [] });
+  assert.deepEqual(await a.refresh.press(() => Promise.resolve(true)), { status: "saved", notes: [] });
   assert.equal(themeListError(), null);
   assert.equal(themeList()?.themes.length, 3);
   assert.equal(elementsOf(render(form, a.actions), "frame:themes#load-error").length, 0);
+});
+
+test("the folder error banner's Retry button is today's word over themes.refresh (Kit 82)", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, NEON_BROKEN], "EACCES: permission denied, scandir '/home/u/.pi/agent/sova/themes'");
+  noteThemeList(served);
+  const form = await loaded();
+  const a = themesActions([form], transport);
+  const out = render(form, a.actions);
+  const banner = elementsOf(out, "themes.files#folder-error")[0]!;
+  assert.match(banner, /<div class="field row-button" data-row="themes\.refresh" data-item="themes\.refresh">/);
+  assert.match(banner, />Retry<\/button>/);
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  assert.deepEqual(await a.refresh.press(() => Promise.resolve(true)), { status: "saved", notes: [] });
+  assert.equal(themeList()?.error, undefined, "the list error clears once the read lands");
+  assert.equal(themeList()?.themes.length, 2);
 });
 
 test("Refresh reads the list again, with its busy state while it runs", async () => {
@@ -280,7 +296,9 @@ test("Refresh reads the list again, with its busy state while it runs", async ()
   await Promise.resolve();
   assert.equal(a.refresh.running(), true);
   const runningOut = render(form, a.actions);
-  assert.match(runningOut, /<button[^>]*data-item="themes\.refresh"[^>]*aria-busy="true"/);
+  const refreshRow = elementsOf(runningOut, "themes.refresh")[0]!;
+  assert.match(refreshRow, /<div class="field row-button" data-row="themes\.refresh" data-item="themes\.refresh">/);
+  assert.match(refreshRow, /<button[^>]*aria-busy="true"[^>]*>Refresh<\/button>/);
   release!();
   assert.deepEqual(await pressed, { status: "saved", notes: [] });
   assert.equal(a.refresh.running(), false);
@@ -294,7 +312,9 @@ test("Use Theme Fonts is off on Theme default, clears both overrides and announc
   const a = themesActions([form], transport);
   assert.equal(a.themeFonts.disabled(), "", "already on the theme's fonts: the button is off (with no reason line)");
   const offOut = render(form, a.actions);
-  assert.match(offOut, /<button[^>]*data-item="themes\.theme-fonts"[^>]*disabled/);
+  const offRow = elementsOf(offOut, "themes.theme-fonts")[0]!;
+  assert.match(offRow, /<div class="field row-button" data-row="themes\.theme-fonts" data-item="themes\.theme-fonts">/);
+  assert.match(offRow, /<button[^>]*\sdisabled\b[^>]*>Use Theme Fonts<\/button>/);
   assert.ok(!offOut.includes("Text: "), "no pick line while both are Theme default");
   // A pick on: the rows show it, the preview names both faces, the button is on.
   setTypography({ text: "inter", mono: "fira-code" });
@@ -302,8 +322,9 @@ test("Use Theme Fonts is off on Theme default, clears both overrides and announc
   await form.load();
   assert.equal(a.themeFonts.disabled(), null);
   const onOut = render(form, a.actions);
-  assert.match(onOut, /<button[^>]*data-item="themes\.theme-fonts"[^>]*>Use Theme Fonts</);
-  assert.doesNotMatch(/<button[^>]*data-item="themes\.theme-fonts"[^>]*disabled/.exec(onOut)?.[0] ?? "", /./, "the button is on");
+  const onRow = elementsOf(onOut, "themes.theme-fonts")[0]!;
+  assert.match(onRow, />Use Theme Fonts<\/button>/);
+  assert.doesNotMatch(onRow, /\sdisabled\b/, "the button is on");
   assert.match(textOf(onOut), /Text: Inter · Code: Fira Code/);
   assert.match(textOf(elementsOf(onOut, "themes.text-font")[0]!), /Inter/);
   assert.match(textOf(elementsOf(onOut, "themes.code-font")[0]!), /Fira Code/);
@@ -318,7 +339,7 @@ test("Use Theme Fonts is off on Theme default, clears both overrides and announc
   assert.equal(form.field("themes.code-font" as never).value(), null);
   assert.equal(a.themeFonts.disabled(), "");
   const afterOut = render(form, a.actions);
-  assert.match(afterOut, /<button[^>]*data-item="themes\.theme-fonts"[^>]*disabled/);
+  assert.match(elementsOf(afterOut, "themes.theme-fonts")[0]!, /<button[^>]*\sdisabled\b[^>]*>Use Theme Fonts<\/button>/);
   assert.ok(!afterOut.includes("Text: "), "the pick line is gone after the reset");
   assert.match(textOf(elementsOf(afterOut, "themes.text-font")[0]!), /Theme default/);
 });

@@ -13,8 +13,6 @@ import type { Page } from "../../../shared/settings-kit";
  *   native selects wait on item 24 (a select row).
  * - the "· {n}" count sits under the static "Dark themes" / "Light themes" section headings until item 59 (a title's
  *   suffix from a view) lands.
- * - the folder-error banner has no Retry button yet (Kit item 82, a per-placement button label); its text keeps
- *   today's "Retry or check the folder's permissions."
  */
 export const PAGE = {
   screen: "themes",
@@ -49,6 +47,7 @@ export const PAGE = {
         {
           view: "theme-files",
           parts: ["frame:themes#load-error", "themes.files#folder-error", "themes.files#failed"],
+          actions: ["themes.refresh"],
         },
         { fact: "themes.files" },
         { button: "themes.refresh" },

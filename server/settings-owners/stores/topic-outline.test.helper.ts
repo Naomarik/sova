@@ -1,5 +1,6 @@
-// What the owner reads from the file is the chain it runs: kept here under the key it lives at.
-import { readSummarizerSettings, viaFile } from "../helpers.test.helper";
+// What the owner reads from the file is the summary line it runs: its stored summarizers as Settings names them, else
+// the extension's defaults, under the key it lives at.
+import { lineModelsOfDoc } from "../../../pi-config/extensions/topic-outline/config.ts";
 import type { StoreOwner } from "../helpers.test.helper";
 
-export const STORE_OWNER: StoreOwner = { read: (doc) => ({ summarizers: viaFile(readSummarizerSettings)(doc).settings }), base: {} };
+export const STORE_OWNER: StoreOwner = { read: (doc) => ({ summarizers: lineModelsOfDoc(doc) }), base: {} };

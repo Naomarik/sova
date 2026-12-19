@@ -11,7 +11,7 @@
  */
 import { createEffect, onCleanup, onMount } from "solid-js";
 import type { McpServerRow, McpServers, McpSignIn } from "../../shared/mcp";
-import type { ActionBinding, FormBinding, FormSpec, PartBinding, PartSpec, SaveOutcome, Transport, Values } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, FormBinding, FormSpec, PartBinding, PartSpec, SaveOutcome, Transport, Values } from "../../shared/settings-kit";
 import { MCP_SERVERS } from "../../shared/settings/mcp-servers";
 import { APPROVE_CHANGED, nameTaken, pastedName, signInTitle, waitingLine, type AddWay } from "./mcp";
 import {
@@ -27,7 +27,7 @@ import {
   signInAddressPart,
   type AddDraft,
 } from "./mcp-servers-parts";
-import { clearActionConfirms, createAction } from "./settings-kit/actions";
+import { clearActionConfirms, createAction, createActionPart } from "./settings-kit/actions";
 import type { Cell, Cells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import {
@@ -112,19 +112,21 @@ export interface McpViewSource {
   checkAction(row: McpServerRow): ActionBinding;
   removeAction(row: McpServerRow): ActionBinding;
   removeSecretAction(row: McpServerRow, name: string): ActionBinding;
+  /** Kit action-part bindings (ButtonRow over createActionPart) for the sign-in and secret part buttons. */
+  saveSecretAction(row: McpServerRow, name: string): ActionPartBinding;
+  cancelSignInAction(row: McpServerRow): ActionPartBinding;
+  openPageAction(row: McpServerRow): ActionPartBinding;
+  finishAction(row: McpServerRow): ActionPartBinding;
   /** Paste from Another Tool fills Name automatically only when the pasted definition names exactly one server. */
   applyPastedName(): void;
   pressAdd(): Promise<void>;
   pressSaveEdit(): Promise<void>;
   toggleRow(row: McpServerRow): void;
   openRow(id: string): void;
-  pressSaveSecret(row: McpServerRow, name: string): Promise<void>;
   pressReplaceSecret(row: McpServerRow, name: string): void;
   pressCancelReplaceSecret(row: McpServerRow, name: string): void;
   openSignIn(row: McpServerRow): void;
   closeSignIn(): void;
-  pressOpenPage(row: McpServerRow): Promise<void>;
-  pressFinish(row: McpServerRow): Promise<void>;
   onFormKeyDown(e: FormKeyEvent): void;
   signInTitle(name: string): string;
   pressEscapeSignIn(): void;
@@ -393,6 +395,10 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
   const checkBindings = new Map<string, ActionBinding>();
   const removeBindings = new Map<string, ActionBinding>();
   const removeSecretBindings = new Map<string, ActionBinding>();
+  const saveSecretBindings = new Map<string, ActionPartBinding>();
+  const cancelSignInBindings = new Map<string, ActionPartBinding>();
+  const openPageBindings = new Map<string, ActionPartBinding>();
+  const finishBindings = new Map<string, ActionPartBinding>();
   let addBindingCache: ActionBinding | null = null;
   const clearActionBindings = (): void => {
     addBindingCache = null;
@@ -401,6 +407,10 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     checkBindings.clear();
     removeBindings.clear();
     removeSecretBindings.clear();
+    saveSecretBindings.clear();
+    cancelSignInBindings.clear();
+    openPageBindings.clear();
+    finishBindings.clear();
   };
 
   function addAction(): ActionBinding {
@@ -684,28 +694,55 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     secretPartOf(row.id, name).input("");
     patchRow(row.id, { replacing: (rowUi(row.id).replacing ?? []).filter((n) => n !== name) });
   };
-  const pressSaveSecret = async (row: McpServerRow, name: string): Promise<void> => {
-    if (rowUi(row.id).busy) return;
-    const binding = secretPartOf(row.id, name);
-    const value = String(binding.value() ?? binding.text()).trim();
-    if (!value) return;
-    patchRow(row.id, { busy: true, error: null });
-    try {
-      // Only Save Secret sends a secret: its own PUT (the box's text is never a form value, Desk 3 P1); the route
-      // answers the row, so no list read follows (P3).
-      const a = await mcpApi.saveSecret(deps.transport, row.id, name, value);
-      if (!a.ok) {
-        patchRow(row.id, { error: sentence(a.message) });
-        return;
-      }
-      binding.input("");
-      patchRow(row.id, { replacing: (rowUi(row.id).replacing ?? []).filter((n) => n !== name) });
-      replaceRow(a.body);
-      await syncRowsForm();
-    } finally {
-      patchRow(row.id, { busy: false });
+  function saveSecretAction(row: McpServerRow, name: string): ActionPartBinding {
+    const key = `${row.id}\0${name}`;
+    let b = saveSecretBindings.get(key);
+    if (!b) {
+      const rowId = row.id;
+      const secretName = name;
+      let self!: ActionPartBinding;
+      b = createActionPart(
+        MCP_SERVERS["mcp-servers.secrets"],
+        "save",
+        async (t): Promise<SaveOutcome> => {
+          if (rowUi(rowId).busy) return { status: "skipped", why: "busy" };
+          const binding = secretPartOf(rowId, secretName);
+          const value = String(binding.value() ?? binding.text()).trim();
+          if (!value) return { status: "skipped", why: "invalid" };
+          patchRow(rowId, { busy: true, error: null });
+          try {
+            // Only Save Secret sends a secret: its own PUT (the box's text is never a form value, Desk 3 P1); the route
+            // answers the row, so no list read follows (P3).
+            const a = await mcpApi.saveSecret(t, rowId, secretName, value);
+            if (!a.ok) {
+              patchRow(rowId, { error: sentence(a.message) });
+              return { status: "skipped", why: "clean" };
+            }
+            binding.input("");
+            patchRow(rowId, { replacing: (rowUi(rowId).replacing ?? []).filter((n) => n !== secretName) });
+            replaceRow(a.body);
+            await syncRowsForm();
+            return done;
+          } finally {
+            patchRow(rowId, { busy: false });
+          }
+        },
+        deps.transport,
+        deps.cells,
+        {
+          disabled: () => {
+            const why = rowWhy(rowId, () => self.running());
+            if (why !== null) return why;
+            const binding = secretPartOf(rowId, secretName);
+            return String(binding.value() ?? binding.text()).trim() ? null : "";
+          },
+        },
+      );
+      self = b;
+      saveSecretBindings.set(key, b);
     }
-  };
+    return b;
+  }
 
   // ---- the sign-in dialog ----------------------------------------------------------------------------------------
 
@@ -756,48 +793,117 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
   const pressEscapeSignIn = (): void => {
     closeSignIn();
   };
-  const pressOpenPage = async (row: McpServerRow): Promise<void> => {
-    const cur = state.signIn.get();
-    if (!cur || cur.rowId !== row.id) return;
-    if (cur.flow?.state === "starting") return;
-    const known = cur.flow?.state === "waiting" ? cur.flow.url : null;
-    const handle = deps.openBlank();
-    if (known) {
-      handle?.navigate(known);
-      return;
+  function cancelSignInAction(row: McpServerRow): ActionPartBinding {
+    let b = cancelSignInBindings.get(row.id);
+    if (!b) {
+      b = createActionPart(
+        MCP_SERVERS["mcp-servers.sign-ins"],
+        "cancel",
+        async (): Promise<SaveOutcome> => {
+          closeSignIn();
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+      );
+      cancelSignInBindings.set(row.id, b);
     }
-    state.signIn.set({ ...cur, error: null, flow: { state: "starting" } });
-    const a = await mcpApi.startSignIn(deps.transport, row.id);
-    const now = state.signIn.get();
-    if (!now || now.rowId !== row.id) {
-      handle?.close();
-      return;
+    return b;
+  }
+  function openPageAction(row: McpServerRow): ActionPartBinding {
+    let b = openPageBindings.get(row.id);
+    if (!b) {
+      const rowId = row.id;
+      let self!: ActionPartBinding;
+      b = createActionPart(
+        MCP_SERVERS["mcp-servers.sign-ins"],
+        "open-page",
+        async (t): Promise<SaveOutcome> => {
+          const cur = state.signIn.get();
+          if (!cur || cur.rowId !== rowId) return { status: "skipped", why: "clean" };
+          if (cur.flow?.state === "starting") return { status: "skipped", why: "busy" };
+          const known = cur.flow?.state === "waiting" ? cur.flow.url : null;
+          const handle = deps.openBlank();
+          if (known) {
+            handle?.navigate(known);
+            return done;
+          }
+          state.signIn.set({ ...cur, error: null, flow: { state: "starting" } });
+          const a = await mcpApi.startSignIn(t, rowId);
+          const now = state.signIn.get();
+          if (!now || now.rowId !== rowId) {
+            handle?.close();
+            return { status: "skipped", why: "clean" };
+          }
+          if (!a.ok) {
+            handle?.close();
+            state.signIn.set({ ...cur, flow: null, error: sentence(a.message), sending: false });
+            return { status: "skipped", why: "clean" };
+          }
+          if (a.body.state === "waiting") handle?.navigate(a.body.url);
+          else handle?.close();
+          takeSignIn(rowId, a.body);
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        {
+          disabled: () => {
+            const cur = state.signIn.get();
+            if (!cur || cur.rowId !== rowId) return "";
+            if (cur.flow?.state !== "starting") return null;
+            return self.running() ? null : "";
+          },
+        },
+      );
+      self = b;
+      openPageBindings.set(row.id, b);
     }
-    if (!a.ok) {
-      handle?.close();
-      state.signIn.set({ ...cur, flow: null, error: sentence(a.message), sending: false });
-      return;
+    return b;
+  }
+  function finishAction(row: McpServerRow): ActionPartBinding {
+    let b = finishBindings.get(row.id);
+    if (!b) {
+      const rowId = row.id;
+      let self!: ActionPartBinding;
+      b = createActionPart(
+        MCP_SERVERS["mcp-servers.sign-ins"],
+        "finish",
+        async (t): Promise<SaveOutcome> => {
+          const cur = state.signIn.get();
+          if (!cur || cur.rowId !== rowId) return { status: "skipped", why: "clean" };
+          if (cur.sending) return { status: "skipped", why: "busy" };
+          const address = signInAddress(rowId).text().trim();
+          if (!address) return { status: "skipped", why: "invalid" };
+          state.signIn.set({ ...cur, sending: true, error: null });
+          const a = await mcpApi.finishSignIn(t, rowId, address);
+          const now = state.signIn.get();
+          if (!now || now.rowId !== rowId) return { status: "skipped", why: "clean" };
+          if (!a.ok) {
+            state.signIn.set({ ...now, sending: false, error: sentence(a.message) });
+            return { status: "skipped", why: "clean" };
+          }
+          state.signIn.set({ ...now, sending: false });
+          takeSignIn(rowId, a.body);
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        {
+          busy: "Signing In…",
+          disabled: () => {
+            const cur = state.signIn.get();
+            if (!cur || cur.rowId !== rowId) return "";
+            if (cur.sending) return self.running() ? null : "";
+            return signInAddress(rowId).text().trim() ? null : "";
+          },
+        },
+      );
+      self = b;
+      finishBindings.set(row.id, b);
     }
-    if (a.body.state === "waiting") handle?.navigate(a.body.url);
-    else handle?.close();
-    takeSignIn(row.id, a.body);
-  };
-  const pressFinish = async (row: McpServerRow): Promise<void> => {
-    const cur = state.signIn.get();
-    if (!cur || cur.rowId !== row.id || cur.sending) return;
-    const address = signInAddress(row.id).text().trim();
-    if (!address) return;
-    state.signIn.set({ ...cur, sending: true, error: null });
-    const a = await mcpApi.finishSignIn(deps.transport, row.id, address);
-    const now = state.signIn.get();
-    if (!now || now.rowId !== row.id) return;
-    if (!a.ok) {
-      state.signIn.set({ ...now, sending: false, error: sentence(a.message) });
-      return;
-    }
-    state.signIn.set({ ...now, sending: false });
-    takeSignIn(row.id, a.body);
-  };
+    return b;
+  }
 
   const source: McpViewSource = {
     answer: () => state.answer.get(),
@@ -826,13 +932,14 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     pressSaveEdit,
     toggleRow,
     openRow,
-    pressSaveSecret,
+    saveSecretAction,
     pressReplaceSecret,
     pressCancelReplaceSecret,
     openSignIn,
     closeSignIn,
-    pressOpenPage,
-    pressFinish,
+    cancelSignInAction,
+    openPageAction,
+    finishAction,
     onFormKeyDown,
     signInTitle,
     pressEscapeSignIn,

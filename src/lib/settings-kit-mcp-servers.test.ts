@@ -218,7 +218,7 @@ describe("the cards form saves per-row switches and secrets through its own writ
     const secret = w.live.formRows.part("mcp-servers.secrets", secretPart(alpha.id, "API_TOKEN"));
     secret.input("new-value");
     assert.equal(w.live.formRows.field("mcp-servers.secrets").value() !== undefined, true);
-    await w.live.source.pressSaveSecret(w.live.source.servers().find((r) => r.name === "alpha")!, "API_TOKEN");
+    await w.live.source.saveSecretAction(w.live.source.servers().find((r) => r.name === "alpha")!, "API_TOKEN").press(() => Promise.resolve(true));
     await flush();
     assert.equal(readSecret(computer, "alpha", "API_TOKEN"), "new-value");
     assert.equal(secret.text(), "", "the box clears after saving");
@@ -476,10 +476,10 @@ describe("the sign-in dialog (one DOM-free factory, 1.5 s poll)", () => {
     w.live.source.openSignIn(sentry);
     assert.equal(w.timers.length, 2);
     assert.equal(w.timers[1]!.ms, SIGN_IN_POLL_MS);
-    const opening = w.live.source.pressOpenPage(sentry);
+    const opening = w.live.source.openPageAction(sentry).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.live.source.signIn()?.flow?.state, "starting");
-    await w.live.source.pressOpenPage(sentry); // ignored while starting
+    await w.live.source.openPageAction(sentry).press(() => Promise.resolve(true)); // ignored while starting
     assert.equal(calls.filter((c) => c.method === "POST" && c.path === "/api/mcp/rows/sentry/sign-in").length, 1);
     releaseStart();
     await opening;
@@ -494,7 +494,7 @@ describe("the sign-in dialog (one DOM-free factory, 1.5 s poll)", () => {
 
     const box = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("sentry"));
     box.input("https://signin.example/return");
-    await w.live.source.pressFinish(sentry);
+    await w.live.source.finishAction(sentry).press(() => Promise.resolve(true));
     await flush();
     assert.equal(finished, true);
     assert.deepEqual(calls.find((c) => c.path.endsWith("/address"))?.body, { address: "https://signin.example/return" });
@@ -507,11 +507,11 @@ describe("the sign-in dialog (one DOM-free factory, 1.5 s poll)", () => {
     const again = wire({ transport: fake, fetchServers: async () => ({ servers: [sentry] }) });
     await again.live.open();
     again.live.source.openSignIn(sentry);
-    await again.live.source.pressOpenPage(sentry);
+    await again.live.source.openPageAction(sentry).press(() => Promise.resolve(true));
     await flush();
     // Starting was released already; the flow is waiting.
     assert.equal(again.live.source.signIn()?.flow?.state, "waiting");
-    again.live.source.closeSignIn();
+    await again.live.source.cancelSignInAction(sentry).press(() => Promise.resolve(true));
     await flush();
     assert.equal(again.live.source.signIn(), null);
     assert.ok(calls.some((c) => c.method === "DELETE" && c.path === "/api/mcp/rows/sentry/sign-in"));
@@ -584,7 +584,7 @@ describe("per-item temporary state resets on switching server, leaving the scree
     // Sign-in in progress on alpha, then Sign In on beta: alpha's sign-in is cancelled and its address box cleared.
     w.live.source.openSignIn(alpha);
     const alphaTimer = w.timers.at(-1)!;
-    await w.live.source.pressOpenPage(alpha);
+    await w.live.source.openPageAction(alpha).press(() => Promise.resolve(true));
     await flush();
     const alphaBox = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("alpha"));
     alphaBox.input("https://alpha.example/return");
@@ -614,7 +614,7 @@ describe("per-item temporary state resets on switching server, leaving the scree
     const w = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
     await w.live.open();
     w.live.source.openSignIn(alpha);
-    await w.live.source.pressOpenPage(alpha);
+    await w.live.source.openPageAction(alpha).press(() => Promise.resolve(true));
     await flush();
     assert.ok(w.timers.length >= 2);
     w.live.dispose();
@@ -760,7 +760,7 @@ describe("Desk 3 P1: a secret typed but not saved is not carried by another save
     box.input("new-value");
     const beforeSave = c.calls.length;
     const alphaNow = w.live.source.servers().find((r) => r.name === "alpha")!;
-    await w.live.source.pressSaveSecret(alphaNow, "API_TOKEN");
+    await w.live.source.saveSecretAction(alphaNow, "API_TOKEN").press(() => Promise.resolve(true));
     await flush();
     assert.deepEqual(c.since(beforeSave), [`PUT /api/mcp/rows/${alpha.id}/secrets/API_TOKEN`], "Save Secret sends only its own PUT");
     assert.deepEqual(c.calls.slice(beforeSave)[0]!.body, { value: "new-value" });
@@ -905,7 +905,7 @@ describe("Desk 3 P3: request counts match today's screen", () => {
     const box = w.live.formRows.part("mcp-servers.secrets", secretPart(alpha.id, "API_TOKEN"));
     box.input("another");
     const beforeSave = c.calls.length;
-    await w.live.source.pressSaveSecret(w.live.source.servers().find((r) => r.id === alpha.id)!, "API_TOKEN");
+    await w.live.source.saveSecretAction(w.live.source.servers().find((r) => r.id === alpha.id)!, "API_TOKEN").press(() => Promise.resolve(true));
     await flush();
     assert.deepEqual(c.since(beforeSave), [`PUT /api/mcp/rows/${alpha.id}/secrets/API_TOKEN`], "Save Secret sends only its PUT");
 
@@ -991,13 +991,13 @@ describe("Desk 3 P4: the component's own bindings hold the work", () => {
     const w = wire({ transport: fake, fetchServers: async () => ({ servers: [sentry] }) });
     await w.live.open();
     w.live.source.openSignIn(sentry);
-    await w.live.source.pressOpenPage(sentry);
+    await w.live.source.openPageAction(sentry).press(() => Promise.resolve(true));
     await flush();
     const box = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("sentry"));
-    await w.live.source.pressFinish(sentry);
+    await w.live.source.finishAction(sentry).press(() => Promise.resolve(true));
     assert.equal(calls.filter((c) => c.path.endsWith("/address")).length, 0, "a blank address sends nothing");
     box.input("https://signin.example/return");
-    await w.live.source.pressFinish(sentry);
+    await w.live.source.finishAction(sentry).press(() => Promise.resolve(true));
     await flush();
     assert.equal(finished, true);
     assert.deepEqual(calls.filter((c) => c.path.endsWith("/address")).map((c) => c.body), [{ address: "https://signin.example/return" }], "Finish Sign-In posts the typed address");
@@ -1019,7 +1019,7 @@ describe("Desk 3 P4: the component's own bindings hold the work", () => {
     const w = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha, beta] }) });
     await w.live.open();
     w.live.source.openSignIn(beta);
-    await w.live.source.pressOpenPage(beta);
+    await w.live.source.openPageAction(beta).press(() => Promise.resolve(true));
     await flush();
     const heldA = heldAsk();
     const pending = w.live.source.removeAction(alpha).press(heldA.ask);
@@ -1100,7 +1100,7 @@ describe("Desk 3 P5: typed secret text survives any form save or re-read", () =>
     await flush();
     assert.equal(box.text(), "half-typed", "a list re-read cleared the secret box being typed in");
     // Save Secret clears it, and it stays clear after a re-read.
-    await w.live.source.pressSaveSecret(w.live.source.servers().find((r) => r.id === "one")!, "API_KEY");
+    await w.live.source.saveSecretAction(w.live.source.servers().find((r) => r.id === "one")!, "API_KEY").press(() => Promise.resolve(true));
     await flush();
     assert.equal(box.text(), "", "Save Secret still clears the box");
     w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
@@ -1122,7 +1122,7 @@ describe("Desk 3 P5: typed secret text survives any form save or re-read", () =>
     const w = wire({ transport: fake, fetchServers: async () => ({ servers: [sentry, other] }) });
     await w.live.open();
     w.live.source.openSignIn(sentry);
-    await w.live.source.pressOpenPage(sentry);
+    await w.live.source.openPageAction(sentry).press(() => Promise.resolve(true));
     await flush();
     const box = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("sentry"));
     box.input("https://signin.example/return");

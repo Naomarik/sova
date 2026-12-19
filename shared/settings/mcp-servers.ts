@@ -65,6 +65,7 @@ export const MCP_SERVERS = screen("mcp-servers", {
     label: "Secret",
     words: ["Value of", "Save Secret", "Replace", "Saved on this computer"],
     secret: true,
+    parts: [{ key: "save", label: "Save Secret" }],
     // None saved: the server's value comes from the environment, or it won't start.
     default: "",
     store: "mcp-secrets",
@@ -78,6 +79,11 @@ export const MCP_SERVERS = screen("mcp-servers", {
     label: "Sign in to a server",
     words: ["Sign In", "Address from the browser", "Open Sign-in Page", "Finish Sign-In"],
     secret: true,
+    parts: [
+      { key: "cancel", label: "Cancel" },
+      { key: "open-page", label: "Open Sign-in Page" },
+      { key: "finish", label: "Finish Sign-In" },
+    ],
     // Not signed in: a server that needs it reports Needs Sign-in.
     default: "",
     store: "mcp-auth",

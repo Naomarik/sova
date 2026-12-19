@@ -12,10 +12,12 @@ import type { R1Bindings, R1State, R1States } from "./settings-kit/r1.test.helpe
 export { makeMcpEditors, makeMcpViews, MCP_WORDS } from "../components/McpSettings";
 import { makeMcpEditors, makeMcpViews } from "../components/McpSettings";
 
-/** A check that hangs (for the checking state's running ButtonRow); every other call fails like an offline server. */
+/** A check that hangs (for the checking state's running ButtonRow), and a finish that hangs (the signing-in state); every other call fails like an offline server. */
 let hangCheck = false;
+let hangFinish = false;
 const transport: Transport = async (path, init) => {
   if (hangCheck && init?.method === "POST" && path.endsWith("/check")) return new Promise<Response>(() => {});
+  if (hangFinish && init?.method === "POST" && path.endsWith("/sign-in/address")) return new Promise<Response>(() => {});
   throw new TypeError("Failed to fetch");
 };
 
@@ -46,6 +48,7 @@ const state = (shows: readonly string[], setup: (forms: readonly FormBinding<any
   async enter({ forms }): Promise<R1Bindings> {
     r1Live.reset();
     hangCheck = false;
+    hangFinish = false;
     return (await setup(forms)) ?? {};
   },
 });
@@ -219,13 +222,22 @@ export const MCP_STATES: R1States = {
     addressRow(),
     { opened: true, signIn: signInAt() },
   ),
-  "mcp-servers.sign-ins#signing-in": card(["mcp-servers.sign-ins#finish", "mcp-servers.sign-ins"], addressRow(), {
-    opened: true,
-    signIn: signInAt({ sending: true }),
-    forms: (forms) => {
-      formWith(forms, "mcp-servers.sign-ins").part("mcp-servers.sign-ins", signInAddressPart("sentry")).input("https://signin.example/return");
+  "mcp-servers.sign-ins#signing-in": {
+    shows: ["mcp-servers.sign-ins#finish", "mcp-servers.sign-ins"],
+    async enter({ forms }): Promise<R1Bindings> {
+      r1Live.reset();
+      hangCheck = false;
+      hangFinish = true;
+      const sentry = addressRow();
+      r1Live.noteAnswer(serversOf([sentry]));
+      r1Live.patchRow(sentry.id, { opened: true });
+      r1Live.setSignIn(signInAt());
+      formWith(forms, "mcp-servers.sign-ins").part("mcp-servers.sign-ins", signInAddressPart(sentry.id)).input("https://signin.example/return");
+      const binding = r1Live.source.finishAction(sentry);
+      void binding.press(() => Promise.resolve(true));
+      return { actions: { "mcp-servers.sign-ins#finish": binding } };
     },
-  }),
+  },
   "mcp-servers.sign-ins#failed": card(["mcp-servers.sign-ins#failed", "mcp-servers.sign-ins"], addressRow(), {
     opened: true,
     signIn: signInAt({ flow: { state: "failed", error: "Sign-in was refused by the server." }, error: "Sign-in was refused by the server." }),

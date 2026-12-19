@@ -230,9 +230,17 @@
 .settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
 .settings-modal .sec-body > * { min-width: 0; }
 .settings-modal fieldset.row-choice,
-.settings-modal fieldset.row-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal fieldset.row-group,
+.settings-modal fieldset.row-model { border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings-modal .row-choice > .field-label,
+.settings-modal .row-model > .field-label,
 .settings-modal .legend { display: block; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+/* A model row's pickers (J): one column, three side by side once the panel is wide enough for them. */
+.settings-modal .settings-panel { container: settings-panel / inline-size; }
+.settings-modal .row-model .picker-grid { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+@container settings-panel (min-width: 620px) {
+  .settings-modal .row-model .picker-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, .9fr); }
+}
 .settings-modal .rows { display: grid; gap: var(--space-2); }
 .settings-modal .field.setrow {
   flex-direction: row;

@@ -6,6 +6,12 @@ import { stateRoot } from "../../state-root";
 import { allowWithoutAsking, normalizeRecentCount, parseSource } from "../helpers.test.helper";
 import type { Owner, SettingId } from "../helpers.test.helper";
 
+/** workerNice as the owner reads it: a niceness the file holds whatever its version, else 10. */
+function workerNiceOf(doc: unknown): number {
+  const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  return (obj(doc) ? parseNice(doc.workerNice) : undefined) ?? 10;
+}
+
 export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "general.recent-count": { store: "browser-recent-count", pick: (s) => s, samples: ["7", "3", "20", "50", "1", "7.5"], parse: (raw) => normalizeRecentCount(raw) },
   "general.compress-work": { store: "browser-compress-work", pick: (s) => s, samples: ["true", "false"] },
@@ -20,19 +26,20 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       return !(obj(doc) && doc.version === 1 && obj(doc.storage) && doc.storage.chatHomes === false);
     },
   },
-  // The owner's reader (server/process-priority.ts readWorkerNice) reads workerNice from settings.json when its
-  // version is 1, as the in-force rule's requires does; SOVA_WORKER_NICE is the override, not stored.
+  // server/web-settings.ts reads workerNice from an object document whatever the file's version (webInForce hands the
+  // rule a version-1 document holding only workerNice, as readWorkerNice always read it); SOVA_WORKER_NICE is the
+  // override, not stored. By hand: parseNice of the document's workerNice whatever the version, else 10.
   "general.worker-priority": {
     store: "web",
     pick: () => {
       try {
-        const data = JSON.parse(readFileSync(join(stateRoot(), "settings.json"), "utf8")) as Record<string, unknown> | null;
-        if (data?.version !== 1) return 10;
-        return parseNice(data.workerNice) ?? 10;
+        return workerNiceOf(JSON.parse(readFileSync(join(stateRoot(), "settings.json"), "utf8")));
       } catch {
         return 10; // no file: the default, as readWorkerNice answers
       }
     },
+    adjust: (_v, doc) => workerNiceOf(doc),
+    expect: (doc) => workerNiceOf(doc),
     samples: [0, 1, 19],
   },
   "general.context-approval": {

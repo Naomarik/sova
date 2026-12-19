@@ -15,6 +15,7 @@ import {
   lineModelsOfDoc,
   parseLineModels,
   readOutlineSummarizers,
+  readSummaryLineLimits,
   saveSummarizerChain,
   saveSummaryLineLimits,
   summarizerChain,
@@ -76,7 +77,7 @@ test("saveSummarizerChain writes the chain and its limits atomically, keeping th
       { backend: "pi", model: "prov/one", timeoutMs: 5000, maxBudgetUsd: 0.5, note: "keep" },
       { backend: "claude-code", model: HAIKU, maxBudgetUsd: 1 },
     ]);
-    assert.equal(statSync(fileOf(dir)).mode & 0o777, 0o600, "the file is 0600");
+    assert.equal(statSync(fileOf(dir)).mode & 0o777, 0o644, "the file keeps 0644, as a Settings save always left it");
     assert.deepEqual(tempsIn(dir), [], "no temp file is left behind");
     assert.deepEqual(lineModelsInForce(dir)[ID].value, {
       primary: { backend: "pi", model: "prov/one", timeoutMs: 5000, maxBudgetUsd: 0.5 },
@@ -91,7 +92,38 @@ test("saveSummarizerChain writes the chain and its limits atomically, keeping th
   }
 });
 
-test("saveSummaryLineLimits saves each summarizer's limits in order, drops an omitted one, keeps entries past two and other keys", () => {
+test("the limits listing reads every entry in the file as written, as the Create card always listed it", () => {
+  const dir = freshDir();
+  try {
+    assert.deepEqual(readSummaryLineLimits(dir), { present: false, entries: [] }, "no file");
+    writeFileSync(fileOf(dir), "{ broken");
+    assert.deepEqual(readSummaryLineLimits(dir), { present: false, entries: [] }, "unreadable");
+    writeFileSync(fileOf(dir), JSON.stringify({ summarizers: "x" }));
+    assert.deepEqual(readSummaryLineLimits(dir), { present: false, entries: [] }, "no summarizers array");
+    writeFileSync(
+      fileOf(dir),
+      JSON.stringify({
+        summarizers: [
+          { backend: "pi", model: "a/one", timeoutMs: 1, maxBudgetUsd: 2, other: true },
+          { backend: "bogus", model: "x", timeoutMs: 0, maxBudgetUsd: "wrong" },
+          "text",
+          null,
+          { backend: "pi", model: "a/two", timeoutMs: 5000 },
+        ],
+      }),
+    );
+    assert.deepEqual(readSummaryLineLimits(dir), {
+      present: true,
+      entries: [{ timeoutMs: 1, maxBudgetUsd: 2 }, { timeoutMs: 0, maxBudgetUsd: "wrong" }, {}, {}, { timeoutMs: 5000 }],
+    });
+    writeFileSync(fileOf(dir), JSON.stringify({ summarizers: [] }));
+    assert.deepEqual(readSummaryLineLimits(dir), { present: true, entries: [] }, "an empty chain is present, no entries");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("saveSummaryLineLimits saves every entry's limits in order, including entries the extension can't run, keeps other keys and never overwrites an unreadable file", () => {
   const dir = freshDir();
   try {
     assert.equal(saveSummaryLineLimits([{ timeoutMs: 1000 }], dir), null, "no file: no chain to limit");
@@ -102,24 +134,28 @@ test("saveSummaryLineLimits saves each summarizer's limits in order, drops an om
         version: 7,
         summarizers: [
           { backend: "pi", model: "a/one", timeoutMs: 1, maxBudgetUsd: 2, note: "one" },
-          { backend: "claude-code", model: HAIKU, timeoutMs: 3 },
+          { backend: "bogus", model: "x", timeoutMs: 3, extra: "u" },
           { backend: "pi", model: "a/three", timeoutMs: 4 },
+          { backend: "claude-code", model: HAIKU, timeoutMs: 5 },
+          "not an object",
         ],
       }),
     );
-    assert.equal(saveSummaryLineLimits([{ timeoutMs: 9000, maxBudgetUsd: 2 }, { timeoutMs: 3000 }], dir), null);
+    assert.equal(saveSummaryLineLimits([{ timeoutMs: 9000, maxBudgetUsd: 2 }, { timeoutMs: 3000 }, { maxBudgetUsd: 1.5 }, { timeoutMs: 7000, maxBudgetUsd: 0.5 }], dir), null);
     const doc = docOf(dir);
     assert.equal(doc.version, 7, "other keys stay");
     assert.deepEqual(doc.summarizers, [
       { backend: "pi", model: "a/one", note: "one", timeoutMs: 9000, maxBudgetUsd: 2 },
-      { backend: "claude-code", model: HAIKU, timeoutMs: 3000 },
-      { backend: "pi", model: "a/three", timeoutMs: 4 },
+      { backend: "bogus", model: "x", extra: "u", timeoutMs: 3000 },
+      { backend: "pi", model: "a/three", maxBudgetUsd: 1.5 },
+      { backend: "claude-code", model: HAIKU, timeoutMs: 7000, maxBudgetUsd: 0.5 },
+      "not an object",
     ]);
-    assert.equal(statSync(fileOf(dir)).mode & 0o777, 0o600);
+    assert.equal(statSync(fileOf(dir)).mode & 0o777, 0o644, "the file keeps 0644");
     assert.deepEqual(tempsIn(dir), [], "no temp file is left behind");
     assert.deepEqual(lineModelsInForce(dir)[ID].value, {
       primary: { backend: "pi", model: "a/one", timeoutMs: 9000, maxBudgetUsd: 2 },
-      fallback: { backend: "claude-code", model: HAIKU, timeoutMs: 3000 },
+      fallback: { backend: "pi", model: "a/three", maxBudgetUsd: 1.5 },
     });
     writeFileSync(fileOf(dir), "{ broken");
     const refused = saveSummaryLineLimits([{ timeoutMs: 1000 }], dir);

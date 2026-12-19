@@ -3,6 +3,9 @@
 // Both read into one normalized entry. Nothing here runs or expands anything.
 import { readFileSync, renameSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { MCP_SERVERS } from "../../shared/settings/mcp-servers";
+import { inForce } from "../../shared/settings/in-force";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { agentRoot } from "../state-root";
 
 export interface McpEntry {
@@ -82,7 +85,62 @@ export function readMcpFile(path: string, source: "computer" | "project"): McpFi
   return { file: "ok", entries: Object.entries(servers).map(([name, raw]) => normalizeEntry(name, raw, source)) };
 }
 
-export const readComputerList = (): McpFile => readMcpFile(computerListPath(), "computer");
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+/** The entries an `mcpServers` record holds, or undefined when it is no record at all. */
+const entriesOf = (raw: unknown, source: "computer" | "project"): McpEntry[] | undefined =>
+  isRecord(raw) ? Object.entries(raw).map(([name, e]) => normalizeEntry(name, e, source)) : undefined;
+
+/** Settings → MCP Servers' read point answer: this computer's server list in force, what is stored and why. */
+export type McpListInForce = InForceOf<"mcp-servers.servers">;
+
+/** The computer list's file as read afresh: its parsed document when it holds an `mcpServers` record, else missing or broken (with why). */
+function listRead(file: string): { state: "missing" | "ok"; doc?: unknown } | { state: "broken"; error: string } {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { state: "missing" };
+    return { state: "broken", error: (err as Error).message };
+  }
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch (err) {
+    return { state: "broken", error: (err as Error).message };
+  }
+  if (!isRecord((doc as { mcpServers?: unknown } | null)?.mcpServers)) return { state: "broken", error: "it has no mcpServers object" };
+  return { state: "ok", doc };
+}
+
+/** The list's in-force answer for a parsed document (undefined: no usable file). */
+function listAnswer(doc: unknown): McpListInForce {
+  return {
+    "mcp-servers.servers": inForce(MCP_SERVERS["mcp-servers.servers"], {
+      doc,
+      parse: (raw) => entriesOf(raw, "computer"),
+    }),
+  };
+}
+
+/**
+ * The one read point of this computer's MCP server list (rule R3): `mcp-servers.servers`'s value in force — the
+ * normalized entries of `<agent dir>/mcp.json`'s `mcpServers` record — what is stored and why, by the shared in-force
+ * rule over its declaration, read afresh at every call. A file whose `mcpServers` is an object is stored (an empty one
+ * too, as []); a missing, unreadable, non-JSON or other-shaped file holds none (the default, []). Every reader below
+ * and the row answer through it: only this module opens the file.
+ */
+export function mcpListInForce(file: string = computerListPath()): McpListInForce {
+  const read = listRead(file);
+  return listAnswer(read.state === "ok" ? read.doc : undefined);
+}
+
+/** The list as its raw reader shape: file state and the entries in force through the read point. */
+export const readComputerList = (file: string = computerListPath()): McpFile => {
+  const read = listRead(file);
+  if (read.state === "missing") return { file: "missing", entries: [] };
+  if (read.state === "broken") return { file: "broken", error: read.error, entries: [] };
+  return { file: "ok", entries: listAnswer(read.doc)["mcp-servers.servers"].value as McpEntry[] };
+};
 export const readProjectList = (checkout: string): McpFile => readMcpFile(projectListPath(checkout), "project");
 
 function writeComputerList(change: (servers: Record<string, unknown>) => void): void {

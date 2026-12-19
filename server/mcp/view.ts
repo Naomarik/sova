@@ -1,7 +1,7 @@
 // The rows the routes and the catalogue answer with. Server-side: reads the projects.
 import type { McpProjectServers, McpServerRow, McpServers } from "../../shared/mcp";
 import { isChecking } from "./check";
-import { readComputerList, readProjectList, type McpEntry } from "./config";
+import { mcpListInForce, readProjectList, type McpEntry } from "./config";
 import { type RowRef } from "./ids";
 import { checkoutsOf, mcpProjects, type McpProject } from "./places";
 import { currentEntry } from "./resolve";
@@ -23,7 +23,7 @@ async function replacements(projects: readonly McpProject[]): Promise<Map<string
 
 export async function computerServers(): Promise<McpServers> {
   const replaced = await replacements(mcpProjects());
-  return { servers: readComputerList().entries.map((e) => rowFor({ kind: "computer" }, e, replaced.get(e.name))) };
+  return { servers: (mcpListInForce()["mcp-servers.servers"].value as McpEntry[]).map((e) => rowFor({ kind: "computer" }, e, replaced.get(e.name))) };
 }
 
 export async function projectServers(project: Pick<McpProject, "id" | "root">): Promise<McpProjectServers> {

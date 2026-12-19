@@ -268,12 +268,13 @@ export function saveSummarizerChain(parsed: SummarizerSettings, configDir: strin
 
 /**
  * Write the file atomically and durably (as Sova's own writer did for the Create card before the owner moved here):
- * an exclusive temp beside it, 0600, fsynced, renamed over it, and its folder fsynced best-effort.
+ * an exclusive temp beside it, default mode 0666 (umask: 0644, as a Settings save always left the file), fsynced,
+ * renamed over it, and its folder fsynced best-effort.
  */
 function writeOutlineFile(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  const fd = openSync(tmp, "wx", 0o600);
+  const fd = openSync(tmp, "wx", 0o666);
   try {
     const bytes = Buffer.from(text, "utf8");
     for (let off = 0; off < bytes.length; ) off += writeSync(fd, bytes, off, bytes.length - off);
@@ -302,7 +303,7 @@ function writeOutlineFile(file: string, text: string): void {
   }
 }
 
-// ---- The summary line's limits: the members of summaries.line-models the Create chat's card saves -----------------
+// ---- The summary line's limits: the members of summaries.line-models the Create chat's card lists and saves --------
 
 /** One summarizer's limits, as the Create chat's card (summaries.limits) names them: the members timeoutMs and maxBudgetUsd of a model. */
 export interface SummaryLineLimit {
@@ -310,24 +311,45 @@ export interface SummaryLineLimit {
   maxBudgetUsd?: number;
 }
 
+/** The limits listing the card reads: whether the file holds a summarizers array, and one entry per entry in it. */
+export interface SummaryLineLimits {
+  present: boolean;
+  entries: SummaryLineLimit[];
+}
+
 /**
- * Save each summarizer's timeoutMs / maxBudgetUsd (the members of summaries.line-models): the first two kept entries get
- * the limits in order, each keeping its own other fields (an older limit the value leaves out is removed); entries past
- * the second and the file's other keys stay as they are. Atomic via tmp + rename. Returns the refusal's reason when the
- * file can't be read (never overwritten), else null.
+ * Every summarizer's limits as the file holds them, for the Create chat's card: one entry per raw `summarizers` element
+ * in order, its timeoutMs / maxBudgetUsd as written (a limit of 0 or a wrong type included); a non-object element is
+ * {}. No file, an unreadable one or no summarizers array: present false, no entries. Answers through the same read as
+ * lineModelsInForce (readOutline).
+ */
+export function readSummaryLineLimits(configDir: string = agentDir()): SummaryLineLimits {
+  const read = readOutline(configDir);
+  if (read.state !== "ok" || !Array.isArray(read.data.summarizers)) return { present: false, entries: [] };
+  return {
+    present: true,
+    entries: read.data.summarizers.map((e) =>
+      isRecord(e) ? (Object.fromEntries(Object.entries(e).filter(([k]) => k === "timeoutMs" || k === "maxBudgetUsd")) as SummaryLineLimit) : {},
+    ),
+  };
+}
+
+/**
+ * Save each summarizer's timeoutMs / maxBudgetUsd (the members of summaries.line-models), every entry in the file in
+ * order as the card lists them — an entry the extension can't run gets its limits too, and entries past two as well:
+ * an older limit the value leaves out is removed, the entry's other fields and the file's other keys stay as they are,
+ * and a non-object entry is left untouched. Atomic via tmp + rename. Returns the refusal's reason when the file can't
+ * be read (never overwritten), else null.
  */
 export function saveSummaryLineLimits(limits: readonly SummaryLineLimit[], configDir: string = agentDir()): string | null {
   const read = readOutline(configDir);
   if (read.state === "unreadable") return read.reason;
   if (read.state !== "ok") return null; // no file: no chain to limit
   const list = Array.isArray(read.data.summarizers) ? read.data.summarizers : [];
-  let used = 0;
-  const summarizers = list.map((e) => {
-    const usable = isRecord(e) && (e.backend === "claude-code" || e.backend === "pi") && typeof e.model === "string" && e.model !== "";
-    if (!usable || used >= 2) return e;
-    const lim = limits[used++] ?? {};
-    const { timeoutMs: _t, maxBudgetUsd: _b, ...rest } = e as Record<string, unknown>;
-    return { ...rest, ...(lim.timeoutMs !== undefined ? { timeoutMs: lim.timeoutMs } : {}), ...(lim.maxBudgetUsd !== undefined ? { maxBudgetUsd: lim.maxBudgetUsd } : {}) };
+  const summarizers = list.map((e, i) => {
+    if (!isRecord(e)) return e;
+    const { timeoutMs: _t, maxBudgetUsd: _b, ...rest } = e;
+    return { ...rest, ...(limits[i] ?? {}) };
   });
   const next = { ...read.data, summarizers };
   writeOutlineFile(topicOutlinePath(configDir), `${JSON.stringify(next, null, 2)}\n`);

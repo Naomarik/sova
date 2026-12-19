@@ -24,7 +24,7 @@ const NEVER: readonly [RegExp, string][] = [
   [/^src\/lib\/settings-kit\//, "the settings kit"],
   [/^src\/lib\/settings-forms\//, "a screen's form"],
   [/^src\/components\/form\/(rows|list-row|model-row|editor)\.tsx$|^src\/components\/form\/model-catalog\.ts$/, "the form kit's settings rows"],
-  [/^src\/lib\/settings\/(search|find-world|find-facts|find-index|find-keys|page-sections|form-to-come|kit-drawn|screen-scope|where-when)\.ts$/, "the frame's lazy parts"],
+  [/^src\/lib\/settings\/(search|find-world|find-facts|read-settings-facts|find-index|find-keys|page-sections|form-to-come|kit-drawn|screen-scope|where-when)\.ts$/, "the frame's lazy parts"],
   [/^src\/components\/[A-Za-z]*Settings\.tsx$/, "a Settings screen"],
   [/^src\/components\/settings\//, "a Settings screen's part"],
   [/^src\/lib\/settings-draft\.ts$/, "the Settings draft registry"],

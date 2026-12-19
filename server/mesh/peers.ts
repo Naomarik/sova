@@ -110,7 +110,9 @@ export interface PeersConfig {
 export type PeersRead = { ok: true; config: PeersConfig } | { ok: false; error: string; missing?: true };
 
 /** Read per call, like every state path: PI_CODING_AGENT_DIR is what the tests move. */
-export const peersFile = (): string => join(stateRoot(), "peers.json");
+export const peersFile = (): string => peersFileIn(stateRoot());
+/** The file in another state folder (`<agent dir>/sova`): a copy's original, or another account's agent dir. */
+export const peersFileIn = (stateDir: string): string => join(stateDir, "peers.json");
 
 /** This machine's short hostname as a peer-id slug (the default self id). */
 export function defaultSelfId(): string {
@@ -380,10 +382,10 @@ function peersDoc(file: string): unknown {
  * stored and why, read afresh from peers.json at every call. The owner's parse validates the whole document
  * (`validatePeers`), so a missing, unreadable or refused file reads as no stored value (each setting's default, or the
  * host id inherited for the name). SOVA_SYNC_LOGIN_KINDS overrides "Sync subscriptions to this host"; the stored
- * value is kept as it is.
+ * value is kept as it is. `file` null: no file at all (the runtime while peers.json belongs to another folder or machine).
  */
-export function meshInForce(file = peersFile()): MeshInForce {
-  const doc = peersDoc(file);
+export function meshInForce(file: string | null = peersFile()): MeshInForce {
+  const doc = file === null ? undefined : peersDoc(file);
   const config = (): PeersConfig | undefined => {
     if (doc === undefined) return undefined;
     const v = validatePeers(doc);

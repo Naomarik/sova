@@ -10,6 +10,7 @@
 import type { ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { meshInForce } from "../mesh/peers";
 import { reviewInForce } from "../web-settings";
 
 export const READ_POINTS: ReadPoints = {
@@ -17,6 +18,8 @@ export const READ_POINTS: ReadPoints = {
   align: { by: "server/align-settings.ts#alignInForce", read: () => alignInForce(null) },
   // Adversarial review's entry, by its id: the file's one setting with a read point so far.
   web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
+  // Settings → Mesh's seven settings, read afresh from peers.json; the peer list stays the mesh runtime's.
+  peers: { by: "server/mesh/peers.ts#meshInForce", read: () => meshInForce() },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
@@ -35,7 +38,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = Object.fromEntri
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings", "extensions",
-      "extension-link-trust", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "extension-link-trust", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

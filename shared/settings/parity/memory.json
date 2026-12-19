@@ -10,7 +10,7 @@
     "MEM-002": {
       "kind": "state",
       "text": "One form for the summarizer and the sizes, footer name \"Memory\" — saves: footer; kept: computer, ~a/mode-memory.json; takes effect at the next summary; src/lib/memory-settings-draft.ts:63, shared/sova-settings-reference.ts:83",
-      "to": "frame:memory#form"
+      "to": "frame:memory#heading"
     },
     "MEM-003": {
       "kind": "button",

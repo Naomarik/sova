@@ -1,4 +1,4 @@
-// Writes every screen's generated proof file from PARTS: node --import tsx server/settings-proof/write-proof-files.ts
+// Writes every screen's generated proof file from PARTS: node --import tsx server/settings-proof/write-proof-files.test.helper.ts
 // Never hand-edit a generated proof file (server/settings-proof/<screen>[-<part>].test.ts); edit PARTS, the screen's
 // world module (server/settings-proof/worlds/<screen>.test.helper.ts) or the generator and run this.
 import { writeFileSync } from "node:fs";

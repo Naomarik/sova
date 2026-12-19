@@ -210,7 +210,7 @@ test("every screen proof file is generated from PARTS byte for byte; an edited f
       continue;
     }
     if (readFileSync(path, "utf8") !== s.content)
-      problems.push(`${s.screen}: ${s.file} (part ${s.part}) is not the generated file (edited, dead condition, extra import or comment); regenerate with server/settings-proof/write-proof-files.ts`);
+      problems.push(`${s.screen}: ${s.file} (part ${s.part}) is not the generated file (edited, dead condition, extra import or comment); regenerate with server/settings-proof/write-proof-files.test.helper.ts`);
   }
   for (const f of readdirSync(import.meta.dirname).filter((f) => f.endsWith(".test.ts") && f !== "bindings.test.ts")) {
     if (expected.has(f)) continue;

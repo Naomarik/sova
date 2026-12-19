@@ -17,7 +17,7 @@ import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).
-const { PageView, words, views } = await loadR1Screen("alignment", {
+const { PageView, tryAgain, words, views } = await loadR1Screen("alignment", {
   component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
   words: "ALIGNMENT_WORDS",
   views: "ALIGNMENT_VIEWS",
@@ -144,4 +144,33 @@ test("Reset Alignment to Defaults stages Plan choices' defaults only; Adversaria
   assert.deepEqual(s.puts, [], "staged: nothing written until Save");
   await form.save();
   assert.deepEqual(s.puts, ['align {"version":1,"style":"pm","visuals":false}']);
+});
+
+test("Reset Alignment to Defaults is off while every setting it names holds its default, on again once one doesn't", async () => {
+  const button = (out: string) => /<div class="cluster" data-item="alignment.reset"><button ([^>]*)>/.exec(out)?.[1] ?? "";
+  const { form } = await loaded({ align: { style: "pm", visuals: false, eagerness: "eager" } });
+  assert.match(button(render(form)), /disabled/, "all three at their defaults: nothing to reset");
+  form.field("alignment.visuals").pick(true);
+  assert.doesNotMatch(button(render(form)), /disabled/, "a staged edit away from the default: Reset has work");
+  form.field("alignment.visuals").pick(false);
+  form.field("alignment.review").pick(true);
+  assert.match(button(render(form)), /disabled/, "Adversarial review isn't one it names");
+  const { form: set } = await loaded({ align: { style: "simplified", visuals: false, eagerness: "eager" } });
+  assert.doesNotMatch(button(render(set)), /disabled/, "a saved value away from the default");
+});
+
+test("a failed read's banner offers Try Again, which reads again; once read, the banner is gone", async () => {
+  const { s, t } = server();
+  s.readFails = true;
+  const form = createForm(ALIGNMENT_FORM, t, plainCells);
+  await form.load();
+  const failed = render(form);
+  assert.match(failed, /data-item="frame:alignment#load-error"/);
+  assert.match(failed, /<button[^>]*>Try Again<\/button>/);
+  s.readFails = false;
+  tryAgain(form)();
+  for (let i = 0; i < 50 && !form.loaded(); i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(form.loaded(), "Try Again didn't read the form again");
+  const read = render(form);
+  assert.doesNotMatch(read, /frame:alignment#load-error|Try Again/);
 });

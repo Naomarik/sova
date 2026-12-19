@@ -1,9 +1,9 @@
 // The Settings kit's contracts the page files don't exercise: the hand-off record (shared/settings-kit/read-point.ts
-// `HandOff`) and the bindings' brand (field.ts). The type checker holds them: each @ts-expect-error line below is a
+// `HandOff`), the bindings' brand (field.ts) and a page's parity marks (page.ts `PartOf`). The type checker holds them: each @ts-expect-error line below is a
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type EditorProps, type FieldBinding, type HandOff, type InForce } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type HandOff, type InForce, type PartOf } from "../../shared/settings-kit";
 import { SETTINGS } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -38,11 +38,34 @@ export const REFUSED: HandOff[] = [
 export const NOT_JSON: HandOff<{ at: Date }> = { ...ok, build: async () => ({ at: new Date() }) };
 
 // @ts-expect-error a field binding is made by a form, never by hand
-export const HAND_MADE: FieldBinding<boolean> = { decl: SETTINGS["alignment.review"], form: null as never, text: () => "", value: () => true, saved: () => true, inForce: () => undefined, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {}, toDefault: () => {} };
+export const HAND_MADE: FieldBinding<boolean> = { decl: SETTINGS["alignment.review"], form: null as never, text: () => "", value: () => true, saved: () => true, inForce: () => undefined, atOnce: () => null, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {}, toDefault: () => {} };
 // A field's read point is its own setting's: a switch's says a boolean.
 export const inForceOfSwitch = (f: FieldBinding<boolean>): InForce<boolean> | undefined => f.inForce();
 // @ts-expect-error and not another type's
 export const inForceWrong = (f: FieldBinding<boolean>): InForce<string> | undefined => f.inForce();
+// An immediate field's own save (AtOnce, field.ts; change 2 since the freeze): saving, saved with the server's notes,
+// or failed with the server's reason; never a failure without its reason, a saved state without its notes.
+export const AT_ONCE: AtOnce[] = [{ state: "saving" }, { state: "saved", notes: [] }, { state: "failed", failure: { message: "Refused.", partial: false } }];
+// @ts-expect-error a failed save carries the server's reason
+export const AT_ONCE_NO_REASON: AtOnce = { state: "failed" };
+// @ts-expect-error a landed save carries its notes (none is [])
+export const AT_ONCE_NO_NOTES: AtOnce = { state: "saved" };
+// @ts-expect-error no other state
+export const AT_ONCE_OTHER: AtOnce = { state: "queued" };
+export const atOnceOf = (f: FieldBinding<boolean>): AtOnce | null => f.atOnce();
+// A page's parity mark (PartOf, page.ts): a frame part, a part of one of the screen's declarations, or one of the
+// screen's declared actions by its bare id (a page-only button the kit draws, such as Alignment's reset: R1's parity
+// item for it names the declaration's own id). The one contract change since G0 froze (d3af56de5).
+export const PARTS: PartOf<"alignment">[] = ["alignment.reset", "frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error a setting is marked by a part, never by its bare id (the bare id is the row's own mark)
+export const PART_SETTING: PartOf<"alignment"> = "alignment.eagerness";
+// @ts-expect-error another screen's action
+export const PART_OTHER_SCREEN: PartOf<"alignment"> = "general.check-now";
+// @ts-expect-error an id the screen doesn't declare
+export const PART_UNDECLARED: PartOf<"alignment"> = "alignment.nope";
+// @ts-expect-error a fact by its bare id (a fact's row carries it already)
+export const PART_FACT: PartOf<"memory"> = "memory.how-it-works";
+
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [
   p.fields["alignment.review"].value(),

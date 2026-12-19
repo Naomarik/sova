@@ -1,0 +1,29 @@
+// A screen module for the render check's form options (src/lib/settings-kit-r1-rules.test.ts): two forms of one
+// screen, where the first one's save locks the second, as a screen's component exports them for r1Render's `options`
+// part. No rebuilt screen has two forms yet.
+import type { FormBinding, FormRead, FormSpec, WriteAnswer } from "../../../shared/settings-kit";
+import type { ScreenFormOptions } from "./form";
+
+export const OPTIONS_WORDS = { readFailed: "Couldn't read the alignment settings." };
+
+export const OPTIONS_LOCKED = "The align file is being saved: wait for it.";
+
+const unread = async (): Promise<FormRead<any>> => {
+  throw new Error("r1 options fixture: the render check reads in memory");
+};
+const unwritten = async (): Promise<WriteAnswer<any>> => {
+  throw new Error("r1 options fixture: the render check writes in memory");
+};
+
+/** The align file's form and Sova's own: two forms where the screen's one page has one. */
+export const OPTIONS_SPECS: readonly FormSpec<any>[] = [
+  { screen: "alignment", label: "Align file", save: "staged", settings: ["alignment.eagerness", "alignment.style", "alignment.visuals"], read: unread, write: unwritten },
+  { screen: "alignment", label: "Review", save: "staged", settings: ["alignment.review"], read: unread, write: unwritten },
+];
+
+/** The Review form is locked while the align file's form saves. */
+export const OPTIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
+  if (spec.label !== "Review") return {};
+  const file = (): FormBinding<any> | undefined => forms().find((f) => f.spec.label === "Align file");
+  return { locked: () => (file()?.saving() ? OPTIONS_LOCKED : null) };
+};

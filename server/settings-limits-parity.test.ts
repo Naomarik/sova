@@ -38,7 +38,7 @@ const baton = await import("../src/lib/baton-settings-draft");
 const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
 const push = await import("../src/lib/push-draft");
-const links = await import("../src/lib/public-links");
+const links = await import("../src/lib/public-links-draft");
 const meshDraft = await import("../src/lib/mesh-draft");
 const { MB } = await import("../shared/baton");
 

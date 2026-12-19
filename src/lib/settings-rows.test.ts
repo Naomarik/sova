@@ -33,6 +33,36 @@ const eagerCopy = {
   },
 };
 
+describe("an immediate field's own save", () => {
+  // An immediate row says why its change didn't save (its value is back to the saved one) under <id>#failed, which its
+  // control names; a landed save is said politely, for screen readers only. A staged row draws neither.
+  const failed = () => ({ state: "failed", failure: { message: "Summary lines are off on this host", partial: false } });
+  const saved = () => ({ state: "saved", notes: [] });
+  const cases = [
+    ["switch", "general.summary-line", (field: any) => rows.SwitchRow({ field })],
+    ["number", "general.recent-count", (field: any) => rows.NumberRow({ field })],
+  ] as const;
+  for (const [kind, id, draw] of cases) {
+    test(`${kind}: the failure under its part, named by the control; then "Saved."`, async () => {
+      const fieldFailed = await bindForTest(id, {}, { atOnce: failed });
+      const failedOut = html(() => draw(fieldFailed));
+      const line = new RegExp(`<span[^>]*role="alert"[^>]*data-item="${id.replace(".", "\\.")}#failed"[^>]*>Summary lines are off on this host\\.</span>`);
+      assert.match(failedOut, line);
+      assert.match(attr(failedOut, "input", "aria-describedby") ?? "", new RegExp(`setting-${id.replace(".", "\\.")}-failed`));
+      assert.match(failedOut, /<span class="visually-hidden" role="status"><\/span>/, "the status box is there, empty");
+      const fieldSaved = await bindForTest(id, {}, { atOnce: saved });
+      const savedNow = html(() => draw(fieldSaved));
+      assert.match(savedNow, /<span class="visually-hidden" role="status">Saved\.<\/span>/);
+      assert.doesNotMatch(savedNow, /#failed/);
+    });
+  }
+  test("a staged row draws neither the failure nor the status", async () => {
+    const staged = await bindForTest("alignment.visuals", {}, { atOnce: failed });
+    const drawn = html(() => rows.SwitchRow({ field: staged }));
+    assert.doesNotMatch(drawn, /#failed|role="status"/);
+  });
+});
+
 describe("every field row while the screen reads", () => {
   // The page says "Not read yet." once; a row draws no line of its own (it keeps its final height), its control is
   // off, and its root is busy for screen readers only.
@@ -92,7 +122,7 @@ describe("switch row", () => {
     assert.equal(attr(out, "input", "aria-invalid"), "true");
     assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-error setting-alignment.visuals-hint");
     assert.equal(count(out, /class="field-error"/g), 1);
-    assert.match(out, /<span class="field-error" id="setting-alignment\.visuals-error">This can't be changed here\.<\/span>/);
+    assert.match(out, /<span class="field-error" id="setting-alignment\.visuals-error" data-item="alignment\.visuals#problems">This can't be changed here\.<\/span>/);
   });
 
   test("disabled with why: the switch is disabled and the reason is written on the row", async () => {
@@ -171,7 +201,7 @@ describe("choice row", () => {
     assert.doesNotMatch(out, /checked/);
     assert.match(out, /aria-invalid="true"/);
     assert.equal(count(out, /class="field-error"/g), 1);
-    assert.match(out, /Pick one of the options\./);
+    assert.match(out, /<span class="field-error" id="setting-alignment\.eagerness-error" data-item="alignment\.eagerness#problems">Pick one of the options\.<\/span>/);
   });
 
   test("disabled with why: every radio waits and the reason is written", async () => {
@@ -209,7 +239,7 @@ describe("number row", () => {
     // Typed differs from the saved: it changed, so its Changed word describes the box too.
     assert.equal(attr(out, "input", "aria-describedby"), "setting-general.recent-count-changed setting-general.recent-count-hint setting-general.recent-count-error");
     assert.equal(count(out, /class="field-error"/g), 1);
-    assert.match(out, /<span class="field-error" id="setting-general\.recent-count-error">Sessions in Recent must be a whole number from 3 to 20\.<\/span>/);
+    assert.match(out, /<span class="field-error" id="setting-general\.recent-count-error" data-item="general\.recent-count#problems">Sessions in Recent must be a whole number from 3 to 20\.<\/span>/);
   });
 
   test("changed: the typed value is drawn and the row says Changed", async () => {
@@ -247,7 +277,7 @@ describe("text row", () => {
     const out = html(() => rows.TextRow({ field }));
     assert.equal(attr(out, "input", "aria-invalid"), "true");
     assert.equal(count(out, /class="field-error"/g), 1);
-    assert.match(out, /This host needs a name\./);
+    assert.match(out, /<span class="field-error" id="setting-mesh\.host-name-error" data-item="mesh\.host-name#problems">This host needs a name\.<\/span>/);
   });
 
   test("changed and disabled-with-why: the word Changed, and a disabled box with its reason", async () => {

@@ -1,5 +1,5 @@
 /**
- * Settings kit contract (a): the page and its sections. Types only: no runtime code, no DOM, no Solid.
+ * Settings kit contract (a): the page and its sections. Types, and one list of kinds: no DOM, no Solid.
  *
  * Each screen has one page file, `src/lib/settings-pages/<screen>.ts`, gathered by that folder's index, which the
  * screen list (shared/settings/declare.ts SCREENS) holds complete. A page says only what the declarations don't:
@@ -10,6 +10,16 @@
  * Rendered, every element a page item draws carries its parity target (shared/settings/parity.json `to`), as
  * `data-item="<id>"` or `data-item="<id>#<part>"`, and the frame's parts carry `data-item="frame:<screen>#<part>"`.
  * Rule R1's check finds each parity item of the screen by that mark in the string render.
+ *
+ * These pages are the one source of a screen's sections: the frame's address resolver, its search and the screen
+ * itself read them here, and nothing keeps a second list. Whether a section is hidden or unavailable, and why, is
+ * not written in it: it is derived at run time from its items' declarations (`visibleWhen`, `enabledWhen`) by
+ * src/lib/settings-kit/section.ts `sectionState`.
+ *
+ * What the types can't hold (a declaration's kind isn't in its type), rule tests over every page do
+ * (src/lib/settings-pages.test.ts): a row's declared kind is one `ROW_KINDS` names, and a model row names its
+ * picker; a choice row's words name exactly the declared choices; a setting is placed once on its page; section ids
+ * and addresses are unique per screen; and every address a way in opens today is on its screen's page.
  */
 import type { SETTINGS, SettingId } from "../settings/index";
 import type { Screen } from "../settings/declare";
@@ -20,9 +30,27 @@ type Decls = typeof SETTINGS;
 type OwnIds<S extends Screen> = Extract<SettingId, `${S}.${string}`>;
 type IdsOfKind<S extends Screen, K extends "action" | "fact"> = { [I in OwnIds<S>]: Decls[I] extends { readonly kind: K } ? I : never }[OwnIds<S>];
 
+/**
+ * The declared kinds the kit draws as a row: switch, choice, number, text (gate G1); list and model (G2). A
+ * `composite` is never a row: a bespoke editor draws it (an `editor` item).
+ */
+export const ROW_KINDS = ["switch", "choice", "number", "text", "list", "model"] as const;
+
+/** A parity target inside the screen: a frame part (`frame:<screen>#<part>`) or a part of one of its declarations. */
+export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}`;
+
+/**
+ * Addresses a way in may open at, inside an item: a link, a search hit or an opener brings that item, or the part of
+ * an editor that answers it, into view ("spec": Profiles' editor, at the Spec writer's row). Unique per screen, with
+ * the section ids.
+ */
+interface Addressed {
+  addresses?: readonly string[];
+}
+
 /** A setting's row; its control is chosen by the declaration's kind. A choice's row must give its options' words. */
 export type RowItem<S extends Screen> = {
-  [I in SettingIdsOf<S>]: IsChoice<ValueOf<I>> extends true ? { row: I; copy: RowCopy<ValueOf<I>> } : { row: I; copy?: RowCopy<ValueOf<I>> };
+  [I in SettingIdsOf<S>]: (IsChoice<ValueOf<I>> extends true ? { row: I; copy: RowCopy<ValueOf<I>> } : { row: I; copy?: RowCopy<ValueOf<I>> }) & Addressed;
 }[SettingIdsOf<S>];
 
 /** A page item, in the order it is drawn. */
@@ -32,17 +60,20 @@ export type PageItem<S extends Screen> =
   | { fact: IdsOfKind<S, "fact">; hint?: string }
   /** A declared button. */
   | { button: IdsOfKind<S, "action">; hint?: string }
-  /** A bespoke editor (gate G3), drawn by the screen's own component over these settings' field bindings. */
-  | { editor: string; settings: readonly SettingIdsOf<S>[] }
-  /** Rows under one legend, with a line saying what they share ("Added to a plan"). */
-  | { group: string; hint?: string; items: readonly PageItem<S>[] }
+  /**
+   * A bespoke editor (gate G3), drawn by the screen's own component over these settings' field bindings
+   * (field.ts `EditorProps`), with the page's words for it by part.
+   */
+  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>> } & Addressed)
+  /** Rows under one legend, with a line saying what they share. */
+  | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
-  | { reset: readonly SettingIdsOf<S>[]; label: string; part?: string }
+  | { reset: readonly SettingIdsOf<S>[]; label: string; part?: PartOf<S> }
   /**
    * A part of the screen's own that changes nothing (a sample, a list of what elsewhere overrides these, with
-   * links), drawn by the screen's component under the parity parts it names (`frame:<screen>#<part>` or `<id>#<part>`).
+   * links), drawn by the screen's component under the parity parts it names.
    */
-  | { view: string; parts: readonly string[] };
+  | ({ view: string; parts: readonly PartOf<S>[] } & Addressed);
 
 /**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the

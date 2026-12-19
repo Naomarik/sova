@@ -113,6 +113,27 @@ test("several forms fail to read: ONE load-error banner for the page, titled by 
   assert.equal(after.split('data-item="frame:alignment#load-error"').length - 1, 0, "the banner is gone once both read");
 });
 
+test("item 85b: with exactly ONE failed form the banner takes that form's own readFailed words; readFailedPage only when two or more failed", async () => {
+  const a = fakeServer({ "alignment.visuals": false });
+  const b = fakeServer({ "alignment.eagerness": "eager" });
+  a.s.readFails = "The align file is unreadable";
+  const formA = createForm(specOf(["alignment.visuals"], "staged", a.s), a.t, plainCells);
+  const formB = createForm(specOf(["alignment.eagerness"], "staged", b.s), b.t, plainCells);
+  await Promise.all([formA.load(), formB.load()]);
+  const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
+  const words = { readFailed: "Couldn't read the alignment settings.", readFailedPage: "Couldn't load the alignment settings." };
+  const one = html(() => kit.PageView({ page, forms: [formA, formB], words }));
+  assert.equal(one.split('data-item="frame:alignment#load-error"').length - 1, 1, "still one banner");
+  assert.equal(banner(one, "frame:alignment#load-error")?.title, "Couldn't read the alignment settings.", "one failed form: that form's own title, never the page title");
+  assert.match(banner(one, "frame:alignment#load-error")?.body ?? "", /The align file is unreadable\. Nothing was changed\./);
+  // The second form also failing: now two failed, the page's own readFailedPage is the title.
+  b.s.readFails = "The Sova settings file is unreadable";
+  await formB.load();
+  const two = html(() => kit.PageView({ page, forms: [formA, formB], words }));
+  assert.equal(two.split('data-item="frame:alignment#load-error"').length - 1, 1, "still one banner");
+  assert.equal(banner(two, "frame:alignment#load-error")?.title, "Couldn't load the alignment settings.", "two failed forms: the page's readFailedPage title");
+});
+
 test("two forms failing with the same reason: the one banner says it once", async () => {
   const a = fakeServer({ "alignment.visuals": false });
   const b = fakeServer({ "alignment.eagerness": "eager" });

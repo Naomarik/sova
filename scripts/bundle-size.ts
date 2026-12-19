@@ -351,17 +351,17 @@ export function measureSettings(dist: string, sourceRoot = process.cwd()): Setti
   if (edges.problems.length) throw new Error(edges.problems.join("; "));
   /** A screen's on-open closure from these chunks: static imports, unmarked import()s and each on-open one-of
       group's largest member (with its own static and on-mount closure), recursively, each file counted once. */
-  const openFiles = (starts: readonly string[], activeGroups: ReadonlySet<string> = new Set()): string[] => {
+  const openFiles = (starts: readonly string[], activeGroups: ReadonlySet<string> = new Set(), have: ReadonlySet<string> = loaded): string[] => {
     const files = new Set<string>();
     const chunks = new Set<string>();
     const groupCandidates = new Map<string, Set<string>>();
     const visit = (file: string) => {
-      if (chunks.has(file) || loaded.has(file)) return;
+      if (chunks.has(file) || have.has(file)) return;
       chunks.add(file);
       files.add(file);
       const node = graph[file];
       if (!node) return;
-      for (const css of node.css ?? []) if (!loaded.has(css)) files.add(css);
+      for (const css of node.css ?? []) if (!have.has(css)) files.add(css);
       for (const next of node.imports ?? []) visit(next);
       const onAction = edges.userAction.get(file);
       const groupMap = edges.oneOf.get(file);
@@ -383,7 +383,9 @@ export function measureSettings(dist: string, sourceRoot = process.cwd()): Setti
       let bestGzip = -1;
       let bestTarget = "";
       for (const target of [...candidates].sort()) {
-        const memberFiles = openFiles([target], nextActive);
+        // The member adds only what is not already counted: its static import back to the entry chunk must not
+        // walk the entry chunk's own imports and on-open groups again (that would count every member).
+        const memberFiles = openFiles([target], nextActive, new Set([...have, ...chunks, ...files]));
         const memberGzip = memberFiles.reduce((n, f) => n + gz(f), 0);
         if (memberGzip > bestGzip || (memberGzip === bestGzip && target < bestTarget)) {
           bestGzip = memberGzip;

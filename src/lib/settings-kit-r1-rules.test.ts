@@ -752,3 +752,49 @@ test("R1 reads a screen's named states from a test helper module beside the comp
     rmSync(helperFile, { force: true });
   }
 });
+
+test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role alert, the reason) leaves the banner its title alone; with no row saying it the banner carries the reason and unchanged sentence", async () => {
+  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+  const sentences = {
+    readFailed: "Couldn't read the decisions settings.",
+    readUnchanged: "Nothing was changed.",
+    saveFailed: "Couldn't save the change.",
+    saveUnchanged: "Your saved setting is unchanged.",
+    savedWithNotes: "Saved, with notes.",
+  };
+  const reason = "Fallback model: that model is off for subagents";
+  const banner = (body?: string) =>
+    `<div data-item="frame:decisions#save-error"><div class="banner banner-error"><p class="banner-title">Couldn't save the change.</p>${body === undefined ? "" : `<p class="banner-body">${body}</p>`}</div></div>`;
+  const notes = `<div data-item="frame:decisions#save-notes"><div class="banner banner-warn"><p class="banner-title">Saved, with notes.</p><p class="banner-body">${R1_NOTES.join("<br>")}</p></div></div>`;
+  const refusedRow = `<span class="field-error row-refused" role="alert" data-item="decisions.fallback#refused">${reason}. Your saved fallback model is unchanged.</span>`;
+  const state = (out: string, extra: { refused?: { setting: string }; reason?: string } = {}) => ({ out, sentences, immediate: false, ...extra });
+  const renders = (failed: ReturnType<typeof state>, partial = state(banner(`${reason}.`))) => ({
+    ready: "<div></div>",
+    readFailed: { out: "", sentences: [] },
+    saveFailed: [failed],
+    partial,
+    savedWithNotes: state(notes),
+  });
+  // A row says it: role alert under <setting>#refused with the reason's sentence, and the banner keeps its title alone.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${refusedRow}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))), []);
+  // The banner says it again (reason, or the unchanged sentence): red.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${refusedRow}${banner(`${reason}. Your saved setting is unchanged.`)}`, { refused: { setting: "decisions.fallback" }, reason }))), [
+    `the refused save's banner says the server's reason again: "${reason}."`,
+    `the refused save's banner says "Your saved setting is unchanged." again`,
+  ]);
+  // A refused row without role alert, or without the reason: red.
+  const noAlert = refusedRow.replace(' role="alert"', "");
+  assert.ok(bannerProblems("decisions", renders(state(`${noAlert}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))).includes('decisions.fallback#refused isn\'t role="alert"'));
+  const noReason = refusedRow.replace(`${reason}. `, "");
+  assert.ok(bannerProblems("decisions", renders(state(`${noReason}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))).some((p) => p.startsWith("the refused row doesn't say the server's reason")));
+  // No row says it: the banner must carry the reason and the unchanged sentence, and no refused line may be drawn.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${banner(`${reason}. Your saved setting is unchanged.`)}`, { reason }))), []);
+  assert.deepEqual(
+    bannerProblems("decisions", renders(state(`${refusedRow}${banner(`${reason}. Your saved setting is unchanged.`)}`, { reason }))),
+    ["a failed save no row says draws a refused line: decisions.fallback#refused"],
+  );
+  assert.deepEqual(
+    bannerProblems("decisions", renders(state(banner(`${reason}.`), { reason }))),
+    [`a save that landed nothing doesn't say "Your saved setting is unchanged."`],
+  );
+});

@@ -35,7 +35,7 @@ const KNOWN: Record<string, { programs: string[]; seam: string }> = {
   "src/lib/markdown.ts": { programs: ["ps"], seam: "not a probe: the PostScript fence name" },
 };
 
-const isScanned = (f: string) => /\.(ts|mjs|js)$/.test(f) && !/\.test\.[cm]?[jt]s$/.test(f) && !/\.(fixture|d)\.ts$/.test(f);
+const isScanned = (f: string) => /\.(ts|mjs|js)$/.test(f) && !/\.test\.[cm]?[jt]s$/.test(f) && !/\.(fixture|d|generated)\.ts$/.test(f); // a generated data file (find-table.generated.ts) runs nothing
 
 function* files(dir: string): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

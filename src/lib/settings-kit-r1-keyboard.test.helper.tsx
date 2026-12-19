@@ -130,7 +130,7 @@ export const KEYBOARD_STATES: Readonly<Record<string, R1State>> = {
   }),
 
   "key row being edited": state(["keyboard.sets#no-key", "keyboard.sets#entry"], async (_forms, sc) => {
-    sc.focusRow("session.new");
+    sc.setRecording("session.new");
   }),
 
   "refused key": state(["keyboard.sets#refused"], async (_forms, sc) => {

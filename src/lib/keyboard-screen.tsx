@@ -152,9 +152,12 @@ export interface KeyboardState {
   setNaming(v: Naming | null): void;
   confirming(): "delete" | "reset-all" | null;
   judged(): { id: KeyId; r: Recording; reset?: boolean } | null;
-  /** The row the person is on (shows its No Key button, as while its key is being recorded). */
+  /** The row the person is on. */
   focusRow(id: KeyId | null): void;
   focused(): KeyId | null;
+  /** The row whose key recorder is listening (Kit 100b's onRecording); No Key shows only on that row, with a key. */
+  recording(): KeyId | null;
+  setRecording(id: KeyId | null): void;
   only(): ReadonlySet<KeyId> | null;
   query(): string;
   setQuery(q: string): void;
@@ -218,6 +221,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const [naming, setNaming] = createSignal<Naming | null>(null);
   const [confirming, setConfirming] = createSignal<"delete" | "reset-all" | null>(null);
   const [focusedRow, setFocusedRow] = createSignal<KeyId | null>(null);
+  const [recordingRow, setRecordingRow] = createSignal<KeyId | null>(null);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");
@@ -234,6 +238,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
 
   const resetAllState = (): void => {
     setFocusedRow(null);
+    setRecordingRow(null);
     setNaming(null);
     setConfirming(null);
     setJudged(null);
@@ -945,7 +950,12 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                               if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedRow() === id) setFocusedRow(null);
                             }}
                           >
-                            <KeyRecorderRow field={recField} copy={{ hint: row.does }} buttonMark="keyboard.sets#entry" />
+                            <KeyRecorderRow
+                              field={recField}
+                              copy={{ hint: row.does }}
+                              buttonMark="keyboard.sets#entry"
+                              onRecording={(on) => setRecordingRow(on ? id : recordingRow() === id ? null : recordingRow())}
+                            />
                             <Show when={note()}>
                               {(n) => (
                                 <p class="list-meta kb-row-note">
@@ -963,12 +973,12 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                               </p>
                             </Show>
                             <div class="kb-row-keys">
-                              <Show when={focusedRow() === id && chord() !== null}>
+                              <Show when={recordingRow() === id && chord() !== null}>
                                 <button type="button" class="button button-sm button-ghost" title={`${row.label} gets no key`} data-item="keyboard.sets#no-key" onClick={() => void removeKey(id)}>
                                   No Key
                                 </button>
                               </Show>
-                              <Show when={changed() && !keysReadOnly() && p.disabled() === null}>
+                              <Show when={changed() && !keysReadOnly() && p.disabled() === null && recordingRow() !== id}>
                                 <button
                                   type="button"
                                   class="button button-sm button-ghost"
@@ -1091,6 +1101,8 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     judged,
     focusRow: (id: KeyId | null) => setFocusedRow(id),
     focused: focusedRow,
+    recording: recordingRow,
+    setRecording: (id: KeyId | null) => setRecordingRow(id),
     only,
     query,
     setQuery,

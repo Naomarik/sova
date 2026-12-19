@@ -503,11 +503,28 @@ test("a refused key says why under its row, keeps the old key and writes nothing
   assert.equal(s.puts.length, 0);
 });
 
-test("No Key clears the row, Reset puts today's default back, and both save at once", async () => {
+test("No Key shows only while the row is recording (Kit 100b), not on focus", async () => {
   const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
   render(form);
   sc.focusRow("session.new");
-  assert.ok(elementsOf(render(form), "keyboard.sets#no-key").length === 1, "the focused row shows No Key");
+  assert.equal(elementsOf(render(form), "keyboard.sets#no-key").length, 0, "a focused row is not recording: no No Key");
+  sc.setRecording("session.new");
+  assert.equal(elementsOf(render(form), "keyboard.sets#no-key").length, 1, "while recording, a row with a key shows No Key");
+  sc.setRecording(null);
+  assert.equal(elementsOf(render(form), "keyboard.sets#no-key").length, 0, "No Key goes when recording ends");
+  field(form, "keyboard.sets").pick([{ ...DEFAULT_KEYS, overrides: { "session.new": null } }]);
+  await form.save();
+  sc.setRecording("session.new");
+  assert.equal(elementsOf(render(form), "keyboard.sets#no-key").length, 0, "a row with no key shows no No Key");
+  void s;
+});
+
+test("No Key clears the row, Reset puts today's default back, and both save at once", async () => {
+  const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
+  render(form);
+  sc.setRecording("session.new");
+  assert.ok(elementsOf(render(form), "keyboard.sets#no-key").length === 1, "the recording row shows No Key");
+  sc.setRecording(null);
   await sc.removeKey("session.new");
   assert.equal(s.puts.length, 1);
   assert.equal(s.puts[0]!.sets[0]!.overrides["session.new"], null);

@@ -119,6 +119,13 @@ test("summary line: Save waits in today's sentences for a missing model or a fal
   assert.deepEqual(s.puts, [], "a held Save sends nothing");
 });
 
+test("summary line: an unreadable file holds the form in today's sentence", async () => {
+  const { t } = server({ unreadable: "/home/proof/.pi/agent/topic-outline.json isn't valid JSON (Unexpected end of input)" });
+  const form = createForm(SUMMARY_LINE_FORM, t, plainCells);
+  await form.load();
+  assert.equal(form.problem(), "Summaries can't be saved: its file can't be read.");
+});
+
 test("summary line: a refusal keeps the edit in the server's words; a failed read is the form's load error", async () => {
   const { s, t } = server();
   const form = createForm(SUMMARY_LINE_FORM, t, plainCells);

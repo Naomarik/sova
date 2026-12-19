@@ -4,7 +4,7 @@ import { SUMMARIES } from "../../../shared/settings/summaries";
 import { sameChoice } from "../delegate-form";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route } from "../settings-kit/http";
-import { setSummariesInfo, setTitlesInfo } from "../summaries-state";
+import { setSummariesInfo, setTitlesInfo, summariesInfoNow } from "../summaries-state";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(SUMMARIES);
@@ -52,6 +52,8 @@ async function read(t: Transport): Promise<FormRead<LineIds>> {
 
 /** One sentence when the chain can't be saved, in today's words (SUM-010, SUM-011). */
 function check(next: Values<LineIds>): string | null {
+  // An unreadable file is never saved over: today's draft problem while it is unreadable (shown when the form is dirty).
+  if (summariesInfoNow()?.unreadable) return "Summaries can't be saved: its file can't be read.";
   const { primary, fallback } = next["summaries.line-models"];
   if (!primary.model) return "Summaries needs a primary model.";
   if (fallback && !fallback.model) return "Summaries needs a fallback model.";

@@ -10,7 +10,7 @@
     "SUM-002": {
       "kind": "state",
       "text": "Form, footer name \"Summaries\"; saved on top of a fresh read of the file, so a row the terminal changed meanwhile and you didn't touch keeps the terminal's pick; only the two models are written, the file's other settings stay — saves: footer; kept: computer, ~a/topic-outline.json, shared with pi in the terminal; takes effect in sessions started afterwards; src/lib/summarizer-draft.ts:29, src/components/SummarizerSettings.tsx:33-41, shared/sova-settings-reference.ts:84",
-      "to": "frame:summaries#form"
+      "to": "frame:summaries#heading"
     },
     "SUM-003": {
       "kind": "fact",

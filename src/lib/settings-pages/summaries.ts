@@ -56,16 +56,8 @@ export const PAGE = {
             unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" },
           },
         },
-        {
-          row: "summaries.titles-fallback",
-          copy: {
-            picker: "worker",
-            none: {
-              none: { label: "Off", hint: "No fallback: when the primary can't run, sessions keep their titles until it can." },
-              some: { label: "On" },
-            },
-          },
-        },
+        // Fallback stays a switch titled "Fallback" with today's no-fallback line (ruling): Kit's switch shape, pending.
+        { row: "summaries.titles-fallback", copy: { picker: "worker" } },
         { view: "titles-policy", parts: ["summaries.titles-primary#policy"] },
         { view: "shorten-titles", parts: ["summaries.shorten-titles", "summaries.shorten-titles#failed"] },
         {

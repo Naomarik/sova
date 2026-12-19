@@ -144,7 +144,6 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
               title="The summary settings file can't be read."
               body={`${sentence(reason())} Sessions use the built-in models until it's fixed, and saving here is off so the file isn't overwritten.`}
             />
-            <p class="field-hint">Summaries can't be saved: its file can't be read.</p>
           </div>
         )}
       </Show>

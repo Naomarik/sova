@@ -88,7 +88,7 @@ function LocalState(props: { source: SearchViewSource }) {
               <Chip tone={localChip(local()).tone} word={localChip(local()).word} part={`search.local-service#${localPart(local())}`} testid="search-local-chip" />
               <span class="search-local-line">{localLine(local())}</span>
             </div>
-            <span class="visually-hidden" data-item="search.local-service#announce">
+            <span class="visually-hidden" aria-hidden="true" data-item="search.local-service#announce">
               {props.source.announcement() ?? ""}
             </span>
           </div>
@@ -297,17 +297,16 @@ export function SearchSettings() {
 
   // A saved switch change announces itself as today's screen did and refreshes the standing.
   const [announcement, setAnnouncement] = createSignal<string | null>(null);
-  let previous: boolean | undefined;
+  let lastAtOnce: string | null = null;
   createEffect(() => {
-    const saved = field.saved();
-    if (saved === undefined) return;
-    if (previous !== undefined && saved !== previous) {
-      const words = switchedAnnouncement(saved);
+    const state = field.atOnce()?.state ?? null;
+    if (state === "saved" && lastAtOnce !== "saved") {
+      const words = switchedAnnouncement(field.saved() === true);
       setAnnouncement(words);
       announce(words);
       poll.refetch();
     }
-    previous = saved;
+    lastAtOnce = state;
   });
 
   // A standing read elsewhere (another tab, the command line) reaches the switch while the form holds no edit.

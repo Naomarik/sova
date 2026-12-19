@@ -22,7 +22,8 @@ const screenDesc = (screen: SettingsTab) => PAGE_GROUPS.find((g) => g.id === PAG
 /** A search hit as a row: a screen reads its group, a setting the screen (and section) it is on. */
 function hitOption(hit: SearchEntry, i: number): FindOption {
   const page = PAGES_BY_ID[hit.screen];
-  const section = hit.section ? page.sections.find((s) => s.id === hit.section)?.title : undefined;
+  // The section's own title, once hits carry one (Kit's pages); none today.
+  const section: string | undefined = undefined;
   return {
     key: `settings-find-hit-${i}`,
     label: hit.label,

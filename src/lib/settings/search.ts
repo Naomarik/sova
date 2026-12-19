@@ -48,7 +48,9 @@ const namesOf = (parts: readonly (string | undefined)[]): readonly string[] => p
 /** A declaration is listed by search only when nothing hides it and nothing on this computer can take it away. */
 export const listedBySearch = (d: Decl): boolean => !d.secret && !d.visibleWhen && !d.available;
 
-const sectionOf = (page: SettingsPage, id: string): string | undefined => page.sections.find((s) => s.items.includes(id))?.id;
+/** The page list carries no sections now (they come from Kit's pages); a page a caller passes with sections still places its declarations. */
+const sectionOf = (page: SettingsPage, id: string): string | undefined =>
+  (page as { sections?: readonly { id: string; items: readonly string[] }[] }).sections?.find((s) => s.items.includes(id))?.id;
 
 /**
  * The whole index over a page list, in page order: each screen's destination, then its listed declarations

@@ -330,7 +330,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
   assert.match(out, /<span class="field-label">Chats folder<\/span>/);
   assert.match(out, /<span class="fact-value">~\/sova\/chats<\/span>/);
   assert.match(out, /Where chats live\./);
-  assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+  assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*type="button"[^>]*class="button"[^>]*>Check Now<\/button>/);
   assert.match(out, /Asks Sova about updates now\./);
   assert.doesNotMatch(out, /Reading…|field-error/);
 });
@@ -455,7 +455,7 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   await assert.rejects(() => loadR1Screen("general", { component, words: "FACT_WORDS", actions: "NO_SUCH_ACTIONS" }), /exports no actions "NO_SUCH_ACTIONS"/);
   const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
   const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
-  assert.match(out, /<button[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+  assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*>Check Now<\/button>/);
 });
 
 test("a fact says nothing of its own while its page's read failed: the banner says the screen's own words only, never the server's or the fact's text (items 58, 118)", async () => {

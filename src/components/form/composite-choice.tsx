@@ -15,7 +15,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
-import { ChangedMark, changedId, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
 
 export interface CompositeOption<C> {
   /** Its parity part: `<id>#<key>`. */
@@ -103,10 +103,12 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
           aria-invalid={problem() ? "true" : undefined}
           aria-labelledby={`${oid}-title`}
           aria-describedby={radioDescribedBy}
-          onChange={() => {
-            if (off().ignore) return;
-            chooseComposite(field, option);
+          onClick={(e) => {
+            if (off().ignore) e.preventDefault();
           }}
+          onChange={(e) =>
+            void checkboxChange(e.currentTarget, option.is(field.value()), off().ignore, () => chooseComposite(field, option))
+          }
         />
         <span class="toggle-box" aria-hidden="true" />
         <span class="choice-text">

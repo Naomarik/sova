@@ -561,6 +561,8 @@ async function prepareConditions(decl: Setting<any>, form: FormBinding<any>, wor
     } else if (condition.kind === "text" || condition.kind === "number") f.input(String(c.equals));
     // A switch, choice, list, model or composite condition (public-links.route: "account", "self"): picked.
     else f.pick(c.equals as never);
+    // Item 152: on an immediate form a pick saves at once; wait for that save before anything else touches the form.
+    await quiesce(form);
     // Transitive (item 11): the condition setting may itself depend on a fact (mesh.subscriptions -> sync-logins ->
     // mesh.on), so its own conditions are prepared too.
     await prepareConditions(condition, form, world, seen);
@@ -600,9 +602,13 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
   const seeded = new Map<SettingOnlyId, { value: unknown; rowKey?: string }>();
   const chosen: { nid: SettingOnlyId; nf: FieldBinding<any> | PartBinding<any>; edge: R2Edge }[] = [];
   /** Puts the form's drafts back to the saved values plus the already chosen neighbour edges. */
-  const restore = () => {
+  const restore = async () => {
+    await quiesce(form);
     form.discard();
-    for (const c of chosen) applyEdge(c.nf, c.edge);
+    for (const c of chosen) {
+      applyEdge(c.nf, c.edge);
+      await quiesce(form);
+    }
   };
   for (const nid of [...ids.filter((id) => keeps.has(id)), ...ids.filter((id) => !keeps.has(id))]) {
     if (nid === decl.id || conditions.has(nid)) continue;
@@ -626,22 +632,26 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     let picked: R2Edge | null = null;
     for (const edge of candidates) {
       applyEdge(nf, edge);
+      // Item 152: an immediate form's pick saves at once; wait for it before deciding, restoring or seeding the next
+      // neighbour, so the form's field order never changes what gets saved.
+      await quiesce(form);
       // Item 140: a candidate that leaves the form's own cross-field check invalid (a two-field rule such as
       // Memory's fallback differing from its primary) is not a seeded value; try the next, never weaken the check.
       if (nf.problem() === null && form.problem() === null) {
         picked = edge;
         break;
       }
-      restore();
+      await restore();
     }
     if (!picked) {
-      restore();
+      await restore();
       assert.equal(form.problem(), null, `${decl.id}: no neighbour value keeps the form's own check valid (${form.problem()})`);
       continue;
     }
     chosen.push({ nid, nf, edge: picked });
     seeded.set(nid, { value: picked.value, ...(nRow !== undefined ? { rowKey: nRow } : {}) });
   }
+  await quiesce(form);
   if (form.dirty()) {
     const out = await sendForm(form);
     assert.equal(out.status, "saved", `${decl.id}: seeding its neighbours (${[...seeded.keys()].join(", ")}) answered ${shown(out)}`);
@@ -867,6 +877,9 @@ export const R2_CHECKS: readonly R2Check[] = [
         for (const edge of valid) {
           await prepareConditions(decl, form, world);
           applyEdge(f, edge);
+          // Item 152: an immediate form saves a valid pick (or number box) at once; wait for that write before reading
+          // the outcome, moving a neighbour or discarding.
+          await quiesce(form);
           assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);
           // Item 140: the form's own cross-field check (e.g. Memory's fallback differs from its primary) must accept the
           // combination too. If a seeded neighbour conflicts with this edge, move that neighbour to another valid value
@@ -881,14 +894,19 @@ export const R2_CHECKS: readonly R2Check[] = [
                 (e) => e.valid && (e.input !== undefined || e.pick !== undefined) && !isDeepStrictEqual(e.value, n.value) && !isDeepStrictEqual(e.value, nf.saved()),
               );
               for (const cand of candidates) {
+                await quiesce(form);
                 form.discard();
                 applyEdge(nf, cand);
+                await quiesce(form);
                 if (nf.problem() !== null || form.problem() !== null) continue;
                 applyEdge(f, edge);
+                await quiesce(form);
                 if (f.problem() !== null || form.problem() !== null) continue;
                 // Compatible: save the moved neighbour alone (this declaration's edge back at its saved value as it saves).
+                await quiesce(form);
                 form.discard();
                 applyEdge(nf, cand);
+                await quiesce(form);
                 if (nf.problem() !== null || form.problem() !== null) continue;
                 const movedOut = await sendForm(form);
                 assert.ok(
@@ -898,14 +916,17 @@ export const R2_CHECKS: readonly R2Check[] = [
                 assert.deepEqual(await world.readOwner(nid, n.rowKey), cand.value, `${decl.id}: the moved neighbour ${nid} doesn't read back ${shown(cand.value)}`);
                 neighbours.set(nid, { value: cand.value, ...(n.rowKey !== undefined ? { rowKey: n.rowKey } : {}) });
                 applyEdge(f, edge);
+                await quiesce(form);
                 if (f.problem() === null && form.problem() === null) {
                   moved = true;
                   break;
                 }
               }
               if (moved) break;
+              await quiesce(form);
               form.discard();
               applyEdge(f, edge);
+              await quiesce(form);
             }
             assert.ok(moved, `${decl.id}: no valid combination with its neighbours for ${edge.why}: ${form.problem() ?? "the form's own check refused it"}`);
           }
@@ -961,6 +982,7 @@ export const R2_CHECKS: readonly R2Check[] = [
             const now = await world.readOwner(nid, n.rowKey);
             assert.deepEqual(now, n.value, `${decl.id}: saving ${edge.why} reset its neighbour ${nid} to ${shown(now)}, not ${shown(n.value)}`);
           }
+          await quiesce(form);
           form.discard();
         }
       } finally {
@@ -1034,6 +1056,7 @@ export const R2_CHECKS: readonly R2Check[] = [
             if (problem !== null) assert.equal(answer.message, problem, `${decl.id}: the server refused ${edge.why} in other words than the field's: ${answer.message}`);
           }
           assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId, rowKey), before, `${decl.id}: the server's refusal of ${edge.why} changed storage`);
+          await quiesce(form);
           if (form.dirty()) form.discard();
         }
       } finally {

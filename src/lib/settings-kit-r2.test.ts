@@ -876,6 +876,26 @@ describe("R2 generator: a cross-field rule (item 140)", () => {
   });
 });
 
+describe("R2 generator: an immediate form's field order never matters (item 152)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  // An at-once choice precedes a text (whose typed change is staged until commit) and a list with only its default
+  // edge (so seeding has no candidate for it and restores the draft after the choice has already saved itself).
+  const TAB = setting<"a" | "b">({ id: "organizations.r2-tab", kind: "choice", label: "R2 tab", choices: ["a", "b"], default: "a", store: "baton", key: "r2Tab", save: "immediate", followers: followers2 });
+  const TEXT_I = setting<string>({ id: "organizations.r2-text-i", kind: "text", label: "R2 text i", rule: { kind: "text", label: "R2 text i", min: 2, max: 12 }, default: "ok", store: "baton", key: "r2TextI", save: "immediate", followers: followers2 });
+  const LIST_I = setting<string[]>({ id: "organizations.r2-list-i", kind: "list", label: "R2 list i", default: [], store: "baton", key: "r2ListI", save: "immediate", followers: followers2 });
+  knowDeclarations(Object.fromEntries([TAB, TEXT_I, LIST_I].map((d) => [d.id, d])));
+  test("seeding an auto-saving neighbour before a later neighbour with no candidate saves and reads back on an immediate form, whichever order the fields have", async () => {
+    const decls = [TAB, TEXT_I, LIST_I];
+    const w = stubWorld(decls);
+    const world: R2World = { ...w, makeForm: (s) => createForm(s as never, w.transport, plainCells) as FormBinding<any> as never };
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    for (const order of [[TAB, TEXT_I, LIST_I], [TEXT_I, TAB, LIST_I], [LIST_I, TAB, TEXT_I]] as const) {
+      const spec = stubSpec(order, "organizations", "R2 immediate", "immediate");
+      await valid.run(TEXT_I, spec, world);
+    }
+  });
+});
+
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
 
 describe("R2 generator: forms with a secret, and settings drawn in a screen's editor", () => {

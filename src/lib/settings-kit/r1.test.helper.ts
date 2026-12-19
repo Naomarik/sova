@@ -36,6 +36,7 @@ import { clearActionConfirms } from "./actions";
 import { optionsFromElements, optionsFromKey, optionsFromLabel } from "./options-from";
 import { plainCells } from "./cells";
 import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
+import { knownDeclaration } from "./declarations";
 import type { OfferRead } from "../../components/form/model-catalog";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -1534,6 +1535,99 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
 }
 
 /**
+ * Item 146: a card grid (CompositeGrid) drawn inside a page editor's region — its options list carries
+ * `data-grid-choice="<field id>"`, each option element `data-grid-option="<key>"` and `data-item="<field id>#<key>"`.
+ * Checked against the page editor item's declared copy (`copy.grid`, CompositeGridCopy):
+ * - the field is a declared composite setting of the editor; the list is a labelled `role="radiogroup"` and carries
+ *   the declared keys mark when one is named; a drawn grid with no declared copy is red;
+ * - every option element carries `<field id>#<key>`; a usable option's element holds a radio, the declared body mark
+ *   around its body slot, and inside that wrapper only declared sub-marks (each declared sub-mark drawn in some state);
+ * - exactly one of a grid's usable radios is its tab stop (`tabindex="0"`, the rest `-1`);
+ * - a disabled option (no radio) draws its reason words: the declared `disabled.reason` template (`{…}` filled, each
+ *   non-empty) and its declared `spoken` suffix, inside the declared broken mark when one is named.
+ * Each problem is one line.
+ */
+export function gridProblems(screen: Screen, page: Page<Screen>, states: readonly string[]): string[] {
+  const problems = new Set<string>();
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  /** Whether `text` says `template`, each `{…}` placeholder replaced by non-empty words. */
+  const saysFilled = (template: string, text: string): boolean => {
+    const parts = template.split(/\{[^{}]+\}/);
+    if (parts.length === 1) return text.includes(template);
+    return new RegExp(parts.map(esc).join("[\\s\\S]+?")).test(text);
+  };
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("editor" in it)) continue;
+    const declared = new Set<string>(it.settings as readonly string[]);
+    const grid = (it as { copy?: { grid?: { marks?: { keys?: string; body?: string; broken?: string }; disabled?: { reason: string; spoken?: string }; subMarks?: readonly string[] } } }).copy?.grid;
+    const subSeen = new Set<string>();
+    for (const out of states) {
+      for (const region of elementsByAttribute(out, "data-editor", it.editor)) {
+        for (const m of region.matchAll(/<[a-zA-Z][^>]*\sdata-grid-choice="([^"]+)"[^>]*>/g)) {
+          const listEl = elementAt(region, m.index!) ?? m[0];
+          const fieldId = m[1]!;
+          const d = declOf(fieldId) ?? knownDeclaration(fieldId);
+          if (!declared.has(fieldId) || !d || !isSetting(d) || d.kind !== "composite") {
+            problems.add(`grid ${fieldId}: not a declared composite setting of the editor ${it.editor}`);
+            continue;
+          }
+          if (!grid) {
+            problems.add(`grid ${fieldId}: the page editor ${it.editor} declares no grid copy (copy.grid)`);
+            continue;
+          }
+          const open = /^<[^>]*>/.exec(listEl)?.[0] ?? "";
+          if (!/\srole="radiogroup"/.test(open)) problems.add(`grid ${fieldId}: its options list isn't role="radiogroup"`);
+          if (!/\saria-label="[^"]+"/.test(open)) problems.add(`grid ${fieldId}: its options list has no accessible name`);
+          const keys = grid.marks?.keys;
+          if (keys !== undefined && !new RegExp(`\\sdata-item="${esc(keys)}"`).test(open)) problems.add(`grid ${fieldId}: its list doesn't carry the declared keys mark ${keys}`);
+          const cards = [...listEl.matchAll(/<[a-zA-Z][a-zA-Z0-9-]*\b[^>]*\sdata-grid-option="([^"]*)"[^>]*>/g)].map((mm) => ({ key: mm[1]!, el: elementAt(listEl, mm.index!) ?? mm[0] }));
+          let usable = 0;
+          let tabStops = 0;
+          for (const c of cards) {
+            const cardOpen = /^<[^>]*>/.exec(c.el)?.[0] ?? "";
+            const mark = /\sdata-item="([^"]*)"/.exec(cardOpen)?.[1];
+            if (mark !== `${fieldId}#${c.key}`) problems.add(`grid ${fieldId}#${c.key}: its option element carries ${mark === undefined ? "no mark" : `"${mark}"`}, not "${fieldId}#${c.key}"`);
+            const radioOpen = /<input\b[^>]*type="radio"[^>]*>/.exec(c.el)?.[0];
+            if (radioOpen) {
+              usable++;
+              const ti = /\stabindex="([^"]*)"/.exec(radioOpen)?.[1];
+              if (ti === "0") tabStops++;
+              else if (ti !== "-1") problems.add(`grid ${fieldId}#${c.key}: its radio has no roving tabindex (got ${ti === undefined ? "none" : `"${ti}"`})`);
+              const bodyMark = grid.marks?.body;
+              const bodyEl = bodyMark !== undefined ? elementsOf(c.el, bodyMark)[0] : undefined;
+              if (bodyMark !== undefined && !bodyEl) problems.add(`grid ${fieldId}#${c.key}: its option element has no declared body mark ${bodyMark}`);
+              const scope = bodyEl ?? c.el;
+              const allowed = grid.subMarks ?? [];
+              for (const sm of [...scope.matchAll(/\sdata-item="([^"]*)"/g)].map((x) => x[1]!)) {
+                if (sm === bodyMark) continue;
+                if (!allowed.includes(sm)) problems.add(`grid ${fieldId}#${c.key}: its body carries "${sm}", which the declared sub-marks (${allowed.join(", ")}) don't name`);
+                else subSeen.add(sm);
+              }
+            } else {
+              // A disabled option: its reason words are the declared template filled, inside the declared broken mark.
+              if (!grid.disabled) {
+                problems.add(`grid ${fieldId}#${c.key}: a disabled option is drawn, and the grid names no disabled words (copy.grid.disabled)`);
+                continue;
+              }
+              const brokenMark = grid.marks?.broken;
+              const brokenEl = brokenMark !== undefined ? elementsOf(c.el, brokenMark)[0] : undefined;
+              if (brokenMark !== undefined && !brokenEl) problems.add(`grid ${fieldId}#${c.key}: its disabled option has no declared broken mark ${brokenMark}`);
+              const scope = brokenEl ?? c.el;
+              const text = textOf(scope);
+              if (!saysFilled(grid.disabled.reason, text)) problems.add(`grid ${fieldId}#${c.key}: its disabled reason isn't the declared words "${grid.disabled.reason}" filled (says "${text}")`);
+              if (grid.disabled.spoken !== undefined && !saysFilled(grid.disabled.spoken, textOf(c.el))) problems.add(`grid ${fieldId}#${c.key}: its disabled option doesn't say "${grid.disabled.spoken}"`);
+            }
+          }
+          if (usable > 0 && tabStops !== 1) problems.add(`grid ${fieldId}: ${tabStops} of its ${usable} usable radios are tab stops (one tab stop per list)`);
+        }
+      }
+    }
+    for (const sm of grid?.subMarks ?? []) if (!subSeen.has(sm)) problems.add(`grid ${it.editor}: the declared sub-mark ${sm} is drawn in no option body`);
+  }
+  return [...problems];
+}
+
+/**
  * Item 120: a part-pick button (`data-part-pick`, PartPickButton) — a `<button>` carrying data-part-pick and marked
  * `<setting id>#<part>` inside an editor's drawn region for a setting the editor item declares — is named by the
  * plain-data words the page gives for that part: the editor item's `copy[part]` (a string). Checked in every render
@@ -2316,6 +2410,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(partLabelProblems(screen, [ready, ...named.map((n) => n.out)], settingsList(), [...Object.values(actions ?? {}), ...named.flatMap((n) => n.actions)]), `${screen}: part buttons whose words aren't their declaration's part label`);
     // Item 123: a reorder control draws its parity mark and its plain-data labels and accessible names, ends off.
     fail(reorderProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: reorder controls whose marks or names aren't the plain-data ones`);
+    // Item 146: a card grid's marks, sub-marks, disabled reason and tab stop are the declared ones.
+    fail(gridProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: card grids whose marks, reasons or tab stops aren't the declared ones`);
     // Item 93: a switch list draws one switch per item, marked <id>#<item> and named by the declaration's filled template.
     const allStateOuts = [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)];
     fail(

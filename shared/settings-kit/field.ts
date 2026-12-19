@@ -496,13 +496,35 @@ export interface OfferRead {
  */
 export interface EditorCopy {
   /**
-   * A part's words by its key: a button's plain-data label (item 120, keyed by the part), or a reorder control's
-   * words (item 123, keyed by its mark `<field id>#<part>`; a ReorderCopy), which R1 checks the drawn buttons' names
-   * against. `unchecked` is the editor's own banner below.
+   * A part's words by its key: a button's plain-data label (item 120, keyed by the part), a reorder control's words
+   * (item 123, keyed by its mark `<field id>#<part>`; a ReorderCopy), or a card grid's marks and disabled reason
+   * (item 146, keyed `grid`; a CompositeGridCopy), which R1 checks the drawn marks and words against. `unchecked` is
+   * the editor's own banner below.
    */
-  readonly [part: string]: string | UncheckedCopy | ReorderCopy | undefined;
+  readonly [part: string]: string | UncheckedCopy | ReorderCopy | CompositeGridCopy | undefined;
   /** The "Couldn't check" banner's words, drawn by the Editor host while the page's offer read failed. */
   readonly unchecked?: UncheckedCopy;
+}
+
+/**
+ * A card grid's declared copy (item 146, CompositeChoice's grid mode — CompositeGrid): the marks the placement adds
+ * around the kit's own option mark `<field id>#<key>`, the plain-data words for a disabled option's reason, and the
+ * sub-marks a usable option's body wrapper may carry. Plain data; the page editor item's copy names it under `grid`,
+ * and R1 checks the drawn grid against it.
+ */
+export interface CompositeGridCopy {
+  /** The placement's marks: `keys` on the options list (role="radiogroup"), `body` on each usable option's body
+   * wrapper (around the body slot), `broken` on a disabled option's content (e.g. themes.files#keys / #swatches / #broken). */
+  marks?: { keys?: string; body?: string; broken?: string };
+  /**
+   * A disabled option's words: `reason` is a plain-data template (`{error}` filled from the option's `error`, and any
+   * other `{key}` from its `reasonValues`, 101's rule; a missing key throws naming the option and placeholder);
+   * `spoken` is an optional visually hidden suffix drawn beside it (Themes: ", can't be used").
+   */
+  disabled?: { reason: string; spoken?: string };
+  /** Sub-marks a usable option's body wrapper may carry (e.g. themes.files#built-in / #user-file), each drawn inside
+   * it when the option names one as its `mark`. */
+  subMarks?: readonly string[];
 }
 
 /**

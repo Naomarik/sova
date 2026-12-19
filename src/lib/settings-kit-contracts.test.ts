@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PageAction, type PartBinding, type PartOf, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PageAction, type PartBinding, type PartOf, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
@@ -248,6 +248,21 @@ export const EDITOR_COPY_REORDER: EditorCopy = { "accounts.claude-order#move": R
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+
+// Item 146: a card grid's declared copy (CompositeGridCopy): its marks, disabled reason/spoken plain words, and
+// declared sub-marks; the page editor's copy carries it under `grid`.
+export const GRID_COPY: CompositeGridCopy = {
+  marks: { keys: "themes.files#keys", body: "themes.files#swatches", broken: "themes.files#broken" },
+  disabled: { reason: "We couldn't read this theme. {error}", spoken: ", can't be used" },
+  subMarks: ["themes.files#built-in", "themes.files#user-file"],
+};
+export const EDITOR_COPY_GRID: EditorCopy = { grid: GRID_COPY };
+// @ts-expect-error a grid's disabled reason is plain words
+const GRID_REASON_BAD: CompositeGridCopy = { disabled: { reason: 3 } };
+void GRID_REASON_BAD;
+// @ts-expect-error a grid's sub-marks are plain strings
+const GRID_SUBMARK_BAD: CompositeGridCopy = { subMarks: [1] };
+void GRID_SUBMARK_BAD;
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

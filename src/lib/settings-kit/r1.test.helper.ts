@@ -139,8 +139,11 @@ export interface R1Words {
 /** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
 export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
 
-/** A page's words (page.tsx PageWords): the screen's, or each form's own. */
-export type R1PageWords = R1Words | ((form: FormStatus) => R1Words);
+/** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
+export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
+
+/** The page's own failed-read title, when its words name one (page.tsx readFailedPageOf). */
+const r1ReadFailedPage = (words: R1PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
 
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
@@ -1081,6 +1084,31 @@ export function staleLoading(out: string, loading: readonly string[]): string[] 
 }
 
 /**
+ * Item 59's R1 check for a page's titled sections' live suffixes: each named suffix drawn inside its section heading's
+ * mark, after the title (a quote of "Sources · 4" matches inside it); a heading missing its title, or a suffix the
+ * screen doesn't draw or that says nothing, is a problem. `viewText` renders the named suffix view to its text, or
+ * null when the screen has no such view.
+ */
+export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null): string[] {
+  const problems: string[] = [];
+  for (const sec of page.sections) {
+    if (sec.title === undefined || sec.suffix === undefined) continue;
+    const heading = elementsOf(out, `frame:${page.screen}#section-${sec.id}`)[0];
+    if (!heading) {
+      problems.push(`${sec.id}: its heading (frame:${page.screen}#section-${sec.id}) isn't drawn`);
+      continue;
+    }
+    const headText = textOf(heading);
+    if (!headText.includes(sec.title)) problems.push(`${sec.id}: its heading doesn't say "${sec.title}"`);
+    const text = viewText(sec.suffix);
+    if (text === null) problems.push(`${sec.id}: names the view ${sec.suffix}, which the screen doesn't draw`);
+    else if (!text.trim()) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
+    else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
+  }
+  return problems;
+}
+
+/**
  * Item 80's checks over a page's editors and views, from the renders of its states: an editor declares the actions it
  * draws (`editor.actions`), and a view the facts (`view.facts`) and actions (`view.actions`) it draws. Each declared
  * id's mark is drawn inside that editor's mark(s) (its settings' `data-item`) or inside the elements of the view's
@@ -1279,13 +1307,21 @@ export interface FormState {
    * form's failure is then said under that one's `#failed` (a part's, or its composite's on the editor root).
    */
   edited?: string;
+  /** The server's reason for the failed save (the write's own message), when there was one. */
+  reason?: string;
+  /**
+   * The setting a refusal named (`SaveFailure.setting`) whose drawn row says it itself under `<setting>#refused` (role
+   * alert): the page's save-failed banner keeps its title alone. Left out, the banner says the reason and the
+   * unchanged sentence, and no row draws a refused line.
+   */
+  refused?: { setting: string };
 }
 
 /** The page in each state whose banners R1 reads. */
 export interface BannerRenders {
   ready: string;
-  /** Every form's read failed: each form's own words. */
-  readFailed: { out: string; sentences: readonly R1Sentences[] };
+  /** Every form's read failed: each form's own words; a page with several forms names its one banner title. */
+  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string };
   /** One state per form whose save can fail, each with only that form's save failed. */
   saveFailed: readonly FormState[];
   partial: FormState;
@@ -1302,6 +1338,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   const banner = (html: string, part: string) => elementsOf(html, `frame:${screen}#${part}`).map(textOf);
   const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
   const need = (ok: boolean, why: string) => void (ok || out.push(why));
+  const asSentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
   const failedRow = (html: string) => [...marksOf(html)].some((m) => m.endsWith("#failed"));
   // The edited one's own line: `<id>#failed`, a part's `<id>#<key>#failed`, or its composite's on the editor root.
   const editedRow = (f: FormState, what: string) => {
@@ -1311,8 +1348,10 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     need(marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`)), `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
   };
   const read = banner(r.readFailed.out, "load-error");
+  if (r.readFailed.sentences.length > 0) need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);
+  if (r.readFailed.pageTitle !== undefined) need(says(read, r.readFailed.pageTitle), `the read-failed banner doesn't say "${r.readFailed.pageTitle}"`);
   for (const w of r.readFailed.sentences) {
-    need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
+    if (r.readFailed.pageTitle === undefined) need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
     need(says(read, w.readUnchanged), `the read-failed banner doesn't say "${w.readUnchanged}"`);
   }
   const notes = banner(r.savedWithNotes.out, "save-notes");
@@ -1325,8 +1364,20 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(failedRow(f.out), "an immediate form's failed save shows no <id>#failed on its row");
       editedRow(f, "failed save");
       need(failed.length === 0, "an immediate form's failed save is said again in a page banner");
+    } else if (f.refused) {
+      // A drawn row says the refusal itself (under <setting>#refused, role alert): the banner keeps its title alone.
+      const line = elementsOf(f.out, `${f.refused.setting}#refused`);
+      need(line.length === 1, `the refused save's row line is drawn ${line.length} times, not once under ${f.refused.setting}#refused`);
+      need(line.some((el) => /\srole="alert"/.test(el)), `${f.refused.setting}#refused isn't role="alert"`);
+      if (f.reason) need(line.some((el) => textOf(el).includes(asSentence(f.reason!))), `the refused row doesn't say the server's reason "${f.reason}"`);
+      need(says(failed, f.sentences.saveFailed), `the refused save's banner doesn't say its title "${f.sentences.saveFailed}"`);
+      if (f.reason) need(!says(failed, asSentence(f.reason)), `the refused save's banner says the server's reason again: "${asSentence(f.reason)}"`);
+      need(!says(failed, f.sentences.saveUnchanged), `the refused save's banner says "${f.sentences.saveUnchanged}" again`);
     } else {
+      const refusedMarks = [...marksOf(f.out)].filter((m) => m.endsWith("#refused"));
+      need(refusedMarks.length === 0, `a failed save no row says draws a refused line: ${refusedMarks.join(", ")}`);
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
+      if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
     }
   }
@@ -1336,6 +1387,11 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     need(failedRow(r.partial.out), "an immediate form's partial save shows no <id>#failed on its row");
     editedRow(r.partial, "partial save");
     need(part.length === 0, "an immediate form's partial save is said again in a page banner");
+  } else if (r.partial.refused) {
+    const line = elementsOf(r.partial.out, `${r.partial.refused.setting}#refused`);
+    need(line.some((el) => /\srole="alert"/.test(el)), `the partial save's refused row line isn't role="alert"`);
+    need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
+    need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
   } else {
     need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
     need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
@@ -1377,11 +1433,19 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const readyForms = makeForms(screen, {}, options);
     for (const f of readyForms) await f.load();
     showConditionalRows(readyForms);
-    const drawn = marksOf(render(readyForms));
+    const readyOut = render(readyForms);
+    const drawn = marksOf(readyOut);
     // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
     // to it. An untitled section has no heading and needs none.
     const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawn.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
     fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
+    // Item 59: a titled section's live suffix (a view's text) is drawn inside its heading mark, after the title.
+    const suffixTextOf = (name: string): string | null => {
+      const draw = views?.[name] as ((ctx: unknown) => unknown) | undefined;
+      if (!draw) return null;
+      return textOf(html(() => draw({ forms: readyForms, reading: () => false })));
+    };
+    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf), `${screen}: titled sections' live suffix`);
 
     // Reading: the forms created but never read.
     const reading = marksOf(render(makeForms(screen, {}, options)));
@@ -1410,7 +1474,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       const outcome = await sendOf(form);
       assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
       assert.ok(form.error() !== null, `r1: ${screen}: the failed save set no form error`);
-      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms });
+      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms, reason: form.error()!.message });
     }
     assert.ok(failedStates.length > 0, noEdit("the save-failed state", lastBare));
     const failing = failedStates[0]!.form;
@@ -1492,11 +1556,13 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     };
     for (const [mark, set] of Object.entries(stateMarks)) check(set.has(mark), `${screen}: no ${mark} mark in its state`);
     check(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
-    // A failed read offers Try Again on its banner (PageView's tryAgain reads the form again).
-    check(
-      /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/.test(elementsOf(readFailed, `frame:${screen}#load-error`).join(" ")),
-      `${screen}: the read-failed banner has no Try Again`,
-    );
+    // One failed-read banner for the page, with one Try Again that reads every failed form again (item 85).
+    const readBanners = elementsOf(readFailed, `frame:${screen}#load-error`);
+    check(readBanners.length === 1, `${screen}: the read-failed state draws ${readBanners.length} load-error banners, not one`);
+    const tryAgains = (readBanners.join(" ").match(/<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/g) ?? []).length;
+    check(tryAgains === 1, `${screen}: the read-failed banner has ${tryAgains} Try Again buttons, not one`);
+    const pageTitle = badForms.length > 1 ? r1ReadFailedPage(words) : undefined;
+    if (badForms.length > 1 && pageTitle === undefined) check(false, `${screen}: the page has ${badForms.length} forms but its words name no readFailedPage`);
     // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
     const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions }));
     fail(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), `${screen}: the read-failed state draws the server's text outside its banner`);
@@ -1508,9 +1574,9 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       bannerProblems(screen, {
         ready,
-        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf) },
+        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
         saveFailed: failedStates,
-        partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited },
+        partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited, ...(partForm.error()?.message ? { reason: partForm.error()!.message } : {}) },
         savedWithNotes: { out: savedWithNotes, sentences: sentencesOf(noted), immediate: noted.saves === "immediate" },
       }),
       `${screen}: banners that don't say what this screen says`,
@@ -1603,11 +1669,19 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
       if (!("row" in it)) continue;
       const d = declOf(it.row as string);
-      if (!d || !isSetting(d) || d.kind !== "choice") continue;
-      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined> } }).copy;
-      for (const value of d.choices ?? []) {
-        const key = value === null ? "null" : String(value);
-        const words = copy?.choices?.[key];
+      if (!d || !isSetting(d)) continue;
+      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined>; none?: { none: { label?: string; hint?: string; part?: string }; some: { label?: string; hint?: string; part?: string } } } }).copy;
+      // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
+      const expected: [string, { label?: string; hint?: string; part?: string } | undefined][] =
+        d.kind === "choice"
+          ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
+          : d.kind === "model" && copy?.none
+            ? [
+                ["none", copy.none.none],
+                ["model", copy.none.some],
+              ]
+            : [];
+      for (const [key, words] of expected) {
         const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
         if (!card) continue;
         cards.push(card);

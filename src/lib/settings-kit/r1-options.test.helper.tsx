@@ -97,3 +97,33 @@ export const VISIT_STATES = {
     },
   },
 };
+
+// Desk 2 (c): a view registers an onCleanup; the next named state's enter() prepares something that must survive the
+// previous render's deferred SSR cleanup (which must run before enter, not after it). No JSX here: this fixture is also
+// loaded directly by the main test pass.
+const cleanupLog: string[] = [];
+const { onCleanup } = await import("solid-js");
+export const CLEANUP_WORDS = { readFailed: "Couldn't read the test settings." };
+export const CLEANUP_STATES = {
+  "cleanup-first": {
+    shows: [],
+    enter: async () => {
+      cleanupLog.length = 0;
+      return {
+        views: {
+          probe: () => {
+            onCleanup(() => void cleanupLog.push("disposed"));
+            return "first";
+          },
+        },
+      };
+    },
+  },
+  "cleanup-held": {
+    shows: [],
+    enter: async () => {
+      cleanupLog.push("prepared");
+      return { views: { probe: () => cleanupLog.join(",") } };
+    },
+  },
+};

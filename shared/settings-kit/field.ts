@@ -277,6 +277,43 @@ export interface ConfirmOptionAsk {
   default: boolean;
 }
 
+/** What a fact part's disclosure opens in the reading window (item 87): its title, optional subtitle and markdown. */
+export interface DisclosureDoc {
+  title: string;
+  subtitle?: string;
+  markdown: string;
+}
+
+/**
+ * A fact part that opens a document (item 87; general.version#built-in-notes): the fact whose part it is, the part's
+ * name (the row's parity mark is `<decl.id>#<part>`), its plain-data words and its read. Made by createDisclosure
+ * (src/lib/settings-kit/disclosures.ts); like ActionBinding it carries no brand. It saves nothing.
+ */
+export interface DisclosureBinding {
+  readonly decl: Fact;
+  readonly part: string;
+  /** Its visible words ("Release Notes"). */
+  readonly label: string;
+  /**
+   * Its failed words as plain data ("Couldn't read the release notes."): a failed read says
+   * `"<failed> <reason sentence>"` through the app's toast, as today's Release Notes does; never drawn on the row.
+   */
+  readonly failed: string;
+  /** Whether it is offered now (the screen's read says so, notesAvailable); left out, offered. */
+  offered(): boolean;
+  /** Why it can't be pressed now (the screen's own reason), or null. */
+  disabled(): string | null;
+  /** Reads the document through the screen's transport (GET /api/updates/notes today); rejects with the reason. */
+  read(): Promise<DisclosureDoc>;
+}
+
+/** A disclosure row's props (item 87): the fact part's binding and an optional tooltip. */
+export interface DisclosureRowProps {
+  disclosure: DisclosureBinding;
+  /** A tooltip on the button (item 95): plain words, drawn as its title attribute. */
+  title?: string;
+}
+
 /** A confirm's answer: go ahead or not, and each option's value by key. A plain boolean is yes/no with the defaults. */
 export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>> };
 
@@ -346,6 +383,17 @@ export type RowCopy<T> = {
   unit?: string;
   placeholder?: string;
   /**
+   * A tooltip on the row (item 95, change 16): plain words, drawn as the title attribute of the row's marked element.
+   * Never part of the row's accessible name. Plain data; ignored on a row with no marked element of its own.
+   */
+  title?: string;
+  /**
+   * A list row drawn as one textarea (item 17): `rows` lines tall, one item per line. The row keeps the raw text
+   * while the binding still holds what it picked; each change picks the lines trimmed with blanks dropped, so the
+   * declaration's rule's own sentence (at most 100 folders, each starting with / or ~/) is the row's. Plain data.
+   */
+  lines?: { rows: number };
+  /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */
@@ -397,6 +445,24 @@ export interface FactRowProps {
 export interface ButtonRowProps {
   action: ActionBinding;
   hint?: string;
+  /**
+   * Its visible words in this place, instead of the declaration's label (item 82: "Manage office", "Retry", a view's
+   * live "Shortening 37 titles…"), and its accessible name unless `name` is given. Plain data, read on each render.
+   */
+  label?: string;
+  /**
+   * Its accessible name when the visible label repeats across rows (item 78: "Remove Notes", "Manage office"):
+   * `aria-label`. Left out, its visible label names it. Plain data.
+   */
+  name?: string;
+  /**
+   * Its look beyond the plain `.button` (item 90): `"destructive"` draws base.css `button-destructive`, `"quiet"`
+   * draws `button-ghost`. Existing classes only; the inline confirm's own buttons stay the plain `.button` and Cancel
+   * `.button button-ghost`. Plain data.
+   */
+  look?: "destructive" | "quiet";
+  /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
+  title?: string;
 }
 
 /**

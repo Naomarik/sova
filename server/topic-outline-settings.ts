@@ -3,6 +3,7 @@ import { backgroundJobRefusal } from "../shared/antigravity";
 import { dirname, join } from "node:path";
 import { agentRoot } from "./state-root";
 import { canonicalClaudeId, latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
+import { topicOutlinePath } from "../pi-config/extensions/topic-outline/config.ts";
 import type { SummarizerBackend, SummarizerChoice, SummarizerSettings, SummarizerSettingsInfo } from "../shared/protocol";
 
 /**
@@ -16,7 +17,7 @@ import type { SummarizerBackend, SummarizerChoice, SummarizerSettings, Summarize
  * nothing): the extension's other rules are small, and mirrored below with a pointer to the original. Both this and the extension read the agent dir
  * (PI_CODING_AGENT_DIR, else ~/.pi/agent), so a test server's settings reach its own sessions.
  */
-export const topicOutlineFile = () => join(agentRoot(), "topic-outline.json");
+export const topicOutlineFile = () => topicOutlinePath(agentRoot());
 
 const BACKENDS: readonly SummarizerBackend[] = ["claude-code", "pi"];
 

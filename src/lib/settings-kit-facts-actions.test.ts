@@ -172,6 +172,35 @@ test("createAction: a confirmBy declaration needs the screen's question builder;
   assert.deepEqual(declined, { status: "skipped", why: "clean" });
 });
 
+test("Extensions' four confirmBy declarations ask the shared builders' own words (item 55)", async () => {
+  const { reviewTitle, removeQuestion } = await import("../../shared/extension-questions");
+  const TITLE = "Stand-in";
+  const fill = (words: string) => words.replace("{title}", TITLE);
+  for (const [id, mode] of [
+    ["extensions.add", "install"],
+    ["extensions.approve", "approve"],
+    ["extensions.choose-folder", "folder"],
+  ] as const) {
+    const decl = SETTINGS[id];
+    assert.deepEqual(decl.confirmBy, { module: "shared/extension-questions.ts", name: "reviewTitle" }, id);
+    const built = reviewTitle(mode, TITLE);
+    assert.equal(built, fill(decl.confirm!), `${id}: the declared question is the builder's words`);
+    const asked: string[] = [];
+    // The screen's question is the builder's output, not a literal: the words asked equal what the builder built.
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => reviewTitle(mode, TITLE) });
+    assert.deepEqual(await action.press(async (q) => (asked.push(q), false)), { status: "skipped", why: "clean" });
+    assert.deepEqual(asked, [built], `${id}: the question asked is the builder's own output`);
+  }
+  const remove = SETTINGS["extensions.remove"];
+  assert.deepEqual(remove.confirmBy, { module: "shared/extension-questions.ts", name: "removeQuestion" });
+  const built = removeQuestion(TITLE);
+  assert.equal(built, fill(remove.confirm!));
+  const asked: string[] = [];
+  const action = createAction(remove, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => removeQuestion(TITLE) });
+  await action.press(async (q) => (asked.push(q), false));
+  assert.deepEqual(asked, [built]);
+});
+
 const page: Page<"general"> = {
   screen: "general",
   sections: [

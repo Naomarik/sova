@@ -1,7 +1,7 @@
 /**
  * Settings → General's Updates form, proven (shared/settings/general.ts: Update from, Check for updates automatically,
- * Upgrade automatically): each saved as the form saves it (src/lib/updates-draft.ts: the draft as fromUpdatesDraft makes
- * it, PUT /api/updates/settings), on the server's own updates (server/updates/routes.ts updates(), the UpdatesManager
+ * Upgrade automatically): each saved as the form saves it (src/lib/settings-forms/general.ts updatesBodyOf: holding a
+ * release saves Upgrade automatically off, PUT /api/updates/settings), on the server's own updates (server/updates/routes.ts updates(), the UpdatesManager
  * of server/updates/manager.ts) with only what lies outside this process stood in for: Sova's repository is a stand-in
  * one (server/updates/testing.ts releaseWorld, local git), this copy an installed one at v0.2.0 (InstallInfo pinned),
  * the clock and the daily check's timer the proof's, and the launcher records the upgrade it is given instead of
@@ -143,15 +143,15 @@ async function aDayLater(): Promise<{ ran: boolean; started: UpgradePlan[] }> {
 }
 
 /**
- * Save the form as its Save Changes does: the saved settings as a draft (toUpdatesDraft), the field changed, the draft
- * sent as fromUpdatesDraft makes it (holding a release saves Upgrade automatically off).
+ * Save the form as its Save Changes does: the field changed, the body the screen's Updates form sends
+ * (src/lib/settings-forms/general.ts updatesBodyOf: holding a release saves Upgrade automatically off).
  */
 async function saveForm(env: ProofEnv, change: (s: UpdatesSettings) => UpdatesSettings): Promise<Response> {
-  const { toUpdatesDraft, fromUpdatesDraft } = await import("../../../src/lib/updates-draft");
+  const { updatesBodyOf } = await import("../../../src/lib/settings-forms/general");
   const now = (await manager()).settings();
   const next = change(now);
-  const draft = { ...toUpdatesDraft(next) };
-  return env.request("/api/updates/settings", json("PUT", fromUpdatesDraft(draft)));
+  const body = updatesBodyOf({ "general.update-source": next.source, "general.auto-check": next.autoCheck, "general.auto-upgrade": next.autoUpgrade });
+  return env.request("/api/updates/settings", json("PUT", body));
 }
 const sendRaw = (body: unknown, env: ProofEnv) => env.request("/api/updates/settings", json("PUT", body));
 

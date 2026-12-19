@@ -256,7 +256,7 @@ export const FIND_CONDITIONS: Readonly<Record<string, { visibleWhen?: Condition;
 };
 
 export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSectionRow[]>>> = {
-  "general": [["server","Server",0,[]]],
+  "general": [["sidebar-transcript","Sidebar and transcript",1,["general.recent-count","general.compress-work","general.summary-line","general.hover-details"]],["new-chats","New chats",1,["general.chat-homes","general.context-approval"]],["chats-folder","Chats folder",1,[]],["agents-cpu","Agents' CPU",1,["general.agent-cpu"]],["server","Server",1,[]],["updates","Updates",1,["general.update-source","general.auto-check","general.auto-upgrade"]]],
   "models": [],
   "accounts": [],
   "mcp-servers": [],

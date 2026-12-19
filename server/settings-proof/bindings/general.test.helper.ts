@@ -19,7 +19,15 @@ import { MOVE_CHATS } from "./chats-folder.test.helper";
 
 const done = () => new Response("{}");
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
-const DRAWN = { pending: "a view drawn before the save, which the page redraws from its signal: Solid's server build here draws once" } as const;
+/**
+ * An already-open page at a moment that follows at once: the page's own reactive read (this process's module, the one
+ * the page loaded) is taken before the save and read again after it. Solid's reactive build is proven in
+ * src/lib/general-open-page.browser.test.ts: a render effect held on each reading follows the screen's own form save.
+ */
+const openPage = <O>(read: () => Promise<O>) => ({
+  take: async () => ({ opened: await read() }),
+  observe: async (_h: unknown) => read(),
+});
 
 /** A page loading next: the module loaded again (its own copy, as a new page has), reading this browser's storage. */
 let pages = 0;
@@ -372,7 +380,7 @@ const GENERAL_SETTINGS = {
           seam: "src/components/Sidebar.tsx (the Recent region, and src/lib/recent-preload.ts its preload): src/lib/recent.ts sidebarRecent, the count as set by setRecentCount",
           observe: async () => recentRows(await import("../../../src/lib/recent")),
           expect: (v: number) => v,
-          opened: DRAWN,
+          opened: openPage(async () => recentRows(await import("../../../src/lib/recent"))),
         },
         {
           seam: "src/components/Sidebar.tsx on a page loading next: src/lib/recent.ts sidebarRecent, the count as the module reads this browser's storage",
@@ -392,7 +400,7 @@ const GENERAL_SETTINGS = {
           seam: "src/components/Thread.tsx (a transcript's working rows and blocks): src/lib/work-compression.ts workRuns and drawsWhenCompressed, as set by setCompressWork",
           observe: async () => runsOf(await import("../../../src/lib/work-compression")),
           expect: runsExpect,
-          opened: DRAWN,
+          opened: openPage(async () => runsOf(await import("../../../src/lib/work-compression"))),
         },
         {
           seam: "src/components/Thread.tsx on a page loading next: src/lib/work-compression.ts workRuns and drawsWhenCompressed, as the module reads this browser's storage",
@@ -401,7 +409,7 @@ const GENERAL_SETTINGS = {
           opened: { none: "a page loading next reads the storage as it loads; one loaded before the save is the page above" },
         },
         // Thread.tsx's second use of the switch, in its own markup: whether a streaming row is wrapped as a chain row.
-        { pending: "the live row's wrap (<Show when={compressWork()}> around a streaming block): drawn only by the streaming transcript, which this world doesn't draw", by: "src/components/Thread.tsx" },
+        { pending: "the live row's wrap (<Show when={compressWork()}> around a streaming block): drawn only by the streaming transcript, which this world doesn't draw; future proof: a browser-conditions test rendering Thread's streaming row over a reactive compressWork read", by: "src/components/Thread.tsx" },
       ],
     },
   },
@@ -414,7 +422,7 @@ const GENERAL_SETTINGS = {
           seam: "src/components/SessionBoardRow.tsx (an Agents board row, drawn): its summary line under showSummaries(), as set by setShowSummaries",
           observe: summaryLine,
           expect: (v: boolean) => v,
-          opened: DRAWN,
+          opened: openPage(summaryLine),
         },
         {
           seam: "src/components/SessionBoardRow.tsx on a page loading next: src/lib/summary-line.ts showSummaries as the module reads this browser's storage",
@@ -434,7 +442,7 @@ const GENERAL_SETTINGS = {
           seam: "src/lib/row-card-scope.ts useRowTip (a sidebar row's tooltip, in the sidebar's RowCardScope) over rowHoverCard(), as set by setRowHoverCard",
           observe: sidebarTip,
           expect: (v: boolean) => (v ? "the card says it" : "its own tooltip"),
-          opened: DRAWN,
+          opened: openPage(sidebarTip),
         },
         {
           seam: "src/lib/row-card-scope.ts on a page loading next: src/lib/row-hover-card.ts rowHoverCard as the module reads this browser's storage",
@@ -495,7 +503,7 @@ const GENERAL_SETTINGS = {
       },
       overseer: {
         pending:
-          "the Overseer's loadout takes its folder's rule at each build (server/overseer.ts overseerFolderRule, loader.folderRule.asking): Team Process's start-record tests, server/settings-proof/handoff-overseer.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
+          "the Overseer's loadout takes its folder's rule at each build (server/overseer.ts overseerFolderRule, loader.folderRule.asking): server/settings-proof/handoff-overseer.test.ts proves the start record follows the switch (R5 layer 1); future proof: a proveOnePlace over the Overseeer's own loadout folder-rule read (a chat started by the Overseer against an undecided AGENTS.md)",
       },
     },
   },
@@ -531,7 +539,7 @@ const GENERAL_SETTINGS = {
           opened: { none: "at each tick the monitor asks the one function its server made at the start; this place asks that very function, made before every save" },
         },
         // server/index.ts's other read: at the start, macOS only.
-        { pending: "macOS only: at Sova's start with the limit saved on, what a server before it left paused under the limit runs again (server/agent-cpu-mac/ resumeLeftover); this proof's AgentCpu is Linux's", by: "server/index.ts" },
+        { pending: "macOS only: at Sova's start with the limit saved on, what a server before it left paused under the limit runs again (server/agent-cpu-mac/ resumeLeftover); this proof's AgentCpu is Linux's; future proof: an AgentCpu with platform darwin and a stand-in throttler/paused set at applyAtStart", by: "server/index.ts" },
         {
           seam: "server/agent-cpu-wiring.ts applyAgentCpuAtStart (server/index.ts at Sova's start) on a server made now (its own AgentCpu), with systemd holding sova.slice to another ceiling: the one it holds after",
           // A server of its own on a systemd of its own, so the running server's steps and hold are left as they are.
@@ -570,7 +578,7 @@ const GENERAL_SETTINGS = {
           opened: acrossTheSave(async () => agentsSaid(coresOn((await TREE_OF()).agents))),
         },
         // queue.ts's own read: the hold the queue's view carries while it checks (agentsHoldFor over holdFact, the place above).
-        { pending: "the Checking now row's note of the agents' hold (MergeQueue's view: agentsHoldFor over AgentCpu.holdFact): shown only while a queue's run or dry run checks, which this world doesn't run", by: "server/merge-queue/queue.ts" },
+        { pending: "the Checking now row's note of the agents' hold (MergeQueue's view: agentsHoldFor over AgentCpu.holdFact): shown only while a queue's run or dry run checks, which this world doesn't run; future proof: a MergeQueue view test with a checking run and holdFact set", by: "server/merge-queue/queue.ts" },
         {
           seam: "server/merge-queue/cpu-limit.ts runInLimit (a step the queue runs: a check, a setup or install step, the docs step, the page build): where the queue's latest step runs",
           observe: async () => lastRan,

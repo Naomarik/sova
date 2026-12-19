@@ -90,14 +90,10 @@ test("every exemption still matches a control (one that matches none comes off t
  */
 const R1_BASELINE: Record<string, number> = {
   "src/components/AccountsSettings.tsx": 7,
-  "src/components/AgentCpuSettings.tsx": 2,
   "src/components/BatonSettings.tsx": 3,
-  "src/components/ChatStorageSetting.tsx": 1,
-  "src/components/ContextApprovalSetting.tsx": 1,
   "src/components/DecisionSettings.tsx": 6,
   "src/components/ExperimentalSettings.tsx": 4,
   "src/components/ExtensionsSettings.tsx": 4,
-  "src/components/GeneralSettings.tsx": 4,
   "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpAddServer.tsx": 7,
   "src/components/McpServerRow.tsx": 4,
@@ -117,7 +113,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/SummarizerSettings.tsx": 5,
   "src/components/ThemesSettings.tsx": 1,
   "src/components/TypographySection.tsx": 2,
-  "src/components/UpdatesSettings.tsx": 5,
   "src/components/settings/MergeQueueLandHow.tsx": 2,
   "src/components/settings/MergeQueueScan.tsx": 2,
   "src/components/settings/MergeQueueSettings.tsx": 10,

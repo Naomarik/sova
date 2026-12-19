@@ -10,7 +10,8 @@ export const ROW_HOVER_CARD_KEY = "sova:row-hover-card";
 /** On only when this browser stored exactly "true": missing, junk or unreadable is the default, off. */
 export const parseRowHoverCard = (stored: string | null): boolean => stored === "true";
 
-function readStored(): boolean {
+/** This browser's stored switch, read afresh from storage (never the signal): the form's read and a page's first load. */
+export function readRowHoverCard(): boolean {
   try {
     return parseRowHoverCard(readKey(localStorage, ROW_HOVER_CARD_KEY));
   } catch {
@@ -19,7 +20,7 @@ function readStored(): boolean {
   }
 }
 
-const [rowHoverCard, setOn] = createSignal(readStored());
+const [rowHoverCard, setOn] = createSignal(readRowHoverCard());
 /** Read by the sidebar (the card and the rows' tooltips); written only from Settings → General. */
 export { rowHoverCard };
 

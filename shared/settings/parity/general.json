@@ -45,7 +45,7 @@
     "GEN-009": {
       "kind": "warning",
       "text": "“Couldn't read these settings.” plus reason; write failure retains prior setting — saves: n/a; kept: computer; src/components/ChatStorageSetting.tsx:42",
-      "to": "general.chat-homes#load-error"
+      "to": "frame:general#load-error"
     },
     "GEN-010": {
       "kind": "state",
@@ -150,7 +150,7 @@
     "GEN-030": {
       "kind": "warning",
       "text": "“Couldn't read this setting.” and reason — saves: n/a; kept: computer; src/components/ContextApprovalSetting.tsx:36",
-      "to": "general.context-approval#load-error"
+      "to": "frame:general#load-error"
     },
     "GEN-031": {
       "kind": "control",
@@ -180,7 +180,7 @@
     "GEN-036": {
       "kind": "warning",
       "text": "“Couldn't read this setting.” and reason; failed writes restore prior switch or show field error — saves: n/a; kept: computer; src/components/AgentCpuSettings.tsx:66",
-      "to": "general.agent-cpu#load-error"
+      "to": "frame:general#load-error"
     },
     "GEN-037": {
       "kind": "fact",
@@ -230,7 +230,7 @@
     "GEN-046": {
       "kind": "warning",
       "text": "“Couldn't read this machine's update settings.” “Nothing was changed. Close and open Settings to try again.” — saves: n/a; kept: computer; src/components/UpdatesSettings.tsx:212",
-      "to": "general.version#load-error"
+      "to": "frame:general#load-error"
     },
     "GEN-047": {
       "kind": "state",

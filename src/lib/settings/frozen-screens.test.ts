@@ -13,7 +13,6 @@ import { kitDraws } from "./kit-drawn";
 
 /** Each frozen file, its screen and the sha256 of its bytes when frozen. */
 const FROZEN = [
-  { file: "src/components/UpdatesSettings.tsx", screen: "general", hash: "9d4289ca3f993f2d4b2a471feceed21f945ef05a150eb2199b37c809e8b00625" },
   { file: "src/components/PushSettings.tsx", screen: "notifications", hash: "9c8fa68e5d33196bcf3701c1039fb61ca4d4b06447abade7f83eb9338b7a6961" },
   { file: "src/components/PublicLinksSettings.tsx", screen: "public-links", hash: "2ea59db4084a5c59d0cd29c6b8b14afe481c0e00c8f9735d6f4bde6046d59c23" },
 ] as const;

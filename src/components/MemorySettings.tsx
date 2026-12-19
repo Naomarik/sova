@@ -14,7 +14,11 @@ import { HelpPopover } from "./HelpPopover";
 import { CopyButton } from "./ui";
 
 /** The words Memory's form failures are said in. */
-export const MEMORY_WORDS: FormWords = { readFailed: "Couldn't load the memory settings." };
+export const MEMORY_WORDS: FormWords = {
+  readFailed: "Couldn't load the memory settings.",
+  saveFailed: "Couldn't save the memory settings.",
+  saveUnchanged: "Your saved choice is unchanged.",
+};
 
 /** The path shown in the stored-in line (MEM-013): the tilde path today's screen shows, when the file is known. */
 const memoryPathShown = (): string => {

@@ -1713,10 +1713,10 @@ export const closeBaton = (sid: string) => request<{ ok: true }>(`/api/baton/${e
 export const extendBaton = (sid: string, by: number) => request<BatonInfo>(`/api/baton/${encodeURIComponent(sid)}/extend`, jsonInit("POST", { by }));
 /** What a gathering session can do, from its next reply (§app.baton/abilities). */
 export const setBatonAbilities = (sid: string, abilities: Partial<GatheringAbilities>) => request<BatonInfo>(`/api/baton/${encodeURIComponent(sid)}/abilities`, jsonInit("POST", abilities));
-/** The host's defaults for new hand-off sessions (Settings → Organizations). */
+/** The host's defaults for new hand-off sessions (Settings → Hand-off defaults). */
 export const getBatonSettings = () => request<BatonSettings>("/api/baton/settings");
 export const putBatonSettings = (settings: BatonSettings) => request<BatonSettings>("/api/baton/settings", jsonInit("PUT", settings));
-/** The Project Assistant's default model (Settings → Organizations); its own route, mesh `admin`. */
+/** The Project Assistant's default model (Settings → Hand-off defaults); its own route, mesh `admin`. */
 export const putAssistantDefault = (assistant: ModelPick | null) =>
   request<{ assistant: PricedPick | null }>("/api/settings/project-assistant", jsonInit("PUT", { assistant }));
 export const offerBaton = (sid: string, to: string[], question?: string, briefing?: string) =>

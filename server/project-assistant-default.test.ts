@@ -49,7 +49,7 @@ const app = new Hono();
 registerOrgRoutes(app);
 const putModels = async (orgId: string, models: unknown) =>
   (await (await app.request(`/api/orgs/${orgId}/owner/assistant`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ models }) })).json()) as AssistantInfo;
-/** Settings → Organizations' Save Changes: the default's own route; `undefined` saves the other fields only. */
+/** Settings → Hand-off defaults' Save Changes: the default's own route; `undefined` saves the other fields only. */
 const putSettings = (assistant: unknown) =>
   assistant === undefined
     ? app.request("/api/baton/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ messagesMax: 60 }) })
@@ -97,7 +97,7 @@ describe("the one resolution: project → org → default (§app.project-assista
   });
 });
 
-describe("the default in Settings → Organizations (PUT /api/settings/project-assistant)", () => {
+describe("the default in Settings → Hand-off defaults (PUT /api/settings/project-assistant)", () => {
   test("a bad model or thinking is refused (400); absent keeps the stored default; null clears it", async () => {
     assert.equal((await putSettings({ model: "no-slash" })).status, 400);
     assert.equal((await putSettings({ model: GLM, thinking: "loud" })).status, 400);

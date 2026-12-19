@@ -143,7 +143,7 @@ export function ownerOfConversation(orgId: string, sessionId: string): string | 
 /**
  * The one resolution every reader uses (§app.project-assistant/models): the project's override
  * (coding and gathering only, its powers' assistantModels), else the org's own pick, else the host's
- * default (Settings → Organizations). Null when none is set. `fallback` is the default as read now.
+ * default (Settings → Hand-off defaults). Null when none is set. `fallback` is the default as read now.
  */
 export function effectiveAssistantModel(
   orgId: string,

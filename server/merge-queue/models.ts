@@ -3,6 +3,9 @@ import { dirname, join } from "node:path";
 import type { EffectiveModel, ModelChoice } from "../../shared/merge-queue-settings";
 import { THINKING_LEVELS } from "../../shared/profiles";
 import { namedModel } from "../../shared/fireworks";
+import { inForce } from "../../shared/settings/in-force";
+import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { loadDefaults } from "../web-defaults";
 
 /**
@@ -35,21 +38,47 @@ export function parseChoice(v: unknown, what: string): ModelChoice | null {
 
 /** The file's picks; a missing or broken file is none. */
 export function readModels(queueDir: string): ProjectModels {
+  const point = modelsInForce(queueDir);
+  const out: ProjectModels = {};
+  const review = point["merge-queue.review-model"].value;
+  const thread = point["merge-queue.thread-model"].value;
+  if (review) out.review = review;
+  if (thread) out.thread = thread;
+  return out;
+}
+
+/** Settings → Merge Queue's read point answer for this project's model picks: each value, what is stored and why. */
+export type MergeQueueModelsInForce = InForceOf<"merge-queue.review-model" | "merge-queue.thread-model">;
+
+/** A stored pick as the owner reads it: null is a stored none; a choice the parse refuses holds nothing. */
+const parseRole = (role: ModelRole) => (raw: unknown): { model: string; thinking?: string } | null | undefined => {
+  if (raw === null) return null;
   try {
-    const raw = JSON.parse(readFileSync(modelsFile(queueDir), "utf8")) as Record<string, unknown>;
-    const out: ProjectModels = {};
-    for (const role of ["review", "thread"] as const) {
-      try {
-        const c = raw[role] === undefined ? null : parseChoice(raw[role], role);
-        if (c) out[role] = c;
-      } catch {
-        // one broken pick reads as unset
-      }
-    }
-    return out;
+    const c = parseChoice(raw, role);
+    return c ? { model: c.model, ...(typeof c.thinking === "string" ? { thinking: c.thinking } : {}) } : undefined;
   } catch {
-    return {};
+    return undefined;
   }
+};
+
+/**
+ * The one read point of Settings → Merge Queue's review and merge-thread models (rule R3): merge-queue.review-model
+ * and merge-queue.thread-model from this computer's models file (models.json beside the queue's records), read afresh
+ * at every call through the shared in-force rule and the owner's pick parse. A stored pick is stored; a null pick is a
+ * stored none; a missing/unreadable file or a pick that doesn't parse holds the default null. readModels and
+ * startingModel answer through the same read.
+ */
+export function modelsInForce(queueDir: string): MergeQueueModelsInForce {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(readFileSync(modelsFile(queueDir), "utf8"));
+  } catch {
+    doc = undefined;
+  }
+  return {
+    "merge-queue.review-model": inForce(MERGE_QUEUE["merge-queue.review-model"], { doc, parse: parseRole("review") }),
+    "merge-queue.thread-model": inForce(MERGE_QUEUE["merge-queue.thread-model"], { doc, parse: parseRole("thread") }),
+  };
 }
 
 /** Set or clear (null) each role the patch names; the others stay. Atomic. */

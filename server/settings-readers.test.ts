@@ -36,6 +36,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "merge-queue-strategy": "server/settings-proof/read-point-merge-queue-strategy.test.ts",
   "merge-queue-switch": "server/settings-proof/read-point-merge-queue-switch.test.ts",
   "merge-queue-scan": "server/settings-proof/read-point-merge-queue-scan.test.ts",
+  "merge-queue-models": "server/settings-proof/read-point-merge-queue-models.test.ts",
   "claude-pool": "server/settings-proof/read-point-claude-pool.test.ts",
   "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
   "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",

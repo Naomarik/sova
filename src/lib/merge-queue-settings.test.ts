@@ -127,22 +127,6 @@ test("a newer read of master keeps the user's edits and moves every field they l
   assert.deepEqual(got.checks.c2, { timeoutSec: 300, rerun: false, optional: false });
 });
 
-test("staged project-file edits hold Settings' close, never join Save Changes, and go when the dialog closes", async () => {
-  const { heldEdits, dirtyForms, resetAllDrafts } = await import("./settings-draft");
-  const { stageEdit, stagedDirty, stagedEdit } = await import("./merge-queue-settings-draft");
-  const s = settings();
-  const d = toProjectDraft(s, true);
-  stageEdit({ project: "prj_1", base: s, hasOrigin: true, draft: d });
-  assert.equal(stagedDirty(), false, "an edit that changes nothing holds nothing");
-  assert.deepEqual(heldEdits(), []);
-  stageEdit({ project: "prj_1", base: s, hasOrigin: true, draft: { ...d, review: false } });
-  assert.deepEqual(heldEdits().map((h) => [h.tab, h.label]), [["merge-queue", "Merge Queue"]]);
-  assert.ok(!dirtyForms().some((f) => f.tab === "merge-queue"), "the footer's Save Changes never writes it");
-  resetAllDrafts();
-  assert.equal(stagedEdit(), null);
-  assert.deepEqual(heldEdits(), []);
-});
-
 test("a refusal reads the server's words, whichever envelope", async () => {
   const { refusalWords } = await import("./merge-queue-settings");
   const api = (body: unknown) => Object.assign(new Error("409 Conflict"), { body });

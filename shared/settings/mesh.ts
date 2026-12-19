@@ -129,7 +129,6 @@ export const MESH = screen("mesh", {
       { context: "server", when: "at-once", note: "the access gate answers requests addressed to the front door's host", by: ["server/auth.ts"] },
       { context: "open-chats", when: "at-once", note: "the front door a Create chat is told when it asks for the settings", by: ["server/create-settings-run.ts"] },
       { context: "page", when: "at-once", note: "the address the Mesh page's Front door card names as yours", by: ["src/components/MeshView.tsx", "src/lib/mesh-front-door.ts"] },
-      { context: "page", when: "at-once", note: "the Front door row of a host's details on the Mesh page", by: ["src/lib/mesh-details.ts"] },
     ],
   }),
 });

@@ -129,7 +129,7 @@
     },
     "MQ-026": {
       "kind": "fact",
-      "text": "“From {target} at {short commit}” and row source chips “Project file”, “This computer”, “Set by Sova” — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:339",
+      "text": "“From {target} at {short commit}” — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:339",
       "to": "merge-queue.source"
     },
     "MQ-027": {
@@ -529,7 +529,7 @@
     },
     "MQ-106": {
       "kind": "button",
-      "text": "“Cancel Save” cancels waiting or failed save unless busy; “Cancelled the waiting save. Nothing changed.” — saves: action; kept: computer; src/components/settings/MergeQueueSettings.tsx:358",
+      "text": "“Cancel Save” cancels waiting or failed save unless busy — saves: action; kept: computer; src/components/settings/MergeQueueSettings.tsx:358",
       "to": "merge-queue.save-project#cancel-waiting"
     },
     "MQ-107": {
@@ -541,6 +541,26 @@
       "kind": "state",
       "text": "New project version keeps staged edits, updates untouched fields; save writes only changes, including not adding an untouched push choice — saves: action; kept: project file; src/lib/merge-queue-settings.test.ts:118 [from the test cross-check]",
       "to": "merge-queue.save-project#rebase"
+    },
+    "MQ-109": {
+      "kind": "state",
+      "text": "Row source tag: “Project file” — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:339",
+      "to": "merge-queue.squash#source"
+    },
+    "MQ-110": {
+      "kind": "state",
+      "text": "Row source tag: “This host” — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:339",
+      "to": "merge-queue.review-model#source"
+    },
+    "MQ-111": {
+      "kind": "state",
+      "text": "Fact source tag: “Set by Sova” — saves: n/a; kept: n/a; src/components/settings/MergeQueueSettings.tsx:339",
+      "to": "merge-queue.fixed#source"
+    },
+    "MQ-112": {
+      "kind": "state",
+      "text": "“Cancelled the waiting save. Nothing changed.” — saves: n/a; kept: browser; src/components/MergeQueueSettings.tsx:359",
+      "to": "merge-queue.save-project#cancelled-waiting"
     }
   },
   "dropped": {}

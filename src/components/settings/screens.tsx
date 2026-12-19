@@ -80,7 +80,7 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../BatonSettings"), import("../../../shared/settings/organizations")]).then(([m, d]) => ({ view: () => <m.BatonSettingsSection />, decls: own(d.ORGANIZATIONS) })),
   // The project's queue is read when it opens.
   "merge-queue": () =>
-    Promise.all([import("./MergeQueueSettings"), import("../../../shared/settings/merge-queue")]).then(([m, d]) => ({
+    Promise.all([import("../MergeQueueSettings"), import("../../../shared/settings/merge-queue")]).then(([m, d]) => ({
       view: () => <m.MergeQueueSettingsSection project={settingsProject()} />,
       decls: own(d.MERGE_QUEUE),
     })),

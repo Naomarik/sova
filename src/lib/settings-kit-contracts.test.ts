@@ -3,9 +3,9 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PageAction, type PartBinding, type PartOf, type ResetPartOf, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
-import type { ActionPartSpec } from "../../shared/settings/declare";
+import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -218,6 +218,21 @@ export const PART_MISSING_CONFIRM_STATE: ActionPartBinding = { decl: PART_OF_SET
 export const PART_FIND_FALSE: ActionPartSpec = { key: "cancel", label: "Cancel", find: false };
 // @ts-expect-error only find: false is allowed: a part is findable unless it opts out
 export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", find: true };
+
+// Item 142: a part's label may be a plain-data template with declared variants (and its look may be "primary");
+// a row-raised confirm binding (RowConfirmBinding) asks with a question and answers a ConfirmAnswer; a button may opt
+// to stay focusable while declared-disabled; a field's options() answers its choice options; an optionsFrom choice
+// names its source setting's key and label fields.
+export const PART_VARIANTS: ActionPartSpec = { key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" };
+// @ts-expect-error a part's look is one of the three base.css looks
+export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
+export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
+export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
+export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();
+export const ROW_CONFIRM_ASK = (b: RowConfirmBinding): Promise<ConfirmAnswer> => b.ask(["Use it anyway?"]);
+// @ts-expect-error a row confirm's answer carries a ConfirmAnswer
+export const ROW_CONFIRM_ANSWER_BAD = (b: RowConfirmBinding): void => b.answer("yes");
+export const PAGE_ACTION: PageAction = null as never as RowConfirmBinding;
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

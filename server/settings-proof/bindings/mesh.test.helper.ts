@@ -610,7 +610,6 @@ export const MESH_BINDINGS = {
           expect: (v: string | null) => v,
           opened: openPageNone("src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours", MESH_PAGE_DOOR_OPEN),
         },
-        { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads): closed by a client test over fetchMeshDetails/frontDoorLine in a browser-conditions pass, or when details move onto the client mesh source", by: "src/lib/mesh-details.ts" },
       ],
       server: {
         seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",

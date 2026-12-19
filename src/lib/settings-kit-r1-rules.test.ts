@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./settings-kit/all-declarations.test.helper";
 import { FRAME_DRAWS } from "./settings/frame-draws";
+import { declOf } from "../../shared/settings/index";
 import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
 
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
@@ -1178,10 +1179,10 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
   const named = await r1.drawNamedStates(screen, page, specs, html);
   const held = named.find((n) => n.name === "visit-held")!;
   assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
-  assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
+  assert.equal((screen.actions?.["general.check-now"]! as import("../../shared/settings-kit").ButtonBinding).error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
   // Leaving the screen still clears it (item 92 stays green): the visit's end is given the page's own actions.
   endVisit([], [screen.actions!["general.check-now"]!]);
-  assert.equal(screen.actions?.["general.check-now"]!.error(), null);
+  assert.equal((screen.actions?.["general.check-now"]! as import("../../shared/settings-kit").ButtonBinding).error(), null);
 });
 
 test("desk 2 (c): R1's named states tick once before each state's enter, so the previous render's deferred cleanup has run and can't wipe what the next state prepared", async () => {
@@ -1265,4 +1266,44 @@ test("item 65: R1 confirms an open confirm draws every question line, its own ye
   assert.deepEqual(confirmProblems("general", "<p>nothing</p>", [action]), ['confirm general.probe-confirm-r1: its confirm group (role="group" marked general.probe-confirm-r1#<part>) isn\'t drawn']);
   // No open confirm (nothing asking): no checks.
   assert.deepEqual(confirmProblems("general", "<p>nothing</p>", []), []);
+});
+
+test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, named by the declaration's filled template, and at least one sample item drawn", async () => {
+  const { filledTemplateMatches, formsOver, isSwitchList, switchListProblems } = await import("./settings-kit/r1.test.helper");
+  const decl = declOf("models.providers-off")!;
+  assert.equal(isSwitchList(decl), true, "a list whose label is a template is a switch list");
+  assert.equal(isSwitchList(declOf("decisions.exclusions")!), false, "a list with a plain label is no switch list");
+  assert.ok(filledTemplateMatches("Enable <provider>", "Enable Z.ai"));
+  assert.ok(!filledTemplateMatches("Enable <provider>", "Enable <provider>"), "the literal placeholder is not a filled template");
+  assert.ok(!filledTemplateMatches("Enable <provider>", "Enable "), "a blank fill is not a filled template");
+  const spec = {
+    screen: "models",
+    label: "Models",
+    save: "staged",
+    settings: ["models.providers-off"],
+    read: async () => ({ values: { "models.providers-off": [] } }),
+    write: async () => ({ ok: true, read: { values: { "models.providers-off": [] } } }),
+  } as never;
+  const formWith = (key: string, label: string) => {
+    const form = formsOver([spec])[0]!;
+    form.part("models.providers-off" as never, { key, label, kind: "switch", read: () => true, toValue: (_w: unknown, on: unknown) => (on ? [] : [key]) } as never);
+    return form;
+  };
+  const row = (key: string, label: string) =>
+    `<div class="field setrow row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
+  const decls = [decl];
+  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [], "an item switch marked models.providers-off#zai and named Enable Z.ai passes");
+  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("groq", "Turn Groq off")] }], decls), [
+    'models.providers-off#groq: its label "Turn Groq off" isn\'t the declared template "Enable <provider>" filled in',
+  ]);
+  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Turn Z.ai off"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [
+    'models.providers-off#zai: named "Turn Z.ai off", not the declared template "Enable <provider>" filled in',
+  ]);
+  assert.deepEqual(switchListProblems("models", [{ out: "<div></div>", forms: [formWith("zai", "Enable Z.ai")] }], decls), [
+    "models.providers-off: no sample item switch is drawn (at least one <id>#<item> switch is expected)",
+  ]);
+  // Item 93's parity mark rule: the item marks stand for the setting's mark; no item mark leaves the item missing.
+  const items: [string, ParityItem][] = [["MOD-016", { to: "models.providers-off", text: 'Switch "Enable <provider>"' }]];
+  assert.deepEqual(missingMarks("models", items, new Set(["models.providers-off#zai"]), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), []);
+  assert.deepEqual(missingMarks("models", items, new Set(), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), ["MOD-016 → models.providers-off"]);
 });

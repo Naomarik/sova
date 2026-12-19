@@ -13,7 +13,7 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, ButtonBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageCondition, PageItem, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, ButtonBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageAction, PageCondition, PageItem, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
@@ -173,8 +173,8 @@ export interface PageViewProps<S extends Screen> {
   rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
   facts?: Readonly<Record<string, FactBinding>>;
-  /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts). */
-  actions?: Readonly<Record<string, ButtonBinding>>;
+  /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts); a row-raised confirm's binding (item 142) may sit here too, so the visit's end and R1 see it. */
+  actions?: Readonly<Record<string, PageAction>>;
 }
 
 /** The field of `id` from the one form that holds it. */
@@ -247,8 +247,8 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   }
   if ("button" in item) {
     const action = props.view.actions?.[item.button];
-    if (!action) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the button ${item.button}, which the screen doesn't bind`);
-    return addressed(<ButtonRow action={action} hint={item.hint} />);
+    if (!action || !("press" in action)) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the button ${item.button}, which the screen doesn't bind`);
+    return addressed(<ButtonRow action={action as ButtonBinding} hint={item.hint} />);
   }
   if ("group" in item) {
     const head = item.group as string | { switch: string };
@@ -456,7 +456,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
  * every action's error, are cleared; drafts, Changed marks and declarations stay (item 92). Kit-internal: PageView
  * calls it on mount and on cleanup; tests call it to end a visit.
  */
-export function endVisit(forms: readonly FormBinding<any>[], actions: readonly ButtonBinding[] = []): void {
+export function endVisit(forms: readonly FormBinding<any>[], actions: readonly PageAction[] = []): void {
   for (const f of forms) clearFormSaveError(f);
   clearActionErrors(actions);
   clearActionConfirms(actions);

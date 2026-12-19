@@ -104,9 +104,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/SummarizerSettings.tsx": 5,
   "src/components/ThemesSettings.tsx": 1,
   "src/components/TypographySection.tsx": 2,
-  "src/components/settings/MergeQueueLandHow.tsx": 2,
-  "src/components/settings/MergeQueueScan.tsx": 2,
-  "src/components/settings/MergeQueueSettings.tsx": 10,
   "src/components/settings/QueueSwitch.tsx": 1,
 };
 
@@ -269,6 +266,17 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/lib/voice-screen.tsx", name: "Cancel Calibration", why: "Cancel Calibration leaves the recording flow, changing only the view; clips already kept stay (VOI-065; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Next Sentence", why: "Next Sentence moves to the next sentence to read, changing only the view (VOI-062; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Skip Sentence", why: "Skip Sentence moves past a sentence with no clip, changing only the view (VOI-064; no declaration, no effects, no find entry)" },
+  { file: "src/components/MergeQueueClickParts.tsx", name: "keep-editing", why: "stays on the current project with its staged edits when switching projects asks" },
+  { file: "src/components/MergeQueueClickParts.tsx", name: "discard-and-switch", why: "drops the staged edits and switches to the picked project; a local navigation choice" },
+  { file: "src/components/MergeQueueClickParts.tsx", name: "cancel-turn-off", why: "dismisses the queue switch's turn-off confirm without turning it off" },
+  { file: "src/components/MergeQueueClickParts.tsx", name: "save-project", why: "stages the landing or scan choice for the project file's own confirm" },
+  { file: "src/components/MergeQueueClickParts.tsx", name: "cancel-override", why: "closes the landing or scan editor and drops its pending choice" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "show-more-checks", why: "reveals or folds the checks past the first shown rows" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "change-model", why: "opens the inline review or thread model picker" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "open-review-folder", why: "opens or closes the review instructions folder viewer" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "open-thread-folder", why: "opens or closes the merge-thread playbooks folder viewer" },
+  { file: "src/components/MergeQueueProposed.tsx", name: "cancel-confirm", why: "backs out of the project-file save's own confirm without committing" },
+  { file: "src/components/MergeQueueProposed.tsx", name: "discard-changes", why: "drops the staged project-file edits without saving" },
 ];
 
 /**

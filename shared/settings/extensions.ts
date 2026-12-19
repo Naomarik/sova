@@ -30,6 +30,12 @@ export const EXTENSIONS = screen("extensions", {
         note: "its page, chips and commands, its key, and the calls it makes back",
         by: ["server/app.ts", "server/extension-keys.ts", "server/commands-routes.ts", "server/extension-sender.ts", "server/extension-description.ts"],
       },
+      {
+        context: "extensions",
+        when: "next-request",
+        note: "who started a chat and who typed each message: recorded while an active extension's offers name senders, asked of the cached active list on the hot path (never a file read), and the memo follows every whole read of the active list: the key sync reads it whole every 3 s (server/extension-keys.ts SYNC_MS = 3000) while anything is installed or a key is held, at once when an approval moves what is active, and at once when the manifest file changes while idle (nothing installed, no key held); off when nothing is installed",
+        by: ["server/session-senders.ts"],
+      },
       { context: "overseer", when: "at-once", note: "the extension commands the Overseer may call", by: ["server/overseer-ext-tools.ts", "server/overseer.ts"] },
       {
         context: "mesh",

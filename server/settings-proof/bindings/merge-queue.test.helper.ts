@@ -11,8 +11,10 @@
  * place first acts, after the test file set the scratch agent dir. Test code only.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { dirname, join } from "node:path";
 import type { ActionBinding, ProofEnv, Route, SettingBinding } from "../engine.test.helper";
+import type { FormSpec, Transport } from "../../../shared/settings-kit";
 import type { StoreFiles } from "../store-io.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
@@ -34,6 +36,59 @@ let worldEnv: ProofEnv | null = null;
 /** The project's id once the world is made, for the routes the parts name. */
 let projectId = "<project>";
 const mq = (tail: string) => `/api/merge-queue/projects/${projectId}${tail}`;
+const asResponse = (a: { ok: true } | { ok: false; outcome: string; message: string; status?: number }): Response =>
+  a.ok
+    ? new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } })
+    : new Response(JSON.stringify({ error: { code: a.outcome === "refused" ? "invalid-request" : "failed", message: a.message } }), {
+        status: a.outcome === "refused" ? (a.status ?? 400) : 500,
+        headers: { "content-type": "application/json" },
+      });
+
+/**
+ * Saves one value the way the screen does: its own form write (writeProject, writeComputer or writeSwitch) with only
+ * the transport replaced by the proof app. The read the form makes first goes through the same transport.
+ */
+async function ownSave(env: ProofEnv, which: "project" | "computer" | "switch", id: string, value: unknown): Promise<Response> {
+  const w = await world!;
+  const { scopedTransport, MERGE_QUEUE_PROJECT_FORM, MERGE_QUEUE_COMPUTER_FORM, MERGE_QUEUE_SWITCH_FORM } = await import("../../../src/lib/settings-forms/merge-queue");
+  const spec = which === "project" ? MERGE_QUEUE_PROJECT_FORM : which === "computer" ? MERGE_QUEUE_COMPUTER_FORM : MERGE_QUEUE_SWITCH_FORM;
+  const raw: Transport = (path, init) => env.request(path, init as RequestInit);
+  // A value the form's projection already shows leaves the write with no changes (the page sends nothing); the proof
+  // wants the store to hold the value itself (push true beside an absent push, scan's default spelled out), so pass a
+  // differing projection to the page's own diff for that value only. A non-boolean push is what only the server route
+  // has to refuse: the page's switch never sends one.
+  if (which === "project" && id === "merge-queue.push" && typeof value !== "boolean") return env.request(mq("/settings"), json("POST", { changes: { push: value }, confirm: true }));
+  let lastFailure: Response | null = null;
+  const t: Transport = scopedTransport({ id: projectId, root: w.repo.root }, async (path, init) => {
+    const res = await raw(path, init);
+    if (!res.ok) lastFailure = res.clone();
+    return res;
+  });
+  const anySpec = spec as FormSpec<any>;
+  const fresh = await anySpec.read(t);
+  const next = { ...(fresh.values as Record<string, unknown>), [id]: value };
+  let compared = fresh;
+  if (isDeepStrictEqual(next[id], (fresh.values as Record<string, unknown>)[id])) {
+    const other =
+      id === "merge-queue.push"
+        ? value === true
+          ? false
+          : true
+        : id === "merge-queue.scan"
+          ? value === "off"
+            ? "secrets-only"
+            : "off"
+          : id === "merge-queue.land"
+            ? value === "local"
+              ? "push-branch"
+              : "local"
+            : (fresh.values as Record<string, unknown>)[id];
+    compared = { ...fresh, values: { ...(fresh.values as Record<string, unknown>), [id]: other } } as typeof fresh;
+  }
+  const answer = await anySpec.write(t, next as never, compared);
+  if (answer.ok) return asResponse(answer);
+  return lastFailure ?? asResponse(answer);
+}
 
 /**
  * The world, made once per test file: a Git project with an origin (its target pushed), its private names answered
@@ -87,16 +142,40 @@ async function fresh(env: ProofEnv, def: unknown = BASE_DEF): Promise<void> {
   const { sh } = await import("../../merge-queue/testing/queue-kit");
   const file = join(w.repo.root, ".sova", "project.json");
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, defText(def));
-  if (sh(w.repo.root, "status", "--porcelain", "--", ".sova/project.json")) w.repo.commitOn(w.repo.root, {}, "Proof: the project file as the setting starts");
-  sh(w.repo.root, "push", "-q", "origin", w.repo.target);
-  await env.request(mq("/switch"), json("POST", { on: true }));
+  const text = defText(def);
+  const want = text.trim();
+  const onDisk = existsSync(file) ? readFileSync(file, "utf8") : null;
+  let moved = false;
+  if (onDisk !== text) writeFileSync(file, text);
+  // Put the target's project file at `def` when it isn't there yet: one commit outside the queue.
+  let targetText: string | null = null;
+  try {
+    targetText = sh(w.repo.root, "show", `${w.repo.target}:.sova/project.json`).trim();
+  } catch {
+    targetText = null;
+  }
+  if (targetText !== want) {
+    if (sh(w.repo.root, "status", "--porcelain", "--", ".sova/project.json")) w.repo.commitOn(w.repo.root, {}, "Proof: the project file as the setting starts");
+    sh(w.repo.root, "push", "-q", "origin", w.repo.target);
+    moved = true;
+  }
+  const { queueSwitchInForce } = await import("../../merge-queue/switch");
+  if (!queueSwitchInForce(w.repo.root)["merge-queue.on"].value) await env.request(mq("/switch"), json("POST", { on: true }));
   // A commit made outside the queue holds its next save until the operator pauses and resumes it, which accepts the move.
-  await verb(env, "merge.pause", { why: "proof" });
-  await verb(env, "merge.resume");
-  await env.request(mq("/land-how/override"), { method: "DELETE" });
-  await env.request(mq("/scan/override"), { method: "DELETE" });
-  await env.request(mq("/models"), json("PUT", { review: null, thread: null }));
+  if (moved) {
+    await verb(env, "merge.pause", { why: "proof" });
+    await verb(env, "merge.resume");
+  }
+  const [{ readOverride }, { readScanOverride }, { readModels }] = await Promise.all([
+    import("../../merge-queue/strategy"),
+    import("../../merge-queue/scan-level"),
+    import("../../merge-queue/models"),
+  ]);
+  const qdir = await queueDir();
+  if (readOverride(qdir)) await env.request(mq("/land-how/override"), { method: "DELETE" });
+  if (readScanOverride(qdir)) await env.request(mq("/scan/override"), { method: "DELETE" });
+  const models = readModels(qdir);
+  if (models.review || models.thread) await env.request(mq("/models"), json("PUT", { review: null, thread: null }));
 }
 
 /** What a landing did, as the target, its commits and its run show it. */
@@ -142,7 +221,7 @@ async function landing(env: ProofEnv): Promise<Landing> {
 export async function realLanding(): Promise<Landing> {
   const env = worldEnv!;
   await fresh(env);
-  for (const res of [await saveProject("squash")(true, env), await env.request(mq("/scan"), json("PUT", { level: "secrets-only", where: "project" }))]) if (!res.ok) throw new Error(`saving: ${res.status} ${await res.text()}`);
+  for (const res of [await ownSave(env, "project", "merge-queue.squash", true), await ownSave(env, "project", "merge-queue.scan", "secrets-only")]) if (!res.ok) throw new Error(`saving: ${res.status} ${await res.text()}`);
   return landing(env);
 }
 
@@ -239,12 +318,26 @@ async function onTarget(from: string): Promise<{ merge: unknown; commits: number
 }
 /** Save to <target>, confirmed, with one change: one commit per branch on. */
 const SAVED_CHANGE = { squash: true };
-const pressSave = (env: ProofEnv, body: Record<string, unknown> = { changes: SAVED_CHANGE, confirm: true }) => env.request(mq("/settings"), json("POST", body));
+const pressSave = (env: ProofEnv, body?: Record<string, unknown>) =>
+  body === undefined ? ownSave(env, "project", "merge-queue.squash", true) : env.request(mq("/settings"), json("POST", body));
+
+/**
+ * The three proof files' partition of Merge Queue's proven settings and actions (settings-proof/merge-queue.test.ts,
+ * merge-queue-settings.test.ts, merge-queue-landing.test.ts pass their list as `proveScreen`'s `only`). PARTS splits
+ * one setting's contexts across files; Merge Queue's proven settings each have one context, so the split is by
+ * setting and merge-queue.test.ts asserts this union is exactly every proven merge-queue setting and action (no gaps,
+ * no overlaps) — a new setting cannot go unproven.
+ */
+export const MERGE_QUEUE_PROOF_PARTS = {
+  "merge-queue": ["merge-queue.on", "merge-queue.review-model", "merge-queue.thread-model", "merge-queue.setup-chat"],
+  "merge-queue-settings": ["merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.scan-here", "merge-queue.reuse", "merge-queue.review"],
+  "merge-queue-landing": ["merge-queue.delete-branches", "merge-queue.scan", "merge-queue.save-project"],
+} as const;
 
 export const MERGE_QUEUE_BINDINGS = {
   "merge-queue.on": {
-    // The switch as the page sends it; turning it off with work in line asks first (the confirmation below).
-    save: (v: boolean, env) => env.request(mq("/switch"), json("POST", { on: v })),
+    // The switch as the page sends it (the page's own writeSwitch); turning it off with work in line asks first (the confirmation below).
+    save: (v: boolean, env) => ownSave(env, "switch", "merge-queue.on", v),
     prepare: (env) => fresh(env),
     places: {
       "merge-queue": [
@@ -282,7 +375,7 @@ export const MERGE_QUEUE_BINDINGS = {
     parts: { "turn-off": { by: "value", value: false, get route() { return `POST ${mq("/switch")}` as Route; }, note: "Turn Off Queue, the question's own press, saves off (POST …/switch, confirm: true), proven as the accepted confirmation, and off as every other value is" } },
   },
   "merge-queue.squash": {
-    save: saveProject("squash"),
+    save: (v: boolean, env) => ownSave(env, "project", "merge-queue.squash", v),
     prepare: (env) => fresh(env),
     places: {
       "merge-queue": [
@@ -297,7 +390,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.delete-branches": {
-    save: saveProject("deleteBranches"),
+    save: (v: boolean, env) => ownSave(env, "project", "merge-queue.delete-branches", v),
     prepare: (env) => fresh(env),
     places: {
       "merge-queue": [
@@ -312,8 +405,8 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.scan": {
-    // Its own Save to Project File: one commit on the target.
-    save: (v: string, env) => env.request(mq("/scan"), json("PUT", { level: v, where: "project" })),
+    // Its own save through the screen's own confirm (writeProject): one commit on the target.
+    save: (v: string, env) => ownSave(env, "project", "merge-queue.scan", v),
     prepare: (env) => fresh(env),
     places: {
       "merge-queue": [
@@ -326,10 +419,10 @@ export const MERGE_QUEUE_BINDINGS = {
         ONCE_MERGED,
       ],
     },
-    parts: { save: { by: "save", get route() { return `PUT ${mq("/scan")}` as Route; }, note: "Save to Project File: every value proven went through it" } },
+    parts: { save: { by: "save", get route() { return `POST ${mq("/settings")}` as Route; }, note: "Save to Project File: every value proven went through it" } },
   },
   "merge-queue.scan-here": {
-    save: (v: string | null, env) => (v === null ? env.request(mq("/scan/override"), { method: "DELETE" }) : env.request(mq("/scan"), json("PUT", { level: v, where: "computer" }))),
+    save: (v: string | null, env) => ownSave(env, "computer", "merge-queue.scan-here", v),
     // The project's own choice is secrets only, so this computer's is seen to win over it, and Clear Override to give it back.
     prepare: (env) => fresh(env, { ...BASE_DEF, merge: { ...BASE_DEF.merge, scan: "secrets-only" } }),
     values: [null],
@@ -347,7 +440,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.push": {
-    save: saveProject("push"),
+    save: (v: boolean | null, env) => ownSave(env, "project", "merge-queue.push", v),
     prepare: (env) => fresh(env),
     places: {
       "merge-queue": [
@@ -364,7 +457,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.land-here": {
-    save: (v: string | null, env) => (v === null ? env.request(mq("/land-how/override"), { method: "DELETE" }) : env.request(mq("/land-how"), json("PUT", { how: v, where: "computer" }))),
+    save: (v: string | null, env) => ownSave(env, "computer", "merge-queue.land-here", v),
     // The project's own choice is to push the branch only, so this computer's is seen to win over it, and Clear Override to give it back.
     prepare: (env) => fresh(env, { ...BASE_DEF, merge: { ...BASE_DEF.merge, land: "push-branch" } }),
     values: [null],
@@ -384,7 +477,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.reuse": {
-    save: saveProject("reuse"),
+    save: (v: boolean, env) => ownSave(env, "project", "merge-queue.reuse", v),
     prepare: (env) => fresh(env),
     places: {
       "merge-queue": [
@@ -402,7 +495,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.review": {
-    save: saveProject("review"),
+    save: (v: boolean, env) => ownSave(env, "project", "merge-queue.review", v),
     // A review kit on the target: turning the review on names its folder (server/merge-queue/settings-edit.ts).
     prepare: async (env) => {
       await fresh(env);
@@ -432,7 +525,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.review-model": {
-    save: saveModel("review"),
+    save: (v: Pick, env) => ownSave(env, "computer", "merge-queue.review-model", v),
     prepare: (env) => fresh(env),
     values: MODEL_PICKS,
     places: {
@@ -446,7 +539,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
   "merge-queue.thread-model": {
-    save: saveModel("thread"),
+    save: (v: Pick, env) => ownSave(env, "computer", "merge-queue.thread-model", v),
     prepare: (env) => fresh(env),
     values: MODEL_PICKS,
     places: {

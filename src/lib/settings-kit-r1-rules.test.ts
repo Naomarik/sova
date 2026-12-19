@@ -723,6 +723,10 @@ test("R1 over an immediate composite: its failed change is said on the edited pa
       ],
       variant,
     );
+    // Item 94: the same failure also drawn on another part row of the composite is red (only the part the save wrote).
+    const dup = banners({ ...state, out: `${out}<span data-item="${fx.TRUST}#other#failed"></span>` });
+    assert.ok(dup.every((p) => p.includes(`is also drawn on another row: ${fx.TRUST}#other#failed`)), `${variant}: another part's failed mark is red: ${dup.join(" | ")}`);
+    assert.equal(dup.length, 2, variant);
   }
 });
 
@@ -984,6 +988,34 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
   assert.ok(failed.out.includes("Couldn't check which models are offered."));
   assert.match(failed.out, />Check Again<\/button>/);
   assert.doesNotMatch(working.out, /#options-unchecked/, "a working offer read draws no couldn't-check banner");
+});
+
+test("item 115: R1 passes the screen's probe answers to PageView, and a named state's override drives a section's page condition", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const fixture = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await r1.loadR1Screen("voice", { component: fixture, words: "PROBE_WORDS", probe: "PROBE", states: "PROBE_STATES" });
+  assert.equal(typeof screen.probe, "function", "R1 reads the screen's probe export");
+  await assert.rejects(
+    () => r1.loadR1Screen("voice", { component: fixture, words: "PROBE_WORDS", probe: "NO_SUCH_PROBE" }),
+    /exports no probe "NO_SUCH_PROBE"/,
+  );
+  const specs = [{ screen: "voice", label: "Voice", save: "immediate", settings: ["voice.device-settings"] }] as never;
+  const page = {
+    screen: "voice",
+    sections: [
+      { id: "setup", title: "Setup", when: { setting: "voice.status", in: ["not-installed", "installing"] }, items: [] },
+      { id: "engine", title: "Engine", when: { setting: "voice.status", equals: "ready" }, items: [] },
+    ],
+  } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const ready = named.find((n) => n.name === "probe-ready")!;
+  const setup = named.find((n) => n.name === "probe-not-installed")!;
+  assert.match(ready.out, /data-section="engine"/);
+  assert.doesNotMatch(ready.out, /data-section="setup"/);
+  assert.match(setup.out, /data-section="setup"/);
+  assert.doesNotMatch(setup.out, /data-section="engine"/);
 });
 
 test("item 111: an R1 named state holding an action error, rendered after another state, keeps its error (the SSR visit end doesn't clear it); endVisit still clears it on leaving", async () => {

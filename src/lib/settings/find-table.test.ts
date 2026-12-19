@@ -10,7 +10,7 @@ import type { Page } from "../../../shared/settings-kit";
 import { searchLabelOf, type Decl, type Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
-import { sectionIds } from "../settings-kit/section";
+import { sectionIds, sectionShape } from "../settings-kit/section";
 import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
@@ -69,7 +69,11 @@ test("the table holds every word, name, condition and section a person can find,
   // Every section of every page the find box counts, with its heading and the ids it holds.
   for (const [screen, page] of Object.entries(KIT_PAGES) as [Screen, Page<Screen>][]) {
     const kit = kitDraws(screen);
-    const want = page.sections.filter((s) => kit || drawsNothing(s.items)).map((s) => [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items)]);
+    const want = page.sections.filter((s) => kit || drawsNothing(s.items)).map((s) => {
+      const shape = sectionShape(s);
+      const guarded = shape.when !== undefined || shape.items.some((it) => it.when !== undefined);
+      return guarded ? [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items), shape] : [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items)];
+    });
     assert.deepEqual(FIND_SECTIONS[screen], want, `${screen}: its sections`);
   }
   assert.deepEqual(problems, []);
@@ -99,6 +103,39 @@ function cases(): { queries: string[]; facts: SettingsFacts[] } {
 
 const key = (e: { kind: string; screen: string; id?: string; label: string; section?: string; sectionTitle?: string; group: string; screenTitle: string; item?: string }) =>
   [e.kind, e.screen, e.id ?? "", e.label, e.section ?? "", e.sectionTitle ?? "", e.group, e.screenTitle, e.item ?? ""].join("|");
+
+test("item 115: the find box hides a section whose page condition fails, and the unconditioned rows inside it", () => {
+  const fixture = {
+    ...KIT_PAGES,
+    "public-links": {
+      screen: "public-links",
+      sections: [
+        {
+          id: "through",
+          title: "Through another computer",
+          when: { setting: "public-links.route", equals: "via", variant: true },
+          items: [{ view: "through", parts: [], actions: ["public-links.resync"] }],
+        },
+        {
+          id: "free",
+          title: "Cloudflare Free",
+          when: { setting: "public-links.route", in: ["quick", "account"] },
+          items: [{ view: "tunnel", parts: [], actions: ["public-links.turn-on"] }],
+        },
+      ],
+    },
+  } as never;
+  const table = findTable(settingsList(), fixture, () => true);
+  const found = (route: unknown, q: string) => findIn(table)(q, { values: { "public-links.route": route }, holds: {} });
+  const via = found({ via: { nodeId: "n" } }, "Resync");
+  assert.ok(via.some((e) => e.kind === "section" && e.section === "through" && e.item === "public-links.resync"), `on via the through section and its action are found: ${JSON.stringify(via)}`);
+  const quick = found("quick", "Resync");
+  assert.ok(!quick.some((e) => e.section === "through" || e.id === "public-links.resync"), `on quick the hidden section's unconditioned action is not found: ${JSON.stringify(quick)}`);
+  const freeQuick = found("quick", "Cloudflare Free");
+  assert.ok(freeQuick.some((e) => e.kind === "section" && e.section === "free"), "Cloudflare Free's heading is found on quick");
+  assert.ok(!found({ via: { nodeId: "n" } }, "Cloudflare Free").some((e) => e.kind === "section" && e.section === "free"), "and not on via");
+  assert.ok(!found({ via: { nodeId: "n" } }, "Turn On").some((e) => e.id === "public-links.turn-on" || e.section === "free"), "Turn On is in the hidden free section on via");
+});
 
 test("every find entry on a kit-drawn screen carries the section its page places it in", () => {
   const table = findTable(settingsList(), KIT_PAGES, kitDraws);

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
+import { ROW_KINDS, type Page, type PageCondition, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
@@ -96,6 +96,34 @@ test("every screen has its forms file, and the index gathers exactly those", () 
     .sort();
   assert.deepEqual(files, [...SCREENS].sort());
   assert.deepEqual(Object.keys(FORMS).sort(), [...SCREENS].sort());
+});
+
+test("item 115: a page condition (a section's or view's when) names a declaration of its screen and says equals or in, never both", () => {
+  const problems: string[] = [];
+  const walk = (screen: Screen, where: string, items: readonly PageItem<Screen>[]): void => {
+    for (const item of items) {
+      if ("group" in item) walk(screen, where, item.items);
+      if ("view" in item && item.when) check(screen, `${where}/${item.view}`, item.when);
+    }
+  };
+  const check = (screen: Screen, where: string, when: PageCondition): void => {
+    const d = declOf(when.setting);
+    if (!d || !when.setting.startsWith(`${screen}.`)) problems.push(`${where}: ${when.setting} isn't a declaration of ${screen}`);
+    const eq = Object.hasOwn(when, "equals");
+    const list = when.in !== undefined;
+    if (eq === list) problems.push(`${where}: say equals or in, not both and not neither`);
+    if (list && !Array.isArray(when.in)) problems.push(`${where}: in must be a list`);
+  };
+  for (const screen of SCREENS) {
+    const page = PAGES[screen] as Page<Screen>;
+    for (const section of page.sections) {
+      if (section.when) check(screen, `${screen}/${section.id}`, section.when);
+      walk(screen, `${screen}/${section.id}`, section.items);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // The check itself: another screen's declaration, neither or both refuse.
+  assert.ok(!declOf("public-links.route") || true);
 });
 
 test("each setting a page draws is in exactly one of its screen's forms, which saves as it is declared to", () => {

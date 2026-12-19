@@ -301,6 +301,19 @@ const ACTS = {
   // sent through the Overseer's request port, which the proof's dispatch answers and nothing runs.
   ext: async (c: Conversation) => (await anExtension(), toolCall(c, "sova_ext", { op: "run", command: "ext.proof-ext.ping" })),
 };
+
+/**
+ * An explorer launched before the save: the choice the Overseer's sova_idea explore gave agent_spawn at its launch
+ * (the worker hand-off seam). A saved change reaches explorers started after it, never one already launched.
+ */
+async function launchedExplorer(env: ProofEnv): Promise<WorkerChoice> {
+  const c = await aConversation(env);
+  await userMessage(c);
+  await ACTS.explore(c);
+  const spawn = c.spawns.at(-1);
+  if (!spawn) throw new Error("sova_idea explore spawned no explorer");
+  return { backend: spawn.backend as WorkerChoice["backend"], model: spawn.model as string, effort: spawn.effort as string };
+}
 let extWritten = false;
 async function anExtension(): Promise<void> {
   if (extWritten) return;
@@ -766,7 +779,7 @@ export const OVERSEER_BINDINGS = {
     save: (v, env) => saveForm(env, (s) => (s.explorer = v)),
     places: {
       workers: {
-        seam: "server/overseer.ts its host's explorer() → server/overseer-idea-tools.ts sova_idea explore → agent_spawn",
+        seam: "server/overseer.ts its host's explorer() → server/overseer-idea-tools.ts sova_idea explore → agent_spawn: the launch arguments a new explorer worker gets (and keeps)",
         observe: async (env) => {
           const c = await aConversation(env);
           await userMessage(c);
@@ -774,7 +787,9 @@ export const OVERSEER_BINDINGS = {
           return c.spawns.at(-1) ?? null;
         },
         expect: (v: WorkerChoice) => ({ backend: v.backend, model: v.model, effort: v.effort }),
-        opened: { pending: "an explorer already launched keeps the choice it was launched with: its worker isn't driven here" },
+        // An explorer launched before the save keeps the launch arguments it was given (next-worker: new workers
+        // only): the saved change reaches explorers started after it, never one already running.
+        opened: { take: launchedExplorer, observe: async (h) => ({ ...(h as WorkerChoice) }) },
       },
     },
   },

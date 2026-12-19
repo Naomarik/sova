@@ -856,13 +856,16 @@ export const R2_CHECKS: readonly R2Check[] = [
   },
 ];
 
-/** The settings a page draws as rows (inside groups too). */
+/** The settings a page draws as rows (inside groups too; a { switch } group's head draws its switch in the legend). */
 export function drawnRows(page: Page<Screen>): Set<SettingOnlyId> {
   const out = new Set<SettingOnlyId>();
   const walk = (items: readonly PageItem<Screen>[]): void => {
     for (const item of items) {
       if ("row" in item) out.add(item.row as SettingOnlyId);
-      else if ("group" in item) walk(item.items);
+      else if ("group" in item) {
+        if (typeof item.group === "object" && item.group !== null) out.add(item.group.switch as SettingOnlyId);
+        walk(item.items);
+      }
     }
   };
   for (const section of page.sections) walk(section.items);

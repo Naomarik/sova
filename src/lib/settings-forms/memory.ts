@@ -13,6 +13,17 @@ type Ids = Exclude<SettingIdsOf<"memory">, "memory.new-chats-type">;
 /** Sova's Memory file: the summarizer (primary and optional fallback) and each type's Summary size. */
 const FILE = "/api/settings/memory";
 
+/**
+ * The one answer of GET /api/settings/memory the form's read took (its stored path and saved default type), so the
+ * screen's stored-in line, Copy Path and help read the same answer as its form, never a second GET (desk 6 M1).
+ * `resetMemoryInfo` runs when the screen opens, so a failed read leaves no stale path or type.
+ */
+let currentInfo: MemorySettingsInfo | null = null;
+export const memoryInfoNow = (): MemorySettingsInfo | null => currentInfo;
+export function resetMemoryInfo(): void {
+  currentInfo = null;
+}
+
 const valuesOf = (info: MemorySettingsInfo): Values<Ids> => ({
   "memory.summarizer": info.settings.summarizer.primary,
   "memory.fallback": info.settings.summarizer.fallback,
@@ -22,6 +33,7 @@ const valuesOf = (info: MemorySettingsInfo): Values<Ids> => ({
 
 async function read(t: Transport): Promise<FormRead<Ids>> {
   const info = await readRoute<MemorySettingsInfo>(t, FILE);
+  currentInfo = info;
   return { values: valuesOf(info) };
 }
 
@@ -40,6 +52,7 @@ async function write(t: Transport, next: Values<Ids>, _fresh: FormRead<Ids>): Pr
   };
   const a: RouteAnswer<MemorySaveResult> = await route<MemorySaveResult>(t, FILE, { method: "PUT", body });
   if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
+  currentInfo = a.body;
   return { ok: true, read: { values: valuesOf(a.body) }, ...(a.body.warnings.length ? { notes: a.body.warnings } : {}) };
 }
 

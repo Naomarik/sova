@@ -146,14 +146,12 @@ function liveOver(init?: Parameters<typeof server>[0]) {
   const calls: { copy?: { text: string; done: string } } = {};
   const live = createMemoryLive({
     form,
-    transport: t,
-    cells: plainCells,
     home: () => "/home/proof",
     copyText: async (text, done) => {
       calls.copy = { text, done };
       return true;
     },
-    readOptions: async () => ({ backends: [] }),
+    modelList: { failed: () => false, retry: () => undefined },
   });
   return { s, t, form, live, calls };
 }
@@ -189,11 +187,9 @@ test("V1: a failed read draws one banner at the top, and no raw server text outs
   const form = createForm(MEMORY_FORM, t, plainCells);
   const live = createMemoryLive({
     form,
-    transport: t,
-    cells: plainCells,
     home: () => "/home/proof",
     copyText: async () => true,
-    readOptions: async () => ({ backends: [] }),
+    modelList: { failed: () => false, retry: () => undefined },
   });
   await live.open();
   const views2 = makeMemoryViews(live.source);
@@ -238,7 +234,8 @@ test("the screen component passes PageView its row drawers and live offer; its h
   const out = html(() => screen.MemorySettings());
   assert.match(out, /<fieldset class="field picker row-model" data-item="memory\.summarizer"/, "the summarizer draws as the kit's model row through the screen's drawer");
   assert.match(out, /<fieldset class="field picker row-model" data-item="memory\.fallback"/, "the fallback draws as the kit's model row through the screen's drawer");
-  assert.ok(out.includes('data-local="Memory help tab"'), "the help tab carries its local button name");
+  assert.ok(out.includes('data-local="Memory help tab UniiChat"'), "the UniiChat help tab carries its local button name");
+  assert.ok(out.includes('data-local="Memory help tab Zoomable compaction"'), "the Zoomable help tab carries its local button name");
   const { setMemoryOfferOverride } = await import("./memory-screen");
   setMemoryOfferOverride(true);
   try {
@@ -380,38 +377,34 @@ test("item 24 drift (MEM-015): Memory's real page data draws a stored UniiChat s
   assert.equal(hintOf(zoomOut, "memory.size-zoomable"), SIZE_LINES.zoomable);
 });
 
-test("the live factory: the offer read follows the model options read; a failed read shows the couldn't-check banner and Check Again retries it", async () => {
+test("the live factory: the offer read follows the model list the picker reads; a failed read shows the kit's banner and Check Again retries it", async () => {
   const { t } = server();
   const form = createForm(MEMORY_FORM, t, plainCells);
-  let fails = true;
-  let reads = 0;
+  const list = {
+    fails: false,
+    retries: 0,
+    failed: () => list.fails,
+    retry() {
+      list.retries++;
+      list.fails = false;
+    },
+  };
   const live = createMemoryLive({
     form,
-    transport: t,
-    cells: plainCells,
     home: () => "/home/proof",
     copyText: async () => true,
-    readOptions: async () => {
-      reads++;
-      if (fails) throw new Error("no options");
-      return { backends: [] };
-    },
+    modelList: list,
   });
   await live.open();
-  assert.equal(reads, 1, "open reads the model options");
-  assert.equal(live.offer.failed(), true, "a failed options read is the offer's failed state");
+  list.fails = true;
   const views2 = makeMemoryViews(live.source);
   const withBanner = html(() => PageView({ page: PAGE, forms: [form], words, views: views2, rowDrawers, values, offer: live.offer } as never));
   assert.match(withBanner, /<div data-item="memory\.summarizer#options-unchecked">/);
   assert.ok(withBanner.includes("Couldn't check which models are offered."), "the kit's banner title");
   assert.ok(withBanner.includes("Your saved choices stay, marked not verified."), "the kit's banner body");
   assert.match(withBanner, />Check Again<\/button>/);
-  fails = false;
   live.offer.retry?.();
-  const deadline = Date.now() + 500;
-  while ((reads < 2 || live.offer.failed()) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 1));
-  assert.equal(reads, 2, "Check Again reads the model options again");
-  assert.equal(live.offer.failed(), false, "a successful re-read clears the failed state");
+  assert.equal(list.retries, 1, "Check Again re-reads the model list once");
   const cleared = html(() => PageView({ page: PAGE, forms: [form], words, views: views2, rowDrawers, values, offer: live.offer } as never));
   assert.doesNotMatch(cleared, /memory\.summarizer#options-unchecked/, "the banner clears when the read works");
 });

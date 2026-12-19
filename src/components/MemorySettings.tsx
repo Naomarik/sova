@@ -2,18 +2,17 @@ import type { FormBinding } from "../../shared/settings-kit";
 import { createSignal, For, onMount, Show } from "solid-js";
 import type { MemoryType } from "../../shared/protocol";
 import { initialHelpTab, MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS, SIZE_LINES, uniichatTokens, type HelpDrawing } from "../lib/memory-help";
-import { createMemoryLive, type MemoryViewSource } from "../lib/memory-screen";
+import { liveDelegateOptions } from "../lib/claude-catalog";
+import { createMemoryLive, modelListFromResource, type MemoryViewSource } from "../lib/memory-screen";
 import { sizeLabel } from "../lib/memory-ui";
 import { memoryForm } from "../lib/memory-draft";
 import { PAGE } from "../lib/settings-pages/memory";
 import { copyText, home } from "../lib/ui-state";
-import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { parseVis } from "../vis/parse";
 import { Figure } from "../vis/Figure";
 import { viewFor } from "../vis/Visual";
 import { PageView, type FormWords } from "./form/page";
 import { MODEL_ROW_DRAWER } from "./form/model-row";
-import { readLineId } from "./form/rows";
 import { HelpPopover } from "./HelpPopover";
 import { CopyButton } from "./ui";
 
@@ -50,9 +49,10 @@ function HelpFigure(props: { drawing: HelpDrawing }) {
 /**
  * "How memory works" (§chat.memory/help): the `?` button and its card, its 2 tabs — opening on the saved default
  * type, else UniiChat — and what the settings change. Words and drawings are memory-help.ts's; the tabs keep
- * Left/Right arrows (MEM-004). Every control waits while the page reads or saves.
+ * Left/Right arrows (MEM-004). Static help text: it stays usable while the page reads or after a failed read, as
+ * today (desk 6 S2; master MemorySettings.tsx:63,217).
  */
-function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?: string }) {
+function MemoryHelp(props: { saved: MemoryType }) {
   const [tab, setTab] = createSignal<MemoryType>("uniichat");
   const tabs = new Map<MemoryType, HTMLButtonElement>();
   const step = (delta: number) => {
@@ -61,34 +61,49 @@ function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?:
     setTab(next.type);
     tabs.get(next.type)?.focus();
   };
+  const t0 = MEMORY_HELP_TABS[0]!;
+  const t1 = MEMORY_HELP_TABS[1]!;
   return (
-    <HelpPopover id="memory-help" label="How memory works" disabled={props.disabled} describedBy={props.describedBy} onOpen={() => setTab(initialHelpTab(props.saved))}>
+    <HelpPopover id="memory-help" label="How memory works" onOpen={() => setTab(initialHelpTab(props.saved))}>
       <div class="tabs" role="tablist" aria-label="Memory types" data-item="memory.how-it-works#keyboard">
-        <For each={MEMORY_HELP_TABS}>
-          {(t) => (
-            <button
-              type="button"
-              role="tab"
-              class="tab"
-              data-local="Memory help tab"
-              id={`memory-help-tab-${t.type}`}
-              aria-selected={tab() === t.type}
-              aria-controls={`memory-help-panel-${t.type}`}
-              tabindex={tab() === t.type ? 0 : -1}
-              disabled={props.disabled}
-              aria-describedby={props.describedBy}
-              ref={(el) => tabs.set(t.type, el)}
-              onClick={() => setTab(t.type)}
-              onKeyDown={(e) => {
-                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                e.preventDefault();
-                step(e.key === "ArrowRight" ? 1 : -1);
-              }}
-            >
-              {t.label}
-            </button>
-          )}
-        </For>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-local="Memory help tab UniiChat"
+          id={`memory-help-tab-${t0.type}`}
+          aria-selected={tab() === t0.type}
+          aria-controls={`memory-help-panel-${t0.type}`}
+          tabindex={tab() === t0.type ? 0 : -1}
+          ref={(el) => tabs.set(t0.type, el)}
+          onClick={() => setTab(t0.type)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            step(e.key === "ArrowRight" ? 1 : -1);
+          }}
+        >
+          {t0.label}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-local="Memory help tab Zoomable compaction"
+          id={`memory-help-tab-${t1.type}`}
+          aria-selected={tab() === t1.type}
+          aria-controls={`memory-help-panel-${t1.type}`}
+          tabindex={tab() === t1.type ? 0 : -1}
+          ref={(el) => tabs.set(t1.type, el)}
+          onClick={() => setTab(t1.type)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            step(e.key === "ArrowRight" ? 1 : -1);
+          }}
+        >
+          {t1.label}
+        </button>
       </div>
       <For each={MEMORY_HELP_TABS}>
         {(t) => (
@@ -134,17 +149,10 @@ function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?:
  */
 export function makeMemoryViews(source: MemoryViewSource) {
   const formOf = (ctx?: MemoryViewContext): FormBinding<any> => ctx?.forms?.[0] ?? source.form;
-  const readingOfView = (ctx?: MemoryViewContext): boolean => (ctx?.reading ? ctx.reading() : !source.form.loaded() && source.form.loadError() === null);
-  /** Why the page's controls are off now ("Not read yet." / "Saving…"), or null. */
-  const busyOf = (form: FormBinding<any>): boolean => form.field("memory.summarizer").disabled() !== null;
   return {
-    "how-it-works": (ctx?: MemoryViewContext) => (
+    "how-it-works": () => (
       <span class="memory-settings-title" data-item="memory.how-it-works#open">
-        <MemoryHelp
-          saved={source.savedType()}
-          disabled={busyOf(formOf(ctx))}
-          describedBy={readingOfView(ctx) ? readLineId("memory") : undefined}
-        />
+        <MemoryHelp saved={source.savedType()} />
       </span>
     ),
     "sizes-applies": () => (
@@ -159,7 +167,7 @@ export function makeMemoryViews(source: MemoryViewSource) {
           <span>
             Stored in <code>{source.pathShown()}</code>.
           </span>
-          <Show when={form().loaded() && !form().saving()}>
+          <Show when={form().loaded() && form().loadError() === null && !form().saving()}>
             <CopyButton label="Copy Path" text={() => source.pathShown()} onCopy={(t) => source.copyPath(t)} />
           </Show>
         </div>
@@ -181,10 +189,9 @@ export function makeMemoryViews(source: MemoryViewSource) {
 export function MemorySettings() {
   const live = createMemoryLive({
     form: memoryForm,
-    transport: pageTransport,
-    cells: solidCells,
     home: () => home(),
     copyText: (text, done) => copyText(text, done),
+    modelList: modelListFromResource(liveDelegateOptions()),
   });
   onMount(() => void live.open());
   const views = makeMemoryViews(live.source);

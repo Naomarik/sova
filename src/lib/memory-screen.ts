@@ -1,21 +1,20 @@
-import type { DelegateOptions, MemorySettingsInfo, MemoryType } from "../../shared/protocol";
-import type { FormBinding, OfferRead, Transport } from "../../shared/settings-kit";
-import { getMemoryOptions } from "./api";
+import type { DelegateOptions, MemoryType } from "../../shared/protocol";
+import type { FormBinding, OfferRead } from "../../shared/settings-kit";
+import type { ResourceReturn } from "solid-js";
 import { tildePath } from "./format";
-import type { Cells } from "./settings-kit/cells";
-import { route } from "./settings-kit/http";
+import { resetMemoryInfo, memoryInfoNow } from "./settings-forms/memory";
 
 /** What the Copy Path toast says. */
 export const COPY_PATH_TOAST = "Copied the path.";
 
 /**
- * What Settings → Memory's views read: the screen's one form, the file path and saved default type the last answer
- * of GET /api/settings/memory named, and the path copy. Handed to the views by the screen's live factory.
+ * What Settings → Memory's views read: the screen's one form, the file path and saved default type the form's one
+ * GET /api/settings/memory answer named, and the path copy. Handed to the views by the screen's live factory.
  */
 export interface MemoryViewSource {
   /** Settings → Memory's one staged form (src/lib/memory-draft.ts; a fake form in tests). */
   readonly form: FormBinding<any>;
-  /** The path MEM-013 shows: the last answer's file under the home folder ("~a/..."), or "…" before (and after) a failed read. */
+  /** The path MEM-013 shows: the read's file under the home folder ("~a/..."), or "…" before (and after) a failed read. */
   pathShown(): string;
   /** The saved default memory type the help opens on: the form's own saved value when it holds the setting, else the read's, else UniiChat. */
   savedType(): MemoryType;
@@ -24,28 +23,36 @@ export interface MemoryViewSource {
 }
 
 /**
- * What the live Memory screen needs from outside itself: its form, the transport the route read goes through, the
- * cells (Solid's signals in the page, plain cells in tests), the home folder the path is shown relative to, and the
- * app's toast used by Copy Path. Every outside call is injected, so the live wiring runs without a DOM.
+ * The model-list read the picker rows use: whether that one list couldn't be read, and Check Again's re-read of the same
+ * list. In the page it is the kit's own live delegate-options resource (src/lib/claude-catalog.ts liveDelegateOptions),
+ * shared by the picker rows and the couldn't-check banner (desk 6 M2).
+ */
+export interface MemoryModelList {
+  failed(): boolean;
+  retry(): void;
+}
+
+/**
+ * What the live Memory screen needs from outside itself: its form (whose read is the screen's one GET), the home
+ * folder the path is shown relative to, the app's toast used by Copy Path, and the model-list read the picker uses.
+ * Every outside call is injected, so the live wiring runs without a DOM.
  */
 export interface MemoryDeps {
   form: FormBinding<any>;
-  transport: Transport;
-  cells: Cells;
   /** home() of ui-state: the path shown is relative to it (null when unknown: shown whole). */
   home(): string | null;
   /** copyText(text, done) from the app's toasts. */
   copyText(text: string, done: string): Promise<boolean>;
-  /** The model offer list the couldn't-check banner follows (default: GET /api/settings/memory/options). */
-  readOptions?(): Promise<DelegateOptions>;
+  /** The model list the picker rows read: the couldn't-check banner and Check Again follow it. */
+  modelList: MemoryModelList;
 }
 
-/** The live screen's source and its open call (what the tab runs when it mounts). */
+/** The live screen's source, its offer read and its open call (what the tab runs when it mounts). */
 export interface MemoryLive {
   source: MemoryViewSource;
   /** The screen's live offer read (Kit item 107): the model list's failure state and its Check Again retry. */
   offer: OfferRead;
-  /** Read the form, the answer's stored path and saved default type, and the model offer: what the tab does when it opens. */
+  /** Read the screen's one GET /api/settings/memory answer (form, stored path, saved default type): what the tab does when it opens. */
   open(): Promise<void>;
 }
 
@@ -55,51 +62,38 @@ export function setMemoryOfferOverride(next: boolean | null): void {
   offerFailedOverride = next;
 }
 
-/** The exported offer read (R1's R1Parts.offer): its failure follows the named state's override, else the last read. */
-let lastOfferFailed = false;
-async function loadMemoryOptions(): Promise<void> {
-  lastOfferFailed = false;
-  try {
-    await getMemoryOptions();
-  } catch {
-    lastOfferFailed = true;
-  }
+/** The exported offer read for R1 (R1Parts.offer): its failure follows the named state's override. */
+export const MEMORY_OFFER: OfferRead = { failed: () => offerFailedOverride ?? false, retry: () => undefined };
+
+/** The offer over the picker's live options resource: failed while its read has an error; retry refetches that same read. */
+export function modelListFromResource(resource: ResourceReturn<DelegateOptions>): MemoryModelList {
+  const [options, { refetch }] = resource;
+  return { failed: () => options.error !== undefined, retry: () => void refetch() };
 }
-export const MEMORY_OFFER: OfferRead = { failed: () => offerFailedOverride ?? lastOfferFailed, retry: () => void loadMemoryOptions() };
 
 /**
- * The live Settings → Memory screen in one DOM-free factory: the one GET's answer for the stored path and default
- * type, the saved-type pick the help opens on, and Copy Path over the injected toast. The component calls it with
- * the page's real transport, cells and toast; the tests call it with stand-ins.
+ * The live Settings → Memory screen in one DOM-free factory: the one GET's answer (the form's read keeps the stored
+ * path and saved default type), the offer over the picker's model-list read, and Copy Path over the injected toast.
+ * Open reads /api/settings/memory once; Try Again reloads the form (and so the path and default type); the screen's
+ * offer only fails while the form is loaded and that model list failed, so a failed read shows its one banner alone.
  */
 export function createMemoryLive(deps: MemoryDeps): MemoryLive {
-  const { form, cells } = deps;
-  const info = cells.cell<MemorySettingsInfo | null>(null);
-  const optionsFailed = cells.cell(false);
-  const loadOptions = async (): Promise<void> => {
-    optionsFailed.set(false);
-    try {
-      await (deps.readOptions ?? getMemoryOptions)();
-    } catch {
-      optionsFailed.set(true);
-    }
-  };
-  const offer: OfferRead = { failed: () => offerFailedOverride ?? optionsFailed.get(), retry: () => void loadOptions() };
-  const readInfo = async (): Promise<void> => {
-    const a = await route<MemorySettingsInfo>(deps.transport, "/api/settings/memory");
-    // The form's read owns the page's load-error banner; a failed info read leaves the path blank ("…").
-    if (a.ok) info.set(a.body);
+  const { form } = deps;
+  const offer: OfferRead = {
+    failed: () => offerFailedOverride ?? (form.loaded() && form.loadError() === null && deps.modelList.failed()),
+    retry: () => deps.modelList.retry(),
   };
   const source: MemoryViewSource = {
     form,
     pathShown: () => {
-      const file = info.get()?.file;
+      const file = form.loadError() === null && form.loaded() ? memoryInfoNow()?.file : undefined;
       return file ? tildePath(file, deps.home()) : "…";
     },
     savedType: () => {
+      if (form.loadError() !== null || !form.loaded()) return "uniichat";
       const ids = form.spec.settings as readonly string[];
       const fromForm = ids.includes("memory.new-chats-type") ? (form.field("memory.new-chats-type" as never).saved() as MemoryType | undefined) : undefined;
-      return fromForm ?? info.get()?.settings.default?.type ?? "uniichat";
+      return fromForm ?? memoryInfoNow()?.settings.default?.type ?? "uniichat";
     },
     copyPath: (text) => deps.copyText(text, COPY_PATH_TOAST),
   };
@@ -107,7 +101,8 @@ export function createMemoryLive(deps: MemoryDeps): MemoryLive {
     source,
     offer,
     open: async () => {
-      await Promise.all([form.load(), readInfo(), loadOptions()]);
+      resetMemoryInfo();
+      await form.load();
     },
   };
 }

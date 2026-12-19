@@ -20,10 +20,6 @@ export function HelpPopover(props: {
   id: string;
   /** Called as the card opens, before it is placed: the caller can pick what it shows. */
   onOpen?(): void;
-  /** Off while the screen reads or saves, as every control of a kit row is (its own button and close button wait too). */
-  disabled?: boolean;
-  /** The page's "Not read yet." line, named while the screen reads, as every control does. */
-  describedBy?: string;
   children: JSX.Element;
 }) {
   let button!: HTMLButtonElement;
@@ -99,8 +95,7 @@ export function HelpPopover(props: {
         aria-haspopup="dialog"
         aria-expanded={open() ? "true" : "false"}
         aria-controls={props.id}
-        disabled={props.disabled}
-        aria-describedby={props.describedBy}
+        data-local="How memory works"
         onClick={() => (open() ? close("close-button") : show())}
       >
         <span class="help-button-mark" aria-hidden="true">
@@ -135,7 +130,7 @@ export function HelpPopover(props: {
           <h4 class="help-card-title" id={`${props.id}-title`}>
             {props.label}
           </h4>
-          <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" disabled={props.disabled} aria-describedby={props.describedBy} onClick={() => close("close-button")}>
+          <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" data-local="Close memory help" onClick={() => close("close-button")}>
             <Icon name="close" small />
           </button>
         </div>

@@ -18,11 +18,9 @@ const EMPTY_TRANSPORT: Transport = async () => {
 };
 const emptyLive = createMemoryLive({
   form: createForm(MEMORY_FORM, EMPTY_TRANSPORT, plainCells),
-  transport: EMPTY_TRANSPORT,
-  cells: plainCells,
   home: () => "/home/proof",
   copyText: async () => true,
-  readOptions: async () => ({ backends: [] }),
+  modelList: { failed: () => false, retry: () => undefined },
 });
 export const MEMORY_VIEWS = makeMemoryViews(emptyLive.source);
 

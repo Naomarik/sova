@@ -245,9 +245,24 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  */
 const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   {
+    file: "src/components/HelpPopover.tsx",
+    name: "How memory works",
+    why: "the ? opener of Memory's help card (MEM-003); a view-only control with no declared action, usable while the page reads or after a failed read",
+  },
+  {
+    file: "src/components/HelpPopover.tsx",
+    name: "Close memory help",
+    why: "closes Memory's help card (MEM-003); a view-only control with no declared action",
+  },
+  {
     file: "src/components/MemorySettings.tsx",
-    name: "Memory help tab",
-    why: "the help card's two tabs switch which type's sentences and drawings show (MEM-003/MEM-004); a view-only control with no declared action",
+    name: "Memory help tab UniiChat",
+    why: "the help card's UniiChat tab switches which type's sentences and drawings show (MEM-003/MEM-004); a view-only control with no declared action",
+  },
+  {
+    file: "src/components/MemorySettings.tsx",
+    name: "Memory help tab Zoomable compaction",
+    why: "the help card's Zoomable compaction tab switches which type's sentences and drawings show (MEM-003/MEM-004); a view-only control with no declared action",
   },
 ];
 

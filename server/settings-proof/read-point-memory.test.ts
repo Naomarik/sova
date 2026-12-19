@@ -8,16 +8,20 @@
 // chat's default and an overseer's memory: an answer cached anywhere on those paths, even one keyed on the file's
 // stat, fails at the second save or the hand edit. Then what is stored, in force and why (an older file's size beside
 // its default type), and a scan over every form of import: only the owner opens the file, and only a place a
-// declaration names, the row's GET or a show-only module calls the read point. This replaces the store's rows in
+// declaration names, the row's GET or a show-only module calls the read point, and each setting a caller reads
+// through it (the part of each reader's answer it takes, read-point-picks.test.helper.ts) is one it is a place of, or
+// one it only shows. This replaces the store's rows in
 // server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import type { MemorySettings } from "../../shared/protocol";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, pairs, setAt, still } from "./read-point.test.helper";
+import { readsThrough, usesOf, type Use } from "./read-point-picks.test.helper";
 import {
   choiceOf,
   defaultMemoryChoice,
@@ -48,18 +52,6 @@ const B = { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" };
 /** The values a setting can hold: a choice's own, the samples of a model. */
 const SAMPLES: Partial<Record<Id, unknown[]>> = { "memory.summarizer": [A, B], "memory.fallback": [null, A, B] };
 const valuesOf = (d: Setting): unknown[] => SAMPLES[d.id as Id] ?? [...(d.choices ?? [])];
-const pairs = (vs: unknown[]) => vs.flatMap((a) => vs.filter((b) => JSON.stringify(a) !== JSON.stringify(b)).map((b) => [a, b] as const));
-
-/** A dotted path set in a copy of a document. */
-function setAt(doc: Record<string, unknown>, key: string, v: unknown): Record<string, unknown> {
-  const out = structuredClone(doc);
-  const parts = key.split(".");
-  let at = out;
-  for (const p of parts.slice(0, -1)) at = (at[p] ??= {}) as Record<string, unknown>;
-  at[parts.at(-1)!] = v;
-  return out;
-}
-
 /** The owner's writer with one setting changed from what the row reads now. */
 function save(id: Id, v: unknown): void {
   saveMemorySettings(setAt(loadMemorySettings() as unknown as Record<string, unknown>, KEY[id], v) as unknown as MemorySettings);
@@ -86,27 +78,17 @@ function reads(id: Id): Record<string, unknown> {
 }
 const all = (id: Id, v: unknown) => Object.fromEntries(Object.keys(reads(id)).map((k) => [k, v]));
 
-/** A whole second, so a time set on the file reads back exactly. */
-const STILL = 1_700_000_000;
-const stamp = (file: string) => {
-  const s = statSync(file);
-  return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
-};
 /**
- * By hand: the same file rewritten in place, so that nothing a stat shows changes: the same inode, the same byte
- * length (compact JSON padded with spaces; the owner's indentation and a long model the step doesn't read free the
- * room) and the same time, set back. A reader that caches on the file's time, size or inode misses it.
+ * By hand (the shared handEdit: in place, the same inode, byte length and time; the owner's indentation and a long
+ * model the step doesn't read free the room). Too long: the room slot gives its room back.
  */
-function handEdit(key: string, v: unknown): void {
+function handEditKey(key: string, v: unknown): void {
   const file = memoryFile();
-  const before = stamp(file);
-  const doc = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  let text = JSON.stringify(setAt(doc, key, v));
-  if (text.length > before.size) text = JSON.stringify(setAt(setAt(doc, key === "summarizer.fallback" ? "summarizer.primary" : "summarizer.fallback", key === "summarizer.fallback" ? A : null), key, v));
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
-  writeFileSync(file, text.padEnd(before.size, " "));
-  utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
+  const size = statSync(file).size;
+  handEdit(file, (doc) => {
+    const next = setAt(doc, key, v);
+    return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "summarizer.fallback" ? "summarizer.primary" : "summarizer.fallback", key === "summarizer.fallback" ? A : null), key, v);
+  });
 }
 
 describe("memory's read point follows every write", () => {
@@ -126,9 +108,9 @@ describe("memory's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(id, a), "after the first save");
         save(id, b);
-        utimesSync(memoryFile(), STILL, STILL);
+        still(memoryFile());
         assert.deepEqual(reads(id), all(id, b), "after the second save");
-        handEdit(KEY[id], a);
+        handEditKey(KEY[id], a);
         assert.deepEqual(reads(id), all(id, a), "after the hand edit");
         assert.equal(memoryInForce()[id].why, "stored");
       });
@@ -190,11 +172,32 @@ const NAMES_FILE: Record<string, string> = {
   "shared/settings/memory.ts": "the screen's declarations, in their header",
   "shared/protocol.ts": "the wire types' comments",
 };
-/** Callers that only show or save the settings, and why. */
-const SHOW_ONLY: Record<string, string> = {
-  "server/sova-settings.ts": "a Create chat's settings card reads and writes the file as the screen does",
-  "server/app.ts": "the mode menu's GET shows the memory choice new chats start on",
-  "server/mode.ts": "the mode menu's answer shows the memory choice new chats start on",
+/** The settings a chat's choice holds: its type (when the chat has none, the one new chats start on) and that type's size. */
+const CHOICE: Id[] = ["memory.new-chats-type", "memory.size-uniichat", "memory.size-zoomable"];
+const SIZES: Id[] = ["memory.size-uniichat", "memory.size-zoomable"];
+/** Callers that only show or save the settings, the settings they show, and why. */
+const SHOW_ONLY: Record<string, { shows: Id[] | "all"; why: string }> = {
+  "server/sova-settings.ts": { shows: "all", why: "a Create chat's settings card reads and writes the file as the screen does" },
+  "server/app.ts": { shows: CHOICE, why: "the mode menu's GET shows the memory choice new chats start on" },
+  "server/mode.ts": { shows: CHOICE, why: "the mode menu's answer shows the memory choice new chats start on" },
+};
+/** The row's own module: its GET answers every setting, and the outlines it draws show a chat's or an overseer's choice. */
+const ROW = "server/memory/routes.ts";
+
+/**
+ * Each reader of the owner and the settings one use of its answer reads (read-point-picks.test.helper.ts usesOf): the
+ * read point by id, the file's shape by key, the row's GET whole, a choice by its type and size, an overseer's memory
+ * by its size (its switch and type are the overseer's own). The whole answer is every setting it holds.
+ */
+const ALL = () => SETTINGS.map((d) => d.id as Id);
+const byKey = (field: string): Id[] => ALL().filter((id) => KEY[id] === field || KEY[id].startsWith(`${field}.`));
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  memoryInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  loadMemorySettings: (u) => ("whole" in u ? ALL() : byKey(u.field)),
+  memorySettingsInfo: (u) => ("whole" in u || u.field === "settings" ? ALL() : []),
+  choiceOf: (u) => ("whole" in u ? CHOICE : u.field === "type" ? ["memory.new-chats-type"] : u.field === "size" ? SIZES : []),
+  defaultMemoryChoice: (u) => ("whole" in u ? CHOICE : u.field === "type" ? ["memory.new-chats-type"] : u.field === "size" ? SIZES : []),
+  overseerMemoryOf: (u) => ("whole" in u || u.field === "size" ? SIZES : []),
 };
 
 function files(dir: string): string[] {
@@ -239,6 +242,38 @@ describe("memory has one read point", () => {
     // The scan finds what it should: each summary, a chat's choice, an overseer's memory, the row's GET, the show-only modules.
     for (const m of ["server/memory/chat.ts", "server/chat-manager.ts", "server/overseer.ts", "server/memory/routes.ts", "server/playbook-payload.ts", ...Object.keys(SHOW_ONLY)])
       assert.ok(found.includes(m), `${m} calls the read point`);
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const stray = callers()
+      .filter((m) => m !== ROW)
+      .flatMap((m) => {
+        const shows = SHOW_ONLY[m]?.shows;
+        const src = sources.find((f) => f.path === m)!;
+        return readsThrough(src.text, READERS, src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names))
+          .filter((id) => shows !== "all" && !shows?.includes(id) && !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
+          .map((id) => `${m}: ${id}`);
+      });
+    assert.deepEqual(stray, [], "a module that reads a memory setting is one of that setting's places (or shows it, SHOW_ONLY)");
+    assert.ok(callers().includes(ROW), `${ROW} is the row's module`);
+  });
+
+  test("the reads scan sees each form", () => {
+    assert.deepEqual(Object.keys(READERS).sort(), [...READ_POINT].sort(), "each function of the read point says what it reads");
+    // A snippet takes the readers it names.
+    const r = (text: string) => readsThrough(text, READERS, READ_POINT.filter((n) => text.includes(n)));
+    assert.deepEqual(r("const type = newest(b)?.type ?? defaultMemoryChoice().type;"), ["memory.new-chats-type"]);
+    assert.deepEqual(r("return overseerMemoryOf(settings.memory).on;"), []);
+    assert.deepEqual(r("const size = overseerMemoryOf(parse(raw)).size;"), SIZES);
+    assert.deepEqual(r("return modeInfo(readMode(), defaultMemoryChoice());"), CHOICE);
+    assert.deepEqual(r("const p = loadMemorySettings().summarizer.primary;"), ["memory.fallback", "memory.summarizer"]);
+    assert.deepEqual(r("const { sizes } = loadMemorySettings();"), SIZES);
+    assert.deepEqual(r('const t = memoryInForce()["memory.new-chats-type"].value;'), ["memory.new-chats-type"]);
+    assert.deepEqual(r("export const summarySettings = () => loadMemorySettings();"), ALL().sort());
+    assert.deepEqual(r("function choiceOf(record) { return 1; }"), CHOICE, "a definition is no call: a reader taken and never called is read whole");
+    assert.deepEqual(readsThrough("const t = pick().type;", READERS, ["overseerMemoryOf"]), SIZES, "renamed on import (pick): read whole");
+    assert.deepEqual(readsThrough("const t = defaultMemoryChoice().type;", READERS, []), [], "a reader the module doesn't take is not the owner's");
+    assert.deepEqual(usesOf("x.choiceOf(a)", "choiceOf"), [], "another object's method is not the owner's");
   });
 
   test("the scan reads a destructured dynamic import as taking the whole module", () => {

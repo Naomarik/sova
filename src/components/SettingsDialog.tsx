@@ -3,7 +3,9 @@ import { settingsAttention } from "../lib/updates";
 import { clearSettingsNotice, clearSettingsSection, openSettings, settingsNotice, settingsSectionAsk, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
 import { screenScope } from "../lib/settings/screen-scope";
-import { chunkState } from "../lib/settings/chunk-state";
+import { chunkState, type ChunkState } from "../lib/settings/chunk-state";
+import { frameMark } from "../lib/settings/frame-draws";
+import type { ScreenScope } from "../lib/settings/screen-scope";
 import {
   dirtyForms,
   failedForms,
@@ -79,6 +81,8 @@ export function SettingsDialog(props: {
   /** The forms the last Save Changes wrote, for the status line ("Saved Models; Delegate failed."). */
   const [lastSaved, setLastSaved] = createSignal<GatedForm[]>([]);
   const invalid = createMemo(() => invalidForms());
+  /** The screen whose field problem the footer's line names, while it names one (not while saving). */
+  const problemTab = (): SettingsTab | null => (invalid().length > 0 && !savingAny() ? invalid()[0]!.tab : null);
   const status = () =>
     footerStatus({ saving: savingAny(), dirty: dirty(), problem: invalid()[0]?.problem() ?? null, failed: failedForms(), lastSaved: lastSaved() });
   /** The footer's line: the forms' status, else an edit a screen saves on its own, else that nothing is unsaved. */
@@ -226,6 +230,7 @@ export function SettingsDialog(props: {
                           ref={(el) => tabButtons.set(p.id, el)}
                           // The one tab the mesh adds: the parity check with the mesh off removes it.
                           data-mesh-ui={p.id === "mesh" ? "" : undefined}
+                          data-item={frameMark(p.id, "way-in")}
                           onClick={() => setTab(p.id)}
                           // A screen's chunk starts loading as the pointer or focus reaches its row.
                           onPointerEnter={() => screenChunks.preload(p.id)}
@@ -289,7 +294,12 @@ export function SettingsDialog(props: {
           </div>
         </Show>
         <div class="modal-foot settings-foot" classList={{ "settings-foot-dirty": dirty().length > 0 }} data-item="frame:shell#footer">
-          <p class="settings-foot-status" id="settings-foot-status" classList={{ "settings-foot-status-problem": invalid().length > 0 && !savingAny() }}>
+          <p
+            class="settings-foot-status"
+            id="settings-foot-status"
+            classList={{ "settings-foot-status-problem": problemTab() !== null }}
+            data-item={problemTab() ? frameMark(problemTab()!, "field-problems") : undefined}
+          >
             {footLine()}
           </p>
           <button type="button" class="button button-ghost" ref={closeButton} onClick={() => (dirty().length > 0 ? discardAndClose() : requestClose())}>
@@ -330,7 +340,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   };
   /** Where the screen's settings are kept and how they save, when every one of them agrees (lib/settings/screen-scope).
       The place word is PLACES' own; whether a store syncs isn't shown at the head yet, so nothing reads the sync switch here. */
-  const scope = createMemo(() => {
+  const scope = createMemo((): ScreenScope => {
     const c = ready();
     return c ? screenScope(id, () => false, c.decls) : {};
   });
@@ -379,17 +389,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   });
   return (
     <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>
-      <div class="settings-page-head" data-item={`frame:${id}#heading`}>
-        <h3 class="settings-page-title" id={`settings-page-title-${id}`}>
-          {props.page.title}
-        </h3>
-        <Show when={scope().where || scope().save}>
-          <p class="settings-page-scope" data-item={`frame:${id}#where`}>
-            <Show when={scope().where}>{(w) => <span class="chip">{w().word}</span>}</Show>
-            <Show when={scope().save}>{(w) => <span class="settings-page-save">{w()}</span>}</Show>
-          </p>
-        </Show>
-      </div>
+      <ScreenHead id={id} title={props.page.title} scope={scope()} />
       <Show when={settingsNotice()?.tab === id && settingsNotice()}>
         {(n) => (
           <div class="settings-page-notice">
@@ -399,26 +399,55 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
       </Show>
       <Switch>
         <Match when={ready()}>{(c) => c().view(props.ctx)}</Match>
-        <Match when={chunk.state().kind === "failed"}>
-          <div class="settings-page-notice" data-item={`frame:${id}#chunk-error`}>
-            <Banner
-              tone="error"
-              title={`Couldn't load ${props.page.title}.`}
-              body="Check the connection to Sova, then try again."
-              action={
-                <button type="button" class="button button-sm" onClick={() => chunk.retry()}>
-                  Try Again
-                </button>
-              }
-            />
-          </div>
-        </Match>
-        <Match when={chunk.state().kind === "loading"}>
-          <p class="settings-intro" role="status" data-item={`frame:${id}#chunk-loading`}>
-            Loading {props.page.title}…
-          </p>
+        <Match when={chunk.state().kind !== "ready"}>
+          <ChunkNotice id={id} title={props.page.title} state={chunk.state()} retry={chunk.retry} />
         </Match>
       </Switch>
     </div>
+  );
+}
+
+/** A screen's head as the frame draws it: its title, and the where-kept and save words when the screen agrees on them. */
+export function ScreenHead(props: { id: SettingsTab; title: string; scope: ScreenScope }) {
+  const scope = () => props.scope;
+  return (
+    <div class="settings-page-head" data-item={frameMark(props.id, "heading")}>
+      <h3 class="settings-page-title" id={`settings-page-title-${props.id}`}>
+        {props.title}
+      </h3>
+      <Show when={scope().where || scope().save}>
+        <p class="settings-page-scope" data-item={frameMark(props.id, "where")}>
+          <Show when={scope().where}>{(w) => <span class="chip">{w().word}</span>}</Show>
+          <Show when={scope().save}>{(w) => <span class="settings-page-save">{w()}</span>}</Show>
+        </p>
+      </Show>
+    </div>
+  );
+}
+
+/** What a screen shows while its chunk isn't there: a loading line, or, when the load failed, a banner with Try Again. */
+export function ChunkNotice(props: { id: SettingsTab; title: string; state: ChunkState<unknown>; retry: () => void }) {
+  return (
+    <Switch>
+      <Match when={props.state.kind === "failed"}>
+        <div class="settings-page-notice" data-item={frameMark(props.id, "chunk-error")}>
+          <Banner
+            tone="error"
+            title={`Couldn't load ${props.title}.`}
+            body="Check the connection to Sova, then try again."
+            action={
+              <button type="button" class="button button-sm" onClick={() => props.retry()}>
+                Try Again
+              </button>
+            }
+          />
+        </div>
+      </Match>
+      <Match when={props.state.kind === "loading"}>
+        <p class="settings-intro" role="status" data-item={frameMark(props.id, "chunk-loading")}>
+          Loading {props.title}…
+        </p>
+      </Match>
+    </Switch>
   );
 }

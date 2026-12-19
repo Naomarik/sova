@@ -6,6 +6,14 @@
 // the controls not moved to the kit yet. The baseline only shrinks: a new control outside the kit
 // fails here, and so does a file that now has fewer than its baseline says (lower it with
 // WRITE_FORM_INVENTORY_SNAPSHOT=1 pnpm test -- server/form-inventory.test.ts, which never raises a count).
+//
+// It also holds rule R1 (settings methodology, section 3): on a rebuilt settings screen every control
+// is a kit row over a field binding. A bypass is structural, not read for meaning: a hand-drawn
+// control, or any component tag written with a raw `value`, `checked`, `onInput` or `onChange` (the
+// screen's own copy of a value or its own handler, instead of the field model's). Today's settings
+// screens are listed below in the shrinking baseline; each screen that moves to kit rows comes off it,
+// and a new screen file (one that imports the declarations or lives in src/components/settings/) must
+// have no bypass at all.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -68,4 +76,160 @@ test("every control outside the form kit is a named exemption or in the shrinkin
 test("every exemption still matches a control (one that matches none comes off the list)", () => {
   scan();
   assert.deepEqual(EXEMPT.map((x) => x.why).filter((why) => !used.has(why)), []);
+});
+
+// ---------- Rule R1: a rebuilt settings screen draws only kit rows over field bindings ----------
+
+/**
+ * Today's settings screens that still hold a value in a component or a handler of their own, counted
+ * per file: the R1 baseline. It only shrinks. When a screen moves to kit rows over field bindings,
+ * lower its files' counts or take them off the list; a count that grew fails, and so does one that
+ * fell (the list is never left stale). A file here stops being scanned as rebuilt while listed; once
+ * off the list it is a rebuilt screen and must have no bypass.
+ */
+const R1_BASELINE: Record<string, number> = {
+  "src/components/AccountsSettings.tsx": 7,
+  "src/components/AgentCpuSettings.tsx": 2,
+  "src/components/AlignmentSettings.tsx": 4,
+  "src/components/BatonSettings.tsx": 3,
+  "src/components/ChatStorageSetting.tsx": 1,
+  "src/components/ContextApprovalSetting.tsx": 1,
+  "src/components/DecisionSettings.tsx": 6,
+  "src/components/ExtensionsSettings.tsx": 4,
+  "src/components/KeyboardSettings.tsx": 3,
+  "src/components/McpAddServer.tsx": 7,
+  "src/components/McpServerRow.tsx": 4,
+  "src/components/McpSettings.tsx": 1,
+  "src/components/MemorySettings.tsx": 4,
+  "src/components/MeshSettings.tsx": 4,
+  "src/components/OutreachSettings.tsx": 9,
+  "src/components/OverseerSettings.tsx": 12,
+  "src/components/ProfilesSettings.tsx": 10,
+  "src/components/ProviderKeys.tsx": 3,
+  "src/components/PublicLinksSettings.tsx": 12,
+  "src/components/PushSettings.tsx": 6,
+  "src/components/SearchSettings.tsx": 1,
+  "src/components/SessionTitleSettings.tsx": 6,
+  "src/components/SettingsDialog.tsx": 15,
+  "src/components/SubagentProfilesSettings.tsx": 15,
+  "src/components/SummarizerSettings.tsx": 5,
+  "src/components/TypographySection.tsx": 2,
+  "src/components/UpdatesSettings.tsx": 5,
+  "src/components/settings/MergeQueueLandHow.tsx": 2,
+  "src/components/settings/MergeQueueScan.tsx": 2,
+  "src/components/settings/MergeQueueSettings.tsx": 10,
+  "src/components/settings/QueueSwitch.tsx": 1,
+};
+
+/** The attribute names a rebuilt screen never writes on a component: a raw value or its own handler. */
+const RAW_PROPS = new Set(["value", "checked", "onInput", "onChange"]);
+
+/**
+ * Opening tags in a source text, with the attributes written on the tag itself. A component nested
+ * in an attribute's value (a <Show fallback={…}>) is its own tag, never an attribute of the outer one.
+ */
+function jsxTags(text: string): { name: string; attrs: string[] }[] {
+  const out: { name: string; attrs: string[] }[] = [];
+  for (let lt = text.indexOf("<"); lt >= 0; lt = text.indexOf("<", lt + 1)) {
+    const m = /^<([A-Za-z][\w.]*)/.exec(text.slice(lt, lt + 80));
+    if (!m) continue;
+    const attrs: string[] = [];
+    let depth = 0;
+    let quote: string | null = null;
+    let name = "";
+    let i = lt + m[0].length;
+    for (; i < text.length; i++) {
+      const ch = text[i]!;
+      if (quote) {
+        if (ch === "\\") i++;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        quote = ch;
+        name = "";
+        continue;
+      }
+      if (depth > 0) {
+        if (ch === "{") depth++;
+        else if (ch === "}") depth--;
+        continue;
+      }
+      if (ch === "{") {
+        depth++;
+        name = "";
+        continue;
+      }
+      if (ch === ">") break;
+      if (/[A-Za-z0-9_$-]/.test(ch)) {
+        name += ch;
+        continue;
+      }
+      if (name) {
+        let j = i;
+        while (j < text.length && /\s/.test(text[j]!)) j++;
+        if (text[j] === "=") attrs.push(name);
+        name = "";
+      }
+    }
+    out.push({ name: m[1]!, attrs });
+  }
+  return out;
+}
+
+/** The R1 bypasses in one file's source: a hand-drawn control, or a raw value or handler on a tag. */
+function r1Bypasses(file: string, text: string): string[] {
+  const hits: string[] = [];
+  for (const m of text.matchAll(/<(input|textarea|select)\b|\scontent[eE]ditable\s*=\s*[{"]/g)) {
+    const kind = m[1] ?? "contenteditable";
+    const end = text.indexOf("/>", m.index);
+    const tag = text.slice(m.index, end < 0 ? m.index + 600 : Math.min(end, m.index + 600));
+    if (EXEMPT.some((x) => x.is(file, kind, tag))) continue;
+    hits.push(`a hand-drawn <${kind}>`);
+  }
+  for (const tag of jsxTags(text)) {
+    if (!/^[A-Z]/.test(tag.name)) continue; // native elements are counted above; <option value> is no input
+    const raw = tag.attrs.filter((a) => RAW_PROPS.has(a));
+    if (raw.length) hits.push(`<${tag.name}> given ${raw.join(", ")}`);
+  }
+  return hits;
+}
+
+/**
+ * Files of rebuilt settings screens: a .tsx outside the kit that imports the declarations, or lives
+ * under src/components/settings/, and is not one of today's screens still in the baseline.
+ */
+function rebuiltScreenFiles(): string[] {
+  return files("src").filter((f) => {
+    if (f.startsWith(KIT) || !f.endsWith(".tsx") || Object.hasOwn(R1_BASELINE, f)) return false;
+    if (f.startsWith("src/components/settings/")) return true;
+    return /from\s+["'][^"']*shared\/settings\//.test(readFileSync(join(ROOT, f), "utf8"));
+  });
+}
+
+test("R1: a rebuilt settings screen draws only kit rows over field bindings", () => {
+  const bad = rebuiltScreenFiles().flatMap((file) =>
+    r1Bypasses(file, readFileSync(join(ROOT, file), "utf8")).map((hit) => `${file}: ${hit}`),
+  );
+  assert.deepEqual(bad, [], "a rebuilt settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");
+});
+
+test("R1: today's settings screens are a shrinking baseline", () => {
+  const grown: string[] = [];
+  const shrunk: string[] = [];
+  for (const [file, n] of Object.entries(R1_BASELINE)) {
+    let text: string;
+    try {
+      text = readFileSync(join(ROOT, file), "utf8");
+    } catch {
+      shrunk.push(`${file}: file is gone`);
+      continue;
+    }
+    const now = r1Bypasses(file, text).length;
+    if (now > n) grown.push(`${file}: ${n} → ${now}`);
+    else if (now < n) shrunk.push(`${file}: ${n} → ${now}`);
+  }
+  assert.deepEqual(grown, [], "a settings screen gains no hand-drawn control or raw value: draw it with a kit row over a field binding");
+  assert.deepEqual(shrunk, [], "lower or remove these R1 baseline entries: the list only shrinks");
+  assert.deepEqual(Object.entries(R1_BASELINE).filter(([, n]) => n <= 0), [], "a screen with no bypasses stays off the R1 baseline");
 });

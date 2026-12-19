@@ -2,7 +2,7 @@
 // written out as literals here (independent of the module's rule), so a wrong rule cannot pass itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SCREENS, isSetting, setting } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, searchLabelOf, setting } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES } from "./pages";
 import { FIND_LABEL, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry, type SearchSection } from "./search";
@@ -222,41 +222,18 @@ test("\"Organizations\" finds the organizations screen, titled Hand-off defaults
   assert.ok(searchSettings("Hand-off sessions").some((h) => h.id === "organizations.messages-max"));
 });
 
-test("labels that need a search label stay the listed open exceptions: placeholders and twice-on-one-screen labels", () => {
+test("no label search lists needs a search label any more: no placeholder, none twice on one screen", () => {
+  // The foundation's search labels (shared/settings/declare.ts searchLabel) closed the open exceptions: each entry reads
+  // its search label where one is declared, so no listed label holds a placeholder or reads twice on one screen.
   const entries = buildIndex(PAGES).filter((e) => e.id);
-  const placeholders = entries.filter((e) => /<[^>]+>/.test(e.label)).map((e) => e.id!).sort();
-  assert.deepEqual(placeholders, [
-    "merge-queue.save-project",
-    "merge-queue.source",
-    "models.models-off",
-    "models.providers-off",
-    "models.subagent-models-off",
-    "models.subagent-providers-off",
-  ]);
-  // Each still reads its declared placeholder label until a search label is declared for it.
-  assert.deepEqual(
-    Object.fromEntries(placeholders.map((id) => [id, declOf(id)!.label])),
-    {
-      "merge-queue.save-project": "Save to <target>",
-      "merge-queue.source": "From <target> at <commit>",
-      "models.models-off": "Enable <model>",
-      "models.providers-off": "Enable <provider>",
-      "models.subagent-models-off": "Allow subagents to use <model>",
-      "models.subagent-providers-off": "Allow subagents to use <provider>",
-    },
-  );
+  assert.deepEqual(entries.filter((e) => /<[^>]+>/.test(e.label)).map((e) => e.id!).sort(), []);
+  for (const e of entries) assert.equal(e.label, searchLabelOf(declOf(e.id!)!), `${e.id}: the entry reads its search label`);
   const twice = new Map<string, string[]>();
   for (const e of entries) {
-    if (/<[^>]+>/.test(e.label)) continue;
     const key = `${e.screen} :: ${e.label}`;
     twice.set(key, [...(twice.get(key) ?? []), e.id!]);
   }
-  const groups = [...twice.entries()].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, ids.sort()] as const).sort();
-  assert.deepEqual(groups, [
-    ["merge-queue :: Model", ["merge-queue.review-model", "merge-queue.thread-model"]],
-    ["merge-queue :: This computer only", ["merge-queue.land-here", "merge-queue.scan-here"]],
-    ["models :: Check Now", ["models.check-fireworks", "models.check-ollama"]],
-  ]);
+  assert.deepEqual([...twice.entries()].filter(([, ids]) => ids.length > 1), []);
 });
 
 test("the find box's count reads all 22, from the page list, and an empty query matches nothing", () => {
@@ -278,8 +255,9 @@ test("no runtime or stray text enters an entry: its words are its own static fie
       assert.equal(e.text, normalizeWords([e.label, e.section!.replace(/-/g, " ")].join(" ")));
     } else {
       const d = declOf(e.id!)!;
-      assert.equal(e.text, normalizeWords([d.label, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
-      assert.deepEqual(e.names, [d.label, ...(d.aliases ?? [])].map(normalizeWords));
+      const labels = [...new Set([d.label, searchLabelOf(d)])];
+      assert.equal(e.text, normalizeWords([...labels, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
+      assert.deepEqual(e.names, [...labels, ...(d.aliases ?? [])].map(normalizeWords));
     }
   }
 });

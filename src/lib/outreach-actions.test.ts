@@ -6,13 +6,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OutreachFile, OutreachInfo, SenderEntry, SenderLinkView, SenderStatus } from "../../shared/outreach";
-import type { ButtonBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, EditorProps, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import { BLOCKED_RECONNECT_QUESTION, UNLINK_QUESTION } from "./outreach";
 import { OUTREACH_FORM, OUTREACH_PAUSED_FORM, type OutreachStagedIds } from "./settings-forms/outreach";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
 import { gatedForms } from "./settings-draft";
-import { createOutreachScreen } from "./outreach-screen";
+import { createOutreachScreen, type OutreachScreen } from "./outreach-screen";
 import {
   adding,
   codeEntry as codeEntrySignal,
@@ -49,6 +49,9 @@ interface WorldOpts {
   senders?: SenderEntry[];
   rosterFails?: string;
   getFails?: string;
+  pauseFails?: string;
+  linkFails?: string;
+  unlinkFails?: string;
   linkAfterStart?: SenderLinkView;
   senderAfterLink?: SenderStatus;
   senderAfterCancel?: SenderStatus;
@@ -83,6 +86,7 @@ function world(opts: WorldOpts = {}) {
     }
     if (url.pathname === "/api/outreach/sender/link") {
       if (method === "POST") {
+        if (opts.linkFails) return Response.json({ error: opts.linkFails }, { status: 500 });
         link = opts.linkAfterStart ?? { phase: "waiting", mode: "qr", qr: "2@abcdefghijklmnop" };
         if (opts.senderAfterLink) sender = opts.senderAfterLink;
         return Response.json(link);
@@ -95,6 +99,7 @@ function world(opts: WorldOpts = {}) {
       return Response.json(link);
     }
     if (url.pathname === "/api/outreach/sender/unlink" && method === "POST") {
+      if (opts.unlinkFails) return Response.json({ error: opts.unlinkFails }, { status: 500 });
       sender = { state: "unpaired" };
       return Response.json(info());
     }
@@ -103,6 +108,7 @@ function world(opts: WorldOpts = {}) {
       return Response.json(info());
     }
     if (url.pathname === "/api/outreach/sender/pause" && method === "POST") {
+      if (opts.pauseFails) return Response.json({ error: opts.pauseFails }, { status: 500 });
       sender = { ...sender, paused: body?.on === true };
       return Response.json(info());
     }
@@ -408,6 +414,69 @@ test("Manage another number clears the open unlink confirm and its typed word, t
   sc.open();
   assert.equal(managedSignal(), null, "a reopened screen starts from the default");
   assertClear("after opening again");
+});
+
+test("a failed action's error clears when Manage switches the managed number: control, link and unlink alike", async () => {
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { renderToString } = await import("solid-js/web");
+  const mod = (await importSsr(new URL("../components/OutreachSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {
+    screenOver: (forms: readonly FormBinding<any>[], t?: Transport) => { editors: { manage: (p: EditorProps<"outreach.labels">) => unknown }; source: OutreachScreen };
+  };
+  const renderManage = async (opts: WorldOpts) => {
+    const w = world(opts);
+    const staged = createForm(OUTREACH_FORM, w.t, plainCells);
+    const paused = createForm(OUTREACH_PAUSED_FORM, w.t, plainCells);
+    const screen = mod.screenOver([staged, paused], w.t);
+    await Promise.all([staged.load(), paused.load()]);
+    const props: EditorProps<"outreach.labels"> = { fields: { "outreach.labels": staged.field("outreach.labels") }, part: (id, spec) => staged.part(id, spec) };
+    const html = () =>
+      renderToString(() => screen.editors.manage(props) as never)
+        .replace(/ data-hk="[^"]*"/g, "")
+        .replace(/<!--[\s\S]*?-->/g, "");
+    return { w, sc: screen.source, html };
+  };
+  // Pause Sender fails: the reason shows on the card and #control-failed marks it; Manage office clears both.
+  const c = await renderManage({ selected: "local", sender: OPEN, senders: [LOCAL, OFFICE], pauseFails: "The sender didn't answer.", unlinkFails: "The sender didn't answer." });
+  await press(c.sc.actions["outreach.pause-sender"]!);
+  assert.equal(c.sc.actions["outreach.pause-sender"]!.error()?.message, "The sender didn't answer.");
+  assert.ok(c.sc.senderActionErrors());
+  const controlFailed = c.html();
+  assert.match(controlFailed, /data-item="outreach\.sender#control-failed"/, "the card is marked control-failed while the error stands");
+  assert.ok(controlFailed.includes("The sender didn't answer."), "the sentence shows on the card");
+  await c.sc.manageButton("local:office").press();
+  assert.equal(c.sc.actions["outreach.pause-sender"]!.error(), null, "the pause error clears on Manage");
+  assert.equal(c.sc.senderActionErrors(), false);
+  const cleared = c.html();
+  assert.doesNotMatch(cleared, /data-item="outreach\.sender#control-failed"/, "the #control-failed mark is gone");
+  assert.ok(!cleared.includes("The sender didn't answer."), "the old sentence is gone from the new number's card");
+  // Unlink fails: its sentence and the link-failed mark clear on Manage too.
+  const unlink = c.sc.actions["outreach.unlink"]!;
+  await unlink.press(async () => ({ yes: true, options: {}, typed: "UNLINK" }));
+  assert.equal(unlink.error()?.message, "The sender didn't answer.");
+  assert.ok(c.sc.linkActionErrors());
+  const unlinkFailed = c.html();
+  assert.match(unlinkFailed, /data-item="outreach\.link-phone#failed"/);
+  assert.ok(unlinkFailed.includes("The sender didn't answer."));
+  await c.sc.manageButton("local").press();
+  assert.equal(unlink.error(), null, "the unlink error clears on Manage");
+  assert.equal(c.sc.linkActionErrors(), false);
+  const unlinkCleared = c.html();
+  assert.doesNotMatch(unlinkCleared, /data-item="outreach\.link-phone#failed"/);
+  assert.ok(!unlinkCleared.includes("The sender didn't answer."));
+  // A failed Link a Phone clears on Manage as well (the link action's own error).
+  const l = await renderManage({ selected: "local", sender: { state: "unpaired" }, senders: [LOCAL, OFFICE], linkFails: "The sender didn't answer." });
+  await press(l.sc.actions["outreach.link-phone"]!);
+  assert.equal(l.sc.actions["outreach.link-phone"]!.error()?.message, "The sender didn't answer.");
+  assert.ok(l.sc.linkActionErrors());
+  const linkFailed = l.html();
+  assert.match(linkFailed, /data-item="outreach\.link-phone#failed"/);
+  assert.ok(linkFailed.includes("The sender didn't answer."));
+  await l.sc.manageButton("local:office").press();
+  assert.equal(l.sc.actions["outreach.link-phone"]!.error(), null, "the link error clears on Manage");
+  assert.equal(l.sc.linkActionErrors(), false);
+  const linkCleared = l.html();
+  assert.doesNotMatch(linkCleared, /data-item="outreach\.link-phone#failed"/);
+  assert.ok(!linkCleared.includes("The sender didn't answer."));
 });
 
 test("the local draft buttons: Add a Number, Add Number (both fields valid), Cancel and Remove Number", async () => {

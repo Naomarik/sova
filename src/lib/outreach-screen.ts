@@ -26,7 +26,7 @@ import {
 } from "./outreach";
 import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE } from "./outreach-parts";
 import { followOutreachAnswers, type OutreachPausedIds, type OutreachStagedIds } from "./settings-forms/outreach";
-import { clearActionConfirms, createAction, createActionPart, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, clearActionErrors, createAction, createActionPart, type ActionRun } from "./settings-kit/actions";
 import { route, type RouteAnswer } from "./settings-kit/http";
 import { solidCells } from "./settings-kit/solid";
 import type { Cells } from "./settings-kit/cells";
@@ -494,6 +494,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   const clearVisit = (): void => {
     clearNumberVisit();
     clearActionConfirms(Object.values(all));
+    clearActionErrors(Object.values(all));
     staged.part("outreach.sender", SENDER_PHONE).input("");
     staged.part("outreach.numbers", NEW_NAME).input("");
     staged.part("outreach.numbers", NEW_SOCKET).input("");

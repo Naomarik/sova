@@ -1,6 +1,4 @@
-import { EXCLUSIONS_RULE, parseExclusions } from "../../shared/decision-limits";
 import { namedModel } from "../../shared/fireworks";
-import { problemOf } from "../../shared/form-rules";
 import type {
   DecisionChainStatus,
   DecisionFailure,
@@ -13,125 +11,27 @@ import type {
   WorkerChoice,
 } from "../../shared/protocol";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
-import { sameChoice, type DraftChoice } from "./delegate-form";
+import type { DraftChoice } from "./delegate-form";
 
 /**
- * Settings → Decisions' form rules. Pure, so the component only draws. The fallback row is
- * Delegate's (delegate-form.ts, WorkerSlotRow), with its rule: nothing here ever picks a model the
- * user didn't — the server's suggestions are offered as buttons, never preselected. The Jev key is
- * not part of the draft: it is set and removed on its own, and only its last 4 characters and its
- * status ever reach this screen.
+ * Settings → Decisions' form rules. Pure, so the screen's editors and views only draw. The fallback row is
+ * Delegate's shape (delegate-form.ts, ModelRow's worker picker): nothing here ever picks a model the user didn't —
+ * the server's suggestions are offered as buttons, never preselected. The Jev key is not part of the staged draft:
+ * it is set and removed on its own, and only its last 4 characters and its status ever reach the screen.
  */
 
 /** Whether reconcile is on: the stored switch, or the default while the file has none. */
 export const reconcileOn = (f: DecisionSettings["features"]): boolean => f.reconcile ?? RECONCILE_DEFAULT;
 
-/** The draft keeps the exclusion list as typed (one prefix per line), so a half-typed line stays. */
-export type DecisionDraft = Omit<DecisionSettings, "fallback" | "exclusions"> & { fallback: DraftChoice | null; exclusions: string };
-
-export const draftOf = (s: DecisionSettings): DecisionDraft => ({
-  version: 1,
-  jev: { enabled: s.jev.enabled },
-  fallback: s.fallback ? { ...s.fallback } : null,
-  features: { attention: s.features.attention, tags: s.features.tags, reconcile: reconcileOn(s.features), ...(s.features.messageLabels === true ? { messageLabels: true } : {}) },
-  exclusions: s.exclusions.join("\n"),
-  neverSendTui: s.neverSendTui,
-});
-
-export const cloneDecision = (d: DecisionDraft): DecisionDraft => JSON.parse(JSON.stringify(d));
-
-// The Folders box's rule is the server's (shared/decision-limits.ts).
-export { MAX_EXCLUSIONS, parseExclusions } from "../../shared/decision-limits";
-/** The Folders box's problem, as one sentence; or null. */
-export const exclusionIssue = (text: string): string | null => problemOf(EXCLUSIONS_RULE, text);
-
-/** What PUT sends: the draft with the exclusions parsed. Only for a complete draft. */
-export function settingsOf(d: DecisionDraft): DecisionSettings {
-  return {
-    version: 1,
-    jev: { enabled: d.jev.enabled },
-    fallback: d.fallback ? ({ ...d.fallback } as WorkerChoice) : null,
-    features: { attention: d.features.attention, tags: d.features.tags, reconcile: reconcileOn(d.features), ...(d.features.messageLabels === true ? { messageLabels: true } : {}) },
-    exclusions: parseExclusions(d.exclusions),
-    neverSendTui: d.neverSendTui,
-  };
-}
-
-export function sameDecision(a: DecisionDraft, b: DecisionSettings | DecisionDraft): boolean {
-  const bx = typeof b.exclusions === "string" ? parseExclusions(b.exclusions) : b.exclusions;
-  const ax = parseExclusions(a.exclusions);
-  return (
-    a.jev.enabled === b.jev.enabled &&
-    sameChoice(a.fallback, b.fallback) &&
-    a.features.attention === b.features.attention &&
-    a.features.tags === b.features.tags &&
-    reconcileOn(a.features) === reconcileOn(b.features) &&
-    (a.features.messageLabels === true) === (b.features.messageLabels === true) &&
-    a.neverSendTui === b.neverSendTui &&
-    ax.length === bx.length &&
-    ax.every((p, i) => p === bx[i])
-  );
+/** What the answer rules read of the screen's draft: the switch, the fallback picked and the features on. */
+export interface DecisionDraft {
+  jev: { enabled: boolean };
+  fallback: DraftChoice | null;
+  features: DecisionSettings["features"];
 }
 
 /** The fallback switch: on starts with the backend only (the user picks the model); off is null. */
 export const fallbackOn = (on: boolean): DraftChoice | null => (on ? { backend: "claude-code", model: "", effort: "" } : null);
-
-/** A fallback that can be written: off, or backend, model and effort all chosen. */
-export const fallbackReady = (f: DraftChoice | null): boolean => f === null || (!!f.model && !!f.effort);
-
-/** A draft Save Changes can write: the fallback off or fully chosen, and every Folders line a full path. */
-export const decisionDraftReady = (d: DecisionDraft): boolean => fallbackReady(d.fallback) && exclusionIssue(d.exclusions) === null;
-
-const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
-
-/**
- * `d` was an edit of `base`; the file now holds `fresh`. Every field the user left alone takes
- * `fresh`'s value; every field they changed keeps theirs. Folders as typed stay unless the file's
- * folders changed and the user's lines still say what `base` said. Pure.
- */
-export function rebaseDecision(d: DecisionDraft, base: DecisionSettings, fresh: DecisionSettings): DecisionDraft {
-  const out = cloneDecision(d);
-  const now = draftOf(fresh);
-  if (d.jev.enabled === base.jev.enabled) out.jev = now.jev;
-  if (sameChoice(d.fallback, base.fallback)) out.fallback = now.fallback;
-  if (d.features.attention === base.features.attention) out.features.attention = now.features.attention;
-  if (d.features.tags === base.features.tags) out.features.tags = now.features.tags;
-  if (reconcileOn(d.features) === reconcileOn(base.features)) out.features.reconcile = now.features.reconcile;
-  if ((d.features.messageLabels === true) === (base.features.messageLabels === true)) out.features.messageLabels = now.features.messageLabels;
-  if (d.neverSendTui === base.neverSendTui) out.neverSendTui = now.neverSendTui;
-  if (sameList(parseExclusions(d.exclusions), base.exclusions) && !sameList(fresh.exclusions, base.exclusions)) out.exclusions = now.exclusions;
-  return out;
-}
-
-/** A save's notes, placed under the section each is about; `other` is anything that names none. */
-export interface PlacedWarnings {
-  fallback: string[];
-  features: string[];
-  other: string[];
-}
-
-export const noWarnings = (): PlacedWarnings => ({ fallback: [], features: [], other: [] });
-
-const FALLBACK_LABEL = "Fallback model: ";
-
-/**
- * Sorts the server's notes: the fallback's own ("Fallback model: …", shown without the label under
- * that row, and "Not verified, because …: Fallback model"), the features' ("… The features stay
- * unavailable …"), and the rest. Then merges them with what was showing: the fallback's notes come
- * only with a changed fallback, so they stay until the next save that changes it; the rest are
- * the server's view at every save and are replaced by each.
- */
-export function placeWarnings(prev: PlacedWarnings, warnings: string[], fallbackChanged: boolean): PlacedWarnings {
-  const next = noWarnings();
-  for (const w of warnings) {
-    if (w.startsWith(FALLBACK_LABEL)) next.fallback.push(w.slice(FALLBACK_LABEL.length));
-    else if (w.startsWith("Not verified") && w.endsWith("Fallback model")) next.fallback.push(w);
-    else if (w.includes("The features stay unavailable")) next.features.push(w);
-    else next.other.push(w);
-  }
-  if (!fallbackChanged && next.fallback.length === 0) next.fallback = prev.fallback;
-  return next;
-}
 
 /** Who would answer with this draft, in order — the rule the server's chain follows. */
 export function draftProviders(d: DecisionDraft, key: DecisionKeyInfo): ("jev" | "fallback")[] {
@@ -149,9 +49,9 @@ export function unavailableLine(jevEnabled: boolean, key: DecisionKeyInfo): stri
 }
 
 /**
- * A warning for a draft whose features are on but that nobody could answer: the features then
- * send nothing and mark nothing. Null when every feature is off or someone can answer. A stored
- * `tags` switch is retired (automatic tags are gone) and counts for nothing here.
+ * A warning for a draft whose features are on but that nobody could answer: the features then send nothing and mark
+ * nothing. Null when every feature is off or someone can answer. A stored `tags` switch is retired (automatic tags
+ * are gone) and counts for nothing here.
  */
 export function unansweredIssue(d: DecisionDraft, key: DecisionKeyInfo): string | null {
   if (!d.features.attention && !reconcileOn(d.features) && !d.features.messageLabels) return null;
@@ -172,10 +72,9 @@ export function keyInputIssue(text: string): string | null {
 }
 
 /**
- * What a Test Decisions result says about the stored key: Jev answering proves it works, and Jev
- * failing with `auth` means it was rejected. Anything else (Jev not asked, or failing another way)
- * says nothing about the key, so it is returned unchanged. The server's own status replaces this
- * on the next read of the settings.
+ * What a Test Decisions result says about the stored key: Jev answering proves it works, and Jev failing with `auth`
+ * means it was rejected. Anything else (Jev not asked, or failing another way) says nothing about the key, so it is
+ * returned unchanged. The server's own status replaces this on the next read of the settings.
  */
 export function keyAfterProbe(key: DecisionKeyInfo, r: DecisionProbeResult, now = Date.now()): DecisionKeyInfo {
   if (!key.present) return key;

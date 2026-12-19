@@ -37,8 +37,6 @@ const providerLimits = await import("../src/lib/provider-limits");
 const baton = await import("../src/lib/baton-settings-draft");
 const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
-const decisionForm = await import("../src/lib/decision-form");
-const decision = await import("../src/lib/decision-draft");
 const push = await import("../src/lib/push-draft");
 const links = await import("../src/lib/public-links");
 const meshDraft = await import("../src/lib/mesh-draft");
@@ -79,7 +77,6 @@ const long = (n: number) => "x".repeat(n);
 const limits = await import("../shared/overseer-limits");
 const batonLimits = await import("../shared/baton-limits");
 const titleLimits = await import("../shared/session-title-limits");
-const decisionLimits = await import("../shared/decision-limits");
 const providerLimitRules = await import("../shared/provider-limits");
 const accountLimits = await import("../shared/account-limits");
 const { firstIssue, problemOf } = await import("../shared/form-rules");
@@ -284,17 +281,6 @@ const LIMITS: Limit[] = [
     return { ...ruled(subLimits.TEAM_RULES[f]), client: (v: unknown) => subClient(set(typeof v === "number" ? String(v) : v)), server: (v: unknown) => subServer(set(v)) };
   }),
   {
-    name: `Decisions excluded folders (at most ${decisionForm.MAX_EXCLUSIONS})`,
-    rule: decisionLimits.EXCLUSIONS_RULE,
-    takes: [1, decisionForm.MAX_EXCLUSIONS],
-    refuses: [decisionForm.MAX_EXCLUSIONS + 1],
-    client: (v) => {
-      const list = Array.from({ length: v as number }, (_, i) => `/srv/p${i}`);
-      return decision.decisionDraftProblem({ ...decisionForm.draftOf(fresh.decisions.settings), exclusions: list.join("\n") });
-    },
-    server: (v) => putStatus("/api/settings/decisions", { ...fresh.decisions.settings, exclusions: Array.from({ length: v as number }, (_, i) => `/srv/p${i}`) }),
-  },
-  {
     name: "Phone Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
     takes: ["00:00", "23:59"],
     refuses: ["24:00", "23:60", "7:00"],
@@ -369,8 +355,13 @@ describe("each settings limit: the form and the server agree on both sides of it
       }
     });
   }
-  test("every rule in a shared limits table (shared/*-limits.ts) has a row above", async () => {
-    const tested = new Set(LIMITS.map((l) => l.rule));
+  test("every rule in a shared limits table (shared/*-limits.ts) has a row above, or is a kit-drawn screen's", async () => {
+    // A screen the Settings kit draws proves its rules in its generated per-setting suite
+    // (src/lib/settings-r2-<screen>.test.ts): the field's own sentence is the server's refusal, at each edge.
+    const { KIT_DRAWN } = await import("../src/lib/settings/kit-drawn");
+    const { isSetting, screenOf, settingsList } = await import("../shared/settings/index");
+    const kitRules = settingsList().flatMap((d) => (isSetting(d) && d.rule && KIT_DRAWN.has(screenOf(d.id)) ? [d.rule] : []));
+    const tested = new Set<unknown>([...LIMITS.map((l) => l.rule), ...kitRules]);
     const rulesIn = (v: unknown): Rule[] =>
       v && typeof v === "object" ? ("kind" in v && "label" in v ? [v as Rule] : Object.values(v).flatMap(rulesIn)) : [];
     for (const file of readdirSync(join(import.meta.dirname, "../shared")).filter((f) => f.endsWith("-limits.ts"))) {

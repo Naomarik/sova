@@ -6,7 +6,7 @@ import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEna
 import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
 import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
-import "./decision-draft";
+import "./decisions-draft";
 import "./alignment-draft";
 import "./model-policy-draft";
 import "./overseer-draft";

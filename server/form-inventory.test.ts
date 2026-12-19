@@ -94,7 +94,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/BatonSettings.tsx": 3,
   "src/components/ChatStorageSetting.tsx": 1,
   "src/components/ContextApprovalSetting.tsx": 1,
-  "src/components/DecisionSettings.tsx": 6,
   "src/components/ExperimentalSettings.tsx": 4,
   "src/components/ExtensionsSettings.tsx": 4,
   "src/components/GeneralSettings.tsx": 4,

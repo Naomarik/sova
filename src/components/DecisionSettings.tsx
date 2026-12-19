@@ -1,459 +1,410 @@
-import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
-import type {
-  DecisionKeyInfo,
-  DecisionProbeResult,
-  DecisionSettingsInfo,
-  DelegateOptions,
-} from "../../shared/protocol";
-import {
-  deleteDecisionKey,
-  getDecisionOptions,
-  getDecisionSettings,
-  probeDecisions,
-  putDecisionKey,
-} from "../lib/api";
-import {
-  decisionDirty,
-  decisionDraft as draft,
-  decisionNotes as notes,
-  decisionRefused as refused,
-  decisionSaveError,
-  decisionSaveResult,
-  decisionSaving as saving,
-  setDecisionDraft as setDraft,
-  setDecisionSaved,
-} from "../lib/decision-draft";
+import { createEffect, createSignal, For, onMount, Show, type JSX } from "solid-js";
+import type { DecisionKeyInfo, DecisionProbeResult, DecisionSettingsInfo } from "../../shared/protocol";
+import type { EditorProps } from "../../shared/settings-kit";
+import { RECONCILE_DEFAULT } from "../../shared/decisions";
 import {
   chainLine,
-  cloneDecision,
-  decisionDraftReady,
-  fallbackOn,
   jevChip,
-  keyAfterProbe,
   keyInputIssue,
-  noWarnings,
   offeredSuggestions,
-  placeWarnings,
   probeLine,
-  rebaseDecision,
-  sameDecision,
-  settingsOf,
   suggestionLabel,
   unansweredIssue,
   type DecisionDraft,
-  reconcileOn,
-  REMOVE_KEY_QUESTION,
 } from "../lib/decision-form";
-import { sameChoice, type DraftChoice } from "../lib/delegate-form";
+import {
+  clearDecisionProbe,
+  decisionInfo,
+  decisionOptions,
+  decisionOptionsFailed,
+  decisionNotes,
+  decisionsForm,
+  decisionsKeyForm,
+  decisionProbe,
+  decisionProbeError,
+  readDecisionInfo,
+  readDecisionOptions,
+  removeKeyAction,
+  saveKeyAction,
+  testDecisionAction,
+} from "../lib/decisions-draft";
 import { tildePath } from "../lib/format";
-import { announce, home } from "../lib/ui-state";
-import { EXCLUSIONS_RULE } from "../../shared/decision-limits";
-import { Choice, TextArea, TextField, Toggle } from "./form";
-import { Banner, Chip } from "./ui";
-import { RetryButton, sentence, WorkerSlotRow } from "./WorkerSlotRow";
+import { PAGE } from "../lib/settings-pages/decisions";
+import { copyText, home } from "../lib/ui-state";
+import { ModelRow } from "./form/model-row";
+import { PageView, type FormWords } from "./form/page";
+import { ButtonRow, TextRow } from "./form/rows";
+import { Banner, Chip, CopyButton } from "./ui";
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
+/** The words Decisions' form failures are said in. */
+export const DECISIONS_WORDS: FormWords = { readFailed: "Couldn't load the decision settings." };
+
+/** A reason as one sentence. */
+const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** The staged form's values as they stand (draft where edited, else saved), or null before it has read. */
+function draftNow(): DecisionDraft | null {
+  const f = decisionsForm;
+  const pick = <T,>(id: string): T | undefined => (f.field(id as never).value() ?? f.field(id as never).saved()) as T | undefined;
+  const jev = pick<boolean>("decisions.jev");
+  const attention = pick<boolean>("decisions.attention");
+  const reconcile = pick<boolean>("decisions.reconcile");
+  const labels = pick<boolean>("decisions.message-labels");
+  const fallback = pick<DecisionDraft["fallback"]>("decisions.fallback");
+  if (jev === undefined && attention === undefined && reconcile === undefined) return null;
+  return {
+    jev: { enabled: jev ?? true },
+    fallback: fallback ?? null,
+    features: {
+      attention: attention ?? false,
+      tags: false,
+      reconcile: reconcile ?? RECONCILE_DEFAULT,
+      ...(labels ? { messageLabels: true } : {}),
+    },
+  };
+}
+
+/** "Unavailable: …" while a feature switch is on and nobody can answer (DEC-036). */
+function unanswered(): string | null {
+  const i = decisionInfo();
+  const d = draftNow();
+  return i && d ? unansweredIssue(d, i.key) : null;
+}
+
+// ---- Views: the read-only lines the page and the editors share ----
+
+const JevAbout = () => (
+  <p class="field-hint settings-delegate-desc" data-item="decisions.jev#about">
+    TypeSafe's classifier. Fast and cheap — about $0.0001 a check.
+  </p>
+);
+
+const JevStatus = () => {
+  const chip = () => {
+    const i = decisionInfo();
+    if (!i) return null;
+    const enabled = decisionsForm.field("decisions.jev").value() ?? decisionsForm.field("decisions.jev").saved() ?? true;
+    if (saveKeyAction.running() || decisionsKeyForm.saving()) return { word: "Checking", tone: undefined, fact: "Checking the key…" };
+    return jevChip(enabled === true, i.key, i.chain.providers.find((p) => p.id === "jev"));
+  };
+  return (
+    <ul class="decisions-providers">
+      <li class="decisions-provider" data-item="decisions.jev-status">
+        <Show when={chip()} fallback={<span class="decisions-provider-name">Jev</span>}>
+          {(c) => (
+            <>
+              <Chip tone={c().tone}>{c().word}</Chip>
+              <span class="decisions-provider-name">Jev</span>
+              <span class="decisions-provider-fact" title={c().fact}>
+                {c().fact}
+              </span>
+            </>
+          )}
+        </Show>
+      </li>
+    </ul>
+  );
+};
+
+const TestAction = () => <ButtonRow action={testDecisionAction} />;
+
+const TestResult = () => (
+  <Show when={decisionProbe() || decisionProbeError()}>
+    <p
+      class="settings-delegate-issue"
+      classList={{
+        "settings-delegate-issue-warn": !!decisionProbe()?.fellBackFrom,
+        "settings-delegate-issue-muted": !!decisionProbe() && !decisionProbe()?.fellBackFrom,
+        "settings-delegate-issue-error": !decisionProbe(),
+      }}
+      role="status"
+      data-item="decisions.test#result"
+    >
+      {decisionProbe() ? probeLine(decisionProbe()!) : sentence(decisionProbeError()!)}
+    </p>
+  </Show>
+);
+
+const Chain = () => {
+  const line = () => {
+    const i = decisionInfo();
+    return i ? chainLine(i.settings, i.key, i.chain) : "";
+  };
+  return (
+    <p class="field-hint settings-delegate-desc" data-item="decisions.chain">
+      {line()}
+    </p>
+  );
+};
+
+const FeaturesUnavailable = () => (
+  <Show when={unanswered()}>
+    {(line) => (
+      <p class="settings-delegate-issue settings-delegate-issue-warn" role="status" data-item="decisions.chain#unavailable">
+        {line()}
+      </p>
+    )}
+  </Show>
+);
+
+const FeaturesNotes = () => {
+  const notes = () => decisionNotes().filter((w) => w.includes("The features stay unavailable"));
+  return (
+    <Show when={notes().length > 0 && !unanswered()}>
+      <div class="settings-delegate-actions" role="status">
+        <For each={notes()}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w)}</p>}</For>
+      </div>
+    </Show>
+  );
+};
+
+const StoredIn = () => {
+  const path = () => {
+    const i = decisionInfo();
+    return i ? tildePath(i.file, home()) : "…";
+  };
+  return (
+    <p class="decisions-backfill" data-item="frame:decisions#stored-in">
+      Stored in <code>{path()}</code>. The key is stored separately, readable by you only.
+      <Show when={decisionsForm.loaded() && !decisionsForm.saving()}>
+        <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} />
+      </Show>
+    </p>
+  );
+};
+
+// ---- G3 editors: the key area and the fallback model's row ----
+
+function errorText(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
+}
+
+/** The secret key area (DEC-012…DEC-021), outside the staged form: its field and buttons act at once. */
+function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
+  const field = props.fields["decisions.jev-key"];
+  const [editing, setEditing] = createSignal(false);
+  const [confirm, setConfirm] = createSignal<{ question: string; resolve: (yes: boolean) => void } | null>(null);
+  const key = (): DecisionKeyInfo | undefined => decisionInfo()?.key;
+  const env = () => key()?.source === "env";
+  const present = () => key()?.present === true;
+  const showBox = () => !env() && (!present() || editing());
+  const busy = () => saveKeyAction.running() || decisionsKeyForm.saving();
+  const typedIssue = () => {
+    const text = field.text();
+    return text.trim() ? keyInputIssue(text) : null;
+  };
+  const refusal = () => saveKeyAction.error()?.message ?? decisionsKeyForm.error()?.message ?? null;
+  const ask = (question: string) => new Promise<boolean>((resolve) => setConfirm({ question, resolve }));
+  const pressRemove = () => {
+    void removeKeyAction.press(ask).then((out) => {
+      if (out.status === "saved") setConfirm(null);
+    });
+  };
+  const reply = (yes: boolean) => {
+    const c = confirm();
+    if (!c) return;
+    if (!yes) setConfirm(null);
+    c.resolve(yes);
+  };
+  return (
+    <div class="stack-2">
+      <Show when={env()}>
+        <p class="field-hint" data-item="decisions.jev-key#from-env">
+          The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.
+        </p>
+      </Show>
+      <Show when={showBox()}>
+        <div class="decisions-key">
+          <div data-item="decisions.jev-key#enter">
+            <TextRow field={field} copy={{ placeholder: "Paste a key" }} />
+            <Show when={typedIssue()}>{(issue) => <span class="field-error">{issue()}</span>}</Show>
+          </div>
+          <Show when={present()}>
+            <button
+              type="button"
+              class="button button-ghost"
+              data-item="decisions.jev-key#cancel"
+              disabled={busy() || field.disabled() !== null}
+              onClick={() => {
+                decisionsKeyForm.discard();
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </button>
+          </Show>
+          <ButtonRow action={saveKeyAction} />
+        </div>
+        <p class="field-hint" data-item="decisions.jev-key#about">
+          Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.
+        </p>
+      </Show>
+      <Show when={!showBox() && !env() && present()}>
+        <div class="settings-delegate-actions">
+          <button
+            type="button"
+            class="button"
+            data-item="decisions.jev-key#replace"
+            disabled={busy() || field.disabled() !== null}
+            onClick={() => {
+              decisionsKeyForm.discard();
+              setEditing(true);
+            }}
+          >
+            Replace Key
+          </button>
+          <button
+            type="button"
+            class="button button-destructive"
+            data-item="decisions.remove-key"
+            disabled={busy() || field.disabled() !== null || removeKeyAction.running()}
+            onClick={pressRemove}
+          >
+            Remove Key
+          </button>
+        </div>
+      </Show>
+      <Show when={confirm()}>
+        {(c) => (
+          <div class="confirm" role="group" aria-label="Remove Key?" data-item="decisions.remove-key#confirm">
+            <p>{c().question}</p>
+            <div class="confirm-actions">
+              <button type="button" class="button button-destructive" disabled={removeKeyAction.running()} onClick={() => reply(true)}>
+                {removeKeyAction.running() ? "Removing…" : "Remove Key"}
+              </button>
+              <button type="button" class="button button-ghost" disabled={removeKeyAction.running()} onClick={() => reply(false)}>
+                Cancel
+              </button>
+            </div>
+            <Show when={removeKeyAction.error()}>
+              {(e) => (
+                <p class="field-error" role="alert">
+                  {e().message}
+                </p>
+              )}
+            </Show>
+          </div>
+        )}
+      </Show>
+      <Show when={refusal()}>{(m) => <p class="field-error" role="alert" data-item="decisions.jev-key#refused">{m()}</p>}</Show>
+    </div>
+  );
+}
+
+/** The fallback model's choice, picker and its notes (DEC-024…DEC-031). */
+function FallbackEditor(props: EditorProps<"decisions.fallback">) {
+  const field = props.fields["decisions.fallback"];
+  const choice = () => field.value() ?? null;
+  const failed = decisionOptionsFailed;
+  const suggestions = () => offeredSuggestions(decisionInfo()?.suggestions ?? [], decisionOptions(), failed());
+  const refused = () => {
+    const err = decisionsForm.error();
+    const v = choice();
+    if (!err || !v || !err.message.startsWith("Fallback model:")) return null;
+    const reason = err.message.replace(/^Fallback model:\s*/, "").replace(/\.$/, "");
+    return `${sentence(reason)} Your saved fallback model is unchanged.`;
+  };
+  const notes = () => decisionNotes().filter((w) => w.startsWith("Fallback model: ") || (w.startsWith("Not verified") && w.endsWith("Fallback model")));
+  return (
+    <div class="stack-2">
+      <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
+        Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
+      </p>
+      {/* WAITING ON KIT: the None / A model choice cards over this model field (Kit's model row states). */}
+      <div class="choices" role="group" aria-label="Fallback model">
+        <div class="choice" data-item="decisions.fallback#none">
+          <span class="choice-text">
+            <span class="choice-title">None</span>
+          </span>
+        </div>
+        <div class="choice" data-item="decisions.fallback#model">
+          <span class="choice-text">
+            <span class="choice-title">A model</span>
+          </span>
+        </div>
+      </div>
+      <ModelRow field={field} copy={{ picker: "worker" }} />
+      <Show when={choice() && failed()}>
+        <div data-item="decisions.fallback#options-unchecked">
+          <Banner
+            tone="warn"
+            title="Couldn't check which models are offered."
+            body="Your saved choice stays, marked not verified."
+            action={
+              <button type="button" class="button button-sm" onClick={() => void readDecisionOptions()}>
+                Check Again
+              </button>
+            }
+          />
+        </div>
+      </Show>
+      <Show when={refused()}>{(text) => <p class="settings-delegate-issue settings-delegate-issue-error" role="alert" data-item="decisions.fallback#refused">{text()}</p>}</Show>
+      <Show when={notes().length > 0}>
+        <div data-item="decisions.fallback#notes">
+          <For each={notes()}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w.replace(/^Fallback model:\s*/, ""))}</p>}</For>
+        </div>
+      </Show>
+      <Show when={suggestions().length > 0}>
+        <div class="settings-delegate-actions" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
+          <span class="field-hint">Suggested:</span>
+          <For each={suggestions()}>
+            {(s) => (
+              <button
+                type="button"
+                class="button button-sm button-ghost"
+                disabled={field.disabled() !== null || sameChoice(choice(), s)}
+                onClick={() => field.pick({ ...s })}
+              >
+                {suggestionLabel(s, decisionInfo()?.backends ?? [])}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+const sameChoice = (a: { backend: string; model: string; effort?: string } | null, b: { backend: string; model: string; effort?: string } | null): boolean =>
+  !a || !b ? !a && !b : a.backend === b.backend && a.model === b.model && (a.effort ?? "") === (b.effort ?? "");
+
+/** Decisions' own parts that save nothing, by the page's view names. */
+export const DECISIONS_VIEWS: Readonly<Record<string, () => JSX.Element>> = {
+  "jev-about": JevAbout,
+  "jev-status": JevStatus,
+  "test-action": TestAction,
+  "test-result": TestResult,
+  chain: Chain,
+  "features-unavailable": FeaturesUnavailable,
+  "features-notes": FeaturesNotes,
+  "stored-in": StoredIn,
+};
+
+/** Decisions' bespoke editors, by the page's editor names (gate G3). */
+export const DECISIONS_EDITORS: Readonly<Record<string, (props: EditorProps<any>) => JSX.Element>> = {
+  "secret-key": SecretKeyEditor as (props: EditorProps<any>) => JSX.Element,
+  fallback: FallbackEditor as (props: EditorProps<any>) => JSX.Element,
+};
 
 /**
- * Settings → Decisions: who answers the small yes/no and pick-one questions behind "needs you"
- * flags and session tags — Jev with a key, a model the user picks, or Jev then that model — and
- * which of those features are on. Both features start off, and nothing leaves the machine until
- * one is on. Changes are staged and written by the dialog's Save Changes (decision-draft.ts),
- * rebased onto a fresh read first. The
- * Jev key is saved and removed on its own, at once, never through the draft; this screen only ever
- * sees its last 4 characters.
+ * Settings → Decisions (§app.decisions): who answers the small yes/no and pick-one questions behind "needs you"
+ * flags, reconciled decisions and message labels, and which of those run. Drawn by the Settings kit from its page
+ * (src/lib/settings-pages/decisions.ts) over its own staged form and key form (src/lib/decisions-draft.ts): the key
+ * area and fallback model are its G3 editors over kit rows, and the read-only lines are its views.
  */
 export function DecisionSettingsSection() {
-  const [info, { mutate: setInfo, refetch: refetchInfo }] = createResource(getDecisionSettings);
-  const [options, { refetch: refetchOptions }] = createResource(getDecisionOptions);
-  const loaded = (): DecisionSettingsInfo | undefined => (info.error ? undefined : info());
-
-  // setDecisionSaved is untracked (settings-draft.ts), so this tracks the loaded info only.
+  onMount(() => {
+    void decisionsForm.load();
+    void decisionsKeyForm.load();
+    clearDecisionProbe();
+    void readDecisionInfo();
+    void readDecisionOptions();
+  });
+  // Whatever the staged form last read or saved is what the status lines beside it say.
   createEffect(() => {
-    const i = loaded();
-    if (i) setDecisionSaved(i.settings);
+    for (const id of ["decisions.jev", "decisions.fallback", "decisions.attention", "decisions.reconcile", "decisions.message-labels", "decisions.never-send-tui", "decisions.exclusions"] as const)
+      decisionsForm.field(id).saved();
+    void readDecisionInfo();
   });
-
-  const known = (): DelegateOptions | undefined => (options.state === "ready" ? options() : undefined);
-  const key = (): DecisionKeyInfo => loaded()!.key;
-  const setKeyInfo = (k: DecisionKeyInfo) => setInfo((i) => (i ? { ...i, key: k } : i));
-
-  // A save from the dialog's footer: what the server says now (the chain line, the backfill).
-  createEffect(on(decisionSaveResult, (r) => r && setInfo(r), { defer: true }));
-  const dirty = decisionDirty;
-
-  const edit = (change: (copy: DecisionDraft) => void) => {
-    const copy = cloneDecision(draft()!);
-    change(copy);
-    setDraft(copy);
-  };
-
-  // ---- the key: its own actions, applied at once ----
-  const [keyText, setKeyText] = createSignal("");
-  const [keyEditing, setKeyEditing] = createSignal(false);
-  const [keyBusy, setKeyBusy] = createSignal(false);
-  const [keyError, setKeyError] = createSignal<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = createSignal(false);
-  const keyIssue = () => keyInputIssue(keyText());
-  const showKeyInput = () => !key().present || keyEditing();
-  const jev = createMemo(() => {
-    const i = loaded();
-    return i ? jevChip(i.settings.jev.enabled, i.key, i.chain.providers.find((p) => p.id === "jev")) : null;
-  });
-
-  const saveKey = async () => {
-    if (keyIssue() || keyBusy()) return;
-    setKeyBusy(true);
-    setKeyError(null);
-    try {
-      const k = await putDecisionKey(keyText().trim());
-      if (k.status === "rejected") {
-        setKeyError(`Jev didn't accept that key, so it wasn't saved.${k.message ? ` ${sentence(k.message)}` : ""}`);
-      } else {
-        setKeyInfo(k);
-        setKeyText("");
-        setKeyEditing(false);
-        announce("Jev key saved.");
-        void refetchInfo(); // the chain changes with the key
-      }
-    } catch (err) {
-      setKeyError(`${sentence(message(err))} The key wasn't saved.`);
-    } finally {
-      setKeyBusy(false);
-    }
-  };
-  const removeKey = async () => {
-    setKeyBusy(true);
-    setKeyError(null);
-    try {
-      setKeyInfo(await deleteDecisionKey());
-      setConfirmRemove(false);
-      announce("Jev key removed.");
-      void refetchInfo();
-    } catch (err) {
-      setKeyError(`${sentence(message(err))} The key is still stored.`);
-    } finally {
-      setKeyBusy(false);
-    }
-  };
-
-  // ---- Test: one canned decision through the saved chain ----
-  const [probing, setProbing] = createSignal(false);
-  const [probe, setProbe] = createSignal<DecisionProbeResult | null>(null);
-  const [probeError, setProbeError] = createSignal<string | null>(null);
-  const runProbe = async () => {
-    setProbing(true);
-    setProbeError(null);
-    try {
-      const r = await probeDecisions();
-      setProbe(r);
-      // The probe also checked the key: show that at once, then take the server's own status.
-      setInfo((i) => (i ? { ...i, chain: r.chain, key: keyAfterProbe(i.key, r) } : i));
-      void refetchInfo();
-    } catch (err) {
-      setProbe(null);
-      setProbeError(message(err));
-    } finally {
-      setProbing(false);
-    }
-  };
-
-  const suggestions = createMemo(() => offeredSuggestions(loaded()?.suggestions ?? [], known(), !!options.error));
-  const unanswered = () => (draft() && loaded() ? unansweredIssue(draft()!, key()) : null);
-  const refusedHere = () => {
-    const r = refused();
-    return r && draft() && sameChoice(draft()!.fallback, r.choice) ? r : null;
-  };
-
-  /** Test Decisions: one canned check through the saved chain, shown in every Jev key row. It waits for a save in flight. */
-  const testButton = (cls: string) => (
-    <button type="button" class={cls} disabled={probing() || saving() || !loaded()!.chain.ready} onClick={() => void runProbe()}>
-      {probing() ? "Asking…" : "Test Decisions"}
-    </button>
-  );
-
-  /** A switch and its hint; an `issue` replaces the hint (in warn) while the switch is on. */
-  const switchRow = (id: string, label: string, hint: string, checked: () => boolean, set: (on: boolean) => void, issue?: () => string | null) => (
-    <Toggle
-      switch
-      id={id}
-      class="settings-team-enable"
-      label={label}
-      checked={checked()}
-      disabled={saving()}
-      onChange={set}
-      hint={<Show when={checked() && issue?.()} fallback={hint}>{(w) => <span class="settings-delegate-issue settings-delegate-issue-warn">{w()}</span>}</Show>}
-    />
-  );
-
-  return (
-    <section class="settings-delegate" aria-labelledby="settings-decisions-title">
-      <div class="settings-type-head">
-        <h3 class="settings-type-title" id="settings-decisions-title">
-          Decisions
-        </h3>
-      </div>
-      <p class="settings-intro">
-        Sova can ask a small classifier about your sessions, for the features switched on below. Nothing is sent until Jev
-        or a fallback model can answer.
-      </p>
-
-      <Show when={info.error}>
-        <Banner
-          tone="error"
-          title="Couldn't load the decision settings."
-          body="Nothing was changed."
-          action={<RetryButton label="Try Again" onClick={() => void refetchInfo()} />}
-        />
-      </Show>
-
-      <Show when={loaded() && draft()}>
-        <p class="decisions-privacy" data-testid="decisions-privacy">
-          Each check sends a short, redacted excerpt of one session — at most its title, the last exchange, and recent tool names —
-          to Jev (TypeSafe) or your fallback model; never whole transcripts, images, or files. The Overseer's own sessions
-          are never checked.
-        </p>
-
-        <fieldset class="settings-delegate-profile" aria-describedby="decisions-jev-desc">
-          <legend class="settings-delegate-legend">Jev</legend>
-          <p class="field-hint settings-delegate-desc" id="decisions-jev-desc">
-            TypeSafe's classifier. Fast and cheap — about $0.0001 a check.
-          </p>
-          <Toggle switch class="settings-team-enable" label="Use Jev" checked={draft()!.jev.enabled} disabled={saving()} onChange={(on) => edit((c) => (c.jev.enabled = on))} />
-          <ul class="decisions-providers">
-            <li class="decisions-provider" data-testid="decisions-jev">
-              <Chip tone={jev()!.tone}>{keyBusy() && !confirmRemove() ? "Checking" : jev()!.word}</Chip>
-              <span class="decisions-provider-name">Jev</span>
-              <span class="decisions-provider-fact" title={jev()!.fact}>
-                {keyBusy() && !confirmRemove() ? "Checking the key…" : jev()!.fact}
-              </span>
-            </li>
-          </ul>
-          <Show when={key().source === "env"}>
-            <p class="field-hint">The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.</p>
-            <div class="settings-delegate-actions">{testButton("button button-sm")}</div>
-          </Show>
-          <Show when={key().source !== "env"}>
-            <Show
-              when={showKeyInput()}
-              fallback={
-                <div class="settings-delegate-actions">
-                  <Show
-                    when={confirmRemove()}
-                    fallback={
-                      <>
-                        <button type="button" class="button button-sm" disabled={keyBusy()} onClick={() => setKeyEditing(true)}>
-                          Replace Key
-                        </button>
-                        <button type="button" class="button button-sm button-destructive" disabled={keyBusy()} onClick={() => setConfirmRemove(true)}>
-                          Remove Key
-                        </button>
-                        {testButton("button button-sm")}
-                      </>
-                    }
-                  >
-                    <span class="field-hint">{REMOVE_KEY_QUESTION}</span>
-                    <button type="button" class="button button-sm button-ghost" disabled={keyBusy()} onClick={() => setConfirmRemove(false)}>
-                      Cancel
-                    </button>
-                    <button type="button" class="button button-sm button-destructive" disabled={keyBusy()} onClick={() => void removeKey()}>
-                      {keyBusy() ? "Removing…" : "Remove Key"}
-                    </button>
-                  </Show>
-                </div>
-              }
-            >
-              <div class="decisions-key">
-                <TextField
-                  id="decisions-key"
-                  label="Jev key"
-                  inputClass="text-mono"
-                  type="password"
-                  autocomplete="off"
-                  spellcheck={false}
-                  placeholder="Paste a key"
-                  value={keyText()}
-                  error={keyError()}
-                  disabled={keyBusy()}
-                  onInput={(v) => {
-                    setKeyText(v);
-                    setKeyError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void saveKey();
-                  }}
-                />
-                <Show when={key().present}>
-                  <button
-                    type="button"
-                    class="button button-ghost"
-                    disabled={keyBusy()}
-                    onClick={() => {
-                      setKeyEditing(false);
-                      setKeyText("");
-                      setKeyError(null);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </Show>
-                <button type="button" class="button" disabled={keyBusy() || keyIssue() !== null} onClick={() => void saveKey()}>
-                  {keyBusy() ? "Checking…" : "Save Key"}
-                </button>
-                {testButton("button button-ghost")}
-              </div>
-              <p class="field-hint">Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.</p>
-            </Show>
-          </Show>
-          <Show when={keyError() && !showKeyInput()}>
-            <p class="field-error">{keyError()}</p>
-          </Show>
-          <Show when={!probing() && probe()}>
-            {(r) => (
-              <p class={`settings-delegate-issue settings-delegate-issue-${r().ok ? (r().fellBackFrom ? "warn" : "muted") : "error"}`} role="status" data-testid="decisions-probe">
-                {probeLine(r())}
-              </p>
-            )}
-          </Show>
-          <Show when={!probing() && probeError()}>{(m) => <p class="field-error">{sentence(m())}</p>}</Show>
-        </fieldset>
-
-        <fieldset class="settings-delegate-profile" aria-describedby="decisions-fallback-desc">
-          <legend class="settings-delegate-legend">Fallback model</legend>
-          <p class="field-hint settings-delegate-desc" id="decisions-fallback-desc">
-            Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
-          </p>
-          <Show when={draft()!.fallback && options.error}>
-            <Banner
-              tone="warn"
-              title="Couldn't check which models are offered."
-              body="Your saved choice stays, marked not verified."
-              action={<RetryButton label="Check Again" onClick={() => void refetchOptions()} />}
-            />
-          </Show>
-          <Choice
-            label="Fallback model"
-            value={draft()!.fallback === null ? "none" : "model"}
-            options={[
-              { value: "none", label: "None" },
-              { value: "model", label: "A model" },
-            ]}
-            disabled={saving()}
-            onChange={(v) => edit((c) => (c.fallback = v === "none" ? null : (c.fallback ?? fallbackOn(true))))}
-          />
-          <Show when={draft()!.fallback}>
-            {(fallback) => (
-              <WorkerSlotRow
-                idPrefix="decisions"
-                slot="primary"
-                info={loaded()!}
-                options={known()}
-                choice={fallback()}
-                other={null}
-                disabled={saving()}
-                owner="Decisions"
-                alone="Fallback model"
-                onChange={(next) => edit((c) => (c.fallback = next))}
-              />
-            )}
-          </Show>
-          <Show when={refusedHere()}>
-            {(r) => (
-              <p class="settings-delegate-issue settings-delegate-issue-error" role="alert" data-testid="decisions-fallback-refused">
-                {sentence(r().reason)} Your saved fallback model is unchanged.
-              </p>
-            )}
-          </Show>
-          <For each={notes().fallback}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w)}</p>}</For>
-          <Show when={suggestions().length > 0}>
-            <div class="settings-delegate-actions" role="group" aria-label="Suggested models">
-              <span class="field-hint">Suggested:</span>
-              <For each={suggestions()}>
-                {(s) => (
-                  <button
-                    type="button"
-                    class="button button-sm button-ghost"
-                    disabled={saving() || sameChoice(draft()!.fallback, s)}
-                    onClick={() => edit((c) => (c.fallback = { ...s }))}
-                  >
-                    {suggestionLabel(s, loaded()!.backends)}
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
-          <p class="field-hint settings-delegate-desc" data-testid="decisions-chain-line">
-            {chainLine(loaded()!.settings, key(), loaded()!.chain)}
-          </p>
-        </fieldset>
-
-        <fieldset class="settings-delegate-profile">
-          <legend class="settings-delegate-legend">Features</legend>
-          {switchRow(
-            "decisions-attention",
-            "Flag sessions that need you",
-            "After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.",
-            () => draft()!.features.attention,
-            (on) => edit((c) => (c.features.attention = on)),
-            unanswered,
-          )}
-          {switchRow(
-            "decisions-reconcile",
-            "Reconcile decisions",
-            "Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent.",
-            () => reconcileOn(draft()!.features),
-            (on) => edit((c) => (c.features.reconcile = on)),
-            unanswered,
-          )}
-          {switchRow(
-            "decisions-message-labels",
-            "Label your messages",
-            "Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.",
-            () => draft()!.features.messageLabels === true,
-            (on) => edit((c) => (c.features.messageLabels = on)),
-            unanswered,
-          )}
-          {/* The switches already say it when nobody can answer; the server's note covers the other reasons. */}
-          <Show when={!unanswered()}>
-            <For each={notes().features}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w)}</p>}</For>
-          </Show>
-        </fieldset>
-
-        <fieldset class="settings-delegate-profile">
-          <legend class="settings-delegate-legend">Never send</legend>
-          {switchRow(
-            "decisions-tui",
-            "Never send TUI sessions",
-            "Sessions started in the pi terminal stay on this machine.",
-            () => draft()!.neverSendTui,
-            (on) => edit((c) => (c.neverSendTui = on)),
-          )}
-          <TextArea
-            id="decisions-exclusions"
-            label="Folders"
-            inputClass="text-mono"
-            rows={3}
-            spellcheck={false}
-            placeholder="~/work/client"
-            hint="One per line. Sessions in these folders, and their subfolders, are never checked."
-            rule={EXCLUSIONS_RULE}
-            value={draft()!.exclusions}
-            disabled={saving()}
-            onInput={(v) => setDraft({ ...draft()!, exclusions: v })}
-          />
-        </fieldset>
-
-        <Show when={decisionSaveError()}>
-          {(e) => <Banner tone="error" title="Couldn't save the decision settings." body={`${sentence(e().message)} Your saved settings are unchanged.`} />}
-        </Show>
-        <Show when={notes().other.length > 0 && !dirty()}>
-          <Banner tone="warn" title="Saved, with notes." body={notes().other.map(sentence).join(" ")} />
-        </Show>
-
-        <p class="settings-delegate-file">
-          Stored in <code>{tildePath(loaded()!.file, home())}</code>. The key is stored separately, readable by you only.
-        </p>
-      </Show>
-    </section>
-  );
+  return <PageView page={PAGE} forms={[decisionsForm, decisionsKeyForm]} words={DECISIONS_WORDS} views={DECISIONS_VIEWS} editors={DECISIONS_EDITORS} />;
 }

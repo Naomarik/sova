@@ -680,9 +680,9 @@ const DECISIONS_BUTTONS = {
       decisions: { seam: "DELETE /api/settings/decisions/key → server/decide-runtime.ts (Jev can't answer)", arrange: () => storedKey(KEY_B), observe: () => keyJevGets(), before: KEY_B, after: null },
     },
     // The screen's step: the first Remove Key shows src/lib/decision-form.ts's question beside a second Remove Key and
-    // Cancel; only the second sends the press.
+    // Cancel; only the second sends the press (src/components/DecisionSettings.tsx SecretKeyEditor, over the action).
     confirm: {
-      seam: "src/lib/decision-form.ts REMOVE_KEY_QUESTION (src/components/DecisionSettings.tsx shows it) → DELETE /api/settings/decisions/key on the second Remove Key",
+      seam: "src/lib/decision-form.ts REMOVE_KEY_QUESTION (src/components/DecisionSettings.tsx SecretKeyEditor asks it through the declared action) → DELETE /api/settings/decisions/key on the second Remove Key",
       step: async (answer: boolean, env: ProofEnv) => {
         const { REMOVE_KEY_QUESTION } = await import("../../../src/lib/decision-form");
         if (answer) {

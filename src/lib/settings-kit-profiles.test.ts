@@ -2,8 +2,8 @@
 // Settings → Profiles on the Settings kit: its one staged form over the profiles listing route (read, save by the
 // page's own write, re-read of what the server answered, a partial save, the parts' rules, the three declared
 // actions), driven through createForm over a fake profiles server (src/lib/profiles-test-fixture.test.helper.ts).
-// The generated R2 suite for profiles.default waits on Kit's text-without-rule edge (see settings-r2-profiles.test.ts);
-// the composite halves' saves are proven here.
+// The generated R2 suite (src/lib/settings-r2-profiles.test.ts) covers profiles.default's text-without-rule edges; the
+// composite halves' saves are proven here.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FormBinding } from "../../shared/settings-kit";
@@ -27,7 +27,7 @@ const part = <P,>(form: FormBinding<any>, id: "profiles.yours" | "profiles.helpe
 test("one staged form: the listing reads into its three settings; Save writes only what changed; the answer is what's read next", async () => {
   const { world, form } = await loaded();
   assert.equal(world.requests.filter((r) => r.method === "GET" && r.path.startsWith("/api/profiles")).length, 1, "one read on open");
-  assert.equal(form.field("profiles.default").value(), "user:mine");
+  assert.equal(form.field("profiles.default").value(), "mine", "the stored default is the profile id");
   assert.deepEqual((form.field("profiles.yours").value() as any).rows.map((r: any) => [r.key, r.name, r.lib]), [["user:mine", "Mine", "mine"], ["user:other", "Other", "other"]]);
   assert.ok((form.field("profiles.helpers").value() as any).library.mine.delegate.planning);
   // The name edit saves through POST /api/profiles/mine; nothing else is written.
@@ -51,7 +51,7 @@ test("Make Default is a staged edit of profiles.default: Save writes PUT /api/pr
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   const writes = world.requests.filter((r) => r.method !== "GET");
   assert.deepEqual(writes, [{ method: "PUT", path: "/api/profiles/default", body: { key: "user:other" } }]);
-  assert.equal(form.field("profiles.default").saved(), "user:other");
+  assert.equal(form.field("profiles.default").saved(), "other", "the stored default reads back as the profile id");
   assert.equal(world.listing().defaultProfile?.key, "user:other");
 });
 

@@ -5,7 +5,7 @@ import { PROFILES } from "../../../shared/settings/profiles";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
 import { canonical, editableDraftOf, isNewKey, nameIssue, notesFor, typedDraft, type DraftRow, type Helpers, type ProfilesDraft } from "../profiles-settings";
-import { mergedDraft } from "../profiles-parts";
+import { defaultFieldOf, mergedDraft } from "../profiles-parts";
 import { profilesListingNow, setProfilesListing } from "../profiles-state";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
@@ -34,19 +34,19 @@ export const defaultKeyOf = (l: ProfilesListing): string => l.defaultProfile?.ke
 /** The editor's saved draft: yours and the built-in profiles (a built-in's first change is an edit of its draft row). */
 export const savedDraftOf = (l: ProfilesListing): ProfilesDraft => editableDraftOf(l.joined ?? [], defaultKeyOf(l));
 
-/** The three settings' values from one draft: the session halves, the helper library, and the default key. */
-export function valuesOfDraft(d: ProfilesDraft): Values<Ids> {
+/** The three settings' values from one draft: the session halves, the helper library, and the stored default's id. */
+export function valuesOfDraft(d: ProfilesDraft, listing: ProfilesListing | null = profilesListingNow()): Values<Ids> {
   return {
     "profiles.yours": { rows: d.rows } as unknown as unknown[],
     "profiles.helpers": { library: d.library } as unknown as unknown[],
-    "profiles.default": d.default,
+    "profiles.default": defaultFieldOf(d, listing),
   };
 }
 
 async function read(t: Transport): Promise<FormRead<Ids>> {
   const listing = await readRoute<ProfilesListing>(t, listingPath());
   setProfilesListing(listing);
-  return { values: valuesOfDraft(savedDraftOf(listing)) };
+  return { values: valuesOfDraft(savedDraftOf(listing), listing) };
 }
 
 /** A reason as the server says it: no trailing full stop, so the kit's sentence adds one. */
@@ -127,12 +127,12 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/mine/delete", { method: "POST", body: { key: base.default, ...(cwd ? { cwd } : {}) } }));
     if (!a.ok) return a;
   }
-  if (!last) return { ok: true, read: { values: valuesOfDraft(base) }, notes: [] };
+  if (!last) return { ok: true, read: { values: valuesOfDraft(base, freshListing) }, notes: [] };
   const answer = last as ProfilesListing;
   setProfilesListing(answer);
   const saved = savedDraftOf(answer);
   const warnings = notesFor(notes, touched);
-  return { ok: true, read: { values: valuesOfDraft(saved) }, ...(warnings.length ? { notes: warnings } : {}) };
+  return { ok: true, read: { values: valuesOfDraft(saved, answer) }, ...(warnings.length ? { notes: warnings } : {}) };
 }
 
 /** A built-in profile's first change: a new profile of yours carrying both of its halves (no key, so the server gives it one). */

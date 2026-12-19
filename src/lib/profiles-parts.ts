@@ -1,13 +1,14 @@
 import type { FormBinding, PartSpec } from "../../shared/settings-kit";
 import { check } from "../../shared/form-rules";
-import type { WorkerChoice } from "../../shared/protocol";
+import type { DelegateBackendId, DelegateOptions, WorkerChoice } from "../../shared/protocol";
 import { INSTRUCTIONS_RULE, ROLE_RULE, TEAM_NUMBERS, TEAM_RULES, type TeamNumberField } from "../../shared/subagent-limits";
 import type { SubagentProfile, TeamsSetting } from "../../shared/subagent-profiles";
 import type { TeamDefaults } from "../../shared/team-defaults";
 import { CAPABILITY_LABEL, GRANTABLE, LIMIT_KEYS, LIMIT_LABEL, OFF_KEY, PROFILE_MINOR_MODES, REMOVABLE, type Grantable, type Removable, type ThinkingLevel } from "../../shared/profiles";
 import { PROFILE_LABEL_RULE } from "../../shared/profile-limits";
-import { helpersOf, LIMIT_RULES, plainStarts, type DraftRow, type Helpers, type ProfilesDraft, type Starts } from "./profiles-settings";
-import { profilesModelsNow } from "./profiles-state";
+import { CLAUDE_PROVIDER, helpersOf, LIMIT_RULES, plainStarts, type DraftRow, type Helpers, type ProfilesDraft, type Starts } from "./profiles-settings";
+import { modelEfforts } from "./delegate-form";
+import { profilesListingNow, profilesModelsNow, profilesOptionsNow } from "./profiles-state";
 
 /**
  * Settings → Profiles' composite parts (shared/settings-kit/field.ts PartSpec): the one field binding each kit row or
@@ -65,7 +66,25 @@ export function asHelpers(whole: unknown): HelpersSlice {
 export function mergedDraft(yours: unknown, helpers: unknown, defaultKey: string | null | undefined): ProfilesDraft {
   const y = asYours(yours);
   const h = asHelpers(helpers);
-  return { default: defaultKey && defaultKey !== "" ? defaultKey : OFF_KEY, rows: clone(y.rows), library: clone(h.library) };
+  const l = profilesListingNow();
+  let def = defaultKey && defaultKey !== "" ? defaultKey : (l?.defaultProfile?.key ?? OFF_KEY);
+  // The form field holds the stored default profile's id (or an unsaved new profile's key); the draft carries its
+  // joined key for the list's chips, the default refusal and the save's target.
+  if (def !== OFF_KEY) {
+    const wire = (l?.joined ?? []).find((w) => w.id === def || w.key === def);
+    if (wire) def = wire.key;
+  }
+  return { default: def, rows: clone(y.rows), library: clone(h.library) };
+}
+
+/** The stored default as the form's text field holds it: the chosen profile's id, null when nothing is stored. */
+export function defaultFieldOf(d: ProfilesDraft, listing: { defaultProfile?: { key: string; id: string; chosen: boolean }; joined?: readonly { key: string; id: string }[] } | null): string | null {
+  const p = listing?.defaultProfile;
+  if (p?.chosen && p.key === d.default) return p.id;
+  if (p && !p.chosen && p.key === d.default) return null;
+  if (d.default === OFF_KEY) return null;
+  const row = (listing?.joined ?? []).find((w) => w.key === d.default);
+  return row ? row.id : d.default;
 }
 
 export const rowsOf = (whole: unknown): DraftRow[] => asYours(whole).rows;
@@ -91,14 +110,6 @@ export function updateLibrary(whole: unknown, lib: string, fn: (h: Helpers) => v
 function withStarts(row: DraftRow, fn: (s: Starts) => void): void {
   if (!row.starts) row.starts = plainStarts();
   fn(row.starts);
-}
-
-/** The effort levels a chat model ref takes, from the model list when known (else pi's ladder). */
-export function chatLevelsFor(ref: string | null): readonly string[] {
-  if (!ref) return [];
-  const models = profilesModelsNow(null);
-  const found = models?.find((m) => m.ref === ref);
-  return found ? found.thinkingLevels : ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 }
 
 /** A reason the effort box needs a value: the profile's This chat rows each need a model and an effort. */
@@ -143,44 +154,22 @@ export const namePart = (key: string) =>
 export const chatModelPart = (key: string) =>
   spec(Y, `chat-model:${key}`, () => ({
     key: `chat-model:${key}`,
-    label: "This chat model",
-    kind: "choice",
-    choices: anyChoice<unknown>(),
-    read: (whole) => rowsOf(whole).find((r) => r.key === key)?.model ?? null,
-    toValue: (whole, ref) =>
-      updateRow(whole, key, (r) => {
-        const next = ref === null || ref === undefined || ref === "" ? null : String(ref);
-        const hadModel = r.model;
-        r.model = next;
-        if (!next) {
-          r.thinking = null;
-          return;
-        }
-        if (hadModel !== next) {
-          const levels = chatLevelsFor(next);
-          const t = r.thinking as string | null | undefined;
-          if (t && levels.includes(t)) return;
-          r.thinking = t !== null && t !== undefined ? "" : null;
-        }
-      }),
-  }));
-
-export const chatEffortPart = (key: string) =>
-  spec(Y, `chat-effort:${key}`, () => ({
-    key: `chat-effort:${key}`,
-    label: "This chat effort",
-    kind: "choice",
+    label: "This chat",
+    kind: "model",
     choices: anyChoice<unknown>(),
     read: (whole) => {
-      const row = rowsOf(whole).find((r) => r.key === key);
-      return row?.thinking === null || row?.thinking === undefined ? "default" : row.thinking;
+      const r = rowsOf(whole).find((x) => x.key === key);
+      return { model: r?.model ?? null, thinking: r?.thinking === undefined ? null : r.thinking };
     },
-    toValue: (whole, v) =>
-      updateRow(whole, key, (r) => {
-        if (v === "" ) r.thinking = "";
-        else if (v === "default" || v === null || v === undefined) r.thinking = null;
-        else r.thinking = String(v) as ThinkingLevel;
-      }),
+    toValue: (whole, v) => {
+      const pick = (v ?? null) as { model?: string | null; thinking?: string | null } | string | null;
+      const model = pick === null ? null : typeof pick === "string" ? pick || null : (pick.model ?? null);
+      const thinking = typeof pick === "object" && pick !== null ? (pick.thinking === undefined ? null : pick.thinking) : null;
+      return updateRow(whole, key, (r) => {
+        r.model = model;
+        r.thinking = model === null ? null : (thinking as ThinkingLevel | "" | null);
+      });
+    },
   }));
 
 export const modePart = (key: string) =>
@@ -589,3 +578,53 @@ export const setRowsAndLibrary = (form: FormBinding<any>, rows: DraftRow[], libr
 };
 
 export { anyChoice };
+
+// ---- Set All To (PRF-041): one pick sets every role's model of the open profile --------------------------------
+
+export interface SetAllChoice {
+  backend: DelegateBackendId;
+  model: string;
+  label: string;
+  value: string;
+}
+
+/** Set All To's models: Claude Code's by name first, then pi's by id (less pi's own copy of Claude Code's models). */
+export function setAllChoicesOf(options: DelegateOptions | undefined): SetAllChoice[] {
+  return [...(options?.backends ?? [])]
+    .sort((a, b) => (a.id === "claude-code" ? -1 : b.id === "claude-code" ? 1 : 0))
+    .flatMap((b) =>
+      (b.models ?? [])
+        .filter((m) => !m.denied && !(b.id === "pi" && m.id.startsWith(`${CLAUDE_PROVIDER}/`)))
+        .map((m) => ({ backend: b.id, model: m.id, label: b.id === "claude-code" ? m.name : m.id, value: `${b.id}\t${m.id}` })),
+    );
+}
+
+/** Set All To's part: choices are the option ids ("", "0", "1", ...); a pick writes every helper role's primary model. */
+export const setAllPart = (lib: string, sig: string, choices: readonly string[], picks: Readonly<Record<string, { backend: DelegateBackendId; model: string }>>) =>
+  spec(H, `set-all:${lib}:${sig}`, () => ({
+    key: `set-all:${lib}:${sig}`,
+    label: "Set All To",
+    kind: "choice",
+    choices: [...choices],
+    read: () => "",
+    toValue: (whole, v) => {
+      const pick = picks[String(v)];
+      if (!pick) return whole;
+      const efforts = modelEfforts(profilesOptionsNow(), pick.backend, pick.model);
+      return updateLibrary(whole, lib, (h) => {
+        const to = (c: { backend: DelegateBackendId; model: string; effort?: string }) => {
+          const effort = c.effort ?? "";
+          c.backend = pick.backend;
+          c.model = pick.model;
+          c.effort = efforts === null || efforts.includes(effort) ? effort : "";
+        };
+        for (const k of Object.keys(h.delegate) as (keyof Helpers["delegate"])[]) to(h.delegate[k].primary);
+        if (h.teams) {
+          to(h.teams.coordinator.primary as WorkerChoice);
+          to(h.teams.monitor.primary as WorkerChoice);
+        }
+        if (h.specWriter) to(h.specWriter.primary);
+        if (h.reviewer) to(h.reviewer.primary);
+      });
+    },
+  }));

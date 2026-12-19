@@ -31,6 +31,8 @@ import {
   SHARES_WORKERS,
   USES_CHATS_OWN,
   addonPart,
+  alignPart,
+  chatEffortIssue,
   chatModelPart,
   delegateFallbackPart,
   delegatePrimaryPart,
@@ -39,9 +41,12 @@ import {
   libraryPart,
   limitPart,
   mergedDraft,
+  modePart,
   noteProfileName,
   namePart,
   overseerPart,
+  setAllChoicesOf,
+  setAllPart,
   setRowsAndLibrary,
   singletonPart,
   specFallbackPart,
@@ -88,6 +93,7 @@ import { adversarialReview as adversarialReviewSignal } from "../lib/align-revie
 import { PageView, type FormWords } from "./form/page";
 import { ButtonRow, ChangedMark, changedId, readLineId, rowBusy, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { ModelRow } from "./form/model-row";
+import { ChoiceSelectRow } from "./form/choice-select";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./ProfilesSettings.css";
 
@@ -97,6 +103,7 @@ export const PROFILES_WORDS: FormWords = {
   readUnchanged: "Your profiles are unchanged.",
   saveFailed: "Couldn't save profiles.",
   saveUnchanged: "Your profiles are unchanged.",
+  savePartial: "Your other changes were saved.",
 };
 
 const FORMAT_URL = "https://github.com/Naomarik/sova/blob/master/docs/profiles.md";
@@ -154,6 +161,12 @@ const canEdit = (r: ListRow | undefined): boolean => !!r && (r.group === "yours"
 const formReady = (f: FormBinding<any>): boolean => f.loaded() && !f.saving();
 const readingBy = (f: FormBinding<any>): string | undefined => (!f.loaded() && f.loadError() === null ? readLineId("profiles") : undefined);
 
+/** A raw view-only local button's off state (Kit 88/119): declared reason native disabled, saving aria-disabled. */
+function localOff(form: FormBinding<any>, declared = false): { disabled?: boolean; "aria-disabled"?: "true" } {
+  if (form.saving()) return { "aria-disabled": "true" };
+  return declared ? { disabled: true } : {};
+}
+
 // ---- The profile list ----------------------------------------------------------------------------------------------
 
 function ListItem(props: { r: ListRow; form: FormBinding<any>; current: string | undefined }) {
@@ -163,12 +176,16 @@ function ListItem(props: { r: ListRow; form: FormBinding<any>; current: string |
       <button
         type="button"
         class="profiles-pick"
+        data-local="Pick profile"
         classList={{ "is-picked": props.current === r().key }}
         aria-current={props.current === r().key ? "true" : undefined}
         data-item="profiles.list#row"
-        disabled={!props.form.loaded() || props.form.saving()}
+        {...localOff(props.form)}
         aria-describedby={readingBy(props.form)}
-        onClick={() => profilesLive.pick(r().key)}
+        onClick={() => {
+          if (props.form.saving()) return;
+          profilesLive.pick(r().key);
+        }}
       >
         <span class="profiles-pick-name">
           <span class="profiles-pick-title" data-item="profiles.list#row">
@@ -284,10 +301,14 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
           <button
             type="button"
             class="button button-sm"
+            data-local="New Profile"
             data-item="profiles.yours#new"
-            disabled={!formReady(form()) || !!listing()?.error}
+            {...localOff(form(), !!listing()?.error)}
             aria-describedby={readingBy(form())}
-            onClick={() => profilesLive.newProfile()}
+            onClick={() => {
+              if (form().saving()) return;
+              profilesLive.newProfile();
+            }}
           >
             New Profile
           </button>
@@ -356,9 +377,13 @@ function DefaultField(props: { field: PartBinding<string> | ReturnType<FormBindi
             <button
               type="button"
               class="button button-sm"
-              disabled={saving() || !props.row || !props.form.loaded()}
+              data-local="Make Default"
+              {...localOff(props.form)}
               aria-describedby={[f().dirty() ? changedId("setting-profiles.default") : "", readingBy(props.form) ?? ""].filter(Boolean).join(" ") || undefined}
-              onClick={() => profilesLive.makeDefault(props.row!.key)}
+              onClick={() => {
+                if (saving() || !props.row || !props.form.loaded()) return;
+                profilesLive.makeDefault(props.row!.key);
+              }}
             >
               Make Default
             </button>
@@ -426,13 +451,18 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
       role="tab"
       id={`profile-editor-tab-${k}`}
       class={profilesPartNow() === k ? "tab tab-active" : "tab"}
+      data-local="Part tab"
       aria-selected={profilesPartNow() === k ? "true" : "false"}
       aria-controls="profile-editor-part"
-      disabled={!formReady(form())}
+      {...localOff(form())}
       aria-describedby={readingBy(form())}
       tabIndex={profilesPartNow() === k ? 0 : -1}
-      onClick={() => setPart(k)}
+      onClick={() => {
+        if (form().saving()) return;
+        setPart(k);
+      }}
       onKeyDown={(e) => {
+        if (form().saving()) return;
         if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
           e.preventDefault();
           setPart(other);
@@ -542,7 +572,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                 <summary class="button button-sm button-ghost">More</summary>
                 <div class="profiles-more-menu">
                   <Show when={yours()}>
-                    <button type="button" class="button button-sm button-ghost" data-item="profiles.yours#duplicate" disabled={!formReady(form())} onClick={() => profilesLive.duplicate(r().key)}>
+                    <button type="button" class="button button-sm button-ghost" data-local="Duplicate" data-item="profiles.yours#duplicate" {...localOff(form())} onClick={() => { if (form().saving()) return; profilesLive.duplicate(r().key); }}>
                       Duplicate
                     </button>
                   </Show>
@@ -559,7 +589,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                     </span>
                   </Show>
                   <Show when={yours() && r().editedBuiltin}>
-                    <button type="button" class="button button-sm button-ghost" data-item="profiles.yours#reset" disabled={!formReady(form())} onClick={() => profilesLive.resetToBuiltin(r().key)}>
+                    <button type="button" class="button button-sm button-ghost" data-local="Reset to Defaults" data-item="profiles.yours#reset" {...localOff(form())} onClick={() => { if (form().saving()) return; profilesLive.resetToBuiltin(r().key); }}>
                       Reset to Defaults
                     </button>
                   </Show>
@@ -568,9 +598,13 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                       <button
                         type="button"
                         class="button button-sm button-destructive"
-                        disabled={!formReady(form()) || !!refusedDelete()}
+                        data-local="Delete Profile"
+                        {...localOff(form(), !!refusedDelete())}
                         title={refusedDelete() ?? undefined}
-                        onClick={() => profilesLive.remove(r().key)}
+                        onClick={() => {
+                          if (form().saving() || refusedDelete()) return;
+                          profilesLive.remove(r().key);
+                        }}
                       >
                         Delete
                       </button>
@@ -626,11 +660,10 @@ function StartsView(ctx: { forms: readonly FormBinding<any>[] }) {
       </Show>
       <Show when={r() && d()}>
         <fieldset class="profiles-starts-group" disabled={readOnly()}>
-          <legend class="field-label">Mode</legend>
-          {/* Waiting on Kit's select row (Kit 24): today's select "Mode". */}
-          <p class="field-hint" data-item="profiles.yours#mode">
-            Mode: This computer's default · Normal · Delegate
-          </p>
+          <ChoiceSelectRow
+            field={part((k) => modePart(k)) as never}
+            copy={{ as: "select", choices: { "": { label: "This computer's default" }, normal: { label: "Normal" }, delegate: { label: "Delegate" } } } as never}
+          />
         </fieldset>
         <fieldset class="profiles-starts-group" disabled={readOnly()}>
           <legend class="field-label">Add-ons</legend>
@@ -646,9 +679,11 @@ function StartsView(ctx: { forms: readonly FormBinding<any>[] }) {
                 <button
                   type="button"
                   class="button button-sm button-ghost"
-                  disabled={!formReady(form())}
+                  data-local="Use Default Add-Ons"
+                  {...localOff(form())}
                   aria-describedby={readingBy(form())}
                   onClick={() => {
+                    if (form().saving()) return;
                     const rows = draftOfForm(form()).rows.map((x) => (x.key === key() && x.starts ? { ...x, starts: withoutMinorModes(x.starts) } : x));
                     setRowsAndLibrary(form(), rows, draftOfForm(form()).library);
                     // Write the whole row back through the form's own part: starts.minorModes is deleted.
@@ -732,10 +767,14 @@ function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormB
         <button
           type="button"
           class="button button-sm button-ghost"
+          data-local="Remove Row Fallback"
           data-item="profiles.helpers#fallback"
-          disabled={!formReady(props.form)}
+          {...localOff(props.form)}
           aria-describedby={readingBy(props.form)}
-          onClick={() => props.removing!()}
+          onClick={() => {
+            if (props.form.saving()) return;
+            props.removing!();
+          }}
         >
           Remove Fallback
         </button>
@@ -749,11 +788,15 @@ function RowToggle(props: { label: string; open: boolean; form: FormBinding<any>
   return (
     <button
       type="button"
-      class="profile-model-label profile-model-toggle"
+      class="button button-sm button-ghost profile-model-label"
+      data-local="Role Row"
       aria-expanded={props.open}
-      disabled={!formReady(props.form)}
+      {...localOff(props.form)}
       aria-describedby={readingBy(props.form)}
-      onClick={() => props.onToggle()}
+      onClick={() => {
+        if (props.form.saving()) return;
+        props.onToggle();
+      }}
     >
       <span class="profile-model-label-text">{props.label}</span>
     </button>
@@ -800,20 +843,46 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       <button
         type="button"
         class="button button-sm button-ghost"
+        data-local="Toggle Fallback"
         data-item="profiles.helpers#fallback"
-        disabled={!formReady(form())}
+        {...localOff(form())}
         aria-describedby={readingBy(form())}
-        onClick={() =>
+        onClick={() => {
+          if (form().saving()) return;
           set({
             primary: primary(),
             fallback: fallback ? null : { backend: primary().backend, model: "", effort: "" },
-          })
-        }
+          });
+        }}
       >
         {fallback ? "Remove Fallback" : "Add Fallback"}
       </button>
     </Show>
   );
+  const setAllList = () => setAllChoicesOf(profilesOptionsNow());
+  const setAllCopy = () => {
+    const list = setAllList();
+    return { as: "select", choices: { "": { label: "Pick a model" }, ...Object.fromEntries(list.map((c, i) => [String(i), { label: c.label }])) } };
+  };
+  const setAllBinding = (): PartBinding<string> => {
+    const list = setAllList();
+    const picks = Object.fromEntries(list.map((c, i) => [String(i), { backend: c.backend, model: c.model }]));
+    const choices = ["", ...list.map((_, i) => String(i))];
+    const sig = list.map((c) => c.value).join("|");
+    const real = form().part("profiles.helpers" as never, setAllPart(lib() ?? "", sig, choices, picks) as never) as unknown as PartBinding<string>;
+    return new Proxy(real, {
+      get(target, prop) {
+        if (prop === "pick")
+          return (v: string) => {
+            const o = list[Number(v)];
+            if (o) profilesLive.setAll(r()?.key ?? "", { backend: o.backend, model: o.model });
+          };
+        if (prop === "disabled") return () => (target.disabled() as string | null) ?? (profilesOptionsNow() ? null : "");
+        const val = Reflect.get(target, prop, target);
+        return typeof val === "function" ? val.bind(target) : val;
+      },
+    });
+  };
   const delegateRow = (key: (typeof DELEGATE_ROUTES)[number][0], label: string) => {
     const route = () => h()?.delegate[key] as { primary: WorkerChoice; fallback: WorkerChoice | null } | undefined;
     return (
@@ -899,9 +968,11 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
               <button
                 type="button"
                 class="button button-sm button-ghost"
-                disabled={!formReady(form())}
+                data-local="Jump To"
+                {...localOff(form())}
                 aria-describedby={readingBy(form())}
                 onClick={() => {
+                  if (form().saving()) return;
                   const el = typeof document !== "undefined" ? document.getElementById(`profiles-group-${k}`) : null;
                   el?.scrollIntoView({ block: "start" });
                   el?.focus();
@@ -912,6 +983,11 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
             )}
           </For>
         </nav>
+      </Show>
+      <Show when={!readOnly()}>
+        <div class="profile-set-all">
+          <ChoiceSelectRow field={setAllBinding() as never} copy={setAllCopy() as never} />
+        </div>
       </Show>
       <Show when={profilesClaudeLastKnownNow(claudeListIsLastKnown())}>
         <p class="field-hint" data-item="profiles.helpers#claude-catalog">
@@ -935,12 +1011,30 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       </Show>
       <div class="profile-model-rows">
         <Show when={draftRow()}>
-          <div class="profile-model-row" data-item="profiles.yours#this-chat">
-            <span class="profile-model-label-text">This chat</span>
+          <div class="profile-model-row" data-item="profiles.yours">
             <ModelRow
               field={props.part("profiles.yours" as never, chatModelPart(draftRow()!.key) as never) as never}
-              copy={{ picker: "ref" }}
+              copy={
+                {
+                  picker: "ref",
+                  words: {
+                    keepOwn: "Keeps the chat's own model",
+                    claudeCode: " · Claude Code",
+                    effortDefault: "Its default",
+                    chooseEffort: "Choose",
+                    modelLabel: "This chat model",
+                    effortLabel: "This chat effort",
+                  },
+                } as never
+              }
             />
+            <Show when={chatEffortIssue(draftRow())}>
+              {(issue) => (
+                <span class="field-error" data-item="profiles.yours#problems">
+                  {issue()}
+                </span>
+              )}
+            </Show>
           </div>
         </Show>
         <Show
@@ -956,9 +1050,13 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                   <button
                     type="button"
                     class="button button-sm"
-                    disabled={!formReady(form())}
+                    data-local="Choose Helpers"
+                    {...localOff(form())}
                     aria-describedby={readingBy(form())}
-                    onClick={() => profilesLive.chooseHelpers(draftRow()!.key)}
+                    onClick={() => {
+                      if (form().saving()) return;
+                      profilesLive.chooseHelpers(draftRow()!.key);
+                    }}
                   >
                     Choose Helpers
                   </button>
@@ -968,9 +1066,13 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                     <button
                       type="button"
                       class="button button-sm button-ghost"
-                      disabled={!formReady(form())}
+                      data-local="Open Default"
+                      {...localOff(form())}
                       aria-describedby={readingBy(form())}
-                      onClick={() => profilesLive.pick(d().key)}
+                      onClick={() => {
+                        if (form().saving()) return;
+                        profilesLive.pick(d().key);
+                      }}
                     >
                       Open {d().name}
                     </button>
@@ -1003,9 +1105,13 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                         <button
                           type="button"
                           class="button button-sm"
-                          disabled={!formReady(form()) || !teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults)}
+                          data-local="Choose Models"
+                          {...localOff(form(), !teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults))}
                           aria-describedby={readingBy(form())}
-                          onClick={() => profilesLive.chooseModels(draftRow()!.key)}
+                          onClick={() => {
+                            if (form().saving() || !teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults)) return;
+                            profilesLive.chooseModels(draftRow()!.key);
+                          }}
                         >
                           Choose Models
                         </button>
@@ -1067,10 +1173,14 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                                 <button
                                   type="button"
                                   class="button button-sm button-ghost"
+                                  data-local="Use Default Model"
                                   data-item="profiles.helpers#use-default-model"
-                                  disabled={!formReady(form())}
+                                  {...localOff(form())}
                                   aria-describedby={readingBy(form())}
-                                  onClick={() => profilesLive.useDefaultModel(draftRow()!.key)}
+                                  onClick={() => {
+                                    if (form().saving()) return;
+                                    profilesLive.useDefaultModel(draftRow()!.key);
+                                  }}
                                 >
                                   Use Default Model
                                 </button>
@@ -1095,6 +1205,18 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
               <h4 class="profile-model-group-head" id="profiles-group-alignment" tabIndex={-1} data-item="profiles.helpers#alignment">
                 Alignment
               </h4>
+              <ChoiceSelectRow
+                field={part((l) => alignPart(l, "eagerness")) as never}
+                copy={{ as: "select", choices: { host: { label: "Use host default" }, eager: { label: "Eager" }, careful: { label: "Careful" } } } as never}
+              />
+              <ChoiceSelectRow
+                field={part((l) => alignPart(l, "style")) as never}
+                copy={{ as: "select", choices: { host: { label: "Use host default" }, pm: { label: "Project manager" }, simplified: { label: "Simplified" }, default: { label: "Technical" } } } as never}
+              />
+              <ChoiceSelectRow
+                field={part((l) => alignPart(l, "visuals")) as never}
+                copy={{ as: "select", choices: { host: { label: "Use host default" }, on: { label: "On" }, off: { label: "Off" } } } as never}
+              />
               <p class="field-hint" data-item="profiles.helpers#alignment-note">
                 An eagerness or style change reaches this profile's open chats at their next message; Visuals, sessions started after saving.
               </p>

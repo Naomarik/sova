@@ -8,7 +8,9 @@ import type { DelegateOptions, DelegateSettingsInfo, ModelInfo } from "../../sha
 import type { TeamDefaultsInfo } from "../../shared/team-defaults";
 import type { R1State, R1States } from "../lib/settings-kit/r1.test.helper";
 import { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS } from "./ProfilesSettings";
-import { limitPart, rowsPart, libraryPart, namePart, teamRolePart, teamInstructionsPart } from "../lib/profiles-parts";
+import { chatModelPart, limitPart, rowsPart, libraryPart, namePart, teamRolePart, teamInstructionsPart } from "../lib/profiles-parts";
+import { loadDelegateCatalog } from "./form/model-catalog";
+import { loadModels } from "../lib/models";
 import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
 
@@ -188,10 +190,17 @@ function seed(form: FormBinding<any>, rows: DraftRow[], library: Record<string, 
   form.field("profiles.default" as never).pick(defaultKey as never);
 }
 
+/** Seeds the kit's model and Delegate catalogues so the model rows draw their real options in a string render. */
+const seedCatalogs = async (): Promise<void> => {
+  await loadModels(async () => MODELS);
+  await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: DELEGATE_SETTINGS.backends } as never));
+};
+
 function state(shows: readonly string[], enter: (form: FormBinding<any>) => Partial<ProfilesOverride>): R1State {
   return {
     shows,
-    enter({ forms }) {
+    async enter({ forms }) {
+      await seedCatalogs();
       const form = forms[0]!;
       const over = enter(form);
       setProfilesOverride({ ...DEFAULTS, ...over });
@@ -478,6 +487,28 @@ export const PROFILES_STATES: R1States = {
       openRows: ["planning"],
       options: { backends: [{ id: "pi", label: "pi", efforts: ["low"], models: null }, { id: "claude-code", label: "Claude Code", efforts: ["low"], models: null }] } as never,
     };
+  }),
+  "models: worker options checking": {
+    shows: [],
+    async enter({ forms }) {
+      const empty = HELPER({
+        delegate: {
+          planning: { primary: { backend: "pi", model: "", effort: "" }, fallback: null },
+          investigation: { primary: { backend: "pi", model: "", effort: "" }, fallback: null },
+          routine: { primary: { backend: "pi", model: "", effort: "" }, fallback: null },
+          complex: { primary: { backend: "pi", model: "", effort: "" }, fallback: null },
+        } as never,
+      });
+      withRow(forms[0]!, {}, { mine: empty });
+      setProfilesOverride({ ...DEFAULTS, openRows: ["planning"] });
+      await loadDelegateCatalog(async () => undefined as never, async () => ({ backends: DELEGATE_SETTINGS.backends } as never));
+      return {};
+    },
+  },
+  "models: this chat effort needed": state([], (form) => {
+    withRow(form);
+    form.part("profiles.yours" as never, chatModelPart("user:mine") as never).pick({ model: "claude-code-cli/claude-sonnet-5-5", thinking: "" } as never);
+    return {};
   }),
   "starts: add-ons not set": state([], (form) => {
     withRow(form, { starts: plainStarts() });

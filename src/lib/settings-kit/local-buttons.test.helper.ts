@@ -94,6 +94,86 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     name: "Chart Options",
     why: "view-only: opens the chart's options menu; changes no setting, sends no write",
   },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Pick profile",
+    why: "opens that profile in the editor; view-only, changes no setting, sends no write",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "New Profile",
+    why: "stages a new profile in the unsaved draft and opens it; changes no stored setting until Save",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Make Default",
+    why: "stages the open profile as this computer's default in the draft; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Part tab",
+    why: "switches the editor between Models and When a Chat Starts; view-only, changes no setting",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Duplicate",
+    why: "stages a copy of the open profile in the draft; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Reset to Defaults",
+    why: "stages putting the open edited built-in back to the shipped profile; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Delete Profile",
+    why: "stages removing the open profile from the draft (refused on the default); saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Use Default Add-Ons",
+    why: "stages clearing the profile's add-ons back to not set; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Remove Row Fallback",
+    why: "stages clearing an open route's fallback; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Role Row",
+    why: "expands or folds a role's rows in place; view-only, changes no setting, sends no write",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Toggle Fallback",
+    why: "stages adding or removing a route's fallback row; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Jump To",
+    why: "scrolls to and focuses a group heading; view-only, changes no setting, sends no write",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Choose Helpers",
+    why: "stages giving the profile a copy of the helpers template; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Open Default",
+    why: "opens this computer's default profile in the editor; view-only, changes no setting",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Choose Models",
+    why: "stages the team roles from the team defaults; saved with the form",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Use Default Model",
+    why: "stages clearing the team roles back to the chat's own model; saved with the form",
+  },
 ];
 
 /** A source text without its comments, line breaks kept (so a comment naming a binding never counts). */

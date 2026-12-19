@@ -508,6 +508,16 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     closeDialog();
     return { status: "saved", notes: [] };
   });
+  // The same part in its finished state: Done closes the dialog after the move ended (its own label waits on Kit item 82).
+  const doneAct = moveAction(
+    "general.move-chats#cancel-preview",
+    "Done",
+    async () => {
+      closeDialog();
+      return { status: "saved", notes: [] };
+    },
+    () => (dialogRunning() ? "Cancelling is a move still running." : null),
+  );
   const cancelMoveAct = moveAction(
     "general.move-chats#cancel",
     "Cancel Move",
@@ -873,11 +883,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
               fallback={
                 <Show
                   when={running()}
-                  fallback={
-                    <button type="button" class="button button-primary" disabled={!ready()} onClick={closeDialog}>
-                      Done
-                    </button>
-                  }
+                  fallback={<ButtonRow action={doneAct} />}
                 >
                   <ButtonRow action={cancelMoveAct} />
                 </Show>

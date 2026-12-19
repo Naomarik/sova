@@ -151,6 +151,8 @@ const NAMES_FILE: Record<string, string> = {
   "shared/settings/stores.ts": "the store's declaration",
   "shared/settings/search.ts": "the screen's declarations, in their header",
   "shared/protocol.ts": "the wire type's comments",
+  "src/lib/settings-forms/search.ts": "the screen's form header comment (the store's path)",
+  "src/lib/search-states.ts": "the R1 named-state fixtures' sample path",
 };
 
 describe("search has one read point", () => {

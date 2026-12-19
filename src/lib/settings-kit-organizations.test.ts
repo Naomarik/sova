@@ -4,7 +4,8 @@
 // its sections, hints and the photo limits' wait, and the Project Assistant's warning and price
 // (src/lib/organizations-assistant.ts). Every parity item of the screen is checked by the generated R1 render test
 // (src/lib/settings-kit-r1-organizations.test.ts); each setting's edges and save by R2's (settings-r2-organizations).
-// R6: first run in a fresh checkout compiles the kit's TSX for SSR (2-5 s); later runs reuse .cache/settings-kit-ssr.
+// R6: over 2 s cold (2.9 s under load): the cause is Solid's SSR compile of the screen's module tree on a fresh checkout;
+// later runs reuse .cache/settings-kit-ssr by content hash (1.2 s).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MB, type BatonSettings } from "../../shared/baton";
@@ -143,11 +144,13 @@ test("photos off: the three limits wait with the declared reason, their values k
 test("the default's warning: today's three sentences in today's order, none without a list or a pick", async () => {
   const model = (ref: string, input: ModelInfo["input"]): ModelInfo => ({ ref, provider: ref.split("/")[0]!, id: ref.split("/")[1]!, favorite: false, thinkingLevels: ["off"], input }) as ModelInfo;
   assert.equal(assistantWarning("zai/glm-5.3"), null, "no list read yet: nothing said");
-  await loadModels(async () => [model("anthropic/claude-opus-5-5", ["text", "image"]), model("zai/glm-5.3", ["text"])]);
-  cacheModelPolicy({ ...EMPTY_POLICY, disabledModels: ["anthropic/claude-opus-5-5"] });
+  await loadModels(async () => [model("anthropic/claude-opus-5-5", ["text", "image"]), model("zai/glm-5.3", ["text"]), model("zai/glm-off", ["text"])]);
+  // Off and blind at once: off is said, the first in today's order.
+  cacheModelPolicy({ ...EMPTY_POLICY, disabledModels: ["anthropic/claude-opus-5-5", "zai/glm-off"] });
   assert.equal(assistantWarning(null), null);
   assert.equal(assistantWarning("x/gone"), "This host can't run this model: organizations that follow it aren't ready.");
   assert.equal(assistantWarning("anthropic/claude-opus-5-5"), "Settings → Models turned this model off: organizations that follow it aren't ready.");
+  assert.equal(assistantWarning("zai/glm-off"), "Settings → Models turned this model off: organizations that follow it aren't ready.");
   assert.equal(assistantWarning("zai/glm-5.3"), "This model can't see photos: owners who follow it won't get an attach button.");
   cacheModelPolicy(EMPTY_POLICY);
   assert.equal(assistantWarning("anthropic/claude-opus-5-5"), null, "on and seeing: nothing said");

@@ -10,4 +10,20 @@ await r1Render("organizations", {
   words: "ORGANIZATIONS_WORDS",
   views: "ORGANIZATIONS_VIEWS",
   facts: "ORGANIZATIONS_FACTS",
+  unquoted: {
+    "ORG-013": {
+      "Default model": "the model row's legend, around the Model select that carries #value",
+      "Every organization uses it unless it picks its own.": "the model row's hint, under the selects",
+    },
+    "ORG-014": {
+      "Choose Model": "no trigger button: the inline Model select is the pick (parity remap, ruled for gap 3)",
+      Change: "no trigger button: the inline Model select is the pick (parity remap, ruled for gap 3)",
+    },
+    "ORG-015": { "Model and thinking": "the old trigger's name; the kit row is named by its legend, Default model" },
+    "ORG-018": { "Its price shows once saved.": "said only while the pick differs from the saved one: settings-kit-organizations' price test" },
+    "ORG-019": { "This host can't run this model: organizations that follow it aren't ready.": "said only for a pick the model list lacks: settings-kit-organizations' warning test" },
+    "ORG-020": { "Settings → Models turned this model off: organizations that follow it aren't ready.": "said only for a pick Models turned off: settings-kit-organizations' warning test" },
+    "ORG-021": { "This model can't see photos: owners who follow it won't get an attach button.": "said only for a blind pick: settings-kit-organizations' warning test" },
+    "ORG-022": { "Couldn't save the message limit.": "Kit's save-failed title \"Couldn't save the change.\" replaces it (main chat's ruling on gap 2)" },
+  },
 });

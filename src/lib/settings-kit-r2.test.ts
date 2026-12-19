@@ -42,6 +42,8 @@ const choiceSentence = (decl: Setting<any>): string => `${decl.label} must be on
 
 /** The stub server's verdict on one value: the shared rule's words, or a choice/switch sentence. */
 function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): string | null {
+  // A setting whose default is none takes none (Mesh's PUT checks the front door only when it is a string).
+  if (value === null && decl.default === null) return null;
   if (decl.kind === "switch") return typeof value === "boolean" ? null : `${decl.label} must be on or off.`;
   if (decl.kind === "choice") return (decl.choices ?? []).some((c) => Object.is(c, value)) ? null : choiceSentence(decl);
   const rule = decl.rule;
@@ -437,6 +439,40 @@ describe("R2 generator: each planned break turns its named test red", () => {
     const w = stubWorld(apart);
     const offWorld: R2World = { ...w, makeForm: (s) => createForm(s, w.transport, plainCells, { outside: () => false }) as FormBinding<any> as never };
     await valid.run(target, stubSpec(apart, "organizations", "Hand-off defaults"), offWorld);
+  });
+  test("a text whose default is none: an empty box is none, never \"\", and every check passes over the real field model", async () => {
+    // Mesh's Front door (default null, a custom rule that takes ""): the form must agree with the stored null.
+    const door = declOf("mesh.front-door") as Setting<any>;
+    const empty = r2Edges(door).find((e) => e.input === "");
+    assert.ok(empty?.valid, "an empty front door is valid");
+    assert.equal(empty.value, null, "an empty front door is none (null), as the owner stores it");
+    const hostName = declOf("mesh.host-name") as Setting<any>;
+    const pair = [hostName, door];
+    const w = stubWorld(pair);
+    const real: R2World = { ...w, makeForm: (s) => createForm(s, w.transport, plainCells) as FormBinding<any> as never };
+    const spec = stubSpec(pair, "mesh", "Mesh");
+    const failed: string[] = [];
+    for (const c of R2_CHECKS) {
+      if (!c.applies(door)) continue;
+      try {
+        await c.run(door, spec, real);
+      } catch (err) {
+        failed.push(`${c.title(door.id as SettingOnlyId)}: ${(err as Error).message.split("\n")[0]}`);
+      }
+    }
+    assert.deepEqual(failed, [], "checks red on a nullable text over the real field model");
+    // As a neighbour it is seeded to a real address, never to "" (which is its none).
+    const writes: unknown[] = [];
+    const seen: R2World = {
+      ...real,
+      transport: async (path, init) => {
+        if (init?.method && init.method !== "GET") writes.push((JSON.parse(String(init.body)) as Record<string, unknown>)[door.id]);
+        return w.transport(path, init);
+      },
+    };
+    seen.makeForm = (s) => createForm(s, seen.transport, plainCells) as FormBinding<any> as never;
+    await R2_CHECKS.find((c) => c.key === "valid")!.run(hostName, spec, seen);
+    assert.ok(writes.length > 0 && !writes.includes(""), `the front door was written as ${JSON.stringify(writes)}`);
   });
   test("no sound check turns red for the same declaration", async () => {
     assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);

@@ -149,7 +149,8 @@ function textEdges(decl: Setting<any>): R2Edge[] {
   }
   const edges: R2Edge[] = raws.map((raw) => {
     const c = check(rule, raw);
-    if (c.ok) return { input: raw, probe: raw, valid: true, value: c.value, why: `typed ${shown(raw)}` };
+    // A text whose default is none (null): an empty box is none, as the field model and the owner hold it.
+    if (c.ok) return { input: raw, probe: raw, valid: true, value: c.value === "" && decl.default === null ? null : c.value, why: `typed ${shown(raw)}` };
     return { input: raw, probe: raw, valid: false, why: `typed ${shown(raw)}`, message: c.message };
   });
   if (!edges.some((e) => e.valid)) throw new Error(`r2: ${decl.id}: no valid edge from its rule (add a sample)`);

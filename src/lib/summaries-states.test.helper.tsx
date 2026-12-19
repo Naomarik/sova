@@ -1,15 +1,16 @@
 import type { DelegateOptions, SessionTitleSettings, SessionTitleSettingsInfo, SummarizerSettings, SummarizerSettingsInfo } from "../../shared/protocol";
 import type { ActionBinding, FactBinding, FormBinding } from "../../shared/settings-kit";
-import { EMPTY_POLICY, type ModelPolicy } from "../lib/model-policy";
-import { longTitlesFact, shortenAction } from "../lib/summaries-draft";
-import { setSummariesOverride, type SummariesOverride } from "../lib/summaries-state";
-import { screenOver } from "./SummariesSettings";
+import { screenOver } from "../components/SummariesSettings";
+import { EMPTY_POLICY, type ModelPolicy } from "./model-policy";
+import { longTitlesFact, shortenAction } from "./summaries-draft";
+import { setSummariesOverride, type SummariesOverride } from "./summaries-state";
 
 /**
  * Settings → Summaries' named states for rule R1's render check: the states the kit's own (read, reading, read
  * failed, save failed, saving) don't reach — the summary line's built-in, unreadable, beyond, checking and unchecked
  * banners and its row problems and option labels; Session titles' invalid minute boxes and save failure; Shorten Long
- * Titles running, failed and done; the Long titles lines. The live screen has none of these overrides.
+ * Titles running, failed and done; the Long titles lines. The live screen has none of these overrides, and none of
+ * these fixtures or states ships: they live in this test helper (desk rule: no test states in screen modules).
  */
 const DEEPSEEK = { backend: "pi" as const, model: "ollama-cloud/deepseek-v4.1-flash" };
 const SONNET = { backend: "claude-code" as const, model: "claude-sonnet-5-5" };

@@ -6,7 +6,7 @@
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("summaries", {
-  component: new URL("../components/SummariesSettings.tsx", import.meta.url),
+  component: new URL("./summaries-screen.test.helper.tsx", import.meta.url),
   words: "SUMMARIES_WORDS",
   views: "SUMMARIES_VIEWS",
   editors: "SUMMARIES_EDITORS",

@@ -59,7 +59,7 @@ export const PAGE = {
         // Fallback stays a switch titled "Fallback" with today's no-fallback line (ruling): Kit's switch shape, pending.
         { row: "summaries.titles-fallback", copy: { picker: "worker" } },
         { view: "titles-policy", parts: ["summaries.titles-primary#policy"] },
-        { view: "shorten-titles", parts: ["summaries.shorten-titles", "summaries.shorten-titles#failed"] },
+        { view: "shorten-titles", parts: ["summaries.shorten-titles#failed"] },
         {
           fact: "summaries.long-titles",
           hint: "Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.",

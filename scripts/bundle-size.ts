@@ -64,6 +64,41 @@ export const SETTINGS_LATER_LIMIT = 40 * 1024;
     served (34 KB as one stream when this was set, 43 KB as its 34 files). */
 export const SETTINGS_FIND_LIMIT = 48 * 1024;
 export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
+/** Named per-screen size rulings above SETTINGS_LATER_LIMIT: one screen only, with the user's choice and its reason.
+    User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what
+    loads on open is 43 KB. Measured 42.05 KB = entry 27.79 + Claude closure 14.25; floor 19.64 (kit page 15.03); the
+    default Claude part is the heaviest. Every other screen stays at SETTINGS_LATER_LIMIT (40 KB). */
+export const SCREEN_SIZE_RULINGS: readonly { screen: string; limit: number; reason: string }[] = [
+  {
+    screen: "accounts",
+    limit: 43 * 1024,
+    reason: "User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what loads on open is 43 KB (42.05 KB = entry 27.79 + Claude closure 14.25; floor 19.64, kit page 15.03; the default Claude part is the heaviest).",
+  },
+];
+/** The only screen rulings authorized: another screen, or any other limit, is refused when the build is measured. */
+const AUTHORIZED_SCREEN_RULINGS: Readonly<Record<string, number>> = { accounts: 43 * 1024 };
+
+/** Problems with the per-screen size rulings: only the authorized ruling may go above the default limit, at its exact limit. */
+export function screenRulingProblems(rulings: readonly { screen: string; limit: number; reason: string }[] = SCREEN_SIZE_RULINGS): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const r of rulings) {
+    if (seen.has(r.screen)) problems.push(`screen size ruling for ${r.screen} is listed twice`);
+    seen.add(r.screen);
+    const allowed = AUTHORIZED_SCREEN_RULINGS[r.screen];
+    if (allowed === undefined)
+      problems.push(`screen size ruling for ${r.screen} (${r.limit / 1024} KB) is not authorized: only accounts (43 KB, user size ruling A) may go above ${SETTINGS_LATER_LIMIT / 1024} KB; every other screen stays at ${SETTINGS_LATER_LIMIT / 1024} KB`);
+    else if (r.limit !== allowed) problems.push(`screen size ruling for ${r.screen} is ${r.limit / 1024} KB, not its authorized ${allowed / 1024} KB`);
+    if (!r.reason.trim()) problems.push(`screen size ruling for ${r.screen} has no reason`);
+  }
+  return problems;
+}
+
+/** The open-load limit for one later chunk: the find index's own, a named screen ruling's, else the default. */
+export function laterLimitFor(chunk: { name: string; screen?: string }): number {
+  if (chunk.name === SETTINGS_FIND_MODULE) return SETTINGS_FIND_LIMIT;
+  return (chunk.screen ? SCREEN_SIZE_RULINGS.find((r) => r.screen === chunk.screen)?.limit : undefined) ?? SETTINGS_LATER_LIMIT;
+}
 /** The module the Settings frame's chunk is named for. */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
 /** The find box's fact readers; the frame loads them lazily, so a screen's new probe-fact reader never grows its chunk. */
@@ -424,6 +459,8 @@ export function measureSettings(dist: string, sourceRoot = process.cwd()): Setti
   const moduleChunks = moduleChunksOf(graph);
   const edges = dynamicEdges(graph, moduleChunks, sourceRoot);
   if (edges.problems.length) throw new Error(edges.problems.join("; "));
+  const rulingProblems = screenRulingProblems();
+  if (rulingProblems.length) throw new Error(rulingProblems.join("; "));
   /** A screen's on-open closure from these chunks: static imports, unmarked import()s and each on-open one-of
       group's largest member (with its own static and on-mount closure), recursively, each file counted once. */
   const openFiles = (starts: readonly string[], activeGroups: ReadonlySet<string> = new Set(), have: ReadonlySet<string> = loaded): string[] => {
@@ -583,7 +620,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       over = true;
     }
     for (const c of settings.later) {
-      const limit = c.name === SETTINGS_FIND_MODULE ? SETTINGS_FIND_LIMIT : SETTINGS_LATER_LIMIT;
+      const limit = laterLimitFor(c);
       console.log(`  later: ${c.screen ? `${c.screen} · ` : ""}${c.name} · ${kb1(c.gzip)} gzipped (${kb1(c.entry.gzip)} entry + ${kb1(c.onMount.gzip)} on mount)`);
       if (c.gzip > limit) {
         const what = c.name === SETTINGS_FIND_MODULE ? "the find box's index" : c.screen ? `screen ${c.screen} (open: ${c.entry.files.length} entry files + ${c.onMount.files.length} on-mount files)` : "a chunk the Settings frame loads later";

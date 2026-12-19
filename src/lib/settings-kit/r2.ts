@@ -28,6 +28,7 @@ import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, SaveOutcome, 
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
 import { createForm } from "./form";
+import { createHeld } from "./held";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
 export interface R2Edge {
@@ -164,7 +165,7 @@ function textEdges(decl: Setting<any>): R2Edge[] {
 export function r2Edges(decl: Setting<any>): R2Edge[] {
   switch (decl.kind) {
     case "switch":
-      return [false, true].map((v) => ({ pick: v, valid: true, value: v, why: `picked ${String(v)}` }));
+      return ordered([false, true].map((v) => ({ pick: v, valid: true, value: v, why: `picked ${String(v)}` })), decl.default);
     case "choice": {
       const choices = decl.choices ?? [];
       const valid: R2Edge[] = choices.map((c) => ({ pick: c, valid: true, value: c, why: `choice ${shown(c)}` }));
@@ -191,7 +192,6 @@ export function r2Edges(decl: Setting<any>): R2Edge[] {
 export function r2Exception(decl: Setting<any>): string | null {
   if (decl.secret) return "secret: never read back";
   if (decl.kind === "composite") return "composite editor: hand-written over its field bindings (G3)";
-  if (decl.save === "own-confirm") return "own-confirm: the screen's held edit and its confirm (G4)";
   if (decl.setElsewhere) return `set elsewhere (${decl.setElsewhere.where}): no row on this screen`;
   if (decl.dependsOn) return `depends on another value (${decl.dependsOn}): hand-written edges`;
   if (decl.kind === "list" || decl.kind === "model") return `${decl.kind}: G2 row; generated with the row's samples at G2`;
@@ -210,6 +210,11 @@ export interface R2World {
   readOwner(id: SettingOnlyId): unknown | Promise<unknown>;
   /** Removes the setting's stored value (its key; or its whole store when the key is the store or it fails closed). */
   remove(id: SettingOnlyId): void | Promise<void>;
+  /**
+   * For an own-confirm save the route took as waiting for a commit it makes later (a branch's check): finish that
+   * commit in the world so the owner can be re-read. A world without it makes the wait a named exception.
+   */
+  finishPending?(id: SettingOnlyId): void | Promise<void>;
 }
 
 function applyEdge(field: FieldBinding<any>, edge: R2Edge): void {
@@ -344,21 +349,57 @@ export const R2_CHECKS: readonly R2Check[] = [
       try {
         await prepareConditions(decl, form);
         const f = declOfForm(decl, form);
+        const id = decl.id as SettingOnlyId;
+        const ownConfirm = spec.save === "own-confirm";
         for (const edge of valid) {
           await prepareConditions(decl, form);
           applyEdge(f, edge);
           assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);
-          const before = await world.readOwner(decl.id as SettingOnlyId);
-          const outcome: SaveOutcome = await form.save();
-          const after = await world.readOwner(decl.id as SettingOnlyId);
-          assert.equal(form.error(), null, `${decl.id}: saving ${edge.why} failed: ${form.error()?.message}`);
-          if (outcome.status === "saved") {
-            assert.deepEqual(after, edge.value, `${decl.id}: after saving ${edge.why}, the owner reads ${shown(after)}, not ${shown(edge.value)}`);
-          } else if (outcome.status === "skipped" && outcome.why === "clean" && isDeepStrictEqual(after, edge.value)) {
-            // The stored value already is this edge's value (the immediate save already wrote it, or two edges parse alike).
-            assert.deepEqual(before, after, `${decl.id}: a clean save of ${edge.why} changed storage`);
+          // A value the form already has stored (two edges parsing alike): nothing to write; the owner must hold it.
+          if (isDeepStrictEqual(edge.value, f.saved())) {
+            assert.deepEqual(await world.readOwner(id), edge.value, `${decl.id}: the owner does not hold the saved ${edge.why}`);
+            form.discard();
+            continue;
+          }
+          const before = await world.readOwner(id);
+          if (ownConfirm) {
+            // G4: the screen's own confirm sends the page's save. The generated save opens the confirm (held.begin())
+            // and confirms it (held.confirm()), never form.save() directly.
+            const held = createHeld(form, plainCells);
+            const opened = held.begin();
+            assert.equal(opened, true, `${decl.id}: the screen's confirm didn't open for ${edge.why} (waits: ${held.waits()})`);
+            assert.ok(held.confirming(), `${decl.id}: the confirm didn't stay open for ${edge.why}`);
+            const outcome = await held.confirm();
+            let after = await world.readOwner(id);
+            assert.equal(form.error(), null, `${decl.id}: saving ${edge.why} failed: ${form.error()?.message}`);
+            assert.equal(outcome.status, "saved", `${decl.id}: confirming ${edge.why} answered ${shown(outcome)}, and the owner reads ${shown(after)}`);
+            if (!isDeepStrictEqual(after, edge.value)) {
+              // The route took the save as waiting for a commit it makes later (a branch's check): finish it in the
+              // world and re-read when the world can, else name the exception — a wait never passes silently.
+              if (world.finishPending) {
+                await world.finishPending(id);
+                after = await world.readOwner(id);
+                if (isDeepStrictEqual(after, edge.value)) await form.load();
+              }
+              if (!isDeepStrictEqual(after, edge.value)) {
+                const notes = outcome.status === "saved" ? outcome.notes : [];
+                const reason = notes.length ? notes.join(" ") : "a pending commit";
+                assert.fail(`not proven: ${decl.id} read back, because the save waits for ${reason}`);
+              }
+            }
+            assert.ok(!held.confirming(), `${decl.id}: the confirm stayed open after saving ${edge.why}`);
           } else {
-            assert.fail(`${decl.id}: saving ${edge.why} answered ${shown(outcome)}, and the owner reads ${shown(after)}`);
+            const outcome: SaveOutcome = await form.save();
+            const after = await world.readOwner(id);
+            assert.equal(form.error(), null, `${decl.id}: saving ${edge.why} failed: ${form.error()?.message}`);
+            if (outcome.status === "saved") {
+              assert.deepEqual(after, edge.value, `${decl.id}: after saving ${edge.why}, the owner reads ${shown(after)}, not ${shown(edge.value)}`);
+            } else if (outcome.status === "skipped" && outcome.why === "clean" && isDeepStrictEqual(after, edge.value)) {
+              // The stored value already is this edge's value (the immediate save already wrote it, or two edges parse alike).
+              assert.deepEqual(before, after, `${decl.id}: a clean save of ${edge.why} changed storage`);
+            } else {
+              assert.fail(`${decl.id}: saving ${edge.why} answered ${shown(outcome)}, and the owner reads ${shown(after)}`);
+            }
           }
           assert.deepEqual(f.saved(), edge.value, `${decl.id}: after saving ${edge.why}, the form's saved value is ${shown(f.saved())}`);
           form.discard();
@@ -403,9 +444,18 @@ export const R2_CHECKS: readonly R2Check[] = [
           }
           if (problem !== null) {
             assert.ok((form.problem() ?? "").includes(problem), `${decl.id}: the form's problem does not carry the field's sentence: ${form.problem()}`);
-            const outcome = await form.save();
-            if (outcome.status === "refused") assert.equal(outcome.message, problem, `${decl.id}: the form refused ${edge.why} in other words than the field's: ${outcome.message}`);
-            else assert.ok(outcome.status === "skipped" && outcome.why === "invalid", `${decl.id}: saving ${edge.why} answered ${shown(outcome)}, not a refusal`);
+            if (spec.save === "own-confirm") {
+              // An invalid box never opens the screen's confirm and is never sent (held.ts).
+              const held = createHeld(form, plainCells);
+              assert.equal(held.waits(), "invalid", `${decl.id}: the held confirm for ${edge.why} waits as ${held.waits()}, not invalid`);
+              assert.equal(held.begin(), false, `${decl.id}: the confirm opened over ${edge.why}`);
+              const outcome = await held.confirm();
+              assert.ok(outcome.status === "skipped" && outcome.why === "invalid", `${decl.id}: confirming ${edge.why} answered ${shown(outcome)}, not skipped invalid`);
+            } else {
+              const outcome = await form.save();
+              if (outcome.status === "refused") assert.equal(outcome.message, problem, `${decl.id}: the form refused ${edge.why} in other words than the field's: ${outcome.message}`);
+              else assert.ok(outcome.status === "skipped" && outcome.why === "invalid", `${decl.id}: saving ${edge.why} answered ${shown(outcome)}, not a refusal`);
+            }
             assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId), before, `${decl.id}: the refused ${edge.why} changed storage`);
           }
           // The server's own write: the same page write, with the value the rule or choices refuse.

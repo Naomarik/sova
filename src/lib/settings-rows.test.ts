@@ -288,11 +288,59 @@ describe("fact row", () => {
   });
 
   test("loading says Reading…, and an error says why", async () => {
-    const loading = html(() => rows.FactRow({ fact: fact({ loading: () => true }) }));
-    assert.match(loading, /<span class="field-hint row-loading" aria-busy="true">Reading…<\/span>/);
+    const loading = html(() => rows.FactRow({ fact: fact({ loading: () => true, text: () => null }) }));
+    assert.match(loading, /<span class="fact-value"><span class="field-hint row-loading">Reading…<\/span><\/span>/);
     assert.doesNotMatch(loading, /Kept per chat/);
-    const failed = html(() => rows.FactRow({ fact: fact({ error: () => "Couldn't read the notes." }) }));
-    assert.match(failed, /<span class="field-error" role="alert">Couldn't read the notes\.<\/span>/);
+    const failed = html(() => rows.FactRow({ fact: fact({ error: () => "Couldn't read the notes.", text: () => null }) }));
+    assert.match(failed, /<span class="fact-value"><span class="field-error" role="alert">Couldn't read the notes\.<\/span><\/span>/);
+  });
+
+  // A fact in a page (ReadingScope stands in for PageView), the page's form reading or not.
+  const inPage = (reading: boolean, f: ReturnType<typeof fact>) =>
+    html(() =>
+      rows.ReadingScope({
+        screen: "memory",
+        reading: () => reading,
+        get children() {
+          return rows.FactRow({ fact: f, hint: "Read only." });
+        },
+      }),
+    );
+  const states = {
+    "page and fact reading": inPage(true, fact({ loading: () => true, text: () => null })),
+    "fact reading": inPage(false, fact({ loading: () => true, text: () => null })),
+    "read": inPage(false, fact()),
+    "nothing to say": inPage(false, fact({ text: () => null })),
+    "read failed": inPage(false, fact({ error: () => "Couldn't read the notes.", text: () => null })),
+  };
+  const SLOT = /<span class="fact-value">((?:(?!<\/?span[\s>])[\s\S]|<span\b[^>]*>[^<]*<\/span>)*)<\/span>/;
+
+  test("the row keeps its height: one value slot, never empty, in every state, and nothing else changes", async () => {
+    const frames = new Set<string>();
+    for (const [state, out] of Object.entries(states)) {
+      assert.equal(out.split('class="fact-value"').length - 1, 1, `${state}: one value slot`);
+      const slot = SLOT.exec(out);
+      assert.ok(slot && slot[1]!.length > 0, `${state}: the value slot is empty: ${out}`);
+      frames.add(out.replace(SLOT, "<slot>").replace(/\saria-busy="true"/, ""));
+    }
+    assert.equal(frames.size, 1, `the row's frame differs between states:\n${[...frames].join("\n")}`);
+  });
+
+  test("busy only while the fact's own read runs", async () => {
+    for (const [state, out] of Object.entries(states)) {
+      const busy = state === "page and fact reading" || state === "fact reading";
+      assert.equal((out.match(/aria-busy="true"/g) ?? []).length, busy ? 1 : 0, `${state}: busy ${busy ? "once, on the row" : "nowhere"}`);
+      if (busy) assert.match(out, /^<div[^>]*class="field row-fact"[^>]*\saria-busy="true"/);
+    }
+  });
+
+  test("while the page's form also reads and the fact has nothing yet, only the page's line speaks; then its own Reading…", async () => {
+    const both = states["page and fact reading"];
+    assert.doesNotMatch(both, /Reading…|Not read yet/);
+    assert.equal(SLOT.exec(both)?.[1], "\u00a0");
+    assert.match(states["fact reading"], /Reading…/);
+    // A fact that has its value says it, whatever the page does.
+    assert.match(inPage(true, fact()), /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
   });
 });
 

@@ -40,16 +40,21 @@ export const JEV_KEY_MIN = 20;
 export const JEV_KEY_MAX = 512;
 
 /**
- * The Jev key box, and PUT /api/settings/decisions/key: trimmed, JEV_KEY_MIN to JEV_KEY_MAX characters, no spaces
- * inside. The box says the first sentence that applies; the route refuses in the same one.
+ * The Jev key box, and PUT /api/settings/decisions/key: trimmed, `min` to `max` characters, no spaces inside. The box
+ * says the first sentence that applies; the route refuses the same keys with JEV_KEY_REFUSAL.
  */
-export const JEV_KEY_RULE: CustomRule = {
+export const JEV_KEY_RULE: CustomRule & { min: number; max: number } = {
   kind: "custom",
   label: "Jev key",
+  min: JEV_KEY_MIN,
+  max: JEV_KEY_MAX,
   issue(text) {
     if (!text) return "Paste a key.";
     if (/\s/.test(text)) return "A key has no spaces.";
-    if (text.length < JEV_KEY_MIN || text.length > JEV_KEY_MAX) return "That doesn't look like a Jev key.";
+    if (text.length < JEV_KEY_RULE.min || text.length > JEV_KEY_RULE.max) return "That doesn't look like a Jev key.";
     return null;
   },
 };
+
+/** What the route says to an agent or API caller for any key the rule refuses: the rule itself, in its own numbers. */
+export const JEV_KEY_REFUSAL = `Paste the whole key: ${JEV_KEY_RULE.min} to ${JEV_KEY_RULE.max} characters, no spaces.`;

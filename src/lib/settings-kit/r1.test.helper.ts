@@ -1387,7 +1387,8 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
   for (const m of out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)) {
     const at = m.index!;
     if (actionRanges.some((r) => r.from <= at && at < r.to)) continue;
-    const off = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    const nativeOff = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    const off = nativeOff || /\saria-disabled="true"/.test(m[0]);
     const owner = ranges.filter((r) => r.from <= at && at < r.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
     if (!owner) {
       const text = m[1] === "button" ? (elementAt(out, at) ?? "").replace(/<[^>]*>/g, "").trim() : "";
@@ -1395,7 +1396,9 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
       continue;
     }
     if (owner.form === inFlight) {
+      // Item 119: while its own form saves, a kit control is aria-disabled (no native disabled), so keyboard focus stays.
       if (!off) problems.push(`${owner.id} (${inFlight.label}) is on while its own form saves: ${m[0]}`);
+      else if (nativeOff) problems.push(`${owner.id} (${inFlight.label}) uses native disabled while its own form saves (aria-disabled keeps focus): ${m[0]}`);
       continue;
     }
     const lockedNow = owner.binding.disabled();

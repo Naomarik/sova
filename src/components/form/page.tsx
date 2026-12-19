@@ -22,7 +22,7 @@ import { sectionState, type SectionWorld } from "../../lib/settings-kit/section"
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
-import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, controlOff, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
 
 export type { OfferRead } from "../../../shared/settings-kit";
 
@@ -237,16 +237,23 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} offer={props.view.offer} />);
   }
   if ("reset" in item) {
-    // Stages each named setting's default, as any edit: Save Changes writes them.
+    // Stages each named setting's default, as any edit: Save Changes writes them. Item 119: off because its own form
+    // saves (no other declared reason), it is aria-disabled and ignores presses, so focus stays on it.
     const fields = item.reset.map((id) => fieldOf(forms, id));
+    const ownSaving = () => !atDefaults(fields) && fields.some((f) => controlOff(f).ariaDisabled === "true");
+    const nativeOff = () => atDefaults(fields) || fields.some((f) => controlOff(f).disabled);
     return (
       <div class="cluster" data-item={item.part}>
         <button
           type="button"
           class="button button-ghost"
-          disabled={fields.some((f) => f.disabled() !== null) || atDefaults(fields)}
+          disabled={nativeOff()}
+          aria-disabled={nativeOff() || ownSaving() ? "true" : undefined}
           aria-describedby={fields.some(rowReading) ? readLineId(props.view.page.screen) : undefined}
-          onClick={() => fields.forEach((f) => f.toDefault())}
+          onClick={() => {
+            if (nativeOff() || ownSaving()) return;
+            fields.forEach((f) => f.toDefault());
+          }}
         >
           {item.label}
         </button>

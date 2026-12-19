@@ -134,3 +134,34 @@ test("a titled section's heading draws its mark frame:<screen>#section-<id>; an 
   assert.doesNotMatch(bare, /frame:alignment#section-opening/, "an untitled section has no heading to mark");
   assert.doesNotMatch(bare, /<h3 class="sec-title"/);
 });
+
+test("no answer at all (a fetch TypeError): the banners say Sova's own sentence, never the browser's \"Failed to fetch\"", async () => {
+  const { UNREACHABLE } = await import("./settings-kit/http");
+  assert.equal(UNREACHABLE, "The Sova server isn't reachable.", "the app's own words (src/lib/api.ts)");
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  let down = true;
+  const offline: Transport = async (path, init) => {
+    if (down) throw new TypeError("Failed to fetch");
+    return t(path, init);
+  };
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), offline, plainCells);
+  await form.load();
+  const read = render(ALIGN, form);
+  assert.deepEqual(banner(read, "frame:alignment#load-error")?.body, "The Sova server isn't reachable. Nothing was changed.");
+  assert.ok(!read.includes("Failed to fetch"), "the browser's words reached the read banner");
+  // Read, then the server goes away before the save.
+  down = false;
+  await form.load();
+  down = true;
+  form.field("alignment.visuals").pick(true);
+  await form.save();
+  const saved = render(ALIGN, form);
+  assert.deepEqual(banner(saved, "frame:alignment#save-error")?.body, "The Sova server isn't reachable. Your saved setting is unchanged.");
+  assert.ok(!saved.includes("Failed to fetch"), "the browser's words reached the save banner");
+  // Another transport error keeps its own words (the proof's in-process app).
+  const { route } = await import("./settings-kit/http");
+  const r = await route(async () => {
+    throw new Error("the app threw");
+  }, "/api/x");
+  assert.deepEqual(r, { ok: false, outcome: "failed", message: "the app threw" });
+});

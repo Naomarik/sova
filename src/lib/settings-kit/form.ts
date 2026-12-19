@@ -28,6 +28,12 @@ export interface FormOptions {
    */
   outside?(id: string): unknown;
   /**
+   * Whether a condition of this computer holds (`available.when`): false means the field can't be changed here, with
+   * `available.because` as its why (item 11). Required when a setting in the form declares `available`, as `outside`
+   * is for an outside condition.
+   */
+  available?(when: string): boolean;
+  /**
    * Why the whole form can't be changed now, in the screen's words, or null: something its own read reports that no
    * declaration says (Merge Queue: the project file has an uncommitted edit, or a save waits for a branch's check).
    * Every field is disabled with it; an edit held for the screen's own confirm (held.ts) won't open or send then.
@@ -167,6 +173,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const c of [d.visibleWhen, d.enabledWhen]) {
       if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give the form outside`);
     }
+    if (d.available && !opts.available) throw new Error(`settings kit: ${d.id} is available only when ${d.available.when} holds: give the form available`);
   }
 
   const read = cells.cell<FormRead<Ids> | null>(null);
@@ -226,8 +233,21 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
   const holds = (c: Condition | undefined): boolean => {
     if (!c) return true;
-    const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside!(c.setting);
+    const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside ? opts.outside(c.setting) : undefined;
     return same(conditionValue(c, v), c.equals);
+  };
+  /**
+   * Whether a declaration is shown now (item 11): its `visibleWhen` holds, and the declaration that condition names
+   * is itself shown (transitive: mesh.subscriptions follows mesh.sync-logins, which follows the mesh.on fact). A loop
+   * in the chain reads as not shown; a rule test refuses one over the declarations.
+   */
+  const shownNow = (id: string, seen: ReadonlySet<string> = new Set()): boolean => {
+    if (seen.has(id)) return false;
+    const d = decls.get(id) ?? knownDeclaration(id);
+    const c = d === undefined || d.kind === "action" ? undefined : (d as { visibleWhen?: Condition }).visibleWhen;
+    if (!c) return true;
+    if (!holds(c)) return false;
+    return shownNow(c.setting, new Set([...seen, id]));
   };
   const fieldDirty = (id: string): boolean => {
     const r = readValues();
@@ -237,7 +257,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
   const formProblem = (): string | null => {
     for (const id of ids) {
-      if (!holds(decls.get(id)!.visibleWhen)) continue;
+      if (!shownNow(id)) continue;
       const p = problemOf(id);
       if (p) return labelled(spec.label, p);
     }
@@ -493,7 +513,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           problem: () => problemOf(id),
           dirty: () => fieldDirty(id),
           atOnce: () => (spec.save === "immediate" ? (atOnce.get()[id] ?? null) : null),
-          shown: () => holds(decl.visibleWhen),
+          shown: () => shownNow(id),
           disabled: () => {
             if (read.get() === null) return loadError.get() ?? "Not read yet.";
             const lock = opts.locked?.() ?? null;
@@ -503,6 +523,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             if (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving") return "Saving…";
             const pinned = pinnedBy(decl, read.get()?.inForce?.[id as Ids]);
             if (pinned) return pinned;
+            if (decl.available && !opts.available!(decl.available.when)) return decl.available.because;
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },
           input(raw: string) {

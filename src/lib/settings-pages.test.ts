@@ -3,8 +3,8 @@
 // as an expected error is a case it must refuse, so `pnpm run typecheck` fails if the contract stops refusing one. The run checks both folders are complete, and the rules the types can't hold (a declaration's kind, save kind
 // and choices aren't in its type), over every page and form.
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
@@ -172,6 +172,109 @@ test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an addre
     if (editor && !editor.settings.every((x) => Object.hasOwn(FORM_TO_COME, x))) bad.push(`${id}'s editor also holds settings whose form exists: it isn't a placeholder`);
     const section = pageOf(s).sections.find((x) => x.items.some((i) => i === (holders[0] as unknown)));
     if (!section || section.items.length !== 1) bad.push(`${id}'s editor shares its section with other items: it isn't a placeholder an address alone opens`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+/**
+ * Page resets whose declaration is still to come, by the declaration their mark names, with why. Shrink-only: an entry
+ * whose declaration exists fails below, so the mark is pointed at it and the label checked as soon as it lands.
+ */
+const RESET_DECLARATION_TO_COME: Readonly<Record<string, string>> = {
+  "alignment.reset": "requested from the close-out builder (the main chat's ruling); its mark is frame:alignment#reset",
+};
+
+/** The declaration a reset's mark names: frame:<screen>#<name> → <screen>.<name>; <id>#<part> → <id>. */
+const declaredBy = (mark: string): string => (mark.startsWith("frame:") ? mark.slice("frame:".length).replace("#", ".") : mark.slice(0, mark.indexOf("#")));
+
+test(`each page reset's typed label is its declaration's, matched by its mark (waiting for its declaration: ${Object.keys(RESET_DECLARATION_TO_COME).join(", ") || "none"})`, () => {
+  const bad: string[] = [];
+  const waiting = new Set<string>();
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("reset" in i)) continue;
+      if (!i.part) {
+        bad.push(`${s}: the reset "${i.label}" has no mark`);
+        continue;
+      }
+      const id = declaredBy(i.part);
+      const d = declOf(id);
+      if (Object.hasOwn(RESET_DECLARATION_TO_COME, id)) {
+        waiting.add(id);
+        if (d) bad.push(`${s}: ${id} is declared now: take it off RESET_DECLARATION_TO_COME`);
+        continue;
+      }
+      if (!d) bad.push(`${s}: the reset "${i.label}" marks ${i.part}, which names no declaration (${id})`);
+      else if (d.label !== i.label) bad.push(`${s}: the reset's label "${i.label}" isn't its declaration's "${d.label}" (${id})`);
+    }
+  }
+  for (const id of Object.keys(RESET_DECLARATION_TO_COME)) if (!waiting.has(id)) bad.push(`${id} is on RESET_DECLARATION_TO_COME but no page reset marks it`);
+  assert.deepEqual(bad, []);
+});
+
+/** The kit's product files (pages, forms, rows, the model, the contracts) and the pilot screen. */
+function kitProductFiles(): string[] {
+  const root = join(import.meta.dirname, "..", "..");
+  const inDir = (dir: string) =>
+    readdirSync(join(root, dir))
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test(\.helper)?\.ts$/.test(f))
+      .map((f) => join(root, dir, f));
+  return [
+    ...inDir("src/lib/settings-pages"),
+    ...inDir("src/lib/settings-forms"),
+    ...inDir("src/components/form"),
+    ...inDir("src/lib/settings-kit"),
+    ...inDir("shared/settings-kit"),
+    join(root, "src/components/AlignmentSettings.tsx"),
+    join(root, "src/lib/alignment-draft.ts"),
+  ];
+}
+
+/** A file's runtime imports (not `import type`, not `export type`), resolved to files; bare packages left out. */
+function runtimeImports(file: string): string[] {
+  const src = readFileSync(file, "utf8");
+  const out: string[] = [];
+  for (const m of src.matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/gm)) {
+    const spec = m[1]!;
+    if (!spec.startsWith(".")) continue;
+    const base = join(dirname(file), spec);
+    const hit = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")].find((p) => existsSync(p) && statSync(p).isFile());
+    if (hit) out.push(hit);
+  }
+  return out;
+}
+
+test("no kit product file reaches shared/settings/index at run time: a screen's chunk carries only its own declarations", () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const index = join(root, "shared/settings/index.ts");
+  const bad: string[] = [];
+  // The kit-wide indexes (all screens' pages and forms) are for tests and lazily loaded kit-wide code only.
+  const wide = new Set([join(root, "src/lib/settings-pages/index.ts"), join(root, "src/lib/settings-forms/index.ts")]);
+  for (const start of kitProductFiles()) {
+    if (wide.has(start)) continue;
+    const seen = new Set<string>();
+    const walk = (file: string, path: string[]): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const next of runtimeImports(file)) {
+        const via = [...path, next.slice(root.length + 1)];
+        if (next === index || wide.has(next)) bad.push(via.join(" → "));
+        else if (next.startsWith(join(root, "src")) || next.startsWith(join(root, "shared"))) walk(next, via);
+      }
+    };
+    walk(start, [start.slice(root.length + 1)]);
+  }
+  assert.deepEqual(bad, [], "import a screen's declarations from shared/settings/<screen>.ts, never the index");
+});
+
+test("each forms file with forms hands the kit its own screen's declarations, from its own file", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    if ((FORMS[s] as readonly unknown[]).length === 0) continue;
+    const src = readFileSync(join(import.meta.dirname, "settings-forms", `${s}.ts`), "utf8");
+    const imp = new RegExp(`import \\{ (\\w+) \\} from "\\.\\./\\.\\./\\.\\./shared/settings/${s}";`).exec(src);
+    if (!imp) bad.push(`${s}: imports no declarations from shared/settings/${s}.ts`);
+    else if (!new RegExp(`knowDeclarations\\(${imp[1]}\\)`).test(src)) bad.push(`${s}: doesn't hand ${imp[1]} to knowDeclarations`);
   }
   assert.deepEqual(bad, []);
 });

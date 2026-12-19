@@ -13,6 +13,7 @@ import { declOf } from "../../../shared/settings/index";
 import type { Setting } from "../../../shared/settings/declare";
 import { plainCells } from "./cells";
 import { createForm } from "./form";
+import "./all-declarations.test.helper";
 
 export interface TestState<T> {
   /** What the read answers (stored, else its default). Default: the declaration's default. */

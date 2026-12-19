@@ -9,6 +9,7 @@ import { describe, test } from "node:test";
 import type { EditorProps, FormRead, FormSpec } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
+import "./settings-kit/all-declarations.test.helper";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");

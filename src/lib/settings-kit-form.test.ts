@@ -11,6 +11,7 @@ import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../..
 import { plainCells } from "./settings-kit/cells";
 import { createForm, parseTyped } from "./settings-kit/form";
 import { route, readRoute } from "./settings-kit/http";
+import "./settings-kit/all-declarations.test.helper";
 
 const MB = 1024 * 1024;
 type Org = "organizations.messages-max" | "organizations.photos" | "organizations.photo-mb";

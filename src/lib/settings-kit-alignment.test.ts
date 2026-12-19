@@ -13,6 +13,7 @@ import { PAGE } from "./settings-pages/alignment";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).
@@ -105,7 +106,7 @@ test("the sections are the brief's, in order, and every hint is today's, timing 
   const { form } = await loaded();
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["choices", "review", "connected", "defaults"]);
-  assert.match(out, /<button type="button" class="button button-ghost"[^>]*>Reset Alignment to Defaults<\/button>/, "the unheaded last block's button");
+  assert.match(out, /<div class="cluster" data-item="frame:alignment#reset"><button type="button" class="button button-ghost"[^>]*>Reset Alignment to Defaults<\/button>/, "the unheaded last block's button, under its mark");
   assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Plan choices", "Adversarial review", "Connected settings"]);
   for (const words of [
     "Either way, nothing is built until you confirm a card. Reaches open chats at their next message.",

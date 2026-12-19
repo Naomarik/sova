@@ -1,6 +1,11 @@
 import type { AlignSettingsInfo, WebSettings } from "../../../shared/protocol";
 import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import { ALIGNMENT } from "../../../shared/settings/alignment";
+import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
+
+// This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
+knowDeclarations(ALIGNMENT);
 
 type Ids = SettingIdsOf<"alignment">;
 

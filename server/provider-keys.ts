@@ -14,7 +14,7 @@ import { keyWord, readFireworksFile } from "./fireworks/list-file";
 import { fireworksKeyChanged } from "./harness/pi/fireworks";
 import { lastModelCheck, modelCheck, setModelCheckKey } from "./harness/pi/model-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
-import { piProviderKeys } from "./harness/pi/sign-in";
+import { apiKeyInForce, ENV_KEYS, piAuthPath, piProviderKeys } from "./harness/pi/sign-in";
 import { keyFingerprint } from "./key-fingerprint";
 import { localRequest } from "./mesh/proxy";
 import { readModelPolicy } from "./model-policy";
@@ -41,14 +41,8 @@ export const TAB_PROVIDERS: { provider: string; tab: Exclude<ProviderKeyTab, "ot
 ];
 const TAB_OF = new Map(TAB_PROVIDERS.map((t) => [t.provider, t]));
 
-/** The environment variable whose key serves a provider when nothing is saved here (pi reads the same ones). */
-export const ENV_KEYS: Record<string, string> = {
-  anthropic: "ANTHROPIC_API_KEY",
-  openai: "OPENAI_API_KEY",
-  deepseek: "DEEPSEEK_API_KEY",
-  zai: "ZAI_API_KEY",
-  fireworks: "FIREWORKS_API_KEY",
-};
+/** The environment variable whose key serves a provider when nothing is saved here (pi reads the same ones): the owner's list. */
+export { ENV_KEYS };
 
 /** What one check of a key with its provider came to. `status` is the HTTP status of a refusal. */
 export type KeyCheck = { result: "accepted" } | { result: "refused"; status?: number } | { result: "unreachable"; error: string };
@@ -178,7 +172,7 @@ export class ProviderKeysService {
 
   constructor(opts: ProviderKeysOptions = {}) {
     this.opts = opts;
-    this.keys = opts.keys ?? piProviderKeys(() => join(agentRoot(), "auth.json"), () => join(agentRoot(), "models.json"));
+    this.keys = opts.keys ?? piProviderKeys(piAuthPath, () => join(agentRoot(), "models.json"));
     this.checkers = opts.checkers ?? CHECKERS;
   }
 
@@ -232,13 +226,14 @@ export class ProviderKeysService {
     return this.otherList;
   }
 
-  /** The key in use for `provider`: the one saved here wins, else the environment's. */
+  /** The key in use for `provider`: the one saved here wins, else the environment's (the owner's read point answers the inherited key). */
   private inUse(provider: string): { key: string; source: "saved" | "env" } | null {
     const stored = this.keys.storedKey(provider);
     if (stored.kind === "key") return { key: stored.key, source: "saved" };
-    const envName = ENV_KEYS[provider];
-    const value = envName ? (this.opts.env ?? (() => process.env))()[envName] : undefined;
-    if (stored.kind === "none" && value) return { key: value, source: "env" };
+    if (stored.kind !== "none") return null;
+    const inForce = apiKeyInForce(provider, { env: (this.opts.env ?? (() => process.env))() })["accounts.api-keys"];
+    const value = inForce.value[provider];
+    if (inForce.why === "inherited" && typeof value === "string") return { key: value, source: "env" };
     return null;
   }
 

@@ -54,30 +54,61 @@ export function parseAlignWorkerCard(value: unknown): AlignWorkerCardSetting | {
 export const alignWorkerCardText = (on: boolean): string => `${JSON.stringify({ version: 1, on: on === true }, null, 2)}\n`;
 
 /**
- * The switch as the file holds it: `state` says whether it is absent, fine or malformed (with the reasons),
- * and `value` is always a whole setting (off when it is not ok). Never throws, and never writes.
+ * The switch as Sova's settings kit reads it (its read point's shape, written here so this module imports nothing of
+ * Sova's): the value in force, what is stored (undefined: nothing, or a file the strict parse refuses) and why.
  */
-export function readAlignWorkerCard(agentDir: string): { state: "absent" | "ok" | "malformed"; file: string; value: AlignWorkerCardSetting; errors?: string[] } {
+export type AlignWorkerCardInForce = {
+	"experimental.plan-to-workers": { value: boolean; why: "stored" | "default"; stored: boolean | undefined };
+};
+
+type FileRead = { state: "absent" | "ok" | "malformed"; file: string; doc?: unknown; parsed?: AlignWorkerCardSetting; errors?: string[] };
+
+/** The file, read once: absent, a whole setting the strict parse accepts, or malformed with the reasons. Never throws. */
+function readFile(agentDir: string): FileRead {
 	const file = alignWorkerCardPath(agentDir);
 	let text: string;
 	try {
 		text = readFileSync(file, "utf8");
 	} catch {
-		return { state: "absent", file, value: defaultAlignWorkerCard() };
+		return { state: "absent", file };
 	}
-	let data: unknown;
+	let doc: unknown;
 	try {
-		data = JSON.parse(text);
+		doc = JSON.parse(text);
 	} catch {
-		return { state: "malformed", file, value: defaultAlignWorkerCard(), errors: ["The file is not valid JSON."] };
+		return { state: "malformed", file, errors: ["The file is not valid JSON."] };
 	}
-	const parsed = parseAlignWorkerCard(data);
-	if ("error" in parsed) return { state: "malformed", file, value: defaultAlignWorkerCard(), errors: [parsed.error] };
-	return { state: "ok", file, value: parsed };
+	const parsed = parseAlignWorkerCard(doc);
+	if ("error" in parsed) return { state: "malformed", file, doc, errors: [parsed.error] };
+	return { state: "ok", file, doc, parsed };
+}
+
+/** The switch over one read: `on` as the strict parse reads it when the file holds it, else off. */
+function inForceOf(read: FileRead): AlignWorkerCardInForce {
+	const stored = read.parsed && isRecord(read.doc) && Object.hasOwn(read.doc, "on") ? read.parsed.on : undefined;
+	return { "experimental.plan-to-workers": stored === undefined ? { value: false, why: "default", stored: undefined } : { value: stored, why: "stored", stored } };
+}
+
+/**
+ * The file's one read point (Sova's settings kit, rule R3): the switch's value in force, what is stored and why, read
+ * afresh at every call. Every reader below answers through it.
+ */
+export function alignWorkerCardInForce(agentDir: string): AlignWorkerCardInForce {
+	return inForceOf(readFile(agentDir));
+}
+
+/**
+ * The switch as the file holds it: `state` says whether it is absent, fine or malformed (with the reasons),
+ * and `value` is always a whole setting, the value in force (off when it is not ok). Never throws, and never writes.
+ */
+export function readAlignWorkerCard(agentDir: string): { state: "absent" | "ok" | "malformed"; file: string; value: AlignWorkerCardSetting; errors?: string[] } {
+	const read = readFile(agentDir);
+	const value: AlignWorkerCardSetting = { version: 1, on: inForceOf(read)["experimental.plan-to-workers"].value };
+	return { state: read.state, file: read.file, value, ...(read.errors ? { errors: read.errors } : {}) };
 }
 
 /** The switch as the engine reads it, at every worker start and every turn: off unless the file says `on`. */
-export const alignWorkerCardOn = (agentDir: string): boolean => readAlignWorkerCard(agentDir).value.on;
+export const alignWorkerCardOn = (agentDir: string): boolean => alignWorkerCardInForce(agentDir)["experimental.plan-to-workers"].value;
 
 /**
  * Write the switch whole, atomically (tmp + rename in the same folder), or refuse with the reason: a file

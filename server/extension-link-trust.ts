@@ -7,6 +7,9 @@
 // the screen draws its rows; a server whose extensions never ask writes nothing.
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { EXTENSIONS } from "../shared/settings/extensions";
 import { approvalOf, codeReadingOf, entryHash, trustDecided } from "./extension-gate";
 import { listedExtension } from "./extensions";
 import { stateRoot } from "./state-root";
@@ -19,18 +22,39 @@ interface LinkTrustFile {
   trusted: Record<string, { approval: string; at: string }>;
 }
 
-function read(): LinkTrustFile {
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** The file as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
+function trustDoc(file: string): unknown {
   try {
-    const raw = JSON.parse(readFileSync(linkTrustFile(), "utf8")) as Partial<LinkTrustFile> | null;
-    if (raw?.version === 1 && raw.trusted && typeof raw.trusted === "object" && !Array.isArray(raw.trusted)) return { version: 1, trusted: raw.trusted };
+    return JSON.parse(readFileSync(file, "utf8")) as unknown;
   } catch {
-    // none, or unreadable: no extension is trusted
+    return undefined;
   }
-  return { version: 1, trusted: {} };
 }
 
-/** The file as this module reads it (the Settings declarations check their reading of it against this). */
-export const readLinkTrustFile = (): LinkTrustFile => read();
+/** Settings → Extensions' read point's answer for link trust: the trusts in force, what is stored and why. */
+export type LinkTrustInForce = InForceOf<"extensions.link-trust">;
+
+/**
+ * The one read point of an extension's link trust (rule R3): the trusts in force — a version 1 file's `trusted`
+ * record as written — what is stored and why, by the shared in-force rule over its declaration, read afresh at every
+ * call. A missing, unreadable or malformed file trusts none (the default, {}). readLinkTrustFile (the file's shape) and
+ * linkTrusted (one extension's standing against what is approved now) answer through it.
+ */
+export function linkTrustInForce(file = linkTrustFile()): LinkTrustInForce {
+  return {
+    "extensions.link-trust": inForce(EXTENSIONS["extensions.link-trust"], {
+      doc: trustDoc(file),
+      parse: (raw) => (isRecord(raw) ? raw : undefined),
+    }),
+  };
+}
+
+/** The file as this module reads it (the Settings declarations check their reading of it against this): the trusts
+    through the read point, an empty record when none is stored. */
+export const readLinkTrustFile = (): LinkTrustFile => ({ version: 1, trusted: linkTrustInForce()["extensions.link-trust"].value as LinkTrustFile["trusted"] });
+
 function write(file: LinkTrustFile): void {
   mkdirSync(dirname(linkTrustFile()), { recursive: true });
   writeFileAtomic(linkTrustFile(), `${JSON.stringify(file, null, 2)}\n`);
@@ -50,7 +74,7 @@ function approvalKey(id: string): string | null {
 
 /** The person lets this extension link computers without asking, for the version now approved and on. */
 export function linkTrusted(id: string): boolean {
-  const t = read().trusted[id];
+  const t = linkTrustInForce()["extensions.link-trust"].value[id] as { approval?: string } | undefined;
   if (!t) return false;
   const key = approvalKey(id);
   return key !== null && t.approval === key;
@@ -71,13 +95,13 @@ export function setLinkTrust(id: string, on: boolean): void {
   if (!on) return forgetLinkTrust(id);
   const key = approvalKey(id);
   if (key === null) throw new LinkTrustRefusal("Turn this extension on, approved as it is now, first. Nothing changed.", 409);
-  const file = read();
+  const file = readLinkTrustFile();
   write({ version: 1, trusted: { ...file.trusted, [id]: { approval: key, at: new Date().toISOString() } } });
 }
 
 /** Off (the switch, or the extension removed). Writes only when it was there. */
 export function forgetLinkTrust(id: string): void {
-  const file = read();
+  const file = readLinkTrustFile();
   if (!Object.hasOwn(file.trusted, id)) return;
   const trusted = { ...file.trusted };
   delete trusted[id];

@@ -336,3 +336,53 @@ test("a refused save a drawn row says: the row carries the reason and its words 
   const full = banner(plainPage, "frame:decisions#save-error");
   assert.equal(full?.body, "Fallback model: that model is off for subagents. Your saved settings are unchanged.");
 });
+
+test("item 107: a page model row's couldn't-check banner follows the screen's offer read; Check Again calls its retry once; a successful re-read clears it, a failed one keeps it", async () => {
+  const { createSignal } = await import("solid-js");
+  const { checkAgain } = await import("../components/form/model-catalog");
+  const value = { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" };
+  const spec: FormSpec<any> = {
+    screen: "summaries",
+    label: "Session titles",
+    save: "staged",
+    settings: ["summaries.titles-primary"],
+    read: async () => ({ values: { "summaries.titles-primary": value } }),
+    write: async () => ({ ok: true, read: { values: { "summaries.titles-primary": value } } }),
+  };
+  const form = createForm(spec as never, (async () => Response.json({})) as Transport, plainCells);
+  await form.load();
+  const unchecked = { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" };
+  const page = {
+    screen: "summaries",
+    sections: [{ id: "titles", title: "Session titles", items: [{ row: "summaries.titles-primary", copy: { picker: "worker", unchecked } }] }],
+  } as Page<any>;
+  const words = { readFailed: "Couldn't read the session title settings." };
+  const [failed, setFailed] = createSignal(true);
+  let retries = 0;
+  let succeeds = false;
+  const offer = {
+    failed: () => failed(),
+    retry: () => {
+      retries++;
+      if (succeeds) setFailed(false);
+    },
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer }));
+  const first = draw();
+  assert.match(first, /<div data-item="summaries\.titles-primary#options-unchecked">/);
+  assert.ok(first.includes("Couldn't check which models are offered."), "the banner's title");
+  assert.ok(first.includes("Your saved choices stay, marked not verified."), "the banner's body");
+  assert.match(first, />Check Again<\/button>/);
+  // Check Again calls the screen's read's retry exactly once; a failed re-read keeps the banner.
+  checkAgain(offer.retry);
+  assert.equal(retries, 1, "Check Again calls the offer read's retry exactly once");
+  assert.match(draw(), /#options-unchecked/, "a failed re-read keeps the couldn't-check banner");
+  // A successful re-read clears the state: the banner goes away.
+  succeeds = true;
+  checkAgain(offer.retry);
+  assert.equal(retries, 2);
+  assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the couldn't-check banner");
+  // No offer read, no failure: no banner, and no Check Again.
+  const plainOut = html(() => kit.PageView({ page, forms: [form], words }));
+  assert.doesNotMatch(plainOut, /#options-unchecked/);
+});

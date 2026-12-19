@@ -52,3 +52,48 @@ export const OPTIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
 export const IMMEDIATE_SPECS: readonly FormSpec<any>[] = [
   { screen: "general", label: "Summary line", save: "immediate", settings: ["general.summary-line"], read: unread, write: unwritten },
 ];
+
+// Item 107: a screen's live offer read, with named states driving its failure (the "couldn't check" banners follow it).
+const [offerFailed, setOfferFailed] = (await import("solid-js")).createSignal(false);
+export const OFFER_WORDS = { readFailed: "Couldn't read the test settings." };
+export const OFFER = { failed: () => offerFailed(), retry: () => undefined };
+export const OFFER_STATES = {
+  "offer-failed": {
+    shows: [],
+    enter: async () => {
+      setOfferFailed(true);
+      return {};
+    },
+  },
+  "offer-working": {
+    shows: [],
+    enter: async () => {
+      setOfferFailed(false);
+      return {};
+    },
+  },
+};
+
+// Item 111: named states for the visit-end race: the second state holds an action error while the first does not.
+import { createAction } from "./actions";
+import { plainCells } from "./cells";
+import { SETTINGS } from "../../../shared/settings/index";
+const VISIT_TRANSPORT = async () => new Response("{}");
+export const VISIT_ACTION = createAction(
+  SETTINGS["general.check-now"],
+  async () => ({ status: "failed", message: "r1: the press failed", partial: false }),
+  VISIT_TRANSPORT,
+  plainCells,
+);
+export const VISIT_WORDS = { readFailed: "Couldn't read the test settings." };
+export const VISIT_ACTIONS = { "general.check-now": VISIT_ACTION };
+export const VISIT_STATES = {
+  "visit-first": { shows: [], enter: async () => ({}) },
+  "visit-held": {
+    shows: [],
+    enter: async () => {
+      await VISIT_ACTION.press(async () => true);
+      return {};
+    },
+  },
+};

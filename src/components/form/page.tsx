@@ -210,6 +210,13 @@ export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): 
   return form.field(id);
 }
 
+/** A page item's drawer by key; a page drawing it without its drawer throws naming the prop and the item, never a silent blank. */
+function drawerOf<K extends keyof NonNullable<PageViewProps<Screen>["rowDrawers"]>>(drawers: PageViewProps<Screen>["rowDrawers"], key: K, id: string): NonNullable<NonNullable<PageViewProps<Screen>["rowDrawers"]>[K]> {
+  const drawer = drawers?.[key];
+  if (!drawer) throw new Error(`PageView needs rowDrawers.${key} for ${id}`);
+  return drawer as never;
+}
+
 /**
  * A setting's row, by its declared kind. A model or list row is drawn by the screen's own drawer (item 138), so the
  * row's code sits in that screen's chunk, never the shared page chunk; with no drawer PageView throws, naming the
@@ -224,9 +231,7 @@ function Row(props: {
 }): JSX.Element {
   const kind = props.field.decl.kind;
   if (kind === "model" || kind === "list") {
-    const drawer = props.drawers?.[kind];
-    if (!drawer) throw new Error(`PageView needs rowDrawers.${kind} for ${props.field.decl.id}`);
-    const Drawer = drawer as unknown as Component<RowDrawerProps>;
+    const Drawer = drawerOf(props.drawers, kind, props.field.decl.id) as unknown as Component<RowDrawerProps>;
     return <Drawer field={props.field} copy={props.copy} offer={props.offer} />;
   }
   // Items 24, 142 (147): a choice drawn as a select or with its options from another setting's live value is the
@@ -235,9 +240,7 @@ function Row(props: {
     const copy = props.copy as { as?: string } | undefined;
     const optionsFrom = (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined;
     if (copy?.as === "select" || optionsFrom) {
-      const drawer = props.drawers?.select;
-      if (!drawer) throw new Error(`PageView needs rowDrawers.select for ${props.field.decl.id}`);
-      const Drawer = drawer as unknown as Component<RowDrawerProps>;
+      const Drawer = drawerOf(props.drawers, "select", props.field.decl.id) as unknown as Component<RowDrawerProps>;
       return <Drawer field={props.field} copy={props.copy} values={props.values} />;
     }
   }
@@ -275,22 +278,18 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
     // Item 151 trim: a page fact row is its own drawer module (FACT_ROW_DRAWER), so the shared page chunk carries none
     // of it; without the drawer PageView throws, never a silent blank row.
-    const drawer = props.view.rowDrawers?.fact;
-    if (!drawer) throw new Error(`PageView needs rowDrawers.fact for ${item.fact}`);
-    const Drawer = drawer as unknown as Component<{ fact: FactBinding; hint?: string }>;
+    const Drawer = drawerOf(props.view.rowDrawers, "fact", item.fact) as unknown as Component<{ fact: FactBinding; hint?: string }>;
     return addressed(<Drawer fact={fact} hint={item.hint} />);
   }
   if ("button" in item) {
     const action = props.view.actions?.[item.button];
     if (!action || !("press" in action)) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the button ${item.button}, which the screen doesn't bind`);
-    const Drawer = props.view.rowDrawers?.button as Component<ButtonItemDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.button for ${item.button}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "button", item.button) as unknown as Component<ButtonItemDrawerProps>;
     return addressed(<Drawer action={action as ButtonBinding} hint={item.hint} />);
   }
   if ("group" in item) {
     // Item 68 trim: a group (and its fold) is the screen's group drawer (GROUP_DRAWER); missing throws naming the prop.
-    const Drawer = props.view.rowDrawers?.group as Component<GroupDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.group for ${props.path}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "group", props.path) as unknown as Component<GroupDrawerProps>;
     const head = item.group as string | { switch: string };
     const switchId = typeof head === "object" && head !== null ? (head as { switch: string }).switch : undefined;
     const where = pageWhereTag(
@@ -329,8 +328,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   }
   if ("reset" in item) {
     // Item 68 trim: a reset item's button is its own drawer module (RESET_ITEM_DRAWER); no drawer throws, never silent.
-    const Drawer = props.view.rowDrawers?.reset as Component<ResetDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.reset for ${item.part ?? item.label}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "reset", item.part ?? item.label) as unknown as Component<ResetDrawerProps>;
     return addressed(<Drawer screen={props.view.page.screen} label={item.label} part={item.part} fields={item.reset.map((id) => fieldOf(forms, id))} />);
   }
   throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit doesn't draw yet (${Object.keys(item)[0]})`);
@@ -423,10 +421,16 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
     if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${s.suffix}, which the screen doesn't draw`);
     return draw({ forms: props.view.forms, reading: pageReading(props.view.forms) });
   };
+  // Item 75: the section's head reset (Section.reset), drawn in the section's head by the screen's reset drawer.
+  const headReset = (): JSX.Element | null => {
+    const r = s.reset;
+    if (!r) return null;
+    const Drawer = drawerOf(view.rowDrawers, "reset", r.part ?? r.label) as unknown as Component<ResetDrawerProps>;
+    return <Drawer screen={screen} label={r.label} part={r.part} fields={r.settings.map((id) => fieldOf(view.forms, id))} />;
+  };
   // Item 68: a folded section is the screen's fold drawer (FOLD_DRAWER; a fold without it throws naming the prop).
   if (s.fold) {
-    const Drawer = props.view.rowDrawers?.fold as Component<FoldDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.fold for ${s.id}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "fold", s.id) as unknown as Component<FoldDrawerProps>;
     return (
       <Show when={!hidden()}>
         <Drawer
@@ -437,7 +441,16 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
           fold={s.fold}
           section={s as Section<any>}
           where={where()?.word}
-          head={props.line ? () => <ReadLine screen={screen} loading={props.line!()} /> : undefined}
+          head={
+            props.line || s.reset
+              ? () => (
+                  <>
+                    {props.line ? <ReadLine screen={screen} loading={props.line()} /> : null}
+                    {headReset()}
+                  </>
+                )
+              : undefined
+          }
           renderItems={(items, prefix) => <For each={items as readonly PageItem<Screen>[]}>{(it, i) => <Item item={it} view={view} sectionId={s.id} path={`${prefix}/${i()}`} />}</For>}
           prefix={s.id}
         />
@@ -453,13 +466,22 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   return (
     <Show when={!hidden()}>
       <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
-        <Show when={s.title || props.line}>
+        <Show when={s.title || props.line || s.reset}>
           <div class="sec-head">
-            <Show when={props.line} fallback={title(s.title!)}>
+            <Show
+              when={props.line}
+              fallback={
+                <div class="cluster">
+                  {s.title ? title(s.title) : null}
+                  {headReset()}
+                </div>
+              }
+            >
               {(line) => (
                 <div class="cluster">
                   <Show when={s.title}>{(t) => title(t())}</Show>
                   <ReadLine screen={screen} loading={line()()} />
+                  {headReset()}
                 </div>
               )}
             </Show>

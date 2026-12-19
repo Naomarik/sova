@@ -103,6 +103,12 @@ export function rowWhy(field: RowBinding<any>): () => string | null {
   return () => (field.form.loaded() ? field.disabled() : null);
 }
 
+/** A row's why line (off for a reason): its words under the row, marked `#pinned` or `#unavailable` when so. */
+export function WhyLine(props: { field: RowBinding<any>; fid: string }): JSX.Element {
+  const why = rowWhy(props.field);
+  return <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${props.fid}-why`} data-item={whyMark(props.field)}>{w()}</span>}</Show>;
+}
+
 /**
  * Whether the row is pinned: a setting declared `pinnedWhenOverridden` (or a part whose own read point says so) that
  * its read point says is overridden. Its control is then off, it shows the value in force, and its why line carries
@@ -288,33 +294,28 @@ export function SwitchRow(props: RowProps<boolean>) {
         <Show
           when={checkbox()}
           fallback={
-            <>
-              <label class="toggle toggle-switch spread">
-                <span class="toggle-text">
-                  <span class="toggle-title">{text()}</span>
-                </span>
-                {control("switch")}
-                <span class="toggle-box" aria-hidden="true" />
-              </label>
-              <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-            </>
+            <label class="toggle toggle-switch spread">
+              <span class="toggle-text">
+                <span class="toggle-title">{text()}</span>
+              </span>
+              {control("switch")}
+              <span class="toggle-box" aria-hidden="true" />
+            </label>
           }
         >
           {/* Today's Profiles checkbox (Toggle without switch): input, box, then its label beside it. */}
-          <>
-            <label class="toggle">
-              {control(undefined)}
-              <span class="toggle-box" aria-hidden="true" />
-              <span>{text()}</span>
-            </label>
-            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-          </>
+          <label class="toggle">
+            {control(undefined)}
+            <span class="toggle-box" aria-hidden="true" />
+            <span>{text()}</span>
+          </label>
         </Show>
+        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={rowValue(field) === true ? "on" : "off"} />
         </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -401,7 +402,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={stateKey()} />
         </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </fieldset>
     </Show>
@@ -485,7 +486,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
     <Show when={field.shown()}>
       <div class="row-number" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -529,7 +530,7 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
         ) : (
           <TextField {...box} onKeyDown={onKeyDown} />
         )}
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>

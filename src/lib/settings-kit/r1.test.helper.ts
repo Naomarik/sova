@@ -1322,6 +1322,30 @@ export function suffixProblems(page: Page<Screen>, out: string, viewText: (name:
 }
 
 /**
+ * Item 75: a section's head reset (`Section.reset`) is drawn inside that section's head (`.sec-head`), by the screen's
+ * reset drawer, with its part's parity mark (when given) and its label; a missing button or one outside the head is
+ * red. A section not drawn in this render (hidden by a condition) is checked in its own state.
+ */
+export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: string): string[] {
+  const problems: string[] = [];
+  for (const sec of page.sections) {
+    const r = sec.reset;
+    if (!r) continue;
+    const el = elementsByAttribute(out, "data-section", sec.id)[0];
+    if (!el) continue;
+    const at = el.indexOf('<div class="sec-head">');
+    const head = at < 0 ? "" : (elementAt(el, at) ?? "");
+    if (!head) {
+      problems.push(`${sec.id}: a section with a head reset draws no section head`);
+      continue;
+    }
+    if (r.part !== undefined && !head.includes(`data-item="${r.part}"`)) problems.push(`${sec.id}: its head reset (${r.part}) isn't drawn inside the section head`);
+    if (!textOf(head).includes(r.label)) problems.push(`${sec.id}: its head reset doesn't say "${r.label}" in the section head`);
+  }
+  return problems;
+}
+
+/**
  * Item 80's (and 99's) checks over a page's editors and views, from the renders of its states: an editor declares the
  * actions (`editor.actions`) and facts (`editor.facts`) it draws, and a view the facts (`view.facts`) and actions
  * (`view.actions`) it draws. Each declared
@@ -2483,6 +2507,11 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       [...hideLabelProblems(ready, page as Page<Screen>), ...named.flatMap((n) => hideLabelProblems(n.out, page as Page<Screen>).map((p) => `state ${n.name}: ${p}`))],
       `${screen}: text rows whose label is shown or hidden wrongly`,
+    );
+    // Item 75: each section's head reset is drawn inside its section head, with its mark and label.
+    fail(
+      [...sectionResetProblems(screen, page as Page<Screen>, ready), ...named.flatMap((n) => sectionResetProblems(screen, page as Page<Screen>, n.out).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: section head resets missing from their section head`,
     );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.

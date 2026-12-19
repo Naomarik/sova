@@ -700,3 +700,34 @@ test("R1's named states carry the forms they drew over, so a composite editor dr
   assert.notEqual(bare, listed.out);
   assert.deepEqual(r1.rowNameProblems(bare, listed.forms), [`${fx.TRUST} is named "null", not "Let it link computers without asking"`]);
 });
+
+test("R1 reads a screen's named states from a test helper module beside the component (R1Parts.helper) and refuses states exported by a component", async () => {
+  const { mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const component = new URL("../components/AlignmentSettings.tsx", import.meta.url);
+  const dir = fileURLToPath(new URL("../../.cache/", import.meta.url));
+  mkdirSync(dir, { recursive: true });
+  const helperFile = join(dir, `r1-split-${process.pid}.test.helper.tsx`);
+  writeFileSync(helperFile, `export const HELPER_STATES = { "alignment.review#on": { shows: [], enter: () => ({}) } };\n`);
+  try {
+    // Words and views come from the component; the named states from the helper beside it.
+    const screen = await r1.loadR1Screen("alignment", { component, words: "ALIGNMENT_WORDS", views: "ALIGNMENT_VIEWS", helper: pathToFileURL(helperFile), states: "HELPER_STATES" });
+    assert.equal((screen.words as { readFailed: string }).readFailed, "Couldn't read the alignment settings.");
+    assert.ok(screen.views?.connected);
+    assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on"]);
+    // R1Parts.helper must name a test helper, never a component.
+    await assert.rejects(
+      () => r1.loadR1Screen("alignment", { component, helper: component, words: "ALIGNMENT_WORDS" }),
+      /R1Parts\.helper must name a test helper module \(a \*\.test\.helper\.tsx file beside the component\), never a component/,
+    );
+    // A component exporting its R1 named states is refused.
+    await assert.rejects(
+      () => r1.loadR1Screen("alignment", { component, words: "ALIGNMENT_WORDS", views: "ALIGNMENT_VIEWS", states: "ALIGNMENT_VIEWS" }),
+      /AlignmentSettings\.tsx exports the R1 named states "ALIGNMENT_VIEWS": a screen's component exports no R1States; move them to a test helper beside it/,
+    );
+  } finally {
+    rmSync(helperFile, { force: true });
+  }
+});

@@ -261,7 +261,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "models": [],
   "accounts": [],
   "mcp-servers": [],
-  "search": [["overall","",1,["search.local-service"]],["sources","",1,[]],["helpers","",1,[]],["stored-in","",1,[]]],
+  "search": [["overall","",1,["search.local-service","search.engine","search.start"]],["sources","Sources",1,["search.sources"]],["helpers","Helper programs",1,["search.helpers"]],["stored-in","Stored in",1,[]]],
   "extensions": [],
   "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],
   "profiles": [["profiles","",0,["profiles.helpers"]]],

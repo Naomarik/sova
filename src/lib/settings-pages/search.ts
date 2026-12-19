@@ -8,7 +8,8 @@ import type { Page } from "../../../shared/settings-kit";
  * The declared switch is the page's one row. The facts (the container engine, the sources and the helpers) and the
  * Try Again action are drawn by the screen's own views (src/components/SearchSettings.tsx), over the same server
  * standing the switch reads, so each shows its state's parity marks and Try Again appears only when it can start
- * the service. The sections' headings carry their counts (Sources · n, Helper programs · n) from that standing.
+ * the service. Sources and Helper programs are titled sections whose live suffixes draw their counts (" · n", an
+ * ellipsis before the first answer) from that standing; Stored in is the kit's titled section.
  */
 export const PAGE = {
   screen: "search",
@@ -37,12 +38,12 @@ export const PAGE = {
             "search.local-service#failed",
           ],
         },
-        { view: "engine", parts: ["search.engine#not-checked", "search.engine#none", "search.engine#found"] },
-        { view: "foot", parts: ["search.start#failed"] },
+        { view: "engine", parts: ["search.engine#not-checked", "search.engine#none", "search.engine#found"], facts: ["search.engine"] },
+        { view: "foot", parts: ["search.start#failed"], actions: ["search.start"] },
       ],
     },
-    { id: "sources", items: [{ view: "sources", parts: ["search.sources#list"] }] },
-    { id: "helpers", items: [{ view: "helpers", parts: ["search.helpers#list"] }] },
-    { id: "stored-in", items: [{ view: "stored-in", parts: ["frame:search#stored-in"] }] },
+    { id: "sources", title: "Sources", suffix: "sources-title", items: [{ view: "sources", parts: ["search.sources#list"], facts: ["search.sources"] }] },
+    { id: "helpers", title: "Helper programs", suffix: "helpers-title", items: [{ view: "helpers", parts: ["search.helpers#list"], facts: ["search.helpers"] }] },
+    { id: "stored-in", title: "Stored in", items: [{ view: "stored-in", parts: ["frame:search#stored-in"] }] },
   ],
 } as const satisfies Page<"search">;

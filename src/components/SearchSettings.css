@@ -91,9 +91,6 @@
 }
 .search-screen .search-engine .fact-value { min-width: 0; text-align: right; color: var(--color-ink); overflow-wrap: anywhere; }
 
-/* Section heads our views draw inside the section body (their headings carry the live counts). */
-.search-screen .sec-body > .sec-head { margin-bottom: calc(var(--space-3) - var(--space-4)); }
-
 .search-screen .search-facts {
   list-style: none;
   margin: 0;

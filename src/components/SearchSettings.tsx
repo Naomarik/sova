@@ -1,4 +1,5 @@
 import { For, Show, type JSX } from "solid-js";
+import type { SearchSettingsInfo } from "../../shared/protocol";
 import { SEARCH } from "../../shared/settings/search";
 import { getSearchSettings } from "../lib/api";
 import { createSearchScreen, type SearchViewSource } from "../lib/search-screen";
@@ -95,11 +96,11 @@ function Engine(props: { source: SearchViewSource }) {
   return (
     <Show when={info()}>
       {(it) => (
-        <div class="field row-fact search-engine" data-item="search.engine">
-          <span class="field-label">{SEARCH["search.engine"].label}</span>
-          <span class="fact-value" data-item={`search.engine#${enginePart(it().local)}`}>
-            {engineLine(it().local)}
+        <div class="field row-fact search-engine" data-item={`search.engine#${enginePart(it().local)}`}>
+          <span class="field-label" data-item="search.engine">
+            {SEARCH["search.engine"].label}
           </span>
+          <span class="fact-value">{engineLine(it().local)}</span>
         </div>
       )}
     </Show>
@@ -129,19 +130,15 @@ function Foot(props: { source: SearchViewSource }) {
   );
 }
 
-/** One fact row of Sources or Helper programs: name and meta left, status chip right, the reason under. */
-function FactList(props: { heading: string; titleId: string; part: string; children: JSX.Element }) {
+/** One fact row of Sources or Helper programs: name and meta left, status chip right, the reason under. The
+ * heading (title and live count) is the kit's titled section, `settings-search-<section>-title`. */
+function FactList(props: { titleId: string; part: string; children: JSX.Element }) {
   return (
-    <>
-      <div class="sec-head">
-        <h3 class="sec-title" id={props.titleId} tabindex="-1">
-          {props.heading}
-        </h3>
-      </div>
+    <div data-item={`${props.part}#list`}>
       <ul class="search-facts" data-item={props.part} aria-labelledby={props.titleId}>
         {props.children}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -150,7 +147,7 @@ function Sources(props: { source: SearchViewSource }) {
   return (
     <Show when={info()}>
       {(it) => (
-        <FactList heading={`${SEARCH["search.sources"].label} · ${it().sources.length}`} titleId="settings-search-sources-title" part="search.sources">
+        <FactList titleId="settings-search-sources-title" part="search.sources">
           <For each={it().sources}>
             {(s) => (
               <li class="fact-row">
@@ -174,7 +171,7 @@ function Helpers(props: { source: SearchViewSource }) {
   return (
     <Show when={info()}>
       {(it) => (
-        <FactList heading={`${SEARCH["search.helpers"].label} · ${it().helpers.length}`} titleId="settings-search-helpers-title" part="search.helpers">
+        <FactList titleId="settings-search-helpers-title" part="search.helpers">
           <For each={it().helpers}>
             {(h) => (
               <li class="fact-row">
@@ -201,32 +198,34 @@ function CopyPath(props: { path: string; copy: (text: string) => Promise<boolean
   );
 }
 
-/** Stored in: the settings file path the screen shows, with Copy Path beside it (J-150). */
+/** Stored in: the settings file path the screen shows, with Copy Path beside it (J-150). The heading is the
+ * kit's titled section (item 59), so Find a setting lists it and its focus id is the kit's. */
 function StoredIn(props: { source: SearchViewSource }) {
   const info = () => props.source.info();
   return (
     <Show when={info()}>
       {(it) => (
-        <>
-          <div class="sec-head">
-            <h3 class="sec-title" id="settings-search-stored-in-title" tabindex="-1">
-              Stored in
-            </h3>
-          </div>
-          <div class="search-stored-in" data-item="frame:search#stored-in">
-            <span class="search-path text-mono">{it().file}</span>
-            <CopyPath path={it().file} copy={props.source.copy} />
-          </div>
-        </>
+        <div class="search-stored-in" data-item="frame:search#stored-in">
+          <span class="search-path text-mono">{it().file}</span>
+          <CopyPath path={it().file} copy={props.source.copy} />
+        </div>
       )}
     </Show>
   );
+}
+
+/** A titled section's live count (" · 4"); an ellipsis before the first answer, when there is nothing to count yet. */
+function countSuffix(source: SearchViewSource, count: (info: SearchSettingsInfo) => number): string {
+  const info = source.info();
+  return info ? ` · ${count(info)}` : " · …";
 }
 
 /** The screen's own parts that save nothing, by the page's view names, over one source of standing. */
 export function makeSearchViews(source: SearchViewSource): Readonly<Record<string, () => JSX.Element>> {
   return {
     summary: () => <SummaryText source={source} />,
+    "sources-title": () => countSuffix(source, (info) => info.sources.length),
+    "helpers-title": () => countSuffix(source, (info) => info.helpers.length),
     "local-state": () => <LocalState source={source} />,
     engine: () => <Engine source={source} />,
     foot: () => <Foot source={source} />,

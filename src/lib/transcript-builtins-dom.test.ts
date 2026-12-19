@@ -152,6 +152,10 @@ const draw = (c: (typeof CASES)[string]): string => {
   }
 };
 
+// The Settings change card's code loads when a row first draws one (components/SettingsToolCardLazy.tsx): a first
+// draw starts it, and once it has come every card draws at once, as the old path drew it.
+draw(CASES["a settings change card"]!);
+await new Promise((r) => setTimeout(r, 100));
 const drawn = Object.fromEntries(Object.entries(CASES).map(([name, c]) => [name, draw(c)]));
 
 if (process.env.WRITE_BUILTINS_SNAPSHOT === "1") writeFileSync(SNAPSHOT, `${JSON.stringify(drawn, null, 2)}\n`);

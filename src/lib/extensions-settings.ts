@@ -88,9 +88,5 @@ export function rowActions(state: ExtensionRowState, r: { hasProgram?: boolean; 
   }
 }
 
-/** The page's own extension list: this tab's changes refresh it at once, any other page within its poll. */
-let refreshList: () => void = () => {};
-export const setExtensionListRefresh = (fn: () => void): void => {
-  refreshList = fn;
-};
-export const extensionListChanged = (): void => refreshList();
+/** The page's own extension list's refresh (its own module, so the app sets it without loading these words). */
+export { extensionListChanged, setExtensionListRefresh } from "./extension-list-refresh";

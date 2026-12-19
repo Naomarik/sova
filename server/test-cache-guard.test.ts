@@ -79,6 +79,9 @@ describe("the settings tests see: one list, covering every switch they read", ()
   const HELD: Record<string, string> = {
     // Debug output only: a run with them set behaves the same.
     POOL_TEST_LOG: "debug log", SOVA_REPLAY_DEBUG: "debug log", SOVA_AUTOTITLE_TRACE: "debug log", SOVA_STALL_RECORDER: "debug log", SOVA_STALL_STACKS: "debug log", SOVA_INSPECT_BWRAP: "debug log", SOVA_AGY_TRACE: "debug log", SESSION_SPEC_SHOTS: "debug output only (screenshots kept by hand)",
+    PI_TOPIC_OUTLINE_DEBUG: "debug log (topic-outline's jump diagnostics, reached by its receiver contract test)",
+    // A display mark only: the footer's "xp" badge in the terminal (usage-status, reached by its receiver contract test).
+    PI_EXPERIMENTAL: "display only (the terminal footer's xp mark): a run with it set behaves the same",
     // Production knobs of the code under test: tests get the defaults (a shell's value must not reach them).
     SOVA_SCHEDULE_SPEED: "production knob", SOVA_SCHEDULE_TICK_MS: "production knob", SOVA_CHAT_TEST_ACT_DELAY_AT: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_ACT_DELAY_MS: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_CUT_LINK_AT: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_AWAY_MS: "trial-only knob, set by the trial itself",
     SOVA_TRANSPORT_KILL_AT: "lab-only knob (a transport's kill-at-step): a shell's value must never reach a test", SOVA_TRANSPORT_PAUSE_AT: "lab-only knob (a transport's pause-at-step): a shell's value must never reach a test",

@@ -30,6 +30,8 @@ const NEVER: readonly [RegExp, string][] = [
   [/^src\/lib\/settings-draft\.ts$/, "the Settings draft registry"],
   [/^src\/lib\/settings\/pages\//, "the frame's page list"],
   [/^src\/lib\/public-links-draft\.ts$/, "the Public links draft"],
+  [/^src\/components\/SettingsChangeCard\.tsx$|^src\/lib\/settings-card-live\.ts$/, "the Settings change card"],
+  [/^src\/lib\/extensions-settings\.ts$/, "Settings → Extensions' words"],
 ];
 
 /** A file's imports that run when it loads, parsed once per run (keyed by path and text, so a throwaway tree's rewrite reparses). */

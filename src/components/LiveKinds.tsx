@@ -34,7 +34,7 @@ import { AlignRow } from "./AlignDocCard";
 import { TourCard } from "./TourCard";
 import { ShowChangesCard } from "./ChangesViewer";
 import { OfferCardView } from "./OfferCard";
-import { SettingsToolCard } from "./SettingsChangeCard";
+import { LazySettingsToolCard } from "./SettingsToolCardLazy";
 import { ToolCard, type ToolStatus } from "./ToolCard";
 import { BriefRow, CardRevision, DeckCard, LinkCard, linkDetails, NavigateGo, PairCard, pairDetails, useOverseerThread } from "./OverseerCards";
 
@@ -74,7 +74,7 @@ export const LIVE_VIEWS: { [K in LiveView]: Component<LiveKindViewProps<never>> 
   "show-changes": (props: LiveKindViewProps<ShowChangesDetails>) => <ShowChangesCard details={props.value} />,
   offer: (props: LiveKindViewProps<OfferCard>) => <OfferCardView card={props.value} />,
   card: (props: LiveKindViewProps<CardInfo>) => <LiveTranscriptCard item={{ id: callOf(props.input).id, kind: "tool-call", text: RAISE_CARD_TOOL, toolCallId: callOf(props.input).id }} value={props.value} />,
-  settings: (props: LiveKindViewProps<SettingsToolDetails>) => <SettingsToolCard details={props.value} />,
+  settings: (props: LiveKindViewProps<SettingsToolDetails>) => <LazySettingsToolCard details={props.value} />,
   tool: LiveToolRow,
 };
 

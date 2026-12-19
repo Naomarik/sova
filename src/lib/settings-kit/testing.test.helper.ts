@@ -35,7 +35,7 @@ const noTransport: Transport = async () => {
 export async function bindForTest<I extends SettingOnlyId>(
   id: I,
   state: TestState<ValueOf<I>> = {},
-  over: Partial<Record<"text" | "value" | "saved" | "inForce" | "problem" | "dirty" | "shown" | "disabled", () => unknown>> = {},
+  over: Partial<Record<"text" | "value" | "saved" | "inForce" | "problem" | "dirty" | "shown" | "disabled" | "atOnce", () => unknown>> = {},
 ): Promise<FieldBinding<ValueOf<I>>> {
   const decl = declOf(id) as Setting<ValueOf<I>> | undefined;
   if (!decl || (decl.kind as string) === "action" || (decl.kind as string) === "fact") throw new Error(`bindForTest: ${id} isn't a declared setting`);

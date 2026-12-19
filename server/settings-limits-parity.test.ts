@@ -39,7 +39,7 @@ const profiles = await import("../src/lib/subagent-profiles-draft");
 const decisionForm = await import("../src/lib/decision-form");
 const decision = await import("../src/lib/decision-draft");
 const push = await import("../src/lib/push-draft");
-const links = await import("../src/lib/public-links");
+const links = await import("../src/lib/public-links-draft");
 const meshDraft = await import("../src/lib/mesh-draft");
 
 type Json = any;

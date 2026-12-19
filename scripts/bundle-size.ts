@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { sharedPageBudgetCheck } from "../src/lib/settings-kit/page-budget";
 
 /** The measured first load on this branch (955,589 B gzipped) + 5%: 1,003,369 B. */
 export const FIRST_LOAD_LIMIT = 1_003_369;
@@ -185,5 +186,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       }
     }
   }
+  if (!sharedPageBudgetCheck(dist)) over = true;
   if (over) process.exit(1);
 }

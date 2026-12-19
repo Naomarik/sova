@@ -55,6 +55,9 @@ export const GROUPS = [
       // And its check of a team role's fallback after start: the out-of-usage classifier, and the words the team's events read in.
       "pi-config/extensions/provider-limits/**",
       "server/reports.ts",
+      // The settings proof's split reviewed lists, read when the trial's proof checks call proveOnePlace.
+      "server/settings-proof/none/**",
+      "server/settings-proof/restart/**",
       // And its check of Hand a chat's plan to its workers: the plan a worker starts with, asked of the chat's engine.
       "shared/settings/experimental.ts",
       "server/modes/engine*.ts",

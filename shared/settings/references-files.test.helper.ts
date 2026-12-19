@@ -1,5 +1,5 @@
 /**
- * The settings references snapshot (shared/sota: see shared/sova-settings-reference.ts and
+ * The settings references snapshot (shared/settings/references/; see shared/sova-settings-reference.ts and
  * shared/settings-reference.ts), split by reference section into shared/settings/references/:
  * - sova/entries/<prefix>.json: one file per Sova reference section, each entry in its order;
  * - sova/screen-only/<key>.json: one file per screen-only entry;

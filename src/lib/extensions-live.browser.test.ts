@@ -234,7 +234,7 @@ async function mountScreen(rows: ExtensionRow[], extra: Partial<ExtensionsScreen
   };
 }
 
-test("seam: the screen assembly reads on open (home, form and list) and stops the list timer on leaving", async () => {
+test("seam: the screen assembly reads on open (home, form and list) and starts the list timer", async () => {
   const w = await mountScreen([row({ key: "notes", title: "Notes", state: "running", on: true })]);
   assert.equal(w.homes(), 1, "opening learns the home folder");
   assert.equal(w.reads(), 1, "opening reads the installed list");
@@ -242,6 +242,13 @@ test("seam: the screen assembly reads on open (home, form and list) and stops th
   assert.equal(w.screen.source.answer()?.rows.length, 1, "the standing is set");
   assert.equal(w.timer.ticks.length, 1, "the list timer is started");
   assert.equal(w.timer.ticks[0]!.ms, EXTENSIONS_POLL_MS);
+  w.dispose();
+});
+
+test("seam: leaving the screen stops its list timer", async () => {
+  const w = await mountScreen([row({ key: "notes", title: "Notes", state: "running", on: true })]);
+  assert.equal(w.timer.ticks.length, 1, "the list timer is started");
+  assert.equal(w.timer.stops(), 0, "it runs while the screen is open");
   w.dispose();
   assert.equal(w.timer.stops(), 1, "leaving the screen stops its timer");
 });

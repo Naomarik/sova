@@ -6,7 +6,7 @@
 // placeholders, a leading "… "). No render: fast.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, unsaidWords } from "./settings-kit/r1.test.helper";
+import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
 
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
 
@@ -83,4 +83,28 @@ test("a quote's <name> placeholder stands for any text within one marked element
   assert.ok(!saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Models."]), "a tail that differs is unsaid");
   assert.ok(saysQuote("… · couldn't check it: <reason>.", ["gpt-5.2 · couldn’t check it: the server is offline."]), "a tail with a placeholder and a curly quote");
   assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
+});
+
+test("a screen's named states (R1Parts.states): an item only a state draws is found there, and its quotes are read across every state that draws it", () => {
+  const items: [string, ParityItem][] = [
+    ["SRC-020", item("search.local-service#off", '"Off" and "Turn it on to search this computer."')],
+    ["SRC-021", item("search.local-service#running", '"Running"')],
+  ];
+  const read = '<div data-item="frame:search#form"></div>';
+  const off = '<div data-item="search.local-service#off">Off</div>';
+  const offHint = '<div data-item="search.local-service#off">Turn it on to search this computer.</div>';
+  const running = '<span data-item="search.local-service#running">Running</span>';
+  // Found only in the named states' marks: missing without them, found with them.
+  assert.deepEqual(missingMarks("search", items, marksOf(read), {}, new Set()), ["SRC-020 → search.local-service#off", "SRC-021 → search.local-service#running"]);
+  assert.deepEqual(missingMarks("search", items, marksOf(read), {}, new Set(), [marksOf(off), marksOf(running)]), []);
+  // Quotes: the union of every state drawing the mark. One word in each of two states passes; a word in none is red.
+  const to = "search.local-service#off";
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [off, offHint])), []);
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [off])), ["Turn it on to search this computer."], "a word in no state is unsaid");
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [])), ["Off", "Turn it on to search this computer."]);
+  // A state's `shows`: each must be a parity target of the screen, and drawn in that state.
+  const targets = new Set(items.map(([, it]) => it.to!));
+  assert.deepEqual(stateProblems("search.local-service#off", { shows: [to] }, targets, marksOf(off)), []);
+  assert.deepEqual(stateProblems("off", { shows: [to] }, targets, marksOf(running)), ["off: search.local-service#off isn't drawn in this state"]);
+  assert.deepEqual(stateProblems("off", { shows: ["search.local-servce#off"] }, targets, marksOf(off)), ["off: search.local-servce#off is no parity target of the screen"]);
 });

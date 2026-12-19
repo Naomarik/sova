@@ -163,6 +163,10 @@ const draw = async (c: (typeof CASES)[string]): Promise<string> => {
   }
 };
 
+// The Settings change card's code loads when a row first draws one (components/SettingsToolCardLazy.tsx): a first
+// draw starts it, and once it has come every card draws at once, as the old path drew it.
+await draw(CASES["a settings card"]!);
+await new Promise((r) => setTimeout(r, 100));
 const drawn: Record<string, string> = {};
 for (const [name, c] of Object.entries(CASES)) drawn[name] = await draw(c);
 

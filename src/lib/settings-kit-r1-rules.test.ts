@@ -1,0 +1,110 @@
+// Run: pnpm test -- src/lib/settings-kit-r1-rules.test.ts
+// The rules R1's render check (src/lib/settings-kit/r1.test.helper.ts) applies to a screen's parity items, over plain
+// data: which targets it looks for in the page (a `retired:` target and a frame part the frame draws are left to their
+// owners; every frame: part the kit draws is still looked for), that the frame's parts (FRAME_DRAWS) hold no part the
+// kit's page draws, and how a parity item's quoted words are matched (curly and straight quotes alike, <name>
+// placeholders, a leading "… "). No render: fast.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
+
+const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
+
+test("R1 leaves retired targets and the frame's own parts to their owners, and still looks for every frame: part the kit draws", () => {
+  const frameDraws = new Set(["heading", "where"]);
+  const items: [string, ParityItem][] = [
+    ["SRC-001", item("frame:search#heading")],
+    ["SRC-002", item("frame:search#where")],
+    ["SRC-003", item("retired:search:features.old")],
+    ["SRC-004", item("frame:search#form")],
+    ["SRC-005", item("frame:search#load-error")],
+    ["SRC-006", item("frame:search#way-in")],
+    ["SRC-007", item("frame:general#heading")],
+    ["SRC-008", item(null)],
+    ["SRC-009", item("search.scope")],
+  ];
+  // Nothing drawn: every item the page owes is missing, and only those.
+  assert.deepEqual(missingMarks("search", items, new Set(), {}, frameDraws), [
+    "SRC-004 → frame:search#form",
+    "SRC-005 → frame:search#load-error",
+    "SRC-006 → frame:search#way-in",
+    "SRC-007 → frame:general#heading",
+    "SRC-008 → (unmapped)",
+    "SRC-009 → search.scope",
+  ]);
+  // A kit-drawn frame: part is found in its own state's marks, never in another's.
+  const where = { "frame:search#load-error": new Set(["frame:search#load-error"]) };
+  const drawn = new Set(["frame:search#form", "frame:search#way-in", "frame:general#heading", "search.scope"]);
+  assert.deepEqual(missingMarks("search", items, drawn, where, frameDraws), ["SRC-008 → (unmapped)"]);
+  assert.deepEqual(missingMarks("search", items, new Set([...drawn, "frame:search#load-error"]), { "frame:search#load-error": new Set() }, frameDraws), [
+    "SRC-005 → frame:search#load-error",
+    "SRC-008 → (unmapped)",
+  ]);
+  assert.equal(notInPage("frame:search#heading", "search", frameDraws), "the frame draws it");
+  assert.equal(notInPage("retired:decisions:features.tags", "decisions", frameDraws), "retired");
+  assert.equal(notInPage("frame:search#form", "search", frameDraws), null);
+  assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
+});
+
+test("no part the kit's page draws is one the frame draws, so R1 never skips one", () => {
+  const frame = frameDrawnParts();
+  const kit = kitDrawnParts();
+  for (const p of ["form", "intro", "loading", "load-error", "save-error"]) assert.ok(kit.has(p), `the kit marks frame:<screen>#${p}: ${[...kit].join(", ")}`);
+  const skipped = [...new Set([...KIT_PAGE_PARTS, ...kit])].filter((p) => frame.has(p));
+  assert.deepEqual(skipped, [], "kit-drawn frame: parts in the frame's list (R1 would skip them)");
+  for (const p of KIT_PAGE_PARTS) assert.equal(notInPage(`frame:search#${p}`, "search", frame), null, `frame:search#${p} is looked for in the page`);
+  for (const p of ["heading", "where", "way-in", "field-problems"]) assert.equal(notInPage(`frame:search#${p}`, "search", frame), "the frame draws it", `frame:search#${p} is the frame's`);
+});
+
+test("a parity item's quoted words match curly and straight quotes alike", () => {
+  assert.equal(plainQuotes("“Couldn’t read it.” ‘ok’"), `"Couldn't read it." 'ok'`);
+  assert.deepEqual(quotesOf("“Couldn't read the experimental settings.” “Nothing was changed.” — saves: n/a"), ["Couldn't read the experimental settings.", "Nothing was changed."]);
+  assert.deepEqual(quotesOf(`Save failed: "Couldn't save the change." + reason — "not this"`), ["Couldn't save the change."]);
+  // Curly in the inventory, straight on the page; and the other way round.
+  assert.deepEqual(unsaidWords("“Couldn't read the search settings.”", ["Couldn't read the search settings. Nothing was changed."]), []);
+  assert.deepEqual(unsaidWords(`"Couldn't read the search settings."`, ["Couldn’t read the search settings."]), []);
+  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", ["Couldn't read the search settings."]), ["Try Again"]);
+  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", [], ["Couldn’t read the search settings.", "Try Again"]), [], "an exemption matches whichever quotes it is written with");
+});
+
+test("a quote's <name> placeholder stands for any text within one marked element, and a leading \"… \" for the start of its sentence", () => {
+  // Placeholders.
+  assert.ok(saysQuote("<device> is using it.", ["atlas is using it."]));
+  assert.ok(saysQuote("5h <n>% · weekly <n>%", ["5h 40% · weekly 12%"]));
+  assert.ok(!saysQuote("<device> is using it.", [" is using it."]), "a placeholder stands for some text, not none");
+  assert.ok(!saysQuote("<device> is using it.", ["atlas is borrowing it."]), "the words around a placeholder must match");
+  // Never across two banners: each marked element is matched on its own.
+  const banners = ["Couldn't save the change. Disk full.", "Your saved setting is unchanged."];
+  assert.ok(!saysQuote("Couldn't save <what> Your saved setting is unchanged.", banners), "a placeholder spanned two banners");
+  assert.ok(saysQuote("Couldn't save <what>.", banners));
+  // A leading "… ": only the rest of the sentence is looked for, and it must be said as quoted.
+  assert.ok(saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Memory."]));
+  assert.ok(saysQuote("... Opens Settings → Memory.", ["It Opens Settings → Memory."]));
+  assert.ok(!saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Models."]), "a tail that differs is unsaid");
+  assert.ok(saysQuote("… · couldn't check it: <reason>.", ["gpt-5.2 · couldn’t check it: the server is offline."]), "a tail with a placeholder and a curly quote");
+  assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
+});
+
+test("a screen's named states (R1Parts.states): an item only a state draws is found there, and its quotes are read across every state that draws it", () => {
+  const items: [string, ParityItem][] = [
+    ["SRC-020", item("search.local-service#off", '"Off" and "Turn it on to search this computer."')],
+    ["SRC-021", item("search.local-service#running", '"Running"')],
+  ];
+  const read = '<div data-item="frame:search#form"></div>';
+  const off = '<div data-item="search.local-service#off">Off</div>';
+  const offHint = '<div data-item="search.local-service#off">Turn it on to search this computer.</div>';
+  const running = '<span data-item="search.local-service#running">Running</span>';
+  // Found only in the named states' marks: missing without them, found with them.
+  assert.deepEqual(missingMarks("search", items, marksOf(read), {}, new Set()), ["SRC-020 → search.local-service#off", "SRC-021 → search.local-service#running"]);
+  assert.deepEqual(missingMarks("search", items, marksOf(read), {}, new Set(), [marksOf(off), marksOf(running)]), []);
+  // Quotes: the union of every state drawing the mark. One word in each of two states passes; a word in none is red.
+  const to = "search.local-service#off";
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [off, offHint])), []);
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [off])), ["Turn it on to search this computer."], "a word in no state is unsaid");
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [])), ["Off", "Turn it on to search this computer."]);
+  // A state's `shows`: each must be a parity target of the screen, and drawn in that state.
+  const targets = new Set(items.map(([, it]) => it.to!));
+  assert.deepEqual(stateProblems("search.local-service#off", { shows: [to] }, targets, marksOf(off)), []);
+  assert.deepEqual(stateProblems("off", { shows: [to] }, targets, marksOf(running)), ["off: search.local-service#off isn't drawn in this state"]);
+  assert.deepEqual(stateProblems("off", { shows: ["search.local-servce#off"] }, targets, marksOf(off)), ["off: search.local-servce#off is no parity target of the screen"]);
+});

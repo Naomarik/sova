@@ -8,12 +8,14 @@
  * - staged, "with the footer": read afresh, rebase the edits on that read (a setting the person left alone follows
  *   the server), write unless nothing would change, and take what the server answers;
  * - immediate, "at once": each valid change saves through the same write; a change made while a save is in flight
- *   is saved right after it, and `save()` answers the save that carries the newest change.
+ *   is saved right after it, and `save()` answers the save that carries the newest change. Each field it carries
+ *   says how its own save went (`atOnce`): a picked one is off while it is written; a refused or failed one goes
+ *   back to the saved value, with the server's reason.
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
  */
 import { check } from "../../../shared/form-rules";
 import type { Condition, Setting } from "../../../shared/settings/declare";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
+import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
 
@@ -62,7 +64,11 @@ export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; val
     if (!r.ok) return r;
     return { ok: true, value: typeof r.value === "number" ? r.value * (decl.scale ?? 1) : r.value };
   }
-  if (decl.kind === "text") return decl.rule ? check(decl.rule, raw) : { ok: true, value: raw };
+  if (decl.kind === "text") {
+    const r = decl.rule ? check(decl.rule, raw) : ({ ok: true, value: raw } as const);
+    // A text whose default is none (null) holds none for an empty box, as its owner stores it, never "".
+    return r.ok && r.value === "" && decl.default === null ? { ok: true, value: null } : r;
+  }
   throw new Error(`settings kit: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
 }
 
@@ -74,6 +80,15 @@ export function listProblem(decl: Setting<unknown>, value: unknown): string | nu
   if (!decl.rule || !Array.isArray(value)) return null;
   const r = check(decl.rule, value.join("\n"));
   return r.ok ? null : r.message;
+}
+
+/**
+ * A form's problem, said as the form's: "{label}: {sentence}", or the sentence alone when it already starts with the
+ * label as a word ("Folders must…" under Folders, never "Folders: Folders must…").
+ */
+export function labelled(label: string, sentence: string): string {
+  const named = sentence.startsWith(label) && !/[\p{L}\p{N}]/u.test(sentence.charAt(label.length));
+  return named ? sentence : `${label}: ${sentence}`;
 }
 
 const settingOf = (id: string): Setting<unknown> => {
@@ -99,6 +114,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const saving = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
   const loadError = cells.cell<string | null>(null);
+  /** An immediate form's fields' own saves, by id, since each one's last change. */
+  const atOnce = cells.cell<Readonly<Record<string, AtOnce>>>({});
   /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
   let generation = 0;
   const u = cells.untracked;
@@ -135,12 +152,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const id of ids) {
       if (!holds(decls.get(id)!.visibleWhen)) continue;
       const p = problemOf(id);
-      if (p) return `${spec.label}: ${p}`;
+      if (p) return labelled(spec.label, p);
     }
     // Across fields, once each passes its own rule: over the draft as it would be saved.
     if (!spec.check || draft.get() === null) return null;
     const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
-    return across ? `${spec.label}: ${across}` : null;
+    return across ? labelled(spec.label, across) : null;
   };
   const dirty = (): boolean => ids.some(fieldDirty);
 
@@ -264,11 +281,49 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     }
     const skip = skipped();
     if (skip) return Promise.resolve(skip);
-    flightState = u(() => ({ draft: draft.get(), typed: typed.get() }));
-    flight = writeOnce().finally(() => {
-      flight = null;
-      flightState = null;
-    });
+    const started = u(() => ({ draft: draft.get(), typed: typed.get() }));
+    // The fields this write carries: each one changed from what was read.
+    const carried = u(() => ids.filter(fieldDirty));
+    const mark = (state: (id: string) => AtOnce | null) =>
+      u(() => {
+        const next: Record<string, AtOnce> = { ...atOnce.get() };
+        for (const id of carried) {
+          const s = state(id);
+          if (s) next[id] = s;
+          else delete next[id];
+        }
+        atOnce.set(next);
+      });
+    mark(() => ({ state: "saving" }));
+    flightState = started;
+    const gen = generation;
+    flight = writeOnce()
+      .then((out) => {
+        if (gen !== generation) return out;
+        // A field changed again since this write began answers for its newer change, not for this one.
+        const untouched = (id: string) => u(() => same(draft.get()?.[id], started.draft?.[id]) && typed.get()[id] === started.typed[id]);
+        if (out.status === "saved") {
+          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
+        } else if (out.status === "refused" || out.status === "failed") {
+          const failure: SaveFailure = { message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
+          // Back to the saved value: each carried field nobody changed since (a field that landed in part already is).
+          u(() => {
+            const r = readValues();
+            if (r === null || draft.get() === null) return;
+            const back = carried.filter(untouched);
+            draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
+            const t = { ...typed.get() };
+            for (const id of back) delete t[id];
+            typed.set(t);
+          });
+          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
+        }
+        return out;
+      })
+      .finally(() => {
+        flight = null;
+        flightState = null;
+      });
     return flight;
   }
 
@@ -279,8 +334,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: send it through its hold (createHeld), never form.save()`))
       : saveNow;
   /** After a change: an immediate form saves it, when what was typed passes. */
-  const changed = () => {
+  const changed = (id: string) => {
     error.set(null);
+    if (u(atOnce.get)[id]) {
+      const { [id]: _, ...rest } = u(atOnce.get);
+      atOnce.set(rest);
+    }
     if (spec.save === "immediate" && u(formProblem) === null) void saveAtOnce();
   };
 
@@ -305,12 +364,15 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]> | undefined,
           problem: () => problemOf(id),
           dirty: () => fieldDirty(id),
+          atOnce: () => (spec.save === "immediate" ? (atOnce.get()[id] ?? null) : null),
           shown: () => holds(decl.visibleWhen),
           disabled: () => {
             if (read.get() === null) return loadError.get() ?? "Not read yet.";
             const lock = opts.locked?.() ?? null;
             if (lock) return lock;
             if (spec.save !== "immediate" && saving.get()) return "Saving…";
+            // An immediate field that is picked waits for its own write; a box keeps taking keys (saved right after).
+            if (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving") return "Saving…";
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },
           input(raw: string) {
@@ -322,7 +384,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
               const p = parseTyped(decl, raw);
               if (p.ok) draft.set({ ...draft.get()!, [id]: p.value });
             });
-            changed();
+            changed(id);
           },
           pick(value: unknown) {
             if (u(lockNow)) return;
@@ -334,7 +396,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
               typed.set(rest);
               draft.set({ ...draft.get()!, [id]: value });
             });
-            changed();
+            changed(id);
           },
           toDefault() {
             f!.pick(decl.default);
@@ -360,6 +422,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (r === null) return;
       draft.set({ ...r });
       typed.set({});
+      atOnce.set({});
     },
     reset() {
       HELD.get(form)?.hold?.close();
@@ -369,6 +432,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       typed.set({});
       error.set(null);
       loadError.set(null);
+      atOnce.set({});
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
   if (spec.save === "own-confirm") HELD.set(form, { save: saveStaged, locked: lockNow, cells });

@@ -95,7 +95,7 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
       rows.ModelRow({ field: badField, copy: { picker: "worker" } }),
     );
     assert.equal(count(bad, /class="field-error"/g), 1);
-    assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error">Choose a model\.<\/span>/);
+    assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error" data-item="memory\.fallback#problems">Choose a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3, "each select");
     assert.match(bad, /aria-describedby="setting-memory\.fallback-error setting-memory\.fallback-hint"/);
 
@@ -138,6 +138,18 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     assert.match(out, /Every organization uses it unless it picks its own\./);
   });
 
+  test("parity marks: the Model select is <id>#value and the Thinking select <id>#thinking, each once", async () => {
+    const field = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3", thinking: "high" } });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "pick" } }));
+    const marked = (mark: string) => [...out.matchAll(new RegExp(`<select\\b[^>]*data-item="${mark.replace(/\./g, "\\.")}"[^>]*>`, "g"))].map((m) => m[0]);
+    const value = marked("organizations.assistant-model#value");
+    const thinking = marked("organizations.assistant-model#thinking");
+    assert.equal(value.length, 1, "one select marked #value");
+    assert.match(value[0]!, /id="setting-organizations\.assistant-model-model"/, "#value is the Model select");
+    assert.equal(thinking.length, 1, "one select marked #thinking");
+    assert.match(thinking[0]!, /id="setting-organizations\.assistant-model-thinking"/, "#thinking is the Thinking select");
+  });
+
   test("null: choose a provider and a model, Thinking waits", async () => {
     const field = await bindForTest("organizations.assistant-model", { stored: null });
     const out = html(() => rows.ModelRow({ field, copy: { picker: "pick" } }));
@@ -166,7 +178,7 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     const badField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { problem: () => "Pick a model." });
     const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "pick" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
-    assert.match(bad, /Pick a model\./);
+    assert.match(bad, /<span class="field-error" id="setting-organizations\.assistant-model-error" data-item="organizations\.assistant-model#problems">Pick a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3);
     const offField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { disabled: () => "Saving…" });
     const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "pick" } }));
@@ -208,6 +220,7 @@ describe("model row: ref picker (a model ref over the model list)", () => {
     const badField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { problem: () => "Pick a model." });
     const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "ref" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
+    assert.match(bad, /<span class="field-error" id="setting-overseer\.model-error" data-item="overseer\.model#problems">Pick a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 1);
     const offField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { disabled: () => "Saving…" });
     const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "ref" } }));

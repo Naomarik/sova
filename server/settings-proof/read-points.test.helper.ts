@@ -13,6 +13,7 @@
 import type { ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { authInForce } from "../harness/pi/sign-in";
 import { decisionsInForce } from "../decide-settings";
 import { jevKeyInForce } from "../decide-secret";
 import { linkTrustInForce } from "../extension-link-trust";
@@ -31,6 +32,8 @@ export const READ_POINTS: ReadPoints = {
   // Adversarial review's entry, by its id: the file's one setting with a read point so far.
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
+  // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
+  auth: { by: "server/harness/pi/sign-in.ts#authInForce", read: () => authInForce() },
   // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
   "decisions-key": { by: "server/decide-secret.ts#jevKeyInForce", read: () => jevKeyInForce() },
   // The installed extensions list: the manifest's entries as written (a missing or malformed manifest holds none).
@@ -77,7 +80,4 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   ),
   // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
   "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
-  ...Object.fromEntries(
-    (["auth"] as StoreId[]).map((s) => [s, "a secret's store, not moved to one read point yet: its owner reads it, and no row shows the value"]),
-  ),
 };

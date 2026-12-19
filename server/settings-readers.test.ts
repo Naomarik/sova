@@ -18,6 +18,7 @@ const ROOT = join(import.meta.dirname, "..");
  */
 const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
+  auth: "server/settings-proof/read-point-auth.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
   "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
   extensions: "server/settings-proof/read-point-extensions.test.ts",

@@ -44,8 +44,9 @@ with a guide of its own lists its contracts.
 Extensions with no guide, and the contract Sova parses where there is one:
 - `model-policy`: `model-policy.json` (what may be used at all, and what subagents may be given). The TUI,
   the palette, subagent spawning and Sova all read it; Sova's reader is its own `server/model-policy.ts`.
-- `topic-outline`: its state, and its summarizer defaults, mirrored by hand in
-  `server/topic-outline-settings.ts` (keep them equal). Its summarizer spawns `claude` on a login
+- `topic-outline`: its state, its summarizer defaults (in `config.ts`), and the Summary line's read
+  point (`config.ts` `lineModelsInForce`): Sova's `server/topic-outline-settings.ts` is a thin adapter
+  over the extension's config, nothing mirrored. Its summarizer spawns `claude` on a login
   (see [claude-code](claude-code/overview.md)).
 - `state-file`: no pi extension (no `index.ts`) and never linked (install.sh's `not_linked`): the atomic
   writer of the extensions' state files (`writeStoreAtomic`, `writeJsonStore`; node built-ins only), which

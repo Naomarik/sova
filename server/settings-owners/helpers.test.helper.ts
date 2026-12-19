@@ -11,6 +11,7 @@ import { normalizeDecisionSettings } from "../decide-settings";
 import { readBatonSettings } from "../baton-settings";
 import { reconcileOn } from "../../src/lib/decision-form";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
+import { storedExclusions } from "../../shared/decision-limits";
 import { parseChoice } from "../../pi-config/extensions/mode/delegate.ts";
 import { normalizeMemorySettings } from "../memory/settings";
 import { parseSettings, readNotes, readOverseerSettings } from "../overseer-store";
@@ -339,7 +340,33 @@ export const workerOf = (raw: unknown) => {
   const r = parseChoice(raw);
   return "error" in r ? undefined : r;
 };
-export const dec = (pick: (s: Dec) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "decisions", pick, ...more });
+/**
+ * Settings → Decisions' file read by hand, as its owner read it before it moved onto the in-force rule
+ * (server/decide-settings.ts decisionsInForce): a document of another version is the defaults, and each field that
+ * doesn't hold a value is its default. The owner now reads through the rule, so the rule and the owner are both held
+ * to this (Owner.expect) instead of to each other.
+ */
+export function decisionsByHand(value: unknown): Dec {
+  const rec = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+  const d: Dec = { version: 1, jev: { enabled: true }, fallback: null, features: { attention: false, tags: false }, exclusions: [], neverSendTui: false };
+  if (!rec(value) || value.version !== 1) return d;
+  const f = rec(value.features) ? value.features : {};
+  const fb = value.fallback === null || value.fallback === undefined ? null : parseChoice(value.fallback);
+  return {
+    version: 1,
+    jev: { enabled: rec(value.jev) && typeof value.jev.enabled === "boolean" ? value.jev.enabled : true },
+    fallback: fb && !("error" in fb) ? fb : null,
+    features: {
+      attention: f.attention === true,
+      tags: f.tags === true,
+      ...(typeof f.reconcile === "boolean" ? { reconcile: f.reconcile } : {}),
+      ...(typeof f.messageLabels === "boolean" ? { messageLabels: f.messageLabels } : {}),
+    },
+    exclusions: storedExclusions(value.exclusions),
+    neverSendTui: value.neverSendTui === true,
+  };
+}
+export const dec = (pick: (s: Dec) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "decisions", pick, expect: (doc) => pick(decisionsByHand(doc)), ...more });
 export const baton = (pick: (s: Baton) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "baton", pick, ...more });
 
 /** Every declared setting but a secret, by id (a check fails for one missing here). */

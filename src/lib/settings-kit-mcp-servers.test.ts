@@ -7,7 +7,7 @@
 // refusal, Remove's inline confirm, Remove secret), the sign-in dialog (1.5 s poll, Open Sign-in Page, Finish Sign-In,
 // Cancel), keyboard submission/Escape, paste's auto-name (MCP-071), the 30 s list refresh and the network-failure
 // sentence (UNREACHABLE).
-// Time (R6): about 2-3 s fresh; most of it importing the MCP route handlers, the auth token and the Hono app.
+// Time (R6): about 1-2 s fresh; most of it importing the MCP route handlers, the auth token and the Hono app.
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";

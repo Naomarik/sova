@@ -28,6 +28,14 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
   process.env.PATH = pathWithoutClaude();
   mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
   await import("../testing/in-process-chats");
+  // The screen's part numbers: PARTS' entries for the screen have that many parts; an unsplit screen is part 0.
+  const p = part ?? 0;
+  const screenParts = Object.entries(PARTS).filter(([id]) => id.startsWith(`${screen}.`));
+  const partsCount = screenParts.length === 0 ? 1 : Math.max(...screenParts.map(([, parts]) => parts.length));
+  if (!Number.isInteger(p) || p < 0 || p >= partsCount)
+    throw new Error(`proveScreen: ${screen}: part ${p} is not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
+  const split = screenParts.length > 0;
+  let registered = 0;
   const { SETTINGS, isSetting, isAction } = await import("../../shared/settings");
   const { coverageOf, proveSetting, proveAction, isPending, isActionBinding } = await import("./engine.test.helper");
   const { SERVER_BINDINGS } = await import("./bindings.test.helper");
@@ -44,9 +52,11 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
     const b = (SERVER_BINDINGS as Record<string, Parameters<typeof isPending>[0]>)[decl.id];
     if (!b || isPending(b)) continue;
     const parts = PARTS[decl.id];
-    if (part !== undefined && !parts && part !== 0) continue;
+    if (part !== undefined && !parts && p !== 0) continue;
     if (isSetting(decl) && !isActionBinding(b) && parts && part !== undefined) {
-      const ctxs = parts[part] ?? [];
+      const ctxs = parts[p] ?? [];
+      if (ctxs.length === 0) continue;
+      registered++;
       test(`${decl.id} is followed everywhere it says, at ${ctxs.join(", ")}`, async () => {
         assert.deepEqual(coverageOf(decl, b), [], "the whole binding covers every follower");
         const { confirm, ...rest } = b;
@@ -55,13 +65,28 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
         const places = Object.fromEntries(Object.entries(b.places).filter(([c]) => ctxs.includes(c as Context)));
         assert.deepEqual(await proveSetting(narrowed, { ...rest, ...(part === 0 && confirm ? { confirm } : {}), places }, env), []);
       });
-    } else if (isSetting(decl) && !isActionBinding(b))
+    } else if (isSetting(decl) && !isActionBinding(b)) {
+      registered++;
       test(`${decl.id} is followed everywhere it says`, async () => {
         assert.deepEqual(await proveSetting(decl, b, env), []);
       });
-    else if (isAction(decl) && isActionBinding(b))
-      test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
-        assert.deepEqual(await proveAction(decl, b, env), []);
-      });
+    } else if (isAction(decl) && isActionBinding(b)) {
+      if (parts) {
+        const ctxs = parts[p] ?? [];
+        if (ctxs.length === 0) continue;
+        registered++;
+        test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
+          assert.deepEqual(await proveAction(decl, b, env), []);
+        });
+      } else {
+        if (split) throw new Error(`proveScreen: ${screen}: button ${decl.id} is not named in any PARTS part`);
+        if (part !== undefined && p !== 0) continue;
+        registered++;
+        test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
+          assert.deepEqual(await proveAction(decl, b, env), []);
+        });
+      }
+    }
   }
+  if (registered === 0) throw new Error(`proveScreen: ${screen}: part ${p} registered no proofs`);
 }

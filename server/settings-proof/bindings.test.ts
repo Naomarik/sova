@@ -6,8 +6,9 @@
 // file of its own too (proveOnePlace refuses one not listed).
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
+import { CONTEXTS, isAction, isFact, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
 import { readParity } from "../../shared/settings/parity-files.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
@@ -106,16 +107,60 @@ test("a bound setting or button proves every button that sits as a part or a ste
   assert.deepEqual(bad, [], "a binding's parts must be exactly its setting's buttons, or its action's steps, that do something");
 });
 
-test("a setting proven in parts holds each of its contexts in exactly one part, and each part has its test file", async () => {
+test("a setting or button proven in parts holds its contexts in exactly one part, every split screen's bound buttons sit in exactly one part, and every part has proofs", async () => {
   const { PARTS } = await import("./parts.test.helper");
   const { SETTINGS } = await import("../../shared/settings");
-  const files = readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsWith(".test.ts")).map((f) => readFileSync(new URL(f, import.meta.url), "utf8"));
+  const byScreen = new Map<string, { id: string; parts: readonly (readonly string[])[] }[]>();
   for (const [id, parts] of Object.entries(PARTS)) {
     const decl = (SETTINGS as Record<string, Parameters<typeof followersOf>[0]>)[id];
     assert.ok(decl, `${id}: split in parts, and not declared`);
     const held = parts.flat();
     assert.deepEqual([...held].sort(), [...new Set(followersOf(decl).map((f) => f.context))].sort(), `${id}: its parts hold each of its contexts exactly once`);
-    const screen = id.split(".")[0];
-    parts.forEach((_, i) => assert.ok(files.some((t) => t.includes(`proveScreen("${screen}", ${i})`)), `${id}: part ${i} has no test file proving it (proveScreen("${screen}", ${i}))`));
+    if (isAction(decl)) {
+      const nonEmpty = parts.map((ctxs, i) => (ctxs.length ? i : -1)).filter((i) => i >= 0);
+      assert.equal(nonEmpty.length, 1, `${id}: a button must sit in exactly one part (has ${nonEmpty.length} parts naming it)`);
+    }
+    const screen = id.split(".")[0]!;
+    let group = byScreen.get(screen);
+    if (!group) {
+      group = [];
+      byScreen.set(screen, group);
+    }
+    group.push({ id, parts });
   }
+  for (const [screen, entries] of byScreen) {
+    const counts = new Set(entries.map((e) => e.parts.length));
+    assert.equal(counts.size, 1, `${screen}: its PARTS entries have different part counts`);
+    const count = [...counts][0]!;
+    for (let i = 0; i < count; i++)
+      assert.ok(entries.some((e) => (e.parts[i]?.length ?? 0) > 0), `${screen}: part ${i} names no setting or button to prove`);
+    const boundActions = settingsList()
+      .filter((d) => d.id.startsWith(`${screen}.`) && isAction(d) && rows[d.id] && !isPending(rows[d.id]!))
+      .map((d) => d.id);
+    const missing = boundActions.filter((id) => PARTS[id] === undefined);
+    assert.deepEqual(missing, [], `${screen}: bound buttons named in no PARTS part (no gaps)`);
+  }
+});
+
+test("every screen proof file is generated from PARTS byte for byte; an edited file, dead condition, missing file, extra part or hand-written proof file is red", async () => {
+  const { proofFileSpecs } = await import("./proof-files.test.helper");
+  const specs = proofFileSpecs();
+  const expected = new Set(specs.map((s) => s.file));
+  const problems: string[] = [];
+  for (const s of specs) {
+    const path = join(import.meta.dirname, s.file);
+    if (!existsSync(path)) {
+      problems.push(`${s.screen}: part ${s.part} has no generated proof file ${s.file}`);
+      continue;
+    }
+    if (readFileSync(path, "utf8") !== s.content)
+      problems.push(`${s.screen}: ${s.file} (part ${s.part}) is not the generated file (edited, dead condition, extra import or comment); regenerate with server/settings-proof/write-proof-files.ts`);
+  }
+  for (const f of readdirSync(import.meta.dirname).filter((f) => f.endsWith(".test.ts") && f !== "bindings.test.ts")) {
+    if (expected.has(f)) continue;
+    const text = readFileSync(join(import.meta.dirname, f), "utf8");
+    const m = /proveScreen\s*\(\s*["\x27]([a-z-]+)["\x27]/.exec(text);
+    if (/\bproveScreen\s*\(/.test(text)) problems.push(`${m ? `${m[1]}: ` : ""}unexpected hand-written proof file ${f}: every screen proof file must be generated from PARTS`);
+  }
+  assert.deepEqual(problems, [], "generated proof files drifted from PARTS, or a part has no generated file");
 });

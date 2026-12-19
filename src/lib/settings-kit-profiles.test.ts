@@ -12,7 +12,9 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { listingFixture } from "./profiles-test-fixture.test.helper";
 import { HELPER, ROW } from "./profiles-parts.test.helper";
-import { libraryPart, namePart, rowsPart, teamNumberPart, teamRolePart, limitPart, noteProfileName } from "./profiles-parts";
+import { libraryPart, namePart, rowsPart } from "./profiles-parts";
+import { limitPart, noteProfileName } from "./profiles-starts-parts";
+import { teamNumberPart, teamRolePart } from "./profiles-worker-parts";
 import { aimHideFor, profilesActionsFor } from "./profiles-live";
 
 async function loaded(init?: Parameters<typeof listingFixture>[0]) {

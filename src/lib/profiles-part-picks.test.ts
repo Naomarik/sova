@@ -5,6 +5,7 @@
 // names, then the staged draft is read back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { renderToString } from "solid-js/web";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
@@ -13,7 +14,8 @@ import { OPTIONS, listingFixture } from "./profiles-test-fixture.test.helper";
 import { libraryPart, mergedDraft, rowsPart } from "./profiles-parts";
 import { plainStarts, type DraftRow } from "./profiles-settings";
 import { setProfilesOverride } from "./profiles-state";
-import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import { compileSsr, loadR1Screen } from "./settings-kit/r1.test.helper";
+import { registerStartsBody, registerWorkerDetails } from "./profiles-lazy";
 import { PAGE } from "./settings-pages/profiles";
 import { defaultPickOf, libraryWithoutTeams, rowsWithoutAddOns } from "./profiles-settings";
 
@@ -25,13 +27,19 @@ const screen = await loadR1Screen("profiles", {
   editors: "PROFILES_EDITORS",
   actions: "PROFILES_ACTIONS",
   offer: "PROFILES_OFFER",
+  probe: "PROFILES_PROBE",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
 });
 
 const clean = (html: string) => html.replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+// The lazy bodies, compiled for Solid SSR (the screen's user-action chunks register through profiles-lazy).
+const startsModule = await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./profiles-starts-body.tsx", import.meta.url)))).href);
+registerStartsBody(startsModule.StartsView);
+const detailsModule = await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./profiles-worker-details.tsx", import.meta.url)))).href);
+registerWorkerDetails(detailsModule.WorkerDetails);
 
-async function mounted(opts: { openRows?: string[]; fallback?: boolean } = {}) {
+async function mounted(opts: { openRows?: string[]; fallback?: boolean; part?: "models" | "start" } = {}) {
   const world = listingFixture();
   const form = createForm(PROFILES_FORM, world.transport, plainCells);
   await form.load();
@@ -43,7 +51,7 @@ async function mounted(opts: { openRows?: string[]; fallback?: boolean } = {}) {
     teamDefaults: { defaults: { coordinator: {}, monitor: {}, handover: { retireTimeoutMinutes: 10 } } } as never,
     models: null,
     picked: "user:other",
-    part: "models",
+    part: opts.part ?? "models",
     openRows: opts.openRows ?? ["coordinator"],
   });
   const d = mergedDraft(form.field("profiles.yours").value(), form.field("profiles.helpers").value(), form.field("profiles.default").value());
@@ -65,6 +73,7 @@ async function mounted(opts: { openRows?: string[]; fallback?: boolean } = {}) {
           editors: screen.editors,
           actions: screen.actions,
           offer: screen.offer,
+          probe: screen.probe,
         } as never),
       ),
     );
@@ -72,12 +81,12 @@ async function mounted(opts: { openRows?: string[]; fallback?: boolean } = {}) {
 }
 
 test("the screen draws Make Default, Use Default Add-Ons and Use Default Model as Kit 120 PartPickButtons with their plain-data labels", async () => {
-  const { draw } = await mounted();
-  const html = draw();
-  for (const [mark, field, label] of [
-    ["profiles.default#make-default", "profiles.default", "Make Default"],
-    ["profiles.yours#use-default-add-ons", "profiles.yours", "Use Default Add-Ons"],
-    ["profiles.helpers#use-default-model", "profiles.helpers", "Use Default Model"],
+  const models = (await mounted()).draw();
+  const starts = (await mounted({ part: "start" })).draw();
+  for (const [html, mark, field, label] of [
+    [models, "profiles.default#make-default", "profiles.default", "Make Default"],
+    [models, "profiles.helpers#use-default-model", "profiles.helpers", "Use Default Model"],
+    [starts, "profiles.yours#use-default-add-ons", "profiles.yours", "Use Default Add-Ons"],
   ] as const) {
     const button = new RegExp(`<button\\b[^>]*data-item="${mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>`).exec(html)?.[0] ?? "";
     assert.ok(button, `${mark} is drawn`);

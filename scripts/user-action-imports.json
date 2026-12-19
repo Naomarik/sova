@@ -1,1 +1,4 @@
-{}
+{
+  "src/lib/profiles-lazy.ts:./profiles-starts-body": "server/settings-browser.integration.test.ts",
+  "src/lib/profiles-lazy.ts:./profiles-worker-details": "server/settings-browser.integration.test.ts"
+}

@@ -1,5 +1,7 @@
 // Fixtures and part builders for the Profiles unit tests (never shipped).
-export { limitPart, libraryPart, namePart, noteProfileName, rowsPart, teamNumberPart, teamRolePart } from "./profiles-parts";
+export { libraryPart, namePart, rowsPart } from "./profiles-parts";
+export { limitPart, noteProfileName } from "./profiles-starts-parts";
+export { teamNumberPart, teamRolePart } from "./profiles-worker-parts";
 import type { DraftRow, Helpers } from "./profiles-settings";
 import { plainStarts } from "./profiles-settings";
 

@@ -8,9 +8,14 @@ import type { DelegateOptions, DelegateSettingsInfo, ModelInfo } from "../../sha
 import type { TeamDefaultsInfo } from "../../shared/team-defaults";
 import type { R1State, R1States } from "../lib/settings-kit/r1.test.helper";
 import { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS } from "./ProfilesSettings";
-import { chatModelPart, limitPart, rowsPart, libraryPart, namePart, teamRolePart, teamInstructionsPart } from "../lib/profiles-parts";
+import { chatModelPart, rowsPart, libraryPart, namePart } from "../lib/profiles-parts";
+import { limitPart } from "../lib/profiles-starts-parts";
+import { teamRolePart, teamInstructionsPart } from "../lib/profiles-worker-parts";
 import { loadDelegateCatalog } from "./form/model-catalog";
 import { loadModels } from "../lib/models";
+import { registerStartsBody, registerWorkerDetails } from "../lib/profiles-lazy";
+import { StartsView } from "../lib/profiles-starts-body";
+import { WorkerDetails } from "../lib/profiles-worker-details";
 import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
 
@@ -200,6 +205,8 @@ function state(shows: readonly string[], enter: (form: FormBinding<any>) => Part
   return {
     shows,
     async enter({ forms }) {
+      registerStartsBody(StartsView);
+      registerWorkerDetails(WorkerDetails);
       await seedCatalogs();
       const form = forms[0]!;
       const over = enter(form);
@@ -229,8 +236,6 @@ export const PROFILES_STATES: R1States = {
       "profiles.yours",
       "profiles.default#choose",
       "profiles.yours#new",
-      "profiles.yours#starts-intro",
-      "profiles.yours#default-add-ons",
       "profiles.yours#part-keys",
       "profiles.hide",
       "frame:profiles#stored-in",
@@ -247,6 +252,10 @@ export const PROFILES_STATES: R1States = {
       return { adversarialReview: true, openRows: ["planning", "investigation", "routine", "complex", "coordinator", "monitor", "spec", "reviewer"] };
     },
   ),
+  "profile: starts part": state(["profiles.yours", "profiles.yours#starts-intro", "profiles.yours#default-add-ons"], (form) => {
+    withRow(form);
+    return { part: "start" };
+  }),
   "new profile created": state([], (form) => {
     seed(
       form,
@@ -292,7 +301,7 @@ export const PROFILES_STATES: R1States = {
     ["profiles.approve", "profiles.approve#banner", "profiles.list#project-read-only"],
     (form) => {
       seed(form, [ROW()], { mine: HELPER() });
-      return { picked: "project:/work#team" };
+      return { picked: "project:/work#team", part: "start" };
     },
   ),
   "profile: missing helpers": state([], (form) => {
@@ -512,12 +521,12 @@ export const PROFILES_STATES: R1States = {
   }),
   "starts: add-ons not set": state([], (form) => {
     withRow(form, { starts: plainStarts() });
-    return {};
+    return { part: "start" };
   }),
   "starts: limit problem": state([], (form) => {
     withRow(form);
     form.part("profiles.yours" as never, limitPart("user:mine", "hops") as never).input("0");
-    return {};
+    return { part: "start" };
   }),
   "name: off": state([], (form) => {
     withRow(form, { name: "Off" });

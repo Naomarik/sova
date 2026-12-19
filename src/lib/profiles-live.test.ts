@@ -11,15 +11,9 @@ import { plainCells } from "./settings-kit/cells";
 import { PROFILES_FORM } from "./settings-forms/profiles";
 import { aimApproveFor, aimHideFor, aimRestoreFor, createProfilesLive, setProfilesScreenQuery } from "./profiles-live";
 import { builtinOf, listingFixture } from "./profiles-test-fixture.test.helper";
-import {
-  addonPart,
-  delegatePrimaryPart,
-  limitPart,
-  namePart,
-  teamNumberPart,
-  teamPausePart,
-  toolPart,
-} from "./profiles-parts";
+import { namePart } from "./profiles-parts";
+import { addonPart, limitPart, toolPart } from "./profiles-starts-parts";
+import { delegatePrimaryPart, teamNumberPart, teamPausePart } from "./profiles-worker-parts";
 import { canonical, deleteRefusal, editableDraftOf, listGroups } from "./profiles-settings";
 import { openProfiles, profilesRequest, settingsSection } from "./settings-nav";
 import {

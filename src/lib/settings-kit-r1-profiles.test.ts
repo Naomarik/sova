@@ -12,6 +12,7 @@ await r1Render("profiles", {
   editors: "PROFILES_EDITORS",
   actions: "PROFILES_ACTIONS",
   offer: "PROFILES_OFFER",
+  probe: "PROFILES_PROBE",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
 });

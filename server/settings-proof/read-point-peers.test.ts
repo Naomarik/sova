@@ -280,6 +280,10 @@ const SHOW_ONLY: Record<string, { shows: "all" | readonly Id[]; why: string }> =
     shows: ["mesh.subscriptions"],
     why: "the client mesh source's meshKeysOnly() reads the login mode from GET /api/mesh so the Accounts pool banner (src/lib/claude-pool.ts keysOnlyNote) can show it",
   },
+  "src/lib/settings/find-facts.ts": {
+    shows: "all",
+    why: "the find box's fact readers: reads whether the mesh is on and whether Logins syncs only to decide which settings and sections the find box lists (find-world conditionsNamed), never a follower of the settings",
+  },
 };
 /** Modules that take the mesh's API or config only for its peer list or this node, never one of the seven settings. */
 const PEERS_ONLY: Record<string, string> = {

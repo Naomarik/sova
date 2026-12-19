@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import type { VoiceStatus } from "../../shared/protocol";
-import type { ActionBinding, ConfirmAnswer, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, ConfirmAnswer, Transport } from "../../shared/settings-kit";
 import { PAGE } from "./settings-pages/voice";
 import { VOICE_FORM, VOICE_READ_FAILED, makeVoiceForm, voiceStatusPort } from "./settings-forms/voice";
 import { plainCells } from "./settings-kit/cells";
@@ -251,7 +251,7 @@ test("the four confirms are Kit's own (65 + 101): today's filled question from t
   const form = makeVoiceForm(t, plainCells);
   const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
   const model = status.models.find((m) => m.id === OTHER_MODEL)!;
-  const bindings: [string, ActionBinding][] = [
+  const bindings: [string, ButtonBinding][] = [
     ["voice.uninstall", sc.actions["voice.uninstall"]!],
     ["voice.delete-model", sc.deleteModelAction(OTHER_MODEL)],
     ["voice.delete-clips", sc.actions["voice.delete-clips"]!],
@@ -560,4 +560,69 @@ test("Kit 120: Use This Model is the kit's part-pick button (data-part-pick voic
   const editors = PAGE.sections.flatMap((s) => s.items as readonly unknown[]).filter((it): it is { editor: string; copy?: Record<string, string> } => typeof it === "object" && it !== null && "editor" in it);
   const models = editors.find((it) => it.editor === "models");
   assert.equal(models?.copy?.choose, "Use This Model", "the page gives the part-pick button its plain-data copy word (R1)");
+});
+
+test("Kit 121: Use These Settings and Revert to Previous are declared parts of voice.device-settings drawn as Kit ButtonRows (row root marks, declaration labels) over createActionPart bindings", async () => {
+  const status = baseStatus({
+    device: { ...DEVICE, known: true, settings: DECODE, source: "calibrated", canRevert: true },
+    calibration: {
+      sentences: [{ n: 1, text: "Read this." }],
+      clips: [{ n: 1, sec: 1, at: 1 }, { n: 2, sec: 1, at: 2 }, { n: 3, sec: 1, at: 3 }, { n: 4, sec: 1, at: 4 }],
+      minClips: 4,
+      scores: [],
+      run: {
+        id: "run-1",
+        model: DEFAULT_MODEL,
+        engine: "whisper",
+        grid: "full",
+        phase: "done",
+        progress: { setting: 12, settings: 12, clip: 4, clips: 4, done: 48, total: 48, pausedForDictation: false },
+        rows: [{ key: "p=list b=1 t=0.2 v=0", settings: DECODE, wer: 0.05, errors: 2, words: 40, jargonHits: 1, jargonTotal: 1, medianMs: 430, scored: 4, current: false, applied: false, clips: [] }],
+        best: "p=list b=1 t=0.2 v=0",
+        applied: "p=list b=1 t=0.2 v=0",
+        startedAt: 1,
+        finishedAt: 2,
+      },
+    },
+  });
+  const { t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells, { status: () => status, async readStatus() { return status; }, adopt: () => {}, waitJob: async () => status });
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  for (const id of ["voice.device-settings#entry", "voice.device-settings#revert"]) {
+    const b = sc.actions[id];
+    assert.ok(b, `${id} is in the actions map R1 reads`);
+    assert.equal(b!.decl.id, id);
+  }
+  const out = html([form]);
+  assert.match(out, /<div[^>]*class="[^"]*row-button[^"]*"[^>]*data-row="voice\.device-settings#entry"[^>]*>[\s\S]*?<button[^>]*>Use These Settings<\/button>/, "Use These Settings is a Kit ButtonRow carrying voice.device-settings#entry on its root");
+  assert.match(out, /<div[^>]*class="[^"]*row-button[^"]*"[^>]*data-row="voice\.device-settings#revert"[^>]*>[\s\S]*?<button[^>]*>Revert to Previous<\/button>/, "Revert to Previous is a Kit ButtonRow carrying voice.device-settings#revert on its root");
+});
+
+test("Kit 121: a failed Use These Settings or Revert to Previous sets the part binding's error: That didn't work. and its reason show, survive a re-read, and a visit's end clears them", async () => {
+  const status = baseStatus({ device: { ...DEVICE, known: true, settings: DECODE, source: "calibrated", canRevert: true } });
+  const { t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path.includes("/api/voice/calibration/apply") || path.includes("/api/voice/calibration/revert")) return json({ error: "The host is busy calibrating." }, 409);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells, { status: () => status, async readStatus() { return status; }, adopt: () => {}, waitJob: async () => status });
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  await sc.applyRow("p=list b=1 t=0.2 v=0");
+  assert.equal(sc.actions["voice.device-settings#entry"]!.error()?.message, "The host is busy calibrating.");
+  let out = html([form]);
+  assert.ok(textOf(out).includes("That didn't work.") && textOf(out).includes("The host is busy calibrating."), "the apply failure is the screen's action error");
+  await form.load();
+  assert.equal(sc.actions["voice.device-settings#entry"]!.error()?.message, "The host is busy calibrating.", "survives a re-read");
+  out = html([form]);
+  assert.ok(textOf(out).includes("The host is busy calibrating."));
+  await sc.revert();
+  assert.equal(sc.actions["voice.device-settings#revert"]!.error()?.message, "The host is busy calibrating.");
+  (graph as unknown as { endVisit: (f: unknown[], actions: unknown[]) => void }).endVisit([form], sc.allActions());
+  assert.equal(sc.actions["voice.device-settings#entry"]!.error(), null, "leaving clears the part's error");
+  assert.equal(sc.actions["voice.device-settings#revert"]!.error(), null, "leaving clears the part's error");
 });

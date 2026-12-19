@@ -12,7 +12,7 @@
  * confirm, maintenance with the Uninstall confirm, the model Delete confirm, and an action error banner.
  */
 import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceCalibrationSentence, VoiceDeviceState, VoiceStatus } from "../../shared/protocol";
-import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { VOICE_EDITORS, VOICE_PROBE, VOICE_VIEWS, VOICE_WORDS } from "../components/VoiceSettings";
 import { voiceScreen, type VoiceOverrides, type VoiceState } from "./voice-screen";
 import { plainCells } from "./settings-kit/cells";
@@ -154,7 +154,7 @@ function state(shows: readonly string[], enter: (sc: VoiceState, forms: readonly
 }
 
 /** Opens a Kit confirm on a binding (item 65): its ask waits, so asking() stays open for the render; the state returns it. */
-function openConfirm(b: ActionBinding): R1Bindings {
+function openConfirm(b: ButtonBinding): R1Bindings {
   void b.press(() => new Promise<never>(() => {}));
   return { actions: { [b.decl.id]: b } };
 }
@@ -370,9 +370,9 @@ export const VOICE_STATES: Readonly<Record<string, R1State>> = {
     })(),
   ),
   "device reverted": state(
-    ["voice.device-settings#revert"],
-    (sc) => {
-      sc.setReverted(true);
+    ["voice.device-settings#saved"],
+    async (sc) => {
+      await sc.revert();
     },
     CALIBRATED(),
   ),

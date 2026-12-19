@@ -16,10 +16,10 @@
  */
 import { createSignal, For, Show, type Accessor, type JSX } from "solid-js";
 import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceDeviceInfo, VoiceModelScore, VoiceModelState, VoiceStatus, VoiceStep } from "../../shared/protocol";
-import type { ActionBinding, ConfirmAnswer, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, ButtonBinding, ConfirmAnswer, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { VOICE, VOICE_MODEL_IDS } from "../../shared/settings/voice";
 import { announce } from "./ui-state";
-import { clearActionConfirms, createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, createAction, createActionPart, type ActionOptions, type ActionRun } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { Banner, Chip, Icon } from "../components/ui";
@@ -238,15 +238,17 @@ const isStatus = (b: unknown): b is VoiceStatus => !!b && typeof b === "object" 
 /** The factory's state and renderers, as its component, its named states and its tests see them. */
 export interface VoiceState {
   words: typeof VOICE_WORDS;
-  actions: Record<string, ActionBinding>;
+  actions: Record<string, ButtonBinding>;
   /** Every binding the factory made (principals and per-row placements), for a visit's end and tests. */
-  allActions(): ActionBinding[];
+  allActions(): ButtonBinding[];
   /** Every binding by a stable key, as PageView's actions map: a visit's end clears their errors and open confirms. */
-  pageActions(): Record<string, ActionBinding>;
+  pageActions(): Record<string, ButtonBinding>;
   /** The row's Delete Model binding (cached per model id): what its ButtonRow draws and its confirm lives on. */
   deleteModelAction(id: string): ActionBinding;
   /** The row's Forget binding (cached per device id and label): what its ButtonRow draws and its confirm lives on. */
   forgetAction(id: string, label: string): ActionBinding;
+  /** The row's Use These Settings part binding (Kit 121, voice.device-settings#entry), cached per result row key. */
+  applyAction(key: string): ActionPartBinding;
   renderSetup(): JSX.Element;
   renderEngine(): JSX.Element;
   renderModels(field: EditorProps<"voice.model">["fields"]["voice.model"]): JSX.Element;
@@ -303,7 +305,6 @@ export interface VoiceState {
   revert(): Promise<void>;
   deleteClips(): Promise<SaveOutcome>;
   forgetDevice(id: string, label: string): Promise<SaveOutcome>;
-  localError(): string | null;
   /** True when the status is ready (the ready sections draw). */
   ready(): boolean;
 }
@@ -345,11 +346,11 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   };
 
   // ---- the bindings this factory makes (principal and per-placement), kept for errors, confirms and a visit's end ----
-  const allBindings: ActionBinding[] = [];
+  const allBindings: ButtonBinding[] = [];
   /** The createAction binding behind a live-confirm wrapper (the kit's error/confirm clearers are keyed by the inner one). */
-  const innerOf = new WeakMap<ActionBinding, ActionBinding>();
-  const pageBindings = new Map<string, ActionBinding>();
-  const register = (key: string, b: ActionBinding): ActionBinding => {
+  const innerOf = new WeakMap<ButtonBinding, ButtonBinding>();
+  const pageBindings = new Map<string, ButtonBinding>();
+  const register = <B extends ButtonBinding>(key: string, b: B): B => {
     if (!allBindings.includes(b)) allBindings.push(b);
     if (![...pageBindings.values()].includes(b)) pageBindings.set(key, b);
     return b;
@@ -359,7 +360,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const [logOpen, setLogOpen] = createSignal(false);
   const [copied, setCopied] = createSignal<string | null>(null);
   const [copyFailed, setCopyFailed] = createSignal<string | null>(null);
-  const [localError, setLocalError] = createSignal<string | null>(null);
   const [setupMode, setSetupMode] = createSignal<"gpu" | "resume" | "cpu">("gpu");
   const [targetModel, setTargetModel] = createSignal<string | null>(null);
   const [targetLabel, setTargetLabel] = createSignal("");
@@ -397,7 +397,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     calRec?.cancel();
     calRec = null;
   };
-  const clearable = (b: ActionBinding): ActionBinding => innerOf.get(b) ?? b;
+  const clearable = (b: ButtonBinding): ButtonBinding => innerOf.get(b) ?? b;
   const resetItemState = (): void => {
     dropMic();
     dropCal();
@@ -405,7 +405,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     setLogOpen(false);
     setCopied(null);
     setCopyFailed(null);
-    setLocalError(null);
     setSetupMode("gpu");
     setTargetModel(null);
     setTargetLabel("");
@@ -603,7 +602,58 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     return out;
   };
 
-  const actions: Record<string, ActionBinding> = {
+  // ---- Kit 121: voice.device-settings' declared parts (Use These Settings, Revert to Previous), through createActionPart ----
+  const DEFAULT_DECODE = { beamSize: 1, temperatureInc: 0.2, prompt: "list" as const, vad: false, vadThreshold: 0.5, vadSpeechPadMs: 30 };
+  const applyDo = async (tr: Transport, key: string): Promise<SaveOutcome> => {
+    const info = device();
+    const s = status();
+    const row = s?.calibration?.run?.rows.find((r) => r.key === key);
+    const a = await send(tr, `/api/voice/calibration/apply?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ device: info, key }) });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    if (isStatus(a.body)) adopt(a.body);
+    setReverted(false);
+    announce(`Using ${settingsWords(row?.settings ?? DEFAULT_DECODE)}.`);
+    return done;
+  };
+  const revertDo = async (tr: Transport): Promise<SaveOutcome> => {
+    const info = device();
+    const a = await send(tr, `/api/voice/calibration/revert?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ device: info }) });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    if (isStatus(a.body)) adopt(a.body);
+    setReverted(true);
+    announce("Back to the previous settings.");
+    return done;
+  };
+  const [applyTarget, setApplyTarget] = createSignal<string | null>(null);
+  const applyPart = (key: () => string | null): ActionPartBinding =>
+    createActionPart(
+      VOICE["voice.device-settings"],
+      "entry",
+      async (tr) => {
+        const k = key();
+        if (!k) return { status: "refused", message: "No setting was chosen.", partial: false };
+        return applyDo(tr, k);
+      },
+      transport,
+      cells,
+      { disabled: () => offWhy() },
+    );
+  const applyBindings = new Map<string, ActionPartBinding>();
+  const applyAction = (key: string): ActionPartBinding => {
+    let b = applyBindings.get(key);
+    if (!b) {
+      b = register(`voice.device-settings#entry:${key}`, applyPart(() => key));
+      applyBindings.set(key, b);
+    }
+    return b;
+  };
+  const entryPart = register("voice.device-settings#entry", applyPart(() => applyTarget()));
+  const revertPart = register(
+    "voice.device-settings#revert",
+    createActionPart(VOICE["voice.device-settings"], "revert", (tr) => revertDo(tr), transport, cells, { disabled: () => offWhy() }),
+  );
+
+  const actions: Record<string, ButtonBinding> = {
     "voice.setup": mk("voice.setup", setupRun, { disabled: () => offWhy() }),
     "voice.cancel-setup": mk("voice.cancel-setup", cancelSetupRun, { disabled: () => offWhy() }),
     "voice.repair": mk("voice.repair", repairRun, { disabled: () => offWhy() }),
@@ -615,6 +665,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     "voice.find-best": mk("voice.find-best", findBestRun, { disabled: notRead }),
     "voice.delete-clips": mkConfirm("voice.delete-clips", "voice.delete-clips", () => ({ kind: "voice.delete-clips" }), deleteClipsRun, { disabled: () => offWhy() }),
     "voice.forget-device": mkConfirm("voice.forget-device", "voice.forget-device", () => ({ kind: "voice.forget-device", id: targetModel() ?? "", label: targetLabel() }), forgetRun, { disabled: () => offWhy() }),
+    "voice.device-settings#entry": entryPart,
+    "voice.device-settings#revert": revertPart,
   };
 
   // Placements and row bindings the views draw (their own runs, no shared target signal).
@@ -755,7 +807,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       const e = a.error();
       if (e) return e.message;
     }
-    return localError();
+    return null;
   };
   const described = (...more: (string | false | null | undefined)[]): string | undefined => {
     const line = !form.loaded() && form.loadError() === null ? readLineId("voice") : undefined;
@@ -1010,24 +1062,11 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     return actions["voice.find-best"]!.press(askAlready);
   };
   const applyRow = async (key: string): Promise<void> => {
-    const info = device();
-    const s = status();
-    const row = s?.calibration?.run?.rows.find((r) => r.key === key);
-    const a = await send(transport, `/api/voice/calibration/apply?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ device: info, key }) });
-    if (!a.ok) return void setLocalError(a.message);
-    setLocalError(null);
-    if (isStatus(a.body)) adopt(a.body);
-    setReverted(false);
-    announce(`Using ${settingsWords(row?.settings ?? { beamSize: 1, temperatureInc: 0.2, prompt: "list", vad: false, vadThreshold: 0.5, vadSpeechPadMs: 30 })}.`);
+    setApplyTarget(key);
+    await actions["voice.device-settings#entry"]!.press(askAlready);
   };
   const revert = async (): Promise<void> => {
-    const info = device();
-    const a = await send(transport, `/api/voice/calibration/revert?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ device: info }) });
-    if (!a.ok) return void setLocalError(a.message);
-    setLocalError(null);
-    if (isStatus(a.body)) adopt(a.body);
-    setReverted(true);
-    announce("Back to the previous settings.");
+    await actions["voice.device-settings#revert"]!.press(askAlready);
   };
   const deleteClips = (): Promise<SaveOutcome> => actions["voice.delete-clips"]!.press(askAlready);
   const forgetDevice = (id: string, label: string): Promise<SaveOutcome> => {
@@ -1593,17 +1632,14 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               </Show>
                               <Show when={outcome()}>
                                 {(o2) => (
-                                  <p class="voice-cal-outcome" data-item={reverted() ? "voice.device-settings#revert" : "voice.device-settings#saved"}>
+                                  <p class="voice-cal-outcome" data-item="voice.device-settings#saved">
                                     {o2()}
                                   </p>
                                 )}
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && !currentWon() && !reverted() && s?.device?.canRevert}>
                                 <div class="voice-actions">
-                                  <button type="button" class="button" data-item="voice.device-settings#revert" aria-describedby={described()} disabled={off()} onClick={() => void revert()}>
-                                    <Icon name="undo" small />
-                                    Revert to Previous
-                                  </button>
+                                  <ButtonRow action={actions["voice.device-settings#revert"]!} />
                                 </div>
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && currentWon()}>
@@ -1679,10 +1715,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                                             </Show>
                                           </div>
                                           <Show when={tunable() && !row().applied}>
-                                            <div class="voice-model-actions" data-item="voice.device-settings#entry">
-                                              <button type="button" class="button button-sm" aria-describedby={described()} disabled={off()} onClick={() => void applyRow(key)}>
-                                                Use These Settings
-                                              </button>
+                                            <div class="voice-model-actions">
+                                              <ButtonRow action={applyAction(key)} />
                                             </div>
                                           </Show>
                                         </li>
@@ -1886,6 +1920,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     pageActions: () => Object.fromEntries([...pageBindings].map(([k, b]) => [k, clearable(b)])),
     deleteModelAction,
     forgetAction,
+    applyAction,
     renderSetup,
     renderEngine,
     renderModels,
@@ -1943,7 +1978,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     revert,
     deleteClips,
     forgetDevice,
-    localError,
     ready: () => status()?.state === "ready",
   };
   SCREENS.set(form, state);

@@ -30,6 +30,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
   "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",
   "mcp-rows": "server/settings-proof/read-point-mcp-rows.test.ts",
+  "provider-limits": "server/settings-proof/read-point-provider-limits.test.ts",
   "mcp-auth": "server/settings-proof/read-point-mcp-auth.test.ts",
   overseer: "server/settings-proof/read-point-overseer.test.ts",
   "overseer-notes": "server/settings-proof/read-point-overseer-notes.test.ts",

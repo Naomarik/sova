@@ -629,14 +629,14 @@ export const quotesOf = (text: string): string[] => [...plainQuotes(text.split("
 
 /**
  * Whether one of `texts` (each one marked element's text) says the quoted words `q`, quotes made plain on both sides:
- * a `<name>` placeholder stands for any text, a leading "… " for the start of the sentence and a trailing " …" for its
+ * a `<name>` or `{name}` placeholder stands for any text, a leading "… " for the start of the sentence and a trailing " …" for its
  * end ("Unavailable: …"), so only the rest is looked for; a "…" written onto a word ("Checking…") is the word's own. Each element is matched on its own, so a placeholder never spans two banners.
  */
 export function saysQuote(q: string, texts: readonly string[]): boolean {
   const tail = plainQuotes(q)
     .replace(/^(?:…|\.\.\.)\s+/, "")
     .replace(/\s+(?:…|\.\.\.)$/, "");
-  const parts = tail.split(/<[^<>]+>/);
+  const parts = tail.split(/<[^<>]+>|\{[^{}]+\}/);
   const plain = texts.map(plainQuotes);
   if (parts.length === 1) return plain.some((t) => t.includes(tail));
   const re = new RegExp(parts.map(escapeRe).join(".+?"));

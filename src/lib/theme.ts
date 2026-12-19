@@ -541,12 +541,27 @@ export function systemPrefersLight(): boolean {
  * file changed is re-cached). Settings → Themes' Refresh, its list poll and its Try Again call this.
  */
 export async function refreshThemes(t: Transport): Promise<ThemeList> {
-  // Loaded here, not at module load: src/lib/theme.ts is on the app's first path, and the settings kit must not be.
-  const { route } = await import("./settings-kit/http");
-  const answer = await route<ThemeList>(t, "/api/themes");
-  if (!answer.ok) throw new Error(answer.message);
-  reconcileTheme(answer.body);
-  return answer.body;
+  // The one GET's own wording, inline so this first-path module never imports the settings kit (src/settings-first-path.test.ts).
+  let res: Response;
+  try {
+    res = await t("/api/themes");
+  } catch (err) {
+    const said = !(err instanceof TypeError) && err instanceof Error && err.message ? err.message : "The Sova server isn't reachable.";
+    throw new Error(said);
+  }
+  if (!res.ok) {
+    let said = `${res.status} ${res.statusText}`.trim();
+    try {
+      const body = (await res.json()) as { error?: unknown };
+      if (typeof body?.error === "string" && body.error.trim()) said = body.error;
+    } catch {
+      // Not JSON: the status line says it.
+    }
+    throw new Error(said);
+  }
+  const body = (await res.json()) as ThemeList;
+  reconcileTheme(body);
+  return body;
 }
 
 /** Back to the starting setup, the `?theme=default` reset: the record removed, so Dark mode with

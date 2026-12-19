@@ -365,6 +365,11 @@ test("item 24 drift (MEM-015): Memory's real page data draws a stored UniiChat s
     assert.equal(outside!.selected, true, `${n}: the outside stored size stays selected`);
     assert.equal(options.filter((o) => o.selected).length, 1, `${n}: only the outside option is selected`);
     assert.equal(hintOf(out, "memory.size-uniichat"), SIZE_LINES.uniichat(n), `${n}: its hint is today's full sentence with the range and token figures`);
+    assert.deepEqual(
+      options.map((o) => o.mark),
+      ["memory.size-uniichat#16", "memory.size-uniichat#32", "memory.size-uniichat#64", "memory.size-uniichat#outside", "memory.size-uniichat#128", "memory.size-uniichat#256"],
+      `${n}: the outside option is placed in numeric order among the declared sizes (Kit 144)`,
+    );
     // The zoomable select keeps a stored size outside its list too, labelled as today's screen reads it.
     const zoom = optionsOf(out, "memory.size-zoomable").find((o) => o.mark === "memory.size-zoomable#outside");
     assert.equal(zoom, undefined, "32 KB is in its list");
@@ -372,10 +377,16 @@ test("item 24 drift (MEM-015): Memory's real page data draws a stored UniiChat s
   // A stored zoomable size outside its choices stays listed with sizeLabel and its own static hint.
   const { form: zoomForm } = await loaded({ settings: { version: 1, summarizer: { primary: { ...HAIKU }, fallback: null }, sizes: { uniichat: 128, zoomable: 90 } } });
   const zoomOut = render(zoomForm);
-  const zoomOutside = optionsOf(zoomOut, "memory.size-zoomable").find((o) => o.mark === "memory.size-zoomable#outside");
+  const zoomOptions = optionsOf(zoomOut, "memory.size-zoomable");
+  const zoomOutside = zoomOptions.find((o) => o.mark === "memory.size-zoomable#outside");
   assert.equal(zoomOutside?.label, sizeLabel("zoomable", 90));
   assert.equal(zoomOutside?.selected, true);
   assert.equal(hintOf(zoomOut, "memory.size-zoomable"), SIZE_LINES.zoomable);
+  assert.deepEqual(
+    zoomOptions.map((o) => o.mark),
+    ["memory.size-zoomable#16", "memory.size-zoomable#32", "memory.size-zoomable#64", "memory.size-zoomable#outside", "memory.size-zoomable#128", "memory.size-zoomable#256"],
+    "90: the outside zoomable size is placed in numeric order among the declared sizes (Kit 144)",
+  );
 });
 
 test("the live factory: the offer read follows the model list the picker reads; a failed read shows the kit's banner and Check Again retries it", async () => {

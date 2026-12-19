@@ -71,6 +71,7 @@ export const PAGE = {
             },
             outside: "{range}",
             outsideHint: UNIICHAT_OUTSIDE_HINT,
+            outsideOrder: "numeric",
           },
         },
         {
@@ -86,6 +87,7 @@ export const PAGE = {
               "256": { label: sizeLabel("zoomable", 256) },
             },
             outside: "{range}",
+            outsideOrder: "numeric",
           },
         },
         { view: "sizes-applies", parts: ["memory.size-uniichat#applies"] },

@@ -157,7 +157,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
                 </Show>
                 <Show when={a === "remove"}>
                   <div class={actionClass("remove")}>
-                    <ButtonRow action={props.source.removeButton(r())} />
+                    <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} />
                   </div>
                 </Show>
               </>
@@ -179,7 +179,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
           />
           <div class="button-row exts-confirm-actions">
             <div class="exts-action exts-action--destructive">
-              <ButtonRow action={props.source.confirmRemoveButton(key())} />
+              <ButtonRow action={props.source.confirmRemoveButton(key())} name={`Remove ${r().title}`} />
             </div>
             <button type="button" class="button button-sm button-ghost" data-local="Keep" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
               Keep

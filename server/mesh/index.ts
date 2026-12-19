@@ -139,10 +139,14 @@ const emptyConfig = (): PeersConfig => ({ self: { id: defaultSelfId(), label: de
  */
 let lastGoodPeers: { doc: unknown; config: PeersConfig } | null = null;
 
+/** Whether `home` names another machine than this host's. */
+const otherMachineOf = (home: HomeBinding | undefined, here: HomeBinding): boolean => !!(home?.machine && here.machine && home.machine !== here.machine);
+
 /**
- * Whether a valid document belongs to another folder or machine: the runtime treats it as unusable until reload,
- * whatever peers it lists (a file with no peers of its own is still the other computer's settings). An unbound
- * file with no peers is this host's own, as before (the write that pairs on it binds it here).
+ * Whether a valid document belongs to another computer: the runtime treats it as unusable until reload. Another
+ * machine's file is elsewhere whatever peers it lists (M5). On this machine another folder is another mesh when it
+ * lists peers (M3); a file with no peers yet is this host's own, read from it and bound here by the next save (M8).
+ * A file whose home records no machine id, or unbound with no peers, keeps the earlier folder rule.
  */
 function belongsElsewhere(config: PeersConfig): boolean {
   const here = hereHome();
@@ -152,8 +156,10 @@ function belongsElsewhere(config: PeersConfig): boolean {
     const dir = process.env.PI_CODING_AGENT_DIR;
     return !!(dir && realpath(agentRoot()) !== realpath(homeDeps.defaultRoot()));
   }
-  if (home.machine && here.machine && home.machine !== here.machine) return true;
-  return home.path !== here.path;
+  if (otherMachineOf(home, here)) return true;
+  const sameMachine = !!home.machine && !!here.machine && home.machine === here.machine;
+  if (!sameMachine) return home.path !== here.path;
+  return home.path !== here.path && config.peers.length > 0;
 }
 
 /**
@@ -249,9 +255,9 @@ function checkHome(config: PeersConfig): HomeMismatch | null {
 function reload(): void {
   peersStamp = stampOf(peersFile());
   const { read: r, doc } = readPeersFile();
-  // A file with a home binding is checked whatever it lists (another computer's file with no peers is still
-  // elsewhere); an unbound file with no peers has no mesh to protect and is left as it is, as before.
-  const mismatch = r.ok && (r.config.peers.length || r.config.self.home) ? checkHome(r.config) : null;
+  // A file with peers is checked as before, and a file that belongs to another computer is checked whatever it
+  // lists (M5); a file with no peers on this same machine is this host's own and is left to its next save (M8).
+  const mismatch = r.ok && (r.config.peers.length || (r.config.self.home && belongsElsewhere(r.config))) ? checkHome(r.config) : null;
   if (mismatch !== rt.homeMismatch && mismatch) console.warn(`[mesh] peers.json belongs to another folder or machine (${mismatch}); the mesh is off`);
   if (mismatch) rt.homeMismatch = mismatch;
   else delete rt.homeMismatch;
@@ -787,15 +793,31 @@ async function candidates(): Promise<MeshCandidate[]> {
 /** The config a write starts from: the file as it is now; a malformed file is never overwritten. */
 function baseForWrite(): { config: PeersConfig } | { error: string } {
   const r = readPeers();
-  // A file with no peers yet has no mesh to protect: the write that pairs on it binds it here.
-  if (r.ok) return { config: r.config.peers.length || r.config.self.home ? r.config : { ...r.config, self: { ...r.config.self, home: hereHome() } } };
+  if (r.ok) {
+    const c = r.config;
+    // A file with peers is this host's mesh (a home check happens on reload). A file with no peers yet has no mesh
+    // to protect: the write that pairs on it binds it here, as before (M8: another folder on this same machine, or
+    // an unbound file, is this host's own); another computer's file is left as it is.
+    if (c.peers.length > 0 || (c.self.home && belongsElsewhere(c))) return { config: c };
+    return { config: { ...c, self: { ...c.self, home: hereHome() } } };
+  }
   if (r.missing) {
-    // A save while the file is missing starts from the last good settings the screen shows (M6, ruling (a)), so
-    // changing one setting leaves the switches, subscriptions and front door as they were. While the runtime's
-    // home mismatch is set (another computer's file; the screen shows defaults), no earlier file is used.
+    // A save while the file is missing starts from the last good settings only (M6/M7, ruling (a)): the name, the
+    // four switches, subscriptions and the front door, on an empty peer list (never the old peers; the mesh stays
+    // off). While the runtime's home mismatch is set (another computer's file; the screen shows defaults), no
+    // earlier file is used.
+    const base = emptyConfig();
     const last = rt.homeMismatch ? undefined : lastGoodPeers?.config;
-    if (last) return { config: last.self.home ? last : { ...last, self: { ...last.self, home: hereHome() } } };
-    return { config: { ...emptyConfig(), self: { ...emptyConfig().self, home: hereHome() } } };
+    if (!last) return { config: { ...base, self: { ...base.self, home: hereHome() } } };
+    return {
+      config: {
+        ...base,
+        self: { ...base.self, label: last.self.label, home: hereHome() },
+        sync: { ...last.sync },
+        frontDoor: last.frontDoor,
+        ...(last.loginKinds ? { loginKinds: last.loginKinds as const } : {}),
+      },
+    };
   }
   return { error: "The mesh settings file can't be read; fix or remove it first." };
 }

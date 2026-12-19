@@ -243,3 +243,98 @@ test("M6: a save on a deleted file keeps the switches, subscriptions and front d
   reloadMesh();
   assert.deepEqual(settingsOf(meshApi.settings()), expected, "after a reload the saved settings still hold");
 });
+
+test("M7: a save on a deleted file starts from the last good settings only, on an empty peer list: the mesh stays off and no sync round sends logins", async () => {
+  const file = peersFile();
+  const settings = { hostLabel: "Stored Name", sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: "https://door-a.example", loginKinds: "all" };
+  const doc = { ...goodDoc(), sync: settings.sync, frontDoor: settings.frontDoor };
+  delete (doc as Record<string, unknown>).loginKinds;
+  writeFileSync(file, JSON.stringify(doc, null, 2));
+  reloadMesh();
+  // Step 1 — loaded with one peer and Logins on: a real sync round asks the peer for logins.
+  assert.deepEqual(meshApi.peers().map((p) => p.id), ["b"], "loaded with one peer");
+  assert.equal(meshApi.enabled(), true, "the mesh is on");
+  assert.ok(sync.credentials, "the sync runtime started with the mesh");
+  wire.sent.length = 0;
+  await sync.credentials!.syncAll();
+  assert.ok(credentialRequests().some((r) => r === "GET /api/peer/credentials/manifest"), "with Logins on, a sync round asks the peer for logins");
+  // Step 2 — peers.json deleted and Sova has noticed: no peers, mesh off, no sync runtime, no file.
+  rmSync(file, { force: true });
+  reloadMesh();
+  assert.deepEqual(meshApi.peers(), [], "deleted: no peers");
+  assert.equal(meshApi.enabled(), false, "deleted: the mesh is off");
+  assert.equal(sync.credentials, null, "deleted: the sync runtime stopped with the mesh");
+  assert.equal(readPeers(file).ok, false, "deleted: no file");
+  wire.sent.length = 0;
+  // Step 3 — the name alone saved in Settings.
+  const saved = applyMeshSettings({ hostLabel: "Renamed Box" });
+  assert.equal(saved.status, 200, `the save is accepted: ${JSON.stringify(saved.body)}`);
+  assert.deepEqual(meshApi.peers(), [], "after the save no peers come back");
+  assert.equal(meshApi.enabled(), false, "after the save the mesh stays off");
+  assert.equal(sync.credentials, null, "after the save the sync runtime stays stopped");
+  const expected = { ...settings, hostLabel: "Renamed Box" };
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after the save the screen keeps the last good settings and the new name");
+  assert.deepEqual(settingsOf(meshSettingsRead()), expected, "the Settings screen reads the saved settings");
+  const onDisk = readPeers(file);
+  assert.ok(onDisk.ok, "the new file is valid");
+  if (onDisk.ok) {
+    assert.deepEqual(onDisk.config.peers, [], "the new file lists no peers");
+    assert.deepEqual(
+      { sync: onDisk.config.sync, frontDoor: onDisk.config.frontDoor, loginKinds: onDisk.config.loginKinds ?? "all" },
+      { sync: settings.sync, frontDoor: settings.frontDoor, loginKinds: settings.loginKinds },
+      "the new file stores the switches, subscriptions and front door from the last good settings",
+    );
+    assert.equal(onDisk.config.self.label, "Renamed Box", "the new file stores the new name");
+  }
+  // Give any sync round that the mesh's return would start a chance to run.
+  await new Promise((r) => setTimeout(r, 25));
+  assert.deepEqual(credentialRequests(), [], "no sync round asks for logins after the save");
+  reloadMesh();
+  assert.equal(meshApi.enabled(), false, "after a reload the mesh is still off");
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after a reload the saved settings hold");
+});
+
+test("M8: only another computer's file is refused: this host's own file with no peers and another folder's path reads from it and a save binds it here; with peers it is still unusable", () => {
+  const file = peersFile();
+  const machine = homeDeps.machine();
+  const ownOtherFolder = {
+    version: 1,
+    self: { id: "box", label: "Moved Box", home: { path: "/moved/folder/sova", ...(machine ? { machine } : {}) } },
+    peers: [],
+    sync: { settings: false, themes: false, extensions: false, logins: false },
+    frontDoor: "https://door-a.example",
+    loginKinds: "api-keys",
+  };
+  writeFileSync(file, JSON.stringify(ownOtherFolder, null, 2));
+  reloadMesh();
+  const read = { hostLabel: "Moved Box", sync: { settings: false, themes: false, extensions: false, logins: false }, frontDoor: "https://door-a.example", loginKinds: "api-keys" };
+  assert.deepEqual(settingsOf(meshSettingsRead()), read, "own machine, no peers, another folder: the Settings read takes the file's settings");
+  assert.deepEqual(settingsOf(meshApi.settings()), read, "own machine, no peers, another folder: the runtime reads the file's settings");
+  const saved = applyMeshSettings({ hostLabel: "Renamed Box" });
+  assert.equal(saved.status, 200, `the save takes: ${JSON.stringify(saved.body)}`);
+  const expected = { ...read, hostLabel: "Renamed Box" };
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after the save the runtime shows the new name");
+  assert.deepEqual(settingsOf(meshSettingsRead()), expected, "the Settings screen shows the saved settings");
+  const onDisk = readPeers(file);
+  assert.ok(onDisk.ok, "the saved file is valid");
+  if (onDisk.ok) {
+    assert.deepEqual(
+      { sync: onDisk.config.sync, frontDoor: onDisk.config.frontDoor, loginKinds: onDisk.config.loginKinds ?? "all" },
+      { sync: read.sync, frontDoor: read.frontDoor, loginKinds: read.loginKinds },
+      "the save keeps the other settings",
+    );
+    assert.equal(onDisk.config.self.label, "Renamed Box", "the save stores the new name");
+    assert.deepEqual(onDisk.config.self.home, home(), "the save binds the file here");
+  }
+  reloadMesh();
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after a reload the settings still show");
+  // Same machine, another folder, WITH peers: another mesh, still unusable (M3), before and after reload.
+  const withPeers = { ...ownOtherFolder, peers: [B_PEER], self: { ...ownOtherFolder.self, label: "Other Folder Box" } };
+  writeFileSync(file, JSON.stringify(withPeers, null, 2));
+  assert.deepEqual(settingsOf(meshSettingsRead()), expected, "same machine, another folder with peers: before the reload the last good settings stand");
+  assert.notEqual(meshSelf().label, "Other Folder Box", "same machine, another folder with peers: its name is not read");
+  reloadMesh();
+  assert.equal(meshApi.enabled(), false, "same machine, another folder with peers: the mesh stays off");
+  assert.deepEqual(meshApi.peers(), [], "no peers are held for another folder's mesh");
+  assert.deepEqual(settingsOf(meshSettingsRead()), DEFAULTS, "same machine, another folder with peers: defaults after reload, never its settings");
+});

@@ -18,6 +18,7 @@ import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } f
 import { CONTRACT_FILE, MERGE_LAND_HOWS, mergeDefInForce, parseDefinition, type MergeDefInForce } from "../../shared/project-contract";
 import { SCAN_LEVELS } from "../../shared/merge-queue-settings";
 import { importersOf, pairs, productSources, reachBeyond, handEdit } from "./read-point.test.helper";
+import { readsThrough, type Use } from "./read-point-picks.test.helper";
 
 type Id = keyof MergeDefInForce;
 const IDS = ["merge-queue.land", "merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.checks", "merge-queue.reuse", "merge-queue.review"] as const;
@@ -174,6 +175,23 @@ describe("the merge definition's read point says what is stored and why", () => 
     writeDoc(one, { version: 1, merge: {} });
     assert.equal(mergeDefInForce(one)["merge-queue.land"].value, "local", "read afresh on every call");
   });
+  // The read point against a file: every value its default, or the merge section's stored values.
+  test("the text form reads the text the caller read, not the file again", () => {
+    const root = freshRoot();
+    writeDoc(root, { version: 1, merge: { land: "local", squash: false } });
+    const text = JSON.stringify({ version: 1, merge: { land: "github-pr", squash: true, checks: "none" } });
+    const p = mergeDefInForce(root, undefined, text);
+    assert.equal(p["merge-queue.land"].value, "github-pr", "the given text is what is parsed, not the file");
+    assert.equal(p["merge-queue.land"].why, "stored");
+    assert.equal(p["merge-queue.squash"].value, true);
+    assert.equal(p["merge-queue.checks"].value, "none");
+    assert.equal(mergeDefInForce(root)["merge-queue.land"].value, "local", "without text the file is read fresh as before");
+    const missing = freshRoot();
+    rmSync(fileOf(missing), { force: true });
+    assert.equal(mergeDefInForce(missing, undefined, text)["merge-queue.land"].value, "github-pr", "a missing file doesn't matter when the caller gives its text");
+    assert.equal(mergeDefInForce(root, undefined, JSON.stringify({ version: 1, merge: { land: "push-branch" } }))["merge-queue.land"].value, "push-branch", "each call parses the text it is given");
+    assert.equal(mergeDefInForce(root, undefined, "{ not json")["merge-queue.land"].value, "local", "a text that doesn't parse holds the defaults");
+  });
 });
 
 // ── The scan ────────────────────────────────────────────────────────────────
@@ -320,10 +338,31 @@ const NAMED_READERS: Record<string, string> = {
   "server/merge-queue/setup-map.ts":
     "the Setup chat's proposal view reads the chat's worktree file merged onto the target's newest file (what Confirm would land), and needs merge.review as the kit's folder path; mergeDefInForce reads the unmerged worktree file and answers review only as on or off",
 };
+/** Modules that read a merge value off a parsed definition outside the owner's read point, and why. */
+const NAMED_ACCESS: Record<string, string> = {
+  "server/merge-queue/settings.ts": "Settings → Merge Queue's view: builds the values the screen shows from the target head's definition (git show), and where each comes from",
+  "server/project-settings.ts": "the Project Settings tab's scanOfFile: reads merge.scan from a proposed edit's text (never a file) to refuse a card that changes it",
+};
 
 const sources = productSources();
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT);
+/**
+ * What a module takes from the owner module. PER's wildcard allowance covers taking the pure parser and types as a
+ * module (a dynamic or type-position import); it does not put out of the scans a PER module whose text names the read
+ * point — that module is scanned like any other — and a PER module naming none does not read the point.
+ */
+function takenBy(m: string): string[] {
+  const src = sources.find((f) => f.path === m)!;
+  const names = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+  if (!PER[m] || !names.includes("*")) return names;
+  return [...names.filter((n) => n !== "*"), ...READ_POINT.filter((n) => new RegExp(`(^|[^\\w.$])${n}\\b`).test(src.text))];
+}
+/** Modules that call the read point: every importer; PER's wildcard importers only when their text names the read point. */
+const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => !PER[m] || READ_POINT.some((n) => takenBy(m).includes(n)));
 const named = new Set(SETTINGS.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
+/** What each use of the read point reads: the setting it takes off the answer, or all eight for the whole answer. */
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  mergeDefInForce: (use) => ("field" in use && (IDS as readonly string[]).includes(use.field) ? [use.field as Id] : [...IDS]),
+};
 
 describe("the merge definition has one read point", () => {
   test("only the owner reaches the owner's read point, and named readers alone name the project file", () => {
@@ -344,12 +383,50 @@ describe("the merge definition has one read point", () => {
   test("every caller of the read point is a declared place or a show-only module, with a planted caller red", () => {
     const found = callers();
     assert.deepEqual(
-      found.filter((m) => m !== OWNER && !PER[m] && !named.has(m) && !SHOW_ONLY[m]),
+      found.filter((m) => m !== OWNER && !named.has(m) && !SHOW_ONLY[m]),
       [],
       "a module that reads the merge definition's working file through the read point is a declared place of its settings or show-only: add it to the follower's by or SHOW_ONLY with why",
     );
     assert.ok(found.includes("server/project-settings.ts"), "the Project Settings tab's merge-queue row calls mergeDefInForce");
     for (const m of Object.keys(SHOW_ONLY)) assert.ok(found.includes(m), `${m} calls the read point`);
+  });
+
+  test("every module that reads a merge value off a parsed definition is a declared place, or a named reader", () => {
+    const ACCESS = /\.merge\??\.(?:push|review|land|reuse|deleteBranches|squash|scan|checks)(?![\w"'-])/;
+    const readers = sources.filter((f) => f.path !== OWNER && ACCESS.test(f.text)).map((f) => f.path);
+    assert.deepEqual(
+      readers.filter((m) => !named.has(m) && !NAMED_ACCESS[m]),
+      [],
+      "a module that reads a merge setting off a parsed definition is a place a declaration names, or a named reader: add it to the follower's by or NAMED_ACCESS with why",
+    );
+    for (const m of Object.keys(NAMED_ACCESS)) assert.ok(readers.includes(m), `${m} still reads a merge value off a parsed definition`);
+    assert.ok(ACCESS.test(sources.find((f) => f.path === OWNER)!.text), "the access scan finds the owner's own merge reads");
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const stray = callers()
+      .filter((m) => m !== OWNER && !named.has(m))
+      .flatMap((m) => {
+        const src = sources.find((f) => f.path === m)!;
+        const taken = takenBy(m);
+        const read = [...new Set(readsThrough(src.text, READERS, taken))];
+        const show = SHOW_ONLY[m];
+        if (show) {
+          if (show.shows === "all") return [];
+          assert.ok(show.shows.every((id) => read.includes(id)), `${m}: its shown settings are among the scan's (${read.join(", ")})`);
+          return read.filter((id) => !show.shows.includes(id)).map((id) => `${m}: ${id}`);
+        }
+        return read.filter((id) => !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m))).map((id) => `${m}: ${id}`);
+      });
+    assert.deepEqual(stray, [], "a module that reads the merge definition's values is one of its places, or reads only what it shows");
+  });
+
+  // This source check is the one that guards the single read: a plant calling mergeDefInForce(root) again (without
+  // svc) leaves the per-setting scan green, because the settings taken off the answer are unchanged (desk 5 N2).
+  test("project-settings reads the working file once and hands that text to the read point", () => {
+    const f = sources.find((x) => x.path === "server/project-settings.ts")!;
+    assert.equal((f.text.match(/readText\(join\(root, CONTRACT_FILE\)\)/g) ?? []).length, 1, "one read of the working file for the services and merge-queue rows");
+    assert.match(f.text, /mergeDefInForce\(root, undefined, svc\)/, "the merge-queue row passes that text to the read point");
   });
 
   test("every declared place of the project values exists and is served by the read point or a named reader", () => {

@@ -148,14 +148,28 @@ const NAMES_FILE: Record<string, string> = {
 /** Callers that only show the profiles, and why. */
 const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = {
   "server/profile-sources.ts": { shows: "all", why: "the profile listings Settings → Profiles and the pickers show: joins yours with the built-in, project and library ones" },
+  "server/joined-profiles.ts": { shows: "all", why: "the profile listings Settings → Profiles and the pickers show: joins your profiles with the built-in, project and helper library ones" },
+  "server/profile-editor.ts": { shows: "all", why: "Settings → Profiles' editor: reads your profiles to show and edit them" },
+  "server/profile-editor-routes.ts": { shows: "all", why: "Settings → Profiles' save routes: read your profiles to answer and write them through the owner's writer" },
+  "server/projects/runtime-routes.ts": { shows: "all", why: "a verb run's carry-on chat whose build recorded no mode starts in the host's coding default (hostDefaultMode over your default profile): your profiles reach it only as profiles.default, a place declared there" },
 };
+/** Helper readers of your profiles beside the owner: modules that hand them out through readProfiles. */
+const HELPER_READERS: { module: string; names: string[] }[] = [
+  { module: "server/profile-sources", names: ["profileSources", "findProfile", "profileRefusedWhy"] },
+  { module: "server/joined-profiles", names: ["joinedProfiles", "findJoined", "buildJoined"] },
+  { module: "server/coding-default-profile", names: ["codingDefaultProfile", "namedCodingProfile"] },
+  { module: "server/project-coding-mode", names: ["hostDefaultMode", "checkedCodingModeChoice", "withNamedProfile", "defaultProfileName"] },
+];
 
 const sources = productSources();
 const declared = settingsList().filter((d) => isSetting(d) && d.store === "session-profiles");
 const named = new Set(declared.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => m !== OWNER);
-/** Every read of the read point is the one setting the file keeps. */
-const READERS: Record<string, (use: Use) => readonly Id[]> = Object.fromEntries(READ_POINT.map((n) => [n, () => [ID as Id]]));
+const callers = () => [...new Set([...importersOf(sources, OWNER_MODULE, READ_POINT), ...HELPER_READERS.flatMap((r) => importersOf(sources, r.module, r.names))])].filter((m) => m !== OWNER).sort();
+/** Every read of the read point is the one setting the file keeps; a helper reader answers the same setting. */
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  ...Object.fromEntries(READ_POINT.map((n) => [n, () => [ID as Id]])),
+  ...Object.fromEntries(HELPER_READERS.flatMap((r) => r.names.map((n) => [n, () => [ID as Id]]))),
+};
 
 describe("your profiles have one read point", () => {
   test("only the owner reaches the owner's readers or opens session-profiles.json", () => {
@@ -172,6 +186,10 @@ describe("your profiles have one read point", () => {
     const found = callers();
     assert.deepEqual(found.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows your profiles is one of its places: add it to the follower's by");
     for (const m of ["server/coding-default-profile.ts", "server/profile-sources.ts", "server/sync/docs.ts"]) assert.ok(found.includes(m), `${m} calls the read point`);
+    for (const r of HELPER_READERS) {
+      assert.ok(sources.some((f) => f.path === `${r.module}.ts`), `${r.module} is still a helper reader`);
+      assert.ok(importersOf(sources, r.module, r.names).some((m) => found.includes(m)), `${r.module}'s helper readers have callers the scan holds`);
+    }
   });
 
   test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
@@ -179,7 +197,7 @@ describe("your profiles have one read point", () => {
       .filter((m) => !SHOW_ONLY[m])
       .flatMap((m) => {
         const src = sources.find((f) => f.path === m)!;
-        const taken = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+        const taken = src.found.filter((i) => i.from === OWNER_MODULE || HELPER_READERS.some((r) => r.module === i.from)).flatMap((i) => i.names);
         return readsThrough(src.text, READERS, taken)
           .filter((id) => !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
           .map((id) => `${m}: ${id}`);

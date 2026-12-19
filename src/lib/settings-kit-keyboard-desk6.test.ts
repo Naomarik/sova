@@ -297,6 +297,35 @@ test("Kit 142 (6): the naming submit carries button-primary", async () => {
   assert.match(renamed, /<button[^>]*class="button button-primary button-sm"[^>]*>Rename Set<\/button>/);
 });
 
+test("K3: Reset All Keys' failed save draws one full sentence with no raw ButtonRow or part reason", async () => {
+  const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
+  render(form);
+  s.failPut = { status: 500, body: { error: "disk full." } };
+  await sc.actions["keyboard.reset-all"]!.press(async () => true);
+  const out = render(form);
+  const lines = elementsOf(out, "keyboard.sets#failed");
+  assert.equal(lines.length, 1);
+  assert.equal(textOf(lines[0]!), "Couldn't save that. disk full. Nothing changed.");
+  assert.equal((textOf(out).match(/disk full\./g) ?? []).length, 1, "no raw ButtonRow or part reason");
+  assert.equal(elementsOf(out, "keyboard.sets#session.new#failed").length, 0);
+});
+
+test("S2: Delete Set's confirm is a full-width card below the actions by class and CSS, not stretching the action buttons", async () => {
+  const { form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
+  render(form);
+  void sc.openDelete();
+  await new Promise((r) => setTimeout(r, 0));
+  const out = render(form);
+  const actions = elementsOf(out, "keyboard.rename-set#cluster")[0] ?? "";
+  assert.match(actions, /<div class="field row-button"[^>]*data-item="keyboard\.delete-set"[^>]*>/, "Delete Set's ButtonRow lives inside the actions cluster");
+  assert.match(actions, /class="confirm"/, "the kit confirm is inside that row-button");
+  const css = readFileSync("src/components/KeyboardSettings.css", "utf8");
+  assert.match(css, /\.kb-set-actions \{[^}]*align-items: flex-start/, "the action buttons align to the top, so they don't stretch to the confirm's height");
+  assert.match(css, /\.kb-set-actions > \.row-button \{ display: contents; \}/, "the row wrapper dissolves so its confirm can take a full row");
+  assert.match(css, /\.kb-set-actions > \.row-button > \.confirm \{ flex: 1 1 100%; order: 10; \}/, "the confirm spans the full width below the action buttons");
+  assert.match(css, /\.kb-set-actions \.confirm,\s*\n\.kb-foot \.confirm \{[^}]*border: var\(--stroke-thin\) solid var\(--color-border\)/, "the confirm keeps its card border");
+});
+
 test("S6: the screen wires its actions into PageView (visit end) and resets on cleanup", () => {
   const src = readFileSync("src/components/KeyboardSettings.tsx", "utf8");
   assert.match(src, /const ALL_ACTIONS = \{ \.\.\.LIVE\.actions, \.\.\.LIVE\.confirms \};/, "the screen hands PageView its action and row-confirm bindings so endVisit clears their errors and confirms");

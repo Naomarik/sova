@@ -15,6 +15,7 @@ import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { decisionsInForce } from "../decide-settings";
 import { jevKeyInForce } from "../decide-secret";
+import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
@@ -30,6 +31,8 @@ export const READ_POINTS: ReadPoints = {
   "decisions-key": { by: "server/decide-secret.ts#jevKeyInForce", read: () => jevKeyInForce() },
   // The installed extensions list: the manifest's entries as written (a missing or malformed manifest holds none).
   extensions: { by: "server/extensions.ts#extensionsInForce", read: () => extensionsInForce() },
+  // Link trust: the trusts record as written (a missing or malformed file trusts none).
+  "extension-link-trust": { by: "server/extension-link-trust.ts#linkTrustInForce", read: () => linkTrustInForce() },
   // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
@@ -53,8 +56,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
-      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings",
-      "extension-link-trust", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

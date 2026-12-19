@@ -269,7 +269,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "decisions": [],
   "summaries": [],
   "memory": [],
-  "organizations": [],
+  "organizations": [["messages-and-files","Messages and files",1,["organizations.messages-max","organizations.file-mb"]],["photos","Photos",1,["organizations.photos","organizations.photos-per-message","organizations.photo-mb","organizations.photos-per-conversation"]],["project-assistant","Project Assistant",1,["organizations.assistant-model","organizations.assistant-price"]]],
   "merge-queue": [],
   "themes": [],
   "keyboard": [],

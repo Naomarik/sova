@@ -54,10 +54,12 @@ export function ListRow(props: RowProps<string[]>) {
   return (
     <Show when={field.shown()}>
       <div class="field row-list" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
-        <span class="field-label" id={`${fid}-label`}>
-          {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </span>
+        <div class="cluster">
+          <span class="field-label" id={`${fid}-label`}>
+            {field.decl.label}
+          </span>
+          <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        </div>
         <Show
           when={lines()}
           fallback={

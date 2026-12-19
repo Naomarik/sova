@@ -6,6 +6,7 @@ import { SCREENS, isSetting, searchLabelOf, setting, type Decl } from "../../../
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES } from "./pages";
 import { FIND_LABEL, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry, type SearchSection } from "./search";
+import { FIND_ROWS } from "./find-table.generated";
 
 const all = settingsList();
 
@@ -20,8 +21,10 @@ const CONDITION_FACT_IDS = ["mesh.on"];
 /** A live lookup that says every declaration is shown and available on this computer now. */
 const ALL_SHOWN = () => ({ shown: true, available: true });
 /** A declaration's declared parts (item 52: find lists one row per part, id `<base id>#<key>`, under the base's screen). */
-const partsOf = (d: Decl): readonly { key: string; label: string }[] => (d as { parts?: readonly { key: string; label: string }[] }).parts ?? [];
-const partIdsOf = (d: Decl): string[] => partsOf(d).map((p) => `${d.id}#${p.key}`);
+const partsOf = (d: Decl): readonly { key: string; label: string; find?: false }[] => (d as { parts?: readonly { key: string; label: string; find?: false }[] }).parts ?? [];
+/** Its findable parts: every declared part not marked find: false (a part shown only while something is in progress). */
+const findablePartsOf = (d: Decl): readonly { key: string; label: string }[] => partsOf(d).filter((p) => p.find !== false);
+const partIdsOf = (d: Decl): string[] => findablePartsOf(d).map((p) => `${d.id}#${p.key}`);
 /** Strictly a listed id: a real declaration, or a declared part `<base>#<key>` whose base declares that key. */
 const declaredPartOf = (id: string): { base: Decl; part: { key: string; label: string } } | undefined => {
   const at = id.indexOf("#");
@@ -38,6 +41,31 @@ const LISTED_IDS = all
 const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(baseId(id)));
 const NO_SECTIONS = () => [];
 const sectionsOn = (screen: string, sections: readonly SearchSection[]) => (s: string) => (s === screen ? sections : []);
+
+test("every declared part is either findable with a label unique on its screen, or marked find: false", () => {
+  const entries = buildIndex(PAGES, { visibility: ALL_SHOWN }).filter((e) => e.id);
+  const problems: string[] = [];
+  for (const d of all) {
+    const screen = d.id.split(".")[0]!;
+    for (const p of partsOf(d)) {
+      const id = `${d.id}#${p.key}`;
+      const row = FIND_ROWS.find((r) => r[0] === id);
+      if (p.find === false) {
+        if (row) problems.push(`${id}: marked find: false has a find row`);
+        if (entries.some((e) => e.id === id)) problems.push(`${id}: marked find: false is listed`);
+        continue;
+      }
+      if (!row) {
+        problems.push(`${id}: a findable part has no find row`);
+        continue;
+      }
+      if (!entries.some((e) => e.id === id)) problems.push(`${id}: a findable part is not listed`);
+      const same = entries.filter((e) => e.screen === screen && e.label === p.label);
+      if (same.length > 1) problems.push(`${id}: its label "${p.label}" is not unique on ${screen} (${same.map((e) => e.id).join(", ")})`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
 
 test("item 134: a condition-only fact (mesh.on) has no find entry even with a lookup saying everything shows", () => {
   for (const id of CONDITION_FACT_IDS) {

@@ -1215,7 +1215,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
 
       // ButtonRow press: its action held open, the button is aria-disabled (not disabled) and keeps focus; after it
       // lands a second Space presses it again.
-      const button = fixture.locator('[data-item="general.fixture-press"]');
+      const button = fixture.locator('[data-row="general.fixture-press"] button');
       await button.waitFor({ state: "attached", timeout: 10_000 });
       await until("the fixture button is enabled", () => button.evaluate((e) => !(e as HTMLButtonElement).disabled && e.getAttribute("aria-disabled") === null), 10_000);
       await button.focus();

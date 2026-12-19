@@ -174,7 +174,7 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
     }
     if (sections.length > 0) assert.ok(sections.some((s) => !s.hidden), `${tab}: a screen that lists sections hides every one of them unexpectedly`);
   }
-  assert.deepEqual(hidden, ["public-links/account", "public-links/hosts-sending", "public-links/through", "voice/setup"], "under these facts only Public links' other route sections and Voice's Setup are hidden");
+  assert.deepEqual(hidden, ["public-links/account", "public-links/gateway", "public-links/hosts-sending", "public-links/through", "voice/setup"], "under these facts only Public links' other route sections and Voice's Setup are hidden");
   // And the other voice face, explicitly: not installed shows Setup and hides the five ready sections (each hidden one still opens Voice with a reason).
   await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "voice.status": "not-installed" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
   const voiceSetupFace = settingsSections("voice");

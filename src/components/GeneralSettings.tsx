@@ -6,6 +6,7 @@ import type { UpdateNotes, UpdatesRunning, UpdatesState, UpdateStep, UpdateTarge
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, FormStatus, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { GENERAL } from "../../shared/settings/general";
 import type { WholeRule } from "../../shared/form-rules";
+import type { Action } from "../../shared/settings/declare";
 import { GENERAL_FORM_OPTIONS, GENERAL_WORDS } from "../lib/settings-forms/general";
 import { agentCpuForm, browserForm, chatHomesForm, contextForm, updatesForm } from "../lib/general-draft";
 import { agentCpuInfo, repairRecentField } from "../lib/general-state";
@@ -39,6 +40,7 @@ import {
   type RestartPhase,
 } from "../lib/restart";
 import { createAction } from "../lib/settings-kit/actions";
+import { createDisclosure } from "../lib/settings-kit/disclosures";
 import { route } from "../lib/settings-kit/http";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import {
@@ -64,12 +66,24 @@ import {
 import { announce, copyText, home, toast } from "../lib/ui-state";
 import { PAGE } from "../lib/settings-pages/general";
 import { PageView, type PageWords } from "./form/page";
+import { CompositeChoice } from "./form/composite-choice";
+import { DisclosureRow } from "./form/disclosure-row";
 import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, CopyButton, trapFocus } from "./ui";
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+const clause = (text: string): string => text.trim().replace(/[.!]+$/, "");
 const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+/**
+ * A placement or step of a declared action (its parity part `<base>#<part>`): the declaration's own fields under the
+ * part's id and label, with no question of its own (it acts where its row already is). Never a cast: the kit maker
+ * takes the declaration as it is drawn here.
+ */
+function partAction(base: Action, id: string, label: string): Action {
+  const { confirm: _confirm, confirmBy: _by, confirmOptions: _options, confirmGate: _gate, ...rest } = base;
+  return { ...rest, id, label };
+}
 /** The folder holding `p`: where Change… starts browsing, beside the chats folder in force. */
 const parentOf = (p: string): string => p.replace(/\/[^/]+\/?$/, "") || "/";
 
@@ -82,8 +96,8 @@ const SWITCH_HINT = "Off by default. On, all agents together, with their backgro
 // named states and fixtures live in GeneralSettings.r1.test.helper.tsx, never here.
 const [restartPhase, setRestartPhase] = createSignal<RestartPhase>("idle");
 const [restartLate, setRestartLate] = createSignal(false);
-const [restartError, setRestartError] = createSignal<string | null>(null);
-const [confirming, setConfirming] = createSignal(false);
+/** Closing the screen stops the restart wait (GEN-080): set by GeneralPanel's cleanup, cleared on its mount. */
+let restartStopped = false;
 const [listing, setListing] = createSignal(false);
 const [listError, setListError] = createSignal<string | null>(null);
 const [readingNotes, setReadingNotes] = createSignal(false);
@@ -94,15 +108,13 @@ const [dialogPreview, setDialogPreview] = createSignal<ChatsFolderPreview | null
 const [dialogPreviewError, setDialogPreviewError] = createSignal<string | null>(null);
 const [dialogStarted, setDialogStarted] = createSignal(false);
 const [dialogSending, setDialogSending] = createSignal(false);
-const [dialogError, setDialogError] = createSignal<string | null>(null);
 const [pendingUpgrade, setPendingUpgrade] = createSignal<{ target: string; back: boolean } | null>(null);
 
 /** The screen's own state setters, for the live actions and the screen's tests (the fixtures live in a test helper). */
 export const generalUiSetters = {
   setRestartPhase,
   setRestartLate,
-  setRestartError,
-  setConfirming,
+  stopRestartWait: (on: boolean): void => void (restartStopped = on),
   setListing,
   setListError,
   setReadingNotes,
@@ -113,7 +125,6 @@ export const generalUiSetters = {
   setDialogPreviewError,
   setDialogStarted,
   setDialogSending,
-  setDialogError,
   setPendingUpgrade,
 } as const;
 
@@ -227,9 +238,11 @@ const SOURCE_OPTIONS = [
 ] as const;
 
 /**
- * Update from (G3, GEN-064…GEN-073): the four options are read-only until Kit's composite choice row lands (item 47,
- * listed as a gap); Branch is a kit text row over its part, and Release lists the eligible releases as kit choice cards
- * over its tag part, with the listing / no-release / list-error lines today's screen says.
+ * Update from (G3, GEN-064…GEN-073): the four options are the kit's composite choice (item 47) over the declared
+ * field, each a round card picking its own value; Branch is a kit text row over its part, and Release lists the
+ * eligible releases as kit choice cards over its tag part, with the listing / no-release / list-error lines today's
+ * screen says. The release list's choices are still pushed into the part's spec at render time (the interim named for
+ * Kit item 67, not on the tip): the tag part is one binding, its choices refreshed in place before the row draws.
  */
 export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX.Element {
   const field = p.fields["general.update-source"];
@@ -243,6 +256,18 @@ export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX
   const tagPart = part(TAG_PART);
   const branchPart = part(BRANCH_PART);
   const eligible = () => releaseChoices(releases()?.releases, tag()).filter((r) => !r.disabled);
+  const optionValue = (key: (typeof SOURCE_OPTIONS)[number][0]) =>
+    key === "branch"
+      ? { kind: "branch", branch: kind() === "branch" ? (value().branch ?? "") : "" }
+      : key === "release"
+        ? { kind: "release", tag: kind() === "release" ? (value().tag ?? "") : "" }
+        : { kind: key };
+  const options = SOURCE_OPTIONS.map(([key, label]) => ({
+    key,
+    label,
+    is: (v: { kind: string } | undefined) => v?.kind === key,
+    value: optionValue(key),
+  }));
   const releaseHintText = (): string | null => {
     if (listing()) return "Listing the releases this copy can install…";
     if (listError() || releases()?.error) return null;
@@ -253,22 +278,8 @@ export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX
   };
   return (
     <div class="stack-3 settings-general-source" data-item="general.update-source" aria-busy={readBusy() ? "true" : undefined}>
-      <fieldset class="field row-choice">
-        <legend class="field-label">Update from</legend>
-        <div class="choices">
-          <For each={SOURCE_OPTIONS}>
-            {([k, label]) => (
-              <div class="choice" data-item={`general.update-source#${k}`} aria-disabled="true">
-                <span class="toggle-box" aria-hidden="true" />
-                <span class="choice-text">
-                  <span class="choice-title">{label}</span>
-                </span>
-              </div>
-            )}
-          </For>
-        </div>
-        <p class="field-hint">Always Sova's own repository. Changing it installs nothing.</p>
-      </fieldset>
+      <CompositeChoice field={field} options={options} />
+      <p class="field-hint">Always Sova's own repository. Changing it installs nothing.</p>
       <Show when={kind() === "branch"}>
         <TextRow field={branchPart} copy={{ placeholder: "feat/name", hint: "Save Changes looks it up in Sova's repository." }} />
       </Show>
@@ -403,6 +414,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
 
   let checkNow: ActionBinding;
   let upgradeAct: ActionBinding;
+  let restartAct: ActionBinding;
+  let readNotesAct: ActionBinding;
 
   const checkDisabled = (): string | null => {
     const w = waiting();
@@ -418,10 +431,10 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
   checkNow =
     actionsOverride?.["general.check-now"] ??
     createAction(
-      GENERAL["general.check-now"] as never,
+      GENERAL["general.check-now"],
       async (tr) => {
         const a = await route<UpdatesState>(tr, "/api/updates/check", { method: "POST" });
-        if (!a.ok) return fail(a);
+        if (!a.ok) return { status: "failed", message: `${sentence(a.message)} Nothing was changed.`, partial: false };
         setUpdatesState(a.body);
         const c = a.body.lastCheck;
         announce(c?.ok && c.result ? resultLine(c.result, a.body.settings.source) : (c?.error ?? "Checked."));
@@ -435,14 +448,13 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
   upgradeAct =
     actionsOverride?.["general.upgrade"] ??
     createAction(
-      { ...GENERAL["general.upgrade"], confirmBy: undefined } as never,
+      GENERAL["general.upgrade"],
       async (tr) => {
         const p = pendingUpgrade();
         if (!p) return { status: "failed", message: "There's no update on offer for what runs now. Check again.", partial: false };
         const a = await route<UpdatesState>(tr, "/api/updates/apply", { method: "POST", body: { target: p.target, confirm: true, ...(p.back ? { goingBack: true } : {}) } });
         if (!a.ok) return { status: "failed", message: `${sentence(a.message)} Nothing was changed.`, partial: false };
         setUpdatesState(a.body);
-        setConfirming(false);
         announce(p.back ? "Going back started." : "The upgrade started.");
         return { status: "saved", notes: [] };
       },
@@ -450,13 +462,108 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
       solidCells,
       {
         busy: "Starting…",
+        // The question today's screens ask: the upgrade's one paragraph, or going back's own lines (GEN-054, GEN-056).
+        question: () => {
+          const st = updatesState();
+          const tgt = st ? offerOfNow(st) : null;
+          if (!st || !tgt) return "";
+          const b = backOf(st);
+          setPendingUpgrade({ target: tgt.sha, back: !!b });
+          return b
+            ? goBackConfirm({ target: tgt.label, running: st.running.version, leaving: b.leaving, predates: b.predates })
+            : upgradeConfirmText(tgt.label);
+        },
         disabled: () => waiting() ?? (upgradeAct.running() ? "Starting…" : updatesState()?.job?.state === "running" ? "An upgrade is running." : null),
+      },
+    );
+
+  /** Reads the release notes (GET /api/updates/notes) once, shared by Read Their Notes and the built-in disclosure. */
+  const readNotesDoc = async (tr: Transport): Promise<UpdateNotes> => {
+    setReadingNotes(true);
+    try {
+      const a = await route<UpdateNotes>(tr, "/api/updates/notes");
+      if (!a.ok) throw new Error(a.message);
+      return a.body;
+    } finally {
+      setReadingNotes(false);
+    }
+  };
+
+  // Read Their Notes: a declared action inside the Go Back confirm (GEN-058), read into the reading window as today.
+  readNotesAct =
+    actionsOverride?.["general.version#read-notes"] ??
+    createAction(
+      partAction(GENERAL["general.upgrade"], "general.version#read-notes", "Read Their Notes"),
+      async (tr) => {
+        try {
+          const doc = await readNotesDoc(tr);
+          openMarkdown({ title: doc.title, ...(doc.subtitle !== undefined ? { subtitle: doc.subtitle } : {}), markdown: doc.markdown });
+        } catch (err) {
+          toast(`Couldn't read the release notes. ${sentence(errText(err))}`);
+        }
+        return { status: "saved", notes: [] };
+      },
+      t,
+      solidCells,
+      { disabled: () => (readingNotes() || upgradeAct.running() ? "Reading the release notes…" : null) },
+    );
+
+  // Restart Sova (GEN-038…GEN-044): its confirm is the kit's inline confirm over today's lines, Restart Now / Cancel.
+  restartAct =
+    actionsOverride?.["general.restart"] ??
+    createAction(
+      GENERAL["general.restart"],
+      async (tr) => {
+        const r = updatesState()?.running ?? null;
+        setRestartPhase("sending");
+        setRestartLate(false);
+        const from = (await healthStartedAt()) ?? r?.startedAt ?? null;
+        if (!from) {
+          setRestartPhase("idle");
+          return { status: "failed", message: "Couldn't restart Sova: it didn't say when it started, so we couldn't tell when it's back. Nothing was restarted.", partial: false };
+        }
+        const a = await route<{ scheduled: boolean }>(tr, "/api/updates/restart", { method: "POST" });
+        if (!a.ok) {
+          setRestartPhase("idle");
+          return { status: "failed", message: `Couldn't restart Sova: ${clause(a.message)}. Nothing was restarted.`, partial: false };
+        }
+        setRestartPhase("waiting");
+        const at = await waitForRestart({
+          before: from,
+          health: () => healthStartedAt(),
+          wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+          now: () => Date.now(),
+          onLate: () => setRestartLate(true),
+          stopped: () => restartStopped,
+        });
+        if (!at) return { status: "saved", notes: [] };
+        await refreshUpdates();
+        setRestartLate(false);
+        setRestartPhase("done");
+        return { status: "saved", notes: [] };
+      },
+      t,
+      solidCells,
+      {
+        busy: "Restarting…",
+        question: () => restartConfirmText(updatesState()?.running ?? { diskAhead: null }),
+        disabled: () => {
+          const w = waiting();
+          if (w) return w;
+          const st = updatesState();
+          if (!st) return "Updates aren't read yet.";
+          const v = restartBlockView(st.running, st.job?.state === "running", restartPhase());
+          if (!v.button?.disabled) return null;
+          if (st.job?.state === "running") return UPGRADE_HINT;
+          if (restartPhase() === "sending" || restartPhase() === "waiting") return "Restarting…";
+          return st.running.restartWhyNot ?? NO_SERVICE_HINT;
+        },
       },
     );
 
   const moveAction = (id: string, label: string, run: () => Promise<SaveOutcome>, disabled: () => string | null = () => null): ActionBinding =>
     actionsOverride?.[id] ??
-    createAction({ ...GENERAL["general.move-chats"], id, label, confirm: undefined, confirmBy: undefined } as never, async () => run(), t, solidCells, {
+    createAction(partAction(GENERAL["general.move-chats"], id, label), async () => run(), t, solidCells, {
       disabled: () => waiting() ?? disabled(),
     });
 
@@ -479,11 +586,15 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     setDialogPreviewError(null);
     setDialogStarted(false);
     setDialogSending(false);
-    setDialogError(null);
   };
   const closeDialog = (): void => {
     if (dialogRunning()) return;
     setDialogOpen(null);
+    setDialogPicking(true);
+    setDialogPreview(null);
+    setDialogPreviewError(null);
+    setDialogStarted(false);
+    setDialogSending(false);
   };
 
   const changeAct = moveAction(
@@ -504,14 +615,11 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     setDialogPicking(true);
     return { status: "saved", notes: [] };
   });
-  const cancelPreviewAct = moveAction("general.move-chats#cancel-preview", "Cancel", async () => {
-    closeDialog();
-    return { status: "saved", notes: [] };
-  });
-  // The same part in its finished state: Done closes the dialog after the move ended (its own label waits on Kit item 82).
-  const doneAct = moveAction(
+  // One binding for both placements: Cancel leaves the move before it starts; Done closes the result (Kit item 82's
+  // per-placement label, "Done", on the ButtonRow in the dialog's foot).
+  const cancelPreviewAct = moveAction(
     "general.move-chats#cancel-preview",
-    "Done",
+    "Cancel",
     async () => {
       closeDialog();
       return { status: "saved", notes: [] };
@@ -539,7 +647,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
       const p = readyPreview();
       if (!p || dialogSending()) return { status: "skipped", why: "clean" };
       setDialogSending(true);
-      setDialogError(null);
       try {
         await moveChatsFolder(dialogFolder());
         setDialogStarted(true);
@@ -550,7 +657,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
         }
         return { status: "saved", notes: [] };
       } catch (err) {
-        setDialogError(errText(err));
         return { status: "failed", message: errText(err), partial: false };
       } finally {
         setDialogSending(false);
@@ -559,54 +665,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     () => (dialogSending() ? "Starting the move." : !readyPreview() ? "Choose a folder that can be moved here." : null),
   );
 
-  // ---- Restart --------------------------------------------------------------------------------------------------
-
-  const restart = async (running: UpdatesRunning): Promise<void> => {
-    setRestartPhase("sending");
-    setRestartError(null);
-    setRestartLate(false);
-    const from = (await healthStartedAt()) ?? running.startedAt ?? null;
-    if (!from) {
-      setRestartError("Couldn't restart Sova: it didn't say when it started, so we couldn't tell when it's back. Nothing was restarted.");
-      setRestartPhase("idle");
-      return;
-    }
-    const a = await route<{ scheduled: boolean }>(t, "/api/updates/restart", { method: "POST" });
-    if (!a.ok) {
-      setRestartError(`Couldn't restart Sova: ${errText(a.message).trim().replace(/[.!]+$/, "")}. Nothing was restarted.`);
-      setRestartPhase("idle");
-      return;
-    }
-    setRestartPhase("waiting");
-    let gone = false;
-    const at = await waitForRestart({
-      before: from,
-      health: () => healthStartedAt(),
-      wait: (ms) => new Promise((r) => setTimeout(r, ms)),
-      now: () => Date.now(),
-      onLate: () => setRestartLate(true),
-      stopped: () => gone,
-    });
-    if (!at) return;
-    await refreshUpdates();
-    setRestartLate(false);
-    setRestartPhase("done");
-  };
-
   // ---- Updates actions & words ----------------------------------------------------------------------------------
 
-  const openNotes = async (opener?: HTMLElement): Promise<void> => {
-    setReadingNotes(true);
-    try {
-      const a = await route<UpdateNotes>(t, "/api/updates/notes");
-      if (!a.ok) throw new Error(a.message);
-      openMarkdown({ title: a.body.title, subtitle: a.body.subtitle, markdown: a.body.markdown, opener: opener ?? null });
-    } catch (err) {
-      toast(`Couldn't read the release notes. ${sentence(errText(err))}`);
-    } finally {
-      setReadingNotes(false);
-    }
-  };
   const listReleases = async (): Promise<void> => {
     if (listing()) return;
     setListing(true);
@@ -621,11 +681,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
       setListing(false);
     }
   };
-  const startUpgrade = (target: UpdateTarget, back: boolean): void => {
-    setPendingUpgrade({ target: target.sha, back });
-    void upgradeAct.press(async () => true);
-  };
-
   const current = (s: UpdatesState) => {
     const c = s.lastCheck;
     if (!c) return null;
@@ -659,15 +714,22 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     if (!current(s)) return `Not checked against ${sourceName(s.settings.source)} yet.`;
     return `Checked ${when}.`;
   };
-  const releaseHint = (s: UpdatesState): string | null => {
-    if (listing()) return "Listing the releases this copy can install…";
-    if (listError()) return `Couldn't list the releases. ${listError()}`;
-    if (s.releases?.error) return `Couldn't list the releases: ${s.releases.error}`;
-    if (s.releases && s.releases.releases.length === 0) return "No release this copy can install was found.";
-    const why = goBackWhyNot(s.running.kind);
-    const base = "The 10 newest releases this copy can install. Saving holds the one you choose; it installs nothing.";
-    return why ? `${base} ${why}` : base;
-  };
+  /** The built-in Release Notes (GEN-062): a fact part's disclosure (Kit item 87) reading the same notes document. */
+  const notesDisclosure = createDisclosure(
+    GENERAL["general.version"],
+    "built-in-notes",
+    async (tr) => {
+      const doc = await readNotesDoc(tr);
+      return { title: doc.title, ...(doc.subtitle !== undefined ? { subtitle: doc.subtitle } : {}), markdown: doc.markdown };
+    },
+    t,
+    {
+      label: "Release Notes",
+      failed: "Couldn't read the release notes.",
+      offered: () => updatesState()?.notesAvailable === true,
+      disabled: () => (readingNotes() ? "Reading the release notes…" : checkDisabled()),
+    },
+  );
 
   // ---- Views ----------------------------------------------------------------------------------------------------
 
@@ -872,9 +934,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                 </div>
               )}
             </Show>
-            <Show when={dialogError()}>
-              {(e) => <p class="field-error">{e()}</p>}
-            </Show>
           </div>
           <div class="modal-foot">
             <span class="modal-spacer" />
@@ -883,7 +942,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
               fallback={
                 <Show
                   when={running()}
-                  fallback={<ButtonRow action={doneAct} />}
+                  fallback={<ButtonRow action={cancelPreviewAct} label="Done" />}
                 >
                   <ButtonRow action={cancelMoveAct} />
                 </Show>
@@ -932,37 +991,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                     <Show when={vv().button} fallback={<p class="field-hint" data-item="general.restart#unavailable">{vv().hint}</p>}>
                       {(b) => (
                         <>
-                          <Show
-                            when={restartPhase() === "confirm"}
-                            fallback={
-                              <div class="button-row" data-item="general.restart#action">
-                                <button
-                                  type="button"
-                                  class="button"
-                                  data-item="general.restart"
-                                  disabled={b().disabled}
-                                  onClick={() => {
-                                    setRestartError(null);
-                                    setRestartPhase("confirm");
-                                  }}
-                                >
-                                  {b().label}
-                                </button>
-                              </div>
-                            }
-                          >
-                            <div class="settings-updates-confirm" role="group" aria-label="Confirm the restart" data-item="general.restart#confirm">
-                              <For each={restartConfirmText(rr())}>{(line) => <p>{line}</p>}</For>
-                              <div class="button-row">
-                                <button type="button" class="button button-primary" data-item="general.restart#now" onClick={() => void restart(rr())}>
-                                  Restart Now
-                                </button>
-                                <button type="button" class="button button-ghost" data-item="general.restart#cancel" onClick={() => setRestartPhase("idle")}>
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          </Show>
+                          <div data-item={restartAct.error() ? "general.restart#error" : "general.restart#action"}>
+                            <ButtonRow action={restartAct} label={b().label} confirmCopy={{ confirm: "Restart Now", cancel: "Cancel" }} />
+                          </div>
                           <Show when={vv().hint}>
                             {(h) => (
                               <p class="field-hint" data-item={upgrading() ? "general.restart#unavailable" : undefined}>
@@ -994,13 +1025,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                         />
                       </div>
                     </Show>
-                    <Show when={restartError()}>
-                      {(e) => (
-                        <div data-item="general.restart#error">
-                          <Banner tone="error" title={e()} />
-                        </div>
-                      )}
-                    </Show>
                   </>
                 )}
               </Show>
@@ -1026,9 +1050,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
             const j = st().job;
             return j && j.back && j.state !== "running" && recentJob(j, Date.now()) && j.settingsCopy ? j.settingsCopy : null;
           };
-          const actionError = () => checkNow.error() ?? upgradeAct.error();
-          const checkDisabledNow = () => checkDisabled();
-          const busyUpgrade = () => upgradeAct.running();
           return (
             <div class="stack-5 settings-general-updates">
               <Show when={withdrawn()}>
@@ -1100,70 +1121,18 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                         {tgt().version ? "Release Notes" : "See the Changes"}
                       </a>
                     </Show>
-                    <Show
-                      when={confirming()}
-                      fallback={
-                        <div data-item="general.upgrade#offer">
-                          <button type="button" class="button button-primary" data-item="general.upgrade" disabled={busyUpgrade()} onClick={() => setConfirming(true)}>
-                            {offerLabelOf(tgt(), st())}
-                          </button>
-                        </div>
-                      }
-                    >
-                      <Show
-                        when={back()}
-                        fallback={
-                          <div class="settings-updates-confirm" role="group" aria-label="Confirm the upgrade" data-item="general.upgrade#confirm">
-                            <For each={upgradeConfirmText(tgt().label)}>{(line) => <p>{line}</p>}</For>
-                            <div class="button-row" data-item="general.upgrade#now">
-                              <button type="button" class="button button-primary" disabled={busyUpgrade()} onClick={() => startUpgrade(tgt(), false)}>
-                                {busyUpgrade() ? "Starting…" : "Upgrade Now"}
-                              </button>
-                              <button type="button" class="button button-ghost" disabled={busyUpgrade()} onClick={() => setConfirming(false)}>
-                                Cancel
-                              </button>
-                            </div>
-                            <Show when={upgradeAct.error()}>
-                              {(e) => (
-                                <div data-item="general.check-now#error">
-                                  <span class="field-error" role="alert">
-                                    {e().message}
-                                  </span>
-                                </div>
-                              )}
-                            </Show>
-                          </div>
+                    <div data-item={upgradeAct.error() ? "general.check-now#error" : "general.upgrade#offer"}>
+                      <ButtonRow
+                        action={upgradeAct}
+                        label={offerLabelOf(tgt(), st())}
+                        confirmCopy={
+                          back()
+                            ? { confirm: "Go Back Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now" } }
+                            : { confirm: "Upgrade Now", cancel: "Cancel" }
                         }
-                      >
-                        {(b) => (
-                          <div class="settings-updates-confirm settings-updates-confirm-back" role="group" aria-label={`Confirm going back to ${tgt().label}`} data-item="general.upgrade#confirm-back">
-                            <For each={goBackConfirm({ target: tgt().label, running: st().running.version, leaving: b().leaving, predates: b().predates })}>{(line) => <p>{line}</p>}</For>
-                            <div class="button-row" data-item="general.upgrade#back-now">
-                              <button type="button" class="button button-destructive" disabled={busyUpgrade()} onClick={() => startUpgrade(tgt(), true)}>
-                                {busyUpgrade() ? "Starting…" : "Go Back Now"}
-                              </button>
-                              <Show when={st().notesAvailable}>
-                                <button type="button" class="button" data-item="general.version#read-notes" disabled={readingNotes() || busyUpgrade()} onClick={(e) => void openNotes(e.currentTarget)}>
-                                  Read Their Notes
-                                </button>
-                              </Show>
-                              <button type="button" class="button button-ghost" disabled={busyUpgrade()} onClick={() => setConfirming(false)}>
-                                Cancel
-                              </button>
-                            </div>
-                            <Show when={upgradeAct.error()}>
-                              {(e) => (
-                                <div data-item="general.check-now#error">
-                                  <span class="field-error" role="alert">
-                                    {e().message}
-                                  </span>
-                                </div>
-                              )}
-                            </Show>
-                          </div>
-                        )}
-                      </Show>
-                    </Show>
+                        confirmAction={back() && st().notesAvailable ? readNotesAct : undefined}
+                      />
+                    </div>
                   </div>
                 )}
               </Show>
@@ -1212,23 +1181,10 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
               </Show>
 
               <div class="settings-updates-actions stack-2">
-                <div data-item={checkNow.error() ? "general.check-now#error" : undefined}>
-                  <div data-item="general.check-now#action">
-                    <ButtonRow action={checkNow} />
-                  </div>
+                <div data-item={checkNow.error() ? "general.check-now#error" : "general.check-now#action"}>
+                  <ButtonRow action={checkNow} />
                 </div>
-                <Show when={st().notesAvailable}>
-                  <div class="cluster">
-                    <button type="button" class="button button-sm" data-item="general.version#built-in-notes" disabled={readingNotes() || checkDisabledNow() !== null} onClick={(e) => void openNotes(e.currentTarget)}>
-                      Release Notes
-                    </button>
-                  </div>
-                </Show>
-                <Show when={actionError() && checkNow.error() === null}>
-                  <div data-item="general.check-now#error">
-                    <Banner tone="error" title={actionError()!.message} body="Nothing was changed." />
-                  </div>
-                </Show>
+                <DisclosureRow disclosure={notesDisclosure} />
               </div>
             </div>
           );
@@ -1243,13 +1199,19 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     updates: Updates,
   };
 
-  return { views, actions: { checkNow, upgradeAct, changeAct, resumeAct, chooseAnotherAct, cancelMoveAct, cancelPreviewAct, moveChatsAct } };
+  return {
+    views,
+    actions: { checkNow, upgradeAct, restartAct, readNotesAct, changeAct, resumeAct, chooseAnotherAct, cancelMoveAct, cancelPreviewAct, moveChatsAct },
+    disclosure: notesDisclosure,
+  };
 }
 
 const SCREEN = screenOver([updatesForm, browserForm, chatHomesForm, contextForm, agentCpuForm], pageTransport);
 
 /** General's own parts, by the page's view names. */
 export const GENERAL_VIEWS = SCREEN.views;
+/** Every action binding the screen draws (views included), so the page's visit end clears their errors and confirms. */
+export const GENERAL_ACTIONS = SCREEN.actions;
 
 /**
  * Settings → General (tab id `general`, §app.settings-dialog/general): this browser's preferences, this host's
@@ -1257,25 +1219,36 @@ export const GENERAL_VIEWS = SCREEN.views;
  * page (src/lib/settings-pages/general.ts) over its five forms (general-draft.ts): four immediate and Updates staged
  * ("Updates" in the footer), so every control is a kit row over a field binding. Read when the tab opens.
  */
+/**
+ * What opening the screen reads: today's own five reads (Updates, Sova's settings, context-approval, agents' CPU, and
+ * the chats folder) and the chats-folder poll (half a second while a move runs, else every 30 s). Answers the stop.
+ */
+export function openGeneral(): () => void {
+  restartStopped = false;
+  void updatesForm.load();
+  void browserForm.load();
+  void chatHomesForm.load();
+  void contextForm.load();
+  void agentCpuForm.load();
+  let gone = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tick = async () => {
+    const i = await refreshChatsFolder();
+    if (gone) return;
+    timer = setTimeout(tick, moveRunning(i?.move) ? 500 : 30_000);
+  };
+  void tick();
+  return () => {
+    gone = true;
+    restartStopped = true;
+    clearTimeout(timer);
+  };
+}
+
 export function GeneralPanel() {
   onMount(() => {
-    void updatesForm.load();
-    void browserForm.load();
-    void chatHomesForm.load();
-    void contextForm.load();
-    void agentCpuForm.load();
-    let gone = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async () => {
-      const i = await refreshChatsFolder();
-      if (gone) return;
-      timer = setTimeout(tick, moveRunning(i?.move) ? 500 : 30_000);
-    };
-    void tick();
-    onCleanup(() => {
-      gone = true;
-      clearTimeout(timer);
-    });
+    const stop = openGeneral();
+    onCleanup(stop);
   });
   createEffect(() => {
     if (!updatesForm.loaded()) return;
@@ -1298,7 +1271,16 @@ export function GeneralPanel() {
       if (here) updatesForm.field("general.update-source").pick({ kind: "release", tag: here.tag });
     }
   });
-  return <PageView page={PAGE} forms={[updatesForm, browserForm, chatHomesForm, contextForm, agentCpuForm]} words={GENERAL_WORDS} views={GENERAL_VIEWS} editors={GENERAL_EDITORS} />;
+  return (
+    <PageView
+      page={PAGE}
+      forms={[updatesForm, browserForm, chatHomesForm, contextForm, agentCpuForm]}
+      words={GENERAL_WORDS}
+      views={GENERAL_VIEWS}
+      editors={GENERAL_EDITORS}
+      actions={GENERAL_ACTIONS}
+    />
+  );
 }
 
 export { GENERAL_FORM_OPTIONS };

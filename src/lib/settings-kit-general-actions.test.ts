@@ -1,0 +1,618 @@
+// Run: pnpm test -- src/lib/settings-kit-general-actions.test.ts
+// Settings → General's own actions and parts through its one live factory (GeneralSettings.tsx screenOver) over a
+// stand-in transport: Restart Sova, Upgrade and Go Back on Kit 65+101's confirm (today's lines, own button words,
+// Read Their Notes as a confirm action, Cancel sending nothing), the built-in Release Notes as a fact disclosure
+// (Kit 87), Done as Kit 82's per-placement label, Update from on Kit 47's composite choice with its branch and release
+// parts, a failed action's reason surviving a re-read, per-item reset at the visit's end (Kit 92), and the open's
+// request count (today's own reads, read from the old screen at fcf3a3cae^: GeneralSettings.tsx's ContextApproval,
+// ChatStorage, AgentCpu, Server/Updates (one GET /api/updates through refreshUpdates) and ChatsFolderSetting's poll =
+// GET /api/settings, /api/settings/context-approval, /api/settings/agent-cpu, /api/updates, /api/chats-folder, then
+// every 30 s).
+// Time (R6): 0.6-1.2 s fresh on a quiet machine: the screen's TSX compiled for Solid's SSR build (cached by content in
+// .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process.
+import assert from "node:assert/strict";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { test } from "node:test";
+import type { AgentCpuState } from "../../shared/agent-cpu";
+import type { ChatsFolderInfo, ChatsFolderMove } from "../../shared/chats-folder";
+import type { UpdateCheckResult, UpdateJob, UpdateNotes, UpdateRelease, UpdatesRunning, UpdatesSettings, UpdatesState, UpdateTarget } from "../../shared/protocol";
+import type { FormBinding, FormSpec, Transport } from "../../shared/settings-kit";
+import { markdownViewer, closeMarkdown } from "./markdown-viewer";
+import { noteChatsFolder } from "./chats-folder";
+import { noteAgentCpu } from "./general-state";
+import { PAGE } from "./settings-pages/general";
+import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, GENERAL_FORM_OPTIONS, UPDATES_FORM } from "./settings-forms/general";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+import { goBackConfirm } from "./updates";
+import { setUpdatesState } from "./updates";
+import { restartConfirmText, upgradeConfirmText } from "./restart";
+import { announcement, dismissToast, toasts, unannounce } from "./ui-state";
+
+const { compileSsr } = await import("./settings-kit/r1.test.helper");
+const helperUrl = new URL("../components/GeneralSettings.r1.test.helper.tsx", import.meta.url);
+const helper = (await import(pathToFileURL(compileSsr(fileURLToPath(helperUrl))).href)) as {
+  screenOver: typeof import("../components/GeneralSettings").screenOver;
+  generalUiSetters: typeof import("../components/GeneralSettings").generalUiSetters;
+  openGeneral: typeof import("../components/GeneralSettings").openGeneral;
+  PageView: typeof import("../components/form/page").PageView;
+  endVisit: typeof import("../components/form/page").endVisit;
+  GENERAL_EDITORS: typeof import("../components/GeneralSettings").GENERAL_EDITORS;
+  GENERAL_WORDS: typeof import("./settings-forms/general").GENERAL_WORDS;
+};
+const { renderToString } = await import("solid-js/web");
+
+// A stand-in localStorage for this browser's four keys (the browser form).
+const items = new Map<string, string>();
+(globalThis as { localStorage?: Storage }).localStorage = {
+  get length() {
+    return items.size;
+  },
+  clear: () => items.clear(),
+  getItem: (k) => items.get(k) ?? null,
+  key: (i) => [...items.keys()][i] ?? null,
+  removeItem: (k) => void items.delete(k),
+  setItem: (k, v) => void items.set(k, String(v)),
+};
+
+const ISO = "2026-12-01T10:00:00Z";
+const HEAD = "a".repeat(40);
+const SHA = "b".repeat(40);
+const ISO_LATER = "2026-12-01T12:00:00Z";
+
+const running = (o: Partial<UpdatesRunning> = {}): UpdatesRunning => ({
+  head: HEAD,
+  startedHead: HEAD,
+  version: null,
+  baseVersion: "v0.3.2",
+  pastBase: 86,
+  branch: "master",
+  kind: "developer",
+  canUpgrade: true,
+  whyNot: null,
+  startedAt: ISO,
+  canRestart: true,
+  restartWhyNot: null,
+  restartUnit: { manager: "systemd", name: "sova-runtime.service" },
+  diskAhead: { commits: 2, dirty: false },
+  ...o,
+});
+const SETTINGS: UpdatesSettings = { source: { kind: "stable" }, autoCheck: true, autoUpgrade: false };
+const updates = (o: Partial<UpdatesState> = {}): UpdatesState => ({
+  settings: SETTINGS,
+  running: running(),
+  lastCheck: null,
+  checking: false,
+  checksOff: false,
+  nextCheckAt: null,
+  job: null,
+  available: false,
+  autoRefusal: null,
+  notesAvailable: false,
+  releases: null,
+  ...o,
+});
+const target = (o: Partial<UpdateTarget> = {}): UpdateTarget => ({
+  sha: SHA,
+  label: "v0.19.0",
+  version: "v0.19.0",
+  count: 4,
+  subject: "Release v0.19.0",
+  notes: null,
+  notesUrl: "https://example.com/notes",
+  ...o,
+});
+const checked = (result: UpdateCheckResult, o: Partial<UpdatesState> = {}): UpdatesState => {
+  const settings = o.settings ?? SETTINGS;
+  return updates({ available: true, lastCheck: { at: "2026-12-01T11:00:00Z", ok: true, source: settings.source, head: HEAD, result }, ...o });
+};
+const job = (o: Partial<UpdateJob> = {}): UpdateJob => ({
+  id: "j1",
+  kind: "developer",
+  from: { sha: HEAD, label: "master" },
+  to: { sha: SHA, label: "v0.19.0" },
+  auto: false,
+  startedAt: ISO,
+  step: "downloading",
+  state: "running",
+  detail: null,
+  logPath: "/tmp/updates/j1.log",
+  endedAt: null,
+  ...o,
+});
+const folder = (o: Partial<ChatsFolderInfo> = {}): ChatsFolderInfo => ({ path: "/home/u/chats", source: "marker", exists: true, ...o });
+const move = (o: Partial<ChatsFolderMove> = {}): ChatsFolderMove => ({
+  id: "m1",
+  from: "/home/u/chats",
+  to: "/home/u/new-chats",
+  phase: "copying",
+  startedAt: ISO,
+  chats: 2,
+  files: 14,
+  bytes: 1000,
+  copiedFiles: 7,
+  copiedBytes: 500,
+  ...o,
+});
+const release = (tag: string, o: Partial<UpdateRelease> = {}): UpdateRelease => ({ tag, sha: SHA, date: "2026-10-14", newest: false, running: false, older: false, withdrawn: null, notesUrl: null, ...o });
+const CPU: AgentCpuState = { available: true, why: null, cores: 8, maxCores: null, inForce: null };
+const AVAILABLE = checked({ state: "available", target: target() });
+const BACK = checked(
+  { state: "back", target: target({ label: "v0.18.2", version: "v0.18.2", count: null, subject: null, notesUrl: null }), leaving: ["v0.19.0", "v0.18.3"], predates: false, message: "" },
+  { available: false, notesAvailable: true, running: running({ kind: "installer", version: "v0.19.0", branch: null, pastBase: 0, diskAhead: null }) },
+);
+
+interface Call {
+  path: string;
+  method: string;
+  body: unknown;
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/** A stand-in transport: records every request; the route handler answers the screen's routes. */
+function standIn(answer: (path: string, method: string, body: unknown) => Response | Promise<Response> | undefined) {
+  const calls: Call[] = [];
+  const t: Transport = async (path, init) => {
+    let body: unknown;
+    try {
+      body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    } catch {
+      body = init?.body;
+    }
+    const method = init?.method ?? "GET";
+    calls.push({ path, method, body });
+    return (await answer(path, method, body)) ?? json({ error: `no route ${method} ${path}` }, 404);
+  };
+  return { calls, t };
+}
+
+/** The screen's ordinary reads, as the in-process server answers them (browser prefs stay in localStorage). */
+function baseRoutes(o: { updates: () => UpdatesState; notes?: () => Response | Promise<Response>; restart?: () => Response | Promise<Response>; check?: () => Response | Promise<Response>; apply?: (body: unknown) => Response | Promise<Response> }) {
+  return (path: string, method: string, body: unknown): Response | Promise<Response> | undefined => {
+    if (path === "/api/updates" && method === "GET") return json(o.updates());
+    if (path === "/api/settings" && method === "GET") return json({ storage: { chatHomes: true } });
+    if (path === "/api/settings/context-approval" && method === "GET") return json({ allowWithoutAsking: true });
+    if (path === "/api/settings/agent-cpu" && method === "GET") return json(CPU);
+    if (path === "/api/updates/notes" && method === "GET") return o.notes?.() ?? json({ error: "no notes route" }, 404);
+    if (path === "/api/updates/restart" && method === "POST") return o.restart?.() ?? json({ scheduled: true }, 202);
+    if (path === "/api/updates/check" && method === "POST") return o.check?.() ?? json(o.updates());
+    if (path === "/api/updates/apply" && method === "POST") return o.apply?.(body) ?? json(o.updates());
+    return undefined;
+  };
+}
+
+const SPECS: readonly FormSpec<any>[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM];
+function formsOver(t: Transport): FormBinding<any>[] {
+  return SPECS.map((spec) => createForm(spec, t, plainCells, GENERAL_FORM_OPTIONS(spec, () => [])));
+}
+const formOf = (forms: readonly FormBinding<any>[], label: string) => forms.find((f) => f.label === label)!;
+
+function render(forms: readonly FormBinding<any>[], screen: ReturnType<typeof helper.screenOver>): string {
+  return renderToString(
+    (() =>
+      helper.PageView({
+        page: PAGE as never,
+        forms,
+        words: helper.GENERAL_WORDS as never,
+        views: screen.views,
+        editors: helper.GENERAL_EDITORS,
+        actions: Object.fromEntries(Object.values(screen.actions).map((a) => [a.decl.id, a])),
+      })) as never,
+  )
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+}
+
+/** A marked element's text, by data-item (the element's own tag through its matching close). */
+function textAt(out: string, mark: string): string {
+  const needle = `data-item="${mark}"`;
+  const at = out.indexOf(needle);
+  assert.ok(at >= 0, `no element marked ${mark}`);
+  const start = out.lastIndexOf("<", at);
+  const tag = /^<([a-zA-Z][\w-]*)/.exec(out.slice(start))![1]!;
+  const openRe = new RegExp(`<${tag}(?=[\\s>])`, "g");
+  const close = `</${tag}>`;
+  let depth = 0;
+  let k = start;
+  for (;;) {
+    openRe.lastIndex = k;
+    const o = openRe.exec(out);
+    const c = out.indexOf(close, k);
+    if (c < 0) break;
+    if (o && o.index < c) {
+      depth++;
+      k = o.index + 1;
+      continue;
+    }
+    depth--;
+    k = c + close.length;
+    if (depth === 0) return out.slice(start, c).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  }
+  return out.slice(start).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function reset(): void {
+  const s = helper.generalUiSetters;
+  s.stopRestartWait(false);
+  s.setRestartPhase("idle");
+  s.setRestartLate(false);
+  s.setListing(false);
+  s.setListError(null);
+  s.setReadingNotes(false);
+  s.setDialogOpen(null);
+  s.setDialogPicking(true);
+  s.setDialogFolder("");
+  s.setDialogPreview(null);
+  s.setDialogPreviewError(null);
+  s.setDialogStarted(false);
+  s.setDialogSending(false);
+  s.setPendingUpgrade(null);
+  setUpdatesState(null);
+  noteChatsFolder(null);
+  noteAgentCpu(null);
+  closeMarkdown();
+  for (const t of [...toasts()]) dismissToast(t.id);
+  if (announcement()) unannounce(announcement());
+  items.clear();
+}
+
+/** Stubs the fetch the screen's own api calls use (health, updates refresh, notes, chats folder) for one test. */
+async function withFetch<T>(handler: (url: string, init?: RequestInit) => Response | Promise<Response>, run: () => Promise<T>): Promise<T> {
+  const old = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+    return handler(url, init);
+  }) as typeof fetch;
+  try {
+    return await run();
+  } finally {
+    globalThis.fetch = old;
+  }
+}
+
+test("Restart Sova asks once with today's lines; Cancel sends nothing; Restart Now posts once and waits for a new start time", async () => {
+  reset();
+  const state = updates({ running: running({ startedAt: ISO }) });
+  const { calls, t } = standIn(baseRoutes({ updates: () => state, restart: () => json({ scheduled: true }, 202) }));
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  assert.equal(calls.length, 4, "open reads the four server-backed forms; browser prefs stay in this browser");
+  assert.match(page(), /data-item="general\.restart"/);
+  assert.equal(page().includes("Restart Now"), false, "no confirm before the button is pressed");
+  assert.equal(page().includes('data-item="general.restart#action"'), true);
+
+  let asked: unknown = null;
+  const declined = await screen.actions.restartAct.press(async (q) => ((asked = q), false));
+  assert.deepEqual(declined, { status: "skipped", why: "clean" });
+  assert.deepEqual(asked, restartConfirmText(state.running), "today's restart lines, asked once");
+  assert.equal(calls.filter((c) => c.path === "/api/updates/restart").length, 0, "Cancel sends nothing");
+  assert.equal(screen.actions.restartAct.running(), false);
+  assert.equal(screen.actions.restartAct.error(), null);
+
+  let health = 0;
+  const starts = ["2026-12-01T08:00:00Z", ISO_LATER];
+  const refreshed = { ...state, running: { ...state.running, startedAt: ISO_LATER } };
+  await withFetch(
+    (url) => {
+      if (url === "/api/health") return json({ startedAt: starts[Math.min(health++, starts.length - 1)] });
+      if (url === "/api/updates") return json(refreshed);
+      return Promise.reject(new Error(`unexpected fetch ${url}`));
+    },
+    async () => {
+      const out = await screen.actions.restartAct.press(async () => true);
+      assert.deepEqual(out, { status: "saved", notes: [] });
+    },
+  );
+  const posts = calls.filter((c) => c.path === "/api/updates/restart");
+  assert.equal(posts.length, 1, "one restart request after Restart Now");
+  assert.equal(posts[0]!.method, "POST");
+  assert.equal(health, 2, "one start read before asking and one wait read");
+  assert.match(page(), /Restarted just now\. Runs master · aaaaaaa\./, "the returned service is announced");
+  assert.equal(screen.actions.restartAct.error(), null);
+});
+
+test("a failed action's reason survives a re-read and clears when the visit ends; an open confirm clears too", async () => {
+  reset();
+  const state = updates();
+  const { calls, t } = standIn(
+    baseRoutes({
+      updates: () => state,
+      restart: () => json({ error: "the service didn't answer" }, 500),
+      check: () => json({ error: "Couldn't check for updates" }, 500),
+    }),
+  );
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+
+  await screen.actions.restartAct.press(async () => true);
+  assert.equal(screen.actions.restartAct.error()?.message, "Couldn't restart Sova: the service didn't answer. Nothing was restarted.");
+  assert.ok(textAt(page(), "general.restart#error").includes("Couldn't restart Sova: the service didn't answer. Nothing was restarted."));
+  assert.ok(textAt(page(), "general.restart#error").includes("Nothing was restarted."), "GEN-042's words inside its mark");
+
+  await formOf(forms, "Updates").load();
+  assert.equal(screen.actions.restartAct.error()?.message, "Couldn't restart Sova: the service didn't answer. Nothing was restarted.", "the reason survives a re-read");
+  assert.ok(page().includes("general.restart#error"), "and is still drawn");
+  assert.equal(calls.filter((c) => c.path === "/api/updates" && c.method === "GET").length, 2, "the re-read ran");
+
+  // An open confirm lives on the binding; the visit's end clears it (Kit 65 + 92), with the error.
+  void screen.actions.restartAct.press(() => new Promise<never>(() => {}));
+  assert.ok(screen.actions.restartAct.asking() !== null);
+  assert.ok(page().includes('data-item="general.restart#confirm"'));
+  helper.endVisit(forms, Object.values(screen.actions));
+  assert.equal(screen.actions.restartAct.asking(), null, "an open confirm clears when the visit ends");
+  assert.equal(screen.actions.restartAct.error(), null, "a failed action's reason clears when the visit ends");
+  assert.equal(page().includes("Nothing was restarted."), false);
+
+  await screen.actions.checkNow.press(async () => true);
+  assert.equal(screen.actions.checkNow.error()?.message, "Couldn't check for updates. Nothing was changed.");
+  assert.ok(textAt(page(), "general.check-now#error").includes("Nothing was changed."), "GEN-063's words inside its mark");
+});
+
+test("Upgrade and Go Back ask today's questions; only their own button posts; Read Their Notes reads the notes beside them", async () => {
+  reset();
+  const { calls, t } = standIn(baseRoutes({ updates: () => AVAILABLE, apply: () => json({ ...AVAILABLE, job: job({ state: "running" }) }) }));
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  assert.match(page(), /data-item="general\.upgrade"[^>]*>Upgrade to v0\.19\.0</);
+
+  let asked: unknown = null;
+  assert.deepEqual(await screen.actions.upgradeAct.press(async (q) => ((asked = q), false)), { status: "skipped", why: "clean" });
+  assert.deepEqual(asked, upgradeConfirmText("v0.19.0"), "today's upgrade paragraph, once");
+  assert.equal(calls.filter((c) => c.path === "/api/updates/apply").length, 0, "Cancel sends nothing");
+
+  assert.deepEqual(await screen.actions.upgradeAct.press(async () => true), { status: "saved", notes: [] });
+  const applies = calls.filter((c) => c.path === "/api/updates/apply");
+  assert.equal(applies.length, 1, "Upgrade Now sends one request");
+  assert.deepEqual(applies[0], { path: "/api/updates/apply", method: "POST", body: { target: SHA, confirm: true } });
+  await Promise.resolve();
+  assert.equal(announcement(), "The upgrade started.");
+  assert.ok(page().includes('data-item="general.upgrade#progress"'));
+  assert.equal(screen.actions.upgradeAct.error(), null);
+
+  // A refused upgrade: its reason with today's "Nothing was changed.", surviving a re-read.
+  reset();
+  const refused = standIn(baseRoutes({ updates: () => AVAILABLE, apply: () => json({ error: "The update on offer changed since this page loaded. Check again." }, 409) }));
+  const forms2 = formsOver(refused.t);
+  await Promise.all(forms2.map((f) => f.load()));
+  const screen2 = helper.screenOver(forms2, refused.t);
+  const page2 = () => render(forms2, screen2);
+  await screen2.actions.upgradeAct.press(async () => true);
+  assert.equal(screen2.actions.upgradeAct.error()?.message, "The update on offer changed since this page loaded. Check again. Nothing was changed.");
+  assert.ok(textAt(page2(), "general.check-now#error").includes("Nothing was changed."));
+  await formOf(forms2, "Updates").load();
+  assert.equal(screen2.actions.upgradeAct.error()?.message, "The update on offer changed since this page loaded. Check again. Nothing was changed.", "survives a re-read");
+  helper.endVisit(forms2, Object.values(screen2.actions));
+  assert.equal(screen2.actions.upgradeAct.error(), null);
+
+  // Go Back: its own question, Go Back Now / Cancel marks, and Read Their Notes beside them.
+  reset();
+  const back = standIn(
+    baseRoutes({
+      updates: () => BACK,
+      notes: () => json({ title: "Release notes", subtitle: "v0.18.2", markdown: "# Notes", url: null } satisfies UpdateNotes),
+      apply: () => json({ ...BACK, job: job({ back: true, state: "running" }) }),
+    }),
+  );
+  const forms3 = formsOver(back.t);
+  await Promise.all(forms3.map((f) => f.load()));
+  const screen3 = helper.screenOver(forms3, back.t);
+  const page3 = () => render(forms3, screen3);
+  assert.match(page3(), /data-item="general\.upgrade"[^>]*>Go Back to v0\.18\.2</);
+
+  let askedBack: unknown = null;
+  assert.deepEqual(await screen3.actions.upgradeAct.press(async (q) => ((askedBack = q), false)), { status: "skipped", why: "clean" });
+  const expectedBack = goBackConfirm({ target: "v0.18.2", running: "v0.19.0", leaving: ["v0.19.0", "v0.18.3"], predates: false });
+  assert.deepEqual(askedBack, expectedBack, "today's go-back paragraphs, once");
+  assert.equal(back.calls.filter((c) => c.path === "/api/updates/apply").length, 0, "Cancel sends nothing");
+
+  // Open the Go Back confirm (an ask that waits) and draw it: confirm-back / back-now marks, Read Their Notes inside.
+  void screen3.actions.upgradeAct.press(() => new Promise<never>(() => {}));
+  const open = page3();
+  assert.ok(open.includes('data-item="general.upgrade#confirm-back"'));
+  assert.ok(open.includes('data-item="general.upgrade#back-now"'));
+  const readNotes = open.slice(open.indexOf('data-item="general.version#read-notes"'));
+  assert.ok(readNotes.includes("Read Their Notes"));
+  for (const line of expectedBack) assert.ok(open.includes(line.replace(/&/g, "&amp;").slice(0, 24)), "each go-back line is drawn");
+
+  assert.deepEqual(await screen3.actions.readNotesAct.press(async () => true), { status: "saved", notes: [] });
+  assert.equal(back.calls.filter((c) => c.path === "/api/updates/notes").length, 1, "the notes are read once");
+  assert.equal(back.calls.filter((c) => c.path === "/api/updates/apply").length, 0, "reading notes sends nothing");
+  assert.equal(markdownViewer()?.title, "Release notes");
+  assert.equal(markdownViewer()?.markdown, "# Notes");
+  assert.ok(screen3.actions.upgradeAct.asking() !== null, "the Go Back confirm stays open while the notes are read");
+  helper.endVisit(forms3, Object.values(screen3.actions));
+
+  // Go Back Now sends the press with goingBack.
+  reset();
+  const back2 = standIn(baseRoutes({ updates: () => BACK, apply: () => json({ ...BACK, job: job({ back: true, state: "running" }) }) }));
+  const forms4 = formsOver(back2.t);
+  await Promise.all(forms4.map((f) => f.load()));
+  const screen4 = helper.screenOver(forms4, back2.t);
+  assert.deepEqual(await screen4.actions.upgradeAct.press(async () => true), { status: "saved", notes: [] });
+  const posts = back2.calls.filter((c) => c.path === "/api/updates/apply");
+  assert.equal(posts.length, 1);
+  assert.deepEqual(posts[0]!.body, { target: SHA, confirm: true, goingBack: true });
+  await Promise.resolve();
+  assert.equal(announcement(), "Going back started.");
+
+  // A failed notes read says today's toast and opens nothing.
+  reset();
+  const noNotes = standIn(baseRoutes({ updates: () => BACK, notes: () => json({ error: "This copy has no release notes to show." }, 404) }));
+  const forms5 = formsOver(noNotes.t);
+  await Promise.all(forms5.map((f) => f.load()));
+  const screen5 = helper.screenOver(forms5, noNotes.t);
+  await screen5.actions.readNotesAct.press(async () => true);
+  assert.equal(markdownViewer(), null);
+  assert.equal(toasts().at(-1)?.text, "Couldn't read the release notes. This copy has no release notes to show.");
+});
+
+test("built-in Release Notes is a fact-part disclosure (Kit 87): offered only when notes are, reads once, names its disabled reason", async () => {
+  reset();
+  const state = updates({ notesAvailable: true });
+  const { calls, t } = standIn(baseRoutes({ updates: () => state, notes: () => json({ title: "Release notes", markdown: "# Notes", url: null } satisfies UpdateNotes) }));
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  assert.ok(textAt(page(), "general.version#built-in-notes").includes("Release Notes"));
+  assert.equal(screen.disclosure.label, "Release Notes");
+  assert.equal(screen.disclosure.failed, "Couldn't read the release notes.");
+  assert.equal(screen.disclosure.offered(), true);
+  assert.equal(screen.disclosure.disabled(), null);
+  const doc = await screen.disclosure.read();
+  assert.equal(doc.title, "Release notes");
+  assert.equal(calls.filter((c) => c.path === "/api/updates/notes").length, 1, "one notes read");
+
+  setUpdatesState(updates({ notesAvailable: false }));
+  assert.equal(page().includes('data-item="general.version#built-in-notes"'), false, "not offered when this copy has no notes");
+  assert.equal(screen.disclosure.offered(), false);
+
+  setUpdatesState(updates({ notesAvailable: true, checking: true }));
+  assert.equal(screen.disclosure.disabled(), "Checking…", "its disabled reason is the check's");
+});
+
+test("Done is the per-placement label on the move dialog's cancel-preview ButtonRow (Kit 82), and closes the finished dialog", async () => {
+  reset();
+  const { t } = standIn(baseRoutes({ updates: () => updates() }));
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const doneFolder = folder({ move: move({ phase: "done", finishedAt: ISO }) });
+  const s = helper.generalUiSetters;
+  s.setDialogOpen("/home/u/new-chats");
+  s.setDialogPicking(false);
+  s.setDialogFolder("/home/u/new-chats");
+  s.setDialogStarted(true);
+  noteChatsFolder(doneFolder);
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  assert.equal(textAt(page(), "general.move-chats#cancel-preview"), "Done", "the finished dialog's button says Done");
+  assert.equal(page().includes(">Cancel</button>"), false, "not Cancel in the finished dialog");
+  await screen.actions.cancelPreviewAct.press(async () => true);
+  assert.equal(page().includes('data-item="general.move-chats#confirm"'), false, "Done closes the finished dialog");
+
+  // Before the move starts the same part is Cancel.
+  reset();
+  noteChatsFolder(folder());
+  s.setDialogOpen("/home/u/new-chats");
+  s.setDialogPicking(false);
+  s.setDialogFolder("/home/u/new-chats");
+  const forms2 = formsOver(t);
+  await Promise.all(forms2.map((f) => f.load()));
+  const screen2 = helper.screenOver(forms2, t);
+  const out = render(forms2, screen2);
+  assert.equal(textAt(out, "general.move-chats#cancel-preview"), "Cancel", "before the move starts the same part says Cancel");
+});
+
+test("opening the move dialog again starts fresh (per-item reset): an old preview error and picking state are gone", async () => {
+  reset();
+  const { t } = standIn(baseRoutes({ updates: () => updates() }));
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  noteChatsFolder(folder({ path: "/home/u/chats" }));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  await screen.actions.changeAct.press(async () => true);
+  assert.ok(page().includes('data-item="general.move-chats#confirm"'), "Change… opens the dialog");
+  helper.generalUiSetters.setDialogPreviewError("The folder can't be read.");
+  helper.generalUiSetters.setDialogPicking(false);
+  assert.ok(page().includes("The folder can't be read."));
+  await screen.actions.cancelPreviewAct.press(async () => true);
+  assert.equal(page().includes('data-item="general.move-chats#confirm"'), false, "Cancel closes it");
+  await screen.actions.changeAct.press(async () => true);
+  const again = page();
+  assert.ok(again.includes('data-item="general.move-chats#confirm"'));
+  assert.equal(again.includes("The folder can't be read."), false, "the previous visit's preview error is gone");
+  helper.endVisit(forms, Object.values(screen.actions));
+});
+
+test("Update from is the composite choice (Kit 47) with today's four options; Branch and Release parts stay editable and save through the form", async () => {
+  reset();
+  const served = updates({
+    releases: {
+      at: ISO,
+      releases: [release("v0.19.0", { newest: true }), release("v0.18.2", { running: true, date: "2026-09-01" }), release("v0.17.0", { withdrawn: { why: "bad build", at: ISO }, date: "2026-08-01" })],
+    },
+  });
+  const saveBodies: unknown[] = [];
+  const { calls, t } = standIn(
+    baseRoutes({
+      updates: () => served,
+      apply: () => json(served),
+    }),
+  );
+  // The Updates form's PUT saves the whole policy.
+  const recording: Transport = async (path, init) => {
+    if (path === "/api/updates/settings" && init?.method === "PUT") {
+      saveBodies.push(JSON.parse(String(init.body)));
+      return json(served);
+    }
+    return t(path, init);
+  };
+  const forms = formsOver(recording);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, recording);
+  const page = () => render(forms, screen);
+  const updatesForm = formOf(forms, "Updates");
+  const source = updatesForm.field("general.update-source") as never as { pick(v: unknown): void; value(): unknown };
+
+  const ready = page();
+  for (const [key, label] of [["stable", "Stable releases"], ["master", "Latest changes (master)"], ["branch", "A branch"], ["release", "A specific release"]] as const) {
+    const card = ready.slice(ready.indexOf(`data-item="general.update-source#${key}"`));
+    assert.ok(card.includes('type="radio"'), `${key} is a radio card`);
+    assert.ok(card.slice(0, card.indexOf("</label>")).includes(label), `${key} is named "${label}"`);
+  }
+  assert.ok(ready.includes("Always Sova's own repository. Changing it installs nothing."));
+
+  source.pick({ kind: "branch", branch: "" });
+  const branchOut = page();
+  assert.ok(branchOut.includes('data-item="general.update-source#branch-name"'), "A branch reveals Branch");
+  assert.ok(branchOut.includes('placeholder="feat/name"'));
+  assert.equal(updatesForm.problem(), "Updates: Name the branch.");
+  assert.equal((await updatesForm.save()).status, "skipped");
+  source.pick({ kind: "branch", branch: "feat/x" });
+  assert.deepEqual(await updatesForm.save(), { status: "saved", notes: [] });
+  assert.deepEqual(saveBodies.at(-1), { source: { kind: "branch", branch: "feat/x" }, autoCheck: true, autoUpgrade: false });
+
+  source.pick({ kind: "release", tag: "" });
+  const releaseOut = page();
+  assert.ok(releaseOut.includes("Choose a release"), "GEN-070's line while no release is chosen");
+  assert.ok(releaseOut.includes("v0.19.0"), "the eligible releases are listed");
+  assert.ok(releaseOut.includes("v0.18.2"));
+  assert.equal(releaseOut.includes("v0.17.0"), false, "a withdrawn release isn't offered");
+  source.pick({ kind: "release", tag: "v0.18.2" });
+  assert.deepEqual(await updatesForm.save(), { status: "saved", notes: [] });
+  assert.deepEqual(saveBodies.at(-1), { source: { kind: "release", tag: "v0.18.2" }, autoCheck: true, autoUpgrade: false }, "holding a release saves Upgrade automatically off");
+  assert.equal(calls.filter((c) => c.path === "/api/updates/settings").length, 0, "saves went through the form's own transport");
+});
+
+test("opening General makes today's five reads, once each, and no browser-prefs request", async () => {
+  reset();
+  const seen: string[] = [];
+  const answers: Record<string, unknown> = {
+    "/api/updates": updates(),
+    "/api/settings": { storage: { chatHomes: true } },
+    "/api/settings/context-approval": { allowWithoutAsking: true },
+    "/api/settings/agent-cpu": CPU,
+    "/api/chats-folder": folder(),
+  };
+  let stop: (() => void) | null = null;
+  await withFetch(
+    (url) => {
+      seen.push(url);
+      if (url in answers) return json(answers[url]);
+      return json({ error: "no route" }, 404);
+    },
+    async () => {
+      stop = helper.openGeneral();
+      for (let i = 0; i < 10 && seen.length < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    },
+  );
+  stop!();
+  assert.deepEqual(seen.sort(), ["/api/chats-folder", "/api/settings", "/api/settings/agent-cpu", "/api/settings/context-approval", "/api/updates"], "today's open reads: one each");
+});

@@ -244,9 +244,7 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = []
  * waiting on item 65): named SHRINK-ONLY interims, each with its count and why. Separate from LOCAL_BUTTONS, the
  * registry of real view-only local buttons. The list only shrinks: a count that grows fails, and so does one that fell.
  */
-const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
-  "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-};
+const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {};
 
 /** Native `<button>` elements in a comment-stripped source text. */
 function rawButtons(text: string): number {
@@ -567,18 +565,17 @@ test("item 88: LOCAL_BUTTONS is the registry of kit-drawn screens' view-only loc
 });
 
 test("item 88: raw buttons waiting on kit work stay in the shrink-only BUTTON_INTERIMS list, separate from the LOCAL_BUTTONS registry", () => {
-  const general = "src/components/GeneralSettings.tsx";
-  assert.equal(BUTTON_INTERIMS[general]?.count, 10);
-  assert.match(BUTTON_INTERIMS[general]?.why ?? "", /item 65/);
+  // General's hand-drawn confirms moved to Kit 65 and its entry is gone; the list stays for any screen still waiting.
+  assert.equal(Object.hasOwn(BUTTON_INTERIMS, "src/components/GeneralSettings.tsx"), false, "General's interim entry is gone with its hand-drawn buttons");
+  const file = "src/components/YSettings.tsx";
+  const interim = { [file]: { count: 10, why: "hand-drawn confirms, waiting on kit item 65" } };
   // An interim count that grows fails; one that falls is stale (shrink-only); a file not yet kit-drawn is dormant.
-  assert.deepEqual(interimProblems({ [general]: 11 }, BUTTON_INTERIMS), [
-    `${general}: 11 raw <button> (interim allows 10: ${BUTTON_INTERIMS[general]!.why})`,
-  ]);
-  assert.deepEqual(interimProblems({ [general]: 10 }, BUTTON_INTERIMS), []);
-  assert.deepEqual(interimProblems({ [general]: 9 }, BUTTON_INTERIMS), [`${general}: listed 10, draws 9`]);
-  assert.deepEqual(interimProblems({ "src/components/Other.tsx": 3 }, BUTTON_INTERIMS), ["src/components/Other.tsx: 3 raw <button>"]);
-  assert.deepEqual(interimProblems({}, BUTTON_INTERIMS), [], "a file not yet kit-drawn is dormant in the interim list");
-  // The real tree: the interim counts match the kit-drawn screens' raw buttons.
+  assert.deepEqual(interimProblems({ [file]: 11 }, interim), [`${file}: 11 raw <button> (interim allows 10: hand-drawn confirms, waiting on kit item 65)`]);
+  assert.deepEqual(interimProblems({ [file]: 10 }, interim), []);
+  assert.deepEqual(interimProblems({ [file]: 9 }, interim), [`${file}: listed 10, draws 9`]);
+  assert.deepEqual(interimProblems({ "src/components/Other.tsx": 3 }, interim), ["src/components/Other.tsx: 3 raw <button>"]);
+  assert.deepEqual(interimProblems({}, interim), [], "a file not yet kit-drawn is dormant in the interim list");
+  // The real tree: the interim counts match the kit-drawn screens' raw buttons (none waiting now).
   assert.deepEqual(kitDrawnInterimProblems(), []);
 });
 

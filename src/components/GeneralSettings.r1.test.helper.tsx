@@ -1,27 +1,26 @@
 // Test-side module for General's R1 render check (src/lib/settings-kit-r1-general.test.ts) and the screen's tests:
 // re-exports the screen's words, view factories and editors from the shipped module, and supplies the named states and
-// their fixtures built on the screen's own live screenOver over the forms R1 made. Never shipped in the app chunk.
+// their fixtures built on the screen's own live factory (screenOver) over the forms R1 made, with every action a named
+// state presses run through its real binding over a stand-in transport. Never shipped in the app chunk.
 import type { AgentCpuState } from "../../shared/agent-cpu";
 import type { ChatsFolderInfo, ChatsFolderMove, ChatsFolderPreview } from "../../shared/chats-folder";
 import type { UpdateCheckResult, UpdateJob, UpdateRelease, UpdateReleaseList, UpdatesRunning, UpdatesSettings, UpdatesState, UpdateTarget } from "../../shared/protocol";
-import type { ActionBinding, FormBinding } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import type { RestartPhase } from "../lib/restart";
-import { GENERAL } from "../../shared/settings/general";
-import { announceCpuSaved } from "../lib/settings-forms/general";
 import { noteAgentCpu } from "../lib/general-state";
 import { noteChatsFolder } from "../lib/chats-folder";
-import { createAction } from "../lib/settings-kit/actions";
-import { pageTransport, solidCells } from "../lib/settings-kit/solid";
+import { pageTransport } from "../lib/settings-kit/solid";
 import { setUpdatesState } from "../lib/updates";
 import { repairRecentField } from "../lib/general-state";
-import { GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_VIEWS, generalUiSetters, screenOver } from "./GeneralSettings";
+import { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_VIEWS, generalUiSetters, openGeneral, screenOver } from "./GeneralSettings";
 import { GENERAL_WORDS } from "../lib/settings-forms/general";
+import { PageView, endVisit } from "./form/page";
 
-export { GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_VIEWS, GENERAL_WORDS };
+export { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_VIEWS, GENERAL_WORDS, PageView, endVisit, generalUiSetters, openGeneral, screenOver };
 
 export interface GeneralUi {
-  restart?: Partial<{ phase: RestartPhase; late: boolean; error: string | null }>;
-  updates?: Partial<{ confirming: boolean; listing: boolean; listError: string | null; readingNotes: boolean }>;
+  restart?: Partial<{ phase: RestartPhase; late: boolean }>;
+  updates?: Partial<{ listing: boolean; listError: string | null; readingNotes: boolean }>;
   folder?: Partial<{
     open: string | null;
     picking: boolean;
@@ -30,17 +29,15 @@ export interface GeneralUi {
     previewError: string | null;
     started: boolean;
     sending: boolean;
-    error: string | null;
   }>;
 }
 
 /** Puts the screen's own transient state where a named state says (through the shipped module's own setters). */
 function noteGeneralUi(ui: GeneralUi = {}): void {
   const s = generalUiSetters;
+  s.stopRestartWait(false);
   s.setRestartPhase(ui.restart?.phase ?? "idle");
   s.setRestartLate(ui.restart?.late ?? false);
-  s.setRestartError(ui.restart?.error ?? null);
-  s.setConfirming(ui.updates?.confirming ?? false);
   s.setListing(ui.updates?.listing ?? false);
   s.setListError(ui.updates?.listError ?? null);
   s.setReadingNotes(ui.updates?.readingNotes ?? false);
@@ -51,7 +48,6 @@ function noteGeneralUi(ui: GeneralUi = {}): void {
   s.setDialogPreviewError(ui.folder?.previewError ?? null);
   s.setDialogStarted(ui.folder?.started ?? false);
   s.setDialogSending(ui.folder?.sending ?? false);
-  s.setDialogError(ui.folder?.error ?? null);
   s.setPendingUpgrade(null);
 }
 
@@ -137,14 +133,34 @@ const preview = (o: Partial<ChatsFolderPreview> = {}): ChatsFolderPreview => ({ 
 const release = (tag: string, o: Partial<UpdateRelease> = {}): UpdateRelease => ({ tag, sha: SHA, date: "2026-10-14", newest: false, running: false, older: false, withdrawn: null, notesUrl: null, ...o });
 const cpu = (o: Partial<AgentCpuState> = {}): AgentCpuState => ({ available: true, why: null, cores: 8, maxCores: null, inForce: null, ...o });
 
-/** A button whose press hangs (the state shows it running and its busy words). */
-const hanging = (decl: object, busy: string, question?: () => string): ActionBinding => {
-  const a = createAction(decl as never, () => new Promise<never>(() => {}), pageTransport, solidCells, { busy, ...(question ? { question } : {}), disabled: () => null });
+/** A stand-in transport: the state's own answers for the routes it acts on; any other path refuses. */
+function standIn(answer: (path: string, method: string, body: unknown) => Response | Promise<Response> | undefined): Transport {
+  return async (path, init) => {
+    let body: unknown;
+    try {
+      body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    } catch {
+      body = init?.body;
+    }
+    return (await answer(path, init?.method ?? "GET", body)) ?? Promise.resolve(new Response(JSON.stringify({ error: "no route" }), { status: 404 }));
+  };
+}
+
+/** A route that never answers: the action stays running while a state draws it. */
+const never = (): Promise<Response> => new Promise<Response>(() => {});
+
+/** Presses a binding with its own question answered yes and waits until it is running (busy words, aria-busy). */
+async function startRunning(a: ActionBinding): Promise<void> {
   void a.press(async () => true);
-  return a;
-};
-const hangingCheck = () => hanging(GENERAL["general.check-now"], "Checking…");
-const hangingUpgrade = () => hanging(GENERAL["general.upgrade"], "Starting…", () => "");
+  for (let i = 0; i < 40 && !a.running(); i++) await Promise.resolve();
+}
+
+/** Opens a binding's confirm (asking() non-null) with an ask that waits, as the row's own open confirm does. */
+function openConfirm(a: ActionBinding): void {
+  void a.press(() => new Promise<never>(() => {}));
+}
+
+type Screen = ReturnType<typeof screenOver>;
 
 interface Fx {
   updates?: UpdatesState | null;
@@ -152,7 +168,10 @@ interface Fx {
   cpu?: AgentCpuState | null;
   ui?: GeneralUi;
   edit?: (forms: readonly FormBinding<any>[]) => void;
-  actions?: (forms: readonly FormBinding<any>[]) => Partial<Record<string, ActionBinding>> | Promise<Partial<Record<string, ActionBinding>>>;
+  /** A stand-in transport the screen's actions run over (pageTransport when left out). */
+  transport?: (forms: readonly FormBinding<any>[]) => Transport;
+  /** Real presses through the live factory's bindings, over that transport. */
+  act?: (screen: Screen, forms: readonly FormBinding<any>[]) => void | Promise<void>;
 }
 
 function state(shows: readonly string[], fx: Fx) {
@@ -164,20 +183,26 @@ function state(shows: readonly string[], fx: Fx) {
       noteChatsFolder(fx.folder ?? null);
       noteAgentCpu(fx.cpu ?? null);
       fx.edit?.(forms);
-      const actions = await fx.actions?.(forms);
-      const screen = screenOver(forms, pageTransport, actions ?? {});
-      return { views: screen.views, ...(actions ? { actions } : {}) };
+      const screen = screenOver(forms, fx.transport?.(forms) ?? pageTransport);
+      await fx.act?.(screen, forms);
+      // Keyed by each binding's declared id: R1 matches a state's running mark (`general.check-now`) to its action.
+      const actions = Object.fromEntries(Object.values(screen.actions).map((a) => [a.decl.id, a]));
+      return { views: screen.views, actions };
     },
   };
 }
 
 const updatesForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Updates")!;
-const cpuForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Agents' CPU")!;
 const browserForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Sidebar and transcript")!;
 const pickSource = (source: { kind: string; branch?: string; tag?: string }) => (forms: readonly FormBinding<any>[]) =>
   updatesForm(forms).field("general.update-source" as never).pick(source as never);
 
 const RUNNING_SERVER = updates({ running: running({ startedAt: new Date(Date.now() - 2 * 3600_000).toISOString(), diskAhead: { commits: 2, dirty: false } }) });
+
+const BACK_STATE = checked(
+  { state: "back", target: target({ label: "v0.18.2", version: "v0.18.2", count: null, subject: null, notesUrl: null }), leaving: ["v0.19.0", "v0.18.3"], predates: false, message: "" },
+  { available: false, notesAvailable: true, running: running({ kind: "installer", version: "v0.19.0", branch: null, pastBase: 0 }) },
+);
 
 export const GENERAL_STATES = {
   // ---- Sidebar and transcript ----------------------------------------------------------------------------------
@@ -245,14 +270,17 @@ export const GENERAL_STATES = {
   }),
   "agent cpu saved off": state(["general.agent-cpu", "general.agent-cpu#announce"], {
     cpu: cpu(),
-    edit: () => announceCpuSaved({ maxCores: null, cores: 8 }),
+    act: async () => {
+      const { announceCpuSaved } = await import("../lib/settings-forms/general");
+      announceCpuSaved({ maxCores: null, cores: 8 });
+    },
   }),
 
   // ---- Server --------------------------------------------------------------------------------------------------
   "server running": state(["general.server", "general.version", "general.restart"], { updates: RUNNING_SERVER }),
-  "restart confirm": state(["general.restart#confirm", "general.restart#now", "general.restart#cancel"], {
+  "restart confirm": state(["general.restart", "general.restart#confirm", "general.restart#now", "general.restart#cancel"], {
     updates: RUNNING_SERVER,
-    ui: { restart: { phase: "confirm" } },
+    act: (screen) => openConfirm(screen.actions.restartAct),
   }),
   "restart waiting": state(["general.restart", "general.restart#waiting", "general.restart#wait-rule"], {
     updates: RUNNING_SERVER,
@@ -264,7 +292,10 @@ export const GENERAL_STATES = {
   }),
   "restart error": state(["general.restart", "general.restart#error"], {
     updates: RUNNING_SERVER,
-    ui: { restart: { error: "Couldn't restart Sova: the service didn't answer. Nothing was restarted." } },
+    transport: () => standIn((path, method) => (path === "/api/updates/restart" && method === "POST" ? new Response(JSON.stringify({ error: "the service didn't answer" }), { status: 500 }) : undefined)),
+    act: async (screen) => {
+      await screen.actions.restartAct.press(async () => true);
+    },
   }),
   "restart no service": state(["general.restart#unavailable"], {
     updates: updates({ running: running({ restartUnit: null, canRestart: false, restartWhyNot: null }) }),
@@ -278,20 +309,14 @@ export const GENERAL_STATES = {
   "updates checks off": state(["general.check-now#status", "general.check-now"], { updates: updates({ checksOff: true }) }),
   "updates checking": state(["general.check-now#status", "general.check-now"], {
     updates: updates({ checking: true }),
-    actions: () => ({ "general.check-now": hangingCheck() }),
+    transport: () => standIn((path, method) => (path === "/api/updates/check" && method === "POST" ? never() : undefined)),
+    act: (screen) => startRunning(screen.actions.checkNow),
   }),
   "check error": state(["general.check-now#status", "general.check-now", "general.check-now#error"], {
     updates: updates(),
-    actions: async () => {
-      const a = createAction(
-        GENERAL["general.check-now"] as never,
-        async () => ({ status: "failed", message: "Couldn't check for updates. Nothing was changed.", partial: false }),
-        pageTransport,
-        solidCells,
-        { disabled: () => null },
-      );
-      await a.press(async () => true);
-      return { "general.check-now": a };
+    transport: () => standIn((path, method) => (path === "/api/updates/check" && method === "POST" ? new Response(JSON.stringify({ error: "Couldn't check for updates" }), { status: 500 }) : undefined)),
+    act: async (screen) => {
+      await screen.actions.checkNow.press(async () => true);
     },
   }),
   "offer available": state(["general.upgrade", "general.version#release-notes", "general.check-now#status"], {
@@ -300,29 +325,23 @@ export const GENERAL_STATES = {
   "offer changes": state(["general.upgrade", "general.version#release-notes"], {
     updates: checked({ state: "available", target: target({ label: "feat/x", version: null, count: 12, subject: "Fix it", notesUrl: "https://example.com/compare" }) }, { settings: { source: { kind: "master" }, autoCheck: true, autoUpgrade: false } }),
   }),
-  "upgrade confirm": state(["general.upgrade#confirm", "general.upgrade#now"], {
+  "upgrade confirm": state(["general.update-source", "general.upgrade", "general.upgrade#confirm", "general.upgrade#now"], {
     updates: checked({ state: "available", target: target() }),
-    ui: { updates: { confirming: true } },
+    act: (screen) => openConfirm(screen.actions.upgradeAct),
   }),
-  "upgrade starting": state(["general.upgrade#now"], {
+  "upgrade starting": state(["general.upgrade"], {
     updates: checked({ state: "available", target: target() }),
-    ui: { updates: { confirming: true } },
-    actions: () => ({ "general.upgrade": hangingUpgrade() }),
+    transport: () => standIn((path, method) => (path === "/api/updates/apply" && method === "POST" ? never() : undefined)),
+    act: (screen) => startRunning(screen.actions.upgradeAct),
   }),
-  "back confirm": state(["general.upgrade#confirm-back", "general.upgrade#back-now", "general.version#read-notes"], {
-    updates: checked(
-      { state: "back", target: target({ label: "v0.18.2", version: "v0.18.2", count: null, subject: null, notesUrl: null }), leaving: ["v0.19.0", "v0.18.3"], predates: false, message: "" },
-      { available: false, notesAvailable: true, running: running({ kind: "installer", version: "v0.19.0", branch: null, pastBase: 0 }) },
-    ),
-    ui: { updates: { confirming: true } },
+  "back confirm": state(["general.upgrade", "general.upgrade#confirm-back", "general.upgrade#back-now", "general.version#read-notes"], {
+    updates: BACK_STATE,
+    act: (screen) => openConfirm(screen.actions.upgradeAct),
   }),
-  "back starting": state(["general.upgrade#back-now"], {
-    updates: checked(
-      { state: "back", target: target({ label: "v0.18.2", version: "v0.18.2", count: null, subject: null, notesUrl: null }), leaving: ["v0.19.0", "v0.18.3"], predates: false, message: "" },
-      { available: false, notesAvailable: true, running: running({ kind: "installer", version: "v0.19.0", branch: null, pastBase: 0 }) },
-    ),
-    ui: { updates: { confirming: true } },
-    actions: () => ({ "general.upgrade": hangingUpgrade() }),
+  "back starting": state(["general.upgrade"], {
+    updates: BACK_STATE,
+    transport: () => standIn((path, method) => (path === "/api/updates/apply" && method === "POST" ? never() : undefined)),
+    act: (screen) => startRunning(screen.actions.upgradeAct),
   }),
   "job running": state(["general.upgrade#progress"], { updates: updates({ job: job() }) }),
   "job failed": state(["general.upgrade#failed"], {

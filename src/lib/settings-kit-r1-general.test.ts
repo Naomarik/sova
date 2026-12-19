@@ -22,5 +22,15 @@ await r1Render("general", {
     "GEN-030": { "Couldn't read this setting.": "drawn when Context files and skills alone fails to read; the all-failed render shows the page's one banner" },
     "GEN-036": { "Couldn't read this setting.": "drawn when Agents' CPU alone fails to read; the all-failed render shows the page's one banner" },
     "GEN-046": { "Couldn't read this machine's update settings.": "drawn when Updates alone fails to read; the all-failed render shows the page's one banner" },
+    // Kit 65: the inline confirm closes as soon as its yes button is pressed; the trigger's busy label says Starting…,
+    // and Cancel is the confirm's own sibling button (mark general.upgrade#cancel).
+    "GEN-055": {
+      "Starting…": "Kit 65: the confirm closes on yes and the upgrade button (general.upgrade) says Starting… while it starts; proven by settings-kit-general",
+      Cancel: "Kit 65: the confirm's Cancel is its own button marked general.upgrade#cancel, beside Upgrade Now",
+    },
+    "GEN-057": {
+      "Starting…": "Kit 65: the confirm closes on yes and the upgrade button (general.upgrade) says Starting… while it starts; proven by settings-kit-general",
+      Cancel: "Kit 65: the confirm's Cancel is its own button marked general.upgrade#cancel, beside Go Back Now",
+    },
   },
 });

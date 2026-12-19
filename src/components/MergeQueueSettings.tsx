@@ -30,7 +30,7 @@ import "./settings/MergeQueueSettings.css";
 
 export { MERGE_QUEUE_FORM_OPTIONS };
 
-const LazyFolderViewer = lazy(() => import("./FolderViewer").then((m) => ({ default: m.FolderViewer })));
+const LazyFolderViewer = lazy(() => import(/* user-action */ "./FolderViewer").then((m) => ({ default: m.FolderViewer })));
 const LazyLandEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueLandEditor }))) as unknown as (p: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => JSX.Element;
 const LazyScanEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueScanEditor }))) as unknown as (p: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => JSX.Element;
 const LazyChecksEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueChecksEditor }))) as unknown as (p: EditorProps<"merge-queue.checks">) => JSX.Element;

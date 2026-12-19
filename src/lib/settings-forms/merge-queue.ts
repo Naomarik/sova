@@ -125,7 +125,7 @@ export const MERGE_QUEUE_PROJECT_FORM: FormSpec<ProjectIds> & { readonly screen:
     "merge-queue.review",
   ],
   read: readProjectForm,
-  write: (t, next, fresh) => import("../merge-queue-writes").then((m) => m.writeProject(t, next, fresh)),
+  write: (t, next, fresh) => import(/* user-action */ "../merge-queue-writes").then((m) => m.writeProject(t, next, fresh)),
 };
 
 /** The this-computer form: the override choices and the two model picks, each saving at once. */
@@ -135,7 +135,7 @@ export const MERGE_QUEUE_COMPUTER_FORM: FormSpec<ComputerIds> & { readonly scree
   save: "immediate",
   settings: ["merge-queue.land-here", "merge-queue.scan-here", "merge-queue.review-model", "merge-queue.thread-model"],
   read: readComputerForm,
-  write: (t, next, fresh) => import("../merge-queue-writes").then((m) => m.writeComputer(t, next, fresh)),
+  write: (t, next, fresh) => import(/* user-action */ "../merge-queue-writes").then((m) => m.writeComputer(t, next, fresh)),
 };
 
 /** The queue switch: one immediate switch, kept on this computer. */
@@ -145,7 +145,7 @@ export const MERGE_QUEUE_SWITCH_FORM: FormSpec<"merge-queue.on"> & { readonly sc
   save: "immediate",
   settings: ["merge-queue.on"],
   read: readSwitchForm,
-  write: (t, next, fresh) => import("../merge-queue-writes").then((m) => m.writeSwitch(t, next, fresh)),
+  write: (t, next, fresh) => import(/* user-action */ "../merge-queue-writes").then((m) => m.writeSwitch(t, next, fresh)),
 };
 
 /** Settings → Merge Queue's forms (shared/settings-kit/field.ts `ScreenForm`). */

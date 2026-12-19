@@ -202,7 +202,7 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
 
   // ---- the queue switch ----
   const cancelSwitchOff = (): void => S.setAsking(null);
-  const act = () => import("./merge-queue-actions");
+  const act = () => import(/* user-action */ "./merge-queue-actions");
   const withCtx = () => ({ id: S.currentProjectNow()?.id ?? "", transport, notify, reload, busy: S.busyNow() });
   const switchCtx = () => ({
     currentId: S.currentProjectNow()?.id ?? null,

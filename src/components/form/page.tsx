@@ -14,6 +14,7 @@ import { For, Match, Show, Switch, type JSX } from "solid-js";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
+import { same } from "../../lib/settings-kit/form";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
@@ -58,6 +59,14 @@ export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): 
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
   if (!form) throw new Error(`settings kit: ${id} is drawn but in none of the screen's forms`);
   return form.field(id);
+}
+
+/**
+ * A reset item has nothing to do: every setting it names already holds its default, with nothing half typed in its
+ * box. Its button is then off, as it is while any of them is.
+ */
+export function atDefaults(fields: readonly FieldBinding<unknown>[]): boolean {
+  return fields.every((f) => f.problem() === null && f.value() !== undefined && same(f.value(), f.decl.default));
 }
 
 /** A setting's row, by its declared kind. */
@@ -127,7 +136,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
         <button
           type="button"
           class="button button-ghost"
-          disabled={fields.some((f) => f.disabled() !== null)}
+          disabled={fields.some((f) => f.disabled() !== null) || atDefaults(fields)}
           aria-describedby={fields.some(rowReading) ? readLineId(props.view.page.screen) : undefined}
           onClick={() => fields.forEach((f) => f.toDefault())}
         >

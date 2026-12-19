@@ -28,7 +28,10 @@ import type {
   OptionCopy,
   RowCopy,
   RowProps,
+  SaveOutcome,
 } from "../../../shared/settings-kit";
+import { actionLook } from "../../lib/settings-kit/actions";
+import { textOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
 
 /** A choice value as its copy key: "eager", "30", "null". */
@@ -292,7 +295,12 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
     class: "settings-field",
     label,
     hint,
-    placeholder: (copy as { placeholder?: string } | undefined)?.placeholder,
+    // A setting with nothing of its own here follows a wider value: the box shows that value, greyed, as its
+    // placeholder; else the page's placeholder.
+    get placeholder() {
+      const f = field.inForce();
+      return f?.why === "inherited" && f.value !== null && f.value !== undefined ? textOf(field.decl, f.value) : (copy as { placeholder?: string } | undefined)?.placeholder;
+    },
     rule: field.decl.rule,
     ...(after ? { after, afterClass: "num-line" } : {}),
     get value() {
@@ -301,6 +309,8 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
     get error() {
       return field.problem();
     },
+    // The field binding says the problem, over what was typed: the box never checks the rule again.
+    errorOnly: true,
     errorMark: `${id}#problems`,
     get disabled() {
       return field.disabled() !== null;
@@ -330,8 +340,21 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
   );
 }
 
-/** A text box: one line, or a long text box when its rule allows a long text (over a thousand characters). */
-export function TextRow<T extends string>(props: RowProps<T>) {
+/**
+ * Enter in a text box on an immediate form: its commit. What was typed saves now, through the form's own save, when
+ * the field takes it and it changed; a red box keeps its sentence and saves nothing. Never a save per key.
+ */
+export function commitText(field: FieldBinding<any>): Promise<SaveOutcome> | null {
+  if (field.form.saves !== "immediate" || field.problem() !== null || !field.dirty() || field.disabled() !== null) return null;
+  return field.form.save();
+}
+
+/**
+ * A text box: one line, or a long text box when its rule allows a long text (over a thousand characters). A secret's
+ * box (a key) hides what was typed and is never spellchecked or filled in. On an immediate form, Enter commits it
+ * (`commitText`); the screen's own button may commit it too, through `field.form.save()`.
+ */
+export function TextRow<T extends string | null>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -339,10 +362,21 @@ export function TextRow<T extends string>(props: RowProps<T>) {
   const rule = field.decl.rule;
   const long = rule?.kind === "text" && rule.max >= 1000;
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.isComposing || field.form.saves !== "immediate") return;
+    e.preventDefault();
+    void commitText(field);
+  };
   return (
     <Show when={field.shown()}>
       <div class="row-text" data-item={id} aria-busy={rowBusy(field)}>
-        {long ? <TextArea {...box} /> : <TextField {...box} />}
+        {long ? (
+          <TextArea {...box} />
+        ) : field.decl.secret === true ? (
+          <TextField {...box} type="password" autocomplete="off" spellcheck={false} onKeyDown={onKeyDown} />
+        ) : (
+          <TextField {...box} onKeyDown={onKeyDown} />
+        )}
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
       </div>
@@ -417,53 +451,57 @@ export function ButtonRow(props: ButtonRowProps) {
   const reading = () => page !== null && page.reading() && action.disabled() !== null;
   const why = () => (reading() ? null : action.disabled());
   const whyId = `action-${id}-why`;
+  // What it says while it runs, and whether the screen leaves it out now (createAction's options).
+  const look = actionLook(action);
   return (
-    <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
-      <div class="cluster">
-        <button
-          type="button"
-          class="button"
-          data-item={id}
-          disabled={action.disabled() !== null || action.running()}
-          aria-busy={action.running() ? "true" : undefined}
-          aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
-          onClick={press}
-        >
-          {action.decl.label}
-        </button>
-      </div>
-      <Show when={props.hint}>
-        <span class="field-hint row-hint">{props.hint}</span>
-      </Show>
-      <Show when={question()}>
-        {(q) => (
-          <div class="confirm" role="group" aria-label={`${action.decl.label}?`}>
-            <p>{q()}</p>
-            <div class="confirm-actions">
-              <button type="button" class="button" onClick={() => reply(true)}>
-                {action.decl.label}
-              </button>
-              <button type="button" class="button button-ghost" onClick={() => reply(false)}>
-                Cancel
-              </button>
+    <Show when={!look.hidden()}>
+      <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
+        <div class="cluster">
+          <button
+            type="button"
+            class="button"
+            data-item={id}
+            disabled={action.disabled() !== null || action.running()}
+            aria-busy={action.running() ? "true" : undefined}
+            aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
+            onClick={press}
+          >
+            {action.running() && look.busy ? look.busy : action.decl.label}
+          </button>
+        </div>
+        <Show when={props.hint}>
+          <span class="field-hint row-hint">{props.hint}</span>
+        </Show>
+        <Show when={question()}>
+          {(q) => (
+            <div class="confirm" role="group" aria-label={`${action.decl.label}?`}>
+              <p>{q()}</p>
+              <div class="confirm-actions">
+                <button type="button" class="button" onClick={() => reply(true)}>
+                  {action.decl.label}
+                </button>
+                <button type="button" class="button button-ghost" onClick={() => reply(false)}>
+                  Cancel
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-      </Show>
-      <Show when={action.error()}>
-        {(err) => (
-          <span class="field-error" role="alert">
-            {err().message}
-          </span>
-        )}
-      </Show>
-      <Show when={why()}>
-        {(w) => (
-          <span class="field-hint row-why" id={whyId}>
-            {w()}
-          </span>
-        )}
-      </Show>
-    </div>
+          )}
+        </Show>
+        <Show when={action.error()}>
+          {(err) => (
+            <span class="field-error" role="alert">
+              {err().message}
+            </span>
+          )}
+        </Show>
+        <Show when={why()}>
+          {(w) => (
+            <span class="field-hint row-why" id={whyId}>
+              {w()}
+            </span>
+          )}
+        </Show>
+      </div>
+    </Show>
   );
 }

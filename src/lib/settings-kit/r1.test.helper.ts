@@ -594,11 +594,13 @@ export const quotesOf = (text: string): string[] => [...plainQuotes(text.split("
 
 /**
  * Whether one of `texts` (each one marked element's text) says the quoted words `q`, quotes made plain on both sides:
- * a `<name>` placeholder stands for any text, and a leading "… " for the start of the sentence, so only the rest is
- * looked for. Each element is matched on its own, so a placeholder never spans two banners.
+ * a `<name>` placeholder stands for any text, a leading "… " for the start of the sentence and a trailing " …" for its
+ * end ("Unavailable: …"), so only the rest is looked for; a "…" written onto a word ("Checking…") is the word's own. Each element is matched on its own, so a placeholder never spans two banners.
  */
 export function saysQuote(q: string, texts: readonly string[]): boolean {
-  const tail = plainQuotes(q).replace(/^(?:…|\.\.\.)\s+/, "");
+  const tail = plainQuotes(q)
+    .replace(/^(?:…|\.\.\.)\s+/, "")
+    .replace(/\s+(?:…|\.\.\.)$/, "");
   const parts = tail.split(/<[^<>]+>/);
   const plain = texts.map(plainQuotes);
   if (parts.length === 1) return plain.some((t) => t.includes(tail));
@@ -709,18 +711,34 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string> }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string> }[]> {
   const { PageView, words, views, editors, facts, actions, options, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string> }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string> }[] = [];
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     const b = await state.enter({ forms });
-    const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: { ...actions, ...b.actions } }));
-    named.push({ name, out, marks: marksOf(out) });
+    const all = { ...actions, ...b.actions };
+    const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all }));
+    // The buttons this state has running: the only things it may draw busy.
+    const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
+    named.push({ name, out, marks: marksOf(out), running });
   }
   return named;
+}
+
+/**
+ * What a named state draws busy that it may not: once read, nothing is busy but a button whose action the state has
+ * running (its binding's `running()`), marked with that action's id. A row busy as if still reading is never allowed.
+ */
+export function busyInState(out: string, running: ReadonlySet<string>): string[] {
+  return [...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)]
+    .map((m) => m[0])
+    .filter((el) => {
+      const id = /^<button\b[^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
+      return !(id !== undefined && running.has(id));
+    });
 }
 
 /** One form's state, drawn: the page, the words that form's banners say (page.tsx formWordsFor), and whether it saves at once. */
@@ -873,8 +891,8 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
     assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);
     for (const n of named) {
-      // Read, in a state of its own: nothing busy, no control names the reading line.
-      assert.deepEqual([...n.out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)].map((m) => m[0]), [], `${screen}: something aria-busy in the state ${n.name}`);
+      // Read, in a state of its own: nothing busy but a button the state has running, no control names the reading line.
+      assert.deepEqual(busyInState(n.out, n.running), [], `${screen}: something aria-busy in the state ${n.name}`);
       assert.ok(!new RegExp(`aria-describedby="[^"]*settings-${screen}-not-read`).test(n.out), `${screen}: a control names the reading line in the state ${n.name}`);
     }
     const where: Record<string, Set<string>> = {

@@ -12,7 +12,7 @@
  * until its words function lands).
  */
 import { For, Match, Show, Switch, type JSX } from "solid-js";
-import type { ActionBinding, FactBinding, FieldBinding, FormBinding, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
 import { same } from "../../lib/settings-kit/form";
@@ -51,6 +51,15 @@ export interface FormWords {
 /** A screen's words with the kit's filled in where it says none: what its banners say, and what R1 looks for. */
 export type ResolvedFormWords = Required<FormWords> & { readonly savedWithNotes: string };
 
+/**
+ * A page's words: one set for every form of the screen, or each form's own (a screen with two forms that save
+ * different things says a different save-failed title for each: Public links and Visitor logging).
+ */
+export type PageWords = FormWords | ((form: FormStatus) => FormWords);
+
+/** The words one form's banners say on this page, resolved. */
+export const formWordsFor = (words: PageWords, form: FormStatus): ResolvedFormWords => formWordsOf(typeof words === "function" ? words(form) : words);
+
 export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
   readFailed: w.readFailed,
   readUnchanged: w.readUnchanged ?? FORM_SENTENCES.readUnchanged,
@@ -77,7 +86,8 @@ export interface PageViewProps<S extends Screen> {
   page: Page<S>;
   /** The screen's forms, made by createForm from its FormSpecs. Every drawn setting is in one. */
   forms: readonly FormBinding<any>[];
-  words: FormWords;
+  /** The banners' words: the screen's, or each form's own (PageWords). */
+  words: PageWords;
   /** The screen's own parts that save nothing, by the page's `view` name. */
   views?: Readonly<Record<string, () => JSX.Element>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
@@ -295,7 +305,6 @@ function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; sc
 export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element {
   const screen = props.page.screen;
   const loading = () => props.forms.some((f) => !f.loaded() && !f.loadError());
-  const words = formWordsOf(props.words);
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={props.page.intro}>
@@ -305,12 +314,12 @@ export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element
           </p>
         )}
       </Show>
-      <For each={props.forms}>{(form) => <ReadFailed form={form} words={words} screen={screen} />}</For>
+      <For each={props.forms}>{(form) => <ReadFailed form={form} words={formWordsFor(props.words, form)} screen={screen} />}</For>
       {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading}>
         <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
       </ReadingScope>
-      <For each={props.forms}>{(form) => <SaveLines form={form} words={words} screen={screen} />}</For>
+      <For each={props.forms}>{(form) => <SaveLines form={form} words={formWordsFor(props.words, form)} screen={screen} />}</For>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 // Alignment's review switch, each put in place by its own enter(), as a screen's component exports them for
 // r1Render's `states` part.
 import type { FormRead, FormSpec, WriteAnswer } from "../../../shared/settings-kit";
+import { ALIGNMENT } from "../../../shared/settings/alignment";
 import type { R1States } from "./r1.test.helper";
 
 export const STATE_WORDS = { readFailed: "Couldn't read the alignment settings." };
@@ -31,3 +32,24 @@ const review = (on: boolean): R1States[string] => ({
 });
 
 export const STATE_STATES: R1States = { "alignment.review#on": review(true), "alignment.review#off": review(false) };
+
+/**
+ * A state with a button running: Alignment's reset, pressed and not answered yet. Its button is busy, the one thing a
+ * read state may draw busy.
+ */
+export const STATE_RUNNING: R1States = {
+  "alignment.reset#running": {
+    shows: ["alignment.reset"],
+    enter: () => ({
+      actions: {
+        "alignment.reset": {
+          decl: ALIGNMENT["alignment.reset"],
+          press: () => new Promise(() => {}),
+          running: () => true,
+          error: () => null,
+          disabled: () => null,
+        },
+      },
+    }),
+  },
+};

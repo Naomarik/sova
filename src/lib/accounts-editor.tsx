@@ -7,18 +7,19 @@ import type { JSX } from "solid-js";
 import type { EditorProps } from "../../shared/settings-kit";
 import { AccountsParts } from "./accounts-parts";
 import { ClaudeBody } from "./accounts-part-claude";
+import { ClaudeFlowPanel } from "./accounts-claude-flow";
 import { OpenAiBody } from "./accounts-part-openai";
 import { AntigravityBody } from "./accounts-part-antigravity";
 import { KeyBody } from "./accounts-part-keys";
 import { FireworksBody } from "./accounts-part-fireworks";
 import { OtherBody } from "./accounts-part-other";
-import type { AccountsEditorCtx } from "./accounts-screen";
+import type { AccountsEditorCtx } from "./accounts-runtime";
 import type { AccountPart } from "./settings-forms/accounts";
 
 function body(part: AccountPart, props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.Element {
   switch (part) {
     case "claude":
-      return ClaudeBody(props, ctx);
+      return ClaudeBody(props, ctx, ClaudeFlowPanel);
     case "openai":
       return OpenAiBody(props, ctx);
     case "antigravity":

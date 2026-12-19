@@ -4,7 +4,7 @@
  * never edits this one. DOM- and Solid-free: the proof imports it.
  */
 import type { Forms } from "../../../shared/settings-kit";
-import { FORMS as accounts } from "./accounts";
+import { FORMS as accounts } from "./accounts-spec";
 import { FORMS as alignment } from "./alignment";
 import { FORMS as decisions } from "./decisions";
 import { FORMS as experimental } from "./experimental";

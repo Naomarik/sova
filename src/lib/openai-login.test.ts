@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OpenAiAccountInfo, UsageProvider } from "../../shared/protocol";
 import { stampTime } from "./format";
-import { failedText, flowOpen, introText, sectionNote, signedInFacts, signOutText, standingOf } from "./openai-login";
+import { flowOpen, signOutText } from "./openai-login";
+import { failedText, introText, sectionNote, signedInFacts, standingOf } from "./openai-login-view";
 
 const NOW = Date.UTC(2026, 10, 5, 12, 0, 0);
 const H = 3_600_000;

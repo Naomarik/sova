@@ -1,39 +1,63 @@
 /**
  * Settings → Accounts' lazy editor shell: the panel (src/lib/accounts-parts.tsx) with each provider part's editor
  * loaded when its part is opened. The opening part (ACC-002: the asked part, the remembered one, or Claude) is drawn
- * on mount; the other parts load only when the person opens them. While a part's editor loads, the part shows the
- * brief "Loading…" in its body (the body stays inside the open disclosure, no flash or layout jump).
+ * on mount; the other parts load only when the person opens them. The factory loads the opening part's slice through
+ * the same module loader (loadPartSlice), so only the opening provider's editor and flows load on open.
  */
 import { lazy, Show, Suspense, type JSX } from "solid-js";
 import type { EditorProps } from "../../shared/settings-kit";
-import { AccountsParts } from "./accounts-parts";
-import type { AccountsEditorCtx } from "./accounts-screen";
+import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
 import type { AccountPart } from "./settings-forms/accounts";
+import { AccountsParts } from "./accounts-parts";
 
 interface PartProps {
   props: EditorProps<any>;
   ctx: AccountsEditorCtx;
 }
-interface KeyProps extends PartProps {
-  part: "ollama-cloud" | "deepseek" | "zai";
+type Body = (props: EditorProps<any>, ctx: AccountsEditorCtx) => JSX.Element;
+type Keypart = "ollama-cloud" | "deepseek" | "zai";
+type KeyBody = (props: EditorProps<any>, ctx: AccountsEditorCtx, part: Keypart) => JSX.Element;
+interface PartModule {
+  slice: PartSlice;
+  ClaudeBody?: Body;
+  OpenAiBody?: Body;
+  AntigravityBody?: Body;
+  KeyBody?: KeyBody;
+  FireworksBody?: Body;
+  OtherBody?: Body;
 }
 
+/** One loader per provider part: the only place a provider part's module is imported (on open, one-of). */
+const loaders: Record<AccountPart, () => Promise<PartModule>> = {
+  claude: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-claude"),
+  openai: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-openai"),
+  antigravity: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-antigravity"),
+  "ollama-cloud": () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"),
+  deepseek: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"),
+  zai: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"),
+  fireworks: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-fireworks"),
+  other: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-other"),
+};
+
+/** The provider slice for a part, loaded with its part module. */
+export const loadPartSlice = async (part: AccountPart): Promise<PartSlice> => (await loaders[part]()).slice;
+
 /** One provider part's editor, loaded on first render (its part open). */
-const loaded = <M,>(load: () => Promise<M>, draw: (m: M, p: PartProps) => JSX.Element) =>
+const loaded = <M extends PartModule>(load: () => Promise<M>, draw: (m: M, p: PartProps) => JSX.Element) =>
   lazy(async () => {
     const m = await load();
     return { default: (p: PartProps) => draw(m, p) };
   });
 
-const Claude = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-claude"), (m, p) => m.ClaudeBody(p.props, p.ctx));
-const OpenAI = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-openai"), (m, p) => m.OpenAiBody(p.props, p.ctx));
-const Antigravity = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-antigravity"), (m, p) => m.AntigravityBody(p.props, p.ctx));
-const keyEditor = (part: KeyProps["part"]) => loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"), (m, p) => m.KeyBody(p.props, p.ctx, part));
+const Claude = loaded(loaders.claude, (m, p) => m.ClaudeBody!(p.props, p.ctx));
+const OpenAI = loaded(loaders.openai, (m, p) => m.OpenAiBody!(p.props, p.ctx));
+const Antigravity = loaded(loaders.antigravity, (m, p) => m.AntigravityBody!(p.props, p.ctx));
+const keyEditor = (part: Keypart) => loaded(loaders[part], (m, p) => m.KeyBody!(p.props, p.ctx, part));
 const Ollama = keyEditor("ollama-cloud");
 const DeepSeek = keyEditor("deepseek");
 const Zai = keyEditor("zai");
-const Fireworks = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-fireworks"), (m, p) => m.FireworksBody(p.props, p.ctx));
-const Other = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-other"), (m, p) => m.OtherBody(p.props, p.ctx));
+const Fireworks = loaded(loaders.fireworks, (m, p) => m.FireworksBody!(p.props, p.ctx));
+const Other = loaded(loaders.other, (m, p) => m.OtherBody!(p.props, p.ctx));
 
 const Loading = (p: { part: AccountPart }): JSX.Element => (
   <p class="accounts-part-loading" data-loading-part={p.part} role="status">

@@ -21,6 +21,7 @@ import type { R1States } from "./settings-kit/r1.test.helper";
 import { readAccountSetup } from "./account-setup";
 import { takeBackLogin } from "./take-back";
 import { createAccountsScreen } from "./accounts-screen";
+import { TEST_SLICES } from "./accounts-slices.test.helper";
 import { drawAccountsEditor } from "./accounts-editor";
 import { ACCOUNTS_WORDS as WORDS, createAccountsLive, makeAccountsForm, ACCOUNTS_BUSY_REASON } from "./settings-forms/accounts";
 import type { ScreenFormOptions } from "./settings-kit/form";
@@ -28,7 +29,7 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
 
 const accountsLive = createAccountsLive(solidCells);
 const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
-const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, { editor: drawAccountsEditor });
+const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, { editor: drawAccountsEditor, slices: TEST_SLICES });
 const accountsScreenState = accountScreen.state;
 export const ACCOUNTS_WORDS = WORDS;
 export { accountsLive, accountsForm };

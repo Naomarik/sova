@@ -10,11 +10,12 @@
 import { For, Show, type JSX } from "solid-js";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
 import { ACCOUNT_TAB_LABELS, tabMark, type ChipTone } from "./provider-keys";
-import { antigravityChip } from "./antigravity-account";
-import { Dot, type AccountsEditorCtx } from "./accounts-screen";
+import { antigravityChip } from "./antigravity-chip";
+import type { AccountsEditorCtx } from "./accounts-runtime";
 import type { AccountPart } from "./settings-forms/accounts";
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+const Dot = (props: { tone: ChipTone }) => <i class={`accounts-tab-dot${props.tone ? ` accounts-tab-dot-${props.tone}` : ""}`} aria-hidden="true" />;
 
 /** One provider part's body renderer: the opened part's editor, given the editor props and the factory's context. */
 export type AccountPartBody = (part: AccountPart, props: EditorProps<any>, ctx: AccountsEditorCtx) => JSX.Element;

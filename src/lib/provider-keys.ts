@@ -6,7 +6,6 @@
 import type { ProviderKeyCheck, ProviderKeyRow, ProviderKeysInfo } from "../../shared/protocol";
 import { FIREWORKS_NAME, FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { ofName } from "./model-names";
-import { agoWords } from "./model-check";
 import { ACCOUNT_TABS, type AccountTab } from "./settings-nav";
 import type { InForceOf } from "../../shared/settings-kit/read-point";
 
@@ -66,23 +65,6 @@ export function chipOf(row: Pick<ProviderKeyRow, "status">, pasteRefused = false
   }
 }
 
-/** The masked field: only the last 4 characters. */
-export const maskKey = (last4: string | undefined): string => `••••••••${last4 ?? ""}`;
-
-/** "Saved here", "Environment" or "None", with the variable's name for the environment. */
-export function sourceText(row: Pick<ProviderKeyRow, "source" | "envName">): string {
-  if (row.source === "saved") return "Saved here";
-  if (row.source === "env") return row.envName ? `Environment (${row.envName})` : "Environment";
-  return "None";
-}
-
-/** "Checked 2 minutes ago: accepted", or "Not checked yet". */
-export function lastCheckedText(check: ProviderKeyCheck | undefined, now: number): string {
-  if (!check) return "Not checked yet";
-  const what = check.result === "accepted" ? "accepted" : check.result === "refused" ? "refused" : "couldn't reach the provider";
-  return `Checked ${agoWords(check.at, now)}: ${what}`;
-}
-
 /** The inline question before Remove (§app.provider-keys/remove). */
 export function removeQuestion(row: Pick<ProviderKeyRow, "name">, meshSharesLogins: boolean): string {
   return meshSharesLogins ? `Remove the ${row.name} key here and on your mesh computers?` : `Remove the ${row.name} key from this computer?`;
@@ -124,36 +106,3 @@ export function tabMark(tab: AccountTab, info: ProviderKeysInfo | undefined): { 
   return { tone: c.tone, words: c.text };
 }
 
-/** How long a revealed key stays shown. */
-export const REVEAL_MS = 30_000;
-
-export interface RevealClock {
-  setTimeout(fn: () => void, ms: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
-
-/**
- * The reveal's life (§app.provider-keys/show-copy): `show` holds the key and hides it after 30 s; `hide` (Hide,
- * a tab switch, closing Settings: the row's cleanup) drops it at once. `onChange` hears the key, or null.
- */
-export function createReveal(onChange: (key: string | null) => void, clock: RevealClock = globalThis, ms = REVEAL_MS) {
-  let timer: unknown;
-  let shown: string | null = null;
-  const hide = () => {
-    if (timer !== undefined) clock.clearTimeout(timer);
-    timer = undefined;
-    if (shown === null) return;
-    shown = null;
-    onChange(null);
-  };
-  return {
-    show(key: string) {
-      if (timer !== undefined) clock.clearTimeout(timer);
-      shown = key;
-      onChange(key);
-      timer = clock.setTimeout(hide, ms);
-    },
-    hide,
-    shown: () => shown,
-  };
-}

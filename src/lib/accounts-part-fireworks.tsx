@@ -4,17 +4,29 @@ import type { ProviderKeyRow } from "../../shared/protocol";
 import type { EditorProps } from "../../shared/settings-kit";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { settingsPath } from "../../shared/settings-screen-names";
-import { awaitingFirstCheck, CHECK_START_MS, COMMAND_KEY_LINE, fireworksLine, warnsNoModels } from "./fireworks-check";
+import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
+import { sentence } from "./accounts-text";
+import { awaitingFirstCheck, CHECK_START_MS } from "./fireworks-wait";
+import { COMMAND_KEY_LINE, fireworksLine, warnsNoModels } from "./fireworks-check";
+import * as fwSlice from "./accounts-slice-fireworks";
+import * as keysSlice from "./accounts-slice-keys";
+import { KeyRow } from "./accounts-key-row";
 import { openSettings } from "./settings-nav";
-import { makeEditorShared } from "./accounts-editor-shared";
-import type { AccountsEditorCtx } from "./accounts-screen";
 import { Banner } from "../components/ui";
 
-const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+export const slice: PartSlice = {
+  ...fwSlice,
+  keyTestRun: keysSlice.keyTestRun,
+  keyRemoveRun: keysSlice.keyRemoveRun,
+  keyShowRun: keysSlice.keyShowRun,
+  keyCopyRun: keysSlice.keyCopyRun,
+};
 
 export function FireworksBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.Element {
-  const shared = makeEditorShared(ctx, props);
-  const { info, KeyRow, fireworks, now, readFireworks, scheduleFireworks } = shared;
+  const { live, ui } = ctx;
+  const [fireworks] = ui.fireworks;
+  const [now] = ui.now;
+  const info = () => live.keys.get();
   const fw = () => fireworks();
   const fwChecking = (): boolean => {
     const f = fw();
@@ -48,7 +60,7 @@ export function FireworksBody(props: EditorProps<any>, ctx: AccountsEditorCtx): 
             </Show>
           </Show>{" "}
           <Show when={!r()!.command && !fw().status && fw().loadError}>
-            <button type="button" class="button-link" data-local="Try Again" onClick={() => void readFireworks().finally(scheduleFireworks)}>
+            <button type="button" class="button-link" data-local="Try Again" onClick={() => void fwSlice.readFireworks(ctx).finally(() => fwSlice.scheduleFireworks(ctx))}>
               Try Again
             </button>{" "}
           </Show>
@@ -68,7 +80,7 @@ export function FireworksBody(props: EditorProps<any>, ctx: AccountsEditorCtx): 
   );
   return (
     <Show when={info()?.rows.find((r) => r.provider === "fireworks" || r.tab === "fireworks")}>
-      {(row) => <KeyRow provider={row().provider} title={`${row().name} API key`} info={info()!} row={row()} findings={findings} />}
+      {(row) => <KeyRow ctx={ctx} edit={props} provider={row().provider} title={`${row().name} API key`} info={info()!} row={row()} findings={findings} />}
     </Show>
   );
 }

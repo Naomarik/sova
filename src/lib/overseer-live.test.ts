@@ -6,10 +6,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DelegateSettingsInfo, OverseerAutonomy, OverseerSettings, OverseerSettingsInfo } from "../../shared/protocol";
-import type { Transport } from "../../shared/settings-kit";
+import type { FormBinding, Transport } from "../../shared/settings-kit";
 import { DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer } from "../../shared/overseer-limits";
 import { OVERSEER_POLL_MS, createOverseerLive } from "./overseer-live";
 import { NOTES_CONFLICT_MESSAGE, NOTES_TOO_LONG_MESSAGE } from "./overseer-form";
+import { addQuickActionRow, bindQuickActionPart, moveQuickActionRow, quickActionLabelId, removeQuickActionRow } from "./overseer-quick-actions-form";
 import { NOTES_ROUTE, SETTINGS_ROUTE } from "./settings-forms/overseer";
 import { plainCells } from "./settings-kit/cells";
 import "./settings-kit/all-declarations.test.helper";
@@ -247,7 +248,7 @@ test("an unreadable worker model list draws the unchecked banner, and Check Agai
   assert.equal(x.live.source.explorerUnchecked(), false, "a succeeding read clears the banner");
 });
 
-test("the quick-action rows open from the source: Edit opens one, Done closes it, and a removed row closes with it", async () => {
+test("the quick-action rows open from the source: Edit opens one, Done closes it, and switching rows closes the one before", async () => {
   const x = liveFor();
   await x.live.open();
   assert.deepEqual([...x.live.source.quickActionsOpen()], [], "no row is open before any edit");
@@ -259,11 +260,12 @@ test("the quick-action rows open from the source: Edit opens one, Done closes it
   assert.deepEqual([...x.live.source.quickActionsOpen()], [], "Done closes it");
   x.live.source.toggleQuickActionOpen("tidy", true);
   x.live.source.toggleQuickActionOpen("get-moving", true);
+  assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"], "opening another row closes the one before");
   x.live.source.toggleQuickActionOpen("get-moving", false);
-  assert.deepEqual([...x.live.source.quickActionsOpen()], ["tidy"], "the other row stays open");
+  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "and Done closes that one");
 });
 
-test("the quick-action rows open for editing are per visit: leaving the screen or reopening it closes every row", async () => {
+test("the quick-action rows open for editing are per visit: switching rows, leaving the screen or reopening it closes them", async () => {
   const x = liveFor();
   await x.live.open();
   x.live.source.toggleQuickActionOpen("get-moving", true);
@@ -273,6 +275,34 @@ test("the quick-action rows open for editing are per visit: leaving the screen o
   x.live.source.toggleQuickActionOpen("get-moving", true);
   await x.live.open();
   assert.deepEqual([...x.live.source.quickActionsOpen()], [], "reopening the screen starts with every row closed");
+});
+
+test("the quick-action editor's Add, Move and Remove act through the form and the row state (unit replacement for the retired Chrome case)", async () => {
+  const x = liveFor();
+  await x.live.open();
+  const form = x.live.form as unknown as FormBinding<"overseer.quick-actions">;
+  const added = addQuickActionRow(form, x.live.source)!;
+  assert.equal(added.id, "custom-3", "Add takes the next free id");
+  assert.equal(quickActionLabelId(added.id), "setting-overseer.quick-actions#label-custom-3", "the new row focuses its Label");
+  assert.deepEqual([...x.live.source.quickActionsOpen()], ["custom-3"], "Add opens the new row");
+  assert.match(x.live.form.problem() ?? "", /Quick action 3's label can't be empty/, "the new empty label holds Save until filled");
+  const label = bindQuickActionPart(form, added.id, "label", 2);
+  label.input("Tidy Desk");
+  const prompt = bindQuickActionPart(form, added.id, "prompt", 2);
+  prompt.input("Sort it out.");
+  assert.equal(x.live.form.problem(), null, "filled, the row no longer holds Save");
+  moveQuickActionRow(form, 2, -1);
+  assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["get-moving", "custom-3", "tidy"], "Move Up stages the row one place up");
+  moveQuickActionRow(form, 1, 1);
+  assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["get-moving", "tidy", "custom-3"], "Move Down moves it back");
+  removeQuickActionRow(form, "custom-3", x.live.source);
+  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "Remove closes the removed row");
+  assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["get-moving", "tidy"], "Remove drops it from the list");
+  assert.equal(x.live.form.problem(), null, "the removed row's typed text no longer blocks Save");
+  // At 12 rows Add does nothing.
+  form.field("overseer.quick-actions").pick(Array.from({ length: 12 }, (_, i) => ({ id: `a-${i}`, label: `A${i}`, description: "", prompt: "Go." })) as never);
+  assert.equal(addQuickActionRow(form, x.live.source), null, "Add stops at 12");
+  assert.equal(form.field("overseer.quick-actions").value()?.length, 12);
 });
 
 test("a refused or failed save keeps what was typed in the limit and notes boxes (desk 2's V2)", async () => {

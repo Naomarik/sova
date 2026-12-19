@@ -12,8 +12,8 @@
 import { For, Show, createMemo, type JSX } from "solid-js";
 import type { EditorProps, FormBinding } from "../../shared/settings-kit";
 import { QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../../shared/overseer-limits";
-import { canAddQuickAction, moveQuickAction, newQuickAction } from "../lib/overseer-form";
-import { bindQuickActionPart, removeQuickAction } from "../lib/overseer-quick-actions-form";
+import { canAddQuickAction } from "../lib/overseer-form";
+import { addQuickActionRow, bindQuickActionPart, moveQuickActionRow, quickActionLabelId, removeQuickActionRow } from "../lib/overseer-quick-actions-form";
 import { overseerSource } from "../lib/overseer-draft";
 import { overseerSourceOfForm } from "../lib/overseer-screen";
 import { ChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
@@ -28,13 +28,12 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
   const fid = `setting-${field.decl.id}`;
   const described = (extra?: string) => [readingId(field), field.dirty() && changedId(fid), extra].filter(Boolean).join(" ") || undefined;
   const add = () => {
-    if (off() || !canAddQuickAction(list())) return;
-    const added = newQuickAction(list());
-    field.pick([...list(), added]);
-    source().toggleQuickActionOpen(added.id, true);
+    if (off()) return;
+    const added = addQuickActionRow(form, source());
+    if (!added) return;
     queueMicrotask(() => {
       if (typeof document === "undefined") return;
-      document.getElementById(`setting-overseer.quick-actions#label-${added.id}`)?.focus();
+      document.getElementById(quickActionLabelId(added.id))?.focus();
     });
   };
   return (
@@ -62,10 +61,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
             const name = () => a.label.trim() || "Untitled action";
             const description = () => a.description.trim() || "No description";
             const editId = `overseer-qa-edit-${a.id}`;
-            const remove = () => {
-              removeQuickAction(form, a.id);
-              source().toggleQuickActionOpen(a.id, false);
-            };
+            const remove = () => removeQuickActionRow(form, a.id, source());
             return (
               <li class="overseer-action-row" classList={{ "overseer-action-row-open": open() }}>
                 <div class="overseer-action-line" data-item="overseer.quick-actions#row">
@@ -99,7 +95,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                         class="button button-sm button-ghost"
                         disabled={off() || i() === 0}
                         aria-describedby={described()}
-                        onClick={() => field.pick(moveQuickAction(list(), i(), -1))}
+                        onClick={() => moveQuickActionRow(form, i(), -1)}
                       >
                         Move Up
                       </button>
@@ -108,7 +104,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                         class="button button-sm button-ghost"
                         disabled={off() || i() === list().length - 1}
                         aria-describedby={described()}
-                        onClick={() => field.pick(moveQuickAction(list(), i(), 1))}
+                        onClick={() => moveQuickActionRow(form, i(), 1)}
                       >
                         Move Down
                       </button>

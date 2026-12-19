@@ -94,12 +94,17 @@ export function createOverseerLive(opts: OverseerLiveOptions): OverseerLive {
     }
   };
 
+  /** One row opens at a time: switching to another row closes the one before it (per-item temporary state). */
   const toggleQuickActionOpen = (id: string, open: boolean): void => {
     const cur = quickActions.get();
-    if (cur.has(id) === open) return;
+    if (open) {
+      if (cur.size === 1 && cur.has(id)) return;
+      quickActions.set(new Set([id]));
+      return;
+    }
+    if (!cur.has(id)) return;
     const next = new Set(cur);
-    if (open) next.add(id);
-    else next.delete(id);
+    next.delete(id);
     quickActions.set(next);
   };
 

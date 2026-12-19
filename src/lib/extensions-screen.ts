@@ -1,5 +1,5 @@
 import type { ExtensionInspect, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
-import type { ActionBinding, FormBinding, SaveOutcome, SettingIdsOf, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ConfirmAnswer, ConfirmOptionAsk, FormBinding, SaveOutcome, SettingIdsOf, Transport } from "../../shared/settings-kit";
 import { EXTENSIONS } from "../../shared/settings/extensions";
 import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 import { asksCards, EXT_APPROVE_CHANGED, onToast, throughWords } from "./extensions-settings";
@@ -27,12 +27,14 @@ export type ReviewAdd = {
 };
 export type AddState = { step: "closed" } | FolderAdd | ReviewAdd;
 
-/** Per-row UI state: a press's busy state, its error line, the open removal confirm and the log's lines. */
+/** Per-row UI state: a press's busy state, its error line, the open removal confirm (its declared options and each
+ * box's value) and the log's lines. */
 export interface RowUi {
   busy?: boolean;
   error?: string | null;
   confirm?: boolean;
-  deleteData?: boolean;
+  confirmOptions?: readonly ConfirmOptionAsk[];
+  confirmChosen?: Readonly<Record<string, boolean>>;
   log?: string[] | null;
 }
 
@@ -45,7 +47,7 @@ export interface ExtensionsState {
   restartAvailable: Cell<boolean>;
   rowUi: Cell<Readonly<Record<string, RowUi>>>;
   /** The resolvers of open inline removal confirmations, by row key (not reactive: the panel shows through state). */
-  confirms: Map<string, (yes: boolean) => void>;
+  confirms: Map<string, (answer: ConfirmAnswer) => void>;
 }
 
 export function createExtensionsState(cells: Cells): ExtensionsState {
@@ -115,6 +117,7 @@ export interface ExtensionsViewSource {
   pressUpdates(row: ExtensionRow): Promise<void>;
   toggleLog(row: ExtensionRow): Promise<void>;
   replyConfirm(key: string, yes: boolean): void;
+  setConfirmOption(key: string, option: string, on: boolean): void;
 }
 
 /** The live screen: its source, its form and the lifecycle/state hooks the component and tests share. */
@@ -169,16 +172,28 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
   };
   const rowUi = (key: string): RowUi => rowUiIn(state.rowUi.get(), key);
 
-  const openConfirm = (key: string, resolve: (yes: boolean) => void): void => {
+  const openConfirm = (key: string, options: readonly ConfirmOptionAsk[], resolve: (answer: ConfirmAnswer) => void): void => {
     state.confirms.get(key)?.(false);
     state.confirms.set(key, resolve);
-    patchRow(key, { confirm: true, error: null });
+    patchRow(key, {
+      confirm: true,
+      error: null,
+      confirmOptions: options,
+      confirmChosen: Object.fromEntries(options.map((o) => [o.key, o.default])),
+    });
   };
   const replyConfirm = (key: string, yes: boolean): void => {
     const resolve = state.confirms.get(key);
     state.confirms.delete(key);
-    if (!yes) patchRow(key, { confirm: false });
-    resolve?.(yes);
+    if (!yes) {
+      patchRow(key, { confirm: false });
+      resolve?.(false);
+      return;
+    }
+    resolve?.({ yes: true, options: rowUi(key).confirmChosen ?? {} });
+  };
+  const setConfirmOption = (key: string, option: string, on: boolean): void => {
+    patchRow(key, { confirmChosen: { ...(rowUi(key).confirmChosen ?? {}), [option]: on } });
   };
 
   let stopTimer: (() => void) | null = null;
@@ -437,8 +452,8 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
   const removeAction = (row: ExtensionRow): ActionBinding =>
     createAction(
       EXTENSIONS["extensions.remove"],
-      async (t) => {
-        const a = await route<unknown>(t, extPath(row.key), { method: "DELETE", body: { deleteData: rowUi(row.key).deleteData === true } });
+      async (t, chosen) => {
+        const a = await route<unknown>(t, extPath(row.key), { method: "DELETE", body: { deleteData: chosen["delete-data"] === true } });
         if (!a.ok) return refused(a);
         patchRow(row.key, { confirm: false });
         refresh();
@@ -466,14 +481,15 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     patchRow(row.key, { error: null });
     let busy = false;
     const out = await action.press(
-      () =>
-        new Promise<boolean>((resolve) => {
-          openConfirm(row.key, (yes) => {
+      (_question, options) =>
+        new Promise<ConfirmAnswer>((resolve) => {
+          openConfirm(row.key, options, (answer) => {
+            const yes = typeof answer === "boolean" ? answer : answer.yes;
             if (yes) {
               busy = true;
               patchRow(row.key, { busy: true });
             }
-            resolve(yes);
+            resolve(answer);
           });
         }),
     );
@@ -512,6 +528,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     pressUpdates,
     toggleLog,
     replyConfirm,
+    setConfirmOption,
   };
 
   return {

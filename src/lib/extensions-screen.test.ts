@@ -237,9 +237,10 @@ test("Remove opens its inline confirm, Keep cancels, and Remove sends DELETE wit
   assert.ok(changed() > before, "the list is read again");
   assert.ok(!live.source.answer()!.rows.some((r) => r.key === "notes"), "the removed extension is gone from the list");
 
-  const old = { key: "pg", id: "pg", title: "Pg", folder: "/home/me/extensions/pg", state: "stopped" as const };
-  live.patchRow("pg", { deleteData: true });
-  const deleting = live.source.pressRemove(old);
+  const pgRow = { key: "pg", id: "pg", title: "Pg", folder: "/home/me/extensions/pg", state: "stopped" as const };
+  const deleting = live.source.pressRemove(pgRow);
+  assert.deepEqual(live.source.rowUi("pg").confirmOptions?.map((o) => [o.key, o.label, o.default]), [["delete-data", "Also delete its data", false]], "the declaration's option is offered, unchecked by default");
+  live.source.setConfirmOption("pg", "delete-data", true);
   live.source.replyConfirm("pg", true);
   await deleting;
   assert.ok(h.calls.includes('DELETE /api/extensions/pg {"deleteData":true}'));

@@ -126,6 +126,9 @@ const R1_BASELINE: Record<string, number> = {
 /** The attribute names a rebuilt screen never writes on a component: a raw value or its own handler. */
 const RAW_PROPS = new Set(["value", "checked", "onInput", "onChange"]);
 
+/** Kit's own controls whose API takes the screen's values and handler (item 62's confirm-option boxes). */
+const KIT_PROPS_OK = new Set(["ConfirmOptions"]);
+
 /**
  * Opening tags in a source text, with the attributes written on the tag itself. A component nested
  * in an attribute's value (a <Show fallback={…}>) is its own tag, never an attribute of the outer one.
@@ -191,6 +194,7 @@ function r1Bypasses(file: string, text: string): string[] {
   }
   for (const tag of jsxTags(text)) {
     if (!/^[A-Z]/.test(tag.name)) continue; // native elements are counted above; <option value> is no input
+    if (KIT_PROPS_OK.has(tag.name)) continue;
     const raw = tag.attrs.filter((a) => RAW_PROPS.has(a));
     if (raw.length) hits.push(`<${tag.name}> given ${raw.join(", ")}`);
   }

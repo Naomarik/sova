@@ -302,7 +302,7 @@ const CHOOSE_FOLDER: ActionBinding = {
 };
 
 const REMOVE: ActionBinding = {
-  press: (env) => env.request(`/api/extensions/${ID}`, json("DELETE", {})),
+  press: (env) => env.request(`/api/extensions/${ID}`, json("DELETE", { deleteData: true })),
   places: {
     extensions: {
       seam: "DELETE /api/extensions/:id → server/extension-loader.ts removeExtension; the extension's page after it",
@@ -330,7 +330,7 @@ const REMOVE: ActionBinding = {
   confirm: asking(
     "shared/extension-questions.ts removeQuestion (Remove asks it of the row's title)",
     async (env) => (await questions()).removeQuestion(((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; title: string }[] }).rows.find((r) => r.id === ID)!.title),
-    (env) => env.request(`/api/extensions/${ID}`, json("DELETE", {})),
+    (env) => env.request(`/api/extensions/${ID}`, json("DELETE", { deleteData: true })),
     async (env) => (await questions()).removeQuestion(((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; title: string }[] }).rows.find((r) => r.id === ID)!.title),
   ),
   parts: { "confirm-button": { by: "confirm", note: "Remove in its question is the press the question ends in" } },

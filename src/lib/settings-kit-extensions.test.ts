@@ -12,6 +12,7 @@ import type { ExtensionRow, ExtensionsInstalled } from "../../shared/extension-l
 import type { SaveOutcome, Transport } from "../../shared/settings-kit";
 import { onPart, trustPart } from "./extensions-parts";
 import { countLine } from "./extensions-settings";
+import { createExtensionsLive } from "./extensions-screen";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { EXTENSIONS_FORM, installedChanges, installedEntries, installedValueOf, trustChanges, trustValueOf } from "./settings-forms/extensions";
@@ -50,6 +51,11 @@ function server(rows: ExtensionRow[] = ROWS()) {
     }
     if (req.method === "POST" && /\/link-trust$/.test(path)) {
       s.rows = s.rows.map((r) => (path.includes(`/${r.key}/link-trust`) ? { ...r, linkTrust: body.on === true } : r));
+      return Response.json({ ok: true });
+    }
+    if (req.method === "DELETE" && /^\/api\/extensions\/[^/]+$/.test(path)) {
+      const id = decodeURIComponent(path.split("/").pop()!);
+      s.rows = s.rows.filter((r) => r.key !== id);
       return Response.json({ ok: true });
     }
     return new Response("no route", { status: 404 });
@@ -215,4 +221,31 @@ test("the count line puts every one of the nine states in exactly one bucket", (
   assert.equal(countLine([row({ key: "a", state: "starting" })]), "1 installed: 1 running, 0 need attention, 0 off.");
   assert.equal(countLine([row({ key: "a", state: "stopped" })]), "1 installed: 0 running, 1 needs attention, 0 off.");
   assert.equal(countLine([]), "0 installed: 0 running, 0 need attention, 0 off.");
+});
+
+test("Remove's declared option reaches DELETE: the default sends deleteData false, the chosen box true", async () => {
+  const { s, t, info } = server();
+  const live = createExtensionsLive({
+    transport: t,
+    cells: plainCells,
+    fetchInstalled: async () => info(),
+    updates: async () => null,
+    every: () => () => {},
+    announce: () => {},
+    openGeneralServer: () => {},
+  });
+  live.noteAnswer(info());
+  const pg = live.source.answer()!.rows.find((r) => r.key === "pg")!;
+  const first = live.source.pressRemove(pg);
+  assert.deepEqual(live.source.rowUi("pg").confirmOptions, [{ key: "delete-data", label: "Also delete its data", default: false }], "the declaration's option is offered, unchecked");
+  assert.deepEqual(live.source.rowUi("pg").confirmChosen, { "delete-data": false });
+  live.source.replyConfirm("pg", true);
+  await first;
+  assert.ok(s.posts.includes('DELETE /api/extensions/pg {"deleteData":false}'), "left unchecked, the option is false on the route");
+  s.posts.length = 0;
+  const second = live.source.pressRemove(pg);
+  live.source.setConfirmOption("pg", "delete-data", true);
+  live.source.replyConfirm("pg", true);
+  await second;
+  assert.ok(s.posts.includes('DELETE /api/extensions/pg {"deleteData":true}'), "checked, the option is true on the route");
 });

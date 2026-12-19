@@ -1,7 +1,6 @@
 import { createEffect, createMemo, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import type { ExtensionAsks, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
-import type { ActionBinding, EditorProps, FieldBinding } from "../../shared/settings-kit";
-import { EXTENSIONS } from "../../shared/settings/extensions";
+import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
 import { getExtensionsInstalled, getUpdates } from "../lib/api";
 import { onPart, trustPart } from "../lib/extensions-parts";
 import {
@@ -29,7 +28,6 @@ import {
 } from "../lib/extensions-settings";
 import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 import { createExtensionsLive, type ExtensionsViewSource, type FolderAdd, type ReviewAdd } from "../lib/extensions-screen";
-import { createAction } from "../lib/settings-kit/actions";
 import { tildePath } from "../lib/format";
 import { ensureHome } from "../lib/home-folder";
 import { same } from "../lib/settings-kit/form";
@@ -38,7 +36,7 @@ import { installedEntries, installedValueOf, trustValueOf } from "../lib/setting
 import { PAGE } from "../lib/settings-pages/extensions";
 import { announce, copyText, home, toast } from "../lib/ui-state";
 import { extensionListChanged } from "../lib/extension-list-refresh";
-import { ButtonRow, readingId, rowReading, SwitchRow } from "./form/rows";
+import { ButtonRow, ConfirmOptions, readingId, rowReading, SwitchRow } from "./form/rows";
 import { PageView, type FormWords } from "./form/page";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, CopyButton, trapFocus } from "./ui";
@@ -47,17 +45,6 @@ import "./ExtensionsSettings.css";
 /** The words Extensions' banner says when the list can't be read (EXT-006). */
 export const EXTENSIONS_WORDS: FormWords = { readFailed: "Couldn't read the extension list.", readUnchanged: "Nothing was changed." };
 
-/**
- * The page's button items for the two actions the review panel draws inside the add view (extensions.add "Install
- * and Turn On", extensions.approve "Approve"): hidden here so the page places their declarations in the
- * add-extension section for the find box without drawing a second button beside the panel's own.
- */
-const pageButton = (decl: typeof EXTENSIONS["extensions.add"] | typeof EXTENSIONS["extensions.approve"]): ActionBinding =>
-  createAction(decl, async () => ({ status: "saved", notes: [] }), pageTransport, solidCells, { hidden: () => true, question: () => reviewTitle("install", "") });
-export const EXTENSIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = {
-  "extensions.add": pageButton(EXTENSIONS["extensions.add"]),
-  "extensions.approve": pageButton(EXTENSIONS["extensions.approve"]),
-};
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
@@ -196,6 +183,13 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
           <p class="mcp-line" data-item="extensions.remove#confirm">
             {removeQuestion(r().title)}
           </p>
+          <ConfirmOptions
+            id="extensions.remove"
+            options={ui().confirmOptions ?? []}
+            values={ui().confirmChosen ?? {}}
+            onChange={(opt, on) => props.source.setConfirmOption(key(), opt, on)}
+            disabled={busy()}
+          />
           <span class="button-row">
             <button type="button" class="button button-sm button-destructive" data-item="extensions.remove#confirm-button" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), true)}>
               Remove
@@ -653,5 +647,5 @@ export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } =
   const states = createMemo(() => source.answer()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
   createEffect(on(states, (_, before) => before !== undefined && extensionListChanged(), { defer: true }));
 
-  return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={makeExtensionsViews(source)} editors={makeExtensionsEditors(source)} actions={EXTENSIONS_ACTIONS} />;
+  return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={makeExtensionsViews(source)} editors={makeExtensionsEditors(source)} />;
 }

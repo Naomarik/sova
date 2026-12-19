@@ -3,7 +3,7 @@
 // readers, approval by version, the first start's approvals, peers, the doors and what cards do. The running of
 // a program is server/extension-loader.integration.test.ts.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
@@ -21,7 +21,7 @@ const fp = await import("./extension-fingerprint");
 const ext = await import("./extensions");
 const { resolveProgram, extensionDataDir, programEnv } = await import("./extension-program");
 const { rowOf } = await import("./extension-routes");
-const { reviewFolder } = await import("./extension-loader");
+const { removeExtension, reviewFolder } = await import("./extension-loader");
 const { ExtensionSync } = await import("./sync/extensions");
 const cards = await import("./transcript-cards");
 
@@ -508,4 +508,15 @@ describe("old cards", () => {
   test("an open card with no extension asks no list", async () => {
     assert.deepEqual(cards.openCardsOf("no-such"), []);
   });
+});
+
+test("Remove deletes the extension's data folder only when asked", async () => {
+  writeList([base()]);
+  const data = extensionDataDir("notes");
+  put(join(data, "kept.txt"), "data");
+  await removeExtension("notes", false);
+  assert.equal(existsSync(join(data, "kept.txt")), true, "without the option the data folder stays");
+  writeList([base()]);
+  await removeExtension("notes", true);
+  assert.equal(existsSync(data), false, "with the option the data folder is gone");
 });

@@ -19,12 +19,10 @@ export const PAGE = {
     {
       id: "add-extension",
       items: [
-        // The review panel's primary buttons are drawn inside the add view; the page's button items place their
-        // declarations in this section for the find box (the screen binds them hidden, so no second button draws).
-        { button: "extensions.add" },
-        { button: "extensions.approve" },
         {
           view: "add",
+          // The review panel's primary actions drawn inside this view; the installed editor declares the rest.
+          actions: ["extensions.add", "extensions.approve"],
           parts: [
             "extensions.add#start",
             "extensions.add#confirm",

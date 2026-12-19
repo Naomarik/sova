@@ -18,7 +18,6 @@ await r1Render("extensions", {
   words: "EXTENSIONS_WORDS",
   views: "EXTENSIONS_VIEWS",
   editors: "EXTENSIONS_EDITORS",
-  actions: "EXTENSIONS_ACTIONS",
   states: "EXTENSIONS_STATES",
   primeFrom: "extensions.installed#running",
   unquoted: {

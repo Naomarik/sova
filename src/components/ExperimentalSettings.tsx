@@ -6,7 +6,11 @@ import { PAGE } from "../lib/settings-pages/experimental";
 import { PageView, type FormWords } from "./form/page";
 
 /** The words Experimental's form failures are said in. */
-export const EXPERIMENTAL_WORDS: FormWords = { readFailed: "Couldn't read the experimental settings." };
+export const EXPERIMENTAL_WORDS: FormWords = {
+  readFailed: "Couldn't read the experimental settings.",
+  saveFailed: "Couldn't save the experimental settings.",
+  saveUnchanged: "Your saved choice is unchanged.",
+};
 
 /** Experimental's own parts that save nothing, by the page's view names. */
 export function experimentalViews(form: FormBinding<any>): Readonly<Record<string, () => JSX.Element>> {

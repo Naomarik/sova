@@ -227,8 +227,9 @@ test("a failed read shows the load error with Try Again, which reads the switche
   const failed = render(form);
   assert.match(failed, /data-item="frame:experimental#load-error"/);
   assert.match(failed, /Couldn't read the experimental settings\./);
-  assert.match(failed, /Nothing was changed\./);
+  assert.match(failed, /boom\. Nothing was changed\./, "the server's reason, then that nothing changed");
   assert.match(failed, /<button type="button" class="button button-sm">Try Again<\/button>/);
+  assert.ok(failed.indexOf("frame:experimental#load-error") < failed.indexOf('<section class="sec"'), "the failed-read banner sits at the top, before the sections");
   s.readFails = false;
   tryAgain(form)();
   for (let i = 0; i < 20 && !form.loaded(); i++) await new Promise((r) => setTimeout(r, 0));
@@ -238,6 +239,29 @@ test("a failed read shows the load error with Try Again, which reads the switche
   assert.ok(!back.includes("frame:experimental#load-error"), "the banner is gone once read");
   assert.ok(!back.includes("Try Again"));
   assert.match(back, /data-item="experimental\.antigravity"/);
+});
+
+test("save failures use Experimental's words: the title and reason, and the unchanged choice only when nothing landed", async () => {
+  const message = "The team briefing setting can't be saved: Expected version 1.";
+  const { s, form } = await loaded({ on: true });
+  s.fail = { status: 400, error: message };
+  form.field("experimental.team-briefing").pick(false);
+  await form.save();
+  const failed = render(form);
+  assert.match(failed, /data-item="frame:experimental#save-error"/);
+  assert.ok(failed.includes("Couldn't save the experimental settings."), "EXP-012's title");
+  assert.ok(failed.includes(`${message} Your saved choice is unchanged.`), "the reason, then Experimental's unchanged sentence");
+
+  const part = await loaded();
+  const partialMessage = "The file /agent/align-worker-card.json can't be read (Expected version 1.), so it is left as it is. The rest of this save was written.";
+  part.s.fail = { status: 400, error: partialMessage, partial: true, apply: (_st, body) => { part.s.antigravity = body.experimental.antigravity; } };
+  part.form.field("experimental.antigravity").pick(true);
+  part.form.field("experimental.plan-to-workers").pick(true);
+  await part.form.save();
+  const partial = render(part.form);
+  assert.ok(partial.includes("Couldn't save the experimental settings."));
+  assert.ok(partial.includes(partialMessage), "the server's partial sentence is kept");
+  assert.ok(!partial.includes("Your saved choice is unchanged."), "a save that landed in part never says the saved choice is unchanged");
 });
 
 const realFetch = globalThis.fetch;

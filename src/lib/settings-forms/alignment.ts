@@ -1,5 +1,5 @@
 import type { AlignSettingsInfo, WebSettings } from "../../../shared/protocol";
-import type { FormRead, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
 
 type Ids = SettingIdsOf<"alignment">;
@@ -55,14 +55,15 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   return { ok: true, read: { values: valuesOf(alignNow, reviewNow) } };
 }
 
-/** Settings → Alignment's forms (shared/settings-kit/field.ts `ScreenForm`): one staged form, "Alignment". */
-export const FORMS: readonly ScreenForm<"alignment">[] = [
-  {
-    screen: "alignment",
-    label: "Alignment",
-    save: "staged",
-    settings: ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"],
-    read,
-    write,
-  },
-];
+/** Alignment's one staged form, typed by its settings (the screen makes it from this). */
+export const ALIGNMENT_FORM: FormSpec<Ids> & { readonly screen: "alignment" } = {
+  screen: "alignment",
+  label: "Alignment",
+  save: "staged",
+  settings: ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"],
+  read,
+  write,
+};
+
+/** Settings → Alignment's forms (shared/settings-kit/field.ts `ScreenForm`). */
+export const FORMS: readonly ScreenForm<"alignment">[] = [ALIGNMENT_FORM];

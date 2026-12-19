@@ -172,6 +172,14 @@ const typed = (s: string) => (cur: unknown) => (typeof cur === "string" ? s : /^
 const pick = (backend: string, model: string, effort: string) => ({ backend, model, effort });
 const long = (n: number) => "x".repeat(n);
 
+/** Alignment's kit form: each draft key and the setting its field binds. */
+const ALIGNMENT_KEYS = [
+  ["eagerness", "alignment.eagerness"],
+  ["style", "alignment.style"],
+  ["visuals", "alignment.visuals"],
+  ["review", "alignment.review"],
+] as const;
+
 const form = (label: string) => {
   const f = gatedForms().find((g) => g.label === label);
   assert.ok(f, `no registered form "${label}"`);
@@ -230,10 +238,14 @@ const ROWS: Row[] = [
     },
   },
   {
+    // A Settings kit form (src/lib/settings-forms/alignment.ts): driven through its field bindings, the row's own
+    // way in, until the kit's generated per-setting tests (src/lib/settings-r2-*.test.ts) take its row over.
     label: "Alignment",
-    load: async () => alignment.setAlignmentSaved(await alignment.readAlignment()),
-    draft: () => alignment.alignmentDraft(),
-    setDraft: alignment.setAlignmentDraft,
+    load: () => alignment.alignmentForm.load(),
+    draft: () => (alignment.alignmentForm.loaded() ? Object.fromEntries(ALIGNMENT_KEYS.map(([k, id]) => [k, alignment.alignmentForm.field(id).value()])) : null),
+    setDraft: (d: Json) => {
+      for (const [k, id] of ALIGNMENT_KEYS) if (d[k] !== alignment.alignmentForm.field(id).value()) alignment.alignmentForm.field(id).pick(d[k] as never);
+    },
     fields: {
       eagerness: { valid: "careful" },
       style: { valid: "simplified" },

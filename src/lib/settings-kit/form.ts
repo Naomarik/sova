@@ -200,6 +200,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         return { status: "saved", notes: a.notes ?? [] };
       }
       error.set({ message: a.message, partial: a.partial, ...(a.setting ? { setting: a.setting } : {}) });
+      if (a.partial) {
+        // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
+        // the rest stay edits. A read that fails here leaves the last one.
+        const now = await spec.read(transport).catch(() => null);
+        if (now && gen === generation) u(() => settle(now, readValues(), typed.get()));
+      }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");

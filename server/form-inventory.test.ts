@@ -245,7 +245,7 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   // send DELETE) are deliberately NOT here: they stay raw, a named blocking red until Kit's reorder control (Kit 123)
   // and a kit part-save button land (coordinator 2026-12-19).
   { file: "src/lib/accounts-claude-rows.tsx", name: "Rename Login", why: "opens the inline rename box on a login row" },
-  { file: "src/lib/accounts-claude-rows.tsx", name: "Cancel Rename", why: "closes the inline rename box without saving" },
+  { file: "src/lib/accounts-rename-box.tsx", name: "Cancel Rename", why: "closes the inline rename box without saving" },
   { file: "src/lib/accounts-claude-rows.tsx", name: "Open Mesh", why: "closes Settings and opens the Mesh page, where the Sync logins switch is" },
   { file: "src/lib/accounts-key-row.tsx", name: "Mesh settings", why: "opens Settings → Mesh from a key row's shared-with-mesh note" },
   { file: "src/lib/accounts-key-row.tsx", name: "Open Models", why: "opens Settings → Models from a key provider switched off in Models (Models Policy count)" },

@@ -632,7 +632,12 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
  * state's), and in every named state that draws its mark. A quoted word found in none of them is unsaid.
  */
 export function textsOfMark(to: string, own: string, named: readonly string[]): string[] {
-  return [own, ...named].flatMap((out) => elementsOf(out, to).map(textOf));
+  return [own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)]));
+}
+
+/** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
+export function placeholdersOf(el: string): string[] {
+  return [...el.matchAll(/<(?:input|textarea)\b[^>]*\splaceholder="([^"]*)"/g)].map((m) => textOf(m[1]!)).filter(Boolean);
 }
 
 /**

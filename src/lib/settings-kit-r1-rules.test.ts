@@ -76,6 +76,26 @@ test("R1's provenBy: a behaviour-only item needs no mark, but its test must exis
   ]);
 });
 
+test("R1 reads a box's placeholder as drawn text: a quote of it is said inside the row's mark (DEC-013 \"Paste a key\", DEC-040 \"~/work/client\")", async () => {
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { renderToString } = await import("solid-js/web");
+  const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const lists = await importSsr(new URL("../components/form/list-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const key = await bindForTest("decisions.jev-key", {});
+  const keyOut = html(() => rows.TextRow({ field: key, copy: { placeholder: "Paste a key" } }));
+  assert.deepEqual(unsaidWords(`The key box says "Paste a key".`, textsOfMark("decisions.jev-key", keyOut, [])), []);
+  const folders = await bindForTest("decisions.exclusions", { stored: ["/srv/x"] });
+  const foldersOut = html(() => lists.ListRow({ field: folders, copy: { placeholder: "~/work/client" } }));
+  assert.deepEqual(unsaidWords(`Folders, one per line, "~/work/client".`, textsOfMark("decisions.exclusions", foldersOut, [])), []);
+  // Only a box's placeholder: words in another attribute (a title, a label for screen readers) aren't drawn text.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), ["Paste a key"]);
+  // A placeholder outside the row's mark says nothing for it.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"></div><input placeholder="Paste a key">`, [])), ["Paste a key"]);
+});
+
 test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
   assert.deepEqual([...frameDrawnParts()].sort(), [...FRAME_DRAWS].sort(), "R1's frame parts aren't Frame's FRAME_DRAWS");
   for (const p of FRAME_DRAWS) assert.equal(notInPage(`frame:search#${p}`, "search", frameDrawnParts()), "the frame draws it", `frame:search#${p} is Frame's, yet R1 looks for it in the page`);

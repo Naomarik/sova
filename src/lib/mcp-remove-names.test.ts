@@ -38,10 +38,10 @@ test("Remove is named 'Remove notes' on the card and its confirm, and the secret
   } as never;
   const editors = makeMcpEditors(live.source);
   const cardHtml = renderToString(() => editors["server-details"](p));
-  const removeBtn = /<button\b[^>]*data-item="mcp-servers\.remove-server"[^>]*>/.exec(cardHtml)?.[0];
+  const removeBtn = /<div\b[^>]*data-item="mcp-servers\.remove-server"[^>]*>[\s\S]*?(<button\b[^>]*>)/.exec(cardHtml)?.[1];
   assert.ok(removeBtn, `the server Remove button is drawn: ${cardHtml.slice(0, 300)}`);
   assert.match(removeBtn, /\saria-label="Remove notes"/, `the server Remove button is named "Remove notes": ${removeBtn}`);
-  const secretBtn = /<button\b[^>]*data-item="mcp-servers\.remove-secret"[^>]*>/.exec(cardHtml)?.[0];
+  const secretBtn = /<div\b[^>]*data-item="mcp-servers\.remove-secret"[^>]*>[\s\S]*?(<button\b[^>]*>)/.exec(cardHtml)?.[1];
   assert.ok(secretBtn, "the secret Remove button is drawn");
   assert.match(secretBtn, /\saria-label="Remove API_KEY"/, `the secret Remove is named "Remove API_KEY": ${secretBtn}`);
   // Its confirm (Kit's confirm, item 65) is named "Remove notes?" and its own button keeps the visible "Remove".

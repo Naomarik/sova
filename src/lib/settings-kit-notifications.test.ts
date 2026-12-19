@@ -464,10 +464,10 @@ test("the mount helper the component calls opens one fresh factory per visit and
 test("each Remove button's accessible name names its device while its visible label stays Remove", async () => {
   const { form } = await loadedForm();
   const out = render(form, await screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS["devices: list"]!));
-  const removes = [...out.matchAll(/<button\b[^>]*data-item="notifications\.remove-device"[^>]*>([^<]*)<\/button>/g)].map((m) => ({
-    html: m[0],
-    visible: m[1],
-    aria: /aria-label="([^"]*)"/.exec(m[0])?.[1] ?? null,
+  const removes = [...out.matchAll(/<div\b[^>]*data-item="notifications\.remove-device"[^>]*>[\s\S]*?(<button\b[^>]*>)([^<]*)<\/button>/g)].map((m) => ({
+    html: m[1]!,
+    visible: m[2]!,
+    aria: /aria-label="([^"]*)"/.exec(m[1]!)?.[1] ?? null,
   }));
   assert.equal(removes.length, 2, "one Remove button per device");
   assert.deepEqual(removes.map((r) => r.visible), ["Remove", "Remove"], "the visible label stays Remove");
@@ -593,7 +593,7 @@ test("with no device Send Test is off with no reason line of its own; the empty 
     const out = render(form, live.source);
     assert.match(textOf(out), /No devices yet\./);
     assert.doesNotMatch(textOf(out), /No device is subscribed yet\./, "the empty-state line is the only place that says it");
-    const button = /<button\b[^>]*data-item="notifications\.send-test"[^>]*>/.exec(out)?.[0] ?? "";
+    const button = /<div\b[^>]*data-item="notifications\.send-test"[^>]*>[\s\S]*?(<button\b[^>]*>)/.exec(out)?.[1] ?? "";
     assert.match(button, /\sdisabled(?:=""|\s|>|\/)/, "Send Test is off");
   } finally {
     live.dispose();

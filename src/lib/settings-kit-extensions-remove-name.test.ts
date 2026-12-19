@@ -65,21 +65,24 @@ test("each card's Remove and the confirm's Remove are named Remove <title>, with
     }),
   );
   const button = (mark: string): string => {
-    const hit = [...out.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).find((tag) => tag.includes(`data-item="${mark}"`));
+    const at = out.indexOf(`data-item="${mark}"`);
+    assert.ok(at >= 0, `a ${mark} button is drawn`);
+    const after = out.slice(out.lastIndexOf("<", at));
+    const hit = /^<[^>]*>[\s\S]*?(<button\b[^>]*>)/.exec(after)?.[1];
     assert.ok(hit, `a ${mark} button is drawn`);
     return hit!;
   };
   const textAfter = (mark: string): string => {
     const at = out.indexOf(`data-item="${mark}"`);
-    const open = out.indexOf(">", at);
-    return out.slice(open + 1, out.indexOf("</button>", open)).replace(/<[^>]*>/g, "").trim();
+    assert.ok(at >= 0, `a ${mark} button is drawn`);
+    const after = out.slice(out.lastIndexOf("<", at));
+    const hit = /<button\b[^>]*>([\s\S]*?)<\/button>/.exec(after)?.[1] ?? "";
+    return hit.replace(/<[^>]*>/g, "").trim();
   };
-  const cardRemove = [...out.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)]
-    .map((m) => m[0])
-    .filter((html) => html.slice(0, html.indexOf(">") + 1).includes('data-item="extensions.remove"'))
-    .map((html) => {
-      const open = html.indexOf(">");
-      return { tag: html.slice(0, open + 1), label: html.slice(open + 1, html.lastIndexOf("</button>")).replace(/<[^>]*>/g, "").trim() };
+  const cardRemove = [...out.matchAll(/<div\b[^>]*data-item="extensions\.remove"[^>]*>[\s\S]*?(<button\b[^>]*>)([\s\S]*?)<\/button>/g)]
+    .map((m) => {
+      const tag = m[1]!;
+      return { tag, label: m[2]!.replace(/<[^>]*>/g, "").trim() };
     });
   assert.equal(cardRemove.length, 2, "one Remove per card");
   for (const [i, title] of ["Notes", "Tasks"].entries()) {

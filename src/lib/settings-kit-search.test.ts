@@ -316,7 +316,7 @@ test("Try Again shows only when the service can't start; its failure carries the
   const form = await loadedForm();
   const cantStart = await renderState("cant-start", form);
   assert.ok(marksIn(cantStart).has("search.start"));
-  const button = /<button[^>]*data-item="search\.start"[^>]*>([^<]*)<\/button>/.exec(cantStart);
+  const button = /<div\b[^>]*data-item="search\.start"[^>]*>[\s\S]*?<button\b[^>]*>([^<]*)<\/button>/.exec(cantStart);
   assert.equal(textOf(button?.[1] ?? ""), "Try Again");
   assert.ok(visibleButton(cantStart), "Try Again is enabled in Can't start");
 
@@ -328,7 +328,7 @@ test("Try Again shows only when the service can't start; its failure carries the
 });
 
 function visibleButton(out: string): boolean {
-  const m = /<button[^>]*data-item="search\.start"[^>]*>/.exec(out)?.[0] ?? "";
+  const m = /<div\b[^>]*data-item="search\.start"[^>]*>[\s\S]*?(<button\b[^>]*>)/.exec(out)?.[1] ?? "";
   return !/\sdisabled(?:=""|\s|>|\/)/.test(m);
 }
 

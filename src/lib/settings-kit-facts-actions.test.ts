@@ -237,3 +237,40 @@ test("PageView: a fact still reading says Reading…, a failed one says why, and
     /general's page draws the button general\.check-now, which the screen doesn't bind/,
   );
 });
+
+test("the render check loads a screen's facts (R1Parts.facts), so a page that draws a fact renders it with its mark", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const screen = await loadR1Screen("memory", {
+    component: new URL("./settings-kit/r1-facts.test.helper.tsx", import.meta.url),
+    words: "FACT_WORDS",
+    facts: "FACT_FACTS",
+  });
+  assert.ok(screen.facts?.["memory.how-it-works"], "the facts export isn't loaded");
+  for (let i = 0; i < 50 && screen.facts["memory.how-it-works"]!.loading(); i++) await new Promise((r) => setTimeout(r, 1));
+  const factPage: Page<"memory"> = { screen: "memory", sections: [{ id: "how", title: "How memory works", items: [{ fact: "memory.how-it-works" }] }] };
+  const out = html(() => screen.PageView({ page: factPage, forms: [], words: screen.words, facts: screen.facts }));
+  assert.match(out, /data-item="memory\.how-it-works"/);
+  assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
+});
+
+test("a fact can read a field's draft: an unsaved pick shows its own price, the saved one the server's", async () => {
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  const field = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } });
+  const PRICES: Record<string, string> = { "zai/glm-5.3": "$0.60 in, $2.20 out per 1M tokens", "openai/gpt-5.2": "$1.25 in, $10 out per 1M tokens" };
+  const priceOfPick = (): string | undefined => {
+    if (!field.dirty()) return undefined;
+    const pick = field.value() as { model?: string } | null | undefined;
+    return pick?.model ? PRICES[pick.model] : undefined;
+  };
+  // The server prices only what is saved.
+  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Its price shows once saved.", okTransport, plainCells, { draft: priceOfPick });
+  await fact.reload();
+  assert.equal(fact.text(), "Its price shows once saved.", "with no edit, the server's line");
+  field.pick({ model: "openai/gpt-5.2" } as never);
+  assert.equal(field.dirty(), true);
+  assert.equal(fact.text(), "$1.25 in, $10 out per 1M tokens", "an unsaved pick shows its own price");
+  assert.equal(fact.loading(), false);
+  assert.equal(fact.error(), null);
+  field.form.discard();
+  assert.equal(fact.text(), "Its price shows once saved.", "discarded, the server's line again");
+});

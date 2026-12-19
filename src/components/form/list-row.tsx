@@ -9,7 +9,7 @@
  */
 import { Index, Show } from "solid-js";
 import type { RowProps } from "../../../shared/settings-kit";
-import { ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 export function ListRow(props: RowProps<string[]>) {
   const field = props.field;
@@ -77,6 +77,7 @@ export function ListRow(props: RowProps<string[]>) {
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
   );

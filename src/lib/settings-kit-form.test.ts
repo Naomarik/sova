@@ -221,6 +221,62 @@ test("immediate: keys typed while a save runs are saved right after it, the newe
   assert.deepEqual(state.writes, [{ [id]: 4 }, { [id]: 12 }], "the half-typed 1 (under Recent's 3) was never sent");
   assert.equal(f.text(), "12");
   assert.ok(!form.dirty());
+  assert.deepEqual(f.atOnce(), { state: "saved", notes: [] }, "a box says its own save landed");
+});
+
+test("immediate: a picked field is off while its own change is written, then says it landed, with the server's notes", async () => {
+  const id = "general.summary-line" as const;
+  const { state, t } = fakeServer({ [id]: false });
+  const spec = specOf([id], "immediate", "Summary line");
+  const write = spec.write;
+  spec.write = async (tr, next, fresh) => {
+    const a = await write(tr, next, fresh);
+    return a.ok ? { ...a, notes: ["Open chats pick it up at once."] } : a;
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  assert.equal(f.atOnce(), null, "nothing before its first change");
+  let release!: () => void;
+  state.hold = new Promise((r) => (release = r));
+  f.pick(true);
+  assert.deepEqual(f.atOnce(), { state: "saving" });
+  assert.equal(f.disabled(), "Saving…", "a picked immediate field waits for its own write");
+  release();
+  await form.save();
+  assert.deepEqual(f.atOnce(), { state: "saved", notes: ["Open chats pick it up at once."] });
+  assert.equal(f.disabled(), null);
+  // A staged field never answers an immediate save's state.
+  const staged = createForm(specOf(["alignment.style"], "staged", "Alignment"), fakeServer({ "alignment.style": "pm" }).t, plainCells);
+  await staged.load();
+  staged.field("alignment.style").pick("simplified");
+  assert.equal(staged.field("alignment.style").atOnce(), null);
+});
+
+test("immediate: a refused change goes back to the saved value, the field says why in the server's words, and its next change clears it", async () => {
+  const id = "general.summary-line" as const;
+  const { state, t } = fakeServer({ [id]: false }, { [id]: (v) => (v === true ? "Summary lines are off on this host." : null) });
+  const form = createForm(specOf([id], "immediate", "Summary line"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.pick(true);
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(f.value(), false, "back to the saved value");
+  assert.ok(!f.dirty() && !form.dirty(), "nothing waits to be saved");
+  assert.deepEqual(f.atOnce(), { state: "failed", failure: { message: "Summary lines are off on this host.", partial: false } });
+  assert.equal(state.writes.length, 0);
+  f.pick(false);
+  assert.equal(f.atOnce(), null, "a change after the failure clears it (nothing to save: the value is the saved one)");
+  // A box's refused value goes back too, what was typed with it.
+  const n = "general.recent-count" as const;
+  const box = fakeServer({ [n]: 5 }, { [n]: (v) => (v === 9 ? "Recent is capped at 8 on this host." : null) });
+  const bform = createForm(specOf([n], "immediate", "Recent"), box.t, plainCells);
+  await bform.load();
+  bform.field(n).input("9");
+  await bform.save();
+  assert.equal(bform.field(n).text(), "5", "the box shows the saved value again");
+  assert.equal(bform.field(n).atOnce()?.state, "failed");
 });
 
 test("a form refuses what can't be: a setting of another save kind, a condition outside it with no lookup, a typed switch, a pick that isn't a choice", () => {

@@ -143,6 +143,12 @@ export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> extends 
 }
 
 /**
+ * An immediate ("at once") field's own save: its change is being written; it landed, with the server's notes; or it
+ * was refused or failed, with the server's reason, its draft gone back to the saved value.
+ */
+export type AtOnce = { state: "saving" } | { state: "saved"; notes: readonly string[] } | { state: "failed"; failure: SaveFailure };
+
+/**
  * One setting's field in a form. The declaration (`decl`) is the row's handle: its label, kind, rule, choices,
  * default, store and followers. A row reads everything else from here, and changes the value only through
  * `input` (a box: what was typed, kept as typed) or `pick` (a switch, a choice, a picker).
@@ -167,8 +173,18 @@ export interface FieldBinding<T> {
   dirty(): boolean;
   /** Shown, by the declaration's `visibleWhen` over the form's draft. */
   shown(): boolean;
-  /** Why it can't be changed now (`enabledWhen`'s reason, a save in flight, not read yet), or null. */
+  /**
+   * Why it can't be changed now (`enabledWhen`'s reason, a save in flight, not read yet), or null. An immediate
+   * field that is picked (a switch, a choice, a picker) is off while its own change is written ("Saving…"); an
+   * immediate box never is: keys typed meanwhile are saved right after it.
+   */
   disabled(): string | null;
+  /**
+   * An immediate field's own save since its last change (`AtOnce`), until its next change; null for a staged or
+   * own-confirm field, and before its first change. A failed one's row says the reason under `<id>#failed`; a saved
+   * one's may say "Saved." politely.
+   */
+  atOnce(): AtOnce | null;
   input(raw: string): void;
   pick(value: T): void;
   /** Its default, staged like any edit (a section's Reset to Defaults). */

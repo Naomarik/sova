@@ -181,7 +181,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
             <div class="exts-action exts-action--destructive">
               <ButtonRow action={props.source.confirmRemoveButton(key())} />
             </div>
-            <button type="button" class="button button-sm button-ghost" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
+            <button type="button" class="button button-sm button-ghost" data-local="Keep" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
               Keep
             </button>
           </div>
@@ -240,6 +240,7 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
               <button
                 type="button"
                 class="button button-sm"
+                data-local="Choose Another Folder"
                 data-item="extensions.add#another-folder"
                 onClick={() => props.source.pickAnotherFolder()}
               >
@@ -280,7 +281,7 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
         </Switch>
       </div>
       <div class="confirm-actions">
-        <button type="button" class="button button-ghost" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
+        <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
           Cancel
         </button>
         <div class="exts-action exts-action--primary">
@@ -424,7 +425,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
         )}
       </Show>
       <div class="confirm-actions">
-        <button type="button" class="button button-ghost" data-item="extensions.approve#cancel" onClick={() => props.source.closeAdd()}>
+        <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.approve#cancel" onClick={() => props.source.closeAdd()}>
           Cancel
         </button>
         <Show when={at().mode === "install"} fallback={<div class="exts-action exts-action--primary"><ButtonRow action={props.source.approveButton} /></div>}>

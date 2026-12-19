@@ -255,6 +255,9 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/components/GeneralSettings.tsx", name: "Go Back Now", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
   { file: "src/components/GeneralSettings.tsx", name: "Read Their Notes", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
   { file: "src/components/GeneralSettings.tsx", name: "Release Notes", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
+  { file: "src/components/ExtensionsSettings.tsx", name: "Keep", why: "cancels Remove's inline confirmation, changing only the view (no declaration, no effects, no find entry)" },
+  { file: "src/components/ExtensionsSettings.tsx", name: "Choose Another Folder", why: "reopens the folder picker after a selection, changing only the view (no declaration, no effects, no find entry)" },
+  { file: "src/components/ExtensionsSettings.tsx", name: "Cancel", why: "closes the add flow or drops the review, changing only the view (both Cancels; no declaration, no effects, no find entry)" },
 ];
 
 /** The 1-based line of a character offset in a source text. */

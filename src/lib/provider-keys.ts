@@ -5,7 +5,25 @@
  */
 import type { ProviderKeyRow } from "../../shared/protocol";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { ofName } from "./model-names";
+import { ACCOUNT_TAB_STORAGE } from "./provider-keys-view";
+import { ACCOUNT_TABS } from "./settings-nav";
+/**
+ * The browser store's one read point (rule R3, `browser-accounts-tab`): the provider part this browser opens on,
+ * read afresh from localStorage (a missing or refused stored value is the default, Claude).
+ */
+export function accountsTabInForce(): InForceOf<"accounts.tab"> {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(ACCOUNT_TAB_STORAGE);
+  } catch {
+    raw = null;
+  }
+  const stored = ACCOUNT_TABS.find((t) => t === raw);
+  return { "accounts.tab": { value: stored ?? "claude", why: stored ? "stored" : "default", stored } };
+}
+
 /** The inline question before Remove (§app.provider-keys/remove). */
 export function removeQuestion(row: Pick<ProviderKeyRow, "name">, meshSharesLogins: boolean): string {
   return meshSharesLogins ? `Remove the ${row.name} key here and on your mesh computers?` : `Remove the ${row.name} key from this computer?`;
@@ -26,4 +44,4 @@ export function removeDetail(row: Pick<ProviderKeyRow, "provider" | "name" | "en
     : `${ofName(row.name)} models leave the model menu until a key is saved again.`;
 }
 
-export { ACCOUNT_TAB_LABELS, ACCOUNT_TAB_STORAGE, initialAccountTab, accountsTabInForce, chipOf, tabMark, type ChipTone } from "./provider-keys-view";
+export { ACCOUNT_TAB_LABELS, ACCOUNT_TAB_STORAGE, initialAccountTab, chipOf, tabMark, type ChipTone } from "./provider-keys-view";

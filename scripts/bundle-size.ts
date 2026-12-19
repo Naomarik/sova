@@ -66,13 +66,14 @@ export const SETTINGS_FIND_LIMIT = 48 * 1024;
 export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
 /** Named per-screen size rulings above SETTINGS_LATER_LIMIT: one screen only, with the user's choice and its reason.
     User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what
-    loads on open is 43 KB. Measured 42.05 KB = entry 27.79 + Claude closure 14.25; floor 19.64 (kit page 15.03); the
-    default Claude part is the heaviest. Every other screen stays at SETTINGS_LATER_LIMIT (40 KB). */
+    loads on open is 43 KB. Ruling measured 42.05 KB = entry 27.79 + Claude closure 14.25; current 42.09 KB = entry
+    28.03 + Claude closure 14.08; floor 19.64 (kit page 15.03); the default Claude part is the heaviest. Every other
+    screen stays at SETTINGS_LATER_LIMIT (40 KB). */
 export const SCREEN_SIZE_RULINGS: readonly { screen: string; limit: number; reason: string }[] = [
   {
     screen: "accounts",
     limit: 43 * 1024,
-    reason: "User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what loads on open is 43 KB (42.05 KB = entry 27.79 + Claude closure 14.25; floor 19.64, kit page 15.03; the default Claude part is the heaviest).",
+    reason: "User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what loads on open is 43 KB (ruling measured 42.05 KB = entry 27.79 + Claude closure 14.25; current 42.09 KB = entry 28.03 + Claude closure 14.08; floor 19.64, kit page 15.03; the default Claude part is the heaviest).",
   },
 ];
 /** The only screen rulings authorized: another screen, or any other limit, is refused when the build is measured. */

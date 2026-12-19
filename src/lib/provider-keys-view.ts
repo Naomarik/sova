@@ -6,7 +6,6 @@
 import type { ProviderKeyCheck, ProviderKeyRow, ProviderKeysInfo } from "../../shared/protocol";
 import { FIREWORKS_NAME } from "../../shared/fireworks";
 import { ACCOUNT_TABS, type AccountTab } from "./settings-nav";
-import type { InForceOf } from "../../shared/settings-kit/read-point";
 
 export type { ProviderKeyRow, ProviderKeysInfo };
 export type ChipTone = "success" | "warn" | "error" | undefined;
@@ -30,21 +29,6 @@ export const ACCOUNT_TAB_STORAGE = "sova.settings.accountsTab";
 export function initialAccountTab(requested: AccountTab | null | undefined, stored: string | null | undefined): AccountTab {
   if (requested) return requested;
   return ACCOUNT_TABS.find((t) => t === stored) ?? "claude";
-}
-
-/**
- * The browser store's one read point (rule R3, `browser-accounts-tab`): the provider part this browser opens on,
- * read afresh from localStorage (a missing or refused stored value is the default, Claude).
- */
-export function accountsTabInForce(): InForceOf<"accounts.tab"> {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(ACCOUNT_TAB_STORAGE);
-  } catch {
-    raw = null;
-  }
-  const stored = ACCOUNT_TABS.find((t) => t === raw);
-  return { "accounts.tab": { value: stored ?? "claude", why: stored ? "stored" : "default", stored } };
 }
 
 /** A key row's chip (§app.provider-keys/key-tab). A refused paste overrides it until the field is cleared. */

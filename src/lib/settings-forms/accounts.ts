@@ -26,7 +26,7 @@ import type { Cell, Cells } from "../settings-kit/cells";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { createForm, same } from "../settings-kit/form";
 import { readRoute } from "../settings-kit/http";
-import { accountsTabInForce } from "../provider-keys-view";
+import { accountsTabInForce } from "../provider-keys";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(ACCOUNTS);

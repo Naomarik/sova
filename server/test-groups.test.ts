@@ -63,7 +63,7 @@ describe("what a landing runs", () => {
       assert.deepEqual(landing([f]).ran, ["trial"], f);
     }
     // The test setup triggers every group a landing runs.
-    for (const f of ["scripts/run-tests.mjs", "scripts/test-groups.mjs"]) assert.deepEqual(landing([f]).ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale"], f);
+    for (const f of ["scripts/run-tests.mjs", "scripts/test-groups.mjs"]) assert.deepEqual(landing([f]).ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale", "settings-sweeps"], f);
   });
 
   test("a tours-only change runs no group at landing (Tours never run there), and the everyday set still runs", () => {
@@ -79,13 +79,13 @@ describe("what a landing runs", () => {
   test("Tours never run at landing, even when every trigger changed", () => {
     const r = landing(["server/tours/runner.ts", "package.json", "scripts/run-tests.mjs"]);
     assert.ok(!r.files.includes(tour) && !r.files.includes(nearTours));
-    assert.deepEqual(r.ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale"]);
+    assert.deepEqual(r.ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale", "settings-sweeps"]);
   });
 
   test("an unrelated change runs only the everyday set, naming both groups as skipped", () => {
     const r = landing(["src/components/Sidebar.tsx"]);
     assert.deepEqual(r.files, [tourNoChrome, everyday]);
-    assert.deepEqual(r.skipped.map((s) => [s.name, s.why]), [["trial", "untriggered"], ["tours", "never"], ["merge-queue", "untriggered"], ["forms", "untriggered"], ["retire-lab", "untriggered"], ["homes-scale", "untriggered"]]);
+    assert.deepEqual(r.skipped.map((s) => [s.name, s.why]), [["trial", "untriggered"], ["tours", "never"], ["merge-queue", "untriggered"], ["forms", "untriggered"], ["retire-lab", "untriggered"], ["homes-scale", "untriggered"], ["settings-sweeps", "untriggered"]]);
     assert.equal(setKey(r.ran), "core");
     assert.equal(setKey(landing(["package.json"]).ran), "core+trial");
   });
@@ -109,6 +109,34 @@ describe("what a landing runs", () => {
       assert.ok(run([f]).files.includes(settings), f);
     }
     for (const f of ["src/components/Sidebar.tsx", "package.json", "server/merge-queue/run.ts", "src/lib/settings-forms-roundtrip.test.ts"]) assert.ok(!run([f]).ran.includes("forms"), f);
+  });
+
+  test("a declaration, a kind's start code or a sweep's helper runs Settings start records, at landing and under --changed", () => {
+    const sweep = "server/settings-proof/handoff-chat.integration.test.ts";
+    assert.equal(groupOf(sweep)?.name, "settings-sweeps");
+    assert.equal(groupOf("server/settings-proof/handoff-chat.test.ts"), null, "a kind's unit start test stays in the unit tier's run");
+    const run = (changed: string[], mode: "landing" | "changed") => selectFiles([sweep, everyday], changed, { mode, closure: () => [] });
+    // One path from each trigger: the declarations, each kind's start code, and the sweeps' helpers.
+    for (const f of [
+      "shared/settings/models.ts",
+      "server/chat-manager.ts",
+      "server/default-start.ts",
+      "server/projects/folder-rule.ts",
+      "server/overseer.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/chat-worker.ts",
+      "pi-config/extensions/claude-code/provider/index.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "server/settings-proof/handoff.test.helper.ts",
+      "server/settings-proof/handoff-overseer.test.helper.ts",
+      "server/settings-proof/subagents-world.test.helper.ts",
+      sweep,
+    ])
+      for (const mode of ["landing", "changed"] as const) {
+        assert.ok(run([f], mode).ran.includes("settings-sweeps"), `${f} (${mode})`);
+        assert.ok(run([f], mode).files.includes(sweep), `${f} (${mode})`);
+      }
+    for (const f of ["src/components/Sidebar.tsx", "server/settings-proof/bindings/models.test.helper.ts", "pi-config/extensions/subagents/team.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("settings-sweeps"), f);
   });
 
   test("a changed test file triggers only its own group, never the area it sits in", () => {
@@ -142,6 +170,6 @@ describe("what a session's --changed adds", () => {
 describe("--groups", () => {
   test("only the named groups' files; all is every group", () => {
     assert.deepEqual(selectFiles(files, [], { mode: "groups", only: ["tours"] }).files, [tour, nearTours]);
-    assert.deepEqual(selectFiles(files, [], { mode: "groups", only: ["all"] }).ran, ["trial", "tours", "merge-queue", "forms", "retire-lab", "homes-scale"]);
+    assert.deepEqual(selectFiles(files, [], { mode: "groups", only: ["all"] }).ran, ["trial", "tours", "merge-queue", "forms", "retire-lab", "homes-scale", "settings-sweeps"]);
   });
 });

@@ -255,6 +255,33 @@ export const GROUPS = [
       ...SELF,
     ],
   },
+  {
+    name: "settings-sweeps",
+    title: "Settings start records",
+    // Team Process's sweeps (R5 layer 1): every setting varied at each kind of start (a chat, a worker, a team member,
+    // a Claude Code launch, the Overseer) and the record compared; no process, but a record per setting.
+    files: ["server/settings-proof/handoff-*.integration.test.ts"],
+    except: [],
+    landing: "triggered",
+    triggers: [
+      // The declarations: a follower added or gone changes what each sweep may find.
+      "shared/settings/**",
+      // The start code: each kind's record function and the modules it carries (the kinds' HandOff `by` and `carries`).
+      "server/chat-manager.ts",
+      "server/default-start.ts",
+      "server/projects/folder-rule.ts",
+      "server/overseer.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/chat-worker.ts",
+      "pi-config/extensions/claude-code/provider/index.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      // The sweeps' helpers: each kind's record and options, the generated test, the in-process subagents world.
+      "server/settings-proof/handoff*.test.helper.ts",
+      "server/settings-proof/subagents-world.test.helper.ts",
+      ...TEST_SETUP,
+      ...SELF,
+    ],
+  },
 ];
 
 /** The name of the everyday set: every integration file in no group. */

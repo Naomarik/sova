@@ -16,7 +16,10 @@ const ROOT = join(import.meta.dirname, "..");
  * owner, and the store's own generated test scans that only the owner opens the file and only its places, the row's
  * read or a show-only module call the read point. Such a store leaves READERS and NOT_PLACES.
  */
-const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts" };
+const READ_POINTS: Partial<Record<StoreId, string>> = {
+  align: "server/settings-proof/read-point-align.test.ts",
+  "public-links": "server/settings-proof/read-point-public-links.test.ts",
+};
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -137,7 +140,6 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("peers", false, "frontDoor").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
   assert.ok(readersOf("peers", false, "self.label").includes("server/claude-pool/index.ts"), "a key read off the mesh's API object handed in counts");
   assert.ok(!readersOf("peers", false, "self.label").includes("server/sync/logins.ts"), "a module reading another key of the same store isn't this key's reader");
-  assert.ok(readersOf("public-links").includes("server/tour-routes.ts"), "a reader the share code hands on (routeSetting) counts");
   assert.ok(readersOf("peers").includes("server/create-settings-run.ts"), "the mesh's state as handed to a Create chat counts");
   assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");

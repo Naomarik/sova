@@ -1,11 +1,5 @@
 import type { Reader } from "../reader.test.helper";
 
-export const READER: Reader[] = [
-    { module: "public-links", names: ["readPublicLinksSetting", "readPublicLinks", "readStoredPublicLinks", "effectivePublicLinks", "quickTunnelAllowed", "publicLinksFile"] },
-    // The gateway block and the route as the share code hands them on, read afresh at each call.
-    { module: "share/registry", names: ["gatewaySetting"] },
-    { module: "share/gateway-client", names: ["routeSetting"] },
-    // Read off the file a reader handed on (a dependency's `file`, a route setting's).
-    { access: /\.ingressPort\b/, key: "ingressPort" },
-    { access: /\.gateway\b/, key: "gateway" },
-  ];
+// One read point (rule R3): server/settings-proof/read-point-public-links.test.ts scans its readers, and the readers the
+// share code hands on (gatewaySetting, routeSetting) (settings-readers.test.ts READ_POINTS).
+export const READER: Reader[] | undefined = undefined;

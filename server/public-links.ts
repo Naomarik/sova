@@ -5,6 +5,9 @@ import { PREVIEW_URL_RE, SHARE_PORT_DEFAULT, type CloudflareAccountSetting, type
 import { stateRoot } from "./state-root";
 import { problemOf } from "../shared/form-rules";
 import { INGRESS_PORT_RULE, PREVIEW_URL_RULE, PUBLIC_URL_RULE, SHARE_PORT_RULE } from "../shared/public-links-limits";
+import { inForce } from "../shared/settings/in-force";
+import { PUBLIC_LINKS } from "../shared/settings/public-links";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 
 /**
  * The Public links setting (§mesh.public/setting): `<stateRoot>/public-links.json`, 0600, written
@@ -231,9 +234,79 @@ export function effectivePublicLinks(stored: StoredPublicLinks, env: NodeJS.Proc
   return { file, implicit: false, broken: false, sharingOff: file.route === "off" && sharePin(env) === null };
 }
 
-/** The setting as every reader sees it: the effective file and why (implicit, broken, sharing off). */
+/** The store's declared settings, each answered by the read point. */
+export type PublicLinksInForce = InForceOf<"public-links.route" | "public-links.gateway" | "public-links.account" | "public-links.ingress-port">;
+
+/** One read of the store: each setting in force (the read point's answer) and the effective file every link reader acts on. */
+export interface PublicLinksNow {
+  inForce: PublicLinksInForce;
+  reading: PublicLinksReading;
+}
+
+const P = PUBLIC_LINKS;
+/** The gateway's fields the environment pins, and their variables (SHARE_ENV). */
+function gatewayPins(env: NodeJS.ProcessEnv): { names: string[]; publicUrl: string | null; previewUrl: string | null; sharePort: number | null } {
+  const port = Number(env.SOVA_SHARE_PORT?.trim());
+  return { names: pinnedByEnv(env), publicUrl: sharePin(env), previewUrl: previewPin(env), sharePort: isPort(port) ? port : null };
+}
+
+/**
+ * The store's one read (rule R3): the file read afresh at every call, never cached, answered both as each declared
+ * setting in force (stored, in force, why: shared/settings/in-force.ts) and as the effective file (PublicLinksReading)
+ * that the link code acts on. Both come from the same stored read, so no reader holds a second copy.
+ * - Where links open: no file, or an Off saved before the Free default, is the default (Free; Off under
+ *   SOVA_QUICK_TUNNEL=off, said as an override); a file that can't be read or parsed fails closed to Off.
+ * - Gateway on this host: the SOVA_SHARE_* variables pin its fields (overridden, naming them); the stored gateway stays.
+ * - Cloudflare Account and the ingress port: stored, else their defaults.
+ */
+export function publicLinksNow(env: NodeJS.ProcessEnv = process.env): PublicLinksNow {
+  const stored = readStoredPublicLinks();
+  const reading = effectivePublicLinks(stored, env);
+  // A file that can't be read or parsed is a document with no usable value: what fails closed does.
+  const doc: PublicLinksFile | null | undefined = stored.kind === "ok" ? stored.file : stored.kind === "broken" ? null : undefined;
+  const legacyOff = stored.kind === "ok" && stored.file.route === "off" && stored.file.offChosenAt === undefined;
+  // The strict parse above has checked every field of an ok file: each is read as stored.
+  const asRecord = (raw: unknown) => raw as Record<string, unknown>;
+  const implicitOff = !quickTunnelEnabled(env) && (stored.kind === "missing" || legacyOff);
+  const pins = gatewayPins(env);
+  const gateway = inForce(P["public-links.gateway"], { doc, parse: asRecord });
+  return {
+    reading,
+    inForce: {
+      "public-links.route": inForce(P["public-links.route"], {
+        // An Off saved before the Free default holds no choice: the default is in force.
+        doc: legacyOff ? undefined : doc,
+        parse: (raw) => raw,
+        ...(implicitOff ? { override: { value: "off", from: "SOVA_QUICK_TUNNEL=off" } } : {}),
+      }),
+      "public-links.gateway":
+        pins.names.length && gateway.value
+          ? {
+              ...gateway,
+              why: "overridden",
+              from: pins.names.join(", "),
+              value: {
+                ...gateway.value,
+                ...(pins.publicUrl ? { publicUrl: pins.publicUrl } : {}),
+                ...(pins.previewUrl ? { previewUrl: pins.previewUrl } : {}),
+                ...(pins.sharePort ? { sharePort: pins.sharePort } : {}),
+              },
+            }
+          : gateway,
+      "public-links.account": inForce(P["public-links.account"], { doc, parse: asRecord }),
+      "public-links.ingress-port": inForce(P["public-links.ingress-port"], { doc, parse: (raw) => raw as number }),
+    },
+  };
+}
+
+/** The read point (rule R3): each of the store's settings in force, read afresh (publicLinksNow). */
+export function publicLinksInForce(env: NodeJS.ProcessEnv = process.env): PublicLinksInForce {
+  return publicLinksNow(env).inForce;
+}
+
+/** The setting as every link reader sees it: the effective file and why (implicit, broken, sharing off), from the read point's one read. */
 export function readPublicLinksSetting(env: NodeJS.ProcessEnv = process.env): PublicLinksReading {
-  return effectivePublicLinks(readStoredPublicLinks(), env);
+  return publicLinksNow(env).reading;
 }
 
 /** The effective setting (readPublicLinksSetting's `file`): what every link reader acts on. */

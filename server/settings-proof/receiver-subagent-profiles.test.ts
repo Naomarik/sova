@@ -114,12 +114,16 @@ function harness(agentDir: string, entries: unknown[] = []) {
 }
 
 const w = (model: string, backend = "pi", effort = "off") => ({ backend, model, effort });
-const routes = (model: string, effort = "high") => ({
-  planning: { primary: w(model, "pi", effort), fallback: null },
-  investigation: { primary: w(model, "pi", effort), fallback: null },
-  routine: { primary: w(model, "pi", effort), fallback: null },
-  complex: { primary: w(model, "pi", effort), fallback: null },
-});
+/** The four kinds on four distinct models (routine/other are the two the library saves apart), effort not the chat's "high". */
+const routes = (routine: string, effort = "medium") => {
+  const other = routine === PROOF_PI_OTHER ? PROOF_PI_SEER : PROOF_PI_OTHER;
+  return {
+    planning: { primary: w(PROOF_PI_MODEL, "pi", "low"), fallback: null },
+    investigation: { primary: w(PROOF_PI_BASE, "pi", "low"), fallback: null },
+    routine: { primary: w(routine, "pi", effort), fallback: null },
+    complex: { primary: w(other, "pi", "low"), fallback: null },
+  };
+};
 const teamsOf = (coordinator: string, monitor: string) => ({
   coordinator: { role: "coordinator", primary: w(coordinator, "pi", "high"), fallback: null, instructions: "" },
   monitor: {
@@ -156,7 +160,7 @@ test("profiles.helpers: a team member, coordinator and monitor start on the libr
   try {
     const a = await team(h, "RoutedA");
     assert.equal(a.member.model, PROOF_PI_OTHER, "the library's routine route is the member's model");
-    assert.equal(a.member.effort, "high", "and its effort");
+    assert.equal(a.member.effort, "medium", "and its effort, unlike the chat's own high");
     assert.match(a.answer, /subagent profile "Mine"/, "the tool says which profile routed it");
 
     // Save the library again (the same held extension and agent dir): the next team's member and standing roles follow.

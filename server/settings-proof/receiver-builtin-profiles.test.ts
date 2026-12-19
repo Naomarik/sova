@@ -11,7 +11,7 @@
 // The observed effect is the new chat's start record (profile, whole, model, effort) with no default
 // chosen: the built-in profile the connected accounts give starts the chat whole, and it follows the
 // accounts saved or removed (owner writers write the files; auth.json is pi's own shape).
-import { utimesSync, writeFileSync } from "node:fs";
+import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,6 +50,35 @@ const saveAccounts = (agentDir: string, logins: unknown[], devices: Record<strin
   utimesSync(join(agentDir, "claude-accounts.json"), stamp, stamp);
   stamp += 10;
 };
+/** models.json has to define ollama-cloud (pi has no built-in for it) for pi's own api-key login to know the provider. */
+const ollamaCloudModels = (agentDir: string) => {
+  const file = join(agentDir, "models.json");
+  if (!existsSync(file))
+    writeFileSync(file, JSON.stringify({ providers: { "ollama-cloud": { baseUrl: "https://ollama.com/v1", api: "openai-completions", apiKey: "unused", models: [{ id: "deepseek-v4.1-flash" }] } } }));
+};
+/**
+ * Accounts' own key service (the ProviderKeysService `registerProviderKeyRoutes`' PUT/DELETE handlers call, with its
+ * default pi's-own-login store) on this fixture's agent dir; the unit tier opens no socket, so the service is called
+ * directly. The check's request is offline: an unreachable check still saves the key.
+ */
+async function accountsService(agentDir: string): Promise<{ set(provider: string, body: unknown): Promise<{ status: number; body: any }>; remove(provider: string): Promise<{ status: number; body: any }> }> {
+  ollamaCloudModels(agentDir);
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  const { ProviderKeysService } = await import("../provider-keys");
+  return new ProviderKeysService({ request: (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch }) as never;
+}
+/** Save or remove the Ollama Cloud key through Accounts' own key service (the route's set/remove), offline: its check is unreachable and the key is kept. */
+async function ollamaKeyRoute(agentDir: string, key: string | null): Promise<void> {
+  const heldAgent = process.env.PI_CODING_AGENT_DIR;
+  try {
+    const service = await accountsService(agentDir);
+    const res = key === null ? await service.remove("ollama-cloud") : await service.set("ollama-cloud", { key });
+    if (res.status !== 200 || (key !== null && !res.body?.saved)) throw new Error(`the Ollama Cloud key wasn't saved: ${res.status} ${JSON.stringify(res.body)}`);
+  } finally {
+    if (heldAgent === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = heldAgent;
+  }
+}
 const login = (id: string, enabled: boolean, extra: Record<string, unknown> = {}) => ({ id, addedAt: 1, enabled, device: "local", identity: null, ...extra });
 /** The login's own credentials file: a signed-in login as Claude Code leaves it. */
 const signIn = (agentDir: string, id: string) => {
@@ -106,18 +135,21 @@ test("Claude Code's own login counts while signed in, whatever this device's Use
   assert.equal(connected(f).claude, false, "signed out: not connected");
 });
 
-test("accounts.api-keys: auth.json's OpenAI sign-in and Ollama Cloud key offer their built-in profiles, and removing one takes it away", () => {
+test("accounts.api-keys: auth.json's OpenAI sign-in and Ollama Cloud key offer their built-in profiles, and removing one takes it away", async () => {
   const f = fixture();
   const authFile = join(f.agentDir, "auth.json");
-  writeStamped(authFile, { "openai-codex": { access: "openai-token" }, "ollama-cloud": { key: "ollama-key" } });
+  // The OpenAI sign-in has no in-process writer to call: written in pi's auth.json shape (oauth access token).
+  writeStamped(authFile, { "openai-codex": { type: "oauth", access: "openai-token" } });
+  // The Ollama Cloud key is saved through Accounts' own key route (its API key tab, offline).
+  await ollamaKeyRoute(f.agentDir, "ollama-key");
   const both = connected(f);
   assert.equal(both.openai, true);
   assert.equal(both.ollamaCloud, true);
   assert.deepEqual(builtinsFor(both), ["openai", "deepseek"], "Claude absent: OpenAI then DeepSeek are the built-in profiles offered");
   assert.equal(builtinDefaultFor(both), "openai", "the connected accounts' first built-in is the fallback");
 
-  // One key removed (hand edit): only the other built-in remains.
-  writeStamped(authFile, { "openai-codex": { access: "openai-token" } });
+  // Remove Key (the screen's DELETE on the same route): only the other built-in remains.
+  await ollamaKeyRoute(f.agentDir, null);
   const openaiOnly = connected(f);
   assert.equal(openaiOnly.ollamaCloud, false);
   assert.deepEqual(builtinsFor(openaiOnly), ["openai"]);
@@ -164,8 +196,9 @@ test("a new chat with no default chosen starts on the built-in profile the conne
     writeStamped(join(f.agentDir, "auth.json"), { "openai-codex": { type: "oauth", access: "t" } });
     assert.deepEqual(await startRecord(), builtinStart("openai"), "OpenAI signed in: the chat starts on the built-in OpenAI profile");
 
-    // An Ollama Cloud key gives the built-in DeepSeek profile.
-    writeStamped(join(f.agentDir, "auth.json"), { "ollama-cloud": { type: "api_key", key: "k" } });
+    // An Ollama Cloud key saved through Accounts' own key route gives the built-in DeepSeek profile.
+    rmSync(join(f.agentDir, "auth.json"), { force: true });
+    await ollamaKeyRoute(f.agentDir, "k");
     assert.deepEqual(await startRecord(), builtinStart("deepseek"), "Ollama Cloud key: the chat starts on the built-in DeepSeek profile");
 
     // Claude signed in again beside it: Claude comes first.

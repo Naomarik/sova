@@ -2,9 +2,11 @@
 // own process) acts on two Experimental switches through the hand-off each produces:
 // - `experimental.team-briefing`: the file `team-briefing.json` (owner briefing.ts), read at each prompt
 //   composition here; on, the chat is told its coordinator writes every team member's brief.
-// - `experimental.plan-to-workers`: the worker-card switch (file `align-worker-card.json`, read by Sova's
-//   mode engine, which hands the value to `composePrompt` / `buildDelegateAlignBridge`); on, the chat is
-//   told its workers are handed the plan instead of being told to copy the decided questions.
+// - `experimental.plan-to-workers`: given the worker-card flag the mode engine hands it, `composePrompt` /
+//   `buildDelegateAlignBridge` tell the chat its workers are handed the plan instead of being told to copy
+//   the decided questions. The test reads the flag from `align-worker-card.json` itself and passes it in;
+//   the engine's own read of the switch at each turn (server/modes/engine.ts) is proven by the worker
+//   witness, experimental-teams.integration.test.ts (a worker's first request carries the plan).
 // Receiver under test: `pi-config/extensions/mode/prompt.ts`.
 import { utimesSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -70,7 +72,7 @@ test("plan hand-off off: the align bridge tells the chat to give workers the dec
   assert.ok(onBridge.includes(WORKER_CARD_PARAGRAPH), "on: the chat is told its workers get the plan");
   assert.ok(!onBridge.includes("Give implementation workers the decided questions (align get)."), "on: the old clause is superseded");
 
-  // The engine's hand-off: the switch read from align-worker-card.json at each turn, passed to composePrompt.
+  // The flag the engine hands composePrompt (its read of align-worker-card.json at each turn is the worker witness's): on, the chat is told.
   assert.equal(writeAlignWorkerCard(root, false), null);
   const off = composePrompt(ALIGN_ONLY, [], null, ["align"], undefined, [], alignWorkerCardOn(root) && true);
   assert.ok(!off!.includes(WORKER_CARD_PARAGRAPH), "switch off: no plan paragraph in an align chat");

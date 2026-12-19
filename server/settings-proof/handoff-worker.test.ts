@@ -55,7 +55,7 @@ handOffTests(
       // paths read the helper profile (subagentsNow). The routes reach workers as the chat is told them (server/modes/
       // engine.ts recomputeRoutes, the binding's workers place). Reported to the coordinator, ruling pending.
       "profiles.helpers × workers changes the record": "reported to the coordinator, ruling pending",
-      "experimental.plan-to-workers × workers changes the record": "outside this record: the mode engine's event carries it (server/modes/engine.ts); proven by receiver-mode-prompt.test.ts and the worker witness",
+      "experimental.plan-to-workers × workers changes the record": "outside this record: the mode engine's event carries it (server/modes/engine.ts); proven by receiver-subagents-index.test.ts (the worker's prompt carries the card) and the worker witness (experimental-teams.integration.test.ts)",
     },
   },
 );

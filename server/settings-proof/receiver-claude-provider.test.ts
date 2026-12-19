@@ -37,7 +37,7 @@ after(() => {
 const pulled = (file: string): Promise<any> => import(new URL(`../../pi-config/extensions/claude-code/${file}`, import.meta.url).href);
 const { SessionBridge } = await pulled("provider/session-bridge.ts");
 const { registerProviderIfEnabled, CLAUDE_PROVIDER_FLAG, CLAUDE_MODEL_FLAG, REGISTERED_MARKER } = await pulled("provider/index.ts");
-const { ClaudeLogins, writeAccounts, loginDir, DEFAULT_LOGIN_ID } = await import("../../pi-config/extensions/claude-code/accounts.ts");
+const { ClaudeLogins, writeAccounts, loginDir, DEFAULT_LOGIN_ID, CLAUDE_LOGIN_ENTRY } = await import("../../pi-config/extensions/claude-code/accounts.ts");
 
 const A = "l-0000000a";
 const B = "l-0000000b";
@@ -113,6 +113,8 @@ test("a child's launch env carries the login chosen at its start: order and Use 
   mkdirSync(agentDir, { recursive: true });
   mkdirSync(claudeDir, { recursive: true });
   mkdirSync(join(claudeDir, "projects"), { recursive: true });
+  // Claude Code's own login is signed in here, so it is usable while its Use switch is on.
+  writeFileSync(join(claudeDir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "t" } }));
   const env: NodeJS.ProcessEnv = { PI_CODING_AGENT_DIR: agentDir, CLAUDE_CONFIG_DIR: claudeDir, SOVA_DEVICE_ID: "local" };
   const save = (logins: { id: string; enabled: boolean; addedAt: number }[], order: string[]) =>
     writeAccounts(agentDir, {
@@ -176,6 +178,19 @@ test("a child's launch env carries the login chosen at its start: order and Use 
     writeAccounts(agentDir, { version: 1, logins: [], devices: { local: { order: [DEFAULT_LOGIN_ID] as never } } });
     await run(bridge, "pi-s4", [user("hi")]);
     assert.equal(children[3]!.env.CLAUDE_CONFIG_DIR, undefined, "default login: no added-login directory is handed");
+
+    // A chat recorded on Claude Code's own login, with that login's Use off (defaultEnabled: false): it moves
+    // to the first usable added login, and its child is handed that login's directory.
+    writeAccounts(agentDir, {
+      version: 1,
+      logins: [{ id: B, addedAt: 2, enabled: true, device: "local", identity: null }] as never,
+      devices: { local: { order: [DEFAULT_LOGIN_ID, B] as never, defaultEnabled: false } },
+    });
+    bridge.setSessionLogin("pi-s5", DEFAULT_LOGIN_ID, () => {});
+    bridge.setSessionCwd("pi-s5", dir);
+    await run(bridge, "pi-s5", [user("hi")]);
+    assert.equal(children.length, 5);
+    assert.equal(children[4]!.env.CLAUDE_CONFIG_DIR, loginDir(agentDir, B), "own login off: the next child starts on the first usable added login");
   } finally {
     await bridge.disposeAll();
   }
@@ -245,6 +260,24 @@ test("provider/index's /claude-login command acts on the registry: a login switc
   assert.equal(switched[0]!.to.id, B);
   assert.equal(switched[0]!.to.env.CLAUDE_CONFIG_DIR, loginDir(agentDir, B), "the login's own directory is handed to the bridge");
   assert.equal(switched[0]!.from.id, B, "with no recorded entry, the chat's would-be login is the order's first (B)");
+
+  // A chat recorded on Claude Code's own login: with the own login's Use off, /claude-login moves it to an
+  // added login (from is the own login), and the own login is then refused as a pick.
+  writeAccounts(agentDir, {
+    version: 1,
+    logins: [
+      { id: A, addedAt: 1, enabled: true, device: "local", identity: null, label: "A" },
+      { id: B, addedAt: 2, enabled: true, device: "local", identity: null, label: "B" },
+    ] as never,
+    devices: { local: { order: [DEFAULT_LOGIN_ID, B, A] as never, defaultEnabled: false } },
+  });
+  const onOwn = { sessionManager: { getSessionId: () => "chat-2", getBranch: () => [{ type: "custom", customType: CLAUDE_LOGIN_ENTRY, data: { login: DEFAULT_LOGIN_ID } }] } };
+  await handler(B, onOwn);
+  assert.equal(switched.length, 2);
+  assert.equal(switched[1]!.from.id, DEFAULT_LOGIN_ID, "the chat was on Claude Code's own login");
+  assert.equal(switched[1]!.to.id, B);
+  await assert.rejects(handler(DEFAULT_LOGIN_ID, onOwn), /That Claude login is off in Settings → Accounts\./);
+  assert.equal(switched.length, 2, "the off own login is refused as a pick: nothing switches");
 });
 
 // ── the chat and worker places, observed at the fake spawn port through the provider's loadout ──────────

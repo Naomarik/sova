@@ -8,8 +8,8 @@ import { after } from "node:test";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 
-const { mergeQueueWorld, stopMergeQueueWorld } = await import("./bindings/merge-queue.test.helper");
+const { mergeQueueWorld, stopMergeQueueWorld, MERGE_QUEUE_PROOF_PARTS } = await import("./bindings/merge-queue.test.helper");
 after(stopMergeQueueWorld);
 await (await import("./screen-proof.test.helper")).proveScreen("merge-queue", undefined, mergeQueueWorld, {
-  only: ["merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.scan-here", "merge-queue.reuse", "merge-queue.review"],
+  only: [...MERGE_QUEUE_PROOF_PARTS["merge-queue-settings"]],
 });

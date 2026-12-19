@@ -21,6 +21,8 @@ import { pathWithoutClaude } from "../testing/path-without-claude";
  * checked, so no follower is left out of every part; any other setting or button of the screen is proven in part 0.
  * With `world`, what the screen's settings act on is made first, once (a project, its queue), and the store files it
  * names (a project's folder and key) are known before any setting's store is cleared.
+ * With `only`, only those ids are proven (a screen that must split by setting because its settings have one context
+ * each; its test must assert the parts' union is every proven setting of the screen, so none goes unproven).
  */
 export async function proveScreen(
   screen: Screen,

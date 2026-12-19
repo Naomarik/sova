@@ -10,10 +10,10 @@ import { after, test } from "node:test";
 // A chat this file starts (the project's setup chat) gets no answer from outside the process.
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 
-const { mergeQueueWorld, stopMergeQueueWorld, realLanding } = await import("./bindings/merge-queue.test.helper");
+const { mergeQueueWorld, stopMergeQueueWorld, realLanding, MERGE_QUEUE_PROOF_PARTS } = await import("./bindings/merge-queue.test.helper");
 after(stopMergeQueueWorld);
 await (await import("./screen-proof.test.helper")).proveScreen("merge-queue", undefined, mergeQueueWorld, {
-  only: ["merge-queue.delete-branches", "merge-queue.scan", "merge-queue.save-project"],
+  only: [...MERGE_QUEUE_PROOF_PARTS["merge-queue-landing"]],
 });
 
 test("a landing's run does what the queue planned from the project file: one commit, secrets only, pushed", async () => {

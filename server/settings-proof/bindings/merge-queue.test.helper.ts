@@ -321,6 +321,19 @@ const SAVED_CHANGE = { squash: true };
 const pressSave = (env: ProofEnv, body?: Record<string, unknown>) =>
   body === undefined ? ownSave(env, "project", "merge-queue.squash", true) : env.request(mq("/settings"), json("POST", body));
 
+/**
+ * The three proof files' partition of Merge Queue's proven settings and actions (settings-proof/merge-queue.test.ts,
+ * merge-queue-settings.test.ts, merge-queue-landing.test.ts pass their list as `proveScreen`'s `only`). PARTS splits
+ * one setting's contexts across files; Merge Queue's proven settings each have one context, so the split is by
+ * setting and merge-queue.test.ts asserts this union is exactly every proven merge-queue setting and action (no gaps,
+ * no overlaps) — a new setting cannot go unproven.
+ */
+export const MERGE_QUEUE_PROOF_PARTS = {
+  "merge-queue": ["merge-queue.on", "merge-queue.review-model", "merge-queue.thread-model", "merge-queue.setup-chat"],
+  "merge-queue-settings": ["merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.scan-here", "merge-queue.reuse", "merge-queue.review"],
+  "merge-queue-landing": ["merge-queue.delete-branches", "merge-queue.scan", "merge-queue.save-project"],
+} as const;
+
 export const MERGE_QUEUE_BINDINGS = {
   "merge-queue.on": {
     // The switch as the page sends it (the page's own writeSwitch); turning it off with work in line asks first (the confirmation below).

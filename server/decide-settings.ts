@@ -8,6 +8,7 @@ import { EXCLUSIONS_RULE, MAX_EXCLUSIONS, cleanExclusion, storedExclusions } fro
 import { problemOf } from "../shared/form-rules";
 import { stateRoot } from "./state-root";
 import { sessionsChanged } from "./list-generation";
+import { attentionChanged } from "./attention-memo";
 
 // Settings → Decisions: `<stateRoot>/decisions.json`. Nothing outside Sova reads it. Tolerant read
 // (a broken file reads as the defaults: everything off), strict PUT, atomic write.
@@ -131,6 +132,9 @@ export function writeDecisionSettings(settings: DecisionSettings, file = decisio
   renameSync(tmp, file);
   sessionsChanged();
   cache = undefined;
+  // The attention switch gates what the attention digest lists (its stalled teams; the list's signals): every writer
+  // drops its ~3 s memo here, after the cache, so the next read follows what was written.
+  attentionChanged();
   for (const fn of settingsListeners) {
     try {
       fn();

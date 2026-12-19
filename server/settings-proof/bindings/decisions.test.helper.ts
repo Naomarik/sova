@@ -268,9 +268,22 @@ async function routeAsked(env: ProofEnv, route: string, path: string): Promise<b
   const { sentToJev } = await import("../jev-stand-in.test.helper");
   return (await sentToJev(async () => (await env.request(`/api/sessions/${route}?path=${encodeURIComponent(path)}`)).text())) > 0;
 }
-/** A chat whose team of workers has gone quiet, as the stall scan records it (the signals store), and its row. */
-async function aStalledTeam(env: ProofEnv): Promise<SessionSummary> {
-  const row = aFinishedTurn(env);
+/**
+ * A chat whose team of workers has gone quiet, as the stall scan records it (the signals store), and its row: one per
+ * proof world, made before the saves it is read across (the digest reads every listed chat).
+ */
+const stalledTeams = new Map<string, SessionSummary>();
+/**
+ * That world's stalled team, listed: made once, the list told as the session folder's watch tells it. The digest's memo is
+ * dropped once when it is made, since its arrival is not what this proves; after that, only a save drops it.
+ */
+async function theStalledTeam(env: ProofEnv): Promise<SessionSummary> {
+  let row = stalledTeams.get(env.agentDir);
+  if (!row) {
+    stalledTeams.set(env.agentDir, (row = aFinishedTurn(env)));
+    (await import("../../list-generation")).sessionsChanged();
+    (await import("../../attention-memo")).attentionChanged();
+  }
   await stillStalled(row);
   return row;
 }
@@ -280,10 +293,14 @@ async function stillStalled(row: SessionSummary): Promise<void> {
   const now = Date.now();
   updateSignals((d) => void (d.stalls[row.id] = { since: now - 20 * 60_000, at: now, names: ["ag_01"] }));
 }
-/** The Overseer's digest over that chat's list (server/overseer.ts attentionDigest, what its turns read): is the stalled team in it? */
-async function stallInDigest(list: readonly SessionSummary[]): Promise<boolean> {
+/**
+ * The Overseer's digest as a turn's sova_attention reads it (server/overseer-tools.ts deps.digest → server/overseer.ts
+ * attentionDigest with no list of its own), so through its ~3 s memo: is that chat's stalled team in it? A memo that
+ * outlived a save would answer what was read before it.
+ */
+async function stallInDigest(row: SessionSummary): Promise<boolean> {
   const { attentionDigest } = await import("../../overseer");
-  return (await attentionDigest(list)).items.some((i) => i.kind === "team-stalled" && i.path === list[0]!.path);
+  return (await attentionDigest()).items.some((i) => i.kind === "team-stalled" && i.path === row.path);
 }
 /** A chat whose last reply the attention pass found asking the person (the signals store), as its path. */
 async function anAskingChat(env: ProofEnv): Promise<string> {
@@ -555,11 +572,11 @@ const DECISIONS_SETTINGS = {
         opened: { take: followUps, observe: (h, env) => followUpAsked(h as Awaited<ReturnType<typeof followUps>>, env) },
       },
       overseer: {
-        seam: "server/overseer.ts attentionDigest (its stalled teams, read by its next turn)",
-        observe: async (env) => stallInDigest([await aStalledTeam(env)]),
+        seam: "server/overseer.ts attentionDigest, read through its memo as a turn's sova_attention reads it (its stalled teams)",
+        observe: async (env) => stallInDigest(await theStalledTeam(env)),
         expect: (v: boolean) => v,
-        // A digest built before the save, over the same list: the next read goes by the switch.
-        opened: { take: async (env) => { const list = [await aStalledTeam(env)]; await stallInDigest(list); return list; }, observe: async (h) => (await stillStalled((h as SessionSummary[])[0]!), stallInDigest(h as SessionSummary[])) },
+        // A digest read before the save, still memoised: the next read goes by the switch (the save drops the memo).
+        opened: { take: async (env) => { const row = await theStalledTeam(env); await stallInDigest(row); return row; }, observe: async (h) => (await stillStalled(h as SessionSummary), stallInDigest(h as SessionSummary)) },
       },
       "session-list": {
         seam: "server/sessions-index.ts listSessions (decisionFields: a row's needs-you mark)",

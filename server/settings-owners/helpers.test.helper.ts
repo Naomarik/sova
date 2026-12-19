@@ -257,6 +257,11 @@ export interface Owner {
   inherited?: (doc: unknown) => { value: unknown; from: string } | undefined;
   /** Whole documents beyond the generated edges, for the cases a dependency makes (the primary set to the default fallback). */
   docs?: unknown[];
+  /**
+   * The value written out by hand from the document, for a setting whose owner now reads through the in-force rule
+   * itself: comparing the rule with that owner would compare it with itself, so both are held to this instead.
+   */
+  expect?: (doc: unknown) => unknown;
 }
 
 /** A worker choice as Decisions reads its fallback (pi-config's parser). */

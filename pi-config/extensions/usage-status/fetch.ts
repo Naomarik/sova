@@ -234,7 +234,8 @@ export async function fetchOllamaPair(prev?: OllamaData, now = Date.now, options
 	return { data, ...(error ? { error } : {}) };
 }
 
-export async function fetchOpenAi(): Promise<OpenAiData> {
+/** `request`: the fetch (a test's stand-in; nothing else passes one). */
+export async function fetchOpenAi(options: { request?: typeof fetch } = {}): Promise<OpenAiData> {
 	// pi's own oauth entry first (pi keeps it refreshed), then the Codex CLI's.
 	const pi = (await readJson(PI_AUTH))?.["openai-codex"];
 	let token = pi?.access;
@@ -248,7 +249,7 @@ export async function fetchOpenAi(): Promise<OpenAiData> {
 
 	const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
 	if (typeof accountId === "string" && accountId) headers["ChatGPT-Account-Id"] = accountId;
-	const res = await fetch("https://chatgpt.com/backend-api/wham/usage", {
+	const res = await (options.request ?? fetch)("https://chatgpt.com/backend-api/wham/usage", {
 		headers,
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 	});

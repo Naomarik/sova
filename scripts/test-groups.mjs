@@ -214,7 +214,6 @@ export const GROUPS = [
       "src/components/VoiceSetup.tsx",
       "src/components/ProfileGrid.tsx",
       "src/components/ProfilePicker.tsx",
-      "src/components/McpAddServer.tsx",
       "src/components/McpServerRow.tsx",
       "src/components/settings/**",
       "src/lib/merge-queue-settings*.ts",

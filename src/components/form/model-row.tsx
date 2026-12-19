@@ -203,8 +203,8 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         describedBy={props.describedBy}
         label="Effort"
         value={choice().effort}
-        disabled={off().disabled || !model()}
-        aria-disabled={off().ariaDisabled || !model() ? "true" : undefined}
+        disabled={off().ariaDisabled !== "true" && (off().disabled || !model())}
+        aria-disabled={off().ariaDisabled === "true" || off().disabled || !model() ? "true" : undefined}
         onChange={pickEffort}
       >
         <Show when={!choice().effort}>
@@ -313,8 +313,8 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         label="Thinking"
         data-item={`${props.field.decl.id}#thinking`}
         value={value()?.thinking ?? ""}
-        disabled={off().disabled || !ref() || levels().length <= 1}
-        aria-disabled={off().ariaDisabled || !ref() || levels().length <= 1 ? "true" : undefined}
+        disabled={off().ariaDisabled !== "true" && (off().disabled || !ref() || levels().length <= 1)}
+        aria-disabled={off().ariaDisabled === "true" || off().disabled || !ref() || levels().length <= 1 ? "true" : undefined}
         onChange={(v) => pickThinking(v)}
       >
         <option value="" selected={!value()?.thinking}>

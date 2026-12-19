@@ -679,7 +679,8 @@ test("no path shows a raw browser error: a fetch rejection says Sova's UNREACHAB
     live.dispose();
   }
 
-  // Read and save over a transport whose fetch rejects (browser fetch): the banners say UNREACHABLE, never the browser's words.
+  // Read and save over a transport whose fetch rejects (browser fetch): the read banner says the screen's own words only
+  // (item 118), the save banner says UNREACHABLE, and neither shows the browser's words.
   const rejecting: Transport = async () => {
     throw new TypeError("Failed to fetch");
   };
@@ -687,8 +688,8 @@ test("no path shows a raw browser error: a fetch rejection says Sova's UNREACHAB
   await failedRead.load();
   assert.equal(failedRead.loadError(), UNREACHABLE);
   const readOut = render(failedRead);
-  assert.match(textOf(readOut), /Couldn't load the notification settings\. The Sova server isn't reachable\. Nothing was changed\./);
-  assert.doesNotMatch(readOut, /Failed to fetch/);
+  assert.match(textOf(readOut), /Couldn't load the notification settings\. Nothing was changed\./);
+  assert.doesNotMatch(readOut, /Failed to fetch|The Sova server isn't reachable\./);
 
   const base = fakePush();
   const rejectingPut: Transport = async (path, init) => {
@@ -720,13 +721,14 @@ test("Stored in shows the file shortened to home with Copy Path, and the banners
     assert.match(textOf(out), /Stored in ~\/\.pi\/agent\/sova\/push\.json\s*\./);
     assert.match(out, />Copy Path<\/button>/);
 
-    // A failed read: the screen's title, the server's reason and Try Again.
+    // A failed read: the screen's title, its own unchanged words and Try Again, never the server's text (item 118).
     const bad = fakePush();
     bad.s.getFails = true;
     const failed = createForm(NOTIFICATIONS_FORM, bad.t, plainCells);
     await failed.load();
     const readFailed = html(() => PageView({ page: PAGE, forms: [failed], words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS }));
-    assert.match(textOf(readFailed), /Couldn't load the notification settings\. The Sova server isn't reachable\. Nothing was changed\./);
+    assert.match(textOf(readFailed), /Couldn't load the notification settings\. Nothing was changed\./);
+    assert.doesNotMatch(readFailed, /The Sova server isn't reachable\./);
     assert.match(readFailed, />Try Again<\/button>/);
     assert.equal((readFailed.match(/data-item="frame:notifications#load-error"/g) ?? []).length, 1, "one read-failed banner");
     assert.doesNotMatch(readFailed, /data-item="notifications\.this-device"/, "no device or settings rows draw before the read");

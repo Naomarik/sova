@@ -151,7 +151,7 @@ test("a poll failure with no standing says so when the form itself loaded", asyn
   assert.match(textOf(out), /The server isn't reachable\./);
 });
 
-test("a network failure never shows the browser's words: read, switch failure, Try Again and the poll say Sova's sentence", async () => {
+test("a network failure never shows the browser's words: the read banner says the screen's words, the switch failure, Try Again and the poll say Sova's sentence", async () => {
   const { UNREACHABLE } = await import("./settings-kit/http");
   assert.equal(UNREACHABLE, "The Sova server isn't reachable.");
   const down: Transport = async () => {
@@ -159,13 +159,14 @@ test("a network failure never shows the browser's words: read, switch failure, T
   };
   const emptyViews = screen.makeSearchViews(screen.snapshotSource({}));
 
-  // Form read: the banner says Sova's sentence, never the browser's.
+  // Form read: the banner says the screen's own words only (item 118), never the server's or the browser's.
   const read = createForm(SEARCH_FORM, down, plainCells);
   await read.load();
   assert.equal(read.loadError(), UNREACHABLE);
   const readOut = html(() => PageView({ page: PAGE, forms: [read], words, views: emptyViews }));
   assert.ok(!readOut.includes("Failed to fetch"), "the read banner shows no browser words");
-  assert.match(textOf(readOut), /The Sova server isn't reachable\./);
+  assert.match(textOf(readOut), /Couldn't read the search settings\. Nothing was changed\./);
+  assert.ok(!readOut.includes("The Sova server isn't reachable."), "the read banner shows none of the server's text");
 
   // The switch's failure line: the write's network failure is said in the switch's own sentence plus Sova's reason.
   const server = fakeServer();

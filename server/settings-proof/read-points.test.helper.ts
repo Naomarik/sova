@@ -15,6 +15,7 @@ import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { decisionsInForce } from "../decide-settings";
 import { jevKeyInForce } from "../decide-secret";
+import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
 import { reviewInForce } from "../web-settings";
 
@@ -26,6 +27,8 @@ export const READ_POINTS: ReadPoints = {
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
   // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
   "decisions-key": { by: "server/decide-secret.ts#jevKeyInForce", read: () => jevKeyInForce() },
+  // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
+  "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
   web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
@@ -56,6 +59,6 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
   "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
   ...Object.fromEntries(
-    (["auth", "mcp-auth"] as StoreId[]).map((s) => [s, "a secret's store, not moved to one read point yet: its owner reads it, and no row shows the value"]),
+    (["auth"] as StoreId[]).map((s) => [s, "a secret's store, not moved to one read point yet: its owner reads it, and no row shows the value"]),
   ),
 };

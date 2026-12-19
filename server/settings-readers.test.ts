@@ -27,6 +27,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "overseer-notes": "server/settings-proof/read-point-overseer-notes.test.ts",
   push: "server/settings-proof/read-point-push.test.ts",
   "session-titles": "server/settings-proof/read-point-session-titles.test.ts",
+  "topic-outline": "server/settings-proof/read-point-topic-outline.test.ts",
   "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
 };
 
@@ -171,7 +172,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
-  assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
+  assert.ok(readersOf("subagent-profiles").includes("pi-config/extensions/subagents/index.ts"), "a pi-config module's own reader counts");
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 

@@ -10,9 +10,8 @@
 // hold the defaults; entries the extension can't run are skipped; a chain past two counts what it leaves beyond; a
 // second directory's file as the argument. Then a scan over every form of import: only the owner opens
 // topic-outline.json, the Create chat's limits card takes the owner's helpers, and only a place a declaration names or
-// the row's adapter calls the read point.
-// Registration in read-points.test.helper.ts is held until shared/settings/stores.ts names config.ts as the store's
-// owner (Kit's lead); until then the store waits in PENDING_STORES with its READERS row.
+// the row's adapter calls the read point. Registered in READ_POINTS and out of PENDING_STORES; the store's owner
+// (shared/settings/stores.ts) is the read point's module.
 import { scratchAgentDir } from "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -61,7 +60,8 @@ const all = (v: SummarizerSettings) => ({
 });
 
 describe("the Summary line's read point follows every write", () => {
-  test("the store is the one the declarations name, its one setting the summary line", () => {
+  test("the store is the one the declarations name, its owner the read point's module, its one setting the summary line", () => {
+    assert.equal((STORES["topic-outline"] as Store).owner, "pi-config/extensions/topic-outline/config.ts");
     assert.deepEqual(SETTINGS.map((d) => d.id), [ID]);
     assert.ok(SETTINGS[0]!.ownerParse, "only its owner reads the summary line");
   });
@@ -148,7 +148,7 @@ const PER: Record<string, { names: string[]; why: string }> = {
 };
 /** Product modules that name topic-outline.json outside the owner, and why none of them acts on a value. */
 const NAMES_FILE: Record<string, string> = {
-  "server/topic-outline-settings.ts": "names the file's path only (topicOutlineFile): the owner config.ts opens, reads and writes it",
+  "server/topic-outline-settings.ts": "names the file in its header comment only: the Sova adapter reads and writes it through the owner's topicOutlinePath",
   "server/testing/agent-dir.ts": "the hermetic test agent dir writes a fixture topic-outline.json before any server starts; it reads nothing",
   "shared/settings/stores.ts": "the store's declaration",
   "shared/settings/summaries.ts": "the screen's declarations, in their header",

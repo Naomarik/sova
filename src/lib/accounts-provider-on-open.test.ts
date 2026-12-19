@@ -6,6 +6,8 @@
 // the group drawn open is the one whose accounts.tab value the form holds, its body is mounted, and no other part's
 // editor is drawn. Switching to another part moves the open fold to it. The size guard's on-open group marker depends
 // on this.
+// Time (R6): about 0.6 s fresh alone (SSR compile of the panel and factory, cached by content); 2.3 s in a 35-file
+// fresh batch at load.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { createComponent } from "solid-js";

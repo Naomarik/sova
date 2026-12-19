@@ -4,6 +4,9 @@ import { dirname, isAbsolute, join } from "node:path";
 import { problemOf } from "../../shared/form-rules";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
 import { ENTRY_ID, labelProblem, NUMBER_ID, type LocalNumber, type OutreachFile, type OutreachPatch, type SenderRoute } from "../../shared/outreach";
+import { inForce } from "../../shared/settings/in-force";
+import { OUTREACH } from "../../shared/settings/outreach";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { agentRoot, stateRoot } from "../state-root";
 import { noteRead } from "../idle-readout";
 
@@ -138,24 +141,82 @@ export function parseOutreach(raw: unknown): OutreachFile {
   return out;
 }
 
-/** The setting and, when the file is there but unreadable, why (it then reads as off). */
-export function readOutreachState(): { file: OutreachFile; problem?: string } {
+/** One raw read of the file: missing, the strict parse of its JSON, or why it can't be read (it then reads as off). */
+type RawOutreach = { kind: "missing" } | { kind: "ok"; file: OutreachFile; raw: unknown } | { kind: "broken"; problem: string };
+
+function readRawOutreach(): RawOutreach {
   let text: string;
   try {
     text = readFileSync(outreachFile(), "utf8");
   } catch {
     noteRead("outreach settings", 0);
-    return { file: { ...OFF } };
+    return { kind: "missing" };
   }
   noteRead("outreach settings", text.length);
   try {
-    return { file: parseOutreach(JSON.parse(text)) };
+    const raw = JSON.parse(text) as unknown;
+    return { kind: "ok", file: parseOutreach(raw), raw };
   } catch (err) {
-    return { file: { ...OFF }, problem: err instanceof ParseError ? err.message : "not JSON" };
+    return { kind: "broken", problem: err instanceof ParseError ? err.message : "not JSON" };
   }
 }
 
-export const readOutreach = (): OutreachFile => readOutreachState().file;
+/** Each declared setting of the outreach store: its value in force, what is stored and why (the read point's answer). */
+export type OutreachInForce = InForceOf<
+  "outreach.sender" | "outreach.numbers" | "outreach.labels" | "outreach.accept-from" | "outreach.paused" | "outreach.org-senders"
+>;
+
+/** The file as the screen's route reads it, and each setting in force, from one fresh read of the file (rule R3). */
+export interface OutreachNow {
+  file: OutreachFile;
+  problem?: string;
+  inForce: OutreachInForce;
+}
+
+const asRecord = (v: unknown): Record<string, string> | undefined =>
+  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, String(x).trim()])) : undefined;
+
+/** The labels as stored (trimmed), orgs as stored, numbers and sender as the strict parse already checked them. */
+function inForceOf(doc: unknown): OutreachInForce {
+  const O = OUTREACH;
+  return {
+    "outreach.sender": inForce(O["outreach.sender"], { doc, parse: (raw) => raw as SenderRoute }),
+    "outreach.numbers": inForce(O["outreach.numbers"], { doc, parse: (raw) => raw as LocalNumber[] }),
+    "outreach.labels": inForce(O["outreach.labels"], { doc, parse: (raw) => asRecord(raw) }),
+    "outreach.accept-from": inForce(O["outreach.accept-from"], { doc, parse: (raw) => (raw === "all" ? "all" : (raw as string[])) }),
+    "outreach.paused": inForce(O["outreach.paused"], { doc, parse: (raw) => (typeof raw === "boolean" ? raw : undefined) }),
+    "outreach.org-senders": inForce(O["outreach.org-senders"], { doc, parse: (raw) => raw as Record<string, string> }),
+  };
+}
+
+/**
+ * The store's one read (rule R3): outreach.json read afresh at every call, answered both as the effective file (a
+ * missing or unreadable file is off, with the problem the warning shows) and as each declared setting in force
+ * (shared/settings/in-force.ts over the declarations): stored, else default; a file that can't be read gives every
+ * field its default with nothing stored (nothing is sent, and the screen warns that outreach.json is ignored). No cache.
+ */
+export function outreachNow(): OutreachNow {
+  const r = readRawOutreach();
+  const file = r.kind === "ok" ? r.file : { ...OFF };
+  const doc = r.kind === "ok" ? r.raw : undefined;
+  return { file, ...(r.kind === "broken" ? { problem: r.problem } : {}), inForce: inForceOf(doc) };
+}
+
+/** The read point (rule R3): each of the store's settings in force, read afresh (outreachNow). */
+export function outreachInForce(): OutreachInForce {
+  return outreachNow().inForce;
+}
+
+/**
+ * The setting and, when the file is there but unreadable, why (it then reads as off): a view of the one read
+ * (outreachNow), as every consumer reads the file.
+ */
+export function readOutreachState(): { file: OutreachFile; problem?: string } {
+  const n = outreachNow();
+  return { file: n.file, ...(n.problem ? { problem: n.problem } : {}) };
+}
+
+export const readOutreach = (): OutreachFile => outreachNow().file;
 
 function write(file: OutreachFile): void {
   const path = outreachFile();

@@ -14,6 +14,7 @@ import type { ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { decisionsInForce } from "../decide-settings";
+import { outreachInForce } from "../outreach/settings";
 import { reviewInForce } from "../web-settings";
 
 export const READ_POINTS: ReadPoints = {
@@ -23,6 +24,8 @@ export const READ_POINTS: ReadPoints = {
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
   web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
+  // Default sender, added numbers, labels, accept-from, pause all sending and each organization's sender: one fresh read of the file.
+  outreach: { by: "server/outreach/settings.ts#outreachInForce", read: () => outreachInForce() },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
@@ -42,7 +45,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings", "extensions",
-      "extension-link-trust", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "extension-link-trust", "peers", "public-links", "visitor-logging", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

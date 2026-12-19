@@ -636,6 +636,8 @@ export function rowTargets(forms: readonly FormBinding<any>[]): RowTarget[] {
       const field = form.field(id as SettingOnlyId) as FieldBinding<any>;
       if (!isComposite(id)) {
         out.push({ form, mark: id, binding: field });
+        // Item 93: a list setting its editor draws as one switch per item binds a part per item (`<id>#<item>`).
+        for (const p of partsOf(form, id)) out.push({ form, mark: p.decl.id, binding: p, part: true });
         continue;
       }
       out.push({ form, mark: id, binding: field, composite: id });
@@ -703,7 +705,10 @@ function editablesOf(form: FormBinding<any>): Editable[] {
     const d = declOf(id);
     if (!d || !isSetting(d)) continue;
     if (d.kind === "composite") out.push(...partsOf(form, id).filter((p) => p.disabled() === null));
-    else out.push(form.field(id as SettingOnlyId) as FieldBinding<any>);
+    else {
+      out.push(form.field(id as SettingOnlyId) as FieldBinding<any>);
+      for (const p of partsOf(form, id)) if (p.disabled() === null) out.push(p);
+    }
   }
   return out;
 }
@@ -1094,10 +1099,13 @@ export function missingMarks(
   named: readonly ReadonlySet<string>[] = [],
   /** Behaviour-only items a test proves (`R1Parts.provenBy`): no mark is looked for. */
   proven: ReadonlySet<string> = new Set(),
+  /** Item 93 switch lists: their item marks `<id>#<item>` stand for the setting's mark `<id>`. */
+  switchLists: ReadonlySet<string> = new Set(),
 ): string[] {
+  const foundIn = (marks: ReadonlySet<string>, to: string): boolean => marks.has(to) || (switchLists.has(to) && [...marks].some((m) => m.startsWith(`${to}#`)));
   return items
     .filter(([id]) => !proven.has(id))
-    .filter(([, it]) => it.to === null || (notInPage(it.to, screen, frameDraws) === null && !(where[it.to] ?? drawn).has(it.to) && !named.some((m) => m.has(it.to!))))
+    .filter(([, it]) => it.to === null || (notInPage(it.to, screen, frameDraws) === null && !foundIn(where[it.to] ?? drawn, it.to) && !named.some((m) => foundIn(m, it.to!))))
     .map(([id, it]) => `${id} → ${it.to ?? "(unmapped)"}`);
 }
 
@@ -1506,6 +1514,71 @@ export function partPickProblems(screen: Screen, page: Page<Screen>, states: rea
         }
       }
     }
+  }
+  return [...problems];
+}
+
+/**
+ * Item 93: whether a declared setting is a switch list — a `list` whose label is a template with a `<…>` placeholder
+ * ("Enable <provider>", "Allow subagents to use <model>"), drawn one switch per item.
+ */
+export const isSwitchList = (d: Decl): boolean => d.kind === "list" && /<[^<>]+>/.test(d.label);
+
+/** Whether `label` is `template` filled in: each `<…>` placeholder replaced by non-empty words with no angle brackets. */
+export function filledTemplateMatches(template: string, label: string): boolean {
+  const parts = template.split(/<[^<>]+>/);
+  if (parts.length < 2) return label === template;
+  return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^<>]+?")}$`).test(label);
+}
+
+/** The switch list settings of one screen (item 93). */
+export const switchListsOf = (screen: Screen, decls: readonly Decl[] = settingsList()): string[] =>
+  decls.filter((d) => d.id.startsWith(`${screen}.`) && isSetting(d) && isSwitchList(d)).map((d) => d.id);
+
+/** The item marks of a switch list drawn in one render: `<id>#<item>`, where the item has no `#` (never a nested mark like #problems). */
+export function itemMarksOf(out: string, id: string): string[] {
+  return [...marksOf(out)].filter((m) => m.startsWith(`${id}#`) && !m.slice(id.length + 1).includes("#"));
+}
+
+/** The texts of a switch list's item switches in one render: each item element's text, titles and placeholders. */
+export function itemTextsOf(out: string, id: string): string[] {
+  return itemMarksOf(out, id).flatMap((m) => elementsOf(out, m).flatMap((el) => [textOf(el), ...placeholdersOf(el), ...titlesOf(el)]));
+}
+
+/**
+ * Item 93: a switch list is drawn one switch per item, each element marked `<id>#<item>` and named by the declaration's
+ * filled template. Every bound part is a switch whose label is the template filled in (each placeholder replaced by
+ * non-empty words, never left as <...>); every drawn item element carries a switch named by a filled template; and at
+ * least one sample item is drawn for the list across the states (none drawn is red). Each problem is one line.
+ */
+export function switchListProblems(screen: Screen, states: readonly { out: string; forms: readonly FormBinding<any>[] }[], decls: readonly Decl[] = settingsList()): string[] {
+  const problems = new Set<string>();
+  for (const d of decls.filter((x) => x.id.startsWith(`${screen}.`) && isSetting(x) && isSwitchList(x))) {
+    const bound = new Map<string, PartBinding<any>>();
+    for (const st of states) for (const f of st.forms) for (const p of partsOf(f, d.id)) if (!bound.has(p.decl.id)) bound.set(p.decl.id, p);
+    for (const [mark, p] of bound) {
+      const item = mark.slice(d.id.length + 1);
+      if (!item.trim() || item.includes("#")) problems.add(`${mark}: the item switch's key isn't one item (a non-empty key with no #)`);
+      const decl = p.decl as { kind: string; label: string };
+      if (decl.kind !== "switch") problems.add(`${mark}: a switch list's item part is a ${decl.kind}, not a switch`);
+      if (!filledTemplateMatches(d.label, decl.label)) problems.add(`${mark}: its label "${decl.label}" isn't the declared template "${d.label}" filled in`);
+    }
+    let drawn = 0;
+    for (const st of states) {
+      for (const mark of itemMarksOf(st.out, d.id)) {
+        for (const el of elementsOf(st.out, mark)) {
+          drawn++;
+          const input = /<input\b[^>]*>/.exec(el)?.[0];
+          if (!input) {
+            problems.add(`${mark}: draws no switch for the item`);
+            continue;
+          }
+          const name = accessibleOf(st.out, input, el).name;
+          if (!filledTemplateMatches(d.label, name)) problems.add(`${mark}: named "${name}", not the declared template "${d.label}" filled in`);
+        }
+      }
+    }
+    if (drawn === 0) problems.add(`${d.id}: no sample item switch is drawn (at least one <id>#<item> switch is expected)`);
   }
   return [...problems];
 }
@@ -1920,6 +1993,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)]);
     fail(itemProblems, `${screen}: editors' actions and views' facts that don't match what they draw`);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
+    const switchLists = new Set(switchListsOf(screen));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
     fail(badStates, `${screen}: named states that don't draw what they show`);
     for (const n of named) {
@@ -1940,7 +2014,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const both = [...kitDrawnParts()].filter((p) => frameDraws.has(p));
     fail(both, `r1: frame: parts both the frame (FRAME_DRAWS) and the kit (src/components/form/) mark`);
     const proven = new Set(Object.keys(parts.provenBy ?? {}));
-    const missing = missingMarks(screen, items, drawn, where, frameDraws, named.map((n) => n.marks), proven);
+    const missing = missingMarks(screen, items, drawn, where, frameDraws, named.map((n) => n.marks), proven, switchLists);
     fail(missing, `${screen}: parity items missing their data-item mark`);
     // Behaviour-only items: each one's test is where the screen says, and none of them is drawn after all.
     const everyMark = [drawn, ...Object.values(where), ...named.map((n) => n.marks), marksOf(saving), marksOf(partial)];
@@ -2078,6 +2152,20 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(partPickProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose accessible name isn't the plain-data label from the page copy`);
     // Item 52: a declared part button's words are its declaration's part label.
     fail(partLabelProblems(screen, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose words aren't their declaration's part label`);
+    // Item 93: a switch list draws one switch per item, marked <id>#<item> and named by the declaration's filled template.
+    const allStateOuts = [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)];
+    fail(
+      switchListProblems(screen, [
+        { out: ready, forms: readyForms },
+        { out: readFailed, forms: badForms },
+        { out: saving, forms: savingForms },
+        { out: partial, forms: partForms },
+        { out: savedWithNotes, forms: notedForms },
+        ...failedStates.map((s) => ({ out: s.out, forms: s.forms })),
+        ...named.map((n) => ({ out: n.out, forms: n.forms })),
+      ]),
+      `${screen}: switch lists whose item switches aren't marked or named by the filled template, or draw no sample item`,
+    );
 
     // Each item's quoted words are inside its marked element, in the state it shows in or any named state drawing it.
     const renders: Record<string, string> = {
@@ -2090,7 +2178,9 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const announced = named.flatMap((n) => n.spoken);
     for (const [id, it] of items) {
       if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null || parts.provenBy?.[id]) continue;
-      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
+      const inside = switchLists.has(it.to)
+        ? [...allStateOuts.flatMap((out) => itemTextsOf(out, it.to!)), ...announced]
+        : textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
     fail(unsaid, `${screen}: parity items whose quoted words aren't inside their marked element`);
@@ -2106,7 +2196,9 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
         stale.push(`${id}: ${it.to} isn't looked for in the page (${notInPage(it.to, screen, frameDraws)})`);
         continue;
       }
-      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
+      const inside = switchLists.has(it.to)
+        ? [...allStateOuts.flatMap((out) => itemTextsOf(out, it.to!)), ...announced]
+        : textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const word of Object.keys(words).map(plainQuotes)) {
         if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
         else if (saysQuote(word, inside)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);

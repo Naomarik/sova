@@ -623,9 +623,49 @@ export async function provenByBinding(id: string, entry: R2ProvenBy): Promise<un
   return binding;
 }
 
+/**
+ * Item 93: a switch list — a list setting drawn one switch per item, its label a template with a `<…>` placeholder
+ * ("Enable <provider>", "Allow subagents to use <model>"). Its stored list holds the items switched off; a switch on
+ * means the item is absent from the list. Only models' four policy lists declare such a template.
+ */
+export const isSwitchList = (decl: Setting<any>): boolean => decl.kind === "list" && /<[^<>]+>/.test(decl.label);
+
+/** A switch-list template filled for one item ("Enable <provider>" -> "Enable zai"): every `<…>` placeholder becomes the item's words. */
+export const filledTemplate = (template: string, item: string): string => template.replace(/<[^<>]+>/g, item);
+
+/**
+ * Two sample items for a switch list, from its template's placeholder and the R2 world's own offered pi models:
+ * `<provider>` -> its providers ("zai", "openai"), `<model>` -> its refs (R2_PI_MODEL_REFS). Any other placeholder fails
+ * generation by name until it is given its samples.
+ */
+export function switchListItems(decl: Setting<any>): [string, string] {
+  const m = /<([^<>]+)>/.exec(decl.label);
+  if (!m) throw new Error(`r2: ${decl.id}: not a switch list (its label has no <placeholder>)`);
+  const what = m[1]!.trim().toLowerCase();
+  const providers = [...new Set(R2_PI_MODEL_REFS.map((r) => r.slice(0, r.indexOf("/"))))];
+  if (what === "provider" && providers.length >= 2) return [providers[0]!, providers[1]!];
+  if (what === "model" && R2_PI_MODEL_REFS.length >= 2) return [R2_PI_MODEL_REFS[0]!, R2_PI_MODEL_REFS[1]!];
+  throw new Error(`r2: ${decl.id}: its template <${m[1]}> has no sample items (add them beside the generator's samples)`);
+}
+
+/** One item of a switch list as a part binding: a switch, on while the item is not in the stored off list. */
+function switchItemSpec(decl: Setting<any>, item: string): PartSpec<any, any> {
+  const has = (whole: unknown): boolean => Array.isArray(whole) && whole.some((e) => typeof e === "string" && e.toLowerCase() === item.toLowerCase());
+  return {
+    key: item,
+    label: filledTemplate(decl.label, item),
+    kind: "switch",
+    read: (whole: unknown) => !has(whole),
+    toValue: (whole: unknown, on: unknown) => {
+      const rest = (Array.isArray(whole) ? (whole as string[]) : []).filter((e) => e.toLowerCase() !== item.toLowerCase());
+      return on ? rest : [...rest, item.toLowerCase()];
+    },
+  };
+}
+
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
-  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by";
+  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by" | "switch-list";
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
@@ -925,6 +965,50 @@ export const R2_CHECKS: readonly R2Check[] = [
       const entry = R2_PROVEN_BY[decl.id];
       assert.ok(entry, `${decl.id}: no provenBy entry`);
       await provenByBinding(decl.id, entry);
+    },
+  },
+  {
+    key: "switch-list",
+    title: (id) => `${id}: one sample item switches off and on, each read back through its owner, while a second item stays untouched`,
+    applies: (decl) => isSwitchList(decl),
+    async run(decl, spec, world) {
+      const [first, second] = switchListItems(decl);
+      await prepareOwnerDefault(decl, world);
+      const form = await loadedForm(decl, spec, world);
+      try {
+        await prepareConditions(decl, form, world);
+        const a = form.part(decl.id as never, switchItemSpec(decl, first) as never) as PartBinding<any>;
+        const b = form.part(decl.id as never, switchItemSpec(decl, second) as never) as PartBinding<any>;
+        const owner = async (): Promise<unknown> => {
+          const v = await world.readOwner(decl.id as SettingOnlyId);
+          return Array.isArray(v) ? [...(v as string[])].sort() : v;
+        };
+        const saved = async (what: string): Promise<void> => {
+          const out = await sendForm(form);
+          assert.ok(out.status === "saved" || (out.status === "skipped" && out.why === "clean"), `${decl.id}: ${what} answered ${shown(out)}`);
+        };
+        assert.equal(a.value(), true, `${decl.id}: ${first} starts on with nothing stored`);
+        assert.equal(b.value(), true, `${decl.id}: ${second} starts on with nothing stored`);
+        // The second item off: the owner reads it off; the first is still on.
+        b.pick(false);
+        assert.equal(a.value(), true, `${decl.id}: switching ${second} off leaves ${first} on`);
+        await saved(`switching ${second} off`);
+        assert.deepEqual(await owner(), [second].sort(), `${decl.id}: switching ${second} off is read back as [${second}]`);
+        // The first item off too: both are in the stored list, read back.
+        a.pick(false);
+        assert.equal(b.value(), false, `${decl.id}: ${second} stays off when ${first} is switched off`);
+        await saved(`switching ${first} off`);
+        assert.deepEqual(await owner(), [first, second].sort(), `${decl.id}: switching ${first} off is read back with ${second}`);
+        // The first item on again: it leaves the stored list; the second is untouched (still off).
+        a.pick(true);
+        assert.equal(b.value(), false, `${decl.id}: ${second} is untouched when ${first} is switched on`);
+        await saved(`switching ${first} on`);
+        assert.deepEqual(await owner(), [second].sort(), `${decl.id}: switching ${first} on is read back with ${second} still off`);
+        assert.equal(a.value(), true, `${decl.id}: ${first} reads on after switching on`);
+        assert.equal(b.value(), false, `${decl.id}: ${second} reads off, untouched`);
+      } finally {
+        form.reset();
+      }
     },
   },
 ];

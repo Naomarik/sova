@@ -60,6 +60,10 @@ export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, set
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
 // @ts-expect-error a page is its screen's: Alignment's page can't say it is General's
 export const WRONG_SCREEN: Page<"alignment"> = { screen: "general", sections: [] };
+// Item 21: a { switch } group names one of this screen's declared settings; a string group carries no switch copy.
+// @ts-expect-error a switch group names this screen's own setting
+export const GROUP_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ group: { switch: "general.recent-count" }, items: [] }] }] };
+// Item 21: a { switch } group names one of this screen's declared settings.
 
 test("every screen has its page file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-pages"))
@@ -86,7 +90,8 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
 /** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
-const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
+const drawn = (s: Screen): string[] =>
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -158,6 +163,23 @@ test("a row is a kind the kit draws, a model row names its picker, and a composi
       const d = settingOf(i.row);
       if (!(ROW_KINDS as readonly string[]).includes(d.kind)) bad.push(`${s}: ${i.row} is a ${d.kind}, which no row draws (an editor does)`);
       if (d.kind === "model" && !(i.copy as RowCopy<unknown> | undefined)?.picker) bad.push(`${s}: ${i.row} is a model row with no picker`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
+  const bad: string[] = [];
+  const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>
+    items.some((x) => ("group" in x ? holdsSwitch(x.items, id) : "row" in x ? x.row === id : "editor" in x && (x.settings as readonly string[]).includes(id)));
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("group" in i) || typeof i.group !== "object" || i.group === null) continue;
+      const id = i.group.switch;
+      const d = declOf(id);
+      if (!d || !id.startsWith(`${s}.`)) bad.push(`${s}: the group switch ${id} isn't a declaration of ${s}`);
+      else if (!isSetting(d) || d.kind !== "switch") bad.push(`${s}: the group switch ${id} is a ${d.kind}, not a switch`);
+      if (holdsSwitch(i.items, id)) bad.push(`${s}: the group switch ${id} is also drawn inside its group`);
     }
   }
   assert.deepEqual(bad, []);

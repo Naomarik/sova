@@ -324,6 +324,7 @@ function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
   if (!(SCREENS as readonly string[]).includes(c.id.slice(0, c.id.indexOf(".")))) throw new Error(`settings: "${c.id}" names no screen`);
   if (!c.label.trim()) throw new Error(`settings: ${c.id} has no label`);
+  if (c.searchLabel !== undefined && !c.searchLabel.trim()) throw new Error(`settings: ${c.id} has a blank searchLabel`);
 }
 function followersOk(id: string, list: readonly Follower[] | undefined): void {
   // The type already wants one; this holds a cast or a spread of an empty list to it too.

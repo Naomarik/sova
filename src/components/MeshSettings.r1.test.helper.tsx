@@ -2,8 +2,12 @@
 // re-exports the screen's words from the shipped module and supplies the named states, each the screen's own form
 // given a bad value. Never shipped in the app chunk.
 import type { R1States } from "../lib/settings-kit/r1.test.helper";
+import { GROUP_DRAWER } from "./form/group";
 
 export { MESH_WORDS } from "./MeshSettings";
+
+/** R1's row drawers for Mesh's page: the "Keep in sync with peers" group (Kit 68). */
+export const MESH_R1_DRAWERS = { group: GROUP_DRAWER };
 
 /** R1's form options: its in-memory forms have no /api/mesh, so the mesh is on (the sync rows show). */
 export const MESH_FORM_OPTIONS = () => ({ outside: (id: string) => (id === "mesh.on" ? true : undefined) });

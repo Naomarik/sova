@@ -10,6 +10,7 @@ import { r1Render } from "./settings-kit/r1.test.helper";
 await r1Render("mesh", {
   component: new URL("../components/MeshSettings.r1.test.helper.tsx", import.meta.url),
   words: "MESH_WORDS",
+  rowDrawers: "MESH_R1_DRAWERS",
   options: "MESH_FORM_OPTIONS",
   states: "MESH_STATES",
   provenBy: {

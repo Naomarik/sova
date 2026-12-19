@@ -22,7 +22,12 @@ import { pathWithoutClaude } from "../testing/path-without-claude";
  * With `world`, what the screen's settings act on is made first, once (a project, its queue), and the store files it
  * names (a project's folder and key) are known before any setting's store is cleared.
  */
-export async function proveScreen(screen: Screen, part?: number, world?: (env: ProofEnv) => Promise<Partial<StoreFiles>>): Promise<void> {
+export async function proveScreen(
+  screen: Screen,
+  part?: number,
+  world?: (env: ProofEnv) => Promise<Partial<StoreFiles>>,
+  opts?: { only?: readonly string[] },
+): Promise<void> {
   // A claude-code pick's checks would run the runner's stand-in `claude`; with none on PATH they answer
   // without a spawn (the unit tier starts no program).
   process.env.PATH = pathWithoutClaude();
@@ -41,6 +46,7 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
   });
   for (const decl of Object.values(SETTINGS)) {
     if (!decl.id.startsWith(`${screen}.`)) continue;
+    if (opts?.only && !opts.only.includes(decl.id)) continue;
     const b = (SERVER_BINDINGS as Record<string, Parameters<typeof isPending>[0]>)[decl.id];
     if (!b || isPending(b)) continue;
     const parts = PARTS[decl.id];

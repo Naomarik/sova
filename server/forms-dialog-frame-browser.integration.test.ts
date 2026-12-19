@@ -110,11 +110,12 @@ async function untilReadable(tab: string): Promise<void> {
   }, tab, { timeout: 15_000, polling: "raf" });
 }
 
-/** Every visible target in the dialog that is under 44px, and the inline text links that don't count.
-    The one exemption is the WCAG target-size inline exception: an `<a>` with no button class and no role
-    whose parent block carries other text nodes around it (a link in running text). A link alone on its own
-    line, or in a row with no sentence around it, is still checked. */
-const scanPhoneTargets = (sel: string) => {
+/** Every visible target in the dialog that is under 44px, and the inline text links exempt by name. The exemption is
+    the WCAG target-size inline exception AND a named list: an `<a>` with no button class and no role whose parent
+    block carries other text nodes around it, for a screen and label on the list (today only Profiles' "File Format").
+    A new inline small link isn't on the list, so it is flagged like any other target, naming it. */
+const scanPhoneTargets = (args: { sel: string; screen: string; allowed: readonly { readonly screen: string; readonly label: string }[] }) => {
+  const { sel, screen, allowed } = args;
   const modal = document.querySelector<HTMLElement>(".settings-modal")!;
   const inlineTextLink = (e: HTMLElement): boolean => {
     if (e.tagName !== "A") return false;
@@ -136,12 +137,15 @@ const scanPhoneTargets = (sel: string) => {
     if (b.width <= 0 || b.height <= 0) continue;
     if (b.width >= 44 && b.height >= 44) continue;
     const label = (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-    if (inlineTextLink(e)) exempt.push({ label, w: Math.round(b.width), h: Math.round(b.height) });
+    if (inlineTextLink(e) && allowed.some((a) => a.screen === screen && a.label === label)) exempt.push({ label, w: Math.round(b.width), h: Math.round(b.height) });
     else small.push({ label, tag: e.tagName.toLowerCase(), cls: (e.getAttribute("class") ?? "").slice(0, 36), w: Math.round(b.width), h: Math.round(b.height) });
   }
   const p = modal.querySelector<HTMLElement>(".settings-panel")!;
   return { small, exempt, doc: [document.documentElement.scrollWidth, innerWidth], panel: [p.scrollWidth, p.clientWidth] };
 };
+
+/** The named inline-link exemptions: today, Profiles' "File Format" at the end of its stored-in sentence. */
+const INLINE_LINK_ALLOW = [{ screen: "profiles", label: "File Format" }] as const;
 
 /** The frame's geometry: its own scroll, its box, head and foot. */
 const frameNow = () =>
@@ -312,7 +316,14 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await dialog().waitFor({ timeout: 30_000 });
     await until("the review section's heading has focus", () => page.evaluate(() => document.activeElement?.id === "settings-alignment-review-title"), 15_000, () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id ?? "none"));
     // Let the screen's read land so the review row's control is enabled before Tab leaves the heading.
-    await untilReadable("alignment");
+    await page.waitForFunction(
+      () => {
+        const c = document.querySelector<HTMLInputElement>('#settings-panel-alignment [data-item="alignment.review"] input');
+        return !!c && !c.disabled;
+      },
+      undefined,
+      { timeout: 15_000, polling: "raf" },
+    );
     // K1: Tab from the heading (focusable with tabindex -1) goes to the next tabbable control after it in the
     // document order, not to the dialog's first control; Shift+Tab goes to the one before it, not its last.
     await page.keyboard.press("Tab");
@@ -575,6 +586,43 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
           return `active ${a?.id || a?.tagName}; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-profiles")?.scrollTop}`;
         }),
     );
+    // R2: the give-up counts from the draw, never the ask: a pick into a screen whose code is held back 2 s still
+    // lands on its picked row once the screen draws.
+    await open("general");
+    await page.route(/\/AlignmentSettings[^/]*\.js$/, async (route) => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+      await route.continue();
+    });
+    try {
+      await page.keyboard.press("/");
+      const b = page.locator("#settings-find-q");
+      await b.waitFor({ timeout: 10_000 });
+      await b.fill("Reset Alignment to Defaults");
+      await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000);
+      const started = Date.now();
+      await page.keyboard.press("Enter");
+      await until(
+        "the picked row takes focus once the slow screen draws",
+        () =>
+          page.evaluate(() => {
+            const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+            const r = p?.querySelector<HTMLElement>('[data-item="alignment.reset"]');
+            if (!p || !r || document.activeElement !== r) return false;
+            const rr = r.getBoundingClientRect();
+            const pr = p.getBoundingClientRect();
+            return rr.top >= pr.top - 1 && rr.bottom <= pr.bottom + 1;
+          }),
+        10_000,
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            return `active ${a?.id || a?.tagName}[${a?.getAttribute("data-item") ?? ""}]; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-alignment")?.scrollTop}`;
+          }),
+      );
+      assert.ok(Date.now() - started >= 1800, `the screen's code wasn't held back long enough (${Date.now() - started} ms)`);
+    } finally {
+      await page.unroute(/\/AlignmentSettings[^/]*\.js$/);
+    }
   });
 
   test("the find box reads the facts it guards entries with when it opens", async () => {
@@ -684,15 +732,17 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     const exempted: string[] = [];
     for (const tab of tabs) {
       await settleScreen(tab);
-      const s = await page.evaluate(scanPhoneTargets, TARGETS);
+      const s = await page.evaluate(scanPhoneTargets, { sel: TARGETS, screen: tab, allowed: INLINE_LINK_ALLOW });
       if (s.small.length) under.push(`${tab}: ${JSON.stringify(s.small)}`);
       if (s.exempt.length) exempted.push(`${tab}: ${JSON.stringify(s.exempt)}`);
       assert.ok(s.doc[0]! <= s.doc[1]!, `${tab} scrolls the page sideways: ${s.doc}`);
       assert.ok(s.panel[0]! <= s.panel[1]! + 1, `${tab}'s panel scrolls sideways: ${s.panel}`);
     }
     assert.deepEqual(under, [], `targets under 44px: ${under.join(" | ")}`);
-    // The exemption stays narrow: a small link alone in its own line is still flagged, and so is a link with a
-    // button class even inside running text (the probe's 20px style just makes it small regardless of the CSS rule).
+    assert.ok(exempted.some((e) => e.startsWith("profiles: ") && e.includes('"File Format"')), `Profiles' "File Format" link was not the exempted one: ${JSON.stringify(exempted)}`);
+    // The exemption is the named list only and stays narrow: a new inline small link not on the list is flagged,
+    // and so is a link alone on its line and a link with a button class even inside running text (the probe's
+    // 20px style just makes it small regardless of the CSS rule).
     await page.evaluate(() => {
       const panel = document.querySelector<HTMLElement>(".settings-modal .settings-panel")!;
       const wrap = document.createElement("div");
@@ -701,14 +751,14 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
         '<p>Read the <a href="#probe">Probe Inline Guide</a> before saving.</p><p><a href="#probe">Probe Standalone Link</a></p><p>Press the <a href="#probe" class="button button-sm button-ghost" style="min-height: 20px">Probe Button Link</a> before saving.</p>';
       panel.appendChild(wrap);
     });
-    const probes = await page.evaluate(scanPhoneTargets, TARGETS);
+    const probes = await page.evaluate(scanPhoneTargets, { sel: TARGETS, screen: "probe", allowed: INLINE_LINK_ALLOW });
     await page.evaluate(() => document.getElementById("phone-probes")?.remove());
     const probeSmall = probes.small.map((t) => t.label);
     const probeExempt = probes.exempt.map((t) => t.label);
-    assert.ok(probeExempt.includes("Probe Inline Guide"), `a link in running text isn't exempt: exempt ${JSON.stringify(probeExempt)}, flagged ${JSON.stringify(probeSmall)}`);
+    assert.ok(probeSmall.includes("Probe Inline Guide"), `a new inline small link not on the named exemption list wasn't flagged: ${JSON.stringify(probeSmall)}`);
+    assert.ok(!probeExempt.includes("Probe Inline Guide"), "an unlisted inline text link was exempted");
     assert.ok(probeSmall.includes("Probe Standalone Link"), `a standalone small link wasn't flagged: ${JSON.stringify(probeSmall)}`);
     assert.ok(probeSmall.includes("Probe Button Link"), `a button-class link wasn't flagged: ${JSON.stringify(probeSmall)}`);
-    assert.ok(!probeSmall.includes("Probe Inline Guide"), "the inline text link was flagged");
     // The inline text links the check exempted stay visible in the output (today: Profiles' "File Format").
     if (exempted.length) console.log(`phone: inline text links exempt from the 44px check: ${exempted.join(" | ")}`);
   });

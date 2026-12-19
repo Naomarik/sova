@@ -40,6 +40,7 @@ import {
   toolPart,
 } from "../lib/mcp-servers-parts";
 import { createMcpServersScreen, type FormKeyEvent, type McpViewSource } from "../lib/mcp-servers-screen";
+import { createKeyedRows } from "../lib/mcp-servers-rows";
 import { PAGE } from "../lib/settings-pages/mcp-servers";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { AtOnceLines, ButtonRow, TextRow, SwitchRow, readingId, rowBusy } from "./form/rows";
@@ -547,6 +548,8 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
             class="button button-primary"
             data-local="Add Server"
             data-item="mcp-servers.servers#add"
+            disabled={!field().form.loaded()}
+            aria-describedby={readingId(field()) || undefined}
             onClick={() => props.source.pressAddServer()}
           >
             Add Server
@@ -662,7 +665,9 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
 
 /** The cards (gate G3): every server as one card over the per-row parts of the cards form. */
 function ServerDetailsEditor(props: { source: McpViewSource; p: EditorProps<RowIds> }) {
-  const rows = () => props.source.servers();
+  // Rows keyed by id, reconciled in place: a switch, Check Again or the 30 s read keeps each card's element (focus,
+  // a secret box being typed in) — Desk 3 P6.
+  const rows = createKeyedRows(() => props.source.servers());
   const field = () => props.p.fields["mcp-servers.new-chats"];
   return (
     <div

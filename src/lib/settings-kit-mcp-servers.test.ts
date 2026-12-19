@@ -1058,3 +1058,68 @@ describe("Desk 3 P4: the component's own bindings hold the work", () => {
     w.live.dispose();
   });
 });
+
+describe("Desk 3 P5: typed secret text survives any form save or re-read", () => {
+  test("a secret box keeps what was typed across another server's switch save and across the 30 s list read", async () => {
+    const one = sampleRow({ id: "one", name: "one", secrets: [{ name: "API_KEY", saved: true }], tools: [] });
+    const two = sampleRow({ id: "two", name: "two", secrets: [], tools: [] });
+    let oneOn = true;
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [sampleRow({ ...one, newChats: oneOn }), two] });
+      if (method === "PATCH" && path === "/api/mcp/rows/two") return Response.json({ ...two, newChats: false });
+      if (method === "PUT" && path === "/api/mcp/rows/one/secrets/API_KEY") return Response.json(one);
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [sampleRow({ ...one, newChats: oneOn }), two] }) });
+    await w.live.open();
+    const box = w.live.formRows.part("mcp-servers.secrets", secretPart("one", "API_KEY"));
+    box.input("half-typed");
+    assert.equal(box.text(), "half-typed");
+    // Another server's switch saves the form: the typed text stays in the box.
+    w.live.formRows.part("mcp-servers.new-chats", newChatsPart("two")).pick(false);
+    await w.live.formRows.save();
+    await flush();
+    assert.equal(box.text(), "half-typed", "a switch save cleared the secret box being typed in");
+    assert.equal(w.live.formRows.field("mcp-servers.secrets").dirty(), false, "the typed secret is never a form value");
+    // The 30 s list read re-reads the list and the form: the typed text still stays.
+    w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
+    await flush();
+    assert.equal(box.text(), "half-typed", "a list re-read cleared the secret box being typed in");
+    // Save Secret clears it, and it stays clear after a re-read.
+    await w.live.source.pressSaveSecret(w.live.source.servers().find((r) => r.id === "one")!, "API_KEY");
+    await flush();
+    assert.equal(box.text(), "", "Save Secret still clears the box");
+    w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
+    await flush();
+    assert.equal(box.text(), "", "the cleared box stays clear");
+    w.live.dispose();
+  });
+
+  test("the sign-in address box keeps what was typed across a switch save and a list re-read", async () => {
+    const sentry = addressRow({ id: "sentry", name: "sentry" });
+    const other = sampleRow({ id: "other", name: "other" });
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [sentry, other] });
+      if (method === "POST" && path === "/api/mcp/rows/sentry/sign-in") return Response.json({ state: "waiting", url: "https://signin.example/authorize" });
+      if (method === "PATCH" && path === "/api/mcp/rows/other") return Response.json({ ...other, newChats: false });
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [sentry, other] }) });
+    await w.live.open();
+    w.live.source.openSignIn(sentry);
+    await w.live.source.pressOpenPage(sentry);
+    await flush();
+    const box = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("sentry"));
+    box.input("https://signin.example/return");
+    w.live.formRows.part("mcp-servers.new-chats", newChatsPart("other")).pick(false);
+    await w.live.formRows.save();
+    await flush();
+    assert.equal(box.text(), "https://signin.example/return", "a switch save cleared the sign-in address box");
+    w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
+    await flush();
+    assert.equal(box.text(), "https://signin.example/return", "a list re-read cleared the sign-in address box");
+    w.live.dispose();
+  });
+});

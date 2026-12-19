@@ -22,6 +22,7 @@ import {
   ADD_PASTE_PART,
   ADD_SECRET_NAME_PART,
   ADD_SECRET_PART,
+  clearDraftTexts,
   recordOf,
   secretPart,
   signInAddressPart,
@@ -871,6 +872,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
       clearActionBindings();
       formServers.reset();
       formRows.reset();
+      clearDraftTexts();
     },
     refresh,
     noteAnswer,
@@ -890,6 +892,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
       state.rowUi.set({});
       state.signIn.set(null);
       clearActionBindings();
+      clearDraftTexts();
     },
   };
 }

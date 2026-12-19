@@ -34,6 +34,19 @@ export const EMPTY_ADD_DRAFT: Readonly<AddDraft> = { name: "", address: "", comm
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
+/**
+ * What was typed into the write-only boxes (a required secret's masked box, the sign-in dialog's address box), kept
+ * beside the form's values: they are never form values (Desk 3 P1: no save carries them), and a form save or re-read
+ * never clears what is being typed in them (Desk 3 P5). They are cleared on Save Secret, Cancel, closing the sign-in
+ * dialog, and when the screen leaves (`clearDraftTexts`).
+ */
+const draftTexts = new Map<string, string>();
+/** Forget every write-only box's typed text (the screen left; a new visit starts with empty boxes). */
+export function clearDraftTexts(): void {
+  draftTexts.clear();
+}
+const draftKey = (id: string, key: string): string => `${id}#${key}`;
+
 /** A whole value as a record of its per-row parts (the declaration's default reads as the empty record). */
 export const recordOf = (whole: unknown): Record<string, unknown> => (isRecord(whole) ? whole : {});
 
@@ -144,22 +157,28 @@ export function toolPart(rowId: string, toolName: string): PartSpec<string[], bo
 
 const secretSpecs = new Map<string, PartSpec<string, string>>();
 /**
- * One required secret's masked Value of {name} box: a part of `mcp-servers.secrets` whose typed text is ephemeral, as
- * the sign-in address box is. Typing into it never changes the form's values and never makes the form dirty: only
- * Save Secret sends the value (its own PUT), so no other save on the screen can carry it (Desk 3 P1).
+ * One required secret's masked Value of {name} box: a part of `mcp-servers.secrets` whose typed text is write-only,
+ * as the sign-in address box is. Typing into it never changes the form's values and never makes the form dirty: only
+ * Save Secret sends the value (its own PUT), so no other save on the screen can carry it (Desk 3 P1); the typed text
+ * lives beside the form's values, so a save or re-read never clears it (Desk 3 P5).
  */
 export function secretPart(rowId: string, name: string): PartSpec<string, string> {
   const key = rowPartKey(rowId, name);
   let spec = secretSpecs.get(key);
   if (!spec) {
+    const at = draftKey("mcp-servers.secrets", key);
     spec = {
       key,
       label: `Value of ${name}`,
       kind: "text",
       secret: true,
-      read: () => "",
+      read: () => draftTexts.get(at) ?? "",
       // The value is write-only: typing it must not make the form dirty or save anything.
-      toValue: (whole) => whole ?? "",
+      toValue: (whole, value) => {
+        if (typeof value === "string" && value !== "") draftTexts.set(at, value);
+        else draftTexts.delete(at);
+        return whole ?? "";
+      },
     };
     secretSpecs.set(key, spec);
   }
@@ -167,17 +186,22 @@ export function secretPart(rowId: string, name: string): PartSpec<string, string
 }
 
 const signInSpecs = new Map<string, PartSpec<string, string>>();
-/** A sign-in dialog's Address from the browser box: typed text held by the part, never a stored value. */
+/** A sign-in dialog's Address from the browser box: typed text held beside the form, never a stored value. */
 export function signInAddressPart(rowId: string): PartSpec<string, string> {
   let spec = signInSpecs.get(rowId);
   if (!spec) {
+    const at = draftKey("mcp-servers.sign-ins", rowPartKey(rowId, "sign-in"));
     spec = {
       key: rowPartKey(rowId, "sign-in"),
       label: "Address from the browser",
       kind: "text",
-      read: () => "",
-      // The address is ephemeral: typing it must not make the form dirty or save anything.
-      toValue: (whole) => whole ?? "",
+      read: () => draftTexts.get(at) ?? "",
+      // The address is ephemeral: typing it must not make the form dirty or save anything; a save or re-read keeps it.
+      toValue: (whole, value) => {
+        if (typeof value === "string" && value !== "") draftTexts.set(at, value);
+        else draftTexts.delete(at);
+        return whole ?? "";
+      },
     };
     signInSpecs.set(rowId, spec);
   }

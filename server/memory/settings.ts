@@ -3,13 +3,21 @@
 // Overseer's: no chat has a size of its own) and the memory type new chats start from. Only Sova reads
 // it: the engine is the server's. A missing or malformed file reads as the defaults; a slot that doesn't
 // parse takes its default alone. Written atomically.
+//
+// This module is the store's one read point: memoryInForce answers each setting's value in force, what is stored and
+// why, read afresh from the file at every call (no cache). loadMemorySettings is the same read in the file's shape,
+// and choiceOf, defaultMemoryChoice, overseerMemoryOf and the row's GET (memorySettingsInfo) answer through it; every
+// summary (memory/chat.ts), a chat's or an overseer's choice and the mode menu read those; nothing else opens the file.
 import { backgroundJobRefusal, forBackgroundJobs } from "../../shared/antigravity";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLAUDE_EFFORTS, DELEGATE_BACKENDS, parseChoice, PI_EFFORTS, statCachedReader, writeJsonAtomic } from "../../pi-config/extensions/mode/delegate.ts";
+import { CLAUDE_EFFORTS, DELEGATE_BACKENDS, parseChoice, PI_EFFORTS, writeJsonAtomic } from "../../pi-config/extensions/mode/delegate.ts";
 import type { ChatMemoryChoice, MemorySaveResult, MemorySettings, MemorySettingsInfo, MemoryType, WorkerChoice } from "../../shared/protocol";
 import { MEMORY_SIZE_MAX, MEMORY_SIZE_MIN } from "../../shared/protocol";
 import { BUILTIN_MEMORY_CHOICE, isMemoryType, MEMORY_TYPE_INFO, MEMORY_TYPES, memoryTypeInfo } from "../../shared/memory";
+import { MEMORY } from "../../shared/settings/memory";
+import { inForce } from "../../shared/settings/in-force";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { agentRoot } from "../state-root";
 import { delegateOptions, verifySlots, type DelegateSources } from "../delegate";
 
@@ -44,29 +52,62 @@ export function parseMemoryPatch(value: unknown): { type?: MemoryType } | { erro
   return { type: value.type };
 }
 
-/** Tolerant read of the file's content. */
+/** Each Memory setting kept in the file: its value in force, what is stored and why (the kit's read point shape). */
+export type MemoryInForce = InForceOf<"memory.summarizer" | "memory.fallback" | "memory.size-uniichat" | "memory.size-zoomable" | "memory.new-chats-type">;
+
+/** A summarizer slot as only this owner reads it: the delegate's parse; a fallback stored as null is "none". */
+const workerOf = (raw: unknown): WorkerChoice | undefined => {
+  const parsed = parseChoice(raw);
+  return "error" in parsed ? undefined : parsed;
+};
+const fallbackOf = (raw: unknown): WorkerChoice | null | undefined => (raw === null ? null : workerOf(raw));
+
+/**
+ * The settings in force over one document (pure): the shared in-force rule over each declaration. An older file's
+ * size saved beside its default type counts for that type while `sizes` names none for it (the declaration's old key).
+ */
+function memoryIn(doc: unknown): MemoryInForce {
+  return {
+    "memory.summarizer": inForce(MEMORY["memory.summarizer"], { doc, parse: workerOf }),
+    "memory.fallback": inForce(MEMORY["memory.fallback"], { doc, parse: fallbackOf }),
+    "memory.size-uniichat": inForce(MEMORY["memory.size-uniichat"], { doc }),
+    "memory.size-zoomable": inForce(MEMORY["memory.size-zoomable"], { doc }),
+    "memory.new-chats-type": inForce(MEMORY["memory.new-chats-type"], { doc }),
+  };
+}
+
+/** The file's document as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
+function memoryDoc(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The one read point of Settings → Memory's file: for each of its settings the value in force, by the shared in-force
+ * rule (shared/settings/in-force.ts) over the declaration. Read afresh at every call: no cache.
+ */
+export function memoryInForce(file = memoryFile()): MemoryInForce {
+  return memoryIn(memoryDoc(file));
+}
+
+/** The values in force in the file's own shape: every type's size, and the default type only when one is stored. */
+function shapeOf(r: MemoryInForce): MemorySettings {
+  const type = r["memory.new-chats-type"];
+  const fallback = r["memory.fallback"].value;
+  return {
+    version: 1,
+    summarizer: { primary: { ...r["memory.summarizer"].value }, fallback: fallback ? { ...fallback } : null },
+    sizes: { uniichat: r["memory.size-uniichat"].value, zoomable: r["memory.size-zoomable"].value },
+    ...(type.why === "stored" ? { default: { type: type.value } } : {}),
+  };
+}
+
+/** Tolerant read of the file's content: each slot that holds nothing takes its default alone. */
 export function normalizeMemorySettings(value: unknown): MemorySettings {
-  const out = memoryDefaults();
-  if (!isRecord(value)) return out;
-  const s = isRecord(value.summarizer) ? value.summarizer : undefined;
-  if (s) {
-    const primary = parseChoice(s.primary);
-    if (!("error" in primary)) out.summarizer.primary = primary;
-    if (s.fallback !== null && s.fallback !== undefined) {
-      const fallback = parseChoice(s.fallback);
-      if (!("error" in fallback)) out.summarizer.fallback = fallback;
-    }
-  }
-  const sizes = isRecord(value.sizes) ? value.sizes : {};
-  for (const t of MEMORY_TYPES) if (isSize(sizes[t])) out.sizes![t] = sizes[t];
-  const d = isRecord(value.default) ? value.default : undefined;
-  if (d && isMemoryType(d.type)) {
-    out.default = { type: d.type };
-    // An older file saved a size with its default: it becomes that type's size once, while `sizes` names
-    // none for it. The default is written without it from then on, so this runs before any rewrite.
-    if (isSize(d.size) && sizes[d.type] === undefined) out.sizes![d.type] = d.size;
-  }
-  return out;
+  return shapeOf(memoryIn(value));
 }
 
 /** A PUT body, strictly: a bad slot is an error, never a silent default. */
@@ -99,21 +140,13 @@ export function parseMemorySettings(value: unknown): MemorySettings | { error: s
   return out;
 }
 
+/** The settings in force, in the file's shape (memoryInForce over one read of the file). Read afresh at every call. */
 export function loadMemorySettings(file = memoryFile()): MemorySettings {
-  try {
-    return normalizeMemorySettings(JSON.parse(readFileSync(file, "utf8")));
-  } catch {
-    return memoryDefaults();
-  }
+  return shapeOf(memoryInForce(file));
 }
 
 export function saveMemorySettings(settings: MemorySettings, file = memoryFile()): void {
   writeJsonAtomic(file, normalizeMemorySettings(settings));
-}
-
-/** The settings as each summary reads them (one stat per read). */
-export function memorySettingsReader(file = memoryFile()): () => MemorySettings {
-  return statCachedReader(file, loadMemorySettings, memoryDefaults);
 }
 
 /** The Summary size every chat (and the Overseer) of `type` uses: Settings' for that type. */

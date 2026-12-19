@@ -100,7 +100,7 @@ const REMOVE_KEY: ActionBinding = {
   // The screen's step: Remove on the key's row shows src/lib/provider-keys.ts's question, for the row and the mesh's
   // sharing as GET /api/settings/accounts/keys reads them, above Cancel and Remove Key; only Remove Key sends the press.
   confirm: {
-    seam: "src/lib/provider-keys.ts removeConfirmText (src/components/ProviderKeys.tsx shows it) → DELETE /api/settings/accounts/keys/:provider on Remove Key",
+    seam: "src/lib/provider-keys.ts removeConfirmText (src/lib/accounts-key-row.tsx shows it) → DELETE /api/settings/accounts/keys/:provider on Remove Key",
     step: async (answer, env) => {
       const { removeConfirmText } = await import("../../../src/lib/provider-keys");
       const info = (await (await env.request("/api/settings/accounts/keys")).json()) as { rows: { provider: string; name: string; envSet: boolean; envName?: string }[]; meshSharesLogins: boolean };
@@ -210,9 +210,10 @@ const TEST_KEY: ActionBinding = {
 };
 
 /**
- * The tab Accounts opens on, at the page: chosen as the screen's tab buttons save it (src/components/ProviderKeys.tsx
- * `choose`: this browser's storage under the page's own key), and read as the screen reads it when it opens with no
- * link naming a tab (its storedTab, then src/lib/provider-keys.ts initialAccountTab).
+ * The tab Accounts opens on, at the page: chosen as the screen's provider parts save it (src/lib/accounts-parts.tsx
+ * draws the folded groups over accounts.tab; opening one goes through src/lib/accounts-screen.tsx setOpenPart and
+ * src/lib/settings-forms/accounts.ts stores it in this browser under the page's own key), and read as the screen reads
+ * it when it opens with no link naming a tab (its storedTab, then src/lib/provider-keys.ts initialAccountTab).
  */
 const TAB = {
   "accounts.tab": {
@@ -223,7 +224,7 @@ const TAB = {
     },
     places: {
       page: {
-        seam: "src/components/ProviderKeys.tsx (Accounts opening with no tab named): src/lib/provider-keys.ts initialAccountTab over the stored tab",
+        seam: "src/lib/settings-forms/accounts.ts storedTab / src/lib/accounts-parts.tsx (Accounts opening with no tab named, its folded provider groups over accounts.tab): src/lib/provider-keys.ts initialAccountTab over the stored tab",
         observe: async () => {
           const { ACCOUNT_TAB_STORAGE, initialAccountTab } = await import("../../../src/lib/provider-keys");
           return initialAccountTab(null, localStorage.getItem(ACCOUNT_TAB_STORAGE));

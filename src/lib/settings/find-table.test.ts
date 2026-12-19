@@ -1,0 +1,121 @@
+// Run: pnpm test src/lib/settings/find-table.test.ts
+// The find box's generated table (find-table.generated.ts) against its sources, the declarations and Kit's pages:
+// it is what the generator writes now (never hand-edited, never stale), it holds every word, name, condition and
+// section a person can find today, read straight from the declarations and the pages rather than through the
+// generator, and the find box over it answers exactly as search over the declarations and the pages does.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import type { Page } from "../../../shared/settings-kit";
+import { searchLabelOf, type Decl, type Screen } from "../../../shared/settings/declare";
+import { settingsList } from "../../../shared/settings/index";
+import { PAGES as KIT_PAGES } from "../settings-pages";
+import { sectionIds } from "../settings-kit/section";
+import { normalizeWords } from "./find-core";
+import { findIn, findSettings } from "./find-index";
+import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
+import { findTable, renderFindTable } from "./find-table-source";
+import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
+import { kitDraws } from "./kit-drawn";
+import { drawsNothing, searchSectionsOfPages } from "./page-sections";
+import { searchSettings } from "./search";
+
+const GENERATED = new URL("./find-table.generated.ts", import.meta.url);
+
+test("the committed table is exactly what the generator writes from today's declarations and pages", () => {
+  assert.ok(
+    readFileSync(GENERATED, "utf8") === renderFindTable(),
+    "src/lib/settings/find-table.generated.ts is stale or was edited by hand: run `node --import tsx scripts/settings-find-table.ts`",
+  );
+});
+
+test("the table holds every word, name, condition and section a person can find, and no secret", () => {
+  const decls = settingsList();
+  const rows = new Map(FIND_ROWS.map((r) => [r[0], r]));
+  const problems: string[] = [];
+  const wordsIn = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
+  for (const d of decls) {
+    const row = rows.get(d.id);
+    if (d.secret) {
+      if (row) problems.push(`${d.id}: a secret declaration has a row`);
+      continue;
+    }
+    if (!row) {
+      problems.push(`${d.id}: no row`);
+      continue;
+    }
+    const [, kind, label, text, names, setElsewhere, visibleWhen, available] = row;
+    if (kind !== d.kind) problems.push(`${d.id}: kind ${kind}, not ${d.kind}`);
+    if (label !== searchLabelOf(d)) problems.push(`${d.id}: reads "${label}", not "${searchLabelOf(d)}"`);
+    const searchLabel = (d as Decl & { searchLabel?: string }).searchLabel;
+    for (const w of [d.label, searchLabel, ...(d.words ?? []), ...(d.aliases ?? [])]) {
+      if (w && normalizeWords(w) && !wordsIn(text, normalizeWords(w))) problems.push(`${d.id}: "${w}" isn't among its words`);
+    }
+    for (const n of [d.label, searchLabel, ...(d.aliases ?? [])]) {
+      if (n && normalizeWords(n) && !names.includes(normalizeWords(n))) problems.push(`${d.id}: "${n}" isn't among its names`);
+    }
+    if (setElsewhere !== ("setElsewhere" in d && d.setElsewhere ? 1 : 0)) problems.push(`${d.id}: set-elsewhere flag wrong`);
+    if (visibleWhen !== (d.visibleWhen ? 1 : 0) || available !== (d.available ? 1 : 0)) problems.push(`${d.id}: condition flags wrong`);
+  }
+  for (const id of rows.keys()) if (!decls.some((d) => d.id === id)) problems.push(`${id}: a row for no declaration`);
+  // Every declaration's conditions, a secret one's too (a section of secret settings is hidden by theirs).
+  for (const d of decls) {
+    const want = { ...(d.visibleWhen ? { visibleWhen: d.visibleWhen } : {}), ...(d.available ? { available: d.available } : {}) };
+    if (Object.keys(want).length) assert.deepEqual(FIND_CONDITIONS[d.id], want, `${d.id}: its conditions`);
+    else if (FIND_CONDITIONS[d.id]) problems.push(`${d.id}: conditions it doesn't have`);
+  }
+  // Every section of every page the find box counts, with its heading and the ids it holds.
+  for (const [screen, page] of Object.entries(KIT_PAGES) as [Screen, Page<Screen>][]) {
+    const kit = kitDraws(screen);
+    const want = page.sections.filter((s) => kit || drawsNothing(s.items)).map((s) => [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items)]);
+    assert.deepEqual(FIND_SECTIONS[screen], want, `${screen}: its sections`);
+  }
+  assert.deepEqual(problems, []);
+  assert.ok(FIND_ROWS.length > 200, "the table has its rows");
+});
+
+/** Queries from every declaration's words and names, a few by hand, under three sets of facts. */
+function cases(): { queries: string[]; facts: SettingsFacts[] } {
+  const decls = settingsList();
+  const qs = new Set(["reset alignment", "organizations", "hand off", "model", "key", "secret", "theme", "notif", "a", "mcp", "merge queue"]);
+  for (const d of decls) {
+    qs.add(d.label);
+    qs.add(d.label.split(" ")[0]!);
+    for (const w of [...(d.words ?? []), ...(d.aliases ?? [])]) qs.add(w);
+  }
+  const named = conditionsNamed();
+  const defaults = Object.fromEntries(decls.map((d) => [d.id, (d as { default?: unknown }).default]));
+  return {
+    queries: [...qs],
+    facts: [
+      { values: {}, holds: {} },
+      { values: Object.fromEntries(named.values.map((v) => [v, defaults[v]])), holds: Object.fromEntries(named.holds.map((h) => [h, true])) },
+      { values: Object.fromEntries(named.values.map((v) => [v, true])), holds: Object.fromEntries(named.holds.map((h, i) => [h, i % 2 === 0])) },
+    ],
+  };
+}
+
+const key = (e: { kind: string; screen: string; id?: string; label: string; section?: string; sectionTitle?: string; group: string; screenTitle: string }) =>
+  [e.kind, e.screen, e.id ?? "", e.label, e.section ?? "", e.sectionTitle ?? "", e.group, e.screenTitle].join("|");
+
+test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {
+  const { queries, facts } = cases();
+  const everyDrawn = () => true;
+  const tables = [
+    { name: "today", find: findSettings, drawn: kitDraws },
+    { name: "every screen kit-drawn", find: findIn(findTable(settingsList(), KIT_PAGES, everyDrawn)), drawn: everyDrawn },
+  ];
+  for (const { name, find, drawn } of tables) {
+    const differ: string[] = [];
+    for (const f of facts) {
+      const { visibility, world } = settingsWorld(f);
+      const sections = searchSectionsOfPages(KIT_PAGES, world, drawn);
+      for (const q of queries) {
+        const want = searchSettings(q, { visibility, sections }).map(key);
+        const got = find(q, f).map(key);
+        if (want.join("\n") !== got.join("\n")) differ.push(`${JSON.stringify(q)}: +${got.filter((x) => !want.includes(x)).join(", ")} -${want.filter((x) => !got.includes(x)).join(", ")}`);
+      }
+    }
+    assert.deepEqual(differ.slice(0, 5), [], `${name}: ${differ.length} of ${queries.length * facts.length} answers differ`);
+  }
+});

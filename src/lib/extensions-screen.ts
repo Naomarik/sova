@@ -184,7 +184,18 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
   let stopTimer: (() => void) | null = null;
 
   const noteAnswer = (next: ExtensionsInstalled | null): void => {
-    state.answer.set(next);
+    const prev = state.answer.get();
+    if (next && prev && JSON.stringify(prev) === JSON.stringify(next)) return;
+    if (next && prev) {
+      // Keep each unchanged row's own object, as the list's poll reconciled by id, so a card isn't rebuilt every read.
+      const rows = next.rows.map((r) => {
+        const old = prev.rows.find((p) => p.key === r.key);
+        return old && JSON.stringify(old) === JSON.stringify(r) ? old : r;
+      });
+      state.answer.set({ ...next, rows });
+    } else {
+      state.answer.set(next);
+    }
     if (!next || !next.rows.some((r) => r.state === "needs-newer")) return;
     void deps.updates().then(
       (u) => state.restartAvailable.set(!!(u?.running?.diskAhead && u?.running?.canRestart)),
@@ -448,13 +459,27 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
   const pressStart = (row: ExtensionRow): Promise<void> => pressRow(row.key, startAction(row));
   const pressRestart = (row: ExtensionRow): Promise<void> => pressRow(row.key, restartAction(row));
   const pressChooseFolder = (row: ExtensionRow): Promise<void> => pressRow(row.key, chooseFolderAction(row));
-  const pressRemove = (row: ExtensionRow): Promise<void> =>
-    pressRow(row.key, removeAction(row), {
-      ask: () =>
+  /** Remove's inline confirm (EXT-067…EXT-071): nothing is busy while the person decides; only a confirmed DELETE runs busy. */
+  const pressRemove = async (row: ExtensionRow): Promise<void> => {
+    const action = removeAction(row);
+    if (action.running() || rowUi(row.key).busy) return;
+    patchRow(row.key, { error: null });
+    let busy = false;
+    const out = await action.press(
+      () =>
         new Promise<boolean>((resolve) => {
-          openConfirm(row.key, resolve);
+          openConfirm(row.key, (yes) => {
+            if (yes) {
+              busy = true;
+              patchRow(row.key, { busy: true });
+            }
+            resolve(yes);
+          });
         }),
-    });
+    );
+    if (out.status === "refused" || out.status === "failed") patchRow(row.key, { error: out.message });
+    if (busy) patchRow(row.key, { busy: false });
+  };
   const pressUpdates = (row: ExtensionRow): Promise<void> => pressRow(row.key, state.restartAvailable.get() ? restartSova : openUpdates);
 
   const toggleLog = async (row: ExtensionRow): Promise<void> => {

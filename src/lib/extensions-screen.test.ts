@@ -221,6 +221,7 @@ test("Remove opens its inline confirm, Keep cancels, and Remove sends DELETE wit
   const before = changed();
   const cancelling = live.source.pressRemove(notes);
   assert.equal(live.source.rowUi("notes").confirm, true);
+  assert.equal(live.source.rowUi("notes").busy, undefined, "nothing is busy while the confirm is open (Remove and Keep stay pressable)");
   assert.ok(!h.calls.some((c) => c.startsWith("DELETE")), "nothing is deleted while the confirm is open");
   live.source.replyConfirm("notes", false);
   await cancelling;
@@ -230,6 +231,7 @@ test("Remove opens its inline confirm, Keep cancels, and Remove sends DELETE wit
   const removing = live.source.pressRemove(notes);
   live.source.replyConfirm("notes", true);
   await removing;
+  assert.equal(live.source.rowUi("notes").busy, false, "not busy once the DELETE settled");
   assert.ok(h.calls.includes('DELETE /api/extensions/notes {"deleteData":false}'));
   assert.equal(live.source.rowUi("notes").confirm, false);
   assert.ok(changed() > before, "the list is read again");
@@ -350,6 +352,7 @@ test("a network failure says Sova's UNREACHABLE sentence everywhere and never th
   const removing = live.source.pressRemove(notes);
   live.source.replyConfirm("notes", true);
   await removing;
+  assert.equal(live.source.rowUi("notes").busy, false, "not busy once the DELETE settled");
   assert.equal(live.source.rowUi("notes").error, UNREACHABLE);
 
   const said = [

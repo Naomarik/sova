@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, Fact, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -363,6 +363,38 @@ export interface ActionBinding {
   input(raw: string): void;
 }
 
+/**
+ * One part of a declared action or composite setting (item 52), as a button row reads it: never an Action or a
+ * Setting, so a part can't pass for a declaration. Its mark is `<base id>#<key>` (Voice's calibration Apply on
+ * voice.device-settings#entry, Public links' candidate Cancel on public-links.verify#cancel, Accounts' cancel part
+ * on accounts.add-login#cancel). The words are the base declaration's `parts` entry (declare.ts ActionPartSpec);
+ * createActionPart (src/lib/settings-kit/actions.ts) is its one maker.
+ */
+export interface ActionPartDecl {
+  readonly id: `${string}#${string}`;
+  readonly label: string;
+  /** The declaration the part belongs to: the action or setting whose id starts this mark. */
+  readonly of: Action | Setting;
+  /** Its own question, when it asks first (plain words), as the declaration's part gave it. */
+  readonly confirm?: string;
+}
+
+/** A button bound to one part of a declared action or setting, made only by `createActionPart`. */
+export interface ActionPartBinding {
+  readonly decl: ActionPartDecl;
+  /** As ActionBinding.press: asks first through `ask` when the part has a question, then runs over the transport. */
+  press(ask: (question: ConfirmQuestion, options: readonly ConfirmOptionAsk[], gate?: ConfirmGate) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
+  running(): boolean;
+  error(): SaveFailure | null;
+  disabled(): string | null;
+  asking(): ConfirmAsk | null;
+  typed(): string;
+  input(raw: string): void;
+}
+
+/** What a button row is drawn over: a declared action or a part of one. */
+export type ButtonBinding = ActionBinding | ActionPartBinding;
+
 /** One option's words, for a choice row. `part`: its parity part, when it isn't the value ("technical" for "default"). */
 export interface OptionCopy {
   label: string;
@@ -478,7 +510,7 @@ export interface FactRowProps {
   hint?: string;
 }
 export interface ButtonRowProps {
-  action: ActionBinding;
+  action: ButtonBinding;
   hint?: string;
   /**
    * The opener button's parity part (item 125): its mark is `<id>#<part>` (e.g. `"open"` for a parity item naming

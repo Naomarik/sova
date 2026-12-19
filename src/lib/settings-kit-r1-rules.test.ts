@@ -1038,6 +1038,42 @@ test("item 126: R1's controls-while-saving check lets a part-save button stay of
   ]);
 });
 
+test("item 52: R1 checks a declared part button's words against its declaration's part label", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { action: declareAction } = await import("../../shared/settings/declare");
+  const decl = declareAction({ id: "general.check-now", label: "Check Now", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }], parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again" }] });
+  const rowHtml = (mark: string, label: string, busy = false) =>
+    `<div class="field row-button" data-row="${mark}" data-item="${mark}"><div class="cluster"><button type="button" class="button"${busy ? ` aria-busy="true"` : ""}>${label}</button></div></div>`;
+  // A declared part drawn with its declared label passes, whether the mark is the ButtonRow root or a wrapper around it.
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Cancel")], [decl]), []);
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#retry", "Try Again")], [decl]), []);
+  assert.deepEqual(partLabelProblems("general", ['<div data-item="general.check-now#cancel"><button type="button" class="button">Cancel</button></div>'], [decl]), []);
+  // A word other than the declaration's label is red; a busy button may show its busy word.
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Abort")], [decl]), ['general.check-now#cancel: named "Abort", not the declared part label "Cancel"']);
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Canceling…", true)], [decl]), []);
+  // A declared part's mark with no button inside is red; a mark that is no declared part isn't this check's.
+  assert.deepEqual(partLabelProblems("general", ['<span data-item="general.check-now#cancel">Cancel</span>'], [decl]), ["general.check-now#cancel: draws no button for the declared part (Cancel)"]);
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#other", "Whatever")], [decl]), []);
+});
+
+test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
+  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
+  const { createActionPart } = await import("./settings-kit/actions");
+  const { plainCells } = await import("./settings-kit/cells");
+  const { action: declareAction } = await import("../../shared/settings/declare");
+  const decl = declareAction({ id: "general.check-now", label: "Check Now", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }], parts: [{ key: "retry", label: "Try Again", confirm: "Try again?" }] });
+  const part = createActionPart(decl, "retry", async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
+  void part.press(() => new Promise(() => {}));
+  const confirm = (body: string) => `<div class="confirm" role="group" aria-label="Try Again?" data-item="general.check-now#retry#confirm">${body}</div>`;
+  const buttons = `<button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button><button type="button" class="button button-ghost" data-item="general.check-now#retry#cancel">Cancel</button>`;
+  assert.deepEqual(confirmProblems("general", confirm(`<p>Try again?</p>${buttons}`), [part]), []);
+  assert.deepEqual(confirmProblems("general", confirm(`<p>Something else</p>${buttons}`), [part]), [
+    'confirm general.check-now#retry: its question line "Try again?" isn\'t drawn inside the confirm group',
+  ]);
+  assert.deepEqual(confirmProblems("general", buttons, [part]), ['confirm general.check-now#retry: its confirm group (role="group" marked general.check-now#retry#<part>) isn\'t drawn']);
+  assert.equal(confirmProblems("general", confirm(`<p>Try again?</p><button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button>`), [part]).length, 1);
+});
+
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const { renderToString } = await import("solid-js/web");

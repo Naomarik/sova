@@ -137,11 +137,16 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
     // The setting rows folded into each section: their words, names and ids, in the page's row order.
     const folded = new Map<string, { text: string[]; names: string[]; items: string[] }>();
     const own = rows.filter((r) => r[0].startsWith(`${page.id}.`)).flatMap(([id, kind, label, text, names, setElsewhere, visibleWhen, available]): SearchEntry[] => {
+      // Item 52: a declared part's row is `<base id>#<key>`: it follows its base's shown/available state and sits in
+      // the base's section, as a hit of its own (never folded into the section: its words are its own).
+      const hash = id.indexOf("#");
+      const baseId = hash > 0 ? id.slice(0, hash) : id;
+      const part = hash > 0;
       // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
       // unavailable (available) one waits for the caller to say it is shown and available now.
-      const state = visibilityOf ? visibilityOf(id) : { shown: !visibleWhen, available: !available };
+      const state = visibilityOf ? visibilityOf(baseId) : { shown: !visibleWhen, available: !available };
       if (!state.shown || !state.available) return [];
-      const section = sections.find((s) => s.items.includes(id));
+      const section = sections.find((s) => s.items.includes(id) || (part && s.items.includes(baseId)));
       // A row placed only in a section hidden or unavailable now (a page condition, item 115: its unconditioned
       // actions too) is not listed while that section is.
       if (section && (section.hidden || section.unavailable)) return [];
@@ -149,7 +154,7 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
       if (setElsewhere && !section) return [];
       const sectionEntry = section && sectionEntries.find((e) => e.section === section.id);
       const sameTitle = !!(section?.title && normalizeWords(label) === normalizeWords(section.title));
-      if (sectionEntry && section && (section.items.length === 1 || sameTitle)) {
+      if (!part && sectionEntry && section && (section.items.length === 1 || sameTitle)) {
         const f = folded.get(section.id) ?? { text: [], names: [], items: [] };
         f.text.push(text);
         f.names.push(...names);

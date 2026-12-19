@@ -20,4 +20,6 @@ export const NOT_PLACES: Record<string, { why: string; only?: readonly string[] 
   },
   "src/components/MeshSettings.tsx": { why: "Settings → Mesh's own form: shows and saves the host's name, the sync switches, the login kinds and the front door" },
   "src/lib/mesh-draft.ts": { why: "Settings → Mesh's form's draft: what the footer saves" },
+  "src/lib/settings/find-facts.ts": { why: "the find box's fact readers: reads whether the mesh is on and whether Logins syncs only to decide which settings and sections the find box lists (find-world conditionsNamed), never a follower of the settings" },
+  "src/lib/mesh-details.ts": { why: "the Mesh page's host details: each host's row shows its front door address from the details payload (frontDoorLine), never a follower of mesh.front-door (the Front door card's address is MeshView.tsx/mesh-front-door.ts's place)" },
 };

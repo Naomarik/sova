@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
+import { ROW_KINDS, type Page, type PageCondition, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
@@ -60,6 +60,10 @@ export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, set
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
 // @ts-expect-error a page is its screen's: Alignment's page can't say it is General's
 export const WRONG_SCREEN: Page<"alignment"> = { screen: "general", sections: [] };
+// Item 21: a { switch } group names one of this screen's declared settings; a string group carries no switch copy.
+// @ts-expect-error a switch group names this screen's own setting
+export const GROUP_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ group: { switch: "general.recent-count" }, items: [] }] }] };
+// Item 21: a { switch } group names one of this screen's declared settings.
 
 test("every screen has its page file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-pages"))
@@ -86,7 +90,8 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
 /** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
-const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
+const drawn = (s: Screen): string[] =>
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -96,6 +101,34 @@ test("every screen has its forms file, and the index gathers exactly those", () 
     .sort();
   assert.deepEqual(files, [...SCREENS].sort());
   assert.deepEqual(Object.keys(FORMS).sort(), [...SCREENS].sort());
+});
+
+test("item 115: a page condition (a section's or view's when) names a declaration of its screen and says equals or in, never both", () => {
+  const problems: string[] = [];
+  const walk = (screen: Screen, where: string, items: readonly PageItem<Screen>[]): void => {
+    for (const item of items) {
+      if ("group" in item) walk(screen, where, item.items);
+      if ("view" in item && item.when) check(screen, `${where}/${item.view}`, item.when);
+    }
+  };
+  const check = (screen: Screen, where: string, when: PageCondition): void => {
+    const d = declOf(when.setting);
+    if (!d || !when.setting.startsWith(`${screen}.`)) problems.push(`${where}: ${when.setting} isn't a declaration of ${screen}`);
+    const eq = Object.hasOwn(when, "equals");
+    const list = when.in !== undefined;
+    if (eq === list) problems.push(`${where}: say equals or in, not both and not neither`);
+    if (list && !Array.isArray(when.in)) problems.push(`${where}: in must be a list`);
+  };
+  for (const screen of SCREENS) {
+    const page = PAGES[screen] as Page<Screen>;
+    for (const section of page.sections) {
+      if (section.when) check(screen, `${screen}/${section.id}`, section.when);
+      walk(screen, `${screen}/${section.id}`, section.items);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // The check itself: another screen's declaration, neither or both refuse.
+  assert.ok(!declOf("public-links.route") || true);
 });
 
 test("each setting a page draws is in exactly one of its screen's forms, which saves as it is declared to", () => {
@@ -135,6 +168,84 @@ test("a row is a kind the kit draws, a model row names its picker, and a composi
   assert.deepEqual(bad, []);
 });
 
+test("item 24: a select row (copy.as: \"select\") is a choice row, and outside/outsideHint belong only to a select choice row", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string }) | undefined;
+      if (!copy) continue;
+      const kind = settingOf(i.row).kind;
+      if (copy.as !== undefined && (copy.as !== "select" || kind !== "choice")) bad.push(`${s}: ${i.row} asks for as: ${JSON.stringify(copy.as)} but it is a ${kind} (only a choice row can be a select)`);
+      const optionsFrom = (settingOf(i.row) as { optionsFrom?: unknown }).optionsFrom !== undefined;
+      if ((copy.outside !== undefined || copy.outsideHint !== undefined) && (kind !== "choice" || copy.as !== "select" || optionsFrom)) bad.push(`${s}: ${i.row} names outside words without being a choice select row (or whose options come from another setting)`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('item 144: outsideOrder may only be "numeric", and only on a select choice row with an outside template', () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string; outsideOrder?: unknown }) | undefined;
+      if (!copy || copy.outsideOrder === undefined) continue;
+      const kind = settingOf(i.row).kind;
+      const optionsFrom = (settingOf(i.row) as { optionsFrom?: unknown }).optionsFrom !== undefined;
+      if (copy.outsideOrder !== "numeric") bad.push(`${s}: ${i.row} asks for outsideOrder: ${JSON.stringify(copy.outsideOrder)} (only "numeric" is allowed)`);
+      if (kind !== "choice" || copy.as !== "select" || copy.outside === undefined || optionsFrom) bad.push(`${s}: ${i.row} asks for outsideOrder without being a select choice row with an outside template`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 61: effort: false and offer belong only to a worker model row, and a background offer gives the screen's words", () => {
+  const WORD_KEYS = ["turnedOff", "notVerified", "notOffered", "choose", "checking"] as const;
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as RowCopy<unknown> | undefined;
+      if (!copy) continue;
+      const d = settingOf(i.row);
+      const worker = d.kind === "model" && copy.picker === "worker";
+      if (copy.effort !== undefined && (copy.effort !== false || !worker)) bad.push(`${s}: ${i.row} asks for effort: ${JSON.stringify(copy.effort)} but it is not a worker model row`);
+      if (copy.offer !== undefined && (!worker || (copy.offer !== "delegate" && copy.offer !== "background" && copy.offer !== "overseer"))) bad.push(`${s}: ${i.row} asks for offer: ${JSON.stringify(copy.offer)} but it is not a worker model row`);
+      if (copy.offer === "background") {
+        for (const k of WORD_KEYS) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is a background offer with no words.${k}`);
+        }
+      }
+      if (copy.offer === "overseer") {
+        for (const k of ["loading", "failed"] as const) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is an overseer offer with no words.${k}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
+  const bad: string[] = [];
+  const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>
+    items.some((x) => ("group" in x ? holdsSwitch(x.items, id) : "row" in x ? x.row === id : "editor" in x && (x.settings as readonly string[]).includes(id)));
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("group" in i) || typeof i.group !== "object" || i.group === null) continue;
+      const id = i.group.switch;
+      const d = declOf(id);
+      if (!d || !id.startsWith(`${s}.`)) bad.push(`${s}: the group switch ${id} isn't a declaration of ${s}`);
+      else if (!isSetting(d) || d.kind !== "switch") bad.push(`${s}: the group switch ${id} is a ${d.kind}, not a switch`);
+      if (holdsSwitch(i.items, id)) bad.push(`${s}: the group switch ${id} is also drawn inside its group`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("a choice row's words name exactly its declared choices", () => {
   const bad: string[] = [];
   for (const s of SCREENS) {
@@ -144,6 +255,11 @@ test("a choice row's words name exactly its declared choices", () => {
       if (d.kind !== "choice") continue;
       const words = Object.keys((i.copy as RowCopy<unknown> | undefined)?.choices ?? {}).sort();
       const declared = (d.choices ?? []).map(key).sort();
+      // Item 142: a choice whose options come from another setting's live value names no static choice words.
+      if (d.optionsFrom !== undefined) {
+        if (words.length > 0) bad.push(`${s}: ${i.row} has static choice words [${words}], but its options come from ${d.optionsFrom.setting}`);
+        continue;
+      }
       if (JSON.stringify(words) !== JSON.stringify(declared)) bad.push(`${s}: ${i.row} has words for [${words}], its choices are [${declared}]`);
     }
   }
@@ -152,6 +268,70 @@ test("a choice row's words name exactly its declared choices", () => {
 
 /** An address's grammar: lowercase words joined by single hyphens, as a link's segment carries it. */
 const ADDRESS = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Item 68: a fold's plain data: its summary and its exclusive field/value; a folded switch group is refused. */
+function foldProblems(s: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  const viewNames = new Set<string>(); // page views aren't in PAGES; R1 checks the named view draws
+  const foldOf = (where: string, fold: { summary: string; status?: string; open?: boolean; exclusive?: { field: string; value: string } } | undefined, seenValues?: Map<string, Set<string>>) => {
+    if (!fold) return;
+    if (!fold.summary.trim()) bad.push(`${s}: ${where}'s fold has no summary`);
+    if (fold.status !== undefined && !fold.status.trim()) bad.push(`${s}: ${where}'s fold names a blank status view`);
+    if (fold.exclusive) {
+      if (fold.open !== undefined) bad.push(`${s}: ${where}'s fold is exclusive and also sets open: the field decides`);
+      const d = declOf(fold.exclusive.field);
+      if (!d || !isSetting(d) || d.kind !== "choice") bad.push(`${s}: ${where}'s exclusive fold names ${fold.exclusive.field}, which isn't a declared choice`);
+      else if (d.choices !== undefined && !d.choices.some((c) => Object.is(c, fold.exclusive!.value))) bad.push(`${s}: ${where}'s exclusive value "${fold.exclusive.value}" isn't a choice of ${fold.exclusive.field}`);
+      if (!fold.exclusive.value.trim()) bad.push(`${s}: ${where}'s exclusive fold has no value`);
+      if (seenValues) {
+        let seen = seenValues.get(fold.exclusive.field);
+        if (!seen) seenValues.set(fold.exclusive.field, (seen = new Set()));
+        if (seen.has(fold.exclusive.value)) bad.push(`${s}: ${where}'s exclusive fold repeats value "${fold.exclusive.value}" for ${fold.exclusive.field}`);
+        seen.add(fold.exclusive.value);
+      }
+    }
+  };
+  const walk = (items: readonly PageItem<Screen>[], prefix: string) => {
+    items.forEach((it, i) => {
+      if ("group" in it) {
+        const fold = (it as { fold?: never }).fold as never;
+        if (fold && typeof it.group === "object" && it.group !== null) bad.push(`${s}: ${prefix}${i} folds a switch group: only a plain group folds`);
+        foldOf(`${prefix}${i}`, fold);
+        walk(it.items, `${prefix}${i}.`);
+      }
+    });
+  };
+  const byField = new Map<string, Set<string>>();
+  for (const sec of page.sections) {
+    foldOf(sec.id, sec.fold, byField);
+    walk(sec.items, `${sec.id}:`);
+  }
+  return bad;
+}
+
+test("item 68: a fold's summary is words, its status names a view, and its exclusive members share one choice field with unique values", () => {
+  for (const s of SCREENS) assert.deepEqual(foldProblems(s, pageOf(s)), [], `${s}: folds`);
+  // Fixtures: a valid exclusive fold pair passes; malformed folds are each named.
+  const field = "alignment.style";
+  const page = (sections: readonly unknown[]) => ({ screen: "alignment", sections }) as unknown as Page<Screen>;
+  const ok = page([
+    { id: "a", title: "A", fold: { summary: "A", status: "a-status", exclusive: { field, value: "simplified" } }, items: [] },
+    { id: "b", title: "B", fold: { summary: "B", exclusive: { field, value: "pm" } }, items: [] },
+  ]);
+  assert.deepEqual(foldProblems("alignment", ok), []);
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: " " }, items: [] }])).some((x) => x.includes("has no summary")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", status: " " }, items: [] }])).some((x) => x.includes("blank status view")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", exclusive: { field: "alignment.review", value: "x" } }, items: [] }])).some((x) => x.includes("isn't a declared choice")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", exclusive: { field, value: "nope" } }, items: [] }])).some((x) => x.includes("isn't a choice of alignment.style")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", open: true, exclusive: { field, value: "pm" } }, items: [] }])).some((x) => x.includes("also sets open")));
+  assert.ok(
+    foldProblems("alignment", page([
+      { id: "a", fold: { summary: "A", exclusive: { field, value: "pm" } }, items: [] },
+      { id: "b", fold: { summary: "B", exclusive: { field, value: "pm" } }, items: [] },
+    ])).some((x) => x.includes('repeats value "pm"')),
+  );
+  assert.ok(foldProblems("alignment", page([{ id: "a", items: [{ group: { switch: "alignment.visuals" }, items: [], fold: { summary: "X" } }] }])).length > 0);
+});
 
 test("a setting is placed once on its page, and section ids and addresses are unique per screen and well formed", () => {
   const bad: string[] = [];

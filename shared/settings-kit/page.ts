@@ -13,8 +13,8 @@
  *
  * These pages are the one source of a screen's sections: the frame's address resolver, its search and the screen
  * itself read them here, and nothing keeps a second list. Whether a section is hidden or unavailable, and why, is
- * not written in it: it is derived at run time from its items' declarations (`visibleWhen`, `enabledWhen`) by
- * src/lib/settings-kit/section.ts `sectionState`.
+ * not written in it: it is derived at run time from its items' declarations (`visibleWhen`, `enabledWhen`) and a
+ * section's or view's own page condition (`when`, item 115) by src/lib/settings-kit/section.ts `sectionState`.
  *
  * What the types can't hold (a declaration's kind isn't in its type), rule tests over every page do
  * (src/lib/settings-pages.test.ts): a row's declared kind is one `ROW_KINDS` names, and a model row names its
@@ -74,8 +74,15 @@ export type PageItem<S extends Screen> =
    * action's or fact's mark is).
    */
   | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
-  /** Rows under one legend, with a line saying what they share. */
-  | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
+  /** Rows under one legend, with a line saying what they share; `fold` folds the group under a summary disclosure (item 68). */
+  | ({ group: string; hint?: string; fold?: FoldSpec<S>; items: readonly PageItem<S>[] } & Addressed)
+  /**
+   * A group whose legend is the switch's own row (item 21; Experimental's three Features parts): the switch's label
+   * and control in the legend, marked `<id>`, with `copy` for its words (hint, notes, title). The items under it are
+   * the group's body; the switch is never also a row inside the group. `hint` is the group's shared line under the
+   * legend.
+   */
+  | ({ group: { switch: SettingIdsOf<S> }; copy?: RowCopy<ValueOf<SettingIdsOf<S>>>; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
   | { reset: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> }
   /**
@@ -85,7 +92,42 @@ export type PageItem<S extends Screen> =
    * section, and R1 checks each is drawn inside the view's parts, and that no other fact's or action's mark is,
    * unless the view's parts already name it).
    */
-  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[]; actions?: readonly IdsOfKind<S, "action">[] } & Addressed);
+  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[]; actions?: readonly IdsOfKind<S, "action">[]; when?: PageCondition } & Addressed);
+
+/**
+ * A page-level visibility condition (item 115), on a section or a view item: shown while the value of the declaration
+ * it names matches. `setting` names a setting of the screen (its draft value) or a probe fact (the screen's answer,
+ * through PageView's `probe`). Plain data: `equals` one value, or `in` a list of values, never both. `variant`
+ * compares a composite's variant (`variantOf` in declare.ts: `{ via: {…} }` is "via"), as a declaration's
+ * visibleWhen does. A failing condition hides the section or the view; no because words are drawn.
+ */
+export interface PageCondition {
+  setting: string;
+  equals?: unknown;
+  in?: readonly unknown[];
+  variant?: true;
+}
+
+/**
+ * A folded disclosure on a section or a group page item (item 68): closed by default, its body opened by its summary
+ * button. Plain data; drawn by the screen's fold drawer (FOLD_DRAWER from src/components/form/fold.tsx, passed as
+ * PageView's rowDrawers.fold; a fold without it throws naming the prop).
+ */
+export interface FoldSpec<S extends Screen = Screen> {
+  /** The summary line beside the toggle (plain words). */
+  summary: string;
+  /** Starts open when nothing else says; left out, closed (a blocking problem inside opens it on its own). */
+  open?: boolean;
+  /** A view (name in PageView views) drawn inside the summary after its words: a live dot and word or count. */
+  status?: string;
+  /**
+   * An exclusive fold group (Accounts' provider parts): this member is open while the choice setting `field` holds
+   * `value`; opening it picks `value` through the field's binding (the form saves as that setting does), and another
+   * member sharing the field closes it, so one is open at a time. A body mounts when first opened and stays mounted
+   * (hidden) while the screen is open, never unmounted by closing or another opening. `open` is not used with it.
+   */
+  exclusive?: { field: SettingIdsOf<S>; value: string };
+}
 
 /**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the
@@ -103,6 +145,10 @@ export interface Section<S extends Screen> {
    */
   suffix?: string;
   hint?: string;
+  /** Shown only while this condition holds (item 115): a page-level condition over the draft or a probe fact. */
+  when?: PageCondition;
+  /** Folded under its summary disclosure (item 68): the section's heading is its summary and its items its body. */
+  fold?: FoldSpec<S>;
   items: readonly PageItem<S>[];
 }
 

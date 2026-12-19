@@ -5,6 +5,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { EXCLUSIONS_RULE } from "../../shared/decision-limits";
+import type { FormSpec } from "../../shared/settings-kit";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 
 // @ts-expect-error untyped .mjs import
@@ -92,4 +95,148 @@ describe("list row", () => {
     assert.equal(count(html(() => rows.ListRow({ field: one })), /class="input input-mono"/g), 1);
     assert.equal(count(html(() => rows.ListRow({ field: two })), /class="input input-mono"/g), 2);
   });
+
+  test("item 95: a list row draws copy.title as the title attribute of its marked element", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["/a"] });
+    const out = html(() => rows.ListRow({ field, copy: { title: "Sessions in these folders are never checked." } }));
+    assert.match(out, /^<div class="field row-list" data-item="decisions\.exclusions"[^>]*title="Sessions in these folders are never checked\."/);
+    assert.doesNotMatch(html(() => rows.ListRow({ field })), /\stitle=/);
+  });
+});
+
+describe("list row: lines mode (item 17, decisions.exclusions)", () => {
+  test("splitLines trims each line and drops blanks, as the Folders rule reads them", () => {
+    assert.deepEqual(rows.splitLines("  ~/work \n\n/srv/x\r\n"), ["~/work", "/srv/x"]);
+    assert.deepEqual(rows.splitLines("\n  \n"), []);
+    assert.deepEqual(rows.splitLines("relative/path"), ["relative/path"]);
+  });
+
+  test("draws one textarea (rows from copy, mono, placeholder, label, one item per line) instead of lines and Add/Remove", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work", "/srv/x"] });
+    const out = html(() =>
+      rows.ListRow({
+        field,
+        copy: {
+          lines: { rows: 3 },
+          placeholder: "~/work/client",
+          hint: "One per line. Sessions in these folders, and their subfolders, are never checked.",
+        },
+      }),
+    );
+    assert.match(out, /<div class="field row-list" data-item="decisions\.exclusions">/);
+    assert.match(out, /<textarea[^>]*class="input textarea input-mono"/);
+    assert.match(out, /rows="3"/);
+    assert.equal(attr(out, "textarea", "placeholder"), "~/work/client");
+    assert.equal(attr(out, "textarea", "aria-label"), "Folders");
+    assert.equal(attr(out, "textarea", "spellcheck"), "false");
+    assert.equal(attr(out, "textarea", "value"), "~/work\n/srv/x");
+    assert.equal(count(out, /\<input\b/g), 0, "no line boxes beside the textarea");
+    assert.equal(count(out, />Add Item<\/button>/g), 0, "no add row");
+    assert.equal(count(out, />Remove<\/button>/g), 0, "no remove buttons");
+    assert.match(out, /data-item="decisions\.exclusions#applies"/);
+    assert.match(out, /One per line\. Sessions in these folders, and their subfolders, are never checked\./);
+    assert.doesNotMatch(out, /Changed|field-error|disabled/);
+  });
+
+  test("problem: the rule's own sentence (a relative path; 101 folders) is wired to the textarea (line 94)", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work", "relative"] });
+    const out = html(() => rows.ListRow({ field, copy: { lines: { rows: 3 } } }));
+    assert.equal(attr(out, "textarea", "aria-invalid"), "true");
+    assert.match(out, /<span class="field-error" id="setting-decisions\.exclusions-error" data-item="decisions\.exclusions#problems">"relative" isn't a full path\. Start it with \/ or ~\/\.<\/span>/);
+    assert.match(attr(out, "textarea", "aria-describedby") ?? "", /setting-decisions\.exclusions-error/);
+    const many = Array.from({ length: 101 }, (_, i) => `/srv/p${i}`);
+    const tooMany = await bindForTest("decisions.exclusions", { stored: many });
+    const manyOut = html(() => rows.ListRow({ field: tooMany, copy: { lines: { rows: 3 } } }));
+    assert.match(manyOut, /That's 101 folders\. Use at most 100\./);
+    // A picked list goes through the same rule's sentence.
+    const picked = await bindForTest("decisions.exclusions", { stored: [] });
+    picked.pick(rows.splitLines("  ~/work \n\nrelative \n"));
+    assert.deepEqual(picked.value(), ["~/work", "relative"]);
+    assert.equal(picked.problem(), EXCLUSIONS_RULE.issue("~/work\nrelative"));
+  });
+
+  test("disabled with why: the textarea waits and the reason is written; changed says Changed", async () => {
+    const off = await bindForTest("decisions.exclusions", { stored: ["~/work"] }, { disabled: () => "Saving…" });
+    const out = html(() => rows.ListRow({ field: off, copy: { lines: { rows: 3 } } }));
+    assert.match(out, /<textarea[^>]*\sdisabled/);
+    assert.match(out, /<span class="field-hint row-why" id="setting-decisions\.exclusions-why">Saving…<\/span>/);
+    const changed = await bindForTest("decisions.exclusions", { stored: [], picked: ["/a", "/b"] });
+    assert.match(html(() => rows.ListRow({ field: changed, copy: { lines: { rows: 3 } } })), /Changed/);
+  });
+});
+
+test("item 119: while the row's own form saves, every input and button is aria-disabled without native disabled; on again once it lands", async () => {
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
+  const spec: FormSpec<"decisions.exclusions"> = {
+    screen: "decisions",
+    label: "Test",
+    save: "staged",
+    settings: ["decisions.exclusions"],
+    read: async () => ({ values: { "decisions.exclusions": [] } }),
+    write: async () => {
+      await wait;
+      return { ok: true, read: { values: { "decisions.exclusions": ["~/a"] } } };
+    },
+  };
+  const form = createForm(spec, async () => new Response("{}"), plainCells);
+  await form.load();
+  const field = form.field("decisions.exclusions");
+  field.pick([""]);
+  const save = form.save();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(form.saving(), true, "the form's own write is in flight");
+  const out = html(() => rows.ListRow({ field }));
+  const tags = [...out.matchAll(/<(?:input|button)\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(tags.length, 3, "one line box, Remove and Add Item");
+  for (const tag of tags) {
+    assert.match(tag, /\saria-disabled="true"/, `aria-disabled while its own form saves: ${tag}`);
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(tag), `no native disabled (focus stays): ${tag}`);
+  }
+  release();
+  await save;
+  const after = html(() => rows.ListRow({ field }));
+  assert.doesNotMatch(after, /aria-disabled="true"|\sdisabled(?:=""|\s|>)/, "on again once the save landed");
+});
+
+test("item 133: while the list row's own form saves, its line inputs and textarea are readOnly and aria-disabled (no native disabled)", async () => {
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
+  const make = async (stored: string[]) => {
+    const spec: FormSpec<"decisions.exclusions"> = {
+      screen: "decisions",
+      label: "Test",
+      save: "staged",
+      settings: ["decisions.exclusions"],
+      read: async () => ({ values: { "decisions.exclusions": stored } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "decisions.exclusions": ["~/a", "~/b"] } } };
+      },
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const field = form.field("decisions.exclusions");
+    field.pick([...stored, "~/b"]);
+    const save = form.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(form.saving(), true);
+    return { field, save };
+  };
+  const lines = await make(["~/a"]);
+  const lineOut = html(() => rows.ListRow({ field: lines.field }));
+  for (const tag of [...lineOut.matchAll(/<(?:input|button)\b[^>]*>/g)].map((m) => m[0])) {
+    if (tag.startsWith("<input")) assert.match(tag, /\sreadonly\b/i, `line input readOnly while held: ${tag}`);
+    assert.match(tag, /\saria-disabled="true"/, `aria-disabled while held: ${tag}`);
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(tag), `no native disabled: ${tag}`);
+  }
+  const areaOut = html(() => rows.ListRow({ field: lines.field, copy: { lines: { rows: 4 } } }));
+  const area = /<textarea\b[^>]*>/.exec(areaOut)?.[0] ?? "";
+  assert.match(area, /\sreadonly\b/i, "textarea readOnly while held");
+  assert.match(area, /\saria-disabled="true"/);
+  assert.ok(!/\sdisabled(?:=""|\s|>)/.test(area), "no native disabled on the textarea");
+  release();
+  await lines.save;
+  const after = html(() => rows.ListRow({ field: lines.field }));
+  assert.doesNotMatch(after, /\sreadonly\b|aria-disabled="true"/i, "editable again once settled");
 });

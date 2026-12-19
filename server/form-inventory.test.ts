@@ -241,7 +241,12 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
+  { file: "src/components/DecisionSettings.tsx", name: "Cancel", why: "closes the key box and discards the typed key (DEC-018): a view-only local button, no declared action" },
+  { file: "src/components/DecisionSettings.tsx", name: "Replace Key", why: "opens the key box over a stored key (DEC-019): a view-only local button, no declared action" },
+  { file: "src/components/DecisionSettings.tsx", name: "Check Again", why: "re-reads the fallback model options after their read failed (DEC-028): a view-only local button, no declared action" },
+  { file: "src/components/DecisionSettings.tsx", name: "Suggested", why: "each suggestion button picks that whole fallback choice into the staged form (DEC-031): a view-only local button, no declared action" },
+];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,

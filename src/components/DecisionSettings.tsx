@@ -20,10 +20,11 @@ import {
   liveDecisionActions,
   liveDecisionSource,
 } from "../lib/decisions-draft";
-import { cancelKeyEdit, checkAgainOptions, confirmAndRemoveKey, createDecisionScreenWiring, createKeyAreaState, fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
+import { cancelKeyEdit, checkAgainOptions, createDecisionScreenWiring, createKeyAreaState, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
+import { LIST_ROW_DRAWER } from "./form/list-row";
 import { ModelRow } from "./form/model-row";
 import { PageView, type MultiFormWords } from "./form/page";
 import { ButtonRow, readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
@@ -255,8 +256,6 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
     const keyArea = createKeyAreaState(source());
     const editing = keyArea.editing;
     const setEditing = keyArea.setEditing;
-    const confirm = keyArea.confirm;
-    const setConfirm = keyArea.setConfirm;
     const key = (): DecisionKeyInfo | undefined => source().info()?.key;
     const env = () => key()?.source === "env";
     const present = () => key()?.present === true;
@@ -265,8 +264,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
     const removeAction = (): ActionBinding => source().actions().removeKey;
     const keyForm = () => keyFormOf(source());
     const savingKey = () => saveAction().running() || keyForm().saving();
-    const removingKey = () => removeAction().running();
-    const busy = () => savingKey() || removingKey();
+    const busy = () => savingKey() || removeAction().running();
     /** The key form's own failed save: the row says it under the box (`decisions.jev-key#failed`), once only. */
     const rowFailed = () => field.atOnce()?.state === "failed";
     /**
@@ -276,22 +274,6 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
     const refusal = (): string | null => {
       if (rowFailed()) return null;
       return saveAction().error()?.message ?? keyForm().error()?.message ?? null;
-    };
-    const removeError = () => removeAction().error()?.message ?? null;
-    const ask = (question: string) =>
-      new Promise<boolean>((resolve) => {
-        const prev = confirm();
-        if (prev) prev.resolve(false);
-        setConfirm({ question, resolve });
-      });
-    const pressRemove = () => {
-      void confirmAndRemoveKey(removeAction(), keyArea, ask);
-    };
-    const reply = (yes: boolean) => {
-      const c = confirm();
-      if (!c) return;
-      if (!yes) setConfirm(null);
-      c.resolve(yes);
     };
     return (
       <div class="stack-2" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
@@ -310,6 +292,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
               <button
                 type="button"
                 class="button button-ghost"
+                data-local="Cancel"
                 data-item="decisions.jev-key#cancel"
                 aria-describedby={readingId(field) || undefined}
                 disabled={busy() || field.disabled() !== null}
@@ -324,54 +307,26 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
             Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.
           </p>
         </Show>
-        <Show when={!showBox() && !env() && present() && !confirm()}>
+        <Show when={!showBox() && !env() && present()}>
           <div class="settings-delegate-actions">
-            <button
-              type="button"
-              class="button"
-              data-item="decisions.jev-key#replace"
-              aria-describedby={readingId(field) || undefined}
-              disabled={busy() || field.disabled() !== null}
-              onClick={() => {
-                keyForm().discard();
-                setEditing(true);
-              }}
-            >
-              Replace Key
-            </button>
-            <button
-              type="button"
-              class="button button-destructive"
-              data-item="decisions.remove-key"
-              aria-describedby={readingId(field) || undefined}
-              disabled={busy() || field.disabled() !== null}
-              onClick={pressRemove}
-            >
-              Remove Key
-            </button>
+            <Show when={removeAction().asking() === null}>
+              <button
+                type="button"
+                class="button"
+                data-local="Replace Key"
+                data-item="decisions.jev-key#replace"
+                aria-describedby={readingId(field) || undefined}
+                disabled={busy() || field.disabled() !== null}
+                onClick={() => {
+                  keyForm().discard();
+                  setEditing(true);
+                }}
+              >
+                Replace Key
+              </button>
+            </Show>
+            <ButtonRow action={removeAction()} look="destructive" />
           </div>
-        </Show>
-        <Show when={confirm()}>
-          {(c) => (
-            <div class="confirm" role="group" aria-label="Remove Key?" data-item="decisions.remove-key#confirm">
-              <p>{c().question}</p>
-              <div class="confirm-actions">
-                <button type="button" class="button button-ghost" aria-describedby={readingId(field) || undefined} disabled={removingKey()} onClick={() => reply(false)}>
-                  Cancel
-                </button>
-                <button type="button" class="button button-destructive" aria-describedby={readingId(field) || undefined} disabled={removingKey()} onClick={() => reply(true)}>
-                  {removingKey() ? "Removing…" : "Remove Key"}
-                </button>
-              </div>
-              <Show when={removeError()}>
-                {(e) => (
-                  <p class="field-error" role="alert">
-                    {e()}
-                  </p>
-                )}
-              </Show>
-            </div>
-          )}
         </Show>
         <Show when={refusal()}>{(m) => <p class="field-error" role="alert" data-item="decisions.jev-key#refused">{m()}</p>}</Show>
       </div>
@@ -400,18 +355,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
           Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
         </p>
-        {/* WAITING ON KIT 47: None as a kit switch over the same field for now so None can still be picked and saved. */}
-        <div class="choices" role="group" aria-label="Fallback model">
-          <div class="choice">
-            <SwitchRow field={fallbackNoneField(field)} />
-          </div>
-          <div class="choice" data-item="decisions.fallback#model">
-            <span class="choice-text">
-              <span class="choice-title">A model</span>
-            </span>
-            <ModelRow field={field} copy={{ picker: "worker" }} />
-          </div>
-        </div>
+        <ModelRow field={field} copy={{ picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } }} />
         <Show when={choice() && failed()}>
           <div data-item="decisions.fallback#options-unchecked">
             <Banner
@@ -419,7 +363,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
               title="Couldn't check which models are offered."
               body="Your saved choice stays, marked not verified."
               action={
-                <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} onClick={() => checkAgainOptions(source())}>
+                <button type="button" class="button button-sm" data-local="Check Again" aria-describedby={readingId(field) || undefined} onClick={() => checkAgainOptions(source())}>
                   Check Again
                 </button>
               }
@@ -440,6 +384,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                 <button
                   type="button"
                   class="button button-sm button-ghost"
+                  data-local="Suggested"
                   aria-describedby={readingId(field) || undefined}
                   disabled={field.disabled() !== null || sameChoice(choice(), s)}
                   onClick={() => field.pick({ ...s })}
@@ -476,6 +421,9 @@ export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = { "dec
 /** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
 export { DECISIONS_FORM_OPTIONS };
 
+/** The row drawers PageView needs for the page's own rows (Kit item 138): Folders is a `list` row. */
+export const DECISIONS_ROW_DRAWERS = { list: LIST_ROW_DRAWER };
+
 /**
  * Settings → Decisions (§app.decisions): who answers the small yes/no and pick-one questions behind "needs you"
  * flags, reconciled decisions and message labels, and which of those run. Drawn by the Settings kit from its page
@@ -492,6 +440,7 @@ export function DecisionSettingsSection() {
       views={DECISIONS_VIEWS}
       editors={DECISIONS_EDITORS}
       actions={DECISIONS_ACTIONS}
+      rowDrawers={DECISIONS_ROW_DRAWERS}
     />
   );
 }

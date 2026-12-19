@@ -9,7 +9,7 @@ import type {
   WorkerChoice,
 } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
-import { noWarnings, REMOVE_KEY_QUESTION, type PlacedWarnings } from "./decision-form";
+import { noWarnings, type PlacedWarnings } from "./decision-form";
 import { liveDecisionActions } from "./decisions-draft";
 import type { DecisionSource } from "./decisions-screen";
 import { createAction } from "./settings-kit/actions";
@@ -31,7 +31,8 @@ export interface DecisionSnapshot {
   notes?: PlacedWarnings | null;
   formError?: { message: string; partial: boolean } | null;
   keyEditing?: boolean;
-  keyConfirm?: string | null;
+  /** Remove Key's confirm is open on the action binding (Kit item 65: press with an ask that waits). */
+  keyConfirm?: boolean;
   keyBusy?: "save" | "remove" | null;
   keyRefusal?: string | null;
   keyRemoveError?: string | null;
@@ -50,6 +51,9 @@ function snapshotAction(base: ActionBinding, over: { error?: { message: string; 
     running: () => base.running(),
     error: () => (over.error !== undefined ? over.error : base.error()),
     disabled: () => (over.disabled !== undefined ? over.disabled() : base.disabled()),
+    asking: () => base.asking(),
+    typed: () => base.typed(),
+    input: (raw: string) => base.input(raw),
   };
 }
 
@@ -57,6 +61,13 @@ function snapshotAction(base: ActionBinding, over: { error?: { message: string; 
 function runningAction(base: ActionBinding, busy: string): ActionBinding {
   const a = createAction(base.decl, () => new Promise<never>(() => {}), NO_TRANSPORT, plainCells, { busy });
   void a.press(() => Promise.resolve(true));
+  return a;
+}
+
+/** An action binding whose confirm is open now, with an ask that waits (Kit item 65): R1's confirm state. */
+function confirmingAction(base: ActionBinding): ActionBinding {
+  const a = createAction(base.decl, () => new Promise<never>(() => {}), NO_TRANSPORT, plainCells);
+  void a.press(() => new Promise<never>(() => {}));
   return a;
 }
 
@@ -75,8 +86,10 @@ export function snapshotSource(snap: DecisionSnapshot, forms: readonly FormBindi
   const removeKey = snap.keyBusy === "remove"
     ? runningAction(liveDecisionActions.removeKey, "Removing…")
     : snap.keyRemoveError
-      ? snapshotAction(liveDecisionActions.removeKey, { error: { message: snap.keyRemoveError, partial: false }, disabled: () => snap.keyRemoveError! })
-      : liveDecisionActions.removeKey;
+      ? snapshotAction(liveDecisionActions.removeKey, { error: { message: snap.keyRemoveError, partial: false }, disabled: () => null })
+      : snap.keyConfirm
+        ? confirmingAction(liveDecisionActions.removeKey)
+        : snapshotAction(liveDecisionActions.removeKey, { disabled: () => null });
   return {
     forms: () => forms,
     info: () => snap.info ?? null,
@@ -88,7 +101,6 @@ export function snapshotSource(snap: DecisionSnapshot, forms: readonly FormBindi
     formError: () => snap.formError ?? staged()?.error() ?? null,
     actions: () => ({ test, saveKey, removeKey }),
     keyEditing: () => snap.keyEditing === true,
-    keyConfirm: () => snap.keyConfirm ?? null,
   };
 }
 
@@ -296,19 +308,18 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
   },
   "key-confirm": {
     shows: ["decisions.remove-key#confirm"],
-    snapshot: { info: info({ key: KEY_UNVERIFIED }), options: OPTIONS, optionsFailed: false, keyConfirm: REMOVE_KEY_QUESTION },
+    snapshot: { info: info({ key: KEY_UNVERIFIED }), options: OPTIONS, optionsFailed: false, keyConfirm: true },
   },
   "key-removing": {
-    shows: ["decisions.remove-key#confirm"],
-    snapshot: { info: info({ key: KEY_UNVERIFIED }), options: OPTIONS, optionsFailed: false, keyConfirm: REMOVE_KEY_QUESTION, keyBusy: "remove" },
+    shows: ["decisions.remove-key"],
+    snapshot: { info: info({ key: KEY_UNVERIFIED }), options: OPTIONS, optionsFailed: false, keyBusy: "remove" },
   },
   "key-remove-failed": {
-    shows: ["decisions.remove-key#confirm"],
+    shows: ["decisions.remove-key"],
     snapshot: {
       info: info({ key: KEY_UNVERIFIED }),
       options: OPTIONS,
       optionsFailed: false,
-      keyConfirm: REMOVE_KEY_QUESTION,
       keyRemoveError: "The server isn't reachable. The key is still stored.",
     },
   },

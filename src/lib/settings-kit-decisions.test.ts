@@ -163,7 +163,7 @@ function keyServer(reply: "ok" | { status: number; body: unknown }) {
 
 test("the key form: never reads a key back, trims and stores it; a key Jev rejects is refused in the screen's words", async () => {
   const { state, t } = keyServer("ok");
-  const form = createForm(DECISIONS_KEY_FORM, t, plainCells);
+  const form = createForm(DECISIONS_KEY_FORM, t, plainCells, { available: () => true });
   await form.load();
   assert.equal(form.field("decisions.jev-key").value(), "");
   form.field("decisions.jev-key").input("  proof-key-aaaaaaaaaaaaaaaa  ");
@@ -172,7 +172,7 @@ test("the key form: never reads a key back, trims and stores it; a key Jev rejec
   assert.equal(form.field("decisions.jev-key").text(), "", "the key is never shown again after it saves");
 
   const rejected = keyServer({ status: 422, body: { present: false, status: "rejected", message: "That key was revoked." } });
-  const second = createForm(DECISIONS_KEY_FORM, rejected.t, plainCells);
+  const second = createForm(DECISIONS_KEY_FORM, rejected.t, plainCells, { available: () => true });
   await second.load();
   second.field("decisions.jev-key").input("proof-key-bbbbbbbbbbbbbbbb");
   const out = await second.save();
@@ -181,7 +181,7 @@ test("the key form: never reads a key back, trims and stores it; a key Jev rejec
 
   // A key that fails the box's own rule (JEV_KEY_RULE, declared on decisions.jev-key) is never sent; the box says why.
   const short = keyServer({ status: 400, body: { error: "That doesn't look like a Jev key." } });
-  const third = createForm(DECISIONS_KEY_FORM, short.t, plainCells);
+  const third = createForm(DECISIONS_KEY_FORM, short.t, plainCells, { available: () => true });
   await third.load();
   third.field("decisions.jev-key").input("short");
   assert.equal(third.field("decisions.jev-key").problem(), "That doesn't look like a Jev key.");
@@ -190,7 +190,7 @@ test("the key form: never reads a key back, trims and stores it; a key Jev rejec
 
   // A key the box takes and the server refuses answers in the server's words, then "The key wasn't saved." (DEC-016).
   const refusedServer = keyServer({ status: 400, body: { error: "Paste a key." } });
-  const fourth = createForm(DECISIONS_KEY_FORM, refusedServer.t, plainCells);
+  const fourth = createForm(DECISIONS_KEY_FORM, refusedServer.t, plainCells, { available: () => true });
   await fourth.load();
   fourth.field("decisions.jev-key").input("proof-key-cccccccccccccccc");
   const refused = await fourth.save();

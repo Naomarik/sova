@@ -11,6 +11,7 @@ await r1Render("decisions", {
   views: "DECISIONS_VIEWS",
   editors: "DECISIONS_EDITORS",
   actions: "DECISIONS_ACTIONS",
+  rowDrawers: "DECISIONS_ROW_DRAWERS",
   options: "DECISIONS_FORM_OPTIONS",
   states: "DECISIONS_STATES",
 });

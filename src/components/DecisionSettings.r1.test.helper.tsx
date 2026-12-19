@@ -12,6 +12,7 @@ import {
   DECISIONS_ACTIONS,
   DECISIONS_EDITORS,
   DECISIONS_FORM_OPTIONS,
+  DECISIONS_ROW_DRAWERS,
   DECISIONS_VIEWS,
   DECISIONS_WORDS,
   DecisionSettingsSection,
@@ -23,6 +24,7 @@ export {
   DECISIONS_ACTIONS,
   DECISIONS_EDITORS,
   DECISIONS_FORM_OPTIONS,
+  DECISIONS_ROW_DRAWERS,
   DECISIONS_VIEWS,
   DECISIONS_WORDS,
   DecisionSettingsSection,
@@ -84,14 +86,14 @@ export const DECISIONS_STATES: Readonly<Record<string, DecisionsState>> = Object
         const snap: DecisionSnapshot = state.snapshot;
         const source = snapshotSource(snap, ctx.forms);
         for (const form of ctx.forms) setFormSource(form, source);
-        // The actions this state has running: the only buttons it may draw busy (R1's named states, item 42).
+        // The state's own action bindings: the snapshot source draws them in the editors, and R1 sees which are running
+        // or asking (Kit item 65: a named state opens Remove Key's confirm on its binding).
         const acts = source.actions();
-        const running: Record<string, ActionBinding> = {};
-        if (snap.testBusy) running["decisions.test"] = acts.test;
-        if (snap.keyBusy === "save") running["decisions.save-key"] = acts.saveKey;
-        if (snap.keyBusy === "remove") running["decisions.remove-key"] = acts.removeKey;
         state.edit?.(ctx.forms);
-        const bindings: DecisionsBindings = { views: makeDecisionsViews(source), ...(Object.keys(running).length ? { actions: running } : {}) };
+        const bindings: DecisionsBindings = {
+          views: makeDecisionsViews(source),
+          actions: { "decisions.test": acts.test, "decisions.save-key": acts.saveKey, "decisions.remove-key": acts.removeKey },
+        };
         const keyLive = name === "key-saved" || name === "key-removed";
         if (!state.save && !keyLive) return bindings;
         return (async (): Promise<DecisionsBindings> => {

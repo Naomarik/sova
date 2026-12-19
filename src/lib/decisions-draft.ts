@@ -8,7 +8,7 @@ import { joinFooter } from "./settings-draft";
 import { clearDecisionWarnings, DECISIONS_FORM, DECISIONS_KEY_FORM, decisionWarnings } from "./settings-forms/decisions";
 import { createAction } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
-import { createForm, type FormOptions } from "./settings-kit/form";
+import { createForm, type ScreenFormOptions } from "./settings-kit/form";
 import { route } from "./settings-kit/http";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 import { announce } from "./ui-state";
@@ -16,22 +16,27 @@ import { announce } from "./ui-state";
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
-/** A screen's options for each of its forms (after Kit's ScreenFormOptions export lands on the trunk). */
-type ScreenFormOptions = (spec: FormSpec<any>, forms: () => readonly FormBinding<any>[]) => FormOptions;
-
 /**
- * The screen's form options, one function the page and R1 both use (kit-shapes-round2 item 31): while the staged
- * form saves (with the footer), the key area waits too: nothing leaves half-changed.
+ * Makes the screen's form options for both forms, one function the page and R1 both use (kit-shapes-round2 item 31):
+ * while the staged form saves (with the footer), the key area waits too: nothing leaves half-changed; and
+ * `decisions.jev-key` is available only while the key isn't from SOVA_JEV_KEY (`keyFromEnv`), the declaration's own
+ * `available` condition (Kit contract change 28).
  */
-export const DECISIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
-  if (spec.label !== "Jev key") return {};
-  return {
-    locked: () => {
-      const stagedForm = forms().find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
-      return stagedForm?.saving() ? "Saving…" : null;
-    },
+export function decisionsFormOptions(keyFromEnv: () => boolean = () => false): ScreenFormOptions {
+  return (spec, forms) => {
+    if (spec.label !== "Jev key") return {};
+    return {
+      locked: () => {
+        const stagedForm = forms().find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
+        return stagedForm?.saving() ? "Saving…" : null;
+      },
+      available: (when) => when !== "jev-key-not-from-env" || !keyFromEnv(),
+    };
   };
-};
+}
+
+/** The screen's own form options as the page's render check makes its forms (no key from the environment). */
+export const DECISIONS_FORM_OPTIONS: ScreenFormOptions = decisionsFormOptions();
 
 /** What the screen's live wiring is given: the page passes the real transport, cells, announce and reads; tests pass stand-ins. */
 export interface DecisionsLiveOptions {
@@ -106,8 +111,9 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
   };
 
   const forms: FormBinding<any>[] = [];
-  const staged = createForm(stagedSpec, transport, cells, DECISIONS_FORM_OPTIONS(DECISIONS_FORM, () => forms));
-  const keyForm = createForm(keySpec, transport, cells, DECISIONS_FORM_OPTIONS(DECISIONS_KEY_FORM, () => forms));
+  const formOptions = decisionsFormOptions(() => info.get()?.key.source === "env");
+  const staged = createForm(stagedSpec, transport, cells, formOptions(DECISIONS_FORM, () => forms));
+  const keyForm = createForm(keySpec, transport, cells, formOptions(DECISIONS_KEY_FORM, () => forms));
   forms.push(staged, keyForm);
 
   /** Test Decisions: one canned check through the saved chain (DEC-022, DEC-023). */
@@ -134,7 +140,11 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
       disabled: () => {
         // A failed read says nothing of its own, never the server's words; the page banner says why (V1).
         if (staged.loadError() !== null || keyForm.loadError() !== null) return "";
-        const why = staged.field("decisions.jev").disabled() ?? keyForm.field("decisions.jev-key").disabled();
+        const stagedWhy = staged.field("decisions.jev").disabled();
+        // The key's own availability (the key comes from SOVA_JEV_KEY) keeps the key box off, never Test Decisions.
+        const availableWhy = DECISIONS["decisions.jev-key"].available?.because;
+        const keyWhy = keyForm.field("decisions.jev-key").disabled();
+        const why = stagedWhy ?? (keyWhy !== null && keyWhy !== availableWhy ? keyWhy : null);
         if (why) return why;
         const i = info.get();
         return i && !i.chain.ready ? "Nobody can answer right now." : null;
@@ -174,6 +184,11 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     },
     transport,
     cells,
+    {
+      busy: "Removing…",
+      // The key row's own off reason (staged save lock, not read yet, the key from the environment) holds it too.
+      disabled: () => keyForm.field("decisions.jev-key").disabled(),
+    },
   );
 
   const actions = { test, saveKey, removeKey };
@@ -191,7 +206,6 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     formError: () => staged.error(),
     actions: () => actions,
     keyEditing: () => false,
-    keyConfirm: () => null,
     readOptions,
   };
 

@@ -99,12 +99,12 @@
     },
     "DEC-020": {
       "kind": "button",
-      "text": "\"Remove Key\" (destructive): asks first — saves: action; kept: n/a; src/components/DecisionSettings.tsx:247",
+      "text": "Button \"Remove Key\" (destructive): asks first; \"Removing…\" while removing; on failure \"<reason> The key is still stored.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:247",
       "to": "decisions.remove-key"
     },
     "DEC-021": {
       "kind": "confirm",
-      "text": "Inline: \"The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.\" with \"Cancel\" and \"Remove Key\" (\"Removing…\"); says \"Jev key removed.\"; on failure \"<reason> The key is still stored.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:254-262, :124",
+      "text": "Inline: \"The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.\" with \"Cancel\" and \"Remove Key\"; says \"Jev key removed.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:254-262, :124",
       "to": "decisions.remove-key#confirm"
     },
     "DEC-022": {
@@ -134,7 +134,7 @@
     },
     "DEC-027": {
       "kind": "option",
-      "text": "\"A model\": shows one worker row (Backend, Model, Effort), named \"Fallback model\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:340-358",
+      "text": "\"A model\": shows one worker row (Backend, Model, Effort), named by the Fallback model legend on the row — saves: footer; kept: same; src/components/DecisionSettings.tsx:340-358",
       "to": "decisions.fallback#model"
     },
     "DEC-028": {

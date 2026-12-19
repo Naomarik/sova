@@ -12,6 +12,7 @@ import type { ActionBinding, FormBinding, Transport } from "../../shared/setting
 import { PAGE } from "./settings-pages/decisions";
 import { snapshotSource } from "./decisions-states.test.helper";
 import { setFormSource, type DecisionSource } from "./decisions-screen";
+import { DECISIONS_FORM_OPTIONS } from "./decisions-draft";
 import { DECISIONS_FORM, DECISIONS_KEY_FORM } from "./settings-forms/decisions";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -20,17 +21,20 @@ import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 const componentUrl = new URL("../components/DecisionSettings.r1.test.helper.tsx", import.meta.url);
-const { PageView, words, views, editors, actions } = await loadR1Screen("decisions", {
+const { PageView, words, views, editors, actions, rowDrawers } = await loadR1Screen("decisions", {
   component: componentUrl,
   words: "DECISIONS_WORDS",
   views: "DECISIONS_VIEWS",
   editors: "DECISIONS_EDITORS",
   actions: "DECISIONS_ACTIONS",
+  rowDrawers: "DECISIONS_ROW_DRAWERS",
 });
 type ScreenModule = {
   DECISIONS_STATES: Readonly<{
     [name: string]: { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): unknown };
   }>;
+  DECISIONS_ROW_DRAWERS: { list?: unknown };
+  DecisionSettingsSection(): unknown;
   makeDecisionsViews(source: DecisionSource): Readonly<Record<string, () => unknown>>;
 };
 const screen = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
@@ -81,7 +85,9 @@ function fakeServer() {
 
 async function loadedForms(): Promise<readonly FormBinding<any>[]> {
   const { t } = fakeServer();
-  const forms = [createForm(DECISIONS_FORM, t, plainCells), createForm(DECISIONS_KEY_FORM, t, plainCells)] as FormBinding<any>[];
+  const forms: FormBinding<any>[] = [];
+  forms.push(createForm(DECISIONS_FORM, t, plainCells, DECISIONS_FORM_OPTIONS(DECISIONS_FORM, () => forms)));
+  forms.push(createForm(DECISIONS_KEY_FORM, t, plainCells, DECISIONS_FORM_OPTIONS(DECISIONS_KEY_FORM, () => forms)));
   for (const f of forms) await f.load();
   return forms;
 }
@@ -93,14 +99,14 @@ async function renderState(name?: string): Promise<{ out: string; forms: readonl
       views?: Readonly<Record<string, () => unknown>>;
       actions?: Readonly<Record<string, ActionBinding>>;
     };
-    const out = html(() => PageView({ page: PAGE, forms, words, views: b.views ?? views, editors, actions: { ...actions, ...b.actions } }));
+    const out = html(() => PageView({ page: PAGE, forms, words, views: b.views ?? views, editors, actions: { ...actions, ...b.actions }, rowDrawers }));
     return { out, forms };
   }
   // The read state over the live views and editors, drawn over the test's own forms: the same factory, a stand-in
   // source with no server answer yet.
   const source = snapshotSource({}, forms);
   for (const f of forms) setFormSource(f, source);
-  const out = html(() => PageView({ page: PAGE, forms, words, views: screen.makeDecisionsViews(source), editors, actions }));
+  const out = html(() => PageView({ page: PAGE, forms, words, views: screen.makeDecisionsViews(source), editors, actions, rowDrawers }));
   return { out, forms };
 }
 
@@ -168,12 +174,34 @@ test("DEC-036: while a feature switch is on and nobody can answer, its hint is t
   assert.ok(textOf(elementsOf(answerable, "decisions.reconcile")[0] ?? "").includes(reconcileHint), "the normal hint didn't come back when Jev can answer");
 });
 
-test("DEC-026: None is a kit control over the fallback field, not a static box", async () => {
-  const { out } = await renderState("fallback-chain");
-  const none = elementsOf(out, "decisions.fallback#none")[0] ?? "";
-  assert.ok(none.length > 0, "the None option is drawn");
-  assert.match(none, /<input\b[^>]*role="switch"/, "None is a control that can be picked, not a static div");
-  assert.match(textOf(none), /None/);
+test("DEC-025/026/027: None and A model are kit choice cards over the fallback field, and the picker shows under A model", async () => {
+  // The read state: a fallback of none draws both cards and no picker; no interim None switch remains.
+  const { out } = await renderState();
+  const noneCard = elementsOf(out, "decisions.fallback#none")[0] ?? "";
+  assert.ok(noneCard.length > 0, "the None card is drawn");
+  assert.match(noneCard, /<label class="choice" data-item="decisions\.fallback#none">[\s\S]*?<input\b[^>]*type="radio"/, "None is a kit choice card with a radio");
+  assert.match(textOf(noneCard), /None/);
+  const modelCard = elementsOf(out, "decisions.fallback#model").find((el) => /<input\b[^>]*type="radio"/.test(el)) ?? "";
+  assert.match(textOf(modelCard), /A model/, "A model is the other card, on decisions.fallback#model");
+  assert.doesNotMatch(noneCard, /role="switch"/, "the interim None switch is gone");
+  assert.ok(!elementsOf(out, "decisions.fallback").some((el) => /role="switch"/.test(el)), "the fallback row draws no switch");
+  // A saved model: the A model card is checked and the worker picker shows under decisions.fallback#model.
+  const { out: saved } = await renderState("fallback-chain");
+  const savedCard = elementsOf(saved, "decisions.fallback#model").find((el) => /<input\b[^>]*type="radio"/.test(el)) ?? "";
+  assert.match(savedCard, /<input\b[^>]*type="radio"[^>]*checked/, "A model is checked with a saved fallback");
+  const picker = elementsOf(saved, "decisions.fallback#model").find((el) => /<select\b/.test(el)) ?? "";
+  assert.ok(picker.length > 0, "the picker is drawn under decisions.fallback#model");
+  assert.match(textOf(picker), /Backend[\s\S]*Model[\s\S]*Effort/);
+  assert.match(textOf(elementsOf(saved, "decisions.fallback")[0] ?? ""), /Fallback model/, "the row keeps its Fallback model legend");
+});
+
+test("the screen component passes PageView its row drawers, so Folders draws as the kit list row (Kit item 138)", async () => {
+  assert.ok(screen.DECISIONS_ROW_DRAWERS.list, "the screen's own module exports the list drawer");
+  // SSR of the component itself: onMount does not run, so it reads nothing and draws the page's rows over its forms.
+  const out = html(() => screen.DecisionSettingsSection());
+  const folders = elementsOf(out, "decisions.exclusions")[0] ?? "";
+  assert.ok(folders.length > 0, "Folders is drawn");
+  assert.match(folders, /class="field row-list"/, "Folders is drawn through the list drawer PageView was given, never a blank row");
 });
 
 test("every named state draws all the parity targets it says it shows", async () => {
@@ -211,9 +239,9 @@ test("the named states draw the brief's words: key area, fallback warnings, chai
     ["jev-env", "decisions.jev-key#from-env", /The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here\./],
     ["key-refused", "decisions.jev-key#refused", /Jev didn't accept that key, so it wasn't saved\. That key was revoked\./],
     ["key-not-saved", "decisions.jev-key#refused", /Paste the whole key: 20 to 512 characters, no spaces\. The key wasn't saved\./],
-    ["key-confirm", "decisions.remove-key#confirm", /The stored key is deleted from this machine\. Jev stays switched on but can't answer until you save another\.[\s\S]*Cancel[\s\S]*Remove Key/],
-    ["key-removing", "decisions.remove-key#confirm", /Removing…/],
-    ["key-remove-failed", "decisions.remove-key#confirm", /The key is still stored\./],
+    ["key-confirm", "decisions.remove-key#confirm", /The stored key is deleted from this machine\. Jev stays switched on but can't answer until you save another\.[\s\S]*Remove Key[\s\S]*Cancel/],
+    ["key-removing", "decisions.remove-key", /Removing…/],
+    ["key-remove-failed", "decisions.remove-key", /The key is still stored\./],
     ["test-ok", "decisions.test#result", /Answered by Jev in 0\.4 s\./],
     ["test-fellback", "decisions.test#result", /Answered by haiku in 4\.1 s, after Jev was rate-limited\./],
     ["test-failure-timeout", "decisions.test#result", /No answer\. Jev timed out\. No answer in 8 s\./],

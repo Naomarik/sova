@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DecisionKeyInfo, DecisionProbeResult, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
-import { createDecisionsLive } from "./decisions-draft";
-import { cancelKeyEdit, checkAgainOptions, confirmAndRemoveKey } from "./decisions-screen";
-import { fallbackNoneField } from "./decisions-screen";
+import { createDecisionsLive, decisionsFormOptions } from "./decisions-draft";
+import { cancelKeyEdit, checkAgainOptions } from "./decisions-screen";
+import { DECISIONS_KEY_FORM } from "./settings-forms/decisions";
 import { plainCells } from "./settings-kit/cells";
 
 const HAIKU = { backend: "claude-code" as const, model: "claude-haiku-5-5", effort: "low" };
@@ -233,6 +233,7 @@ test("the key area is locked while the staged form saves", async () => {
   assert.equal(live.staged.saving(), true, "the staged form is saving");
   const keyField = live.keyForm.field("decisions.jev-key" as never) as unknown as { disabled(): string | null };
   assert.equal(keyField.disabled(), "Saving…", "the key area is locked while the staged form saves");
+  assert.equal(live.actions.removeKey.disabled(), "Saving…", "Remove Key waits on the same lock");
 });
 
 test("the live page shows a save's notes by section", async () => {
@@ -249,20 +250,37 @@ test("the live page shows a save's notes by section", async () => {
   assert.deepEqual(notes?.features, [featureNote], "the features' note is placed under the switches");
 });
 
-test("a saved fallback can be set back to None (V3)", async () => {
+test("a saved fallback can be set back to None (V3): the None card picks null over a saved model", async () => {
   const { s, live } = liveFor({ doc: { fallback: HAIKU } });
   await live.open();
   const field = live.staged.field("decisions.fallback" as never);
   assert.deepEqual(field.value(), HAIKU, "the saved model is the field's value");
-  const none = fallbackNoneField(field);
-  assert.equal(none.value(), false, "None's switch is off while a model is saved");
-  none.pick(true);
-  assert.equal(field.value(), null, "picking None sets the model field to none");
-  assert.equal(none.value(), true, "None's switch is on at none");
+  // Kit's chooseNone on the None card picks null when a model is held (src/components/form/model-row.tsx).
+  field.pick(null);
+  assert.equal(field.value(), null, "picking the None card sets the model field to none");
   const out = await live.staged.save();
   assert.equal(out.status, "saved");
   assert.equal(s.puts[0]!.fallback, null, "saving writes fallback null");
   assert.equal(s.doc.fallback, null, "the owner reads the saved null");
+});
+
+test("the key form's available option holds decisions.jev-key off only while the key comes from SOVA_JEV_KEY (contract change 28)", async () => {
+  const env = liveFor({ key: { present: true, last4: "ab12", source: "env", status: "unverified" }, chainReady: true });
+  await env.live.open();
+  const keyField = env.live.keyForm.field("decisions.jev-key" as never) as unknown as { disabled(): string | null };
+  assert.equal(
+    keyField.disabled(),
+    "The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.",
+    "available false gives the declaration's own reason",
+  );
+  assert.equal(env.live.actions.test.disabled(), null, "Test Decisions stays available with an environment key");
+  const file = liveFor({ key: { present: true, last4: "ab12", source: "file", status: "ok" } });
+  await file.live.open();
+  assert.equal((file.live.keyForm.field("decisions.jev-key" as never) as unknown as { disabled(): string | null }).disabled(), null, "a stored file key leaves the key field available");
+  const fromEnv = decisionsFormOptions(() => true)(DECISIONS_KEY_FORM, () => []);
+  assert.equal(fromEnv.available?.("jev-key-not-from-env"), false, "the declared condition is off while the key comes from SOVA_JEV_KEY");
+  const fromFile = decisionsFormOptions(() => false)(DECISIONS_KEY_FORM, () => []);
+  assert.equal(fromFile.available?.("jev-key-not-from-env"), true, "on for a key from the file");
 });
 
 test("leaving and reopening the screen clears the Test Decisions result, the last save's notes and the key box's typed text", async () => {
@@ -316,26 +334,32 @@ test("removing a saved key clears the earlier save's 'Saved.' line under the key
   assert.equal(live.source.info()?.key.present, false, "the key is gone");
 });
 
-test("a removal that lands closes the Remove Key question; a failed one leaves it open", async () => {
-  const ui = (question: string | null) => {
-    let confirm: { question: string; resolve: (yes: boolean) => void } | null = question ? { question, resolve() {} } : null;
-    return {
-      editing: () => false,
-      setEditing() {},
-      confirm: () => confirm,
-      setConfirm: (next: typeof confirm) => {
-        confirm = next;
-      },
-    };
-  };
-  const action = (status: "saved" | "failed") =>
-    ({ press: async () => (status === "saved" ? { status: "saved", notes: [] } : { status: "failed", message: "no", partial: false }) }) as never;
-  const landed = ui("Remove Key?");
-  await confirmAndRemoveKey(action("saved"), landed, () => Promise.resolve(true));
-  assert.equal(landed.confirm(), null, "a removal that lands closes the question");
-  const failed = ui("Remove Key?");
-  await confirmAndRemoveKey(action("failed"), failed, () => Promise.resolve(true));
-  assert.ok(failed.confirm() !== null, "a failed removal leaves the question open");
+test("Remove Key asks its declared question through the action first; a no sends nothing and closes the confirm", async () => {
+  const { s, live } = liveFor({ key: { present: true, last4: "ab12", source: "file", status: "ok" } });
+  await live.open();
+  let answer!: (yes: boolean) => void;
+  const pending = live.actions.removeKey.press(() => new Promise<boolean>((resolve) => (answer = resolve)));
+  assert.equal(
+    live.actions.removeKey.asking()?.question,
+    "The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.",
+    "the declaration's own question is open on the action (Kit item 65)",
+  );
+  answer(false);
+  assert.deepEqual(await pending, { status: "skipped", why: "clean" });
+  assert.equal(live.actions.removeKey.asking(), null, "the confirm closes when answered");
+  assert.equal(s.key.present, true, "a no deletes nothing");
+  assert.ok(!s.calls.includes("DELETE /api/settings/decisions/key"), "a no sends no DELETE");
+});
+
+test("a removal that lands clears its open confirm (Kit item 65) and announces once", async () => {
+  const { s, live, announces } = liveFor({ key: { present: true, last4: "ab12", source: "file", status: "ok" } });
+  await live.open();
+  const pending = live.actions.removeKey.press(() => Promise.resolve(true));
+  assert.ok(live.actions.removeKey.asking() !== null, "the question is open while it is asked");
+  assert.equal((await pending).status, "saved");
+  assert.equal(live.actions.removeKey.asking(), null, "the confirm is closed once the ask is answered");
+  assert.equal(s.key.present, false, "the key is deleted");
+  assert.deepEqual(announces, ["Jev key removed."], "removed is announced once");
 });
 
 test("Cancel in the key box discards what was typed and closes the box", async () => {
@@ -344,7 +368,7 @@ test("Cancel in the key box discards what was typed and closes the box", async (
   const field = live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void; text(): string };
   field.input(`ts_${"a".repeat(32)}`);
   let editing = true;
-  cancelKeyEdit(live.keyForm, { editing: () => editing, setEditing: (v: boolean) => (editing = v), confirm: () => null, setConfirm() {} });
+  cancelKeyEdit(live.keyForm, { editing: () => editing, setEditing: (v: boolean) => (editing = v) });
   assert.equal(field.text(), "", "Cancel discards the typed key");
   assert.equal(editing, false, "Cancel closes the box");
 });

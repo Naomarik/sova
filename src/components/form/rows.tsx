@@ -455,6 +455,11 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     get "aria-disabled"() {
       return off().ariaDisabled;
     },
+    // Item 133: a box held while its own write runs is readOnly too, so typing is blocked (and keeps focus).
+    // Undefined when not held: a false boolean attribute renders readOnly="false", which still makes the box read-only.
+    get readOnly() {
+      return off().ariaDisabled === "true" ? true : undefined;
+    },
     get describedBy() {
       return [readingId(field), why() && `${fid}-why`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
@@ -748,6 +753,7 @@ export function ButtonRow(props: ButtonRowProps) {
                           if (!action.running()) action.input(v);
                         }}
                         aria-disabled={action.running() ? "true" : undefined}
+                        readOnly={action.running() ? true : undefined}
                       />
                     </div>
                   )}

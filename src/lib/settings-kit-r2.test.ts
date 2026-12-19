@@ -516,6 +516,28 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
   });
 });
 
+test("item 134: R2 accepts a condition naming a declared fact (mesh.on) and prepares it through the world's fact answer", async () => {
+  const FACTED = setting<boolean>({
+    id: "organizations.r2-facted",
+    kind: "switch",
+    label: "R2 facted",
+    default: false,
+    visibleWhen: { setting: "mesh.on", equals: true, because: "Turn on the mesh first." },
+    store: "baton",
+    key: "r2Facted",
+    save: "staged",
+    followers,
+  });
+  const seen: [string, unknown][] = [];
+  const world = stubWorld([FACTED]);
+  world.setFact = (id, value) => {
+    seen.push([id, value]);
+  };
+  const failed = await runChecks(FACTED, world);
+  assert.deepEqual(failed, [], `checks failed on a fact-conditioned setting: ${failed.join("; ")}`);
+  assert.deepEqual(seen[0], ["mesh.on", true], "the fact answer is set to the condition's equals before the edges are driven");
+});
+
 describe("R2 generator: each planned break turns its named test red", () => {
   test("a field model that drops half-typed text → '<id>: keeps every half-typed raw string as typed'", async () => {
     const failed = await runChecks(NUM, stubWorld([NUM], { dropHalfTyped: true }));

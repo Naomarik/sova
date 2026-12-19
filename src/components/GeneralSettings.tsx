@@ -1198,10 +1198,11 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                         label={offerLabelOf(tgt(), st())}
                         confirmCopy={
                           back()
-                            ? { confirm: "Go Back Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now" } }
+                            ? { confirm: "Go Back Now", cancel: "Cancel", name: `Confirm going back to ${tgt().label}`, parts: { question: "confirm-back", yes: "back-now" } }
                             : { confirm: "Upgrade Now", cancel: "Cancel" }
                         }
                         confirmAction={back() && st().notesAvailable ? readNotesAct : undefined}
+                        confirmActionBeforeCancel
                       />
                     </div>
                   </div>

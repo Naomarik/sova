@@ -241,6 +241,16 @@ function buttonAt(out: string, mark: string): string {
   return m[1]!.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** A marked confirm group's accessible name (role="group" on the element carrying the mark, Kit 131). */
+function groupLabelAt(out: string, mark: string): string | undefined {
+  const at = out.indexOf(`data-item="${mark}"`);
+  assert.ok(at >= 0, `no element marked ${mark}`);
+  const start = out.lastIndexOf("<", at);
+  const tag = out.slice(start, out.indexOf(">", at));
+  assert.ok(/role="group"/.test(tag), `${mark} is a confirm group`);
+  return /aria-label="([^"]*)"/.exec(tag)?.[1];
+}
+
 /** The first input tag inside the element started by data-item="<mark>". */
 function inputAt(out: string, mark: string): string {
   const at = out.indexOf(`data-item="${mark}"`);
@@ -678,6 +688,47 @@ test("today's Starting… busy text and the Upgrade and Go Back Cancel labels ar
   assert.ok(backConfirm.includes("Cancel"), `the Go Back confirm has Cancel (got: ${backConfirm})`);
   assert.equal(textAt(out4, "general.upgrade#cancel"), "Cancel", "the Go Back confirm's cancel button says Cancel");
   helper.endVisit(forms4, Object.values(screen4.actions));
+});
+
+test("Kit 131: today's confirm groups are named Confirm the restart, Confirm the upgrade and Confirm going back to v0.18.2, with Read Their Notes before Cancel in Go Back", async () => {
+  // Restart Sova's open confirm: its group is named "Confirm the restart", not "Restart Sova?".
+  reset();
+  const restart = standIn(baseRoutes({ updates: () => updates({ running: running({ startedAt: ISO }) }) }));
+  const f1 = formsOver(restart.t);
+  await Promise.all(f1.map((f) => f.load()));
+  const s1 = helper.screenOver(f1, restart.t);
+  void s1.actions.restartAct.press(() => new Promise<never>(() => {}));
+  assert.ok(s1.actions.restartAct.asking() !== null, "the Restart confirm is open");
+  assert.equal(groupLabelAt(render(f1, s1), "general.restart#confirm"), "Confirm the restart");
+  helper.endVisit(f1, Object.values(s1.actions));
+
+  // Upgrade's open confirm: named "Confirm the upgrade", not "Upgrade to v0.19.0?".
+  reset();
+  const up = standIn(baseRoutes({ updates: () => AVAILABLE }));
+  const f2 = formsOver(up.t);
+  await Promise.all(f2.map((f) => f.load()));
+  const s2 = helper.screenOver(f2, up.t);
+  void s2.actions.upgradeAct.press(() => new Promise<never>(() => {}));
+  assert.ok(s2.actions.upgradeAct.asking() !== null, "the Upgrade confirm is open");
+  assert.equal(groupLabelAt(render(f2, s2), "general.upgrade#confirm"), "Confirm the upgrade");
+  helper.endVisit(f2, Object.values(s2.actions));
+
+  // Go Back's open confirm: named from the version it goes back to, and Read Their Notes sits before Cancel.
+  reset();
+  const back = standIn(baseRoutes({ updates: () => BACK }));
+  const f3 = formsOver(back.t);
+  await Promise.all(f3.map((f) => f.load()));
+  const s3 = helper.screenOver(f3, back.t);
+  void s3.actions.upgradeAct.press(() => new Promise<never>(() => {}));
+  assert.ok(s3.actions.upgradeAct.asking() !== null, "the Go Back confirm is open");
+  const out3 = render(f3, s3);
+  assert.equal(groupLabelAt(out3, "general.upgrade#confirm-back"), "Confirm going back to v0.18.2");
+  const nowAt = out3.indexOf('data-item="general.upgrade#back-now"');
+  const notesAt = out3.indexOf('data-item="general.version#read-notes"');
+  const cancelAt = out3.indexOf('data-item="general.upgrade#cancel"');
+  assert.ok(nowAt >= 0 && notesAt >= 0 && cancelAt >= 0, "Go Back Now, Read Their Notes and Cancel are all drawn in the Go Back confirm");
+  assert.ok(nowAt < notesAt && notesAt < cancelAt, `Read Their Notes comes before Cancel (Go Back Now ${nowAt}, Read Their Notes ${notesAt}, Cancel ${cancelAt})`);
+  helper.endVisit(f3, Object.values(s3.actions));
 });
 
 test("leaving General or closing Settings resets its own temporary state: restart wait, move dialog, listing, listing error, pending upgrade, reading notes", async () => {

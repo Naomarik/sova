@@ -11,6 +11,7 @@ import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { webInForce } from "../web-settings";
+import { searchInForce } from "../web/local-service";
 import { agentRoot } from "../state-root";
 import { teamBriefingInForce } from "../../pi-config/extensions/subagents/briefing.ts";
 import { alignWorkerCardInForce } from "../../pi-config/extensions/mode/align-worker-card.ts";
@@ -20,6 +21,8 @@ export const READ_POINTS: ReadPoints = {
   align: { by: "server/align-settings.ts#alignInForce", read: () => alignInForce(null) },
   // Every setting of Sova's settings.json.
   web: { by: "server/web-settings.ts#webInForce", read: () => webInForce() },
+  // Settings → Search's search-settings.json.
+  "search-settings": { by: "server/web/local-service.ts#searchInForce", read: () => searchInForce() },
   // The two files Settings → Experimental keeps beside the agent dir's root, each owned by the extension that reads it.
   "team-briefing": { by: "pi-config/extensions/subagents/briefing.ts#teamBriefingInForce", read: (): InForceOf<"experimental.team-briefing" | "experimental.briefing-mode"> => teamBriefingInForce(agentRoot()) },
   "align-worker-card": { by: "pi-config/extensions/mode/align-worker-card.ts#alignWorkerCardInForce", read: (): InForceOf<"experimental.plan-to-workers"> => alignWorkerCardInForce(agentRoot()) },
@@ -37,7 +40,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = Object.fromEntri
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
-      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings", "extensions",
+      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "extensions",
       "extension-link-trust", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]

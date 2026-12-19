@@ -21,6 +21,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   web: "server/settings-proof/read-point-web.test.ts",
   "team-briefing": "server/settings-proof/read-point-team-briefing.test.ts",
   "align-worker-card": "server/settings-proof/read-point-align-worker-card.test.ts",
+  "search-settings": "server/settings-proof/read-point-search.test.ts",
 };
 
 function files(dir: string): string[] {

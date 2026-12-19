@@ -3,9 +3,13 @@
 // are exactly the ones the declarations' conditions name, a secret declaration's included.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Page } from "../../../shared/settings-kit";
+import type { Decl, Screen } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
+import { PAGES as KIT_PAGES } from "../settings-pages";
 import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
+import { worldOf } from "./find-conditions";
 
 test("the conditions the declarations name: Team briefing's switch, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
   assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "public-links.route"], holds: ["agent-cpu", "jev-key-not-from-env"] });
@@ -20,6 +24,27 @@ test("every visibleWhen and available any declaration names has a reader, and no
   const holds = [...new Set(decls.flatMap((d) => (d.available ? [d.available.when] : [])))].sort();
   assert.deepEqual({ values: Object.keys(FACT_READERS.values).sort(), holds: Object.keys(FACT_READERS.holds).sort() }, { values, holds });
   assert.deepEqual(conditionsNamed(), { values, holds });
+});
+
+test("item 115: a page condition's fact is named among the conditions, and the find world's holds reads it (equals, in, variant; unknown is false)", () => {
+  const fixture = {
+    screen: "voice",
+    sections: [
+      { id: "setup", title: "Setup", when: { setting: "voice.status", in: ["not-installed", "installing"] }, items: [] },
+      { id: "engine", title: "Engine", items: [{ view: "v", parts: [], when: { setting: "public-links.route", equals: "via", variant: true } }] },
+      { id: "mixed", title: "Mixed", items: [{ view: "w", parts: [], when: { setting: "experimental.team-briefing", equals: true } }] },
+    ],
+  } as unknown as Page<Screen>;
+  const named = conditionsNamed(settingsList(), { ...KIT_PAGES, voice: fixture } as never);
+  for (const id of ["voice.status", "public-links.route", "experimental.team-briefing"]) assert.ok(named.values.includes(id), `${id} is named by a page condition`);
+  const world = (values: Record<string, unknown>) => worldOf({ values, holds: {} }, () => undefined).world;
+  assert.equal(world({ "voice.status": "installing" }).holds!({ setting: "voice.status", in: ["not-installed", "installing"] }), true);
+  assert.equal(world({ "voice.status": "ready" }).holds!({ setting: "voice.status", in: ["not-installed", "installing"] }), false);
+  assert.equal(world({}).holds!({ setting: "voice.status", equals: "ready" }), false, "an unknown fact holds nothing");
+  assert.equal(world({ "public-links.route": { via: { nodeId: "n" } } }).holds!({ setting: "public-links.route", equals: "via", variant: true }), true);
+  assert.equal(world({ "public-links.route": "quick" }).holds!({ setting: "public-links.route", equals: "via", variant: true }), false);
+  assert.equal(world({ "public-links.route": "quick" }).holds!({ setting: "public-links.route", in: ["quick", "account"] }), true);
+  assert.equal(world({ "experimental.team-briefing": true }).holds!({ setting: "experimental.team-briefing", equals: true }), true);
 });
 
 test("a declaration is shown while its condition's setting has the value it names, and available while its fact holds", () => {

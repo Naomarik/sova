@@ -4,8 +4,9 @@
  * whose fact isn't known reads as not holding. Its own module, so the find box's chunk applies it to the generated
  * table's conditions without loading the declarations (find-world.ts applies it to them). Pure, DOM- and Solid-free.
  */
+import type { PageCondition } from "../../../shared/settings-kit";
 import type { Decl } from "../../../shared/settings/declare";
-import type { SectionWorld } from "../settings-kit/section";
+import { pageConditionHolds, type SectionWorld } from "../settings-kit/section";
 import type { VisibilityOf } from "./find-core";
 
 /** The facts the conditions name: a setting's value by its id, and whether a computer's condition holds by its id. */
@@ -17,6 +18,7 @@ export interface SettingsFacts {
 /** Kit's section world as Settings gives it: a hidden section always says why, in its declaration's own words. */
 export interface FrameWorld extends SectionWorld {
   hiddenBecause(id: string): string | undefined;
+  holds(when: PageCondition): boolean;
 }
 
 /** A declaration's conditions, by id: the declaration itself, or the generated table's copy of its conditions. */
@@ -24,6 +26,8 @@ export type ConditionsOf = (id: string) => Pick<Decl, "visibleWhen" | "available
 
 /** Each declaration's shown/available state under these facts (search's lookup) and the same as Kit's section world. */
 export function worldOf(facts: SettingsFacts, decl: ConditionsOf): { visibility: VisibilityOf; world: FrameWorld } {
+  /** Whether a page condition holds on the known facts (item 115): an unknown fact holds nothing. */
+  const holds = (c: PageCondition): boolean => Object.hasOwn(facts.values, c.setting) && pageConditionHolds(c, facts.values[c.setting]);
   const shown = (id: string): boolean => {
     const c = decl(id)?.visibleWhen;
     return !c || (Object.hasOwn(facts.values, c.setting) && facts.values[c.setting] === c.equals);
@@ -33,5 +37,8 @@ export function worldOf(facts: SettingsFacts, decl: ConditionsOf): { visibility:
     return !a || facts.holds[a.when] === true ? null : a.because;
   };
   const hiddenBecause = (id: string): string | undefined => decl(id)?.visibleWhen?.because;
-  return { visibility: (id) => ({ shown: shown(id), available: unavailable(id) === null }), world: { shown, unavailable, hiddenBecause } };
+  return {
+    visibility: (id) => ({ shown: shown(id), available: unavailable(id) === null }),
+    world: { shown, unavailable, hiddenBecause, holds },
+  };
 }

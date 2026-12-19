@@ -78,6 +78,12 @@ export interface R1Parts {
    */
   offer?: string;
   /**
+   * The export name of the screen's probe answers (item 115): a function `(id: string) => unknown` for a page-level
+   * condition naming a probe fact (PageView's `probe`), e.g. `voice.status` -> "ready". Passed to PageView in every
+   * render; a named state may override it (R1Bindings.probe). Required when a page's section or view has such a `when`.
+   */
+  probe?: string;
+  /**
    * Words a parity item quotes that the page itself doesn't draw, by item id, each with why ("the footer's name": the
    * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
    */
@@ -115,6 +121,8 @@ export interface R1Bindings {
   facts?: Record<string, FactBinding>;
   actions?: Record<string, ActionBinding>;
   views?: Record<string, (ctx?: unknown) => unknown>;
+  /** Probe fact answers for page-level conditions (item 115), replacing the screen's `probe` export in this state. */
+  probe?: (id: string) => unknown;
 }
 
 /**
@@ -165,6 +173,7 @@ export interface R1Screen {
     facts?: Record<string, FactBinding>;
     actions?: Record<string, ActionBinding>;
     offer?: OfferRead;
+    probe?: (id: string) => unknown;
   }) => unknown;
   /** PageView's Try Again on a failed read: what its button runs. */
   tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
@@ -180,6 +189,7 @@ export interface R1Screen {
   actions?: Record<string, ActionBinding>;
   options?: ScreenFormOptions;
   offer?: OfferRead;
+  probe?: (id: string) => unknown;
   states?: R1States;
 }
 
@@ -464,6 +474,9 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   const offerRead = parts.offer ? from(parts.offer) : null;
   const offer = offerRead?.value as OfferRead | undefined;
   if (parts.offer) assert.ok(offer && typeof offer.failed === "function", `r1: ${screen}: ${offerRead!.where} exports no offer read "${parts.offer}" ({ failed, retry? })`);
+  const probeRead = parts.probe ? from(parts.probe) : null;
+  const probe = probeRead?.value as ((id: string) => unknown) | undefined;
+  if (parts.probe) assert.ok(typeof probe === "function", `r1: ${screen}: ${probeRead!.where} exports no probe "${parts.probe}" ((id) => value)`);
   const statesRead = parts.states ? from(parts.states) : null;
   const states = statesRead?.value as R1States | undefined;
   if (parts.states) assert.ok(states, `r1: ${screen}: ${statesRead!.where} exports no states "${parts.states}"`);
@@ -484,6 +497,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     ...(actions ? { actions } : {}),
     ...(options ? { options } : {}),
     ...(offer ? { offer } : {}),
+    ...(probe ? { probe } : {}),
     ...(states ? { states } : {}),
   };
 }
@@ -687,12 +701,25 @@ export const primerOver =
  * page drawn with that state's bindings; without one, the forms as read.
  */
 export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unknown) => string, primeFrom?: string): Primer {
-  const { PageView, words, views, editors, facts, actions, offer, states } = loaded;
+  const { PageView, words, views, editors, facts, actions, offer, probe, states } = loaded;
   const state = primeFrom === undefined ? undefined : states?.[primeFrom];
   if (primeFrom !== undefined) assert.ok(state, `r1: R1Parts.primeFrom names "${primeFrom}", which isn't one of the screen's named states (R1Parts.states)`);
   return async (forms) => {
     const b: R1Bindings = state ? await state.enter({ forms }) : {};
-    const draw = () => html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: { ...actions, ...b.actions }, ...(offer ? { offer } : {}) }));
+    const draw = () =>
+      html(() =>
+        PageView({
+          page,
+          forms,
+          words,
+          views: b.views ?? views,
+          editors,
+          facts: { ...facts, ...b.facts },
+          actions: { ...actions, ...b.actions },
+          ...(offer ? { offer } : {}),
+          ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+        }),
+      );
     draw();
     return draw;
   };
@@ -1090,7 +1117,7 @@ export async function drawNamedStates(
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
 ): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[]> {
-  const { PageView, words, views, editors, facts, actions, options, offer, states } = loaded;
+  const { PageView, words, views, editors, facts, actions, options, offer, probe, states } = loaded;
   const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
@@ -1116,7 +1143,19 @@ export async function drawNamedStates(
     clearSpoken();
     const all = { ...actions, ...b.actions };
     for (const a of Object.values(b.actions ?? {})) seenActions.push(a);
-    const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all, ...(offer ? { offer } : {}) }));
+    const out = html(() =>
+      PageView({
+        page,
+        forms,
+        words,
+        views: b.views ?? views,
+        editors,
+        facts: { ...facts, ...b.facts },
+        actions: all,
+        ...(offer ? { offer } : {}),
+        ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+      }),
+    );
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
     named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all) });
@@ -1579,14 +1618,15 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly A
  */
 export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): Promise<string[]> {
   const loaded = await loadR1Screen(screen, parts);
-  const { PageView, words, views, editors, facts, actions, sentencesOf, options, offer, states } = loaded;
+  const { PageView, words, views, editors, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
     renderToString(f as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts, actions, ...(offer ? { offer } : {}) }));
+  const render = (forms: readonly FormBinding<any>[]): string =>
+    html(() => PageView({ page, forms, words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
   // Every state R1 edits in is drawn in the screen's priming state, when it names one (its editors draw the rows).
   const prime = primerOf(loaded, page, html, parts.primeFrom);
   const noEdit = (what: string, forms: readonly FormBinding<any>[]) => noEditMessage(screen, what, forms, parts.primeFrom);
@@ -1739,7 +1779,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const pageTitle = badForms.length > 1 ? r1ReadFailedPage(words) : undefined;
     if (badForms.length > 1 && pageTitle === undefined) check(false, `${screen}: the page has ${badForms.length} forms but its words name no readFailedPage`);
     // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
-    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}) }));
+    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
     fail(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), `${screen}: the read-failed state draws the server's text outside its banner`);
     // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
     const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
@@ -1759,7 +1799,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions, ...(offer ? { offer } : {}) }))), `${screen}: controls on before the read`);
+    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
     // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
     // unless its own binding has them off (the screen's form options lock it).
     const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render, prime);

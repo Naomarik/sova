@@ -433,3 +433,107 @@ test("item 40b: a section whose every item is hidden draws nothing (no heading, 
   assert.match(shown, /data-item="experimental\.briefing-mode"/);
   assert.ok(!shown.includes("Turn on Team briefing first."), "a shown row draws no because words either");
 });
+
+test("item 115: a section's when over a setting's draft hides it (equals, in, variant), even view-only or with unconditioned actions; a view item's when hides just that view", async () => {
+  const { s, t } = fakeServer({ "public-links.route": "quick" });
+  const form = createForm(specOf(["public-links.route"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"public-links"> = {
+    screen: "public-links",
+    sections: [
+      { id: "free", title: "Cloudflare Free", when: { setting: "public-links.route", in: ["quick", "account"] }, items: [{ view: "tunnel", parts: ["public-links.route#tunnel"], actions: ["public-links.turn-on"] }] },
+      { id: "account", title: "Cloudflare Account", when: { setting: "public-links.route", equals: "account" }, items: [{ view: "account", parts: ["public-links.route#account"] }] },
+      { id: "gateway", title: "Gateway on this host", when: { setting: "public-links.route", equals: "self" }, items: [{ view: "gateway", parts: ["public-links.route#gateway"] }] },
+      { id: "through", title: "Through another computer", when: { setting: "public-links.route", equals: "via", variant: true }, items: [{ view: "through", parts: ["public-links.route#through"], actions: ["public-links.resync"] }] },
+      { id: "mixed", title: "Mixed", items: [{ view: "always", parts: [] }, { view: "only-ready", parts: [], when: { setting: "public-links.route", equals: "account" } }] },
+      { id: "only", title: "Only conditional", items: [{ view: "only-ready", parts: [], when: { setting: "public-links.route", equals: "account" } }] },
+    ],
+  };
+  const views = {
+    tunnel: () => "Tunnel view.",
+    account: () => "Account view.",
+    gateway: () => "Gateway view.",
+    through: () => "Through view.",
+    always: () => "Always view.",
+    "only-ready": () => "Only ready view.",
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, views: views as never }));
+  const quick = draw();
+  assert.match(quick, /data-section="free"/);
+  assert.match(quick, /frame:public-links#section-free/);
+  assert.match(quick, /Tunnel view\./);
+  for (const id of ["account", "gateway", "through", "only"]) {
+    assert.ok(!quick.includes(`data-section="${id}"`), `${id} is hidden on quick`);
+    assert.ok(!quick.includes(`frame:public-links#section-${id}`), `${id}'s heading is hidden on quick`);
+  }
+  assert.match(quick, /data-section="mixed"/, "a mixed section with one unconditioned view stays");
+  assert.match(quick, /Always view\./);
+  assert.ok(!quick.includes("Only ready view."), "the conditioned view inside a shown section is hidden");
+  form.field("public-links.route").pick("account");
+  const account = draw();
+  assert.match(account, /data-section="free"/);
+  assert.match(account, /data-section="account"/);
+  assert.match(account, /Account view\./);
+  assert.match(account, /data-section="only"/, "the section of only the conditioned view shows when its condition holds");
+  assert.match(account, /Only ready view\./);
+  assert.ok(!account.includes('data-section="gateway"') && !account.includes('data-section="through"'));
+  form.field("public-links.route").pick("self");
+  const self = draw();
+  assert.match(self, /data-section="gateway"/);
+  assert.ok(!self.includes('data-section="free"') && !self.includes('data-section="account"'));
+  form.field("public-links.route").pick({ via: { nodeId: "n1" } });
+  const via = draw();
+  assert.match(via, /data-section="through"/);
+  assert.match(via, /Through view\./);
+  assert.ok(!via.includes('data-section="gateway"') && !via.includes('data-section="account"') && !via.includes('data-section="free"'), "variant: { via } is the via route");
+  assert.ok(!via.includes("Tunnel view."));
+});
+
+test("item 115: a section's or view's when over a probe fact follows PageView's probe answer (equals or in), never the forms", async () => {
+  const { form } = await staged();
+  const page: Page<"voice"> = {
+    screen: "voice",
+    sections: [
+      { id: "setup", title: "Setup", when: { setting: "voice.status", in: ["unsupported", "not-installed", "needs-packages", "installing", "failed"] }, items: [{ view: "setup", parts: ["voice.setup#steps"] }] },
+      { id: "engine", title: "Engine on this host", when: { setting: "voice.status", equals: "ready" }, items: [{ view: "engine", parts: ["voice.status#ready"], facts: ["voice.status"] }] },
+      { id: "mixed", title: "Mixed", items: [{ view: "always", parts: [] }, { view: "ready-view", parts: [], when: { setting: "voice.status", equals: "ready" } }] },
+      { id: "only", title: "Only conditional", items: [{ view: "ready-view", parts: [], when: { setting: "voice.status", equals: "ready" } }] },
+    ],
+  };
+  const views = { setup: () => "Setup view.", engine: () => "Engine view.", always: () => "Always view.", "ready-view": () => "Ready view." };
+  const asked: string[] = [];
+  let status: string | undefined = "ready";
+  const draw = () =>
+    html(() =>
+      kit.PageView({
+        page,
+        forms: [form],
+        words: { readFailed: "Couldn't read." },
+        views: views as never,
+        probe: (id: string) => {
+          asked.push(id);
+          return id === "voice.status" ? status : undefined;
+        },
+      }),
+    );
+  const ready = draw();
+  assert.match(ready, /data-section="engine"/);
+  assert.match(ready, /Engine view\./);
+  assert.ok(!ready.includes('data-section="setup"'));
+  assert.match(ready, /Ready view\./);
+  assert.match(ready, /data-section="only"/);
+  assert.deepEqual([...new Set(asked)], ["voice.status"], "the probe is asked only for the fact, never for a form's setting");
+  status = "unsupported";
+  const setup = draw();
+  assert.match(setup, /data-section="setup"/);
+  assert.match(setup, /Setup view\./);
+  assert.ok(!setup.includes('data-section="engine"'));
+  assert.ok(!setup.includes("Ready view."), "the conditioned view is hidden");
+  assert.ok(!setup.includes('data-section="only"'), "a section of only the hidden view is hidden");
+  assert.match(setup, /data-section="mixed"/);
+  assert.match(setup, /Always view\./);
+  status = undefined;
+  const unread = draw();
+  assert.ok(!unread.includes('data-section="setup"') && !unread.includes('data-section="engine"') && !unread.includes("Ready view."), "an absent probe answer holds no condition");
+  assert.match(unread, /data-section="mixed"/);
+});

@@ -190,7 +190,8 @@ export interface Elsewhere {
 }
 
 /** A kind's own world for one setting, after its binding's `prepare` and before the first record (test-side). */
-export type Arrange = (env: ProofEnv, binding: SettingBinding | null) => Promise<void>;
+/** Readies the world for one setting's check; what it answers, if anything, undoes it once the check is done. */
+export type Arrange = (env: ProofEnv, binding: SettingBinding | null) => Promise<void | (() => Promise<void>)>;
 
 /** What one setting did to the record: the records at each value tried, and the values the save refused. */
 export interface Varied {
@@ -232,8 +233,9 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
   // One start: the shared record of the unchanged world stands for this setting's own, unless something here changes
   // the world first (its arrange, or its prepare made after nothing could be written).
   let base: Json | null = arrange ? null : (one?.base ?? null);
+  let undo: void | (() => Promise<void>) = undefined;
   try {
-    await arrange?.(env, binding);
+    undo = await arrange?.(env, binding);
     const values = binding ? valuesOf(decl, binding) : edgesOf(decl);
     if (!values.length) out.how = "none";
     await tryValues(values);
@@ -246,6 +248,7 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
     }
   } finally {
     restoreFile(env.files, decl.store, kept);
+    await undo?.();
   }
   return out;
 

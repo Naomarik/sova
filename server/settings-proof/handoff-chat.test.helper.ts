@@ -11,7 +11,7 @@
  *
  */
 import "../testing/scratch-agent-dir";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "node:test";
 import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
@@ -65,6 +65,35 @@ export const CHAT: HandOff = {
   },
 };
 
+/**
+ * A default profile on a model each model list turns off in one of its values and not in another: the default's own
+ * binding prepares its two profiles (profilesHere, as the default's proof makes them) and picks Proof Default B, on
+ * proof-pi/plain. (Proof Default A, the sweep's pick, runs on proof-pi/seer, which no value of models-off names.)
+ */
+async function defaultOnAListedModel(env: ProofEnv): Promise<() => Promise<void>> {
+  const undo = keepJsonFiles(env.agentDir);
+  const binding = SERVER_BINDINGS["profiles.default"] as SettingBinding;
+  await binding.prepare?.(env);
+  const picked = await binding.save("proof-default-b", env);
+  if (!picked.ok) throw new Error(`choosing Proof Default B as the default: ${picked.status} ${await picked.text()}`);
+  return undo;
+}
+
+/**
+ * Every JSON file under the world's agent dir as it is now (its stores, the mirrors profilesHere clears, the folder's
+ * default), and how to put them back: changed ones rewritten, new ones removed. So the checks after this one start
+ * from the world they would have had: no default picked, the helpers' alignment the start world's.
+ */
+function keepJsonFiles(root: string): () => Promise<void> {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "sessions" || e.name === "chat-homes" ? [] : walk(join(dir, e.name))) : e.name.endsWith(".json") ? [join(dir, e.name)] : []));
+  const before = new Map(walk(root).map((f) => [f, readFileSync(f, "utf8")] as const));
+  return async () => {
+    for (const f of walk(root)) if (!before.has(f)) rmSync(f, { force: true });
+    for (const [f, text] of before) if (!existsSync(f) || readFileSync(f, "utf8") !== text) writeFileSync(f, text);
+  };
+}
+
 export const SETUP = async () => {
   const env = (app = await proofEnv(scratchAgentDir));
   // The folder the profile bindings save a default for: a new chat starts there.
@@ -73,11 +102,6 @@ export const SETUP = async () => {
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 export const OPTIONS: HandOffTestOptions = {
-  known: {
-    // A provider turned off refuses the default's model, so a new chat starts on the built-in default instead
-    // (default-start.ts startOnDefault, modelDenial); no new-chats follower.
-    "models.providers-off undeclared": "UNDECLARED: a model turned off for the default profile starts the new chat on sova:default (the start record's model); ruled a follower at new-chats, declaration fix pending on feat/settings-foundation",
-  },
   moments: ["next-new-chat", "first-message"],
   // The sweep's world: a default profile chosen, with its own model, effort and modes, what a new chat then starts on,
   // so a setting that acts on that start (a model turned off, say) is seen acting. Picked by the default's own binding.
@@ -92,6 +116,10 @@ export const OPTIONS: HandOffTestOptions = {
   oneStartPerSetting: true,
   elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
   arrange: {
+    // A model list reaches a new chat's start only through a default profile on a model it can turn off
+    // (default-start.ts startOnDefault, modelDenial).
+    "models.providers-off": defaultOnAListedModel,
+    "models.models-off": defaultOnAListedModel,
     // A profile of yours reaches a new chat's start while it is the default: made with the first value, then picked.
     "profiles.yours": async (env, b) => {
       await b!.save(valuesOf(SETTINGS["profiles.yours"] as never, b!)[0], env);

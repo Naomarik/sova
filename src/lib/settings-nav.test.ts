@@ -137,7 +137,9 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
   for (const plain of ["#/settings/overseer", "#/settings/merge-queue/prj_abc", "#/settings/accounts/claude", "#/settings/overseer/section/Bad", "#/nope"]) {
     assert.equal(settingsHashNamesSection(plain), false, plain);
   }
-  await loadSettingsSections();
+  // The facts a section's condition names, injected: Team briefing off, this computer can limit the agents' CPU,
+  // the Jev key comes from its file. A test needs no server for them.
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
   // Every section a screen lists opens at itself, on that screen and no other.
   for (const tab of SETTINGS_TABS) {
     for (const { id } of settingsSections(tab)) {

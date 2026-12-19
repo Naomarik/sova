@@ -24,6 +24,8 @@ type StreamArgs = Parameters<Provider["streamSimple"]>;
 type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel" | "getModels" | "getAvailable" | "getAvailableSnapshot" | "registerProvider" | "getRegisteredProviderConfig" | "getRegisteredNativeProvider">;
 type StreamSimple = NonNullable<ProviderConfig["streamSimple"]>;
 
+/** The most passes one whole read of the available list runs, when refreshes outside its turn keep voiding them (P58). */
+const WHOLE_PASSES = 4;
 /** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
 const OURS = Symbol("sova.fireworks");
 /** offered: usable with the key in use. held: not offered, and a chat here is on it. standin: what a models.json entry inherits from. */
@@ -325,8 +327,24 @@ export async function installFireworks(runtime: Runtime, o: {
   };
   const available = runtime.getAvailable.bind(runtime);
   const snapshot = runtime.getAvailableSnapshot.bind(runtime);
+  // A refresh outside this queue (pi's own sign-in and sign-out, a provider registering itself, Sova's refresh of the
+  // Claude Code provider) can still void a whole read. pi counts its passes in a field TypeScript marks private, bumped
+  // as a pass starts and by each such refresh: a read whose count moved runs again, up to WHOLE_PASSES passes, then
+  // answers what pi has. With no such field, one pass (P58).
+  const passes = (): number | undefined => {
+    const n = (runtime as unknown as { availabilityRefreshSeq?: unknown }).availabilityRefreshSeq;
+    return typeof n === "number" ? n : undefined;
+  };
+  const whole = async (options: Parameters<typeof available>[1]) => {
+    for (let pass = 1; ; pass++) {
+      const read = available(undefined, options);
+      const mine = passes();
+      const list = await read;
+      if (mine === undefined || passes() === mine || pass >= WHOLE_PASSES) return list;
+    }
+  };
   runtime.getAvailable = async (provider, options) => {
-    const list = await (provider === undefined ? inTurn(() => available(provider, options)) : available(provider, options));
+    const list = await (provider === undefined ? inTurn(() => whole(options)) : available(provider, options));
     return provider === undefined || provider === FIREWORKS_PROVIDER ? withCurrent(list) : list;
   };
   runtime.getAvailableSnapshot = () => withCurrent(snapshot());

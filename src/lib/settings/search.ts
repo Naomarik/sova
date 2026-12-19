@@ -63,7 +63,7 @@ export function rowOf(d: Decl): FindRow {
 const partRowsOf = (d: Decl): FindRow[] => {
   const parts = (d as { parts?: readonly { key: string; label: string; find?: false }[] }).parts;
   if (!parts || parts.length === 0) return [];
-  // A part marked find: false (shown only while something is in progress) has no row.
+  // A part marked find: false (shown only in a passing state or as a variant) has no row.
   return parts.filter((p) => p.find !== false).map((p): FindRow => [`${d.id}#${p.key}`, d.kind, p.label, tokensOf([p.label]), namesOf([p.label]), isSetting(d) && d.setElsewhere ? 1 : 0, d.visibleWhen ? 1 : 0, d.available ? 1 : 0]);
 };
 

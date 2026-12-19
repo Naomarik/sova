@@ -162,6 +162,30 @@ describe("the overlay", () => {
   });
 });
 
+describe("a project's coding-session records (GET /api/projects/:pid/overseer)", () => {
+  test("each record gets the named pairs of its session's labels; one that holds none, or a request naming none, is the same", () => {
+    const records = [
+      { sessionId: "a", title: "A" },
+      { sessionId: "b", title: "B" },
+    ];
+    const pairs = L.parseLabelPairs("boxes:project,boxes:box")!;
+    assert.equal(L.recordsWithLabels(records, pairs), records, "an empty store: the same array, no record read");
+    L.setLabels("a", "/s/a.jsonl", "boxes", { project: "web-shop", hidden: "x" });
+    L.setLabels("b", "/s/b.jsonl", "desk", { project: "nope" });
+    const got = L.recordsWithLabels(records, pairs);
+    assert.deepEqual(got, [{ sessionId: "a", title: "A", labels: { boxes: { project: "web-shop" } } }, records[1]]);
+    assert.equal(got[1], records[1], "a record with none of the pairs is the same object");
+    assert.equal(L.recordsWithLabels(records, L.parseLabelPairs("other:key")!), records);
+  });
+  test("the routes that answer the overseer's info overlay it only for a request that names pairs", () => {
+    const src = readFileSync(join(import.meta.dirname, "project-overseer-routes.ts"), "utf8");
+    // Every answer that carries the info (GET, POST, PATCH, run, clear) goes through the one overlay, by the request's own pairs.
+    assert.equal(src.match(/c\.json\(withCodingLabels\(c, await /g)?.length, 5);
+    assert.doesNotMatch(src, /c\.json\(await (projectOverseerInfo|patchProjectOverseer|clearProjectOverseer)\(/);
+    assert.match(src, /const pairs = parseLabelPairs\(c\.req\.query\("labels"\)\);\n  if \(!pairs \|\| !info\.coding\?\.length\) return info;/);
+  });
+});
+
 describe("a linked computer's rows, passed on to a page that asked", () => {
   test("only the asked pairs, each value as this host would keep it; anything else dropped", () => {
     const pairs = L.parseLabelPairs("alpha:owner")!;

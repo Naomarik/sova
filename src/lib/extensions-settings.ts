@@ -29,6 +29,7 @@ export const PLACE_WORDS: Record<ScreenPlace, string> = {
   list: "Adds its people to the session list",
   "list-top": "Adds controls at the top of the session list",
   "new-session": "Adds a tab to New Session",
+  labels: "Shows its labels on sessions",
 };
 /** The places' lines, one each, in the order Sova draws them. */
 export const placeLines = (screens: readonly string[] | undefined): string[] =>

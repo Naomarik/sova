@@ -1,0 +1,32 @@
+{
+  "§mesh.remote-sessions/head-host": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "c112ad30129651a33adf3701b980bdf32015105dfc289d1068320b55bb2e068d",
+    "wordsSha256": "bae8f2ac7dc5376c44a735da6ea1e9e9c10e11b25a84528d3dacb10419015555",
+    "files": [
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "d18c52171b9dd01a66aa3273f5ac6a3d43ba9b0cfa74b650f939f52cf11eb725"
+      },
+      {
+        "path": "src/components/ShownLabels.tsx",
+        "state": "present",
+        "sha256": "fdebd5a813b0385d3a08b7f98c7d57b96413a57708f02da0c4ba23dd4297cc13"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "a9705ec964968bf7cc61e3b39698b9c37c4e04424c05590b1c26e17b9b057ef9"
+      }
+    ],
+    "note": "Read SessionView.tsx FullHead (HeadLabels under .session-head-meta) and ShownLabels.tsx at e49c1294d. Browser (ui-builder at e49c1294d, two hermetic servers paired (A:4991, B:4992), test extension with needsContract 1.25 and screens [labels]): header line at 1280/900/780/420 px, a session of A opened on B shows A's labels with the host kept; no labels, no line; U+202E and TUI values not drawn. Unit suite, typecheck, build green."
+  }
+}

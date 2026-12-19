@@ -332,6 +332,20 @@ export function peerRowLabels(row: SessionSummary, pairs: LabelPairs): SessionSu
   return withField(row, Object.keys(clean).length ? clean : undefined);
 }
 
+/** Records of sessions that aren't session rows (a project's coding sessions, GET /api/projects/:pid/overseer), each
+    with the labels `pairs` names of its session (by `sessionId`) as `labels`, or left as it was when it holds none of
+    them. The same array back when nothing changes: with an empty store it looks at no record. */
+export function recordsWithLabels<T extends { sessionId: string; labels?: SessionLabels }>(records: readonly T[], pairs: LabelPairs): readonly T[] {
+  const store = readStore();
+  if (store.count === 0) return records;
+  let out: T[] | null = null;
+  records.forEach((r, i) => {
+    const labels = pick(store.sessions[r.sessionId], pairs);
+    if (labels) (out ??= records.slice())[i] = { ...r, labels };
+  });
+  return out ?? records;
+}
+
 /** One row (a single-row read) with the labels `pairs` names. */
 export function rowWithLabels(row: SessionSummary, pairs: LabelPairs): SessionSummary {
   return withLabels([row], pairs)[0]!;

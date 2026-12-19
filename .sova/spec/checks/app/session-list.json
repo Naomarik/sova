@@ -819,6 +819,286 @@
     ],
     "note": "At 3378a5639: a compressed chat's draft save passes the guard and writes only the draft store (at-archive.test.ts new cases, text and image back after Unarchive); image upload and every other action still refused (view.test.ts); typecheck clean; 69 targeted tests pass; walkthrough archived-scroll 13/13 per worker"
   },
+  "§app.session-list/content-rules": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "e27b4611575e283e439c111f7a6c8eb77b5922b3144d036d18acced5340a9373",
+    "wordsSha256": "bd4001cf6d50eb461f52d5438d713742135a52a43c1d41e2b875e0427208c8ff",
+    "files": [
+      {
+        "path": "public/icons/check-double.svg",
+        "state": "present",
+        "sha256": "b9a92aa1394988b26607fb480d15f5faa7532ffe41e021ba301a4fb59ffe33bc"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+      },
+      {
+        "path": "server/merge-queue/wire-unserved.integration.test.ts",
+        "state": "present",
+        "sha256": "4de0d5c06aba7c11a08997eb133a2af458ee9c9cc3cf90ba7f0e5478acc07424"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "04b95d9a60fa760cf8234d2c6de18cda7c7a714eca4c8eb350952cf2e48e0ff4"
+      },
+      {
+        "path": "server/session-branches.test.ts",
+        "state": "present",
+        "sha256": "08ba6a5a8f45852372f39089bb6f4639e1dc748778d1b79311830fcefb41e23c"
+      },
+      {
+        "path": "server/session-scan.ts",
+        "state": "present",
+        "sha256": "18ed7c552ca8026595aba95879f9394641523ed733299c1716d9baa2a264c491"
+      },
+      {
+        "path": "server/sessions-index-jobs.test.ts",
+        "state": "present",
+        "sha256": "95a02f5d21f0a9edc8d9e34372740131cec308a9171e2fa83727ded75ee6a47d"
+      },
+      {
+        "path": "server/sessions-index-tracked.test.ts",
+        "state": "present",
+        "sha256": "2702c4c22ba3dbe5bc4da15f25d53fd528ba9540774dc4a1c0d6519ba9322a0d"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/sessions-shell-only.test.ts",
+        "state": "present",
+        "sha256": "46b78eea37833a29b341398a18be8d712d895546d7cb99cfbb8dfafaaecb3b2a"
+      },
+      {
+        "path": "server/sidebar-scroll.integration.test.ts",
+        "state": "present",
+        "sha256": "9abffb2fd13dd34e2549d2312fbc5aef4a9cdcf23a5be055d9cf7948bb581494"
+      },
+      {
+        "path": "server/worktrees-refs-stamp.test.ts",
+        "state": "present",
+        "sha256": "c867d045a8fd52f99879d57ffaaeccd85e6bcd378aaaec4091b1ab9d89507a47"
+      },
+      {
+        "path": "server/worktrees.ts",
+        "state": "present",
+        "sha256": "822928e0610a4a831dd70916fe3eb22ea70df5c405113afda6d9e4eedee3b2f4"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "289af2b62cb0e146fb40d3314dc1ecf062caa24f89d96d4968f90cf9b8c2f243"
+      },
+      {
+        "path": "src/components/AutomationsShelf.tsx",
+        "state": "present",
+        "sha256": "1947ae2d04d6fc5ec8d4eb5dd4b3427267ddd0eb5dd6af9385efbeb7585e465d"
+      },
+      {
+        "path": "src/components/NeedsYouRow.tsx",
+        "state": "present",
+        "sha256": "997e2fb127aa69d76bda5ca3dbb824ebc00d20655e82876fe113aa6ffca8739a"
+      },
+      {
+        "path": "src/components/RowPlace.tsx",
+        "state": "present",
+        "sha256": "8e2d4c83b375313b7111a2eb9b369a5e63c0e27c74df99c0657f60fdd3d9f558"
+      },
+      {
+        "path": "src/components/ShownLabels.tsx",
+        "state": "present",
+        "sha256": "fdebd5a813b0385d3a08b7f98c7d57b96413a57708f02da0c4ba23dd4297cc13"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ed0befa69d67e96da35e1716bd063cc593cdb7020fbf866797c0c71ab74aa3e5"
+      },
+      {
+        "path": "src/components/WaitingGlyph.tsx",
+        "state": "present",
+        "sha256": "94e34b6a4948c4082c7fac508ca7c1be35821fc2ef1dc1a1f22c92091dec83ea"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/branch-place.ts",
+        "state": "present",
+        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490"
+      },
+      {
+        "path": "src/lib/branch-status.test.ts",
+        "state": "present",
+        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c"
+      },
+      {
+        "path": "src/lib/branch-status.ts",
+        "state": "present",
+        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f"
+      },
+      {
+        "path": "src/lib/context.ts",
+        "state": "present",
+        "sha256": "c058c3c37d062cecdb3e29d80f6b3a596e9e8a9b68772244a50fc28e17c173b6"
+      },
+      {
+        "path": "src/lib/for-key.browser.test.ts",
+        "state": "present",
+        "sha256": "49d7408fe970e81e8e31383f47e26d772cf661a4b8484f6c7ac4afa53fe85697"
+      },
+      {
+        "path": "src/lib/for-key.ts",
+        "state": "present",
+        "sha256": "fe52aa6307a0612b384a36a4fe40c0e1970331a0f13517c273d99d9feec50c7e"
+      },
+      {
+        "path": "src/lib/list-place-row.test.ts",
+        "state": "present",
+        "sha256": "5a67c32b069be40e12cfb32a771180c67fa34275cc6650a8179962368da0e6e2"
+      },
+      {
+        "path": "src/lib/list-scroll-hold.test.ts",
+        "state": "present",
+        "sha256": "4fac3178dfd7ff932e06ece7a990ca528109733ab046e792f2189665ceda67fd"
+      },
+      {
+        "path": "src/lib/list-scroll-hold.ts",
+        "state": "present",
+        "sha256": "7d37b22ce02723e966a7abfb544d31670aad0f9be60f0c6b4c0d281fb9dbbe26"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+      },
+      {
+        "path": "src/lib/profiles.ts",
+        "state": "present",
+        "sha256": "f98a4a3b01295d1f57dcca49368c53b95d00ab6e9db8cd70d153426f24c75232"
+      },
+      {
+        "path": "src/lib/readiness.test.ts",
+        "state": "present",
+        "sha256": "58d05b4587a72159bbb50cf013d2c2af78c6b2d27aa08e3f0fd68827765288e3"
+      },
+      {
+        "path": "src/lib/readiness.ts",
+        "state": "present",
+        "sha256": "b01ee52106cd1b07a90d757790956ff7208b604b4223a649e13260c89394f614"
+      },
+      {
+        "path": "src/lib/row-card-scope.ts",
+        "state": "present",
+        "sha256": "b343e66139e7b9cce667bb9a42e2319267697118d68d43d15523521b84b490e8"
+      },
+      {
+        "path": "src/lib/row-context.ts",
+        "state": "present",
+        "sha256": "d3ca1e802fea94e7129ef856d26cb4dbd0713e90b09f1365447163b39694ebc7"
+      },
+      {
+        "path": "src/lib/row-place-rule.test.ts",
+        "state": "present",
+        "sha256": "e0b9db9cefb861b1c206d116f96dec7e23071fd948a8fe8589f75a160c5d112f"
+      },
+      {
+        "path": "src/lib/row-place.test.ts",
+        "state": "present",
+        "sha256": "b163748e1dbf1250aeb1d9b65ba314c4bf21b5425ddca349227c1092df0098b5"
+      },
+      {
+        "path": "src/lib/row-place.ts",
+        "state": "present",
+        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a"
+      },
+      {
+        "path": "src/lib/row-profile.test.ts",
+        "state": "present",
+        "sha256": "49e69e8a042a6a018a227241cbff8064c9bd2f799f01b41370eef5e8883388d8"
+      },
+      {
+        "path": "src/lib/row-profile.ts",
+        "state": "present",
+        "sha256": "2870d0a708a4bb4b63cd1cf28bb55e8b606ae8853570602642cfbbbe6d19e0fd"
+      },
+      {
+        "path": "src/lib/session-row.snapshot.json",
+        "state": "present",
+        "sha256": "6ff7b7172759da38b80136f0246138d37e35a1ca089cad9bf16953bc30760c91"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      },
+      {
+        "path": "src/lib/signals.test.ts",
+        "state": "present",
+        "sha256": "3432142aa2eed8495faf07f52689ee2e9bc9ca88f4e330c99dc263cc8054f6a6"
+      },
+      {
+        "path": "src/lib/signals.ts",
+        "state": "present",
+        "sha256": "56566ecc6a49ddbfd9a2c4be8493bfee76d910199476692f36fdf035c20549a8"
+      },
+      {
+        "path": "src/lib/summary-diff.ts",
+        "state": "present",
+        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+      },
+      {
+        "path": "src/lib/waiting.test.ts",
+        "state": "present",
+        "sha256": "19b587d1d44cf0e796e30024c2e75710956836000bb63c90e8fb4236ccf5504f"
+      },
+      {
+        "path": "src/lib/waiting.ts",
+        "state": "present",
+        "sha256": "a8368052122c2cf9b69526f54d5948f33d6a273e21f19baba60cae4ddc699c88"
+      },
+      {
+        "path": "src/waiting-glyph.css",
+        "state": "present",
+        "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
+      }
+    ],
+    "note": "Read Sidebar.tsx SessionRow (RowLabels after the facts line) and extensions.css (micro size, muted) at e49c1294d; label-show-row.test.ts: row with nothing to show byte-identical, line placement, peer row. Browser (ui-builder at e49c1294d, two hermetic servers paired (A:4991, B:4992), test extension with needsContract 1.25 and screens [labels]): sessions pane at 1280/420 px, Agents board, B's rows of A with the host mark. Unit suite, typecheck, build green."
+  },
   "§app.session-list/drop-overlay": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",
@@ -1128,6 +1408,101 @@
       }
     ],
     "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (\"1 more outside this filter.\"), src/lib/list-top-words.test.ts. Read only: the emptied group, deleting one."
+  },
+  "§app.session-list/hover-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "0b2663518a693d556f1a32e3cefe4da916c6401b56ea77a0d658e1da0a2ed42d",
+    "wordsSha256": "1c11dcc689460647b09bd4ad9b6369711041c9d7a3861675607f0e7cb0336c65",
+    "files": [
+      {
+        "path": "server/sidebar-row-card.integration.test.ts",
+        "state": "present",
+        "sha256": "2647118d888507a5103e883b70820a0ca9a716ef1e8072f825fc33f8c6f9b8ff"
+      },
+      {
+        "path": "src/components/RowHoverCard.tsx",
+        "state": "present",
+        "sha256": "ee914507329408e1a90485b5c643ba05c20d500b9d164c5152be02d83c582d75"
+      },
+      {
+        "path": "src/components/RowPlace.tsx",
+        "state": "present",
+        "sha256": "8e2d4c83b375313b7111a2eb9b369a5e63c0e27c74df99c0657f60fdd3d9f558"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "c33daca22795f16c63eb257db64f2628b59516e72454e182e6e8c14cc539130d"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ed0befa69d67e96da35e1716bd063cc593cdb7020fbf866797c0c71ab74aa3e5"
+      },
+      {
+        "path": "src/components/WaitingGlyph.tsx",
+        "state": "present",
+        "sha256": "94e34b6a4948c4082c7fac508ca7c1be35821fc2ef1dc1a1f22c92091dec83ea"
+      },
+      {
+        "path": "src/components/row-hover-card.css",
+        "state": "present",
+        "sha256": "fce37e3eba5cb153b1abf2d212390258247d7d5deb421e2ef9e64ab0f1162d9e"
+      },
+      {
+        "path": "src/lib/branch-status.test.ts",
+        "state": "present",
+        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c"
+      },
+      {
+        "path": "src/lib/branch-status.ts",
+        "state": "present",
+        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f"
+      },
+      {
+        "path": "src/lib/row-card-control.ts",
+        "state": "present",
+        "sha256": "2c9261a69f2547a971a326313c086b612ea97e7a4735baf83bbbd133795614e1"
+      },
+      {
+        "path": "src/lib/row-card-place.ts",
+        "state": "present",
+        "sha256": "1af6b6c48481f96032772aab40f63b3fa219760e0eb6900968b114b6e07599d7"
+      },
+      {
+        "path": "src/lib/row-card-scope.ts",
+        "state": "present",
+        "sha256": "b343e66139e7b9cce667bb9a42e2319267697118d68d43d15523521b84b490e8"
+      },
+      {
+        "path": "src/lib/row-card.test.ts",
+        "state": "present",
+        "sha256": "9d6b1c85ad9b687b7e03427e7c4fe133c6d2673d0a8957a48e79d62211b328cf"
+      },
+      {
+        "path": "src/lib/row-card.ts",
+        "state": "present",
+        "sha256": "7b04b5ec233aba30502e5c5dd6ea1f6d9c28f7bddbff44c11b847fee79dba895"
+      },
+      {
+        "path": "src/lib/row-hover-card.test.ts",
+        "state": "present",
+        "sha256": "90d738febbe131c37b9f34dac5ede644be4abcb178470cfe3b80d12454db6d30"
+      },
+      {
+        "path": "src/lib/row-hover-card.ts",
+        "state": "present",
+        "sha256": "b58bd3d062f2b2b8c417a62dd1f52c8a4a56398154a8967449f7fc45282f24a8"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      }
+    ],
+    "note": "Read row-card.ts at be4560d04; row-card.test.ts passes. Hermetic browser at be4560d04 by ui-builder (two paired copies, test extension needsContract 1.25, screens [labels]): with Session details on hover on, the card lists Project and Branch as facts after Folder on a local session."
   },
   "§app.session-list/list-builds": {
     "by": "the user (Land)",

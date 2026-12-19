@@ -13,6 +13,7 @@ import { ListTopContext } from "../lib/list-top-door";
 import { listTopOff, listTopPolicy } from "../lib/list-top-page";
 import { cardLineMuted, cardLineOff, cardPolicy } from "../lib/card-place";
 import { nsTabMuted, nsTabOff, nsTabPolicy } from "../lib/ns-ext-tab";
+import { labelShowMuted, labelShowOff, labelShowPolicy } from "../lib/label-show-page";
 import { Icon } from "./ui";
 import { BUSY_RESULT, type StartRequest, type StartResult, startResultMessage, waitForStartAck } from "../lib/start-session";
 import { ExtIcon, ExtStatus } from "./ExtensionCards";
@@ -223,6 +224,9 @@ export function ExtensionView(props: {
                 <Show when={offersPlace(info().offers, "new-session") && !nsTabOff(info().id) && nsTabMuted(info().id)}>
                   <span>Hidden in New Session until you reload: what it sent broke Sova's rules for it.</span>
                 </Show>
+                <Show when={offersPlace(info().offers, "labels") && !labelShowOff(info().id) && labelShowMuted(info().id)}>
+                  <span>Its labels are hidden on sessions until you reload: what it sent broke Sova's rules for them.</span>
+                </Show>
                 <Show when={opening()}>
                   <span role="status">Opening the new session…</span>
                 </Show>
@@ -258,6 +262,12 @@ export function ExtensionView(props: {
         <Show when={offersPlace(props.info?.offers, "list-top")}>
           <button type="button" class="button button-sm button-ghost" onClick={() => listTopPolicy.setOff(props.id, !listTopOff(props.id))}>
             {listTopOff(props.id) ? "Show at Top of Session List" : "Hide at Top of Session List"}
+          </button>
+        </Show>
+        {/* The same switch for the labels it shows on session rows and in the head (lib/label-show-page), only for one that shows them. */}
+        <Show when={offersPlace(props.info?.offers, "labels")}>
+          <button type="button" class="button button-sm button-ghost" onClick={() => labelShowPolicy.setOff(props.id, !labelShowOff(props.id))}>
+            {labelShowOff(props.id) ? "Show Labels on Sessions" : "Hide Labels on Sessions"}
           </button>
         </Show>
         {/* The yes its drawing there has to run the extension's own commands (§app.extensions/list-top-view), only while it stands. */}

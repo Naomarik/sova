@@ -218,7 +218,6 @@ export const GROUPS = [
       "server/provider-limits.ts",
       "server/push-routes.ts",
       "server/push-store.ts",
-      "server/updates/routes.ts",
       "server/tours/browser.ts",
       ...TEST_SETUP,
       ...SELF,

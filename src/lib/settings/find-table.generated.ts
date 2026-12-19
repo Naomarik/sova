@@ -264,7 +264,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "search": [],
   "extensions": [],
   "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],
-  "profiles": [["profiles","",0,["profiles.helpers"]]],
+  "profiles": [["list","",1,["profiles.list","profiles.restore-library"]],["editor-head","",1,["profiles.yours","profiles.default","profiles.hide","profiles.approve","profiles.list","profiles.this-chat"]],["models","Models",1,["profiles.helpers"]],["starts","When a Chat Starts",1,[]],["stored-in","",1,[]]],
   "overseer": [["overseer-limits","Limits",0,[]]],
   "notifications": [],
   "decisions": [],

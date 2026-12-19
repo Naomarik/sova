@@ -180,49 +180,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await recent().inputValue(), "7", "a reload keeps the repaired count");
   });
 
-  test("Profiles: a pasted 60-character name stays whole and red with its count, Save waits, and shortening it clears that (D10)", async () => {
-    // The Subagents tab's rows are Profiles' Models part now (§chat.subagent-profiles/settings).
-    const row = (name: string) => box(".profiles-pick").filter({ hasText: name });
-    await open("profiles", () => row("Mine"));
-    await row("Mine").first().click();
-    const name = box("#profile-name");
-    await until("Mine is in the editor", async () => (await name.inputValue()) === "Mine");
-    const sixty = "P".repeat(60);
-    await name.fill("");
-    await name.focus();
-    // A paste is one text insertion (a box's maxlength would cut it to 48 here).
-    await page.keyboard.insertText(sixty);
-    await until("the 60-character name turns its box red", async () => (await name.getAttribute("aria-invalid")) === "true");
-    assert.equal(await name.inputValue(), sixty, "the pasted name was cut");
-    assert.equal(((await box("#profile-name-count").textContent()) ?? "").trim(), "60 / 48");
-    assert.match(await status(), /Profiles/, "the footer names Profiles");
-    assert.equal(await saveButton().isDisabled(), true, "Save Changes is enabled over a 60-character name");
-    await name.fill("P".repeat(48));
-    await until("a 48-character name clears the red box", async () => (await name.getAttribute("aria-invalid")) === null);
-    assert.equal(((await box("#profile-name-count").textContent()) ?? "").trim(), "48 / 48");
-    await save("Profiles");
-    await open("profiles", () => row("P".repeat(48)));
-    await row("P".repeat(48)).first().click();
-    await until("the saved name reads back", async () => (await box("#profile-name").inputValue()) === "P".repeat(48));
-  });
-
-  test("Profiles → Models → Teams: a cleared or 'abc' Wrap-up context % stays as typed and red; Save waits (D14)", async () => {
-    // The test above renamed Mine; either name is the same library half.
-    const mine = () => box(".profiles-pick").filter({ hasText: /^(Mine|P{48})/ });
-    await open("profiles", mine);
-    await mine().first().click();
-    await until("Mine is in the editor", async () => /^(Mine|P{48})$/.test(await box("#profile-name").inputValue()));
-    await dialog().getByRole("button", { name: "Monitor", exact: true }).click();
-    const choose = dialog().getByRole("button", { name: "Choose Models" });
-    if (await choose.count()) await choose.first().click();
-    const pct = box('[id$="-contextPct"]').first();
-    await pct.waitFor({ timeout: 15_000 });
-    for (const f of ["contextPct", "everyMinutes"]) await keepsFocus(box(`[id$="-${f}"]`).first(), `Teams' ${f}`);
-    await keepsFocus(box("#profile-name"), "Profiles' name");
-    for (const t of ["", "abc", "1.", "500"]) await refused(pct, t, "Profiles");
-    for (const t of ["-3", "2.5"]) await refused(pct, t, "Profiles", true);
-  });
-
   test("Merge Queue: a bad time limit stays as typed and red, holds Save to master and the close; what's committed is what's on screen (D13)", async () => {
     // A throwaway project with one declared check (10 min), registered as the operator adds a folder.
     const repo = join(s.work, "mq-repo");

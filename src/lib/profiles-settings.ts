@@ -476,3 +476,10 @@ export function profilesDraftFields(d: ProfilesDraft, saved: ProfilesDraft | nul
     return out;
   });
 }
+
+
+/** The library writer's notes that are about what this save touched (a note names its slot "{profile}: {slot}"). */
+export function notesFor(notes: readonly string[], touched: ReadonlySet<string>): string[] {
+  const names = [...touched].filter(Boolean);
+  return notes.filter((n) => names.some((name) => n.includes(`${name}: `)));
+}

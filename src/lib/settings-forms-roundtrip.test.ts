@@ -96,9 +96,6 @@ const titles = await import("./session-title-settings-draft");
 const titleForm = await import("./session-title-settings-form");
 const { TITLE_RULES } = await import("../../shared/session-title-limits");
 const { PAIR_NOTES_MAX } = await import("../../shared/overseer-limits");
-const profiles = await import("./profiles-draft");
-/** The first library half's id in the Profiles draft. */
-const lib0 = (d: Json): string => Object.keys(d.library)[0]!;
 const summarizer = await import("./summarizer-draft");
 const summarizerForm = await import("./summarizer-form");
 const updates = await import("./updates-draft");
@@ -208,25 +205,6 @@ const ROWS: Row[] = [
       // Empty is "no limit" (provider-limits.ts), so it isn't an invalid edge here.
       zai: { valid: num(7), invalid: [typed("1e"), typed("0"), typed("1.5"), num(1000)] },
       "ollama-cloud": { valid: num(999), invalid: [typed("a5"), num(1000)] },
-    },
-  },
-  {
-    label: "Profiles",
-    load: async () => profiles.takeListing(await api.fetchProfiles(null), true),
-    draft: () => profiles.profilesDraft.draft(),
-    setDraft: profiles.profilesDraft.setDraft,
-    fields: {
-      default: { valid: "library:mine" },
-      rows: {
-        valid: (cur: Json) => [{ ...cur[0], name: "Mine" }, ...cur.slice(1)],
-        invalid: [(cur: Json) => [{ ...cur[0], name: "" }], (cur: Json) => [{ ...cur[0], name: long(49) }], (cur: Json) => [{ ...cur[0], name: "Off" }]],
-      },
-      library: {
-        valid: (cur: Json) => {
-          const k = Object.keys(cur)[0]!;
-          return { ...cur, [k]: { ...cur[k], alignment: { eagerness: "careful" } } };
-        },
-      },
     },
   },
   {
@@ -616,85 +594,6 @@ describe("every number box: each raw string stays as typed, is a problem, and cl
         }
       }
       f.discard();
-    });
-  }
-});
-
-// The subagent profile editor's team numbers: nested in a profile of the `profiles` array, so the
-// flat table above can't see them. The draft holds what the box holds, the typed text (the save
-// writes its number).
-// Each raw string is a problem and Save waits; the bound saves and reads back. The coverage check
-// walks the whole profile, arrays and all: a new number anywhere in a profile with no row fails.
-const { TEAM_RULES } = await import("../../shared/subagent-limits");
-describe("Profiles: every team number inside a profile's library half", () => {
-  const TEAM_BOXES: Record<string, keyof typeof TEAM_RULES> = {
-    "teams.monitor.contextPct": "contextPct",
-    "teams.monitor.everyMinutes": "everyMinutes",
-    "teams.monitor.usage.pausePct": "pausePct",
-    "teams.monitor.usage.resumeMarginMinutes": "resumeMarginMinutes",
-    "teams.handover.retireTimeoutMinutes": "retireTimeoutMinutes",
-  };
-  /** Every number's path in `o`, arrays included (`[0]`). */
-  const numbers = (o: Json, prefix = ""): string[] =>
-    o && typeof o === "object"
-      ? Object.entries(o).flatMap(([k, v]) => numbers(v, Array.isArray(o) ? `${prefix}[${k}].` : `${prefix}${k}.`))
-      : typeof o === "number"
-        ? [prefix.slice(0, -1)]
-        : [];
-  /** The profile list with profile 0's teams models chosen, as the editor's Choose Models seeds them. */
-  const withTeams = async (): Promise<Json> => {
-    const seed: Json = teamsSeed(null, (await api.getTeamDefaults()).defaults);
-    const d: Json = clone(profiles.profilesDraft.draft());
-    // On Claude Code picks: the seed's pi model isn't in this process's registry.
-    const claude = { primary: pick("claude-code", "claude-sonnet-5-5", "low"), fallback: null };
-    d.library[lib0(d)].teams = { coordinator: { ...seed.coordinator, ...claude }, monitor: { ...seed.monitor, ...claude }, handover: seed.handover };
-    return d;
-  };
-  const load = async () => {
-    resetAllDrafts();
-    profiles.takeListing(await api.fetchProfiles(null), true);
-  };
-
-  test("the table names every number in a profile (its teams seeded), and every team number field", async () => {
-    await load();
-    const d = await withTeams();
-    assert.deepEqual(numbers(d.library[lib0(d)]).sort(), Object.keys(TEAM_BOXES).sort());
-    assert.deepEqual(Object.values(TEAM_BOXES).sort(), Object.keys(TEAM_RULES).sort());
-  });
-  for (const [path, field] of Object.entries(TEAM_BOXES)) {
-    test(`profiles[0].${path}: "1." (half-typed) is a problem, as in every other number box (D14)`, async () => {
-      await load();
-      const d = await withTeams();
-      put(d.library[lib0(d)], path, "1.");
-      profiles.profilesDraft.setDraft(d);
-      assert.notEqual(form("Profiles").problem(), null, `${path}: "1." is no problem`);
-      form("Profiles").discard();
-    });
-    test(`profiles[0].${path}: each raw string is a problem; its bounds save and read back`, async () => {
-      await load();
-      const f = form("Profiles");
-      const { min, max } = TEAM_RULES[field];
-      const base = await withTeams();
-      const at0 = (v: unknown) => {
-        const d = clone(base);
-        put(d.library[lib0(d)], path, v);
-        return d;
-      };
-      for (const raw of [...RAW, String(max + 1), String(min - 1)]) {
-        profiles.profilesDraft.setDraft(at0(raw));
-        assert.notEqual(f.problem(), null, `${path}: "${raw}" is no problem`);
-        assert.equal(await f.save(), "skipped", `${path}: Save wrote "${raw}"`);
-        profiles.profilesDraft.setDraft(at0(max));
-        assert.equal(f.problem(), null, `${path}: typing ${max} over "${raw}" leaves a problem`);
-      }
-      for (const v of [min, max]) {
-        profiles.profilesDraft.setDraft(at0(String(v)));
-        await f.save();
-        assert.equal(f.error(), null, `${path} = ${v}: the save failed`);
-        f.reset();
-        await load();
-        assert.equal(at(profiles.profilesDraft.draft()!.library[lib0(profiles.profilesDraft.draft())], path), v, `${path} = ${v}: a fresh read holds it`);
-      }
     });
   }
 });

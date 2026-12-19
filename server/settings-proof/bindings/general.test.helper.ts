@@ -66,7 +66,7 @@ async function drawnBoardRow(): Promise<string> {
   const session = { id: "s-board", path: "/proof/sessions/board.jsonl", cwd: "/proof", title: "Board row", createdAt: "2026-12-01T00:00:00.000Z", lastActiveAt: "2026-12-01T00:00:00.000Z", model: null, live: null, origin: "web" };
   const row = { session, agent: null, state: "idle", reason: null, word: "Idle", live: false, working: 0, total: 0, teams: [], lastActive: Date.parse("2026-12-01T00:00:00.000Z"), branches: [] };
   const ctx = { now: Date.parse("2026-12-02T00:00:00.000Z"), list: createSessionListState(), renaming: () => false, setRenaming() {}, spendOf: () => null, rateOf: () => null, tokensReported: false, detailsPath: null, onOpenDetails() {}, onOpenAgents() {}, onOpenSubagents() {}, onRefresh() {}, onArchiveChanged() {} };
-  return renderToString(() => solid.createComponent(SessionBoardRow as never, { row, ctx, group: "idle", whereLine: "proof" } as never));
+  return renderToString(() => solid.createComponent(SessionBoardRow as never, { row, ctx, group: "idle", whereLine: () => "proof" } as never));
 }
 /** Whether the row draws its summary line (a session with none says "No summary yet" there). */
 const summaryLine = async (): Promise<boolean> => (await drawnBoardRow()).includes("No summary yet");

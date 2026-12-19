@@ -3,10 +3,12 @@
 // Extensions' page drawn by the kit's PageView over its one immediate form, its views and editors from
 // ExtensionsSettings.tsx, and its own named states (EXTENSIONS_STATES, keyed by parity target) for the installed list's
 // states, the empty list, peers' lists, other computers' extensions and the review-failure line.
-// Known reds until Kit lands them: item 54 (saysQuote expands {…} placeholders like <…>): EXT-007, EXT-011, EXT-018,
-// EXT-022, EXT-023, EXT-024, EXT-048, EXT-049, EXT-068 are listed as known reds, never unquoted; item 56 (R1 drives a
-// G3-only screen's composites through their form.part bindings, as its rows): the generic save states are red on
-// "no drawn field can be changed to show the save-failed state"; gap 9 (a kit row for a screen-local checkbox): EXT-069.
+// Known reds until Kit lands them: item 56 (R1 drives a G3-only screen's composites through their form.part bindings,
+// primed from a named state whose editor draws rows): the generic save states are red on "no drawn field can be
+// changed to show the save-failed state"; item 63 (a named state declares its loading marks): the reused
+// FolderPicker's own loading listbox carries aria-busy in the "extensions.add#folders" state; item 62 (the declared
+// extensions.remove confirm option draws "Also delete its data"): EXT-069 is not drawn yet. The nine {…} placeholder
+// quotes (EXT-007, 011, 018, 022, 023, 024, 048, 049, 068) were found once Kit item 54 (309774f2d) was merged.
 // Time (R6): the first run in a fresh checkout compiles the component's TSX graph for Solid's SSR build
 // (shared kit compile, cached under .cache/settings-kit-ssr by content hash); a warm run measures well under 2 s.
 import { r1Render } from "./settings-kit/r1.test.helper";

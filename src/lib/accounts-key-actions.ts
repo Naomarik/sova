@@ -7,6 +7,8 @@ import { keyFailure } from "./accounts-slice-keys";
 import { readAccountSetup } from "./account-setup";
 import { withKeyRow } from "./settings-forms/accounts";
 import { route } from "./settings-kit/http";
+import { noteLoaded } from "./accounts-loaded";
+noteLoaded("accounts-key-actions");
 
 export async function keyRemoveRun(rt: AccountsRuntime, provider: string, tr: Transport): Promise<SaveOutcome> {
   rt.ui.keyError[1]((s) => ({ ...s, [provider]: null }));

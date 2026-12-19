@@ -7,6 +7,8 @@ import type { AccountsEditorCtx } from "./accounts-runtime";
 import { partOf } from "./accounts-part-utils";
 import { TextRow } from "../components/form/rows";
 import { PartSaveButton, pressPartSave, saveOff } from "../components/form/part-save";
+import { noteLoaded } from "./accounts-loaded";
+noteLoaded("accounts-rename-box");
 
   export function RenameBox(props: { ctx: AccountsEditorCtx; edit: EditorProps<any>; l: ClaudeLoginRow; called: string; onDone: () => void }): JSX.Element {
   const edit = props.edit;

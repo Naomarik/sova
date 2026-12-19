@@ -14,6 +14,7 @@ import { movedLoginRow, takeBackError, takingBack } from "./take-back-state";
 import * as claudeSlice from "./accounts-slice-claude";
 import * as keysSlice from "./accounts-slice-keys";
 import { makeClaudeRows } from "./accounts-claude-rows";
+import { loadClaudeFlow } from "./accounts-lazy";
 import { KeyRow } from "./accounts-key-row";
 import { fieldsOf, partOf } from "./accounts-part-utils";
 import { ClaudeInstallCommand } from "../components/ConnectAccountCard";
@@ -21,10 +22,7 @@ import { Select } from "../components/form";
 import { ButtonRow, SwitchRow } from "../components/form/rows";
 import { Banner, Chip } from "../components/ui";
 
-const LazyFlow = lazy(async () => {
-  const m = await import(/* user-action */ "./accounts-claude-flow");
-  return { default: m.ClaudeFlowPanel };
-});
+const LazyFlow = lazy(async () => ({ default: await loadClaudeFlow() }));
 
 export const slice: PartSlice = { ...claudeSlice, ...keysSlice };
 

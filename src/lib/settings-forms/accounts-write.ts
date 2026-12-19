@@ -9,6 +9,8 @@ import type { Cells } from "../settings-kit/cells";
 import { same } from "../settings-kit/form";
 import { route } from "../settings-kit/http";
 import { isPart, keepHandedOver, storeTab, valuesNow, withKeyRow, type AccountsLive } from "./accounts";
+import { noteLoaded } from "../accounts-loaded";
+noteLoaded("accounts-write");
 
 type Ids = SettingIdsOf<"accounts">;
 type Failure = { outcome: "refused" | "failed"; message: string; status?: number; setting?: Ids; partial: boolean };

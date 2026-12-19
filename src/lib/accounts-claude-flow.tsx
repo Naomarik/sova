@@ -8,6 +8,8 @@ import * as claudeSlice from "./accounts-slice-claude";
 import { TextField } from "../components/form";
 import { ButtonRow } from "../components/form/rows";
 import { Chip } from "../components/ui";
+import { noteLoaded } from "./accounts-loaded";
+noteLoaded("accounts-claude-flow");
 
 export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
   const ctx = p.ctx;

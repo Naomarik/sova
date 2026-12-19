@@ -11,6 +11,7 @@ import { partOf } from "./accounts-part-utils";
 import { closeSettings } from "./settings-nav";
 import { Select } from "../components/form";
 import { ButtonRow, SwitchRow } from "../components/form/rows";
+import { loadClaudeRename } from "./accounts-lazy";
 import { Chip } from "../components/ui";
 
 export interface RenameProps {
@@ -20,10 +21,7 @@ export interface RenameProps {
   called: string;
   onDone: () => void;
 }
-const LazyRename = lazy(async () => {
-  const m = await import(/* user-action */ "./accounts-rename-box");
-  return { default: (p: RenameProps) => m.RenameBox(p) };
-});
+const LazyRename = lazy(async () => ({ default: await loadClaudeRename() }));
 
 export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, renameBox?: (p: RenameProps) => JSX.Element) {
   const { live, form, ui, claudeBusyNow } = ctx;

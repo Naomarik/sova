@@ -7,6 +7,8 @@ import { readAccountSetup } from "./account-setup";
 import { sentence } from "./accounts-text";
 import { movedLoginRow, takeBackLogin, takingBack } from "./take-back";
 import { announce } from "./ui-state";
+import { noteLoaded } from "./accounts-loaded";
+noteLoaded("accounts-claude-actions");
 
 const claudeAnswer = (rt: AccountsRuntime, res: Awaited<ReturnType<typeof route<ClaudeAccountsInfo>>>): SaveOutcome => {
   if (!res.ok) return rt.claudeFailure(res.message);

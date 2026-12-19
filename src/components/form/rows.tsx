@@ -169,27 +169,41 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   );
 }
 
-/** Shared props for the two boxes: label, rule from the declaration, typed text and problem from the binding. */
+/**
+ * Shared props for the two boxes: the label and hint elements are made once (never rebuilt as the
+ * value changes, so the row keeps its element and focus while typed); value, error, disabled and
+ * describedBy are getters, read by the kit field under its own reactive scope.
+ */
 function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
-  const why = field.disabled();
+  const label = (
+    <>
+      {field.decl.label}
+      <Show when={field.dirty()}> <ChangedMark /></Show>
+    </>
+  );
+  const hint = <RowLines id={id} copy={copy} />;
+  const after = unit !== undefined ? <span class="field-hint">{unit}</span> : undefined;
   return {
     id: fid,
     class: "settings-field",
-    label: (
-      <>
-        {field.decl.label}
-        <Show when={field.dirty()}> <ChangedMark /></Show>
-      </>
-    ),
-    rule: field.decl.rule,
-    error: field.problem(),
-    value: field.text(),
+    label,
+    hint,
     placeholder: (copy as { placeholder?: string } | undefined)?.placeholder,
-    disabled: why !== null,
-    describedBy: why ? `${fid}-why` : undefined,
-    hint: <RowLines id={id} copy={copy} />,
+    rule: field.decl.rule,
+    ...(after ? { after, afterClass: "num-line" } : {}),
+    get value() {
+      return field.text();
+    },
+    get error() {
+      return field.problem();
+    },
+    get disabled() {
+      return field.disabled() !== null;
+    },
+    get describedBy() {
+      return field.disabled() ? `${fid}-why` : undefined;
+    },
     onInput: (raw: string) => field.input(raw),
-    ...(unit !== undefined ? { after: <span class="field-hint">{unit}</span>, afterClass: "num-line" } : {}),
   };
 }
 
@@ -199,10 +213,11 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
   const id = field.decl.id;
   const fid = `setting-${id}`;
   const why = () => field.disabled();
+  const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id, (props.copy as { unit?: string } | undefined)?.unit);
   return (
     <Show when={field.shown()}>
       <div class="row-number" data-item={id}>
-        <NumberField {...boxProps(field, props.copy as LinesCopy | undefined, fid, id, (props.copy as { unit?: string } | undefined)?.unit)} inputClass="input-num" />
+        <NumberField {...box} inputClass="input-num" />
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
       </div>
     </Show>
@@ -215,17 +230,13 @@ export function TextRow<T extends string>(props: RowProps<T>) {
   const id = field.decl.id;
   const fid = `setting-${id}`;
   const why = () => field.disabled();
-  const long = () => {
-    const rule = field.decl.rule;
-    return rule?.kind === "text" && rule.max >= 1000;
-  };
-  const shared = () => boxProps(field, props.copy as LinesCopy | undefined, fid, id);
+  const rule = field.decl.rule;
+  const long = rule?.kind === "text" && rule.max >= 1000;
+  const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id);
   return (
     <Show when={field.shown()}>
       <div class="row-text" data-item={id}>
-        <Show when={long()} fallback={<TextField {...shared()} />}>
-          <TextArea {...shared()} />
-        </Show>
+        {long ? <TextArea {...box} /> : <TextField {...box} />}
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
       </div>
     </Show>

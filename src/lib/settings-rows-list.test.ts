@@ -4,6 +4,7 @@
 // the problem from field.problem(), Changed word and disabled-with-why, in every state.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { EXCLUSIONS_RULE } from "../../shared/decision-limits";
 import { SETTINGS } from "../../shared/settings/index";
 
 // @ts-expect-error untyped .mjs import
@@ -75,8 +76,9 @@ describe("list row", () => {
     assert.equal(count(out, /class="input input-mono"/g), 3);
   });
 
-  test("problem: the field's one sentence, wired to every line, red and not swapped for another value", () => {
-    const problem = '"relative" isn\'t a full path. Start it with / or ~/.';
+  test("problem: the field's one sentence from the real Folders rule, wired to every line, items kept", () => {
+    const problem = EXCLUSIONS_RULE.issue("~/work\nrelative");
+    assert.equal(problem, '"relative" isn\'t a full path. Start it with / or ~/.');
     const out = html(() =>
       rows.ListRow({
         field: bind(folders, { value: () => ["~/work", "relative"], problem: () => problem }),

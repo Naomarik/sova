@@ -152,5 +152,5 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   ).map((s) => [s, NOT_MOVED]),
   ),
   // A browser localStorage store owned by src/lib: its setting is read by the screen's kit row, not a server read point.
-  "browser-accounts-tab": "browser store: read by src/components/ProviderKeys.tsx until the Accounts screen exists",
+  "browser-accounts-tab": "browser store: read by the screen's kit row",
 };

@@ -1,1 +1,8 @@
-{}
+{
+  "src/components/MergeQueueFieldEditors.tsx:./MergeQueueClickParts": "server/merge-queue-user-action.integration.test.ts",
+  "src/components/MergeQueueSettings.tsx:./FolderViewer": "server/merge-queue-user-action.integration.test.ts",
+  "src/components/MergeQueueSettings.tsx:./MergeQueueClickParts": "server/merge-queue-user-action.integration.test.ts",
+  "src/components/MergeQueueSettings.tsx:./MergeQueueProposed": "server/merge-queue-user-action.integration.test.ts",
+  "src/lib/merge-queue-screen.ts:./merge-queue-actions": "server/merge-queue-user-action.integration.test.ts",
+  "src/lib/settings-forms/merge-queue.ts:../merge-queue-writes": "server/merge-queue-user-action.integration.test.ts"
+}

@@ -3,6 +3,7 @@
 // the queue switch pressed, another project picked, Change pressed), so the screen loads this one user-action chunk
 // on demand instead of carrying them on open.
 import { For, Show, type JSX } from "solid-js";
+import { confirmKeyDown } from "../lib/merge-queue-keys";
 import type { FieldBinding, FormBinding, RowCopy } from "../../shared/settings-kit";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
 import { turnOffWords } from "../lib/queue-switch";
@@ -65,17 +66,6 @@ export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Elem
   );
 }
 
-
-/** The turn-off confirm's Escape: cancels it and keeps Settings open (never the default that closes the dialog). */
-export function confirmKeyDown(
-  e: { key: string; defaultPrevented?: boolean; preventDefault(): void; stopPropagation(): void },
-  cancel: () => void,
-): void {
-  if (e.key !== "Escape" || e.defaultPrevented) return;
-  e.preventDefault();
-  e.stopPropagation();
-  cancel();
-}
 
 export function MergeQueueQueueNote(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element {
   const ask = () => S.askingNow();

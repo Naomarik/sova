@@ -11,7 +11,8 @@ import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRo
 import { modelWords } from "../lib/merge-queue-words";
 import { ChoiceRow, rowBusy, ChangedMark, changedId } from "./form/rows";
 import { NumberRow, SwitchRow } from "./form/rows";
-import { MergeQueueChoice, chipOf, rd, sentence } from "./MergeQueueControls";
+import { MergeQueueChoice } from "./MergeQueueControls";
+import { chipOf, rd, sentence } from "./MergeQueueBits";
 import * as S from "../lib/merge-queue-state";
 import { mergeQueueLive } from "../lib/merge-queue-live";
 import type { MergeQueueOverrideSaveProps } from "./MergeQueueClickParts";

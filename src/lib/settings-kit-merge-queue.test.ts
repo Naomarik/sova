@@ -14,7 +14,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { createHeld } from "./settings-kit/held";
 import { checkParts, factSourceTag, sourceTagOf } from "./merge-queue-form";
-import { confirmKeyDown } from "../components/MergeQueueClickParts";
+import { confirmKeyDown } from "./merge-queue-keys";
 import { PLACES } from "../../shared/settings/stores";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { MERGE_QUEUE_COMPUTER_FORM, MERGE_QUEUE_PROJECT_FORM, MERGE_QUEUE_SWITCH_FORM, scopedTransport } from "./settings-forms/merge-queue";

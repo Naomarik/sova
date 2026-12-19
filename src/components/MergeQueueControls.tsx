@@ -2,11 +2,7 @@
 // (the Keep it source picker and a check's when-it-runs choice). Their own module so the screen's file draws no raw
 // value or handler on a component (rule R1's form-inventory scan): the screen hands them sources, never values and
 // handlers.
-import type { JSX } from "solid-js";
-import type { RowBinding } from "../../shared/settings-kit";
 import { Select, Choice } from "./form";
-import { readingId } from "./form/rows";
-import { sourceTagOf } from "../lib/merge-queue-form";
 
 export interface MergeQueueSelectOption {
   value: string;
@@ -73,14 +69,3 @@ export function MergeQueueChoice(props: {
     />
   );
 }
-
-export const sentence = (t: string): string => (/[.?!]$/.test(t) ? t : `${t}.`);
-export const reading = (): boolean => typeof window !== "undefined" && typeof document !== "undefined";
-export const rd = (f: RowBinding<any>): string | undefined => readingId(f) || undefined;
-
-/** A row's source tag, derived from its declaration's store (never a typed where-word). */
-export const chipOf = (id: string, text?: string): JSX.Element => (
-  <span class="chip mqs-tag mq-source-chip" data-item={`${id}#source`}>
-    {text ?? sourceTagOf(id) ?? ""}
-  </span>
-);

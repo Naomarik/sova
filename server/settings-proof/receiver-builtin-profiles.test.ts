@@ -1,14 +1,16 @@
 // R5 layer 2 receiver contract: the connected accounts as the built-in helper profiles read them in a
 // chat's process. Receiver under test: `pi-config/extensions/subagents/builtin-profiles.ts`
-// (`readConnectedAccounts`, `builtinDefaultFor`, `builtinsFor`, `pickableHelpers`).
+// (`readConnectedAccounts`, `builtinDefaultFor`, `builtinsFor`, `pickableHelpers`), and the effect a new
+// chat's start sees through `server/default-start.ts` `defaultStartPlan` when no default is chosen.
 // Settings covered:
 // - `accounts.claude-logins` / `accounts.claude-order` (file claude-accounts.json plus the login's
 //   credentials): the built-in Claude profile is offered and is the fallback while a Claude login is
 //   signed in here, whatever its Use switch; signed out or removed, it isn't;
 // - `accounts.api-keys` (file auth.json): the OpenAI sign-in / Ollama Cloud key give the built-in
 //   OpenAI / DeepSeek profiles.
-// The hand-off is the files the settings save; the observed outcome is the connected accounts and the
-// profiles a new chat with no default is offered.
+// The observed effect is the new chat's start record (profile, whole, model, effort) with no default
+// chosen: the built-in profile the connected accounts give starts the chat whole, and it follows the
+// accounts saved or removed (owner writers write the files; auth.json is pi's own shape).
 import { utimesSync, writeFileSync } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +21,8 @@ import assert from "node:assert/strict";
 const root = mkdtempSync(join(tmpdir(), "sova-receiver-builtin-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
-const { readConnectedAccounts, builtinsFor, builtinDefaultFor, shadowOf } = await import("../../pi-config/extensions/subagents/builtin-profiles.ts");
+const { readConnectedAccounts, builtinsFor, builtinDefaultFor, shadowOf, BUILTIN_PROFILE_NAMES } = await import("../../pi-config/extensions/subagents/builtin-profiles.ts");
+const { writeAccounts } = await import("../../pi-config/extensions/claude-code/accounts.ts");
 
 const LOGIN_A = "l-0000000a";
 let n = 0;
@@ -41,7 +44,12 @@ const writeStamped = (file: string, value: unknown) => {
   utimesSync(file, stamp, stamp);
   stamp += 10;
 };
-const registry = (logins: unknown[], devices: Record<string, unknown> = {}) => ({ version: 1, logins, devices });
+/** Save claude-accounts.json through its owner writer, with a fresh stamp for the reader's stat cache. */
+const saveAccounts = (agentDir: string, logins: unknown[], devices: Record<string, unknown> = {}) => {
+  writeAccounts(agentDir, { version: 1, logins: logins as never, devices } as never);
+  utimesSync(join(agentDir, "claude-accounts.json"), stamp, stamp);
+  stamp += 10;
+};
 const login = (id: string, enabled: boolean, extra: Record<string, unknown> = {}) => ({ id, addedAt: 1, enabled, device: "local", identity: null, ...extra });
 /** The login's own credentials file: a signed-in login as Claude Code leaves it. */
 const signIn = (agentDir: string, id: string) => {
@@ -59,7 +67,7 @@ test("accounts.claude-logins: a signed-in Claude login offers the built-in Claud
   assert.equal(builtinDefaultFor(connected(f)), null);
 
   // A login signed in with Use off: still connected ("whatever its Use") and the default fallback.
-  writeStamped(join(f.agentDir, "claude-accounts.json"), registry([login(LOGIN_A, false, { label: "Work" })]));
+  saveAccounts(f.agentDir, [login(LOGIN_A, false, { label: "Work" })]);
   signIn(f.agentDir, LOGIN_A);
   const off = connected(f);
   assert.equal(off.claude, true, "a signed-in login counts even switched off");
@@ -68,7 +76,7 @@ test("accounts.claude-logins: a signed-in Claude login offers the built-in Claud
   assert.equal(shadowOf("claude", [{ id: "mine", name: "My setup" }]), undefined, "a profile named otherwise does not take Claude's place");
 
   // Use on: still connected.
-  writeStamped(join(f.agentDir, "claude-accounts.json"), registry([login(LOGIN_A, true, { label: "Work" })]));
+  saveAccounts(f.agentDir, [login(LOGIN_A, true, { label: "Work" })]);
   assert.equal(connected(f).claude, true);
 
   // The login's sign-in removed (no credentials file): no longer connected, no built-in profile.
@@ -81,7 +89,7 @@ test("accounts.claude-logins: a signed-in Claude login offers the built-in Claud
   // Signed in again and then the login removed from the registry: it no longer counts.
   signIn(f.agentDir, LOGIN_A);
   assert.equal(connected(f).claude, true);
-  writeStamped(join(f.agentDir, "claude-accounts.json"), registry([]));
+  saveAccounts(f.agentDir, []);
   assert.equal(connected(f).claude, false, "a login removed from the registry no longer counts");
 });
 
@@ -91,7 +99,7 @@ test("Claude Code's own login counts while signed in, whatever this device's Use
   writeStamped(join(f.claudeDir, ".credentials.json"), { claudeAiOauth: { accessToken: "default-token" } });
   assert.equal(connected(f).claude, true, "Claude Code's own login counts");
   // This device's switch turns its Use off (defaultEnabled: false): the built-in Claude profile stays offered.
-  writeStamped(join(f.agentDir, "claude-accounts.json"), registry([], { local: { order: ["default"], defaultEnabled: false } }));
+  saveAccounts(f.agentDir, [], { local: { order: ["default"], defaultEnabled: false } });
   assert.equal(connected(f).claude, true, "a signed-in login counts whatever its Use");
   // Signed out (credentials removed): no longer connected.
   rmSync(join(f.claudeDir, ".credentials.json"));
@@ -115,9 +123,59 @@ test("accounts.api-keys: auth.json's OpenAI sign-in and Ollama Cloud key offer t
   assert.deepEqual(builtinsFor(openaiOnly), ["openai"]);
 
   // And with Claude signed in too, Claude is first and the fallback while both remain offered.
-  writeStamped(join(f.agentDir, "claude-accounts.json"), registry([login(LOGIN_A, false)]));
+  saveAccounts(f.agentDir, [login(LOGIN_A, false)]);
   signIn(f.agentDir, LOGIN_A);
   const all = connected(f);
   assert.deepEqual(builtinsFor(all), ["claude", "openai"], "all three kinds in order, Claude first");
   assert.equal(builtinDefaultFor(all), "claude");
+});
+
+test("a new chat with no default chosen starts on the built-in profile the connected accounts give, observed at its start record", async () => {
+  const f = fixture();
+  const cwd = join(f.agentDir, "project");
+  mkdirSync(cwd, { recursive: true });
+  const heldAgent = process.env.PI_CODING_AGENT_DIR;
+  const heldClaude = process.env.CLAUDE_CONFIG_DIR;
+  process.env.PI_CODING_AGENT_DIR = f.agentDir;
+  process.env.CLAUDE_CONFIG_DIR = f.claudeDir;
+  try {
+    const { defaultStartPlan } = await import("../default-start");
+    const { BUILTIN_CHAT_MODELS } = await import("../../pi-config/extensions/subagents/builtin-profiles.ts");
+    /** The new chat's start record, as handoff-chat.test.ts reads it (server/default-start.ts defaultStartPlan). */
+    const startRecord = async () => {
+      const plan = await defaultStartPlan(cwd, false);
+      return plan && { profile: plan.row.name, whole: plan.whole, model: plan.half.model, thinking: plan.half.thinking };
+    };
+    const builtinStart = (id: "claude" | "openai" | "deepseek") => ({ profile: BUILTIN_PROFILE_NAMES[id], whole: true, model: BUILTIN_CHAT_MODELS[id].model, thinking: BUILTIN_CHAT_MODELS[id].thinking });
+
+    // Nothing connected: no built-in profile, so no start plan (the chat keeps the ordinary start).
+    assert.equal(await startRecord(), null, "nothing connected: no default profile");
+
+    // A Claude login signed in (Use off, still connected): the new chat starts whole on the built-in Claude profile.
+    saveAccounts(f.agentDir, [login(LOGIN_A, false, { label: "Work" })]);
+    signIn(f.agentDir, LOGIN_A);
+    assert.deepEqual(await startRecord(), builtinStart("claude"), "Claude signed in: the new chat starts on the built-in Claude profile");
+
+    // Signed out: nothing connected again, no plan.
+    rmSync(join(f.agentDir, "claude-accounts", LOGIN_A), { recursive: true, force: true });
+    assert.equal(await startRecord(), null, "signed out: no default profile");
+
+    // pi's own OpenAI sign-in gives the built-in OpenAI profile.
+    writeStamped(join(f.agentDir, "auth.json"), { "openai-codex": { type: "oauth", access: "t" } });
+    assert.deepEqual(await startRecord(), builtinStart("openai"), "OpenAI signed in: the chat starts on the built-in OpenAI profile");
+
+    // An Ollama Cloud key gives the built-in DeepSeek profile.
+    writeStamped(join(f.agentDir, "auth.json"), { "ollama-cloud": { type: "api_key", key: "k" } });
+    assert.deepEqual(await startRecord(), builtinStart("deepseek"), "Ollama Cloud key: the chat starts on the built-in DeepSeek profile");
+
+    // Claude signed in again beside it: Claude comes first.
+    saveAccounts(f.agentDir, [login(LOGIN_A, true, { label: "Work" })]);
+    signIn(f.agentDir, LOGIN_A);
+    assert.equal((await startRecord())?.profile, BUILTIN_PROFILE_NAMES.claude, "with Claude and OpenAI connected, Claude is the default");
+  } finally {
+    if (heldAgent === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = heldAgent;
+    if (heldClaude === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = heldClaude;
+  }
 });

@@ -9,8 +9,7 @@
  * - experimental.briefing-mode × teams (pi-config/extensions/subagents/index.ts): how the coordinator's
  *   first task tells it to brief (all at once / one at a time), and a team made before a save keeps its
  *   order for its coordinator's successor (team_succeed).
- * Also exercised by builder-a's receiver-subagents-index.test.ts, receiver-briefing.test.ts and
- * receiver-mode-prompt.test.ts.
+ * Also exercised by builder-a's receiver-subagents-index.test.ts and receiver-mode-prompt.test.ts.
  *
  * Built on the settings proof's in-process app for the screen's save (as server/settings-proof/experimental.test.ts
  * is): about 2 s for the file.

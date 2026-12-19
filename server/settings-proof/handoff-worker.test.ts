@@ -6,8 +6,9 @@
  * is saved in turn through its screen's own save and the record compared (handoff.test.helper.ts). Unit tier.
  *
  * The plan a chat hands its workers (experimental.plan-to-workers) rides the mode engine's event
- * (server/modes/engine.ts publishWorkerModes), outside this record: its receiver is proven in
- * receiver-align-worker-card.test.ts and the worker witness (experimental-teams.integration.test.ts, its first case).
+ * (server/modes/engine.ts publishWorkerModes), outside this record: its effect is proven in
+ * receiver-mode-prompt.test.ts (the align paragraph follows the switch) and the worker witness
+ * (experimental-teams.integration.test.ts, its first case).
  */
 import "../testing/scratch-agent-dir";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -54,7 +55,7 @@ handOffTests(
       // paths read the helper profile (subagentsNow). The routes reach workers as the chat is told them (server/modes/
       // engine.ts recomputeRoutes, the binding's workers place). Reported to the coordinator, ruling pending.
       "profiles.helpers × workers changes the record": "reported to the coordinator, ruling pending",
-      "experimental.plan-to-workers × workers changes the record": "outside this record: the mode engine's event carries it (server/modes/engine.ts); proven by receiver-align-worker-card.test.ts and the worker witness",
+      "experimental.plan-to-workers × workers changes the record": "outside this record: the mode engine's event carries it (server/modes/engine.ts); proven by receiver-mode-prompt.test.ts and the worker witness",
     },
   },
 );

@@ -6,7 +6,7 @@
 //   mode engine, which hands the value to `composePrompt` / `buildDelegateAlignBridge`); on, the chat is
 //   told its workers are handed the plan instead of being told to copy the decided questions.
 // Receiver under test: `pi-config/extensions/mode/prompt.ts`.
-import { utimesSync, writeFileSync } from "node:fs";
+import { utimesSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,10 +56,10 @@ test("team briefing off: the Delegate prompt says every worker's prompt is self-
     assert.ok(composePrompt(DELEGATE, [])!.includes(WORKER_PROMPTS_BRIEFED), `on/${mode}: no-helper branch follows too`);
   }
 
-  // Hand edit of the file (not the owner writer): the next composition reads it anew.
-  writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: false, mode: "all" }));
+  // Saved off again through the owner writer: the next composition reads the changed file anew.
+  assert.equal(writeTeamBriefing(root, { on: false, mode: "all" }), null);
   utimesSync(join(root, "team-briefing.json"), 1_700_100_000, 1_700_100_000);
-  assert.ok(buildDelegatePrompt(DEFAULT_ROUTES).includes(WORKER_PROMPTS), "hand-edited off is read at the next composition");
+  assert.ok(buildDelegatePrompt(DEFAULT_ROUTES).includes(WORKER_PROMPTS), "the saved-off file is read at the next composition");
 });
 
 test("plan hand-off off: the align bridge tells the chat to give workers the decided questions; on: the workers are handed the plan instead", () => {

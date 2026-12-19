@@ -11,7 +11,7 @@
 // - `models.providers-off`, `models.models-off`, `models.subagent-providers-off`,
 //   `models.subagent-models-off` (file model-policy.json): discovery hides refused models and spawns
 //   refuse them, re-read at each use.
-import { utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,6 +25,9 @@ const { registerSubagents } = await import("../../pi-config/extensions/subagents
 const { MODE_WORKER_EVENT } = await import("../../pi-config/extensions/mode/events.ts");
 const { workerCardHeldText } = await import("../../pi-config/extensions/mode/align.ts");
 const { writeTeamBriefing } = await import("../../pi-config/extensions/subagents/briefing.ts");
+const { writeSubagentProfiles, writeProfilesDefault } = await import("../../pi-config/extensions/subagents/subagent-profiles.ts");
+// The model policy's store owner parser: policy fixtures go through it so its key names are the owner's.
+const { parseModelPolicy } = await import("../model-policy");
 
 const MODELS = [
   { provider: "zai", id: "glm-5.3", name: "GLM 5.3", input: ["text"] },
@@ -38,7 +41,7 @@ let seq = 0;
 function freshAgentDir(): string {
   const dir = join(root, `agent-${++seq}`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: "off" }));
+  writeProfilesDefault(dir, { version: 1, default: "off" });
   return dir;
 }
 
@@ -207,7 +210,9 @@ test("plan hand-off: a worker's prompt carries the event's card; off leaves toda
 const policyFileAt = (dir: string) => join(dir, "model-policy.json");
 let stamp = 1_700_000_000;
 function savePolicy(file: string, over: Partial<Record<"disabledProviders" | "disabledModels" | "subagentDisabledProviders" | "subagentDisabledModels", string[]>>): void {
-  writeFileSync(file, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [], ...over }));
+  const parsed = parseModelPolicy({ version: 1, disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [], ...over });
+  if ("error" in parsed) throw new Error(`the policy wasn't saved: ${parsed.error}`);
+  writeFileSync(file, `${JSON.stringify({ version: 1, ...parsed }, null, "\t")}\n`);
   utimesSync(file, stamp, stamp);
   stamp += 10;
 }
@@ -231,8 +236,11 @@ test("the model policy's four lists: discovery hides and spawn refuses a disable
     assert.match((await refused(h, "zai/glm-5.3"))!, /Provider zai is disabled everywhere by user settings/);
     assert.equal(await refused(h, "openai/gpt-4o"), undefined, "an allowed model spawns");
 
-    // Global exact model off (hand edit of the file): only that model leaves.
-    writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["openai/gpt-4o"], subagentDisabledProviders: [], subagentDisabledModels: [] }));
+    // Global exact model off (hand edit of the file, key names as the owner wrote them): only that model leaves.
+    const edited = JSON.parse(readFileSync(policyFile, "utf8"));
+    edited.disabledProviders = [];
+    edited.disabledModels = ["openai/gpt-4o"];
+    writeFileSync(policyFile, JSON.stringify(edited));
     utimesSync(policyFile, stamp, stamp);
     stamp += 10;
     models = await discover(h);
@@ -273,9 +281,9 @@ test("profiles.helpers: a team member's work kind is routed on the library profi
     routine: { primary: w(routine, "high"), fallback: null },
     complex: { primary: w("ollama-cloud/qwen3-coder", "low"), fallback: null },
   });
-  const lib = (routine: string) => JSON.stringify({ version: 1, profiles: [{ id: "mine", name: "Mine", delegate: routes(routine), teams: null, members: null, specWriter: null }] });
-  writeFileSync(join(dir, "subagent-profiles.json"), lib("ollama-cloud/qwen3-coder"));
-  writeFileSync(join(dir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: "mine" }));
+  const lib = (routine: string) => ({ version: 1, profiles: [{ id: "mine", name: "Mine", delegate: routes(routine), teams: null, members: null, specWriter: null }] });
+  writeSubagentProfiles(dir, lib("ollama-cloud/qwen3-coder"));
+  writeProfilesDefault(dir, { version: 1, default: "mine" });
   writeTeamBriefing(dir, { on: false, mode: "all" });
   const h = harness(dir);
   try {
@@ -289,7 +297,7 @@ test("profiles.helpers: a team member's work kind is routed on the library profi
     };
     assert.equal(await memberModel("RoutedA"), "ollama-cloud/qwen3-coder", "the library's routine route is the member's model");
     // Save the library again (the same held extension and agent dir): the next team's kind follows the new route.
-    writeFileSync(join(dir, "subagent-profiles.json"), lib("openai/gpt-4o"));
+    writeSubagentProfiles(dir, lib("openai/gpt-4o"));
     assert.equal(await memberModel("RoutedB"), "openai/gpt-4o", "the saved library route reaches the next team's member");
   } finally {
     await h.close();

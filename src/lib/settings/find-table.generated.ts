@@ -264,7 +264,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "general": [["server","Server",0,[]]],
   "models": [],
   "accounts": [],
-  "mcp-servers": [],
+  "mcp-servers": [["add-edit","",1,["mcp-servers.servers","mcp-servers.add-server","mcp-servers.edit-server"]],["server-details","",1,["mcp-servers.new-chats","mcp-servers.tools","mcp-servers.secrets","mcp-servers.sign-ins","mcp-servers.approve","mcp-servers.check","mcp-servers.remove-server","mcp-servers.remove-secret"]]],
   "search": [["overall","",1,["search.local-service","search.engine","search.start"]],["sources","Sources",1,["search.sources"]],["helpers","Helper programs",1,["search.helpers"]],["stored-in","Stored in",1,[]]],
   "extensions": [["add-extension","",1,["extensions.add","extensions.approve"]],["installed","Installed extensions",1,["extensions.installed","extensions.link-trust","extensions.choose-folder","extensions.program","extensions.remove"]],["other-computers","",1,[]]],
   "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],

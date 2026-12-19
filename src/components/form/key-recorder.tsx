@@ -19,7 +19,7 @@ import { formatChord } from "../../lib/key-bindings";
 import { IDLE, isListening, KeyCaptureSession, keyCaptureClock, type KeyCapture, type KeyCaptureOutcome } from "../../lib/settings-kit/key-recorder";
 import { keyPlatform } from "../../lib/type-anywhere";
 import { announce } from "../../lib/ui-state";
-import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, type LinesCopy } from "./rows";
 
 /**
  * The key-recorder row's words: plain data, no functions. `{label}` is the part's declared label, `{first}` and
@@ -97,7 +97,8 @@ export function KeyRecorderRow(props: {
   const word = (key: WordKey): string => (props.copy as Partial<Record<WordKey, string>> | undefined)?.[key] ?? KEY_RECORDER_WORDS[key];
   const problem = () => field.problem();
   const why = rowWhy(field);
-  const off = () => field.disabled() !== null;
+  const off = () => controlOff(field);
+  const offNow = () => field.disabled() !== null;
   const describedBy = rowDescribedBy(field, fid, why);
   const chord = (): string | null => (field.value() as string | null | undefined) ?? null;
   const [capture, setCapture] = createSignal<KeyCapture>(IDLE);
@@ -180,7 +181,7 @@ export function KeyRecorderRow(props: {
   });
   // A part turned off while its recorder listens (the form reading, a save in flight, the row pinned) ends it.
   createEffect(() => {
-    if (off() && recording()) session.feed({ kind: "stop" });
+    if (offNow() && recording()) session.feed({ kind: "stop" });
   });
   onCleanup(() => {
     if (toldListening) props.onRecording?.(false);
@@ -208,13 +209,17 @@ export function KeyRecorderRow(props: {
             type="button"
             class={!chord() && !recording() ? "button button-sm kb-key kb-key-none" : "button button-sm kb-key"}
             data-item={props.buttonMark}
-            disabled={off()}
+            disabled={off().disabled}
+            aria-disabled={off().ariaDisabled}
             aria-pressed={recording()}
             aria-label={name()}
             aria-invalid={problem() ? "true" : undefined}
             aria-describedby={describedBy() || undefined}
             title={title()}
-            onClick={() => session.feed({ kind: "press" })}
+            onClick={() => {
+              if (off().ignore) return;
+              session.feed({ kind: "press" });
+            }}
           >
             {buttonText()}
           </button>

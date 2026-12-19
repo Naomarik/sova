@@ -98,9 +98,7 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/ExperimentalSettings.tsx": 4,
   "src/components/GeneralSettings.tsx": 4,
   "src/components/KeyboardSettings.tsx": 3,
-  "src/components/McpAddServer.tsx": 7,
   "src/components/McpServerRow.tsx": 4,
-  "src/components/McpSettings.tsx": 1,
   "src/components/MemorySettings.tsx": 4,
   "src/components/ModelsSettings.tsx": 6,
   "src/components/OutreachSettings.tsx": 9,
@@ -241,6 +239,7 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
+const MCP = "src/components/McpSettings.tsx";
 const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   {
     file: "src/components/SearchSettings.tsx",
@@ -250,6 +249,19 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/components/ExtensionsSettings.tsx", name: "Keep", why: "cancels Remove's inline confirmation, changing only the view (no declaration, no effects, no find entry)" },
   { file: "src/components/ExtensionsSettings.tsx", name: "Choose Another Folder", why: "reopens the folder picker after a selection, changing only the view (no declaration, no effects, no find entry)" },
   { file: "src/components/ExtensionsSettings.tsx", name: "Cancel", why: "closes the add flow or drops the review, changing only the view (both Cancels; no declaration, no effects, no find entry)" },
+  { file: MCP, name: "Add Server", why: "opens the inline Add Server form (today's button, always on)" },
+  { file: MCP, name: "How to add it tab", why: "switches the inline form between Address, Command and Paste from Another Tool" },
+  { file: MCP, name: "Cancel form", why: "closes the inline Add/Edit form without saving" },
+  { file: MCP, name: "Close result", why: "closes the Add and Check result row" },
+  { file: MCP, name: "Open server", why: "opens or closes a server card from its name row" },
+  { file: MCP, name: "Details", why: "opens or closes a server card's details fold" },
+  { file: MCP, name: "Review", why: "opens a waiting server's card to read what it runs (never one-click Approve)" },
+  { file: MCP, name: "Edit", why: "opens the inline Edit form for this server" },
+  { file: MCP, name: "Sign In (closed)", why: "opens the sign-in dialog from a closed card that needs a sign-in" },
+  { file: MCP, name: "Sign In (open)", why: "opens the sign-in dialog from an open card" },
+  { file: MCP, name: "Replace", why: "opens the masked box to type a replacement secret" },
+  { file: MCP, name: "Cancel replacement", why: "closes the replacement box without saving" },
+
 ];
 
 /**
@@ -595,7 +607,15 @@ test("item 88: raw buttons waiting on kit work stay in the shrink-only BUTTON_IN
   // A named screen-local button belongs to LOCAL_BUTTONS; the interim scan counts only unnamed raw buttons.
   assert.equal(rawButtons(`<button type="button" data-local="Copy Path">Copy Path</button>`), 0);
   assert.equal(rawButtons(`<button type="button">Go</button>`), 1);
+  // A kit-drawn screen drawing one registered data-local button and no interim entry passes: the interim scan counts
+  // only unnamed raw buttons (a named local button belongs to LOCAL_BUTTONS, not the shrink-only interim list).
+  const fixture = "src/components/Fixture.tsx";
+  const text = `export const F = () => <button type="button" data-local="Copy Path">Copy Path</button>;`;
+  assert.deepEqual(localButtonProblems([{ file: fixture, text }], [{ file: fixture, name: "Copy Path", why: "copies the path" }], () => text), [], "the data-local button is registered");
+  assert.deepEqual(interimProblems({ [fixture]: rawButtons(stripComments(text)) }, {}), [], "a registered local button counts as no interim raw button");
+  assert.equal(rawButtons(stripComments(`<button type="button">Go</button>`)), 1, "an unnamed raw button still counts for the interim list");
   // The real tree: the interim counts match the kit-drawn screens' unnamed raw buttons.
+
   assert.deepEqual(kitDrawnInterimProblems(), []);
 });
 

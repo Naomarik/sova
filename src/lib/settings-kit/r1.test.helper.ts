@@ -143,10 +143,11 @@ export interface R1Words {
   readUnchanged?: string;
   saveFailed?: string;
   saveUnchanged?: string;
+  savePartial?: string;
 }
 
 /** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
-export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
+export type R1Sentences = Required<Omit<R1Words, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
 /** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
 export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
@@ -1386,7 +1387,8 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
   for (const m of out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)) {
     const at = m.index!;
     if (actionRanges.some((r) => r.from <= at && at < r.to)) continue;
-    const off = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    const nativeOff = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    const off = nativeOff || /\saria-disabled="true"/.test(m[0]);
     const owner = ranges.filter((r) => r.from <= at && at < r.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
     if (!owner) {
       const text = m[1] === "button" ? (elementAt(out, at) ?? "").replace(/<[^>]*>/g, "").trim() : "";
@@ -1394,7 +1396,9 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
       continue;
     }
     if (owner.form === inFlight) {
+      // Item 119: while its own form saves, a kit control is aria-disabled (no native disabled), so keyboard focus stays.
       if (!off) problems.push(`${owner.id} (${inFlight.label}) is on while its own form saves: ${m[0]}`);
+      else if (nativeOff) problems.push(`${owner.id} (${inFlight.label}) uses native disabled while its own form saves (aria-disabled keeps focus): ${m[0]}`);
       continue;
     }
     const lockedNow = owner.binding.disabled();
@@ -1513,6 +1517,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
       if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
+      if (f.sentences.savePartial) need(!says(failed, f.sentences.savePartial), `a save that landed nothing says "${f.sentences.savePartial}"`);
     }
   }
   // A save that landed in part never says the saved setting is unchanged.
@@ -1529,6 +1534,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   } else {
     need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
     need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
+    if (r.partial.sentences.savePartial) need(says(part, r.partial.sentences.savePartial), `the partial save doesn't say "${r.partial.sentences.savePartial}"`);
   }
   return out;
 }

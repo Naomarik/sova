@@ -20,11 +20,18 @@ const running = new Map<string, Promise<void>>();
 const key = (owner: McpOwner, name: string) => `${owner.kind === "computer" ? "c" : owner.checkout}\0${name}`;
 export const isChecking = (owner: McpOwner, name: string): boolean => running.has(key(owner, name));
 
-/** The child: not in a repository's folder (Bun reads a folder's .env), holding only the basics and the agent dir. */
+/**
+ * The child: not in a repository's folder (Bun reads a folder's .env), holding only the basics and the agent dir.
+ * Bun's own transpiler cache path rides along when the caller set one (a hermetic test's sentinel HOME, or an
+ * operator's choice): the Check child runs on Bun and would otherwise create `.bun/install/cache` under HOME. It
+ * never reaches the MCP program itself: check-child hands that `cleanMcpEnv(process.env, entry.env)`, which drops
+ * every BUN_* key.
+ */
 export function spawnCheckChild(job: Omit<CheckJob, "timeoutMs"> & { timeoutMs?: number }) {
+  const cache = process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH;
   const child = spawn(process.execPath, [...process.execArgv, CHILD], {
     cwd: tmpdir(),
-    env: cleanMcpEnv(process.env, { PI_CODING_AGENT_DIR: agentRoot() }),
+    env: cleanMcpEnv(process.env, { PI_CODING_AGENT_DIR: agentRoot(), ...(cache ? { BUN_RUNTIME_TRANSPILER_CACHE_PATH: cache } : {}) }),
     stdio: ["pipe", "pipe", "pipe"],
   });
   child.stdin.on("error", () => {});

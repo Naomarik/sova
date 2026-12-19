@@ -48,8 +48,27 @@ export function SettingsDialog(props: {
   // another) is also the one `onMount` focuses: the two have to agree, or the dialog opens with
   // focus on a tab that isn't the selected one.
   const [tab, setTab] = createSignal<SettingsTab>(props.initialTab ?? "general");
-  // An openSettings while the dialog is open (Profiles' Open Accounts) moves it to that tab.
-  createEffect(on(settingsTabRequest, (ask) => ask && setTab(ask.tab), { defer: true }));
+  // An openSettings while the dialog is open (a link inside a screen) moves it to that tab. When focus was in the
+  // old screen's panel, the new screen's heading takes it; a rail click keeps the rail's focus, and a section ask
+  // leaves focus to the panel's scroller. ScreenHead's title is focusable for this.
+  createEffect(
+    on(
+      settingsTabRequest,
+      (ask) => {
+        if (!ask) return;
+        const switched = ask.tab !== tab();
+        const fromPanel = !!document.activeElement?.closest(".settings-panel");
+        setTab(ask.tab);
+        const section = settingsSectionAsk();
+        if (!switched || !fromPanel || (section && section.tab === ask.tab)) return;
+        requestAnimationFrame(() => {
+          const heading = document.getElementById(`settings-page-title-${ask.tab}`) ?? tabButtons.get(ask.tab);
+          if (heading && document.contains(heading)) heading.focus({ preventScroll: true });
+        });
+      },
+      { defer: true },
+    ),
+  );
   // A link's reason for stopping at its screen is said on that screen only, and goes once another tab opens.
   createEffect(on(tab, (t) => settingsNotice() && settingsNotice()!.tab !== t && clearSettingsNotice(), { defer: true }));
 
@@ -413,7 +432,7 @@ export function ScreenHead(props: { id: SettingsTab; title: string; scope: Scree
   const scope = () => props.scope;
   return (
     <div class="settings-page-head" data-item={frameMark(props.id, "heading")}>
-      <h3 class="settings-page-title" id={`settings-page-title-${props.id}`}>
+      <h3 class="settings-page-title" id={`settings-page-title-${props.id}`} tabindex="-1">
         {props.title}
       </h3>
       <Show when={scope().where || scope().save}>

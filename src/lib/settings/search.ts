@@ -11,37 +11,13 @@
  * address id and name) when placed in one, and the declaration; a section is a destination of its own.
  * Pure and DOM-free.
  */
-import { SCREENS, isSetting, searchLabelOf, type Decl, type DeclKind, type Screen } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, searchLabelOf, type Decl, type Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
-import { PAGES, PAGES_BY_ID, type PageGroupId, type SettingsPage } from "./pages";
+import { indexOver, searchIndex, screenEntryOf, namesOf, tokensOf, type FindRow, type SearchEntry, type SectionsOf, type VisibilityOf } from "./find-core";
+import { PAGES, PAGES_BY_ID, type SettingsPage } from "./pages";
 
 export { FIND_LABEL } from "./find-label";
-
-/** One section of a screen, as its screen page declares it (Kit's pages, injected). */
-export interface SearchSection {
-  /** The section's address id: `#/settings/<screen>/section/<id>`. */
-  readonly id: string;
-  /** Its heading on the screen; a screen's opening section has none, and is no destination of its own. */
-  readonly title?: string;
-  /** The declaration ids it shows, in order. */
-  readonly items: readonly string[];
-  /** Hidden now (every item in it is), as Kit's sectionState says: not a destination while so. */
-  readonly hidden?: boolean;
-  /** Not on this computer (every item in it isn't), as Kit's sectionState says: not a destination while so. */
-  readonly unavailable?: boolean;
-}
-
-/** One screen's sections, in page order: the screen pages' lookup, injected. Default: none. */
-export type SectionsOf = (screen: Screen) => readonly SearchSection[];
-
-/** One declaration's live state on its screen: shown (`visibleWhen` holds) and available on this computer (`available`). */
-export interface DeclVisibility {
-  readonly shown: boolean;
-  readonly available: boolean;
-}
-
-/** Each declaration's live shown/available state, injected. Without it, a conditional declaration (visibleWhen or available) is left out. */
-export type VisibilityOf = (id: string) => DeclVisibility;
+export { normalizeWords, type DeclVisibility, type FindRow, type SearchEntry, type SearchSection, type SectionsOf, type VisibilityOf } from "./find-core";
 
 export interface SearchOptions {
   readonly sections?: SectionsOf;
@@ -50,163 +26,60 @@ export interface SearchOptions {
   readonly declarations?: readonly Decl[];
 }
 
-const noSections: SectionsOf = () => [];
-
-/** One row the find box can show: a screen, a section, or one of a screen's declarations. */
-export interface SearchEntry {
-  /** "screen" for a screen destination, "section" for a section, else the declaration's kind (switch, choice, …, action, fact). */
-  readonly kind: "screen" | "section" | DeclKind;
-  readonly screen: Screen;
-  readonly screenTitle: string;
-  readonly group: PageGroupId;
-  /** The declaration's id; absent on a screen or section destination. */
-  readonly id?: string;
-  /** What the row reads: the screen's title, the section's title, or the declaration's search label (`searchLabel`, else its `label`). */
-  readonly label: string;
-  /** The section's address id, when the hit is a section or a declaration a section places. */
-  readonly section?: string;
-  /** The section's heading, so a hit can show which part of the screen it opens. */
-  readonly sectionTitle?: string;
-  /** Lowercase words, punctuation as spaces: the declaration's label and searchLabel, words and aliases; the screen's title and aliases; the section's title and id. */
-  readonly text: string;
-  /** The entry's own names, normalized: the screen's title and old names, the section's title, or the declaration's label, searchLabel and old names. */
-  readonly names: readonly string[];
-}
-
-/** Search's words: lowercase, every run of punctuation and space folded to one space. */
-export function normalizeWords(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-const tokensOf = (parts: readonly (string | undefined)[]): string => normalizeWords(parts.filter((p): p is string => !!p && !!p.trim()).join(" "));
-const namesOf = (parts: readonly (string | undefined)[]): readonly string[] =>
-  parts.filter((p): p is string => !!p && !!normalizeWords(p)).map((p) => normalizeWords(p));
-
 /** The labels a declaration is found by: its plain label and its search label, once each. */
 const declaredLabelsOf = (d: Decl): readonly string[] => [...new Set([d.label, searchLabelOf(d)])];
 
-/** A declaration's static search words, normalized once per declaration object (an injected declaration reusing a real id gets its own). */
-const staticWords = new WeakMap<Decl, { text: string; names: readonly string[] }>();
-function wordsOfDecl(d: Decl): { text: string; names: readonly string[] } {
-  const cached = staticWords.get(d);
+/** A declaration's row, made once per declaration object (an injected declaration reusing a real id gets its own). */
+const rows = new WeakMap<Decl, FindRow>();
+
+/**
+ * A listable declaration as search reads it (find-core's FindRow): its words and names normalized from its label,
+ * searchLabel, words and aliases. The generated table (find-table.generated.ts) holds exactly these rows.
+ */
+export function rowOf(d: Decl): FindRow {
+  const cached = rows.get(d);
   if (cached) return cached;
   const labels = declaredLabelsOf(d);
-  const words = { text: tokensOf([...labels, ...(d.words ?? []), ...(d.aliases ?? [])]), names: namesOf([...labels, ...(d.aliases ?? [])]) };
-  staticWords.set(d, words);
-  return words;
+  const row: FindRow = [
+    d.id,
+    d.kind,
+    searchLabelOf(d),
+    tokensOf([...labels, ...(d.words ?? []), ...(d.aliases ?? [])]),
+    namesOf([...labels, ...(d.aliases ?? [])]),
+    isSetting(d) && d.setElsewhere ? 1 : 0,
+    d.visibleWhen ? 1 : 0,
+    d.available ? 1 : 0,
+  ];
+  rows.set(d, row);
+  return row;
 }
+
+/** The rows of the declarations search may list: every one but a secret, in the declarations' order. */
+export const rowsOf = (decls: readonly Decl[]): FindRow[] => decls.filter((d) => !d.secret).map(rowOf);
 
 /**
  * The whole index over a page list, in page order: each screen's destination, its sections (from the
  * injected lookup), then its listed declarations in the order the screen declares them.
  */
 export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions = {}): readonly SearchEntry[] {
-  const sectionsOf = opts.sections ?? noSections;
-  const visibilityOf = opts.visibility;
-  const all = opts.declarations ?? settingsList();
-  return pages.flatMap((page) => {
-    const sections = sectionsOf(page.id);
-    const screenEntry: SearchEntry = {
-      kind: "screen",
-      screen: page.id,
-      screenTitle: page.title,
-      group: page.group,
-      label: page.title,
-      text: tokensOf([page.title, ...(page.aliases ?? [])]),
-      names: namesOf([page.title, ...(page.aliases ?? [])]),
-    };
-    // A section is a destination while it has a heading and is shown and available here.
-    const sectionEntries: SearchEntry[] = sections.flatMap((section): SearchEntry[] =>
-      section.title && !section.hidden && !section.unavailable
-        ? [
-            {
-              kind: "section",
-              screen: page.id,
-              screenTitle: page.title,
-              group: page.group,
-              label: section.title,
-              section: section.id,
-              sectionTitle: section.title,
-              text: tokensOf([section.title, section.id.replace(/-/g, " ")]),
-              names: namesOf([section.title]),
-            },
-          ]
-        : [],
-    );
-    const own = all.filter((d) => d.id.startsWith(`${page.id}.`)).flatMap((d): SearchEntry[] => {
-      if (d.secret) return [];
-      // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
-      // unavailable (available) one waits for the caller to say it is shown and available now.
-      const state = visibilityOf ? visibilityOf(d.id) : { shown: !d.visibleWhen, available: !d.available };
-      if (!state.shown || !state.available) return [];
-      const section = sections.find((s) => s.items.includes(d.id));
-      // Set elsewhere (a chat's menu): no control of the screen holds it until a section places it.
-      if (isSetting(d) && d.setElsewhere && !section) return [];
-      const words = wordsOfDecl(d);
-      return [
-        {
-          kind: d.kind,
-          screen: page.id,
-          screenTitle: page.title,
-          group: page.group,
-          id: d.id,
-          label: searchLabelOf(d),
-          ...(section ? { section: section.id, ...(section.title ? { sectionTitle: section.title } : {}) } : {}),
-          text: words.text,
-          names: words.names,
-        },
-      ];
-    });
-    return [screenEntry, ...sectionEntries, ...own];
-  });
+  return indexOver(pages, rowsOf(opts.declarations ?? settingsList()), opts);
 }
 
 /** Screen entry for a page id (the same with any lookup: a destination names no declaration). */
 export const screenEntry = (screen: Screen): SearchEntry | undefined => {
   const page = PAGES_BY_ID[screen];
-  if (!page) return undefined;
-  return {
-    kind: "screen",
-    screen: page.id,
-    screenTitle: page.title,
-    group: page.group,
-    label: page.title,
-    text: tokensOf([page.title, ...(page.aliases ?? [])]),
-    names: namesOf([page.title, ...(page.aliases ?? [])]),
-  };
+  return page ? screenEntryOf(page) : undefined;
 };
 
 /** A listed declaration's entry, by id; undefined when search leaves it out under these options. */
 export const entryOf = (id: string, opts: SearchOptions = {}): SearchEntry | undefined => buildIndex(PAGES, opts).find((e) => e.id === id);
-
-/** Where a query sits against an entry: exact name first, then starts-with, then in the label, then in the words. */
-function rank(entry: SearchEntry, q: string): number {
-  if (entry.names.includes(q)) return 0;
-  if (entry.names.some((n) => n.startsWith(q))) return 1;
-  const label = normalizeWords(entry.label);
-  if (label.includes(q)) return 2;
-  if (entry.text.startsWith(q)) return 3;
-  return 4;
-}
 
 /**
  * Every entry matching all of the query's words, best first (ties keep the page list's order). An empty
  * or wordless query matches nothing: the find box lists the 22 destinations itself when it is empty.
  */
 export function searchSettings(query: string, opts: SearchOptions = {}): SearchEntry[] {
-  const words = normalizeWords(query).split(" ").filter(Boolean);
-  if (words.length === 0) return [];
-  const q = words.join(" ");
-  const hits = buildIndex(PAGES, opts).filter((e) => words.every((w) => e.text.includes(w)));
-  return hits
-    .map((entry, i) => ({ entry, i }))
-    .sort((a, b) => rank(a.entry, q) - rank(b.entry, q) || a.i - b.i)
-    .map(({ entry }) => entry);
+  return searchIndex(query, () => buildIndex(PAGES, opts));
 }
 
 /** The page a hit opens (a screen id is its own page). */

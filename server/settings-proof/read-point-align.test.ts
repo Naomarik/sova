@@ -12,11 +12,12 @@
 // This replaces the store's rows in server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, type HandEdited } from "./read-point.test.helper";
 import { alignInForce, alignInForcePick, alignSettingsFile, alignSettingsInfo, saveAlignSettingsBody, type AlignInForce } from "../align-settings";
 
 type Id = keyof AlignInForce;
@@ -46,28 +47,22 @@ function reads(id: Id): Record<string, unknown> {
 }
 const all = (v: unknown) => ({ "alignInForce": v, "GET /api/settings/align": v, "a chat with no pick": v });
 
-/** A whole second, so a time set on the file reads back exactly. */
-const STILL = 1_700_000_000;
-const stamp = (file: string) => {
-  const s = statSync(file);
-  return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
-};
 /**
- * By hand: the same file rewritten in place, the field written out even when it is the default, so that nothing a
- * stat shows changes: the same inode, the same byte length (compact JSON padded with spaces; when the field adds
- * more than the owner's indentation frees, the other fields take their shortest values, which this test never
- * reads) and the same time, set back. A reader that caches on the file's time, size or inode misses it.
+ * By hand (the shared handEdit: it reads, rewrites in place keeping the inode, byte length and time, and reads again),
+ * the field written out even when it is the default. When the field adds more than the owner's indentation frees, the other fields take their shortest
+ * values, which this test never reads.
  */
-function handEdit(field: string, v: unknown): void {
+function handEditField<R>(field: string, v: unknown, read: () => R): HandEdited<R> {
   const file = alignSettingsFile();
-  const before = stamp(file);
-  const doc = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  let text = JSON.stringify({ ...doc, [field]: v });
-  if (text.length > before.size) text = JSON.stringify({ ...doc, style: "pm", visuals: true, [field]: v });
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
-  writeFileSync(file, text.padEnd(before.size, " "));
-  utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
+  const size = statSync(file).size;
+  return handEdit(
+    file,
+    (doc) => {
+      const next = { ...doc, [field]: v };
+      return JSON.stringify(next).length <= size ? next : { ...doc, style: "pm", visuals: true, [field]: v };
+    },
+    read,
+  );
 }
 
 describe("align's read point follows every write", () => {
@@ -86,10 +81,9 @@ describe("align's read point follows every write", () => {
         assert.ok(!("error" in saveAlignSettingsBody(body(field, a))));
         assert.deepEqual(reads(id), all(a), "after the first save");
         assert.ok(!("error" in saveAlignSettingsBody(body(field, b))));
-        utimesSync(alignSettingsFile(), STILL, STILL);
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        handEdit(field, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = handEditField(field, a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         assert.equal(alignInForce(null)[id].why, "stored");
       });
 });

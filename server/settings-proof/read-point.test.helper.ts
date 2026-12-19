@@ -28,21 +28,46 @@ const stamp = (file: string) => {
   return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
 };
 
-/** Set the file's time to STILL: call it after the second save, so the hand edit that follows keeps the same time. */
-export const still = (file: string): void => utimesSync(file, STILL, STILL);
+/** What the test's read answered just before the hand edit, with the file's stat as the edit then keeps it, and after. */
+export interface HandEdited<R> {
+  before: R;
+  after: R;
+}
+type Edit = (doc: Record<string, unknown>) => Record<string, unknown>;
 
-/**
- * By hand: the file rewritten in place as compact JSON padded with spaces to its byte length, its time set back, so
- * that nothing a stat shows changes: the same inode, the same size and the same time. A reader that caches on the
- * file's time, size or inode misses it. The owners write indented JSON, so the compact text has room to spare.
- */
-export function handEdit(file: string, edit: (doc: Record<string, unknown>) => Record<string, unknown>): void {
+/** The rewrite: compact JSON padded with spaces to the file's byte length, in place, its time set back to STILL. */
+function rewrite(file: string, edit: Edit): void {
   const before = stamp(file);
   const text = JSON.stringify(edit(JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>));
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
+  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes`);
   writeFileSync(file, text.padEnd(before.size, " "));
   utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
+  const after = stamp(file);
+  assert.equal(after.size, before.size, "the hand edit keeps the file's size");
+  assert.equal(after.mtimeMs, before.mtimeMs, "the hand edit keeps the file's mtime");
+  assert.equal(after.ino, before.ino, "the hand edit keeps the file's inode");
+}
+
+/**
+ * By hand, in the one order that tests a cache: the file's time set to STILL, then `read()` (so a cache keyed on the
+ * file's stat now holds the stat the edit keeps), then the file rewritten in place, keeping its size, mtime and inode
+ * (compact JSON padded to its byte length; the owners write indented JSON, so it has room), then `read()` again. A
+ * reader that caches on the file's time, size or inode answers the old value after. The test asserts on what is
+ * returned: `before` is the value the last save stored, `after` the value the edit wrote. A failure message names no
+ * value of the file.
+ */
+export function handEdit<R>(file: string, edit: Edit, read: () => Promise<R>): Promise<HandEdited<R>>;
+export function handEdit<R>(file: string, edit: Edit, read: () => R): HandEdited<R>;
+export function handEdit<R>(file: string, edit: Edit, read: () => R | Promise<R>): HandEdited<R> | Promise<HandEdited<R>> {
+  utimesSync(file, STILL, STILL);
+  const before = read();
+  if (before instanceof Promise)
+    return before.then(async (b) => {
+      rewrite(file, edit);
+      return { before: b, after: await read() };
+    });
+  rewrite(file, edit);
+  return { before, after: read() as R };
 }
 
 const ROOT = join(import.meta.dirname, "..", "..");

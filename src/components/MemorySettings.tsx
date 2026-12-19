@@ -1,206 +1,33 @@
-import { createEffect, createResource, createSignal, For, on, Show } from "solid-js";
-import type { MemorySettings, MemorySettingsInfo, MemoryType, MemoryTypeInfo } from "../../shared/protocol";
-import { getMemoryOptions, getMemorySettings } from "../lib/api";
-import { fallbackFor, type DraftChoice, type Slot } from "../lib/delegate-form";
+import { createSignal, For, onMount, Show } from "solid-js";
+import type { MemoryType } from "../../shared/protocol";
 import { tildePath } from "../lib/format";
 import { initialHelpTab, MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS, SIZE_LINES, type HelpDrawing } from "../lib/memory-help";
-import { sizeChoices, sizeLabel, typeInfo } from "../lib/memory-ui";
+import { loadMemoryInfo, memoryFile, memoryForm, memorySavedType } from "../lib/memory-draft";
+import { PAGE } from "../lib/settings-pages/memory";
+import { copyText, home } from "../lib/ui-state";
 import { parseVis } from "../vis/parse";
 import { Figure } from "../vis/Figure";
 import { viewFor } from "../vis/Visual";
+import { PageView, type FormWords } from "./form/page";
+import { readLineId } from "./form/rows";
 import { HelpPopover } from "./HelpPopover";
-import {
-  memoryDraft as draft,
-  memorySaveError,
-  memorySaveResult,
-  memorySaveWarnings,
-  memorySaving as saving,
-  resetMemorySizes,
-  resetMemorySummarizer,
-  sameSizes,
-  sameSummarizer,
-  setMemoryDraft as setDraft,
-  setMemorySaved,
-  toMemoryDraft,
-} from "../lib/memory-settings-draft";
-import { withoutSubagentMarks } from "../lib/session-title-settings-form";
-import { home } from "../lib/ui-state";
-import { Banner } from "./ui";
-import { RetryButton, sentence, WorkerSlotRow } from "./WorkerSlotRow";
-import { Select, Toggle } from "./form";
+import { CopyButton } from "./ui";
 
-/**
- * Settings → Memory (§app.settings-dialog/memory): which model writes memory's summaries — a
- * primary and an optional fallback, Delegate's rows — and each type's Summary size, which every chat
- * and the Overseer use. A summarizer is not a worker, so only the policy's global switch marks a
- * model. Saved by the dialog's footer (memory-settings-draft.ts).
- */
-export function MemorySettingsSection() {
-  const [info, { mutate: setInfo, refetch: refetchInfo }] = createResource(getMemorySettings);
-  const [options, { refetch: refetchOptions }] = createResource(getMemoryOptions);
-  const loaded = (): MemorySettingsInfo | undefined => (info.error ? undefined : info());
-  const known = () => (options.state === "ready" ? withoutSubagentMarks(options()) : undefined);
+/** The words Memory's form failures are said in. */
+export const MEMORY_WORDS: FormWords = { readFailed: "Couldn't load the memory settings." };
 
-  createEffect(() => {
-    const i = loaded();
-    if (i) setMemorySaved(i.settings);
-  });
-  // A save from the footer: what the server says now.
-  createEffect(on(memorySaveResult, (r) => r && setInfo(r), { defer: true }));
+/** The path shown in the stored-in line (MEM-013): the tilde path today's screen shows, when the file is known. */
+const memoryPathShown = (): string => {
+  const file = memoryFile();
+  return file ? tildePath(file, home()) : "…";
+};
 
-  const update = (slot: Slot, next: DraftChoice | null) => {
-    const d = draft();
-    if (d) setDraft(slot === "primary" ? { ...d, primary: next! } : { ...d, fallback: next });
-  };
-
-  return (
-    <section class="settings-delegate" aria-labelledby="settings-memory-title">
-      <div class="settings-type-head">
-        <span class="memory-settings-title">
-          <h3 class="settings-type-title" id="settings-memory-title">
-            Summarizer
-          </h3>
-          <MemoryHelp saved={loaded()?.settings.default?.type} />
-        </span>
-        <Show when={loaded() && draft()}>
-          <span class="settings-head-actions">
-            <button
-              type="button"
-              class="button button-sm button-ghost"
-              disabled={saving() || sameSummarizer(draft()!, loaded()!.defaults)}
-              onClick={() => setDraft(resetMemorySummarizer(draft()!, loaded()!.defaults))}
-            >
-              Reset to Defaults
-            </button>
-          </span>
-        </Show>
-      </div>
-      <p class="settings-intro">
-        With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it,
-        and a fallback for when it can't run. A change applies from each chat's next summary.
-      </p>
-
-      <Show when={info.error}>
-        <Banner
-          tone="error"
-          title="Couldn't load the memory settings."
-          body="Nothing was changed."
-          action={<RetryButton label="Try Again" onClick={() => void refetchInfo()} />}
-        />
-      </Show>
-      <Show when={loaded() && draft() && options.error}>
-        <Banner
-          tone="warn"
-          title="Couldn't check which models are offered."
-          body="Your saved choices stay, marked not verified."
-          action={<RetryButton label="Check Again" onClick={() => void refetchOptions()} />}
-        />
-      </Show>
-
-      <Show when={loaded() && draft()}>
-        <fieldset class="settings-delegate-profile">
-          <legend class="visually-hidden">Memory summarizer</legend>
-          <WorkerSlotRow
-            idPrefix="memory-summarizer"
-            slot="primary"
-            info={loaded()!}
-            options={known()}
-            choice={draft()!.primary}
-            other={draft()!.fallback}
-            disabled={saving()}
-            owner="Memory"
-            otherwise="summaries wait until one can"
-            onChange={(next) => update("primary", next)}
-          />
-          <Toggle
-            switch
-            class="settings-delegate-fallback-toggle"
-            label="Fallback"
-            checked={draft()!.fallback !== null}
-            disabled={saving()}
-            onChange={(on) => update("fallback", fallbackFor(draft()!.primary, on))}
-          />
-          <Show when={draft()!.fallback} fallback={<p class="field-hint">No fallback: when the primary can't run, summaries wait until it can.</p>}>
-            {(fallback) => (
-              <WorkerSlotRow
-                idPrefix="memory-summarizer"
-                slot="fallback"
-                info={loaded()!}
-                options={known()}
-                choice={fallback()}
-                other={draft()!.primary}
-                disabled={saving()}
-                owner="Memory"
-                otherwise="summaries wait until one can"
-                onChange={(next) => update("fallback", next)}
-              />
-            )}
-          </Show>
-        </fieldset>
-
-        <SummarySizes defaults={loaded()!.defaults} types={loaded()!.types} />
-
-        <Show when={memorySaveError()}>
-          {(e) => <Banner tone="error" title="Couldn't save the memory settings." body={`${sentence(e().message)} Your saved choice is unchanged.`} />}
-        </Show>
-        <For each={memorySaveWarnings()}>{(w) => <Banner tone="warn" title="Saved, with notes." body={sentence(w)} />}</For>
-        <p class="settings-delegate-file">
-          Stored in <code>{tildePath(loaded()!.file, home())}</code>.
-        </p>
-      </Show>
-    </section>
-  );
-}
-
-/**
- * Summary size (§app.settings-dialog/memory, §chat.memory/settings): one select per type, under its own
- * heading and Reset to Defaults, with the lines that say what a size changes (memory-help.ts's, which
- * the help card repeats). Edits the shared draft, so it waits for Save with the summarizer.
- */
-function SummarySizes(props: { defaults: MemorySettings; types: readonly MemoryTypeInfo[] }) {
-  const d = () => draft()!;
-  const setSize = (type: MemoryType, size: number) => setDraft({ ...d(), sizes: { ...d().sizes, [type]: size } });
-  const defaultOf = (type: MemoryType) => toMemoryDraft(props.defaults).sizes[type];
-  const SizeSelect = (p: { type: MemoryType; hint: string }) => (
-    <Select
-      id={`memory-size-${p.type}`}
-      label={typeInfo(props.types, p.type).label}
-      hint={p.hint}
-      describedBy="memory-size-both-hint"
-      value={String(d().sizes[p.type])}
-      options={sizeChoices(undefined, d().sizes[p.type]).map((n) => ({ value: String(n), label: `${sizeLabel(p.type, n)}${n === defaultOf(p.type) ? " (default)" : ""}` }))}
-      disabled={saving()}
-      onChange={(v) => setSize(p.type, Number(v))}
-    />
-  );
-  return (
-    <div class="memory-sizes" role="group" aria-labelledby="settings-memory-sizes-title">
-      <div class="settings-type-head">
-        <h3 class="settings-type-title" id="settings-memory-sizes-title">
-          Summary size
-        </h3>
-        <span class="settings-head-actions">
-          <button
-            type="button"
-            class="button button-sm button-ghost"
-            disabled={saving() || sameSizes(d(), props.defaults)}
-            onClick={() => setDraft(resetMemorySizes(d(), props.defaults))}
-          >
-            Reset to Defaults
-          </button>
-        </span>
-      </div>
-      <fieldset class="settings-delegate-profile">
-        <legend class="visually-hidden">Summary size</legend>
-        <SizeSelect type="uniichat" hint={SIZE_LINES.uniichat(d().sizes.uniichat)} />
-        <SizeSelect type="zoomable" hint={SIZE_LINES.zoomable} />
-        <p class="field-hint" id="memory-size-both-hint">
-          {SIZE_LINES.both}
-        </p>
-      </fieldset>
-    </div>
-  );
-}
+/** The page's one reading state, as its kit rows read it: not read yet, and the read hasn't failed. */
+const reading = (): boolean => !memoryForm.loaded() && memoryForm.loadError() === null;
+/** Why the page's controls are off now ("Not read yet." / "Saving…"), or null. */
+const busy = (): boolean => memoryForm.field("memory.summarizer").disabled() !== null;
+/** The page's "Not read yet." line, named by every control that is off while the page reads. */
+const describedBy = (): string | undefined => (reading() ? readLineId("memory") : undefined);
 
 /** One static drawing, drawn by the chat's renderer without its Source and Copy. */
 function HelpFigure(props: { drawing: HelpDrawing }) {
@@ -210,11 +37,11 @@ function HelpFigure(props: { drawing: HelpDrawing }) {
 }
 
 /**
- * "How memory works" (§chat.memory/help): the `?` beside the heading, its 2 tabs — opening on the
- * saved default type, else UniiChat — and what the settings change. Words and drawings are
- * memory-help.ts's.
+ * "How memory works" (§chat.memory/help): the `?` button and its card, its 2 tabs — opening on the saved default
+ * type, else UniiChat — and what the settings change. Words and drawings are memory-help.ts's; the tabs keep
+ * Left/Right arrows (MEM-004). Every control waits while the page reads or saves.
  */
-function MemoryHelp(props: { saved: MemoryType | undefined }) {
+function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?: string }) {
   const [tab, setTab] = createSignal<MemoryType>("uniichat");
   const tabs = new Map<MemoryType, HTMLButtonElement>();
   const step = (delta: number) => {
@@ -224,8 +51,8 @@ function MemoryHelp(props: { saved: MemoryType | undefined }) {
     tabs.get(next.type)?.focus();
   };
   return (
-    <HelpPopover id="memory-help" label="How memory works" onOpen={() => setTab(initialHelpTab(props.saved))}>
-      <div class="tabs" role="tablist" aria-label="Memory types">
+    <HelpPopover id="memory-help" label="How memory works" disabled={props.disabled} describedBy={props.describedBy} onOpen={() => setTab(initialHelpTab(props.saved))}>
+      <div class="tabs" role="tablist" aria-label="Memory types" data-item="memory.how-it-works#keyboard">
         <For each={MEMORY_HELP_TABS}>
           {(t) => (
             <button
@@ -236,6 +63,8 @@ function MemoryHelp(props: { saved: MemoryType | undefined }) {
               aria-selected={tab() === t.type}
               aria-controls={`memory-help-panel-${t.type}`}
               tabindex={tab() === t.type ? 0 : -1}
+              disabled={props.disabled}
+              aria-describedby={props.describedBy}
               ref={(el) => tabs.set(t.type, el)}
               onClick={() => setTab(t.type)}
               onKeyDown={(e) => {
@@ -284,4 +113,43 @@ function MemoryHelp(props: { saved: MemoryType | undefined }) {
       </section>
     </HelpPopover>
   );
+}
+
+/** Memory's own parts that save nothing, by the page's view names: the help, the sizes' line and the stored-in path. */
+export const MEMORY_VIEWS = {
+  "how-it-works": () => (
+    <span class="memory-settings-title" data-item="memory.how-it-works#open">
+      <MemoryHelp saved={memorySavedType()} disabled={busy()} describedBy={describedBy()} />
+    </span>
+  ),
+  "sizes-applies": () => (
+    <p class="field-hint" data-item="memory.size-uniichat#applies">
+      {SIZE_LINES.both}
+    </p>
+  ),
+  "stored-in": () => (
+    <div class="settings-delegate-file memory-stored-in" data-item="frame:memory#stored-in">
+      <span>
+        Stored in <code>{memoryPathShown()}</code>.
+      </span>
+      <Show when={memoryForm.loaded() && !memoryForm.saving()}>
+        <CopyButton label="Copy Path" text={() => memoryPathShown()} onCopy={(t) => copyText(t, "Copied the path.")} />
+      </Show>
+    </div>
+  ),
+};
+
+/**
+ * Settings → Memory (§app.settings-dialog/memory): which model writes memory's summaries — a primary and an
+ * optional fallback — and each type's Summary size, which every chat and the Overseer use. Drawn by the Settings kit
+ * from its page (src/lib/settings-pages/memory.ts) over its one staged form (memory-draft.ts), so every control is a
+ * kit row over a field binding. Read when the tab opens (the panel is mounted only while its tab is): a clean form
+ * starts from what's saved, a form holding edits keeps them and rebases on the read.
+ */
+export function MemorySettings() {
+  onMount(() => {
+    void memoryForm.load();
+    void loadMemoryInfo();
+  });
+  return <PageView page={PAGE} forms={[memoryForm]} words={MEMORY_WORDS} views={MEMORY_VIEWS} />;
 }

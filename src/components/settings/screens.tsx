@@ -75,7 +75,7 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
       decls: own(d.SUMMARIES),
     })),
   memory: () =>
-    Promise.all([import("../MemorySettings"), import("../../../shared/settings/memory")]).then(([m, d]) => ({ view: () => <m.MemorySettingsSection />, decls: own(d.MEMORY) })),
+    Promise.all([import("../MemorySettings"), import("../../../shared/settings/memory")]).then(([m, d]) => ({ view: () => <m.MemorySettings />, decls: own(d.MEMORY) })),
   organizations: () =>
     Promise.all([import("../BatonSettings"), import("../../../shared/settings/organizations")]).then(([m, d]) => ({ view: () => <m.BatonSettingsSection />, decls: own(d.ORGANIZATIONS) })),
   // The project's queue is read when it opens.

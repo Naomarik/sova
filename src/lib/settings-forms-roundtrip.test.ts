@@ -82,9 +82,9 @@ const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
+await import("./memory-draft");
 const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
-const memory = await import("./memory-settings-draft");
 const mesh = await import("./mesh-draft");
 const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
@@ -338,25 +338,6 @@ const ROWS: Row[] = [
     resets: [{ name: "Summaries", apply: (_d, def) => summarizerForm.cloneSummarizer(def), spoil: { primary: { backend: "pi", model: "" } } }],
   },
   {
-    label: "Memory",
-    load: async () => memory.setMemorySaved((await api.getMemorySettings()).settings),
-    draft: () => memory.memoryDraft(),
-    setDraft: memory.setMemoryDraft,
-    expand: ["sizes"],
-    fields: {
-      primary: { valid: pick("claude-code", "claude-sonnet-5-5", "low"), invalid: [pick("claude-code", "", "low"), pick("claude-code", "claude-sonnet-5-5", "")] },
-      // The primary is Sonnet by now (the row above): a fallback the same as it is a problem.
-      fallback: { valid: pick("claude-code", "claude-haiku-5-5", "low"), invalid: [pick("claude-code", "claude-sonnet-5-5", "low")] },
-      "sizes.uniichat": { valid: 64 },
-      "sizes.zoomable": { valid: 256 },
-    },
-    defaults: async () => (await api.getMemorySettings()).defaults,
-    resets: [
-      { name: "Summarizer", apply: memory.resetMemorySummarizer, spoil: { primary: pick("claude-code", "", "low") } },
-      { name: "Summary size", apply: memory.resetMemorySizes },
-    ],
-  },
-  {
     label: "Hand-off defaults",
     load: async () => baton.setBatonSaved(await api.getBatonSettings()),
     draft: () => baton.batonDraft(),
@@ -455,6 +436,7 @@ describe("the table covers every Save-gated form and every field of each", () =>
     // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
     assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Memory"), "Memory is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {

@@ -43,12 +43,12 @@ import { createMcpServersLive, type FormKeyEvent, type McpViewSource } from "../
 import { PAGE } from "../lib/settings-pages/mcp-servers";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { AtOnceLines, TextRow, SwitchRow, readingId, rowBusy } from "./form/rows";
-import { PageView, type FormWords } from "./form/page";
+import { PageView, type MultiFormWords } from "./form/page";
 import { Chip, Icon } from "./ui";
 import "./McpServersSettings.css";
 
 /** The words MCP Servers' form failures are said in (MCP-006). */
-export const MCP_WORDS: FormWords = { readFailed: MCP_LOAD_FAILED, readUnchanged: "Nothing was changed." };
+export const MCP_WORDS: MultiFormWords = { readFailed: MCP_LOAD_FAILED, readFailedPage: MCP_LOAD_FAILED, readUnchanged: "Nothing was changed." };
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 

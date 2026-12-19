@@ -1,7 +1,6 @@
-import { createEffect, createMemo, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
-import type { ExtensionAsks, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
+import { For, Match, Show, Switch, type JSX } from "solid-js";
+import type { ExtensionAsks, ExtensionReview, ExtensionRow } from "../../shared/extension-loader";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
-import { getExtensionsInstalled, getUpdates } from "../lib/api";
 import { onPart, trustPart } from "../lib/extensions-parts";
 import {
   countLine,
@@ -17,7 +16,6 @@ import {
   EXT_RECORDS_SENDERS,
   EXT_TRUST,
   found,
-  onToast,
   placeLines,
   rowActions,
   rulesLine,
@@ -27,15 +25,10 @@ import {
   throughWords,
 } from "../lib/extensions-settings";
 import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
-import { createExtensionsLive, type ExtensionsViewSource, type FolderAdd, type ReviewAdd } from "../lib/extensions-screen";
+import { createExtensionsScreen, type ExtensionsViewSource, type FolderAdd, type ReviewAdd } from "../lib/extensions-screen";
 import { tildePath } from "../lib/format";
-import { ensureHome } from "../lib/home-folder";
-import { same } from "../lib/settings-kit/form";
-import { pageTransport, solidCells } from "../lib/settings-kit/solid";
-import { installedEntries, installedValueOf, trustValueOf } from "../lib/settings-forms/extensions";
 import { PAGE } from "../lib/settings-pages/extensions";
-import { announce, copyText, home, toast } from "../lib/ui-state";
-import { extensionListChanged } from "../lib/extension-list-refresh";
+import { copyText, home } from "../lib/ui-state";
 import { ButtonRow, ConfirmOptions, readingId, rowReading, SwitchRow } from "./form/rows";
 import { PageView, type FormWords } from "./form/page";
 import { FolderPicker } from "./FolderPicker";
@@ -578,74 +571,11 @@ export function makeExtensionsEditors(source: ExtensionsViewSource) {
  * Settings → Extensions (§app.settings-dialog/extensions): this computer's extensions. Drawn by the Settings kit from
  * its page (src/lib/settings-pages/extensions.ts) over its one immediate form (settings-forms/extensions.ts), so its
  * two switches per card are parts of the composites, over field bindings. The live wiring (actions, the add flow's
- * inspection, removal, restart, log, list refresh and announcements) is one DOM-free factory
- * (src/lib/extensions-screen.ts createExtensionsLive); the component hands it Sova's functions and the tests and R1
- * states hand it stand-ins. The list polls while the tab is open; every change saves at once and reloads the list.
+ * inspection, removal, restart, log, list refresh, announcements and the screen's open/leave lifecycle) is one
+ * DOM-free assembly (src/lib/extensions-screen.ts createExtensionsScreen), which takes Sova's own calls by default
+ * and a test's stand-ins instead; the component only renders PageView over it.
  */
 export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } = {}) {
-  const live = createExtensionsLive({
-    transport: pageTransport,
-    cells: solidCells,
-    fetchInstalled: getExtensionsInstalled,
-    updates: getUpdates,
-    every: (ms, fn) => {
-      const timer = setInterval(fn, ms);
-      return () => clearInterval(timer);
-    },
-    announce: (text) => {
-      toast(text);
-      announce(text);
-    },
-    openGeneralServer: () => props.onOpenServer?.(),
-    listChanged: extensionListChanged,
-  });
-  onCleanup(() => live.dispose());
-  const form = live.form;
-  const source = live.source;
-
-  onMount(() => {
-    void ensureHome();
-    void live.open();
-  });
-
-  // A standing read elsewhere reaches the switches while the form holds no edit.
-  createEffect(() => {
-    const d = source.answer();
-    if (!d || form.saving()) return;
-    const savedInstalled = form.field("extensions.installed").saved();
-    const savedTrust = form.field("extensions.link-trust").saved();
-    if (savedInstalled === undefined || savedTrust === undefined) return;
-    if (!same(installedValueOf(d), savedInstalled) || !same(trustValueOf(d), savedTrust)) void form.load();
-  });
-
-  // A landed save refreshes the list (the answer, the states) and tells the app's extensions about the change.
-  createEffect(() => {
-    const a = form.field("extensions.installed").atOnce();
-    const b = form.field("extensions.link-trust").atOnce();
-    if (a?.state === "saved" || b?.state === "saved") live.refresh();
-  });
-
-  // Turning an extension on says so: on, and whether only new chats gain its cards (EXT-048).
-  let lastSaved: { id: string; off: boolean }[] | undefined;
-  createEffect(() => {
-    const saved = form.field("extensions.installed").saved();
-    if (saved === undefined) return;
-    const now = installedEntries(saved);
-    if (lastSaved) {
-      const before = new Map(lastSaved.map((e) => [e.id, e.off]));
-      for (const e of now) {
-        if (before.get(e.id) === true && e.off === false) {
-          const row = source.answer()?.rows.find((r) => r.key === e.id);
-          live.announce(onToast(row?.title ?? e.id, row?.hasCards === true));
-        }
-      }
-    }
-    lastSaved = now;
-  });
-
-  // A program turned on here takes a moment to start: once a row's state changes, what it adds to the page comes at once.
-  const states = createMemo(() => source.answer()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
-  createEffect(on(states, (_, before) => before !== undefined && extensionListChanged(), { defer: true }));
-
+  const { form, source } = createExtensionsScreen({ onOpenServer: props.onOpenServer });
   return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={makeExtensionsViews(source)} editors={makeExtensionsEditors(source)} />;
 }

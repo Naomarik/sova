@@ -1,13 +1,19 @@
+import { createEffect, createMemo, on, onCleanup } from "solid-js";
 import type { ExtensionInspect, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
 import type { ActionBinding, ConfirmAnswer, ConfirmOptionAsk, FormBinding, SaveOutcome, SettingIdsOf, Transport } from "../../shared/settings-kit";
 import { EXTENSIONS } from "../../shared/settings/extensions";
 import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
+import { getExtensionsInstalled, getUpdates } from "./api";
+import { extensionListChanged } from "./extension-list-refresh";
+import { ensureHome } from "./home-folder";
 import { asksCards, EXT_APPROVE_CHANGED, onToast, throughWords } from "./extensions-settings";
 import { createAction } from "./settings-kit/actions";
 import type { Cell, Cells } from "./settings-kit/cells";
-import { createForm } from "./settings-kit/form";
+import { createForm, same } from "./settings-kit/form";
 import { route, type RouteAnswer } from "./settings-kit/http";
-import { EXTENSIONS_FORM } from "./settings-forms/extensions";
+import { pageTransport, solidCells } from "./settings-kit/solid";
+import { announce as appAnnounce, toast as appToast } from "./ui-state";
+import { EXTENSIONS_FORM, installedEntries, installedValueOf, trustValueOf } from "./settings-forms/extensions";
 
 /** How often the tab reads the installed list again while it is open. */
 export const EXTENSIONS_POLL_MS = 3000;
@@ -531,6 +537,47 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     setConfirmOption,
   };
 
+  // ---- the standing and save reactions (DOM-free; the component passes Solid's cells) ----------------------
+
+  // A standing read made elsewhere reaches the switches while the form holds no edit.
+  createEffect(() => {
+    const d = state.answer.get();
+    if (!d || form.saving()) return;
+    const savedInstalled = form.field("extensions.installed").saved();
+    const savedTrust = form.field("extensions.link-trust").saved();
+    if (savedInstalled === undefined || savedTrust === undefined) return;
+    if (!same(installedValueOf(d), savedInstalled) || !same(trustValueOf(d), savedTrust)) void form.load();
+  });
+
+  // A landed save refreshes the list (the answer, the states) and tells the app's extensions about the change.
+  createEffect(() => {
+    const a = form.field("extensions.installed").atOnce();
+    const b = form.field("extensions.link-trust").atOnce();
+    if (a?.state === "saved" || b?.state === "saved") refresh();
+  });
+
+  // Turning an extension on says so: on, and whether only new chats gain its cards (EXT-048).
+  let lastSaved: { id: string; off: boolean }[] | undefined;
+  createEffect(() => {
+    const saved = form.field("extensions.installed").saved();
+    if (saved === undefined) return;
+    const now = installedEntries(saved);
+    if (lastSaved) {
+      const before = new Map(lastSaved.map((e) => [e.id, e.off]));
+      for (const e of now) {
+        if (before.get(e.id) === true && e.off === false) {
+          const row = state.answer.get()?.rows.find((r) => r.key === e.id);
+          deps.announce(onToast(row?.title ?? e.id, row?.hasCards === true));
+        }
+      }
+    }
+    lastSaved = now;
+  });
+
+  // A program turned on here takes a moment to start: once a row's state changes, what it adds to the page comes at once.
+  const states = createMemo(() => state.answer.get()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
+  createEffect(on(states, (_, before) => before !== undefined && listChanged(), { defer: true }));
+
   return {
     source,
     form,
@@ -562,4 +609,64 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
       state.confirms.clear();
     },
   };
+}
+
+/** What building the live screen takes: the frame's link and, for tests, stand-ins for every outside call (each defaults to Sova's own). */
+export interface ExtensionsScreenOptions {
+  /** Switch to Settings → General at Server (Restart Sova / Open Updates): the frame's link. */
+  onOpenServer?: () => void;
+  transport?: Transport;
+  cells?: Cells;
+  fetchInstalled?: () => Promise<ExtensionsInstalled>;
+  updates?: () => Promise<UpdatesAnswer | null>;
+  every?: (ms: number, fn: () => void) => () => void;
+  announce?: (text: string) => void;
+  openGeneralServer?: () => void;
+  listChanged?: () => void;
+  inspect?: (what: { folder?: string; id?: string }) => Promise<RouteAnswer<ExtensionInspect>>;
+  /** Learn the home folder for ~ paths (component: ensureHome; tests: a stand-in). */
+  ensureHome?: () => Promise<void>;
+}
+
+export interface ExtensionsScreen {
+  live: ExtensionsLive;
+  form: ExtensionsLive["form"];
+  source: ExtensionsViewSource;
+}
+
+/**
+ * Settings → Extensions' whole wiring, DOM-free (call inside a reactive owner): the live factory (createExtensionsLive)
+ * over Sova's own calls — the page's transport and Solid's cells, the installed list and updates, the timer, the toast
+ * and live-region announcement, the frame's General at Server link, the app's extension-list refresh and the home
+ * folder — each replaceable by a stand-in in tests. Opening learns the home folder, reads the form and the list and
+ * starts the list timer; leaving stops the timer (onCleanup). The component only renders PageView over it;
+ * src/lib/extensions-live.browser.test.ts drives this same function, so skipping the open read, the frame link or the
+ * cleanup each turns a test red.
+ */
+export function createExtensionsScreen(opts: ExtensionsScreenOptions = {}): ExtensionsScreen {
+  const live = createExtensionsLive({
+    transport: opts.transport ?? pageTransport,
+    cells: opts.cells ?? solidCells,
+    fetchInstalled: opts.fetchInstalled ?? getExtensionsInstalled,
+    updates: opts.updates ?? getUpdates,
+    every:
+      opts.every ??
+      ((ms, fn) => {
+        const timer = setInterval(fn, ms);
+        return () => clearInterval(timer);
+      }),
+    announce:
+      opts.announce ??
+      ((text) => {
+        appToast(text);
+        appAnnounce(text);
+      }),
+    openGeneralServer: opts.openGeneralServer ?? (() => opts.onOpenServer?.()),
+    listChanged: opts.listChanged ?? (() => extensionListChanged()),
+    ...(opts.inspect ? { inspect: opts.inspect } : {}),
+  });
+  void (opts.ensureHome ?? ensureHome)();
+  void live.open();
+  onCleanup(() => live.dispose());
+  return { live, form: live.form, source: live.source };
 }

@@ -25,15 +25,15 @@ const loaded = <M,>(load: () => Promise<M>, draw: (m: M, p: PartProps) => JSX.El
     return { default: (p: PartProps) => draw(m, p) };
   });
 
-const Claude = loaded(() => import("./accounts-part-claude"), (m, p) => m.ClaudeBody(p.props, p.ctx));
-const OpenAI = loaded(() => import("./accounts-part-openai"), (m, p) => m.OpenAiBody(p.props, p.ctx));
-const Antigravity = loaded(() => import("./accounts-part-antigravity"), (m, p) => m.AntigravityBody(p.props, p.ctx));
-const keyEditor = (part: KeyProps["part"]) => loaded(() => import("./accounts-part-keys"), (m, p) => m.KeyBody(p.props, p.ctx, part));
+const Claude = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-claude"), (m, p) => m.ClaudeBody(p.props, p.ctx));
+const OpenAI = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-openai"), (m, p) => m.OpenAiBody(p.props, p.ctx));
+const Antigravity = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-antigravity"), (m, p) => m.AntigravityBody(p.props, p.ctx));
+const keyEditor = (part: KeyProps["part"]) => loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"), (m, p) => m.KeyBody(p.props, p.ctx, part));
 const Ollama = keyEditor("ollama-cloud");
 const DeepSeek = keyEditor("deepseek");
 const Zai = keyEditor("zai");
 const Fireworks = keyEditor("fireworks");
-const Other = loaded(() => import("./accounts-part-other"), (m, p) => m.OtherBody(p.props, p.ctx));
+const Other = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-other"), (m, p) => m.OtherBody(p.props, p.ctx));
 
 const Loading = (p: { part: AccountPart }): JSX.Element => (
   <p class="accounts-part-loading" data-loading-part={p.part} role="status">

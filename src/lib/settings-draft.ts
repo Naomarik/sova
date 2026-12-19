@@ -1,6 +1,7 @@
 import { createSignal, untrack, type Accessor } from "solid-js";
 import { check, type FieldCheck, firstIssue, type Rule } from "../../shared/form-rules";
 import { SETTINGS_TABS, type SettingsTab } from "./settings-nav";
+import type { Held } from "./settings-kit/held";
 import type { FormStatus } from "../../shared/settings-kit";
 
 /**
@@ -223,13 +224,12 @@ export function registerHeldEdit(h: HeldEdit): void {
   held.push(h);
 }
 /**
- * A Settings kit form held for its screen's own confirm (a FormSpec saving `own-confirm`, src/lib/settings-kit/held.ts)
- * joins the close-hold as a held edit: closing over it asks first, Discard and Close drops it, and Save Changes never
- * writes it. Once per form, when the page makes it.
+ * A Settings kit form held for its screen's own confirm (src/lib/settings-kit/held.ts) joins the close-hold through
+ * its hold: closing over its edits asks first, Discard and Close runs the hold's discard (the edits go and the
+ * confirm closes), and Save Changes never writes it. Once per form, when the page makes it.
  */
-export function joinHold(form: FormStatus): void {
-  if (form.saves !== "own-confirm") throw new Error(`settings: ${form.label} saves ${form.saves}, not by its screen's own confirm`);
-  registerHeldEdit({ tab: form.screen, label: form.label, dirty: form.dirty, discard: form.discard });
+export function joinHold(hold: Held): void {
+  registerHeldEdit({ tab: hold.form.screen, label: hold.form.label, dirty: hold.form.dirty, discard: hold.discard });
 }
 
 /** The held edits not saved yet. Tracked. */

@@ -24,9 +24,11 @@ function server(mode: Mode) {
     commits: [] as Record<string, unknown>[],
     waiting: null as Record<string, unknown> | null,
     uncommitted: mode === "uncommitted",
+    /** The read doesn't show the uncommitted edit yet (it appeared between the save's read and its write). */
+    readHides: false,
   };
   const t: Transport = async (_path, init) => {
-    if (!init?.method) return Response.json({ values: s.file, editBlocked: s.uncommitted, pending: s.waiting !== null });
+    if (!init?.method) return Response.json({ values: s.file, editBlocked: s.uncommitted && !s.readHides, pending: s.waiting !== null });
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
     if (s.uncommitted) return Response.json({ error: "The project folder has an uncommitted edit: commit or discard it first. Nothing was saved." }, { status: 409 });
     if (s.mode === "waits") {
@@ -66,7 +68,7 @@ function make(mode: Mode) {
   };
   const locked = () => (locks.editBlocked ? "The project folder has an uncommitted edit." : locks.pending ? "A save is waiting for a branch's check." : null);
   const form = createForm(spec, t, plainCells, { locked });
-  return { s, form, held: createHeld(form, plainCells, { locked }) };
+  return { s, form, held: createHeld(form), lock: (v: { editBlocked?: boolean; pending?: boolean }) => void (locks = { ...locks, ...v }) };
 }
 
 test("commit: the confirm opens only over edits, sends the form's own save, closes, and says what the server said", async () => {
@@ -117,12 +119,13 @@ test("an uncommitted edit in the project folder: the read locks the form; a refu
   await form.load();
   assert.equal(form.field("merge-queue.squash").disabled(), "The project folder has an uncommitted edit.");
   assert.equal(held.begin(), false);
-  // The folder was clean when the confirm opened and changed before it was sent: the server refuses.
+  // The folder changes after the save's own read and before its write: the server refuses, in its words.
   s.uncommitted = false;
   await form.load();
   form.field("merge-queue.squash").pick(true);
   held.begin();
   s.uncommitted = true;
+  s.readHides = true;
   const out = await held.confirm();
   assert.equal(out.status, "refused");
   assert.match((out as { message: string }).message, /uncommitted edit/);
@@ -137,15 +140,15 @@ test("a time limit that isn't one holds it: the confirm doesn't open, and nothin
   assert.equal(form.problem(), "Merge Queue: Unit tests' time limit must be a whole number of minutes.");
   assert.equal(held.waits(), "invalid");
   assert.equal(held.begin(), false);
-  assert.deepEqual(await held.confirm(), { status: "skipped", why: "invalid" });
+  await assert.rejects(held.confirm(), /confirm isn't open/, "a confirm that never opened sends nothing");
   assert.deepEqual(s.commits, []);
 });
 
 test("the held form is the close-hold's, never the footer's: Save Changes doesn't write it, closing discards it", async () => {
   const { heldEdits, gatedForms, saveAllDrafts, resetAllDrafts, joinHold, joinFooter } = await import("./settings-draft");
-  const { s, form } = make("commit");
+  const { s, form, held } = make("commit");
   assert.throws(() => joinFooter(form), /not with the footer/);
-  joinHold(form);
+  joinHold(held);
   await form.load();
   assert.ok(!gatedForms().some((g) => g.label === "Merge Queue"));
   assert.deepEqual(heldEdits().filter((h) => h.label === "Merge Queue"), []);
@@ -156,5 +159,109 @@ test("the held form is the close-hold's, never the footer's: Save Changes doesn'
   resetAllDrafts();
   assert.ok(!form.dirty(), "closing the dialog drops it");
   assert.throws(() => createForm({ ...form.spec, save: "staged" }, server("commit").t, plainCells), /saves own-confirm, but its form/, "a form saves as its settings are declared to");
-  assert.throws(() => joinHold({ ...form, saves: "staged" }), /not by its screen's own confirm/);
+  assert.equal(createHeld(form), held, "one hold per form");
+});
+
+test("H1: a locked form sends by no door: not its hold, not its fields, and the lock is the form's own", async () => {
+  const { s, form, held, lock } = make("commit");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  held.begin();
+  lock({ editBlocked: true });
+  form.field("merge-queue.delete-branches").pick(false);
+  assert.equal(form.field("merge-queue.delete-branches").value(), true, "a locked field takes no edit");
+  assert.equal(held.waits(), "locked", "the hold reads the form's own lock: no second one to forget");
+  assert.deepEqual(await held.confirm(), { status: "refused", message: "The project folder has an uncommitted edit.", partial: false });
+  assert.ok(!held.confirming(), "the lock closed the confirm");
+  assert.deepEqual(s.commits, []);
+});
+
+test("H1: a lock the save's own fresh read finds sends nothing, in the lock's words", async () => {
+  const { s, form, held } = make("commit");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  held.begin();
+  s.uncommitted = true; // the folder changed after the confirm opened; the save's fresh read sees it
+  const out = await held.confirm();
+  assert.deepEqual(out, { status: "refused", message: "The project folder has an uncommitted edit.", partial: false });
+  assert.deepEqual(s.commits, []);
+  assert.ok(form.dirty() && form.field("merge-queue.squash").value() === true, "the edit stays an edit");
+  assert.ok(!held.confirming(), "and the confirm closes");
+});
+
+test("H2: the confirm sends only while open: never without begin(), never after cancel()", async () => {
+  const { s, form, held } = make("commit");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  await assert.rejects(held.confirm(), /confirm isn't open/);
+  held.begin();
+  held.cancel();
+  await assert.rejects(held.confirm(), /confirm isn't open/);
+  assert.deepEqual(s.commits, []);
+});
+
+test("H3: an own-confirm form's public save sends nothing; only its hold writes", async () => {
+  const { s, form } = make("commit");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  await assert.rejects(form.save(), /saves by its screen's own confirm/);
+  assert.deepEqual(s.commits, []);
+});
+
+test("H4: the hold's discard closes the confirm, so a new edit after it never finds it open", async () => {
+  const { form, held } = make("commit");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  held.begin();
+  held.discard();
+  assert.ok(!form.dirty());
+  form.field("merge-queue.squash").pick(true);
+  assert.ok(!held.confirming(), "a new edit doesn't reopen it");
+  await assert.rejects(held.confirm(), /confirm isn't open/);
+});
+
+test("H5: createHeld refuses a form that doesn't save by its screen's own confirm", async () => {
+  const { form } = await import("./settings-kit/form").then(async (m) => {
+    const { ALIGNMENT_FORM } = await import("./settings-forms/alignment");
+    return { form: m.createForm(ALIGNMENT_FORM, server("commit").t, plainCells) };
+  });
+  assert.throws(() => createHeld(form), /saves staged: only an own-confirm form/);
+});
+
+test("every screen file that makes a hold joins it to the close-hold", async () => {
+  const { readdirSync, readFileSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const root = join(import.meta.dirname, "..");
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const n of readdirSync(dir)) {
+      const p = join(dir, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(n) && !/\.test(\.helper)?\.ts$/.test(n)) files.push(p);
+    }
+  };
+  walk(root);
+  const kit = join(root, "lib", "settings-kit");
+  const bad = files.filter((f) => !f.startsWith(kit)).filter((f) => {
+    const src = readFileSync(f, "utf8");
+    return /\bcreateHeld\(/.test(src) && !/\bjoinHold\(/.test(src);
+  });
+  assert.deepEqual(bad, [], "an own-confirm form's hold must join the close-hold (settings-draft.ts joinHold), or its edits go on close with no question");
+});
+
+test("H1: the lock is checked inside the form's own save, for any caller (a staged form's save too)", async () => {
+  const { ALIGNMENT_FORM } = await import("./settings-forms/alignment");
+  let puts = 0;
+  const t: Transport = async (path, init) => {
+    if (init?.method) puts++;
+    return path === "/api/settings/align" ? Response.json({ settings: { version: 1, style: "pm", visuals: false }, file: "x" }) : Response.json({ alignment: { review: false } });
+  };
+  let lock: string | null = null;
+  const form = createForm(ALIGNMENT_FORM, t, plainCells, { locked: () => lock });
+  await form.load();
+  form.field("alignment.visuals").pick(true);
+  lock = "Locked for the test.";
+  assert.deepEqual(await form.save(), { status: "refused", message: "Locked for the test.", partial: false });
+  assert.equal(puts, 0);
+  assert.ok(form.dirty(), "the edit stays");
 });

@@ -27,7 +27,7 @@ import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shar
 import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
-import { createForm } from "./form";
+import { createForm, type FormOptions } from "./form";
 import { createHeld } from "./held";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
@@ -365,7 +365,8 @@ export const R2_CHECKS: readonly R2Check[] = [
           if (ownConfirm) {
             // G4: the screen's own confirm sends the page's save. The generated save opens the confirm (held.begin())
             // and confirms it (held.confirm()), never form.save() directly.
-            const held = createHeld(form, plainCells);
+            // The form's own hold, with the form's own lock (the world made the form with the screen's options).
+            const held = createHeld(form);
             const opened = held.begin();
             assert.equal(opened, true, `${decl.id}: the screen's confirm didn't open for ${edge.why} (waits: ${held.waits()})`);
             assert.ok(held.confirming(), `${decl.id}: the confirm didn't stay open for ${edge.why}`);
@@ -446,11 +447,11 @@ export const R2_CHECKS: readonly R2Check[] = [
             assert.ok((form.problem() ?? "").includes(problem), `${decl.id}: the form's problem does not carry the field's sentence: ${form.problem()}`);
             if (spec.save === "own-confirm") {
               // An invalid box never opens the screen's confirm and is never sent (held.ts).
-              const held = createHeld(form, plainCells);
+              const held = createHeld(form);
               assert.equal(held.waits(), "invalid", `${decl.id}: the held confirm for ${edge.why} waits as ${held.waits()}, not invalid`);
               assert.equal(held.begin(), false, `${decl.id}: the confirm opened over ${edge.why}`);
-              const outcome = await held.confirm();
-              assert.ok(outcome.status === "skipped" && outcome.why === "invalid", `${decl.id}: confirming ${edge.why} answered ${shown(outcome)}, not skipped invalid`);
+              // A confirm that never opened sends nothing: it refuses to run at all.
+              await assert.rejects(held.confirm(), /confirm isn't open/, `${decl.id}: a confirm that never opened over ${edge.why} ran`);
             } else {
               const outcome = await form.save();
               if (outcome.status === "refused") assert.equal(outcome.message, problem, `${decl.id}: the form refused ${edge.why} in other words than the field's: ${outcome.message}`);
@@ -509,6 +510,11 @@ export interface R2SuiteOptions {
   world?: R2World;
   /** The page whose drawn rows the suite covers. Omitted: PAGES[screen]. */
   page?: Page<Screen>;
+  /**
+   * The options the screen makes each form with (its `locked`, its `outside`), so the proof's form, and its hold,
+   * are the page's: a screen whose form locks passes the same lock its page does. Omitted: none.
+   */
+  formOptions?(spec: FormSpec<any>): FormOptions;
 }
 
 /**
@@ -540,7 +546,7 @@ function needsClaudeGuard(specs: readonly FormSpec<any>[]): boolean {
  * (owner adapters, auth, Updates' check-only stub), and a screen that can't ask the `claude` program skips the
  * PATH scan.
  */
-async function defaultWorld(specs: readonly FormSpec<any>[]): Promise<R2World> {
+async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec: FormSpec<any>) => FormOptions): Promise<R2World> {
   // Before any server module loads: the scratch agent dir.
   const { scratchRoot } = await import("../../../server/test-scratch");
   const agentDir = scratchRoot("sova-settings-r2-");
@@ -587,7 +593,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[]): Promise<R2World> {
     return d;
   };
   return {
-    makeForm: (spec) => createForm(spec, transport, plainCells),
+    makeForm: (spec) => createForm(spec, transport, plainCells, formOptions?.(spec) ?? {}),
     transport,
     readOwner: (id) => {
       const d = settingOf(id);
@@ -627,7 +633,7 @@ function installBrowserStorage(): void {
 export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormSpec<any>[] | FormSpec<any>, opts: R2SuiteOptions = {}): Promise<void> {
   const specs = Array.isArray(forms) ? forms : [forms];
   const page = opts.page ?? (PAGES[screen] as unknown as Page<Screen>);
-  const world = opts.world ?? (await defaultWorld(specs));
+  const world = opts.world ?? (await defaultWorld(specs, opts.formOptions));
   const rows = drawnRows(page);
   const editors = editorSettings(page);
   const declared = settingsList().filter((d): d is Setting<any> => isSetting(d) && screenOf(d.id) === screen);

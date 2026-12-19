@@ -154,7 +154,7 @@ test("every address a way in opens today is on its screen's page", () => {
   assert.deepEqual(missing, [], "an address the openers use was renamed or dropped: old links would open nowhere");
 });
 
-test("FORM_TO_COME only shrinks, and each entry is an addressed editor's setting whose form is to come", () => {
+test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an address alone opens", () => {
   // The list is pinned: an entry added to escape the forms rule or the R1 render test fails here, and an entry taken
   // off (its form came) is a one-line edit of this list. Never add one without the main chat's word.
   const ALLOWED = ["profiles.helpers"];
@@ -166,6 +166,12 @@ test("FORM_TO_COME only shrinks, and each entry is an addressed editor's setting
     const holders = itemsOf(pageOf(s)).filter((i) => "editor" in i && (i.settings as readonly string[]).includes(id));
     if (settingOf(id)?.kind !== "composite") bad.push(`${id} isn't a composite (a G3 editor's setting)`);
     if (holders.length !== 1 || !holders.every((i) => "addresses" in i && (i.addresses?.length ?? 0) > 0)) bad.push(`${id} isn't drawn by exactly one editor that carries an address`);
+    // A placeholder: the editor holds only settings whose form is to come, and it is all its section draws, so the
+    // section exists for the address alone.
+    const editor = holders[0] as { settings: readonly string[] } | undefined;
+    if (editor && !editor.settings.every((x) => Object.hasOwn(FORM_TO_COME, x))) bad.push(`${id}'s editor also holds settings whose form exists: it isn't a placeholder`);
+    const section = pageOf(s).sections.find((x) => x.items.some((i) => i === (holders[0] as unknown)));
+    if (!section || section.items.length !== 1) bad.push(`${id}'s editor shares its section with other items: it isn't a placeholder an address alone opens`);
   }
   assert.deepEqual(bad, []);
 });

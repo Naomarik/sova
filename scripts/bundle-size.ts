@@ -52,6 +52,78 @@ export function measureFirstLoad(dist: string): FirstLoad {
   return { files, raw: files.reduce((sum, f) => sum + f.raw, 0), gzip: files.reduce((sum, f) => sum + f.gzip, 0) };
 }
 
+/** The Settings frame (the dialog's own chunk, what it imports that the first load doesn't hold, and their CSS),
+    gzipped: the head, rail, footer and find box's trigger, never a screen. */
+export const SETTINGS_FRAME_LIMIT = 20 * 1024;
+/** Each chunk the frame loads later (a screen's panel, the find box's index), with what it imports that neither the
+    first load nor the frame holds, gzipped. */
+export const SETTINGS_LATER_LIMIT = 40 * 1024;
+/** The find box's index, loaded on the box's first open (or its trigger's hover or focus): every screen's declarations
+    and Kit's pages, so it has a limit of its own. Measured as the files it adds, each gzipped on its own as it is
+    served (34 KB as one stream when this was set, 43 KB as its 34 files). */
+export const SETTINGS_FIND_LIMIT = 48 * 1024;
+export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
+/** The module the Settings frame's chunk is named for. */
+export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
+
+interface ChunkNode {
+  module: string | null;
+  imports: string[];
+  dynamic: string[];
+  css: string[];
+}
+
+export interface ChunkCost {
+  /** The source module the chunk is named for, else its file. */
+  name: string;
+  files: string[];
+  gzip: number;
+}
+
+export interface SettingsLoad {
+  frame: ChunkCost;
+  later: ChunkCost[];
+}
+
+/** The Settings frame and each chunk it loads later, each with what it adds to what is already loaded. Absent when
+    the build's manifest has no chunk graph or no Settings frame chunk. */
+export function measureSettings(dist: string): SettingsLoad | null {
+  const manifest = join(dist, "assets", "sova-chunks.json");
+  if (!existsSync(manifest)) return null;
+  const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
+  if (!graph) return null;
+  const root = Object.keys(graph).find((f) => graph[f]!.module === SETTINGS_FRAME_MODULE);
+  if (!root) return null;
+  const sizes = new Map<string, number>();
+  const gz = (file: string) => {
+    let n = sizes.get(file);
+    if (n === undefined) sizes.set(file, (n = gzipSync(readFileSync(join(dist, file.replace(/^\//, ""))), { level: 9 }).length));
+    return n;
+  };
+  /** A chunk, every chunk it statically imports, and their CSS, less what `have` already holds. */
+  const closure = (start: string, have: ReadonlySet<string>): string[] => {
+    const out = new Set<string>();
+    const visit = (file: string) => {
+      if (out.has(file) || have.has(file)) return;
+      out.add(file);
+      const node = graph[file];
+      for (const css of node?.css ?? []) if (!have.has(css)) out.add(css);
+      for (const next of node?.imports ?? []) visit(next);
+    };
+    visit(start);
+    return [...out].sort();
+  };
+  const cost = (name: string, files: string[]): ChunkCost => ({ name, files, gzip: files.reduce((n, f) => n + gz(f), 0) });
+  const first = new Set(firstLoadFiles(dist));
+  const frameFiles = closure(root, first);
+  const loaded = new Set([...first, ...frameFiles]);
+  const later = [...new Set(frameFiles.flatMap((f) => graph[f]?.dynamic ?? []))]
+    .filter((f) => !loaded.has(f))
+    .map((f) => cost(graph[f]?.module ?? f, closure(f, loaded)))
+    .sort((a, b) => b.gzip - a.gzip);
+  return { frame: cost(SETTINGS_FRAME_MODULE, frameFiles), later };
+}
+
 const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -59,8 +131,30 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const load = measureFirstLoad(dist);
   console.log(`first load: ${load.files.length} files · ${kb(load.raw)} raw · ${kb(load.gzip)} gzipped`);
   for (const f of load.files) console.log(`  ${f.file} · ${kb(f.raw)} raw · ${kb(f.gzip)} gzipped`);
+  let over = false;
   if (load.gzip > FIRST_LOAD_LIMIT) {
     console.error(`bundle-size: the first load is ${kb(load.gzip)} gzipped, over the ${kb(FIRST_LOAD_LIMIT)} limit. Move the new code off the first path or raise the limit in scripts/bundle-size.ts with the reason.`);
-    process.exit(1);
+    over = true;
   }
+  const settings = measureSettings(dist);
+  if (!settings) {
+    console.error(`bundle-size: the build names no Settings frame chunk (${SETTINGS_FRAME_MODULE} in assets/sova-chunks.json's graph), so its size can't be checked.`);
+    over = true;
+  } else {
+    const kb1 = (n: number) => `${(n / 1024).toFixed(1)} KB`;
+    console.log(`settings frame: ${kb1(settings.frame.gzip)} gzipped (limit ${kb(SETTINGS_FRAME_LIMIT)}) · ${settings.frame.files.length} files`);
+    if (settings.frame.gzip > SETTINGS_FRAME_LIMIT) {
+      console.error(`bundle-size: the Settings frame is ${kb1(settings.frame.gzip)} gzipped, over its ${kb(SETTINGS_FRAME_LIMIT)} limit: ${settings.frame.files.join(", ")}. Load what it gained with the screen or the find box that needs it.`);
+      over = true;
+    }
+    for (const c of settings.later) {
+      const limit = c.name === SETTINGS_FIND_MODULE ? SETTINGS_FIND_LIMIT : SETTINGS_LATER_LIMIT;
+      console.log(`  later: ${c.name} · ${kb1(c.gzip)} gzipped`);
+      if (c.gzip > limit) {
+        console.error(`bundle-size: ${c.name}'s chunk is ${kb1(c.gzip)} gzipped, over the ${kb(limit)} limit for ${c.name === SETTINGS_FIND_MODULE ? "the find box's index" : "a chunk the Settings frame loads later"}: ${c.files.join(", ")}.`);
+        over = true;
+      }
+    }
+  }
+  if (over) process.exit(1);
 }

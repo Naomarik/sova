@@ -10,8 +10,8 @@ const off = () => false;
 
 test("a screen's head names a place or a save word exactly when every one of its settings shares it", () => {
   for (const screen of SCREENS) {
-    const own = headSettings(screen);
-    const scope = screenScope(screen, off);
+    const own = headSettings(screen, settingsList());
+    const scope = screenScope(screen, off, settingsList());
     const words = new Set(own.map((d) => whereOf(d, off)?.word ?? "(none)"));
     const saves = new Set(own.map(saveWord));
     assert.equal(!!scope.where, own.length > 0 && words.size === 1 && !words.has("(none)"), `${screen}: where`);
@@ -25,7 +25,7 @@ test("the head speaks only for settings: a screen's buttons and facts never deci
   for (const screen of SCREENS) {
     const all = settingsList().filter((d) => d.id.startsWith(`${screen}.`));
     assert.deepEqual(
-      headSettings(screen).map((d) => d.id),
+      headSettings(screen, settingsList()).map((d) => d.id),
       all.filter(isSetting).map((d) => d.id),
       screen,
     );

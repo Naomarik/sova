@@ -2,11 +2,11 @@
 // Settings → Mesh, proven in every place that must follow it (al_1 a3; the rule is
 // settings-proof/engine.test.helper.ts, the places settings-proof/bindings/mesh.test.helper.ts): this host's name
 // saved through the screen's own route, then the hello a peer's probe gets asked for.
-// Time (R6): 2.6–2.9 s fresh at load average 60–69 (the quietest this busy shared machine got; its load stayed
-// 55–130 across the session), 4.7–8.9 s fresh when the load average rose to 73–83. Most of it is the proof engine's
-// per-place starts over Mesh's 7 settings and their places (meshWorld peers, sync exchanges, pool passes, transport),
-// as Alignment's and Organizations' proof files; the engine owner's to cut. The page places share one GET /api/mesh
-// per server state (14 calls, ~22 ms in all; each 1–5 ms), so the read itself is not the cost.
+// Time (R6): 8.4 s fresh at load average 80 (lead-2's measurement of this tree; 8.2 s before the open-pages patch at
+// the same load), 2.6–2.9 s fresh here at load average 60–69 (the quietest this busy shared machine got), 2.7–4.1 s
+// on a quiet machine. The cost is the proof engine's per-place starts over Mesh's 7 settings and their places
+// (meshWorld peers, sync exchanges, pool passes, transport), the same as Alignment's 8.3 s and Hand-off defaults'
+// 8.1 s; the engine owner's to cut.
 import "../testing/scratch-agent-dir";
 
 await (await import("./screen-proof.test.helper")).proveScreen("mesh");

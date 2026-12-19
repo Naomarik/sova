@@ -5,6 +5,10 @@
 // (src/lib/settings-pages/keyboard.ts) string-rendered by the kit's PageView. The composite settings have no generated
 // R2 edges (G3 editors, exempt by declaration), so their saves, refusals and owner re-reads are proven here over the
 // same form: a stand-in route for route/body/one-question checks and the real keybinding route for the file read-back.
+// Request counts (coordinator i_374): today's are old KeyboardSettings.tsx at 4f9d988f9 — its onMount load() calls
+// loadKeyboardSets() once (one GET), nothing polls while idle, pickSet saves nothing to the server, and a key save
+// (saveKeyboardSets) sends one PUT. The kit form gives the same counts (the fresh read before a save is the last
+// confirmed answer, no GET); the first test is named for the comparison.
 // Time (R6): 1.4-3.3 s fresh (about 1.4 s quiet): the screen's TSX compiled for Solid's SSR build (about 1 s, cached by
 // content) and the in-process route; the stand-in tests alone are milliseconds.
 import { dropScratchAgentDir } from "../../server/testing/scratch-agent-dir";
@@ -115,7 +119,7 @@ async function setup(init: { sets?: KSet[]; revision?: number; sequenceMs?: numb
 const field = (form: unknown, id: string) => (form as { field(id: never): { pick(v: unknown): void; value(): unknown } }).field(id as never);
 const render = (form: unknown) => html(form);
 
-test("form and owner: one GET on open, idle sends nothing, a pick change stores this browser's pick with no request, a key edit sends one PUT at the revision read and the key table follows at once", async () => {
+test("request counts are today's (old KeyboardSettings at 4f9d988f9: onMount load() one GET, no poll while idle, pickSet sends nothing, saveKeyboardSets one PUT): one GET on open, idle sends nothing, a pick change stores this browser's pick with no request, a key edit sends one PUT at the revision read and the key table follows at once", async () => {
   const { s, form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
   assert.equal(s.gets, 1, "one GET on open");
   assert.equal(s.puts.length, 0);

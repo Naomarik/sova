@@ -79,8 +79,9 @@ async function loadedForm(): Promise<FormBinding<any>> {
   return form;
 }
 
-async function renderState(name: string, form: FormBinding<any>): Promise<string> {
-  const snap = SEARCH_SNAPSHOTS[name]!;
+async function renderState(name: string, form: FormBinding<any>, file?: string): Promise<string> {
+  const base = SEARCH_SNAPSHOTS[name]!;
+  const snap = file === undefined || !base.info ? base : { ...base, info: { ...base.info, file } };
   const source = screen.snapshotSource(snap);
   if (snap.startError) await new Promise((r) => setTimeout(r, 0));
   const views = screen.makeSearchViews(source);
@@ -257,9 +258,11 @@ test("Sources and Helper programs are today's rows with their chips and reasons;
   assert.match(textOf(off), /Docker found\. Sova tries it when you turn this on\./);
 
   assert.ok(marksIn(off).has("frame:search#stored-in"));
-  assert.match(textOf(off), /Stored in/);
-  assert.ok(textOf(off).includes("~/.pi/agent/sova/search-settings.json"));
-  assert.match(off, /<button[^>]*>[\s\S]*?Copy Path[\s\S]*?<\/button>/);
+  // Stored in draws the file path the server sends, with Copy Path beside it.
+  const stored = await renderState("off", form, "/srv/sample/search-settings.json");
+  assert.match(textOf(stored), /Stored in/);
+  assert.ok(textOf(stored).includes("/srv/sample/search-settings.json"));
+  assert.match(stored, /<button[^>]*>[\s\S]*?Copy Path[\s\S]*?<\/button>/);
 });
 
 test("loading shows intro and the kit's waiting line; a failed read shows the load-error banner in the screen's words", async () => {

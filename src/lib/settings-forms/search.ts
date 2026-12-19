@@ -10,7 +10,7 @@ knowDeclarations(SEARCH);
 
 type Ids = SettingIdsOf<"search">;
 
-/** Settings → Search's one store: <state root>/search-settings.json (its GET and PUT, server/web/search-settings-routes.ts). */
+/** Settings → Search's one store (its GET and PUT, server/web/search-settings-routes.ts). */
 const SEARCH_PATH = "/api/settings/search";
 
 const valuesOf = (info: SearchSettingsInfo): Values<Ids> => ({ "search.local-service": info.settings.localService });

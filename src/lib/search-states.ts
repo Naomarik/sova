@@ -6,8 +6,6 @@ import type { SearchSnapshot } from "./search-screen";
  * render check draws the page in each and finds that state's mark. Pure, DOM- and Solid-free.
  */
 
-const FILE = "~/.pi/agent/sova/search-settings.json";
-
 /** The helpers the server lists today. */
 const HELPERS: WebHelperInfo[] = [
   { name: "pdftotext", reads: "PDFs", found: true },
@@ -54,7 +52,7 @@ const info = (over: { local: LocalSearchState; sources?: SearchSourceInfo[] }): 
   local: over.local,
   sources: over.sources ?? sources(over.local.on && (over.local.phase === "ready" || over.local.phase === "running") && !over.local.busy),
   helpers: HELPERS,
-  file: FILE,
+  file: "",
 });
 
 const CANT_START_WHY = "no container engine found: install Docker or podman";

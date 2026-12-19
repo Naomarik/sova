@@ -34,7 +34,9 @@ import { strategyInForce } from "../merge-queue/strategy";
 import { queueSwitchInForce } from "../merge-queue/switch";
 import { scanLevelInForce } from "../merge-queue/scan-level";
 import { modelsInForce } from "../merge-queue/models";
-import { outreachInForce } from "../outreach/settings";
+import { contextApprovalInForce } from "../context-approval-setting";
+import { agentCpuInForce } from "../agent-cpu";
+import { updatesSettingsInForce } from "../updates/state";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
@@ -83,8 +85,12 @@ export const READ_POINTS: ReadPoints = {
   "merge-queue-scan": { by: "server/merge-queue/scan-level.ts#scanLevelInForce", read: () => scanLevelInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
   // Settings → Merge Queue's model picks: the review and merge thread models in the project's queue folder (models.json).
   "merge-queue-models": { by: "server/merge-queue/models.ts#modelsInForce", read: () => modelsInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
-  // Settings → Outreach's file: <state root>/outreach.json's six settings.
-  outreach: { by: "server/outreach/settings.ts#outreachInForce", read: () => outreachInForce() },
+  // Settings → General's context-approval switch: <state root>/context-approval.json's allowWithoutAsking.
+  "context-approval": { by: "server/context-approval-setting.ts#contextApprovalInForce", read: () => contextApprovalInForce() },
+  // Settings → General's agents' CPU ceiling: <state root>/agent-cpu.json's maxCores.
+  "agent-cpu": { by: "server/agent-cpu.ts#agentCpuInForce", read: () => agentCpuInForce() },
+  // Settings → General's Updates form: <state root>/updates.json's source, autoCheck and autoUpgrade.
+  updates: { by: "server/updates/state.ts#updatesSettingsInForce", read: () => updatesSettingsInForce() },
   // Settings → Merge Queue's project values: the working .sova/project.json's merge section, parsed whole.
   "merge-def": { by: "shared/project-contract.ts#mergeDefInForce", read: () => mergeDefInForce(process.cwd()) as unknown as InForceOf<"merge-queue.land" | "merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches" | "merge-queue.scan" | "merge-queue.checks" | "merge-queue.reuse" | "merge-queue.review"> },
   // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
@@ -127,7 +133,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "baton",
       "memory",
       "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

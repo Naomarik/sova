@@ -29,6 +29,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
   "claude-accounts": "server/settings-proof/read-point-claude-accounts.test.ts",
   "session-profiles": "server/settings-proof/read-point-session-profiles.test.ts",
+  "subagent-profiles": "server/settings-proof/read-point-subagent-profiles.test.ts",
   "claude-pool": "server/settings-proof/read-point-claude-pool.test.ts",
   "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
   "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",
@@ -186,7 +187,9 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
-  assert.ok(readersOf("subagent-profiles").includes("pi-config/extensions/subagents/index.ts"), "a pi-config module's own reader counts");
+  withSource("pi-config/extensions/subagents/probe.ts", 'import { readProfilesDefault } from "./subagent-profiles";\nreadProfilesDefault("/x");', () =>
+    assert.ok(readersOf("subagent-profiles-default").includes("pi-config/extensions/subagents/probe.ts"), "a pi-config module's own reader counts"),
+  );
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 

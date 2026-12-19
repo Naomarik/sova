@@ -27,11 +27,6 @@ const own = (declared: Record<string, Decl>): readonly Decl[] => Object.values(d
  * never the index: a screen's chunk carries only its own). Each panel is mounted only while its tab is open;
  * each comment says what that starts.
  */
-/** The Chrome typing check's fixture page (./TypingFixture.tsx): drawn for the Alignment tab only when the test
-    sets `window.__settingsTypingFixture` before opening that tab; never drawn in the app otherwise. */
-const typingFixture = (): boolean =>
-  typeof window !== "undefined" && (window as unknown as { __settingsTypingFixture?: boolean }).__settingsTypingFixture === true;
-
 export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChunk>>> = {
   general: () =>
     Promise.all([import("../GeneralSettings"), import("../../../shared/settings/general")]).then(([m, d]) => ({ view: () => <m.GeneralPanel />, decls: own(d.GENERAL) })),
@@ -54,9 +49,7 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     })),
   // Both of its stores are read when it opens.
   alignment: () =>
-    typingFixture()
-      ? import("./TypingFixture").then((m) => ({ view: () => <m.TypingFixture />, decls: m.TYPING_FIXTURE_DECLS }))
-      : Promise.all([import("../AlignmentSettings"), import("../../../shared/settings/alignment")]).then(([m, d]) => ({ view: () => <m.AlignmentSettings />, decls: own(d.ALIGNMENT) })),
+    Promise.all([import("../AlignmentSettings"), import("../../../shared/settings/alignment")]).then(([m, d]) => ({ view: () => <m.AlignmentSettings />, decls: own(d.ALIGNMENT) })),
   // The backend discovery (a Claude Code CLI call) for its Models part runs when the tab opens, not with the dialog.
   profiles: () =>
     Promise.all([import("../ProfilesSettings"), import("../../../shared/settings/profiles")]).then(([m, d]) => ({

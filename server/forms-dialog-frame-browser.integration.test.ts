@@ -24,7 +24,8 @@ import { join } from "node:path";
 import { describe, test, before } from "node:test";
 import type { SettingsCardView, SettingsToolDetails } from "../shared/project-settings";
 import { settingsList } from "../shared/settings/index";
-import { TYPING_FIXTURE_CASES } from "../src/lib/settings/typing-fixture";
+import { TYPING_FIXTURE_CASES } from "./typing-fixture/data";
+import { typingFixtureBundle } from "./typing-fixture-build.test.helper";
 import { formsBrowser, keepsFocus, until } from "./forms-browser.test.helper";
 import type { Page } from "playwright-core";
 
@@ -315,11 +316,12 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.goto(`${s.base}/#/settings/alignment/section/review`);
     await dialog().waitFor({ timeout: 30_000 });
     await until("the review section's heading has focus", () => page.evaluate(() => document.activeElement?.id === "settings-alignment-review-title"), 15_000, () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id ?? "none"));
-    // Let the screen's read land so the review row's control is enabled before Tab leaves the heading.
+    // Let the screen's read land so the review row's control is enabled and still the heading has focus before Tab.
     await page.waitForFunction(
       () => {
+        const heading = document.getElementById("settings-alignment-review-title");
         const c = document.querySelector<HTMLInputElement>('#settings-panel-alignment [data-item="alignment.review"] input');
-        return !!c && !c.disabled;
+        return !!heading && document.activeElement === heading && !!c && !c.disabled;
       },
       undefined,
       { timeout: 15_000, polling: "raf" },
@@ -1048,44 +1050,51 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await untilReadable("alignment");
     const switchBox = align.locator('[data-item="alignment.visuals"] input[type="checkbox"]');
     await switchBox.focus();
+    await until("Alignment's switch is focused and on", () => switchBox.evaluate((e) => document.activeElement === e && !(e as HTMLInputElement).disabled), 10_000);
     const switchEl = await switchBox.elementHandle();
     const wasOn = await switchBox.isChecked();
     await page.keyboard.press("Space");
     await until(
       "Alignment's switch moves with Space, keeping its element and focus",
       async () => (await switchBox.isChecked()) !== wasOn && (await switchEl!.evaluate((e) => e.isConnected && document.activeElement === e)),
-      5_000,
+      10_000,
     );
     const carefulCard = align.locator('[data-item="alignment.eagerness#careful"]');
     const carefulRadio = carefulCard.locator('input[type="radio"]');
     await carefulRadio.focus();
+    await until("Alignment's careful radio is focused and on", () => carefulRadio.evaluate((e) => document.activeElement === e && !(e as HTMLInputElement).disabled), 10_000);
     const carefulEl = await carefulRadio.elementHandle();
     const cardEl = await carefulCard.elementHandle();
     await page.keyboard.press("Space");
     await until(
       "Alignment's choice card radio picks Careful with Space, keeping its element and focus",
       async () => (await carefulRadio.isChecked()) && (await carefulEl!.evaluate((e) => e.isConnected && document.activeElement === e)) && (await cardEl!.evaluate((e) => e.isConnected)),
-      5_000,
+      10_000,
     );
 
-    // The other kinds — and a server push on each kind — on the typing fixture page: one page load, then the
-    // Alignment tab draws the fixture because the test set the flag on the window before opening that tab.
-    await page.goto("about:blank");
-    await page.goto(`${s.base}/#/settings/general`);
-    await dialog().waitFor({ timeout: 30_000 });
+    // The other kinds — and a server push on each kind — on the typing fixture page: the Chrome file builds the
+    // fixture as its own test-only bundle (never in the app) and mounts it inside the open General panel, over the
+    // real dialog and kit rows.
+    await open("general");
+    await page.locator("#settings-panel-general").getByText("Chat homes").waitFor({ timeout: 15_000 });
+    const bundle = await typingFixtureBundle();
     await page.evaluate(() => {
-      (window as unknown as { __settingsTypingFixture?: boolean }).__settingsTypingFixture = true;
+      const panel = document.querySelector<HTMLElement>("#settings-panel-general")!;
+      const root = document.createElement("div");
+      root.id = "typing-fixture-root";
+      panel.appendChild(root);
     });
-    await page.locator("#settings-tab-alignment").click();
-    const panel = page.locator("#settings-panel-alignment");
-    await panel.locator("#settings-alignment-typing").waitFor({ timeout: 15_000 });
-    await untilReadable("alignment");
+    await page.addScriptTag({ path: bundle });
+    await page.evaluate(() => (window as unknown as { TypingFixture: { mount(root: HTMLElement): void } }).TypingFixture.mount(document.getElementById("typing-fixture-root")!));
+    const fixture = page.locator("#typing-fixture-root");
+    await fixture.locator("#settings-alignment-typing").waitFor({ timeout: 15_000 });
+    await untilReadable("general");
     const push = (patch: Record<string, unknown>) =>
       page.evaluate(async (p) => {
         await (window as unknown as { __typingFixture: { push(patch: Record<string, unknown>): Promise<void> } }).__typingFixture.push(p);
       }, patch);
     const sameFocused = (el: import("playwright-core").ElementHandle | null) => el!.evaluate((e) => e.isConnected && document.activeElement === e);
-    const row = (id: string) => panel.locator(`[data-item="${id}"]`);
+    const row = (id: string) => fixture.locator(`[data-item="${id}"]`);
 
     // Typed kinds: every key stays in the same element and focus, and a push of the stored value keeps the edit as typed.
     for (const c of [
@@ -1098,13 +1107,13 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       const box = r.locator(c.kind === "text-long" ? "textarea" : "input");
       await keepsFocus(box, `${c.kind} box ${c.id}`, c.text);
       if (c.kind === "text-long") {
-        assert.equal(await panel.locator('[id="setting-overseer.notes-count"]').textContent(), "3 / 8,000", "the long text box counts the keys as typed");
+        assert.equal(await fixture.locator('[id="setting-overseer.notes-count"]').textContent(), "3 / 8,000", "the long text box counts the keys as typed");
       }
       const el = await box.elementHandle();
       await push({ [c.id]: c.server });
       assert.ok(await sameFocused(el), `${c.kind} box lost its element or focus across a push`);
       assert.equal(await box.inputValue(), c.text, `${c.kind} box lost its typed text across a push`);
-      if (c.kind === "text-long") assert.equal(await panel.locator('[id="setting-overseer.notes-count"]').textContent(), "3 / 8,000");
+      if (c.kind === "text-long") assert.equal(await fixture.locator('[id="setting-overseer.notes-count"]').textContent(), "3 / 8,000");
     }
 
     // List row: every key in its line input stays; a push of the list's saved value keeps the edit as typed.

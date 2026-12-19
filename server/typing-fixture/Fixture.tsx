@@ -1,22 +1,22 @@
 /**
  * The typing fixture page: one kit page over real declarations, one row for every control kind the declarations
- * use, drawn only when the Chrome typing check asks for it (src/components/settings/screens.tsx checks the test's
- * flag on the Alignment tab). Never in the rail, never in the app's first load or the Settings frame.
+ * use, mounted by the Chrome typing check from its own test-only bundle into the open Settings dialog. Never in
+ * the app's import graph or build.
  *
  * `window.__typingFixture.push(patch)` changes the fixture's in-memory server document and reads the form again:
  * the fresh server answer landing while someone is typing, which the rows must take without rebuilding a box.
  */
 import { onCleanup, onMount } from "solid-js";
-import { ALIGNMENT } from "../../../shared/settings/alignment";
-import type { Decl } from "../../../shared/settings/declare";
-import { MESH } from "../../../shared/settings/mesh";
-import { MODELS } from "../../../shared/settings/models";
-import { OVERSEER } from "../../../shared/settings/overseer";
-import { PageView, type FormWords } from "../form/page";
-import { knowDeclarations } from "../../lib/settings-kit/declarations";
-import { createForm } from "../../lib/settings-kit/form";
-import { solidCells } from "../../lib/settings-kit/solid";
-import { TYPING_FIXTURE_IDS, TYPING_FIXTURE_PAGE, typingFixtureServer, typingFixtureSpec } from "../../lib/settings/typing-fixture";
+import { ALIGNMENT } from "../../shared/settings/alignment";
+import type { Decl } from "../../shared/settings/declare";
+import { MESH } from "../../shared/settings/mesh";
+import { MODELS } from "../../shared/settings/models";
+import { OVERSEER } from "../../shared/settings/overseer";
+import { PageView, type FormWords } from "../../src/components/form/page";
+import { knowDeclarations } from "../../src/lib/settings-kit/declarations";
+import { createForm } from "../../src/lib/settings-kit/form";
+import { solidCells } from "../../src/lib/settings-kit/solid";
+import { TYPING_FIXTURE_IDS, TYPING_FIXTURE_PAGE, typingFixtureServer, typingFixtureSpec } from "./data";
 
 const DECLS: Record<string, Decl> = { ...ALIGNMENT, ...MESH, ...MODELS, ...OVERSEER };
 knowDeclarations(DECLS);

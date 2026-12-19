@@ -20,7 +20,7 @@ import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import type { MemorySettings } from "../../shared/protocol";
 import { importsOf } from "./imports.test.helper";
-import { handEdit, pairs, setAt, still } from "./read-point.test.helper";
+import { handEdit, pairs, setAt, type HandEdited } from "./read-point.test.helper";
 import { readsThrough, usesOf, type Use } from "./read-point-picks.test.helper";
 import {
   choiceOf,
@@ -79,16 +79,21 @@ function reads(id: Id): Record<string, unknown> {
 const all = (id: Id, v: unknown) => Object.fromEntries(Object.keys(reads(id)).map((k) => [k, v]));
 
 /**
- * By hand (the shared handEdit: in place, the same inode, byte length and time; the owner's indentation and a long
- * model the step doesn't read free the room). Too long: the room slot gives its room back.
+ * By hand (the shared handEdit: it reads, rewrites in place keeping the inode, byte length and time, and reads
+ * again; the owner's indentation and a long model the step doesn't read free the room). Too long: the room slot
+ * gives its room back.
  */
-function handEditKey(key: string, v: unknown): void {
+function handEditKey<R>(key: string, v: unknown, read: () => R): HandEdited<R> {
   const file = memoryFile();
   const size = statSync(file).size;
-  handEdit(file, (doc) => {
-    const next = setAt(doc, key, v);
-    return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "summarizer.fallback" ? "summarizer.primary" : "summarizer.fallback", key === "summarizer.fallback" ? A : null), key, v);
-  });
+  return handEdit(
+    file,
+    (doc) => {
+      const next = setAt(doc, key, v);
+      return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "summarizer.fallback" ? "summarizer.primary" : "summarizer.fallback", key === "summarizer.fallback" ? A : null), key, v);
+    },
+    read,
+  );
 }
 
 describe("memory's read point follows every write", () => {
@@ -108,10 +113,9 @@ describe("memory's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(id, a), "after the first save");
         save(id, b);
-        still(memoryFile());
-        assert.deepEqual(reads(id), all(id, b), "after the second save");
-        handEditKey(KEY[id], a);
-        assert.deepEqual(reads(id), all(id, a), "after the hand edit");
+        const edited = handEditKey(KEY[id], a, () => reads(id));
+        assert.deepEqual(edited.before, all(id, b), "after the second save");
+        assert.deepEqual(edited.after, all(id, a), "after the hand edit");
         assert.equal(memoryInForce()[id].why, "stored");
       });
 });

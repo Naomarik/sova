@@ -17,34 +17,6 @@ export const offParts = (target: string): { title: string; body: string } => ({
 /** Change Setup's place on a project whose queue is off. */
 export const OFF_SETUP_LINE = "Turn the queue on to change its setup.";
 
-/** "2 in line, 1 checking": each part that isn't zero; "Nothing in line" when both are. */
-export function inLineWords(n: { waiting: number; checking: number }): string {
-  const parts = [...(n.waiting ? [`${n.waiting} in line`] : []), ...(n.checking ? [`${n.checking} checking`] : [])];
-  return parts.length ? parts.join(", ") : "Nothing in line";
-}
-
-function requestsWords(open: readonly string[]): string | null {
-  if (!open.length) return null;
-  if (open.length === 1) return `${open[0]}'s request stays open on the host.`;
-  const names = open.map((b) => `${b}'s`);
-  const list = names.length === 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
-  return `${list} requests stay open on the host.`;
-}
-
-/** The turn-off confirm: what goes away, then what stays. */
-export function turnOffWords(n: { waiting: number; checking: number; branches: string[]; openRequests?: string[] }): { title: string; line: string; branches: string[]; requests: string | null; confirm: string } {
-  const count = n.waiting + n.checking;
-  const them = count === 1 ? "it" : "them";
-  const stop = n.checking ? `stops the check running now and takes ${them} out of line` : `takes ${them} out of line`;
-  return {
-    title: "Turn off the merge queue?",
-    line: `${inLineWords(n)}. Turning it off ${stop}. Their branches, commits and spec drafts stay, and turning it back on doesn't put ${them} back in line.`,
-    branches: n.branches,
-    requests: requestsWords(n.openRequests ?? []),
-    confirm: "Turn Off Queue",
-  };
-}
-
 /** "10 min", "1 min 30 s", "45 s". */
 export function minutes(sec: number): string {
   if (sec < 60) return `${sec} s`;

@@ -217,8 +217,6 @@ export function refusalOf(err: unknown): string {
   return "The Sova server isn't reachable.";
 }
 
-/** The route to one project's merge queue settings. */
-export const mqPath = (projectId: string, tail: string): string => `/api/merge-queue/projects/${encodeURIComponent(projectId)}/${tail}`;
 
 /** The checks rows of a checks value, and what the Show n More/Fewer button does for them. */
 export const CHECKS_SHOWN = 4;
@@ -231,13 +229,3 @@ export const moreChecksLabel = (v: ChecksValue, showAll: boolean): string | null
 // Type-only use of `check` keeps the rule helper imported where a part reads it (no runtime dead import).
 export const checkMinutes = (checkLabel: string, raw: string) => check(minutesRuleFor(checkLabel), raw);
 
-/** The turn-off confirm's Escape: cancels it and keeps Settings open (never the default that closes the dialog). */
-export function confirmKeyDown(
-  e: { key: string; defaultPrevented?: boolean; preventDefault(): void; stopPropagation(): void },
-  cancel: () => void,
-): void {
-  if (e.key !== "Escape" || e.defaultPrevented) return;
-  e.preventDefault();
-  e.stopPropagation();
-  cancel();
-}

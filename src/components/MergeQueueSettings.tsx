@@ -3,10 +3,9 @@ import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { PLACES } from "../../shared/settings/stores";
 import type { FormStatus, EditorProps, RowCopy, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { suggestionWords } from "../lib/merge-queue-requests";
-import { confirmKeyDown, factSourceTag, hasOriginOf, sourceTagOf, type ProjectIds } from "../lib/merge-queue-form";
+import { factSourceTag, hasOriginOf, sourceTagOf, type ProjectIds } from "../lib/merge-queue-form";
 import { MERGE_QUEUE_FORM_OPTIONS } from "../lib/settings-forms/merge-queue";
-import { changeLines, deleteBranchesHint, freshChatWords, pendingSaveTitle, squashHint, threadFolderCaption, minutes } from "../lib/merge-queue-words";
-import { offParts, OFF_SETUP_LINE, turnOffWords } from "../lib/merge-queue-words";
+import { changeLines, deleteBranchesHint, freshChatWords, offParts, OFF_SETUP_LINE, pendingSaveTitle, squashHint, threadFolderCaption, minutes } from "../lib/merge-queue-words";
 import { namesRowWords } from "../lib/merge-queue-scan";
 import { notSetUp, short } from "../lib/merge-queue";
 import { notSetUpWords, setupButtonLabel } from "../lib/setup-chat";
@@ -15,11 +14,11 @@ import { folderGroup } from "../lib/folder-sources";
 import { tildePath } from "../lib/format";
 import { settingsProject, closeSettings } from "../lib/settings-nav";
 import { projectTabHref } from "../lib/projects-route";
-import { readLineId } from "./form/rows";
-import { ButtonRow, SwitchRow } from "./form/rows";
+import { ButtonRow, readLineId, SwitchRow } from "./form/rows";
 import { PageView, type FormWords, type MultiFormWords } from "./form/page";
 import { Banner, CopyButton } from "./ui";
-import { MergeQueueSelect } from "./MergeQueueControls";
+import { MergeQueueSelect, chipOf, rd, reading, sentence } from "./MergeQueueControls";
+import { MergeQueueChecksEditor, MergeQueueLandEditor, MergeQueueReviewModelEditor, MergeQueueScanEditor, MergeQueueThreadModelEditor } from "./MergeQueueFieldEditors";
 import * as S from "../lib/merge-queue-state";
 import { mergeQueueLive } from "../lib/merge-queue-live";
 import { mergeQueueHeldOf } from "../lib/merge-queue-screen";
@@ -31,23 +30,19 @@ import "./settings/MergeQueueSettings.css";
 export { MERGE_QUEUE_FORM_OPTIONS };
 
 const LazyFolderViewer = lazy(() => import(/* user-action */ "./FolderViewer").then((m) => ({ default: m.FolderViewer })));
-const LazyLandEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueLandEditor }))) as unknown as (p: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => JSX.Element;
-const LazyScanEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueScanEditor }))) as unknown as (p: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => JSX.Element;
-const LazyChecksEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueChecksEditor }))) as unknown as (p: EditorProps<"merge-queue.checks">) => JSX.Element;
-const LazyReviewModelEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueReviewModelEditor }))) as unknown as (p: EditorProps<"merge-queue.review-model">) => JSX.Element;
-const LazyThreadModelEditor = lazy(() => import("./MergeQueueFieldEditors").then((m) => ({ default: m.MergeQueueThreadModelEditor }))) as unknown as (p: EditorProps<"merge-queue.thread-model">) => JSX.Element;
+const lazyClickParts = () => import(/* user-action */ "./MergeQueueClickParts");
+const LazyQueueNote = lazy(() => lazyClickParts().then((m) => ({ default: m.MergeQueueQueueNote })));
+const LazyUnsavedConfirm = lazy(() => lazyClickParts().then((m) => ({ default: m.MergeQueueUnsavedConfirm })));
 
+const READ_FAILED = "Couldn't read this project's merge queue.";
 const mergeQueueWords = (form: FormStatus): FormWords => ({
-  readFailed: "Couldn't read this project's merge queue.",
+  readFailed: READ_FAILED,
   readUnchanged: "Nothing was changed.",
   saveFailed: "Couldn't save the queue settings.",
   saveUnchanged: `Nothing changed on ${S.viewNow()?.target ?? S.viewNow()?.settings?.landing.target ?? "the target"}.`,
 });
-export const MERGE_QUEUE_WORDS: MultiFormWords = Object.assign(mergeQueueWords, {
-  readFailedPage: "Couldn't read this project's merge queue.",
-});
+export const MERGE_QUEUE_WORDS: MultiFormWords = Object.assign(mergeQueueWords, { readFailedPage: READ_FAILED });
 
-import { chipOf, rd, reading, sentence } from "./MergeQueueBits";
 
 /** A read-only fact row, under its parity mark; `fact` adds the bare fact mark (for its view/editor declaration). */
 function FactRow(p: { outer?: string; mark?: string; label: string; fact?: string; chip?: JSX.Element; children?: JSX.Element }): JSX.Element {
@@ -65,7 +60,9 @@ const fixedChip = (): JSX.Element => chipOf("merge-queue.fixed", factSourceTag(M
 
 // ---- The project bar (frame) ----
 
-function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element {
+type UnsavedConfirmComponent = (p: { reading: () => boolean; ask: () => string | null; switchName: () => string; currentName: () => string; desc: () => string | undefined; ctxReading: boolean }) => JSX.Element;
+
+function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }, Unsaved: UnsavedConfirmComponent): JSX.Element {
   const projects = () => S.projectsNow();
   const view = () => S.viewNow();
   const settings = () => S.settingsNow();
@@ -101,18 +98,7 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
               describedBy={desc()}
             />
           </div> : null)}
-        {((ask()) ? <div class="mqs-confirm" role="group" aria-label="Unsaved changes" data-item="merge-queue.save-project#unsaved-switch">
-            <p class="text-body">Your changes to {currentName()}'s queue settings aren't saved.</p>
-            <p class="text-caption">Save them first, or discard them and switch to {switchName()}.</p>
-            <div class="button-row">
-              <button type="button" data-local="keep-editing" class="button button-sm button-ghost" data-item="merge-queue.save-project#keep-editing" disabled={ctx.reading()} aria-describedby={desc()} onClick={() => mergeQueueLive.keepEditing()}>
-                Keep Editing
-              </button>
-              <button type="button" data-local="discard-and-switch" class="button button-sm" data-item="merge-queue.save-project#discard-and-switch" disabled={ctx.reading()} aria-describedby={desc()} onClick={() => void mergeQueueLive.discardAndSwitch()}>
-                Discard and Switch
-              </button>
-            </div>
-          </div> : null)}
+        {((ask()) ? <Unsaved reading={ctx.reading} ask={ask} switchName={switchName} currentName={currentName} desc={desc} ctxReading={ctx.reading()} /> : null)}
         {((S.projectsLoadingNow()) ? <p class="text-caption text-muted" data-item="frame:merge-queue#loading">
             Reading the projects.
           </p> : null)}
@@ -145,7 +131,7 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
                 {((S.setupOpenedNow()) ? <span class="visually-hidden" role="status" data-item="merge-queue.setup-chat#opened">
                       {(S.setupOpenedNow())!}
                     </span> : null)}
-              </span> : <span class="text-caption text-muted" data-item="merge-queue.on#off-note">{OFF_SETUP_LINE}</span>)}
+              </span> : <span class="mqs-note mqs-off-line" data-item="merge-queue.on#off-note">{offParts(target() || "master").title} {offParts(target() || "master").body} <span class="text-caption text-muted">{OFF_SETUP_LINE}</span></span>)}
           </div> : null)}
         {((settings()?.projectFileDiffers) ? <p class="mqs-note" role="note" data-item="merge-queue.source#differs">
             The project folder's <span class="text-mono">.sova/project.json</span> differs from {target()}'s. These are {target()}'s values, which the queue uses.
@@ -178,12 +164,12 @@ const CANCELLED_WAITING = "Cancelled the waiting save. Nothing changed.";
 
 // ---- Project setup ----
 
+/** A project whose queue cannot be set up here: invalid file or not set up; its screen shows only frame and setup. */
+const bareOf = (v: ReturnType<typeof S.viewNow>): boolean => !!v && !v.off && (!!v.invalid || notSetUp(v));
+
 function ProjectSetup(): JSX.Element {
   const view = () => S.viewNow();
-  const bare = () => {
-    const v = view();
-    return !!v && !v.off && (!!v.invalid || notSetUp(v));
-  };
+  const bare = () => bareOf(view());
   const words = () => notSetUpWords("settings", view()?.target ?? "main");
   const suggestion = () => suggestionWords(S.settingsNow()?.how ?? { effective: "local" });
   return ((bare()) ? <div class="stack-2 mqs-setup">
@@ -201,60 +187,6 @@ function ProjectSetup(): JSX.Element {
               {(suggestion())!}
             </p> : null)}
       </div> : null);
-}
-
-// ---- The queue switch's confirm, status and off note ----
-
-function QueueNote(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element {
-  const ask = () => S.askingNow();
-  const readLine = readLineId("merge-queue");
-  return (
-    <>
-      <Show when={ask()}>
-        {(n) => {
-          const w = () => turnOffWords(n());
-          return (
-            <div
-              class="mqs-confirm"
-              role="group"
-              aria-label="Confirm turning off the merge queue"
-              data-item="merge-queue.on#confirm"
-              onKeyDown={(e: KeyboardEvent) => confirmKeyDown(e, () => mergeQueueLive.cancelSwitchOff())}
-            >
-              <p class="text-body">{w().title}</p>
-              <p class="text-caption">{w().line}</p>
-              <Show when={w().requests}>{(r) => <p class="text-caption">{r()}</p>}</Show>
-              <Show when={w().branches.length}>
-                <ul class="mqs-confirm-list">
-                  <For each={w().branches}>{(b) => <li class="text-mono">{b}</li>}</For>
-                </ul>
-              </Show>
-              <div class="button-row">
-                <button type="button" data-local="cancel-turn-off" class="button button-sm button-ghost" data-item="merge-queue.on#cancel-off" disabled={ctx.reading() || S.switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelSwitchOff()}>
-                  Cancel
-                </button>
-                <button type="button" data-local="turn-off-queue" class="button button-sm button-destructive" data-item="merge-queue.on#turn-off" disabled={ctx.reading() || S.switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => void mergeQueueLive.confirmSwitchOff()}>
-                  {S.switchBusyNow() ? "Turning Off…" : w().confirm}
-                </button>
-              </div>
-            </div>
-          );
-        }}
-      </Show>
-      {((S.switchOutcomeNow()) ? <p class="text-caption" role="status" data-item="merge-queue.on#outcome">
-            {(S.switchOutcomeNow())!}
-          </p> : null)}
-      {((S.switchRefusedNow()) ? <p class="field-error" role="alert" data-item="merge-queue.on#refused">
-            {(S.switchRefusedNow())!}
-          </p> : null)}
-      {((S.viewNow()?.off === true) ? <><p class="mqs-note mqs-off-line" data-item="merge-queue.on#off-note">
-          {offParts(S.viewNow()?.target ?? "master").title} {offParts(S.viewNow()?.target ?? "master").body}
-        </p>
-        <p class="mqs-note" data-item="merge-queue.on#off-note">
-          {OFF_SETUP_LINE}
-        </p></> : null)}
-    </>
-  );
 }
 
 // ---- The read-only fact views and the rows drawn in editors ----
@@ -496,7 +428,7 @@ function WhereView(ctx: { forms: readonly FormBinding<any>[]; reading: () => boo
 
 // ---- Proposed changes (drawn when something is staged, waiting or failed; loaded on demand) ----
 
-const LazyProposed = lazy(() => import("./MergeQueueProposed").then((m) => ({ default: m.Proposed })));
+const LazyProposed = lazy(() => import(/* user-action */ "./MergeQueueProposed").then((m) => ({ default: m.Proposed })));
 
 /** Whether the proposed-changes panel has something to say (its own lazy chunk loads only then). */
 function proposedQuick(forms: readonly FormBinding<any>[]): boolean {
@@ -513,10 +445,28 @@ function ProposedView(ctx: { forms: readonly FormBinding<any>[]; reading: () => 
   return <Show when={ready()}>{<LazyProposed forms={ctx.forms} reading={ctx.reading} />}</Show>;
 }
 
+type ViewCtx = { forms: readonly FormBinding<any>[]; reading: () => boolean };
+type NoteComponent = (p: ViewCtx) => JSX.Element;
+
+/** The queue-note view: the confirm, outcome and refusal draw only while one is showing (after the switch is pressed). */
+export function makeQueueNote(Note: NoteComponent) {
+  return (ctx: ViewCtx): JSX.Element | null => {
+    const active = () => S.askingNow() !== null || S.switchOutcomeNow() !== null || S.switchRefusedNow() !== null;
+    return (
+      <Show when={active()}>
+        <Note {...ctx} />
+      </Show>
+    );
+  };
+}
+export function makeProjectBar(Unsaved: UnsavedConfirmComponent) {
+  return (ctx: ViewCtx): JSX.Element => ProjectBar(ctx, Unsaved);
+}
+
 export const MERGE_QUEUE_VIEWS: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => JSX.Element | null>> = {
-  "project-bar": (ctx) => ProjectBar(ctx),
+  "project-bar": (ctx) => ProjectBar(ctx, (p) => <LazyUnsavedConfirm {...p} />),
   "project-setup": () => ProjectSetup(),
-  "queue-note": (ctx) => QueueNote(ctx),
+  "queue-note": makeQueueNote((p) => <LazyQueueNote {...p} />),
   "names-row": () => NamesRow(),
   "before-checks": () => BeforeChecks(),
   "thread-rows": (ctx) => ThreadRows(ctx),
@@ -528,11 +478,11 @@ export const MERGE_QUEUE_EDITORS = {
   "landing-rows": (props: EditorProps<"merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches">) => LandingRows(props),
   "checks-rows": (props: EditorProps<"merge-queue.reuse">) => ChecksRows(props),
   "review-rows": (props: EditorProps<"merge-queue.review">) => ReviewRows(props),
-  land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => <LazyLandEditor {...props} />,
-  scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => <LazyScanEditor {...props} />,
-  checks: (props: EditorProps<"merge-queue.checks">) => <LazyChecksEditor {...props} />,
-  "review-model": (props: EditorProps<"merge-queue.review-model">) => <LazyReviewModelEditor {...props} />,
-  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => <LazyThreadModelEditor {...props} />,
+  land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => MergeQueueLandEditor(props),
+  scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => MergeQueueScanEditor(props),
+  checks: (props: EditorProps<"merge-queue.checks">) => MergeQueueChecksEditor(props),
+  "review-model": (props: EditorProps<"merge-queue.review-model">) => MergeQueueReviewModelEditor(props),
+  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => MergeQueueThreadModelEditor(props),
 };
 
 /** Settings → Merge Queue (§app.settings-dialog/merge-queue): the project bar, the queue switch, landing, scan,
@@ -551,10 +501,7 @@ export function MergeQueueSettingsSection(props: { project?: string | null }) {
     const f = live.forms();
     return [f.switchForm, f.computerForm, f.projectForm] as const;
   };
-  const bare = () => {
-    const v = S.viewNow();
-    return !!v && !v.off && (!!v.invalid || notSetUp(v));
-  };
+  const bare = () => bareOf(S.viewNow());
   const page = () => (bare() ? { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame" || s.id === "setup") } : PAGE);
   const hasProposed = () => proposedQuick(forms() as unknown as FormBinding<any>[]);
   createEffect(() => {

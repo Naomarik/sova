@@ -66,7 +66,6 @@ export const PAGE = {
             "merge-queue.on#turn-off",
             "merge-queue.on#outcome",
             "merge-queue.on#refused",
-            "merge-queue.on#off-note",
           ],
         },
       ],

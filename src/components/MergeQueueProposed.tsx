@@ -9,6 +9,7 @@ import { changeLines, saveConfirmWords } from "../lib/merge-queue-settings";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
 import { ButtonRow, readLineId } from "./form/rows";
 import * as S from "../lib/merge-queue-state";
+import { confirmBusyNow } from "../lib/merge-queue-state-lazy";
 import { mergeQueueLive } from "../lib/merge-queue-live";
 import { mergeQueueHeldOf } from "../lib/merge-queue-screen";
 
@@ -20,7 +21,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   const held = () => (form() ? mergeQueueHeldOf(form()!) : null);
   const fld = (id: ProjectIds) => form()?.field(id as never) as FieldBinding<any> | undefined;
   const readLine = readLineId("merge-queue");
-  const busy = () => form()?.saving() === true || S.busyNow() || S.confirmBusyNow();
+  const busy = () => form()?.saving() === true || S.busyNow() || confirmBusyNow();
   const confirming = () => held()?.confirming() === true;
   const view = () => S.viewNow();
   const settings = () => S.settingsNow();

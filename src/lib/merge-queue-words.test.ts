@@ -35,14 +35,6 @@ test("the panel's word helpers equal the shared originals", () => {
     assert.deepEqual(W.offParts(target), Q.offParts(target));
   }
   assert.equal(W.OFF_SETUP_LINE, Q.OFF_SETUP_LINE);
-  for (const n of [
-    { waiting: 0, checking: 0, branches: [] },
-    { waiting: 2, checking: 1, branches: ["a", "b", "c"], openRequests: ["a", "b", "c"] },
-    { waiting: 1, checking: 0, branches: ["x"], openRequests: ["x"] },
-    { waiting: 0, checking: 1, branches: ["y"] },
-  ]) {
-    assert.deepEqual(W.turnOffWords(n), Q.turnOffWords(n));
-  }
   for (const sec of [0, 45, 60, 90, 600, 1800]) assert.equal(W.minutes(sec), S.minutes(sec));
   for (const on of [true, false]) {
     assert.equal(W.deleteBranchesHint(on), S.deleteBranchesHint(on));

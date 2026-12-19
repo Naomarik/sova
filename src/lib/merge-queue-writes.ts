@@ -3,11 +3,13 @@
 // switch's write with its 409 needs-confirm. Split from the forms' reads so the panel's first chunk stays small.
 import type { MergeSettingsSaveResult } from "../../shared/merge-queue-settings";
 import type { FormRead, Transport, Values, WriteAnswer } from "../../shared/settings-kit";
-import { computerValuesOf, hasOriginOf, mqPath, mqRoute, projectValuesOf, type ComputerIds } from "./merge-queue-form";
+import { computerValuesOf, hasOriginOf, mqRoute, projectValuesOf, type ComputerIds } from "./merge-queue-form";
+import { mqPath } from "./merge-queue-route";
 import { projectChangesOf, type ProjectIds } from "./merge-queue-diff";
 import { saveResultWords } from "./merge-queue-settings";
 import { switchedWords, switchRefusal, type SwitchResult } from "./queue-switch";
-import { mergeQueueLiveState, setAsking, setLastSave, setSwitchOutcome, setSwitchRefused } from "./merge-queue-state";
+import { mergeQueueLiveState, setAsking, setLastSave } from "./merge-queue-state";
+import { setSaveError, setSwitchOutcome, setSwitchRefused } from "./merge-queue-state-lazy";
 import { endReadSharing, lastViewOf, queueChanged, readQueueView, scopeOf } from "./settings-forms/merge-queue";
 
 /** What a landed project-file save said, and how it applies: saved with its commit, waiting, or a request/branch. */
@@ -25,11 +27,11 @@ export async function writeProject(t: Transport, next: Values<ProjectIds>, fresh
   if (!changes) return { ok: true, read: { values: fresh.values } };
   const a = await mqRoute<MergeSettingsSaveResult>(t, mqPath(scopeOf(t).id, "settings"), { method: "POST", body: { changes, confirm: true } });
   if (!a.ok) {
-    mergeQueueLiveState.setSaveError(a.message);
+    setSaveError(a.message);
     return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
   }
   noteSaved(t, a.body, next);
-  mergeQueueLiveState.setSaveError(null);
+  setSaveError(null);
   queueChanged();
   try {
     const v = await readQueueView(t);

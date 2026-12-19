@@ -120,12 +120,8 @@ export const setPicked = (v: string | null): void => setK("picked", v);
 export const setQueueView = (v: MergeQueueView | null): void => setK("view", v);
 export const setQueueLoading = (v: boolean): void => setK("queueLoading", v);
 export const setQueueError = (v: string | null): void => setK("queueError", v);
-export const setBusy = (v: boolean): void => setK("busy", v);
 export const setAskSwitch = (v: string | null): void => setK("askSwitch", v);
 export const setAsking = (v: InLine | null): void => setK("asking", v);
-export const setSwitchBusy = (v: boolean): void => setK("switchBusy", v);
-export const setSwitchOutcome = (v: string | null): void => setK("switchOutcome", v);
-export const setSwitchRefused = (v: string | null): void => setK("switchRefused", v);
 export const setLandPicked = (v: LandHow | null): void => setK("landPicked", v);
 export const setLandWhere = (v: "computer" | "project"): void => setK("landWhere", v);
 export const setLandStatus = (v: string | null): void => setK("landStatus", v);
@@ -134,17 +130,11 @@ export const setScanPicked = (v: ScanLevel | null): void => setK("scanPicked", v
 export const setScanWhere = (v: "computer" | "project"): void => setK("scanWhere", v);
 export const setScanStatus = (v: string | null): void => setK("scanStatus", v);
 export const setScanError = (v: string | null): void => setK("scanError", v);
-export const setSetupRunning = (v: boolean): void => setK("setupRunning", v);
-export const setSetupOpened = (v: string | null): void => setK("setupOpened", v);
-export const setSetupError = (v: string | null): void => setK("setupError", v);
 export const setShowAllChecks = (v: boolean): void => setK("showAllChecks", v);
 export const setFolder = (v: "review" | "thread" | null): void => setK("folder", v);
 export const setModelChoosing = (v: "review" | "thread" | null): void => setK("modelChoosing", v);
 export const setModelError = (v: { which: "review" | "thread"; message: string } | null): void => setK("modelError", v);
 export const setLastSave = (v: MqSaveOutcome | null): void => setK("lastSave", v);
-export const setSaveError = (v: string | null): void => setK("saveError", v);
-export const setPendingBusy = (v: boolean): void => setK("pendingBusy", v);
-export const setPendingError = (v: string | null): void => setK("pendingError", v);
 
 export const projectsNow = (): MqProject[] | null => now("projects");
 export const projectsErrorNow = (): string | null => now("projectsError");
@@ -153,10 +143,8 @@ export const viewNow = (): MergeQueueView | null => now("view");
 export const queueLoadingNow = (): boolean => now("queueLoading");
 export const queueErrorNow = (): string | null => now("queueError");
 export const busyNow = (): boolean => now("busy");
-export const confirmBusyNow = (): boolean => now("confirmBusy");
 export const askSwitchNow = (): string | null => now("askSwitch");
 export const askingNow = (): InLine | null => now("asking");
-export const switchBusyNow = (): boolean => now("switchBusy");
 export const switchOutcomeNow = (): string | null => now("switchOutcome");
 export const switchRefusedNow = (): string | null => now("switchRefused");
 export const landPickedNow = (): LandHow | null => now("landPicked");
@@ -195,7 +183,10 @@ export const startedNow = (): boolean => override() !== null || live().started;
 export const projectsLoadingNow = (): boolean => startedNow() && projectsNow() === null && projectsErrorNow() === null;
 
 /** The live setters the forms write (the page's own instance). */
-export const mergeQueueLiveState = { setQueueView, setQueueLoading, setQueueError, setSaveError };
+export const mergeQueueLiveState = { setQueueView, setQueueLoading, setQueueError };
+/** The key reader/writer for the click-loaded state module (merge-queue-state-lazy.ts). */
+export const stateNow = now;
+export const setStateKey = setK;
 
 /** Tests: forget every live signal and any override, as a fresh page load has them. */
 export function resetMergeQueueState(): void {

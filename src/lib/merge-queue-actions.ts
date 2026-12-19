@@ -4,12 +4,14 @@
 import type { ScanLevel } from "../../shared/merge-queue-settings";
 import type { SetupOpened } from "../../shared/setup-chat";
 import type { SaveOutcome, Transport } from "../../shared/settings-kit";
-import { mqPath, mqRoute } from "./merge-queue-form";
+import { mqRoute } from "./merge-queue-form";
+import { mqPath } from "./merge-queue-route";
 import { HOW_SHORT } from "./merge-queue-requests";
 import { scanClearedWords, scanSavedWords } from "./merge-queue-scan";
 import { switchedWords, type SwitchResult } from "./queue-switch";
 import { projectSessionHref } from "./projects-route";
 import * as S from "./merge-queue-state";
+import { setBusy, setSwitchBusy, setSwitchOutcome, setSwitchRefused, setSetupRunning, setSetupOpened, setSetupError, setPendingBusy, setPendingError } from "./merge-queue-state-lazy";
 import type { MergeQueueForms } from "./merge-queue-screen";
 
 export interface SwitchCtx {
@@ -22,17 +24,17 @@ export interface SwitchCtx {
 
 export async function confirmSwitchOff(c: SwitchCtx): Promise<void> {
   if (!c.id || c.busy) return;
-  S.setSwitchBusy(true);
-  S.setSwitchRefused(null);
+  setSwitchBusy(true);
+  setSwitchRefused(null);
   const a = await mqRoute<SwitchResult>(c.transport, mqPath(c.id, "switch"), { method: "POST", body: { on: false, confirm: true } });
-  S.setSwitchBusy(false);
+  setSwitchBusy(false);
   if (!a.ok) {
     S.setAsking(null);
-    S.setSwitchRefused(a.message);
+    setSwitchRefused(a.message);
     return;
   }
   S.setAsking(null);
-  S.setSwitchOutcome(switchedWords(a.body));
+  setSwitchOutcome(switchedWords(a.body));
   c.notify();
   await c.reload();
 }
@@ -100,24 +102,24 @@ export async function runSetup(
   c: { id: string; announce(text: string): void; leaveSettings(): void; navigate(hash: string): void },
 ): Promise<SaveOutcome> {
   if (!c.id) return { status: "skipped", why: "clean" };
-  S.setSetupRunning(true);
-  S.setSetupError(null);
-  S.setSetupOpened(null);
+  setSetupRunning(true);
+  setSetupError(null);
+  setSetupOpened(null);
   try {
     const a = await mqRoute<SetupOpened>(tr, `/api/projects/${encodeURIComponent(c.id)}/setup`, { method: "POST", body: { from: "settings" } });
     if (!a.ok) {
-      S.setSetupError(a.message);
+      setSetupError(a.message);
       c.announce(a.message);
       return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
     }
     const word = a.body.reopened ? "Opened the setup chat." : "Started the setup chat.";
-    S.setSetupOpened(word);
+    setSetupOpened(word);
     c.announce(word);
     c.leaveSettings();
     c.navigate(projectSessionHref(c.id, a.body.path));
     return { status: "saved", notes: [] };
   } finally {
-    S.setSetupRunning(false);
+    setSetupRunning(false);
   }
 }
 
@@ -134,23 +136,23 @@ export async function useNewChatModel(which: "review" | "thread", forms: MergeQu
 
 export async function confirmProjectSave(forms: MergeQueueForms, notify: () => void, busy: boolean): Promise<void> {
   if (busy || S.pendingBusyNow()) return;
-  S.setBusy(true);
+  setBusy(true);
   try {
     const out = await forms.held.confirm();
     if (out.status === "saved") notify();
   } finally {
-    S.setBusy(false);
+    setBusy(false);
   }
 }
 
 export async function cancelPendingSave(c: { id: string; transport: Transport; notify(): void; reload(): Promise<void>; pendingBusy: boolean }): Promise<void> {
   if (!c.id || c.pendingBusy) return;
-  S.setPendingBusy(true);
-  S.setPendingError(null);
+  setPendingBusy(true);
+  setPendingError(null);
   const a = await mqRoute<{ cancelled?: boolean }>(c.transport, mqPath(c.id, "settings/pending"), { method: "DELETE" });
-  S.setPendingBusy(false);
+  setPendingBusy(false);
   if (!a.ok) {
-    S.setPendingError(a.message);
+    setPendingError(a.message);
     return;
   }
   await c.reload();

@@ -11,25 +11,27 @@ import type { ActionBinding, EditorProps, FormBinding } from "../../shared/setti
 import type { MergeQueueView } from "../../shared/merge-queue";
 import type { MergeQueueSettings } from "../../shared/merge-queue-settings";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
-import { MergeQueueChecksEditor, MergeQueueLandEditor, MergeQueueReviewModelEditor, MergeQueueScanEditor, MergeQueueThreadModelEditor, mergeQueueCheckParts } from "../components/MergeQueueFieldEditors";
+import { makeFieldEditors, mergeQueueCheckParts } from "../components/MergeQueueFieldEditors";
 import type { ProjectIds } from "./merge-queue-form";
 import { setMergeQueueOverride, type MergeQueueOverride } from "./merge-queue-state";
 import { mergeQueueHeldOf } from "./merge-queue-screen";
 
 export { MERGE_QUEUE_WORDS, MERGE_QUEUE_VIEWS, MERGE_QUEUE_FORM_OPTIONS } from "../components/MergeQueueSettings";
-import { MERGE_QUEUE_EDITORS as LAZY_EDITORS, MERGE_QUEUE_VIEWS } from "../components/MergeQueueSettings";
+import { MERGE_QUEUE_EDITORS as LAZY_EDITORS, MERGE_QUEUE_VIEWS, makeProjectBar, makeQueueNote } from "../components/MergeQueueSettings";
+import { MergeQueueQueueNote, MergeQueueUnsavedConfirm, MergeQueueOverrideSave } from "../components/MergeQueueClickParts";
 import { Proposed } from "../components/MergeQueueProposed";
 
 // The real proposed-changes panel (the app loads it lazily; the render check needs its code compiled).
-const REAL_VIEWS = { ...MERGE_QUEUE_VIEWS, proposed: (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => Proposed(ctx) };
+const REAL_VIEWS = { ...MERGE_QUEUE_VIEWS, proposed: (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => Proposed(ctx), "queue-note": makeQueueNote((p) => MergeQueueQueueNote(p)), "project-bar": makeProjectBar((p) => MergeQueueUnsavedConfirm(p)) };
 // The real field editors (the app loads them lazily; the render check needs their code compiled).
+const EAGER_EDITORS = makeFieldEditors((p) => MergeQueueOverrideSave(p));
 export const MERGE_QUEUE_EDITORS = {
   ...LAZY_EDITORS,
-  land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => MergeQueueLandEditor(props),
-  scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => MergeQueueScanEditor(props),
-  checks: (props: EditorProps<"merge-queue.checks">) => MergeQueueChecksEditor(props),
-  "review-model": (props: EditorProps<"merge-queue.review-model">) => MergeQueueReviewModelEditor(props),
-  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => MergeQueueThreadModelEditor(props),
+  land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => EAGER_EDITORS.MergeQueueLandEditor(props),
+  scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => EAGER_EDITORS.MergeQueueScanEditor(props),
+  checks: (props: EditorProps<"merge-queue.checks">) => EAGER_EDITORS.MergeQueueChecksEditor(props),
+  "review-model": (props: EditorProps<"merge-queue.review-model">) => EAGER_EDITORS.MergeQueueReviewModelEditor(props),
+  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => EAGER_EDITORS.MergeQueueThreadModelEditor(props),
 };
 
 const SHA = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";

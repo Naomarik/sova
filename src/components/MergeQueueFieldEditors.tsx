@@ -1,6 +1,6 @@
 // Settings → Merge Queue's field editors (landing/scan override editor, the checks composite editor and the two
 // model rows), loaded on demand: they are the screen's heaviest interactive parts and stay out of its first chunk.
-import { For, Show, createEffect, type JSX } from "solid-js";
+import { For, Show, createEffect, lazy, type JSX } from "solid-js";
 import type { EditorProps, RowCopy, FieldBinding, PartBinding } from "../../shared/settings-kit";
 import type { LandHowSetting } from "../../shared/merge-queue-settings";
 import type { LandHow } from "../../shared/merge-queue";
@@ -8,25 +8,17 @@ import { MERGE_LAND_HOWS } from "../../shared/project-contract";
 import { scanInEffectWords, SCAN_HINT, SCAN_LABEL, SCAN_LEVELS } from "../lib/merge-queue-scan";
 import { HOW_HINT, HOW_LABEL, inEffectWords, signInWords, suggestionWords } from "../lib/merge-queue-requests";
 import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRow, type ChecksValue } from "../lib/merge-queue-form";
-import { projectLockNow } from "../lib/settings-forms/merge-queue";
 import { modelWords } from "../lib/merge-queue-words";
-import { rowBusy, ChangedMark, changedId } from "./form/rows";
-import { CompositeChoice } from "./form/composite-choice";
+import { ChoiceRow, rowBusy, ChangedMark, changedId } from "./form/rows";
 import { NumberRow, SwitchRow } from "./form/rows";
-import { ModelRow } from "./form/model-row";
-import { MergeQueueChoice } from "./MergeQueueControls";
+import { MergeQueueChoice, chipOf, rd, sentence } from "./MergeQueueControls";
 import * as S from "../lib/merge-queue-state";
 import { mergeQueueLive } from "../lib/merge-queue-live";
-import { chipOf, rd, sentence } from "./MergeQueueBits";
+import type { MergeQueueOverrideSaveProps } from "./MergeQueueClickParts";
 
-export function MergeQueueLandEditor(props: EditorProps<"merge-queue.land" | "merge-queue.land-here">): JSX.Element {
-  return OverrideEditorInner("land", props);
-}
-export function MergeQueueScanEditor(props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">): JSX.Element {
-  return OverrideEditorInner("scan", props);
-}
+type OverrideSaveComponent = (props: MergeQueueOverrideSaveProps) => JSX.Element;
 
-function OverrideEditorInner(kind: "land" | "scan", props: EditorProps<"merge-queue.land" | "merge-queue.land-here"> | EditorProps<"merge-queue.scan" | "merge-queue.scan-here">): JSX.Element {
+function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan", props: EditorProps<"merge-queue.land" | "merge-queue.land-here"> | EditorProps<"merge-queue.scan" | "merge-queue.scan-here">): JSX.Element {
   const land = kind === "land";
   const ids = land ? { project: "merge-queue.land", computer: "merge-queue.land-here" } : { project: "merge-queue.scan", computer: "merge-queue.scan-here" };
   const fields = props.fields as Record<string, FieldBinding<any>>;
@@ -86,16 +78,22 @@ function OverrideEditorInner(kind: "land" | "scan", props: EditorProps<"merge-qu
               Clear Override
             </span> : null)}
         </div>
-        <CompositeChoice
-          field={projectField}
-          legend={legend}
-          options={choices.map((value) => ({
-            key: value,
-            label: labels[value]!,
-            hint: hints[value]!,
-            is: (v: string | undefined) => v === selected(),
-            opensSetup: () => (land ? mergeQueueLive.pickLand(value as LandHow) : mergeQueueLive.pickScan(value as never)),
-          }))}
+        <ChoiceRow
+          field={
+            {
+              ...projectField,
+              value: () => selected(),
+              pick: (v: string) => {
+                if (land) mergeQueueLive.pickLand(v as LandHow);
+                else mergeQueueLive.pickScan(v as never);
+              },
+            } as never
+          }
+          copy={
+            {
+              choices: Object.fromEntries(choices.map((value) => [value, { label: labels[value]!, hint: hints[value]! }])),
+            } as RowCopy<unknown>
+          }
         />
         {((suggestion()) ? <p class="text-caption text-muted mq-landhow-suggest" data-item="merge-queue.land#suggested">
               {(suggestion())!}
@@ -103,43 +101,7 @@ function OverrideEditorInner(kind: "land" | "scan", props: EditorProps<"merge-qu
         {((signIn()) ? <p class="text-caption mq-landhow-warn" role="note" data-item="merge-queue.land#sign-in">
               {(signIn())!}
             </p> : null)}
-        {((picked()) ? <div class="mqs-confirm mq-landhow-save" role="group" aria-labelledby={`mq-keep-${kind}-name`} data-item={ids.computer}>
-            <span id={`mq-keep-${kind}-name`} class="visually-hidden">
-              This computer only
-            </span>
-            <p class="field-label">Keep it</p>
-            <MergeQueueChoice
-              cards
-              label="Keep it"
-              class="mq-landhow-where"
-              source={{ value: where, change: (w) => (land ? mergeQueueLive.setLandWhere(w === "project" ? "project" : "computer") : mergeQueueLive.setScanWhere(w === "project" ? "project" : "computer")) }}
-              options={[
-                {
-                  value: "computer",
-                  label: "This computer only",
-                  hint: `${land ? "Applies at once" : "Applies from the next run"} and wins over the project file. Nothing is committed.`,
-                  mark: `${ids.computer}#this-computer`,
-                },
-                { value: "project", label: "Project file", hint: `Shared with everyone who runs Sova on this repo. Saved as one commit on ${target()}.`, mark: `${ids.project}#project-file` },
-              ]}
-              disabled={disabled() || rdNow() !== undefined}
-            />
-            {((where() === "project" ? projectLockNow() : null) ? <p class="text-caption mq-landhow-warn" role="note">
-                  {(where() === "project" ? projectLockNow() : null)!}
-                </p> : null)}
-            <div class="button-row">
-              {((where() === "computer") ? <button type="button" data-local="save-computer" class="button button-sm button-primary" data-item={`${ids.computer}#save`} disabled={disabled() || rdNow() !== undefined} aria-describedby={rdNow()} onClick={() => void (land ? mergeQueueLive.saveLandComputer() : mergeQueueLive.saveScanComputer())}>
-                  Save on This Computer
-                </button> : 
-                  <button type="button" data-local="save-project" class="button button-sm button-primary" data-item={`${ids.project}#save`} disabled={disabled() || rdNow() !== undefined || projectLockNow() !== null} aria-describedby={rdNow()} onClick={() => void (land ? mergeQueueLive.saveLandProject() : mergeQueueLive.saveScanProject())}>
-                    Save to Project File
-                  </button>
-                )}
-              <button type="button" data-local="cancel-override" class="button button-sm button-ghost" data-item={`${ids.computer}#cancel`} disabled={disabled() || rdNow() !== undefined} aria-describedby={rdNow()} onClick={() => (land ? mergeQueueLive.cancelLand() : mergeQueueLive.cancelScan())}>
-                Cancel
-              </button>
-            </div>
-          </div> : null)}
+        {((picked()) ? <Save kind={kind} ids={ids} target={target} where={where} disabled={disabled} rdNow={rdNow} /> : null)}
         {((failed()) ? <span class="field-error mq-error" role="alert" data-item={`${ids.computer}#failed`}>
               {sentence((failed())!)}
             </span> : null)}
@@ -291,10 +253,7 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
           </button> : null)}
       </div>
       {((choosing() && S.viewNow() !== null) ? <div class="mq-model-picker" data-item={chooseMark}>
-          <ModelRow
-            field={field as never}
-            copy={{ picker: "pick", hint: which === "review" ? "Applies from the next review; one running keeps its model." : "Applies from the next fresh merge thread." } as unknown as RowCopy<unknown>}
-          />
+          <LazyModelPicker field={field as never} which={which} />
         </div> : null)}
       {((failed()) ? <p class="field-error" role="alert" data-item="merge-queue.review-model#save-error">
             Couldn't save it: {sentence((failed())!)}
@@ -303,13 +262,24 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
   );
 }
 
-export function MergeQueueChecksEditor(props: EditorProps<"merge-queue.checks">): JSX.Element {
-  return ChecksEditorInner(props);
+const lazyClickParts = () => import(/* user-action */ "./MergeQueueClickParts");
+const LazyOverrideSave = lazy(() => lazyClickParts().then((m) => ({ default: m.MergeQueueOverrideSave })));
+const LazyModelPicker = lazy(() => lazyClickParts().then((m) => ({ default: m.MergeQueueModelPicker })));
+
+/** The screen's editors over the given landing/scan save panel; the app hands the lazily loaded one, R1 an eager one. */
+export function makeFieldEditors(Save: OverrideSaveComponent) {
+  return {
+    MergeQueueLandEditor: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">): JSX.Element => OverrideEditorInner(Save, "land", props),
+    MergeQueueScanEditor: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">): JSX.Element => OverrideEditorInner(Save, "scan", props),
+    MergeQueueChecksEditor: (props: EditorProps<"merge-queue.checks">): JSX.Element => ChecksEditorInner(props),
+    MergeQueueReviewModelEditor: (props: EditorProps<"merge-queue.review-model">): JSX.Element => ModelEditorInner("review", props),
+    MergeQueueThreadModelEditor: (props: EditorProps<"merge-queue.thread-model">): JSX.Element => ModelEditorInner("thread", props),
+  };
 }
 
-export function MergeQueueReviewModelEditor(props: EditorProps<"merge-queue.review-model">): JSX.Element {
-  return ModelEditorInner("review", props);
-}
-export function MergeQueueThreadModelEditor(props: EditorProps<"merge-queue.thread-model">): JSX.Element {
-  return ModelEditorInner("thread", props);
-}
+const defaultEditors = makeFieldEditors((p) => <LazyOverrideSave {...p} />);
+export const MergeQueueLandEditor = defaultEditors.MergeQueueLandEditor;
+export const MergeQueueScanEditor = defaultEditors.MergeQueueScanEditor;
+export const MergeQueueChecksEditor = defaultEditors.MergeQueueChecksEditor;
+export const MergeQueueReviewModelEditor = defaultEditors.MergeQueueReviewModelEditor;
+export const MergeQueueThreadModelEditor = defaultEditors.MergeQueueThreadModelEditor;

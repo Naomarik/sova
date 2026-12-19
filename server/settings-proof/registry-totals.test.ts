@@ -4,29 +4,35 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SCREENS, placesOf, settingsList } from "../../shared/settings";
+import { SCREENS, STORE_IDS, placesOf, settingsList } from "../../shared/settings";
 import { PARITY_FILE_SCREENS, parityFiles, readParity } from "../../shared/settings/parity-files.test.helper";
 import { localPartsFiles } from "../../shared/settings/action-parts.test.helper";
 import { partsFiles } from "./parts.test.helper";
+import { ownerFiles, storeOwnerFiles } from "../settings-owners.test.helper";
 import { readRegistry, registryFiles } from "./registry.test.helper";
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as T;
 
 test("shared/settings/parity has one file per screen and shell/ways", () => {
-  assert.deepEqual(parityFiles(), [...PARITY_FILE_SCREENS].sort().map((s) => `${s}.json`));
+  assert.deepEqual(parityFiles(), [...PARITY_FILE_SCREENS].map((s) => `${s}.json`).sort());
 });
 
 test("shared/settings/action-parts/local has one file per screen", () => {
-  assert.deepEqual(localPartsFiles(), [...SCREENS].sort().map((s) => `${s}.ts`));
+  assert.deepEqual(localPartsFiles(), [...SCREENS].map((s) => `${s}.ts`).sort());
 });
 
 test("server/settings-proof/parts has one file per screen", () => {
-  assert.deepEqual(partsFiles(), [...SCREENS].sort().map((s) => `${s}.ts`));
+  assert.deepEqual(partsFiles(), [...SCREENS].map((s) => `${s}.ts`).sort());
+});
+
+test("server/settings-owners has one owner file per screen and one store file per store", () => {
+  assert.deepEqual(ownerFiles(), [...SCREENS].map((s) => `${s}.ts`).sort());
+  assert.deepEqual(storeOwnerFiles(), [...STORE_IDS].map((s) => `${s}.ts`).sort());
 });
 
 for (const name of ["pending", "none", "restart"] as const)
   test(`settings-proof/${name} has one file per screen`, () => {
-    assert.deepEqual(registryFiles(name), [...SCREENS].sort().map((s) => `${s}.json`));
+    assert.deepEqual(registryFiles(name), [...SCREENS].map((s) => `${s}.json`).sort());
   });
 
 test("the settings registries hold today's totals", () => {

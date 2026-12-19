@@ -448,22 +448,14 @@ test("the buttons press the real bindings over a stand-in transport: route, body
   const { calls, sc } = await live({ route: "quick" });
   const turnOn = sc.actions["public-links.turn-on"];
   assert.equal(turnOn.decl.label, "Turn On");
-  // The declared question, asked once; Cancel sends nothing.
-  const asked: string[] = [];
-  const askText = (q: unknown): string => (typeof q === "string" ? q : (q as readonly string[]).join(" "));
-  const declined = await turnOn.press(async (q) => {
-    asked.push(askText(q));
+  // Kit item 1 (a9d9222d5): Turn On has no confirm step; its banner states the question and one press sends once.
+  assert.equal(turnOn.decl.confirm, undefined);
+  let asked = 0;
+  const accepted = await turnOn.press(async () => {
+    asked++;
     return false;
   });
-  assert.deepEqual(asked, ["Turn on public links? Links you share will open from anywhere, through a free Cloudflare address. Nothing is public until you turn it on."]);
-  assert.deepEqual(declined, { status: "skipped", why: "clean" });
-  assert.deepEqual(calls.filter((c) => c.path === "/api/public-links/turn-on"), [], "Cancel sends nothing");
-  // Accepting asks once and sends the route and body.
-  const accepted = await turnOn.press(async (q) => {
-    asked.push(askText(q));
-    return true;
-  });
-  assert.equal(asked.length, 2, "one question per press");
+  assert.equal(asked, 0, "no question is asked: the banner above states it");
   assert.equal(accepted.status, "saved");
   assert.deepEqual(calls.filter((c) => c.path === "/api/public-links/turn-on"), [{ method: "POST", path: "/api/public-links/turn-on", body: {} }]);
 

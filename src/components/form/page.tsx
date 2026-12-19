@@ -51,10 +51,15 @@ export interface FormWords {
   saveFailed?: string;
   /** After the reason, never on a save that landed in part. */
   saveUnchanged?: string;
+  /**
+   * After the reason on a save that landed in part (Overseer: "Your other changes were saved."). Left out: the kit
+   * writes nothing there (the reason alone, as today's default). Plain data, no function.
+   */
+  savePartial?: string;
 }
 
 /** A screen's words with the kit's filled in where it says none: what its banners say, and what R1 looks for. */
-export type ResolvedFormWords = Required<FormWords> & { readonly savedWithNotes: string };
+export type ResolvedFormWords = Required<Omit<FormWords, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
 /**
  * A page's words: one set for every form of the screen, or each form's own (a screen with two forms that save
@@ -95,15 +100,20 @@ export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
   readUnchanged: w.readUnchanged ?? FORM_SENTENCES.readUnchanged,
   saveFailed: w.saveFailed ?? FORM_SENTENCES.saveFailed,
   saveUnchanged: w.saveUnchanged ?? FORM_SENTENCES.saveUnchanged,
+  ...(w.savePartial !== undefined ? { savePartial: w.savePartial } : {}),
   savedWithNotes: FORM_SENTENCES.savedWithNotes,
 });
 
 /** A failed read's banner body: the reason, then that nothing changed. */
 export const readFailedBody = (reason: string, w: ResolvedFormWords): string => `${sentence(reason)} ${w.readUnchanged}`;
 
-/** A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. */
+/**
+ * A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. A save
+ * that landed in part never says the saved setting is unchanged: it adds the form's `savePartial` sentence when it
+ * has one, else the reason alone.
+ */
 export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string =>
-  failure.partial ? sentence(failure.message) : `${sentence(failure.message)} ${w.saveUnchanged}`;
+  failure.partial ? (w.savePartial ? `${sentence(failure.message)} ${w.savePartial}` : sentence(failure.message)) : `${sentence(failure.message)} ${w.saveUnchanged}`;
 
 /**
  * Whether the page draws a form's save-failed banner. An immediate form whose field rows already say how their own

@@ -1706,7 +1706,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && !currentWon() && !reverted() && s?.device?.canRevert}>
                                 <div class="voice-actions">
-                                  <ButtonRow action={drawn(actions["voice.device-settings#revert"]!)} />
+                                  <ButtonRow action={drawn(actions["voice.device-settings#revert"]!)} icon="undo" iconSmall />
                                 </div>
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && currentWon()}>
@@ -1783,7 +1783,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                                           </div>
                                           <Show when={tunable() && !row().applied}>
                                             <div class="voice-model-actions">
-                                              <ButtonRow action={drawn(applyAction(key))} />
+                                              <ButtonRow action={drawn(applyAction(key))} size="sm" />
                                             </div>
                                           </Show>
                                         </li>

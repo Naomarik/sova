@@ -599,7 +599,15 @@ test("Kit 121: Use These Settings and Revert to Previous are declared parts of v
   }
   const out = html([form]);
   assert.match(out, /<div[^>]*class="[^"]*row-button[^"]*"[^>]*data-row="voice\.device-settings#entry"[^>]*>[\s\S]*?<button[^>]*>Use These Settings<\/button>/, "Use These Settings is a Kit ButtonRow carrying voice.device-settings#entry on its root");
-  assert.match(out, /<div[^>]*class="[^"]*row-button[^"]*"[^>]*data-row="voice\.device-settings#revert"[^>]*>[\s\S]*?<button[^>]*>Revert to Previous<\/button>/, "Revert to Previous is a Kit ButtonRow carrying voice.device-settings#revert on its root");
+  assert.match(out, /<div[^>]*class="[^"]*row-button[^"]*"[^>]*data-row="voice\.device-settings#revert"[^>]*>[\s\S]*?<button[^>]*>[\s\S]*?Revert to Previous<\/button>/, "Revert to Previous is a Kit ButtonRow carrying voice.device-settings#revert on its root");
+  // Kit 139: today's look through the Kit's plain-data props (the undo icon small; Use These Settings button-sm).
+  const entryRow = /data-item="voice\.device-settings#entry"[^>]*>[\s\S]*?<\/div>/.exec(out)?.[0] ?? "";
+  const entryBtn = /<button\b[^>]*>/.exec(entryRow)?.[0] ?? "";
+  assert.match(entryBtn, /class="[^"]*\bbutton-sm\b/, "Use These Settings keeps today's small look (button-sm)");
+  const revertRow = /data-item="voice\.device-settings#revert"[^>]*>[\s\S]*?<\/div>/.exec(out)?.[0] ?? "";
+  const revertBtn = /<button\b[^>]*>[\s\S]*?<\/button>/.exec(revertRow)?.[0] ?? "";
+  assert.match(revertBtn, /<span class="icon icon-sm"[^>]*aria-hidden="true"><\/span>[\s\S]*Revert to Previous/, "Revert to Previous keeps today's small undo icon before its label");
+  assert.match(revertBtn, /\/icons\/undo\.svg/, "the undo icon is the undo one");
 });
 
 test("Kit 121: a failed Use These Settings or Revert to Previous sets the part binding's error: That didn't work. and its reason show, survive a re-read, and a visit's end clears them", async () => {

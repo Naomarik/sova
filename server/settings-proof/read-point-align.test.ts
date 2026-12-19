@@ -143,7 +143,7 @@ const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = {
  * usesOf): alignInForce and alignInForcePick by id (whole, all three), the row's read by its settings.
  */
 const ALL = () => SETTINGS.map((d) => d.id as Id);
-const byId = (u: Use) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field));
+const byId = (u: Use) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL());
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
   alignInForce: byId,
   alignInForcePick: byId,

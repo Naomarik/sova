@@ -1,6 +1,7 @@
 /** Config loading for topic-outline: the agent dir's file, project override only when trusted. */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -261,12 +262,44 @@ export function saveSummarizerChain(parsed: SummarizerSettings, configDir: strin
   if (parsed.fallback) summarizers.push(entryFor(parsed.fallback));
   const base = stored ?? {};
   const next = { ...base, summarizers };
-  const file = topicOutlinePath(configDir);
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);
-  renameSync(tmp, file);
+  writeOutlineFile(topicOutlinePath(configDir), `${JSON.stringify(next, null, 2)}\n`);
   return null;
+}
+
+/**
+ * Write the file atomically and durably (as Sova's own writer did for the Create card before the owner moved here):
+ * an exclusive temp beside it, 0600, fsynced, renamed over it, and its folder fsynced best-effort.
+ */
+function writeOutlineFile(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  const fd = openSync(tmp, "wx", 0o600);
+  try {
+    const bytes = Buffer.from(text, "utf8");
+    for (let off = 0; off < bytes.length; ) off += writeSync(fd, bytes, off, bytes.length - off);
+    fsyncSync(fd);
+  } catch (err) {
+    closeSync(fd);
+    rmSync(tmp, { force: true });
+    throw err;
+  }
+  closeSync(fd);
+  try {
+    renameSync(tmp, file);
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
+  try {
+    const dirFd = openSync(dirname(file), "r");
+    try {
+      fsyncSync(dirFd);
+    } finally {
+      closeSync(dirFd);
+    }
+  } catch {
+    // best effort: some platforms can't fsync a folder; the rename already happened
+  }
 }
 
 // ---- The summary line's limits: the members of summaries.line-models the Create chat's card saves -----------------
@@ -297,11 +330,7 @@ export function saveSummaryLineLimits(limits: readonly SummaryLineLimit[], confi
     return { ...rest, ...(lim.timeoutMs !== undefined ? { timeoutMs: lim.timeoutMs } : {}), ...(lim.maxBudgetUsd !== undefined ? { maxBudgetUsd: lim.maxBudgetUsd } : {}) };
   });
   const next = { ...read.data, summarizers };
-  const file = topicOutlinePath(configDir);
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  writeOutlineFile(topicOutlinePath(configDir), `${JSON.stringify(next, null, 2)}\n`);
   return null;
 }
 

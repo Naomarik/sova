@@ -6,11 +6,13 @@
 // (sanitizeSummarizers). Generated over two summary lines: save A through the owner's writer (saveSummarizerChain),
 // read; save B, read; rewrite the file by hand, in place, keeping its time, size and inode, read. Each step reads the
 // read point, the row's read, loadConfig's chain and the merge queue's chain: an answer cached anywhere on the path
-// fails at the second save or the hand edit. Then what is stored and why: no file, unreadable text and another shape
-// hold the defaults; entries the extension can't run are skipped; a chain past two counts what it leaves beyond; a
-// second directory's file as the argument. Then a scan over every form of import: only the owner opens
-// topic-outline.json, the Create chat's limits card takes the owner's helpers, and only a place a declaration names or
-// the row's adapter calls the read point. Registered in READ_POINTS and out of PENDING_STORES; the store's owner
+// fails at the second save or the hand edit. Then each limits member (timeoutMs, maxBudgetUsd) of each summarizer
+// over the same save / save / handEdit, read back through the read point, the row, loadConfig and the merge queue's
+// entries. Then what is stored and why: no file, unreadable text and another shape hold the defaults (limits
+// included); entries the extension can't run are skipped; a chain past two counts what it leaves beyond; a second
+// directory's file as the argument. Then a scan over every form of import: only the owner opens topic-outline.json,
+// the Create chat's limits card reads through the read point and saves through the owner writer (never writing the
+// file itself), and only a place a declaration names or the row's adapter calls the read point. Registered in READ_POINTS and out of PENDING_STORES; the store's owner
 // (shared/settings/stores.ts) is the read point's module.
 import { scratchAgentDir } from "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
@@ -48,6 +50,8 @@ const choicesOf = (v: SummarizerSettings): SummarizerSettings => ({
   fallback: v.fallback ? { backend: v.fallback.backend, model: v.fallback.model } : null,
 });
 const chainChoices = (v: SummarizerSettings) => entriesOf(v).map((m) => ({ backend: m.backend, model: m.model }));
+/** The chain as the merge queue's entries name it: choice plus each entry's own limits. */
+const chainEntries = (v: SummarizerSettings) => entriesOf(v).map((m) => ({ backend: m.backend, model: m.model, ...(m.timeoutMs !== undefined ? { timeoutMs: m.timeoutMs } : {}), ...(m.maxBudgetUsd !== undefined ? { maxBudgetUsd: m.maxBudgetUsd } : {}) }));
 
 /** Each way the summary line is read: the read point, Sova's row, the extension's chain for a session, the merge queue's. */
 function reads() {
@@ -56,14 +60,14 @@ function reads() {
     lineModelsInForce: { value: point.value, why: point.why, stored: point.stored },
     "readSummarizerSettings (the row's read)": readSummarizerSettings(file).settings,
     "loadConfig (a session's chain)": loadConfig("/no-such-project", false, dir).summarizers.slice(0, 2).map((s) => ({ backend: s.backend, model: s.model })),
-    "summarizerChainEntries (the merge queue)": summarizerChainEntries(file).map((e) => e.choice),
+    "summarizerChainEntries (the merge queue)": summarizerChainEntries(file).map((e) => ({ ...e.choice, ...(e.timeoutMs !== undefined ? { timeoutMs: e.timeoutMs } : {}), ...(e.maxBudgetUsd !== undefined ? { maxBudgetUsd: e.maxBudgetUsd } : {}) })),
   };
 }
 const all = (v: SummarizerSettings) => ({
   lineModelsInForce: { value: v, why: "stored", stored: v },
   "readSummarizerSettings (the row's read)": choicesOf(v),
   "loadConfig (a session's chain)": chainChoices(v),
-  "summarizerChainEntries (the merge queue)": chainChoices(v),
+  "summarizerChainEntries (the merge queue)": chainEntries(v),
 });
 
 describe("the Summary line's read point follows every write", () => {
@@ -85,7 +89,42 @@ describe("the Summary line's read point follows every write", () => {
     });
 });
 
+describe("the Summary line's limits members follow every write", () => {
+  const MEMBERS = [
+    { name: "timeoutMs", values: [4_000, 8_000] },
+    { name: "maxBudgetUsd", values: [0.25, 0.5] },
+  ] as const;
+  for (const slot of ["primary", "fallback"] as const)
+    for (const { name, values } of MEMBERS)
+      for (const [a, b] of pairs([0, 1]))
+        test(`the ${slot}'s ${name}: save ${values[a]}, save ${values[b]}, edit by hand back to ${values[a]}`, () => {
+          const withMember = (v: number): SummarizerSettings => ({ ...VALUE_A, [slot]: { ...VALUE_A[slot]!, [name]: v } }) as SummarizerSettings;
+          rmSync(file, { force: true });
+          assert.equal(saveSummarizerChain(withMember(values[a]!), dir), null);
+          assert.deepEqual(reads(), all(withMember(values[a]!)), "after the first save");
+          assert.equal(saveSummarizerChain(withMember(values[b]!), dir), null);
+          const slotIndex = slot === "primary" ? 0 : 1;
+          const edited = handEdit(
+            file,
+            (doc) => ({
+              ...doc,
+              summarizers: (doc.summarizers as Record<string, unknown>[]).map((e, i) => (i === slotIndex ? { ...e, [name]: values[a] } : e)),
+            }),
+            reads,
+          );
+          assert.deepEqual(edited.before, all(withMember(values[b]!)), "after the second save");
+          assert.deepEqual(edited.after, all(withMember(values[a]!)), "after the hand edit");
+        });
+});
+
 describe("the Summary line's read point says what is stored and why", () => {
+  test("the defaults carry both members per summarizer: primary 60,000 ms, fallback 45,000 ms with $0.05", () => {
+    assert.deepEqual(defaultLineModels(), {
+      primary: { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", timeoutMs: 60_000 },
+      fallback: { backend: "claude-code", model: SONNET, timeoutMs: 45_000, maxBudgetUsd: 0.05 },
+    });
+  });
+
   test("no file, unreadable text and another shape hold the defaults; entries it can't run are skipped; entries past two are counted", () => {
     const defaults = defaultLineModels();
     rmSync(file, { force: true });
@@ -180,7 +219,7 @@ const named = new Set(SETTINGS.flatMap((d) => placesOf(d).flatMap((p) => p.by ??
 const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => m !== OWNER);
 /** What each function of the read point reads: the read point by id, the screen's readers whole, the writer nothing, loadConfig the chain. */
 const READERS: Record<string, (use: Use) => readonly (typeof ID)[]> = {
-  lineModelsInForce: (u) => ("whole" in u ? [ID] : u.field === ID ? [ID] : []),
+  lineModelsInForce: () => [ID],
   readOutlineSummarizers: () => [ID],
   summarizerChain: () => [ID],
   saveSummarizerChain: () => [],
@@ -203,6 +242,14 @@ describe("the Summary line has one read point", () => {
     assert.deepEqual(found.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows the summary line is one of its places: add it to the follower's by");
     for (const m of ["pi-config/extensions/topic-outline/index.ts", "server/topic-outline-settings.ts"]) assert.ok(found.includes(m), `${m} calls the read point`);
     assert.ok(named.has("server/merge-queue/branch-summaries.ts"), "the merge queue's branch summaries are the declaration's place (through the adapter)");
+  });
+
+  test("the Create card reads through the read point and saves through the owner writer, never writing the file itself", () => {
+    const card = sources.find((f) => f.path === "server/sova-settings.ts")!;
+    assert.match(card.text, /lineModelsInForce\(/, "the summaries.limits card reads the chain through the read point");
+    assert.match(card.text, /saveSummaryLineLimits\(/, "the summaries.limits card saves through the owner writer");
+    assert.ok(!/(mergeKeys|writeJsonStore|writeFileAtomic|writeFileSync|writeStoreAtomic)\([^\n]*topicOutlineFile\(\)/.test(card.text), "the card never writes topic-outline's file itself");
+    assert.ok(!/(mergeKeys|writeJsonStore|writeFileAtomic|writeFileSync|writeStoreAtomic)\([^\n]*topicOutlinePath\(/.test(card.text), "nor through the owner's path");
   });
 
   test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {

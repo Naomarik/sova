@@ -240,6 +240,7 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  */
 const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
+  "src/lib/keyboard-screen.tsx": { count: 22, why: "Keyboard's set-action, confirm (Delete/Reset All/Use Anyway/Swap/Take It From) and notice/filter buttons, waiting on Kit 88 (local button), 101 (templated confirm) and 82 (placement labels); its key buttons are Kit item 100's KeyRecorderRow" },
 };
 
 /** Native `<button>` elements in a source text. */

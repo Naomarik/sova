@@ -129,12 +129,8 @@ export const KEYBOARD_STATES: Readonly<Record<string, R1State>> = {
     sc.openDelete();
   }),
 
-  "recording a key": state(["keyboard.sets#recording", "keyboard.sets#no-key"], async (_forms, sc) => {
-    sc.startRecording("session.new");
-  }),
-
-  "holding a first key": state(["keyboard.sets#recording"], async (_forms, sc) => {
-    sc.holdFirst("session.new", "Alt+G");
+  "key row being edited": state(["keyboard.sets#no-key", "keyboard.sets#entry"], async (_forms, sc) => {
+    sc.focusRow("session.new");
   }),
 
   "refused key": state(["keyboard.sets#refused"], async (_forms, sc) => {

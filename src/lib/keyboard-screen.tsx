@@ -29,10 +29,11 @@ import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets } from "../../shared/keyboard-sets";
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
-import { ButtonRow, ChangedMark, changedId, readLineId, readingId, rowBusy } from "../components/form/rows";
+import { KeyRecorderRow } from "../components/form/key-recorder";
+import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
 import { SearchField, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
-import { chordFromEvent, formatChord, SEQUENCE_MS } from "./key-bindings";
+import { formatChord } from "./key-bindings";
 import {
   addSet,
   canResetAll,
@@ -61,8 +62,6 @@ import {
   shownGroups,
   standingClashes,
   tellsMoved,
-  waitsForSecondKey,
-  type PendingInput,
   type Recording,
 } from "./keyboard-edits";
 import {
@@ -103,7 +102,6 @@ export interface KeyboardOverrides {
   sequenceMs?: number;
 }
 
-type KeyLike = { key: string; code: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; repeat?: boolean; preventDefault?(): void; stopImmediatePropagation?(): void };
 type Naming = { mode: "new" | "rename"; text: string; error: string | null };
 type ViewCtx = { forms?: readonly FormBinding<any>[]; reading?: () => boolean };
 
@@ -130,18 +128,15 @@ export interface KeyboardState {
   naming(): Naming | null;
   setNaming(v: Naming | null): void;
   confirming(): "delete" | "reset-all" | null;
-  recording(): { id: KeyId; first: string | null } | null;
   judged(): { id: KeyId; r: Recording; reset?: boolean } | null;
+  /** The row the person is on (shows its No Key button, as while its key is being recorded). */
+  focusRow(id: KeyId | null): void;
+  focused(): KeyId | null;
   only(): ReadonlySet<KeyId> | null;
   query(): string;
   setQuery(q: string): void;
-  startRecording(id: KeyId): void;
-  /** Hold a first key for a sequence (no timer): the named states and tests show "{first} then…" with it. */
-  holdFirst(id: KeyId, step: string): void;
-  /** Judge `chord` for `id` as a finished recording would: sets the refusal, warning or clash under the row. */
+  /** Judge `chord` for `id` as the key-recorder row records it: sets the refusal, warning or clash under the row. */
   judgeKey(id: KeyId, chord: string): void;
-  pressKey(e: KeyLike): void;
-  stopRecording(): void;
   removeKey(id: KeyId): Promise<void>;
   resetRow(id: KeyId): Promise<void>;
   keepKeyWith(id: KeyId, others: readonly KeyRow[]): Promise<void>;
@@ -182,7 +177,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes("keyboard.sets")) ?? forms[0]!;
   const transport: Transport = t ?? (async () => new Response("{}"));
   const mac = keyPlatform.mac;
-  const sequenceMs = o.sequenceMs ?? SEQUENCE_MS;
 
   const setsField = (): FieldBinding<KeyboardSet[]> => form.field("keyboard.sets" as never) as unknown as FieldBinding<KeyboardSet[]>;
   const pickField = (): FieldBinding<KeyboardSetPick | null> => form.field("keyboard.set" as never) as unknown as FieldBinding<KeyboardSetPick | null>;
@@ -200,31 +194,23 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   // ---- temporary per-item state ----
   const [naming, setNaming] = createSignal<Naming | null>(null);
   const [confirming, setConfirming] = createSignal<"delete" | "reset-all" | null>(null);
-  const [recording, setRecording] = createSignal<{ id: KeyId; first: string | null } | null>(null);
+  const [focusedRow, setFocusedRow] = createSignal<KeyId | null>(null);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");
   const [resetting, setResetting] = createSignal(false);
 
-  const keyButtons = new Map<KeyId, HTMLButtonElement>();
+  const focusRowButton = (id: KeyId): void => {
+    if (typeof document === "undefined") return;
+    (document.querySelector(`[data-item="keyboard.sets#${id}"] button`) as HTMLElement | null)?.focus?.();
+  };
   let resetAllButton: HTMLButtonElement | undefined;
   const focusId = (id: string) => {
     if (typeof document !== "undefined") queueMicrotask(() => document.getElementById(id)?.focus());
   };
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let onKeyAttached = false;
-  const stopRecording = (): void => {
-    clearTimeout(timer);
-    timer = undefined;
-    if (recording()) setRecording(null);
-    if (typeof window !== "undefined" && onKeyAttached) {
-      window.removeEventListener("keydown", onKey, true);
-      onKeyAttached = false;
-    }
-  };
   const resetAllState = (): void => {
-    stopRecording();
+    setFocusedRow(null);
     setNaming(null);
     setConfirming(null);
     setJudged(null);
@@ -295,10 +281,10 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     return landed;
   };
 
-  // ---- recording ----
-  const waitingWords = (first: string) => `Press a second key for a sequence, or Enter to keep ${fmt(first)}.`;
-  const finish = async (id: KeyId, chord: string): Promise<void> => {
-    stopRecording();
+  // ---- recording (the key-recorder row, Kit item 100, captures the chord and calls the part's pick) ----
+  /** A chord captured by the key-recorder row: judged first; a refused, warned or taken key asks under the row. */
+  const recorded = async (id: KeyId, chord: string): Promise<void> => {
+    syncSet();
     const s = set();
     const row = keyOf(id);
     const r = judgeRecording(s, id, chord);
@@ -310,85 +296,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     pickPart(part, id, "set", false, r.chord);
     await landedSaid(next, `${row.label} is now ${fmt(r.chord)}.`);
   };
-  const settle = (id: KeyId, first: string, input: PendingInput): void => {
-    const next = pendingKey(first, input);
-    if (next.act === "wait") return;
-    if (next.act === "cancel") {
-      stopRecording();
-      return void announce("Nothing changed.");
-    }
-    void finish(id, next.chord);
-  };
-  const pressKey = (e: KeyLike): void => {
-    const rec = recording();
-    if (!rec) return;
-    const step = chordFromEvent({
-      key: e.key,
-      code: e.code,
-      altKey: e.altKey === true,
-      ctrlKey: e.ctrlKey === true,
-      metaKey: e.metaKey === true,
-      shiftKey: e.shiftKey === true,
-    });
-    const tab = step === "Tab" || step === "Shift+Tab";
-    if (!tab) {
-      e.preventDefault?.();
-      e.stopImmediatePropagation?.();
-    }
-    if (e.repeat && !tab) return;
-    if (rec.first) return settle(rec.id, rec.first, { kind: "key", step });
-    if (tab) return stopRecording();
-    if (step === "Escape") {
-      stopRecording();
-      return void announce("Nothing changed.");
-    }
-    if (!step) return; // a lone modifier: wait for the key it goes with
-    if (waitsForSecondKey(step)) {
-      setRecording({ id: rec.id, first: step });
-      announce(`${fmt(step)}. ${waitingWords(step)}`);
-      clearTimeout(timer);
-      timer = setTimeout(() => settle(rec.id, step, { kind: "timeout" }), sequenceMs);
-      return;
-    }
-    void finish(rec.id, step);
-  };
-  function onKey(e: KeyboardEvent): void {
-    pressKey(e);
-  }
-  const holdFirst = (id: KeyId, step: string): void => {
-    syncSet();
-    stopRecording();
-    setJudged(null);
-    setRecording({ id, first: step });
-    announce(`${fmt(step)}. ${waitingWords(step)}`);
-  };
   const judgeKey = (id: KeyId, chord: string): void => {
-    syncSet();
-    stopRecording();
-    void finish(id, chord);
-  };
-  const startRecording = (id: KeyId): void => {
-    syncSet();
-    const cur = recording();
-    if (cur?.id === id) {
-      if (cur.first) settle(id, cur.first, { kind: "focus-out" });
-      else stopRecording();
-      return;
-    }
-    stopRecording();
-    setJudged(null);
-    setRecording({ id, first: null });
-    if (typeof window !== "undefined") {
-      window.addEventListener("keydown", onKey, true);
-      onKeyAttached = true;
-    }
-    announce(`Press the new key for ${keyOf(id).label}. Esc cancels.`);
+    void recorded(id, chord);
   };
 
   // ---- row edits ----
   const removeKey = async (id: KeyId): Promise<void> => {
     syncSet();
-    stopRecording();
     const row = keyOf(id);
     const part = editorPart(id);
     if (!part) return;
@@ -407,14 +321,14 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     const next = editedDoc(id, "reset", false, null);
     pickPart(part, id, "reset", false, null);
     await landedSaid(next, resetSaid(row));
-    keyButtons.get(id)?.focus(); // its Reset has gone
+    focusRowButton(id); // its Reset has gone
   };
   const keepKeyWith = async (id: KeyId, others: readonly KeyRow[]): Promise<void> => {
     syncSet();
     const next = keepKey(doc(), set().id, id, mac).sets;
     setsField().pick(next);
     await landedSaid(next, `${others.map((o) => o.label).join(" and ")} ${others.length === 1 ? "has" : "have"} no key now.`);
-    keyButtons.get(id)?.focus();
+    focusRowButton(id);
   };
   const accept = async (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>): Promise<void> => {
     syncSet();
@@ -429,11 +343,11 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     const next = editedDoc(id, mode, swap, chord);
     pickPart(part, id, mode, swap, chord);
     await landedSaid(next, reset ? resetSaid(row) : `${row.label} is now ${fmt(chord)}.`);
-    keyButtons.get(id)?.focus();
+    focusRowButton(id);
   };
   const dismissJudged = (id: KeyId): void => {
     setJudged(null);
-    keyButtons.get(id)?.focus();
+    focusRowButton(id);
   };
 
   // ---- the declared actions, run through the form ----
@@ -656,12 +570,14 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     clearKeyChangeRequest();
     setQuery("");
     setOnly(null);
-    startRecording(id);
     if (typeof setTimeout === "function")
       setTimeout(() => {
-        const b = keyButtons.get(id);
-        b?.scrollIntoView?.({ block: "center" });
+        if (typeof document === "undefined") return;
+        const rowEl = document.querySelector(`[data-item="keyboard.sets#${id}"]`) as HTMLElement | null;
+        rowEl?.scrollIntoView?.({ block: "center" });
+        const b = rowEl?.querySelector("button") as HTMLButtonElement | null;
         b?.focus?.();
+        b?.click?.(); // the key-recorder row starts listening on its button
       }, 0);
     return true;
   };
@@ -981,90 +897,50 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                         const row = keyOf(id);
                         const p = bind(id);
                         const fid = `setting-keyboard.sets#${id}`;
-                        const isRec = () => recording()?.id === id;
                         const j = () => (judged()?.id === id ? judged()! : null);
                         const chord = () => p.value() ?? null;
                         const changed = () => changedIn(set(), row, mac);
                         const note = () => rowNote(row, chord(), mac);
-                        const clashing = () => (isRec() || j() ? null : (list().get(id) ?? null));
+                        const clashing = () => (j() ? null : (list().get(id) ?? null));
                         const back = () => {
                           const c = defaultChordOf(row, mac);
                           return c ? fmt(c) : "no key";
                         };
                         const backLabel = () => `Back to ${fmt(defaultChordOf(row, mac)) || "No Key"}`;
-                        const describedByKey = () =>
-                          [readingId(p), p.problem() && `${fid}-error`, p.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
+                        // The key-recorder row (Kit item 100) captures the chord and calls pick: the screen judges it first.
+                        const recField = { ...p, pick: (v: string | null) => void recorded(id, v ?? "") };
                         return (
                           <li
                             class="list-row kb-row"
-                            classList={{ "kb-row-recording": isRec() }}
-                            data-item={`keyboard.sets#${id}`}
-                            aria-labelledby={`kb-row-${id}-label`}
+                            onFocusIn={() => setFocusedRow(id)}
                             onFocusOut={(e) => {
-                              if (!isRec() || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-                              // Focus left the row: a held first key is kept, not dropped.
-                              const first = recording()!.first;
-                              if (first) settle(id, first, { kind: "focus-out" });
-                              else stopRecording();
+                              if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedRow() === id) setFocusedRow(null);
                             }}
                           >
-                            <div class="list-main">
-                              <p class="list-title" id={`kb-row-${id}-label`}>
-                                {row.label}
-                                <Show when={p.dirty()}>
-                                  {" "}
-                                  <ChangedMark fid={fid} />
-                                </Show>
-                              </p>
-                              <p class="list-meta">
-                                {row.does}
-                                {/* What the key does to text boxes on this system (keyboard-edits rowNote). */}
-                                <Show when={note()}>
-                                  {(n) => (
-                                    <>
-                                      {" "}
-                                      <span class="row-note" data-item="keyboard.sets#text-box-note">
-                                        {n()}
-                                      </span>
-                                    </>
-                                  )}
-                                </Show>
-                                <Show when={moved().has(id)}>
-                                  {" "}
-                                  <span class="row-note" data-item="keyboard.dismiss-moved#row-notes">
-                                    {movedNote(row, mac)}
+                            <KeyRecorderRow field={recField} copy={{ hint: row.does }} buttonMark="keyboard.sets#entry" />
+                            <Show when={note()}>
+                              {(n) => (
+                                <p class="list-meta kb-row-note">
+                                  <span class="row-note" data-item="keyboard.sets#text-box-note">
+                                    {n()}
                                   </span>
-                                </Show>
+                                </p>
+                              )}
+                            </Show>
+                            <Show when={moved().has(id)}>
+                              <p class="list-meta kb-row-note">
+                                <span class="row-note" data-item="keyboard.dismiss-moved#row-notes">
+                                  {movedNote(row, mac)}
+                                </span>
                               </p>
-                            </div>
+                            </Show>
                             <div class="kb-row-keys">
-                              <button
-                                type="button"
-                                class="button button-sm kb-key"
-                                classList={{ "kb-key-none": !chord() && !isRec() }}
-                                ref={(el) => void keyButtons.set(id, el)}
-                                disabled={p.disabled() !== null}
-                                aria-pressed={isRec()}
-                                data-item={isRec() ? "keyboard.sets#recording" : "keyboard.sets#entry"}
-                                aria-describedby={describedByKey()}
-                                aria-label={
-                                  isRec()
-                                    ? recording()!.first
-                                      ? `${fmt(recording()!.first)} then… for ${row.label}. ${waitingWords(recording()!.first!)}`
-                                      : `Press the new key for ${row.label}`
-                                    : `Change the key for ${row.label} (now ${chord() ? fmt(chord()) : "no key"})`
-                                }
-                                title={isRec() ? (recording()!.first ? `${waitingWords(recording()!.first!)} Esc cancels.` : "Press the new key. Esc cancels.") : "Click, then press the new key"}
-                                onClick={() => startRecording(id)}
-                              >
-                                {isRec() ? (recording()!.first ? `${fmt(recording()!.first)} then…` : "Press a key…") : chord() ? fmt(chord()) : "No key"}
-                              </button>
-                              <Show when={isRec() && chord()}>
+                              <Show when={focusedRow() === id && chord() !== null}>
                                 <button type="button" class="button button-sm button-ghost" title={`${row.label} gets no key`} data-item="keyboard.sets#no-key" onClick={() => void removeKey(id)}>
                                   No Key
                                 </button>
                               </Show>
-                              <Show when={!isRec() && changed() && !keysReadOnly() && p.disabled() === null}>
+                              <Show when={changed() && !keysReadOnly() && p.disabled() === null}>
                                 <button
                                   type="button"
                                   class="button button-sm button-ghost"
@@ -1184,16 +1060,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     naming,
     setNaming,
     confirming,
-    recording,
     judged,
+    focusRow: (id: KeyId | null) => setFocusedRow(id),
+    focused: focusedRow,
     only,
     query,
     setQuery,
-    startRecording,
-    holdFirst,
     judgeKey,
-    pressKey,
-    stopRecording,
     removeKey,
     resetRow,
     keepKeyWith,

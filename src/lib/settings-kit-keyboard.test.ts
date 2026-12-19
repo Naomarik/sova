@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, test } from "node:test";
+import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { PAGE } from "./settings-pages/keyboard";
 import { keyboardSetsInForce, keyboardSetsPath, readKeyboardSets, registerKeybindingRoutes } from "../../server/keybindings";
@@ -107,7 +108,7 @@ async function setup(init: { sets?: KSet[]; revision?: number; sequenceMs?: numb
   const { s, t } = fakeServer({ ...(init.sets ? { sets: init.sets } : {}), ...(init.revision !== undefined ? { revision: init.revision } : {}) });
   const form = makeKeyboardForm(t, plainCells);
   await form.load();
-  const sc = graph.keyboardScreen([form], t, plainCells, { sequenceMs: init.sequenceMs ?? 20 });
+  const sc = graph.keyboardScreen([form], t, plainCells, {});
   return { s, t, form, sc };
 }
 
@@ -345,55 +346,58 @@ test("the changed-defaults line: Show Them and Show All Keys filter today's rows
 });
 
 test("KEY-029: the recorder cancels with Escape, moves on with Tab, keeps the first key on Enter, waits 1.5 s for a sequence and refuses Alt on its second key", async () => {
-  const { s, form, sc } = await setup({ sequenceMs: 20 });
+  const { stepKeyCapture, IDLE, SEQUENCE_WAIT_MS } = await import("./settings-kit/key-recorder");
+  const { s, form, sc } = await setup();
   render(form);
-  const { SEQUENCE_MS } = await import("./key-bindings");
-  assert.equal(SEQUENCE_MS, 1500, "the sequence wait is 1.5 s");
-  // Escape cancels: nothing changes, no write.
-  sc.startRecording("session.new");
-  assert.deepEqual(sc.recording(), { id: "session.new", first: null });
-  sc.pressKey({ key: "Escape", code: "Escape" });
-  assert.equal(sc.recording(), null);
-  assert.equal(s.puts.length, 0);
-  assert.equal(await said(), "Nothing changed.");
-  // Tab moves on: the recording ends and nothing is saved.
-  sc.startRecording("session.new");
-  let tabPrevented = false;
-  sc.pressKey({ key: "Tab", code: "Tab", preventDefault: () => (tabPrevented = true) });
-  assert.equal(tabPrevented, false, "Tab keeps its focus move");
-  assert.equal(sc.recording(), null);
-  assert.equal(s.puts.length, 0);
-  // Enter keeps a held first key as its one-key chord.
-  sc.startRecording("session.new");
-  sc.pressKey({ key: "q", code: "KeyQ" });
-  assert.equal(sc.recording()?.first, "q");
-  clearAnnounce();
-  sc.pressKey({ key: "Enter", code: "Enter" });
-  await form.save();
-  assert.equal(s.puts.length, 1);
-  assert.equal(s.puts[0]!.sets[0]!.overrides["session.new"], "q");
-  // The wait runs out: the first key is kept as a one-key chord.
-  sc.startRecording("session.archive");
-  sc.pressKey({ key: "y", code: "KeyY" });
-  await new Promise((r) => setTimeout(r, 45));
-  await form.save();
-  assert.equal(s.puts.length, 2);
-  assert.equal(s.puts[1]!.sets[0]!.overrides["session.archive"], "y");
-  assert.equal(sc.recording(), null);
-  // A second key makes a sequence; with Alt held it's refused with today's sentence and nothing is written.
-  sc.startRecording("session.new");
-  sc.pressKey({ key: "g", code: "KeyG" });
-  sc.pressKey({ key: "s", code: "KeyS", altKey: true });
+  assert.equal(SEQUENCE_WAIT_MS, 1500, "a held first key waits 1.5 s for a second key");
+  const press = (first = false) => stepKeyCapture(first ? { state: "listening", first: "g" } : IDLE, { kind: "press" });
+  const key = (capture: unknown, k: string, extra: Record<string, unknown> = {}) =>
+    stepKeyCapture(capture as never, { kind: "key", event: { key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...extra } });
+  // Press starts listening; Escape cancels and nothing changes.
+  assert.equal(press().outcome.kind, "started");
+  const esc = key({ state: "listening", first: null }, "Escape");
+  assert.deepEqual([esc.outcome.kind, esc.take, esc.capture.state], ["cancel", true, "idle"]);
+  // Tab and Shift+Tab move on: never taken from the page, and a held first key is kept.
+  const tab = key({ state: "listening", first: null }, "Tab");
+  assert.deepEqual([tab.outcome.kind, tab.take, tab.capture.state], ["none", false, "idle"]);
+  const shiftTab = key({ state: "listening", first: "g" }, "Tab", { shiftKey: true });
+  assert.deepEqual([shiftTab.outcome.kind, shiftTab.take, shiftTab.capture], ["record", false, IDLE]);
+  assert.equal((shiftTab.outcome as { chord: string }).chord, "g");
+  // Enter keeps a held first key; it is never a sequence's second key.
+  const enter = key({ state: "listening", first: "g" }, "Enter");
+  assert.deepEqual([enter.outcome.kind, enter.take], ["record", true]);
+  // A plain key waits 1.5 s as a sequence's first key; a second key makes the sequence; the wait runs out keeps the first.
+  const first = key({ state: "listening", first: null }, "g");
+  assert.deepEqual([first.outcome, first.take, first.capture], [{ kind: "waiting", first: "g" }, true, { state: "listening", first: "g" }]);
+  const second = key({ state: "listening", first: "g" }, "s");
+  assert.deepEqual([second.outcome, second.take], [{ kind: "record", chord: "g s" }, true]);
+  const timeout = stepKeyCapture({ state: "listening", first: "g" }, { kind: "timeout" });
+  assert.deepEqual(timeout.outcome, { kind: "record", chord: "g" });
+  // The screen refuses a second key with Alt held, in today's sentence, and writes nothing.
+  sc.judgeKey("session.new", "g Alt+S");
   assert.equal(sc.judged()?.r.kind, "refused");
   assert.equal((sc.judged()?.r as { why?: string }).why, "Release Alt before the second key.");
-  assert.equal(s.puts.length, 2, "a refused key writes nothing");
-  // A plain second key records the sequence and saves it.
-  sc.startRecording("session.new");
-  sc.pressKey({ key: "g", code: "KeyG" });
-  sc.pressKey({ key: "s", code: "KeyS" });
+  assert.equal(s.puts.length, 0, "a refused key writes nothing");
+  // A chord the screen judges free is saved through the row's part: one PUT.
+  sc.dismissJudged("session.new");
+  sc.judgeKey("session.new", "g s");
   await form.save();
-  assert.equal(s.puts.length, 3);
-  assert.equal(s.puts[2]!.sets[0]!.overrides["session.new"], "g s");
+  assert.equal(s.puts.length, 1);
+  assert.equal(s.puts[0]!.sets[0]!.overrides["session.new"], "g s");
+});
+
+test("KEY-028: the key-recorder row's prompts are today's words (Press a key…, {first} then…, the waiting sentence)", async () => {
+  const kitRow = readFileSync("src/components/form/key-recorder.tsx", "utf8");
+  for (const words of ["No key", "Press a key…", "{first} then…", "Press a second key for a sequence, or Enter to keep {first}.", "Press the new key for {label}. Esc cancels."]) {
+    assert.ok(kitRow.includes(`"${words}"`), `the kit's key-recorder row says today's words: ${words}`);
+  }
+  const { s, form, sc } = await setup();
+  const out = render(form);
+  const entry = elementsOf(out, "keyboard.sets#entry");
+  assert.equal(entry.length, ks.REBINDABLE.length, "every action row's key button is the kit's key-recorder row button, marked keyboard.sets#entry");
+  assert.ok(entry.some((el) => textOf(el) === "No key"), "a row with no key says No key");
+  assert.equal(elementsOf(out, "keyboard.sets#recording").length, 0, "the prompts are the kit row's own, not a second mark");
+  void s; void sc;
 });
 
 function clearAnnounce(): void {
@@ -404,7 +408,6 @@ function clearAnnounce(): void {
 test("a key taken by another action asks first: one question, Swap Keys exchanges, Cancel leaves everything; a standing clash offers Take It From", async () => {
   const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
   render(form);
-  sc.startRecording("session.new");
   sc.judgeKey("session.new", "Alt+O");
   assert.equal(sc.judged()?.r.kind, "clash");
   const out = render(form);
@@ -418,7 +421,6 @@ test("a key taken by another action asks first: one question, Swap Keys exchange
   assert.equal(overrides["session.new"], "Alt+O", "Swap Keys gave the new key to this row");
   assert.equal(overrides["overseer.open"], "Alt+Y", "and its old key to the one that had it");
   // Refused or warned key: Cancel leaves the assignment as it was.
-  sc.startRecording("session.archive");
   sc.judgeKey("session.archive", "Alt+O");
   assert.equal(sc.judged()?.r.kind, "clash");
   sc.dismissJudged("session.archive");
@@ -466,7 +468,8 @@ test("a refused key says why under its row, keeps the old key and writes nothing
 test("No Key clears the row, Reset puts today's default back, and both save at once", async () => {
   const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
   render(form);
-  sc.startRecording("session.new");
+  sc.focusRow("session.new");
+  assert.ok(elementsOf(render(form), "keyboard.sets#no-key").length === 1, "the focused row shows No Key");
   await sc.removeKey("session.new");
   assert.equal(s.puts.length, 1);
   assert.equal(s.puts[0]!.sets[0]!.overrides["session.new"], null);
@@ -482,27 +485,29 @@ test("temporary state resets when the set in force changes, when the screen is l
   render(form);
   sc.startNew();
   sc.setQuery("new session");
-  sc.startRecording("session.new");
-  sc.holdFirst("session.archive", "Alt+G");
-  assert.ok(sc.naming() && sc.query() && sc.recording());
+  sc.focusRow("session.new");
+  sc.judgeKey("session.new", "Alt+D");
+  assert.ok(sc.naming() && sc.query() && sc.judged());
+  assert.equal(sc.focused(), "session.new");
   // Another set comes into force (the palette, another tab or the pick): everything open is about the set before.
   field(form, "keyboard.set").pick({ id: "laptop", name: "Laptop" });
   await form.save();
   sc.syncSet();
   assert.equal(sc.naming(), null);
   assert.equal(sc.query(), "");
-  assert.equal(sc.recording(), null);
   assert.equal(sc.judged(), null);
   assert.equal(sc.only(), null);
+  assert.equal(sc.focused(), null, "the row state resets on the set change too");
   // Leaving the screen (or closing Settings) clears the rest too.
   sc.startNew();
   sc.setQuery("x");
   sc.openResetAll();
+  sc.focusRow("session.new");
   sc.reset();
   assert.equal(sc.naming(), null);
   assert.equal(sc.query(), "");
   assert.equal(sc.confirming(), null);
-  assert.equal(sc.recording(), null);
+  assert.equal(sc.focused(), null);
 });
 
 test("Change key… from the palette opens the requested row already listening, clearing the search and the filter", async () => {
@@ -512,9 +517,24 @@ test("Change key… from the palette opens the requested row already listening, 
   ks.clearKeyChangeRequest();
   ks.editKey("session.new");
   assert.equal(ks.keyChangeRequest(), "session.new");
-  assert.equal(sc.pursueKeyChange(), true);
+  // The page's row button, as the palette's request finds it in the document: focusing and clicking it starts the kit row listening.
+  let asked = "";
+  let clicked = 0;
+  let focused = 0;
+  const button = { focus: () => void focused++, click: () => void clicked++ };
+  const rowEl = { scrollIntoView: () => {}, querySelector: (sel: string) => (sel === "button" ? button : null) };
+  const g = globalThis as { document?: unknown };
+  const prior = g.document;
+  g.document = { querySelector: (sel: string) => ((asked = sel), rowEl) };
+  try {
+    assert.equal(sc.pursueKeyChange(), true);
+    await new Promise((r) => setTimeout(r, 5));
+  } finally {
+    g.document = prior;
+  }
   assert.equal(ks.keyChangeRequest(), null);
-  assert.deepEqual(sc.recording(), { id: "session.new", first: null });
+  assert.match(asked, /keyboard\.sets#session\.new/);
+  assert.deepEqual([focused, clicked], [1, 1], "the requested row's key button is focused and pressed (the kit row listens on its press)");
   assert.equal(sc.query(), "");
   assert.equal(sc.only(), null);
 });

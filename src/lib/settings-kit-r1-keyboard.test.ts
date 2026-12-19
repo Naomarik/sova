@@ -31,6 +31,12 @@ await r1Render("keyboard", {
       file: "src/lib/settings-kit-keyboard.test.ts",
       test: "KEY-020: Enter submits the set's name and Escape cancels without saving",
     },
+    // The key-recorder row's prompts (Press a key…, {first} then…) are Kit item 100's row, drawn from
+    // KEY_RECORDER_WORDS (the test reads the words at the source and proves the judged recorder's rules below).
+    "KEY-028": {
+      file: "src/lib/settings-kit-keyboard.test.ts",
+      test: "KEY-028: the key-recorder row's prompts are today's words (Press a key…, {first} then…, the waiting sentence)",
+    },
     // The recorder's key rules (Escape, Tab/Shift+Tab, Enter, the 1.5 s sequence wait, releasing Alt for a second key).
     "KEY-029": {
       file: "src/lib/settings-kit-keyboard.test.ts",

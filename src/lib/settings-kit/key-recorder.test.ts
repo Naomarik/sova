@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { SEQUENCE_MS } from "../key-bindings";
-import { IDLE, KeyCaptureSession, SEQUENCE_WAIT_MS, stepKeyCapture, type KeyCapture, type KeyCaptureClock, type KeyCaptureInput, type KeyCaptureOutcome } from "./key-recorder";
+import { IDLE, isListening, KeyCaptureSession, SEQUENCE_WAIT_MS, showsNoKey, stepKeyCapture, type KeyCapture, type KeyCaptureClock, type KeyCaptureInput, type KeyCaptureOutcome } from "./key-recorder";
 
 /** A plain keydown, as chordFromEvent reads it (no DOM). */
 const ev = (o: Partial<{ key: string; code: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; repeat: boolean; isComposing: boolean }> = {}) => ({
@@ -272,5 +272,39 @@ describe("item 100: the key recorder's capture rules", () => {
     const later = drive([{ kind: "timeout" }, { kind: "focus-out" }]);
     assert.deepEqual(later.capture, IDLE);
     assert.deepEqual(later.outcome, { kind: "none" });
+  });
+});
+
+describe("item 100b: the row's recording state and the No Key rule", () => {
+  test("No Key is absent when not recording, present while recording, and gone after a capture, Escape or Tab", () => {
+    // No Key shows only while the recorder listens and the row holds a chord (today's isRec() && r.chord): the
+    // recording state isListening, which the row exposes through onRecording.
+    assert.equal(isListening(IDLE), false);
+    assert.equal(showsNoKey(IDLE, "Alt+N"), false, "not recording: absent, even with a chord");
+    const clock = fakeClock();
+    const exposed: boolean[] = [];
+    const s = new KeyCaptureSession(clock.clock, (capture) => exposed.push(isListening(capture)));
+    const noKey = () => showsNoKey(s.state(), "Alt+N");
+    // Press: recording, a chord held -> present; a row with no chord has nothing to clear.
+    s.feed({ kind: "press" });
+    assert.equal(noKey(), true, "present while recording");
+    assert.equal(showsNoKey(s.state(), null), false, "no chord: absent");
+    // Escape cancels: recording ends, No Key goes.
+    s.feed(key(ev({ key: "Escape", code: "Escape" })));
+    assert.equal(noKey(), false, "gone after Escape");
+    // Tab moves on: recording ends, No Key goes.
+    s.feed({ kind: "press" });
+    assert.equal(noKey(), true);
+    s.feed(key(ev({ key: "Tab", code: "Tab" })));
+    assert.equal(noKey(), false, "gone after Tab");
+    // A capture ends listening (first key kept): No Key goes.
+    s.feed({ kind: "press" });
+    s.feed(key(ev({ key: "g", code: "KeyG" })));
+    assert.equal(noKey(), true, "still recording while a sequence's first key waits");
+    s.feed(key(ev({ key: "Enter", code: "Enter" })));
+    assert.equal(noKey(), false, "gone after a capture");
+    // The exposed state flipped true while listening and false whenever listening ended (Escape, Tab, capture).
+    assert.deepEqual(exposed, [true, false, true, false, true, true, false]);
+    assert.equal(s.waiting(), false);
   });
 });

@@ -103,6 +103,10 @@ export const NONE_SWITCH: RowCopy<WorkerChoice | null> = { picker: "worker", non
 export const NONE_NO_OFF: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback" } };
 // @ts-expect-error a switch has no cards' options
 export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", some: { label: "A model" } } };
+// A switch row's checkbox style (item 114, change 14): plain data, only "checkbox".
+export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
+// @ts-expect-error the only switch form is "checkbox"
+export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
 
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.

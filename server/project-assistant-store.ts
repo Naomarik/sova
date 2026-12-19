@@ -16,7 +16,7 @@ import {
   type OwnerRequestStatus,
 } from "../shared/project-assistant";
 import { attentionChanged } from "./attention-memo";
-import { assistantDefault } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 import { orgDir, OrgError, readIndex, readProjects } from "./orgs";
 
 /**
@@ -149,7 +149,7 @@ export function effectiveAssistantModel(
   orgId: string,
   kind: WorkKind,
   projectOverride?: WorkModels | null,
-  fallback: ModelPick | null = assistantDefault(),
+  fallback: ModelPick | null = batonInForce()["organizations.assistant-model"].value,
 ): { pick: ModelPick; source: AssistantModelSource } | null {
   const o = kind !== "reply" ? projectOverride?.[kind] : undefined;
   if (o) return { pick: o, source: "project" };

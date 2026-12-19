@@ -8,7 +8,7 @@ import { projectVersions } from "./owner-versions";
 import { setVersionSummary, summaryPatchOf, teamRows } from "./version-summaries";
 import { assistantSeesImages, currentAssistantPath, ensureAssistant, refreshAssistant } from "./project-assistant";
 import { assistantReplyState } from "./project-assistant-ready";
-import { assistantDefault, assistantPicksAdopted, markAssistantPicksAdopted, readBatonSettings, writeAssistantDefault, writeBatonSettings } from "./baton-settings";
+import { assistantPicksAdopted, batonInForce, markAssistantPicksAdopted, readBatonSettings, writeAssistantDefault, writeBatonSettings } from "./baton-settings";
 import type { BatonSettings } from "../shared/baton";
 import { pricedPick } from "./project-assistant-prices";
 import { adoptDefaultPicks, effectiveAssistantModel, noteClosedRequest, orgRequests, samePick, setAssistantModels, setRequestStatus } from "./project-assistant-store";
@@ -55,7 +55,7 @@ const projectModels = (projectId: string) => {
 /** The Owner card's Project Assistant part: each kind resolved (its own pick, else the default) with its source. */
 export async function assistantInfo(orgId: string): Promise<AssistantInfo> {
   readOrgOrPlaceholder(orgId);
-  const fallback = assistantDefault();
+  const fallback = batonInForce()["organizations.assistant-model"].value;
   const models: AssistantInfo["models"] = {};
   for (const k of WORK_KINDS) {
     const r = effectiveAssistantModel(orgId, k, null, fallback);
@@ -107,7 +107,7 @@ export function saveBatonSettings(body: unknown): BatonSettings {
  * A change refreshes every owner page's assistant view (orgs that follow it move with it).
  */
 export function saveAssistantDefault(body: unknown): { assistant: PricedPick | null } {
-  const before = assistantDefault();
+  const before = batonInForce()["organizations.assistant-model"].value;
   const result = writeAssistantDefault(body);
   if ("error" in result) throw new OrgError(result.error, 400);
   const next = result.assistant;

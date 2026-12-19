@@ -9,7 +9,7 @@ import { MESH_ADAPTERS } from "./sova-mesh-settings";
 import type { KeptChange, MeshAccessRow, SettingsBy, SettingsCardView, SettingsGrant, SovaCardsInfo } from "../shared/project-settings";
 import { isSovaSettingId, SOVA_SETTINGS, type SovaSettingId } from "../shared/sova-settings-reference";
 import { alignSettingsFile, alignSettingsInfo, saveAlignSettingsBody } from "./align-settings";
-import { assistantPickOf, writeAssistantDefault } from "./baton-settings";
+import { batonInForce, batonSettingsFile, writeAssistantDefault } from "./baton-settings";
 import type { DelegateSources } from "./delegate";
 import { saveDecisions } from "./decide-routes";
 import { decisionsFile, parseDecisionSettings, readDecisionSettings } from "./decide-settings";
@@ -427,11 +427,8 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
     },
   },
   "assistant.default": {
-    files: () => [join(stateRoot(), "baton-settings.json")],
-    read() {
-      const all = readJson(join(stateRoot(), "baton-settings.json"));
-      return assistantPickOf(isObj(all) ? all.assistant : null);
-    },
+    files: () => [batonSettingsFile()],
+    read: () => batonInForce()["organizations.assistant-model"].value,
     check(v) {
       if (v === null) return null;
       return isObj(v) && typeof v.model === "string" && v.model.includes("/") ? null : 'Expected {model: "provider/model", thinking?} or null.';

@@ -1,10 +1,11 @@
 /**
- * Settings → Organizations, proven (shared/settings/organizations.ts). Saved the way the screen saves:
+ * Settings → Hand-off defaults, proven (shared/settings/organizations.ts). Saved the way the screen saves:
  * the whole hand-off draft through PUT /api/baton/settings, the Project Assistant's default through its
  * own PUT /api/settings/project-assistant. The places:
  * - gathering-sessions: a new hand-off session's message limit (server/baton.ts createBaton, read back
  *   with batonById), and what a writing link may send now: photos (server/baton-images.ts photosFor) and
- *   files (server/baton-files.ts filesFor);
+ *   files (server/baton-files.ts filesFor); what a gathering run is told about photos (server/baton-loadout.ts
+ *   runStart) and the session strip's no-photos line (server/org-routes.ts GET /api/baton);
  * - project-assistant: the model an organization that picks none runs on
  *   (server/project-assistant-store.ts effectiveAssistantModel).
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
@@ -68,6 +69,31 @@ const session = (env: ProofEnv, kind: "plain" | "files") => {
   return s;
 };
 const photosNow = async (env: ProofEnv) => photosOf(await session(env, "plain"));
+
+/** The session's own file, as its chat and the strip's route name it. */
+const pathOf = async (hit: Hit) => (await import("../../baton")).sessionPathOf(hit.dir, hit.row);
+/**
+ * A gathering run starts (server/baton-loadout.ts runStart, its model seeing images, as the chat says at each run): does
+ * its prompt tell the model people can attach photos (PHOTOS_ON), or that they can't (PHOTOS_OFF)?
+ */
+async function runOffersPhotos(hit: Hit): Promise<boolean> {
+  const { PHOTOS_ON, PHOTOS_OFF } = await import("../../baton-loadout");
+  const { specialHostOf } = await import("../../chat-handle");
+  const host = specialHostOf("baton") as unknown as { runStart(p: string, ctx: { branch(): unknown[] }, o: { images: boolean }): Promise<{ prompt: { customPrompt?: string } }> };
+  const told = (await host.runStart(await pathOf(hit), { branch: () => [] }, { images: true })).prompt.customPrompt ?? "";
+  if (told.includes(PHOTOS_ON) === told.includes(PHOTOS_OFF)) throw new Error("the run's prompt says neither photo line, or both");
+  return told.includes(PHOTOS_ON);
+}
+/**
+ * The session's strip (GET /api/baton?path=…, server/org-routes.ts): its "no photos" line, said while photos are on and
+ * the session's model can't see them. This session has no model of its own and the proof world no default, so it can't
+ * see: the line is said exactly when photos are on.
+ */
+async function stripSaysNoPhotos(env: ProofEnv, hit: Hit): Promise<boolean> {
+  const res = await env.request(`/api/baton?path=${encodeURIComponent(await pathOf(hit))}`);
+  if (!res.ok) throw new Error(`the strip's route answered ${res.status}: ${await res.text()}`);
+  return ((await res.json()) as { noPhotos?: boolean }).noPhotos === true;
+}
 
 const photosOn = (env: ProofEnv) => saveDraft(env, (d) => (d.photos.enabled = true)).then(() => undefined);
 
@@ -184,13 +210,29 @@ export const ORGANIZATIONS_BINDINGS = {
     prepare: assistantReady,
     save: (v, env) => saveDraft(env, (d) => (d.photos.enabled = v)),
     places: {
-      "gathering-sessions": {
-        seam: "server/baton-images.ts photosFor",
-        observe: async (env) => (await photosNow(env)) !== null,
-        expect: (v: boolean) => v,
-        // A session already open follows it from its next message.
-        opened: { take: (env) => gatheringSession(env), observe: async (h) => (await photosOf(h as Hit)) !== null },
-      },
+      "gathering-sessions": [
+        {
+          seam: "server/baton-images.ts photosFor",
+          observe: async (env) => (await photosNow(env)) !== null,
+          expect: (v: boolean) => v,
+          // A session already open follows it from its next message.
+          opened: { take: (env) => gatheringSession(env), observe: async (h) => (await photosOf(h as Hit)) !== null },
+        },
+        {
+          seam: "server/baton-loadout.ts runStart (a gathering run's start, its model seeing images): the prompt's photo line",
+          observe: async (env) => runOffersPhotos(await session(env, "plain")),
+          expect: (v: boolean) => v,
+          // A session already open is told from its next run.
+          opened: { take: (env) => gatheringSession(env), observe: (h) => runOffersPhotos(h as Hit) },
+        },
+        {
+          seam: "server/org-routes.ts GET /api/baton (the session's strip): its no-photos line for a model that can't see",
+          observe: async (env) => stripSaysNoPhotos(env, await session(env, "plain")),
+          expect: (v: boolean) => v,
+          // The strip reads it again at each ask.
+          opened: { take: (env) => gatheringSession(env), observe: (h, env) => stripSaysNoPhotos(env, h as Hit) },
+        },
+      ],
       // The owner's conversation follows it from its next reply (its prompt's photo line) and the owner's page from its next read.
       "project-assistant": [
         {

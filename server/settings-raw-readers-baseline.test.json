@@ -36,9 +36,6 @@
     "src/components/MeshSettings.tsx": 1,
     "src/lib/insights.ts": 2
   },
-  "baton": {
-    "server/sova-settings.ts": 2
-  },
   "claude-accounts": {
     "pi-config/extensions/subagents/builtin-profiles.ts": 1,
     "server/decide-availability.ts": 2

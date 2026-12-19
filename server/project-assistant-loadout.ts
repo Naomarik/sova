@@ -15,7 +15,7 @@ import { ASSISTANT_TOOL_NAMES, assistantProjects, assistantTools, ownerNow } fro
 import { OUTSIDER_LOOKUP_RULES, projectOverview } from "./spec-lookup";
 import { ASSISTANT_VIS_GUIDE } from "./baton-vis-guide";
 import { inlineOperatorImages } from "./baton-images";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 
 /**
  * The Project Assistant's loadout (§app.project-assistant/chat), the baton's pattern: its own system
@@ -152,7 +152,7 @@ registerSpecialHost({
     if (!a) throw new Error("Not a Project Assistant conversation.");
     branchOf.set(path, ctx.branch());
     // Photos as this run can take them: on in Settings, and its model sees images.
-    const photos = readBatonSettings().photos.enabled && images;
+    const photos = batonInForce()["organizations.photos"].value && images;
     // What it offers now (§app.project-assistant/offers): the prompt's lines, its tool list, two tools' words.
     const offers = await assistantOffers(assistantProjects(a.orgId), a.orgId);
     const answer: RunStartAnswer = { prompt: promptOptions(await assistantPrompt(a.orgId, a.personId, a.sessionId, undefined, photos, offers)) };

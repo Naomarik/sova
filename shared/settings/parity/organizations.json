@@ -65,12 +65,12 @@
     "ORG-013": {
       "kind": "fact",
       "text": "“Default model” with model and thinking if set, unset by default. “Every organization uses it unless it picks its own.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:108",
-      "to": "organizations.assistant-model#value"
+      "to": "organizations.assistant-model"
     },
     "ORG-014": {
       "kind": "button",
       "text": "“Choose Model” when unset, “Change” otherwise; disabled while saving; stages separately written default — saves: footer; kept: host; src/components/BatonSettings.tsx:114",
-      "to": "organizations.assistant-model#pick"
+      "to": "organizations.assistant-model#value"
     },
     "ORG-015": {
       "kind": "control",
@@ -85,7 +85,7 @@
     "ORG-017": {
       "kind": "keyboard",
       "text": "Navigate picker by key, Escape dismisses — saves: n/a; kept: browser; src/components/ModelPickButton.tsx:123",
-      "to": "organizations.assistant-model#keyboard"
+      "to": "organizations.assistant-model"
     },
     "ORG-018": {
       "kind": "fact",

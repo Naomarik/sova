@@ -10,12 +10,15 @@
 import type { ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { batonInForce } from "../baton-settings";
 import { reviewInForce } from "../web-settings";
 
 export const READ_POINTS: ReadPoints = {
   // Every field of the file, with no profile (a chat's profile is the read point's own argument).
   align: { by: "server/align-settings.ts#alignInForce", read: () => alignInForce(null) },
   // Adversarial review's entry, by its id: the file's one setting with a read point so far.
+  // Every setting of Settings → Hand-off defaults' file.
+  baton: { by: "server/baton-settings.ts#batonInForce", read: () => batonInForce() },
   web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
 };
 
@@ -30,7 +33,7 @@ const NOT_MOVED = "not moved to one read point yet: its rows still read through 
 export const PENDING_STORES: Partial<Record<StoreId, string>> = Object.fromEntries(
   (
     [
-      "decisions", "baton", "overseer", "overseer-notes", "topic-outline", "session-titles", "team-briefing", "align-worker-card", "push",
+      "decisions", "overseer", "overseer-notes", "topic-outline", "session-titles", "team-briefing", "align-worker-card", "push",
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",

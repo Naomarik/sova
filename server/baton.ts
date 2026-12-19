@@ -30,7 +30,7 @@ import { deadWhy, liveLinks, mintLink, revokeLinks, type LinkRecord, linkDead, f
 import { sharingOff } from "./share/sharing-off";
 import { tokenFor } from "./link-tokens";
 import { openedSessions } from "./visits";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 import { heldAt, hostOf, isOrgHostOpen, refusalError, type ActResult, type OrgHostApi, type SessionInfo } from "./org-engine";
 import type { Envelope } from "./org-envelope";
 import { envelopeFor } from "./org-engine";
@@ -625,7 +625,7 @@ export async function createBaton(input: BatonStartInput, opts: CreateOptions = 
     briefing: cleanText(input.briefing),
     ...(model ? { model } : {}),
     ...(thinking ? { thinking } : {}),
-    messagesMax: typeof input.messagesMax === "number" && !limitWhy ? input.messagesMax : readBatonSettings().messagesMax,
+    messagesMax: typeof input.messagesMax === "number" && !limitWhy ? input.messagesMax : batonInForce()["organizations.messages-max"].value,
     ...("error" in abilities ? {} : { abilities }),
     ...(parent ? { parent: parent.row.sessionId } : {}),
     ...(mint ? {} : { mintLink: false }),

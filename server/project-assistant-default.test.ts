@@ -103,11 +103,11 @@ describe("the default in Settings → Hand-off defaults (PUT /api/settings/proje
     assert.equal((await putSettings({ model: GLM, thinking: "loud" })).status, 400);
     settings.writeAssistantDefault({ assistant: { model: GLM } });
     assert.equal((await putSettings(undefined)).status, 200);
-    assert.equal(settings.assistantDefault()?.model, GLM);
+    assert.equal(settings.batonInForce()["organizations.assistant-model"].value?.model, GLM);
     const got = (await (await app.request("/api/baton/settings")).json()) as { assistant: { model: string } | null };
     assert.equal(got.assistant?.model, GLM);
     assert.equal((await putSettings(null)).status, 200);
-    assert.equal(settings.assistantDefault(), null);
+    assert.equal(settings.batonInForce()["organizations.assistant-model"].value, null);
   });
 });
 
@@ -198,14 +198,14 @@ describe("changing the default needs mesh admin (§app.project-assistant/models,
       // The sessions preset: refused on the default's own route, and the baton route never takes `assistant`.
       assert.equal(await asPeer("reader", "PUT", "/api/settings/project-assistant", { assistant: { model: SEER } }), 403);
       assert.notEqual(await asPeer("reader", "PUT", "/api/baton/settings", { messagesMax: 60, assistant: { model: SEER } }), 200);
-      assert.deepEqual(settings.assistantDefault(), { model: GLM, thinking: "high" }, "the default is unchanged");
+      assert.deepEqual(settings.batonInForce()["organizations.assistant-model"].value, { model: GLM, thinking: "high" }, "the default is unchanged");
       assert.equal(await asPeer("reader", "PUT", "/api/baton/settings", { messagesMax: 45 }), 200, "the other baton settings still save with sessions");
       assert.equal(settings.readBatonSettings().messagesMax, 45);
       // Admin (a switch on top of sessions) and full: allowed.
       assert.equal(await asPeer("administrator", "PUT", "/api/settings/project-assistant", { assistant: { model: SEER } }), 200);
-      assert.equal(settings.assistantDefault()?.model, SEER);
+      assert.equal(settings.batonInForce()["organizations.assistant-model"].value?.model, SEER);
       assert.equal(await asPeer("operator", "PUT", "/api/settings/project-assistant", { assistant: null }), 200);
-      assert.equal(settings.assistantDefault(), null);
+      assert.equal(settings.batonInForce()["organizations.assistant-model"].value, null);
     } finally {
       mesh.writeAccess({ version: 1, peers: {} } as never);
       mesh.resetAccessCache();

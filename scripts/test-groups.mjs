@@ -46,6 +46,8 @@ export const GROUPS = [
       "server/settings-proof/team-role-fallback.integration.test.ts",
       "server/settings-proof/experimental-teams.integration.test.ts",
       "server/settings-proof/summaries-pi.integration.test.ts",
+      // Team Process's check of the summary line on a Claude login (arrives with its branch; the group matches files without it).
+      "server/settings-proof/claude-logins-summaries.integration.test.ts",
       "server/overseer-memory-claude.integration.test.ts",
     ],
     except: [],
@@ -79,6 +81,12 @@ export const GROUPS = [
       "server/settings-proof/bindings/**",
       "server/settings-owners/**",
       "server/settings-owners.test.helper.ts",
+      // And its check of the summary line on a Claude login (server/topic-outline-settings.ts is listed above).
+      "pi-config/extensions/topic-outline/summarizers/**",
+      "pi-config/extensions/topic-outline/index.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "shared/settings/accounts.ts",
+      "server/claude-accounts.ts",
       // And its check of Hand a chat's plan to its workers: the plan a worker starts with, asked of the chat's engine.
       "shared/settings/experimental.ts",
       "server/modes/engine*.ts",

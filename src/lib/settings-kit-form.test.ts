@@ -565,3 +565,77 @@ test("a text whose default is none (null) holds none for an empty box, as its ow
   const named = { ...(declOf("mesh.front-door") as Setting<unknown>), default: "" };
   assert.deepEqual(parseTyped(named, ""), { ok: true, value: "" });
 });
+
+test("item 112: an immediate form with dropLaterEditsOnFailure drops an edit made while a write that fails was in flight (no follow-up write, the draft back to what is saved); without it the edit is saved right after; a retry, a reload or the visit's end clears the failed state", async () => {
+  const id = "keyboard.sets" as const;
+  type Sets = { sets: { id: string }[] };
+  const saved: Sets = { sets: [{ id: "default" }] };
+  const first: Sets = { sets: [{ id: "first" }] };
+  const later: Sets = { sets: [{ id: "later" }] };
+  const run = async (flag: boolean) => {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    const writes: unknown[] = [];
+    const spec: FormSpec<any> = {
+      screen: "keyboard",
+      label: "Keyboard",
+      save: "immediate",
+      settings: [id],
+      ...(flag ? { dropLaterEditsOnFailure: true } : {}),
+      read: async () => ({ values: { [id]: saved } }),
+      write: async (_t: Transport, next: Record<string, unknown>) => {
+        writes.push(next[id]);
+        if (writes.length === 1) {
+          await hold;
+          return { ok: false, outcome: "failed", message: "disk is full", partial: false };
+        }
+        return { ok: true, read: { values: { [id]: next[id] } } };
+      },
+    };
+    const form = createForm(spec as FormSpec<any>, (async () => Response.json({})) as Transport, plainCells);
+    await form.load();
+    const f = form.field(id as never);
+    f.pick(first as never); // write 1 starts (held)
+    await new Promise((r) => setTimeout(r, 0));
+    f.pick(later as never); // an edit made while that write is in flight
+    const follow = form.save(); // the follow save (or the write's own answer when nothing changed)
+    release();
+    const out = await follow;
+    await new Promise((r) => setTimeout(r, 0));
+    return { form, f, writes, out };
+  };
+  const dropped = await run(true);
+  assert.equal(dropped.out.status, "failed");
+  assert.deepEqual(dropped.writes, [first], "with the flag, no follow-up write after the failed one");
+  assert.deepEqual(dropped.f.value(), saved, "the later edit is dropped: the draft is back to what is saved");
+  assert.equal(dropped.form.dirty(), false);
+  assert.deepEqual(dropped.f.atOnce(), { state: "failed", failure: { message: "disk is full", partial: false } }, "the failed write still shows under the row");
+  assert.equal(dropped.form.error()?.message, "disk is full");
+  // A retry (a new edit after the failure) saves normally.
+  dropped.f.pick(first as never);
+  assert.equal((await dropped.form.save()).status, "saved");
+  assert.deepEqual(dropped.writes, [first, first], "a retry sends a new write");
+  assert.deepEqual(dropped.f.atOnce(), { state: "saved", notes: [] });
+  // A reload clears the failed state (and the edit then saves).
+  const reloaded = await run(true);
+  assert.equal(reloaded.f.atOnce()?.state, "failed");
+  await reloaded.form.load();
+  assert.equal(reloaded.f.atOnce(), null, "a successful reload clears the failed state");
+  assert.equal(reloaded.form.error(), null);
+  reloaded.f.pick(later as never);
+  assert.equal((await reloaded.form.save()).status, "saved");
+  assert.deepEqual(reloaded.writes, [first, later]);
+  // The end of a visit clears it too (endVisit calls clearFormSaveError, item 92).
+  const visited = await run(true);
+  assert.equal(visited.f.atOnce()?.state, "failed");
+  const { clearFormSaveError } = await import("./settings-kit/form");
+  clearFormSaveError(visited.form);
+  assert.equal(visited.f.atOnce(), null, "ending the visit clears the failed state");
+  assert.equal(visited.form.error(), null);
+  // Without the flag, today's behaviour: the latest edit is saved right after the failed write.
+  const plain = await run(false);
+  assert.equal(plain.out.status, "saved");
+  assert.deepEqual(plain.writes, [first, later], "without the flag, the later edit follows in its own write");
+  assert.deepEqual(plain.f.value(), later);
+  assert.equal(plain.form.dirty(), false);
+});

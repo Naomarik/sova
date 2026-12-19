@@ -78,6 +78,14 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    * "{label}: {sentence}" and the save waits, as for a field's. The server refuses the same case in the same words.
    */
   check?(next: Values<Ids>): string | null;
+  /**
+   * An immediate ("at once") form only (Keyboard, KEY-008; contract change 14): when a write fails, edits made while
+   * it was in flight are dropped with it — no follow-up write is sent, and the draft goes back to what is saved
+   * (picked edits revert; typed text stays as any failed immediate save keeps it). A retry (a new edit), a reload
+   * (`load`) or the end of a visit clears the failed state. Left out (the default): the latest edit is saved right
+   * after the failed write. Plain data, no function.
+   */
+  dropLaterEditsOnFailure?: boolean;
 }
 
 /**

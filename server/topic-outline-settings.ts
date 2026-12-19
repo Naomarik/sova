@@ -9,7 +9,6 @@ import {
   readOutlineSummarizers,
   saveSummarizerChain,
   summarizerChain,
-  topicOutlinePath,
 } from "../pi-config/extensions/topic-outline/config.ts";
 import type { SummarizerBackend, SummarizerChoice, SummarizerSettings, SummarizerSettingsInfo } from "../shared/protocol";
 

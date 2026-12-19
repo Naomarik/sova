@@ -18,6 +18,8 @@ import { EXTENSIONS_SNAPSHOTS, SAMPLE_REVIEW, installedInfo } from "../lib/exten
  */
 interface R1State {
   shows: readonly string[];
+  /** Its own loading marks (Kit item 63): the reused FolderPicker's folder list is busy while the folders load. */
+  loading?: readonly string[];
   enter(): Record<string, never>;
 }
 
@@ -69,7 +71,10 @@ export const EXTENSIONS_STATES: Readonly<Record<string, R1State>> = {
   "extensions.installed#action-failed": snap(["extensions.installed#action-failed", "extensions.installed#row", "extensions.installed#running", "extensions.remove"], "running", () => patchRowUi("notes", { error: "The extension stopped." })),
   "extensions.add#review-failed": snap(["extensions.add#review-failed", "extensions.installed#row", "extensions.installed#running"], "running", () => setExtensionsRowError("This extension can't be read: no title.")),
   "extensions.remove#confirm": snap(["extensions.remove#confirm", "extensions.remove#confirm-button", "extensions.remove#keep", "extensions.remove", "extensions.installed#row", "extensions.installed#running"], "running", () => patchRowUi("notes", { confirm: true })),
-  "extensions.add#folders": flow(["extensions.add#folder", "extensions.add#folder-keys", "extensions.add#folder-loading", "extensions.add#folder-nav", "extensions.add#folder-nav-keys", "extensions.add#cancel", "extensions.add#review"], { step: "folder", browsing: true, picked: "" }),
+  "extensions.add#folders": {
+    ...flow(["extensions.add#folder", "extensions.add#folder-keys", "extensions.add#folder-loading", "extensions.add#folder-nav", "extensions.add#folder-nav-keys", "extensions.add#cancel", "extensions.add#review"], { step: "folder", browsing: true, picked: "" }),
+    loading: ["extensions.add#folder-loading"],
+  },
   "extensions.add#picked": flow(
     ["extensions.add#folder-keys", "extensions.add#folder-nav", "extensions.add#another-folder", "extensions.add#found", "extensions.add#cancel", "extensions.add#review"],
     { step: "folder", browsing: false, picked: "/home/me/code/notes", inspect: { state: "ok", review: SAMPLE_REVIEW } },

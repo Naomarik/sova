@@ -547,6 +547,7 @@ function FolderStep() {
                 <FolderPicker
                   start={at().picked ?? ""}
                   recents={[]}
+                  mark="extensions.add#folder-loading"
                   onPick={(path) => void inspectFolder(path)}
                   onClose={() => setExtensionsAdd({ ...at(), browsing: false })}
                 />

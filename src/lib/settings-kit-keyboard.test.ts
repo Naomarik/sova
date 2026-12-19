@@ -5,8 +5,8 @@
 // (src/lib/settings-pages/keyboard.ts) string-rendered by the kit's PageView. The composite settings have no generated
 // R2 edges (G3 editors, exempt by declaration), so their saves, refusals and owner re-reads are proven here over the
 // same form: a stand-in route for route/body/one-question checks and the real keybinding route for the file read-back.
-// Time (R6): 1.5-3 s fresh: the screen's TSX compiled for Solid's SSR build (about 1-2 s, cached by content) and the
-// in-process route; the stand-in tests alone are milliseconds.
+// Time (R6): 1.4-3.3 s fresh (about 1.4 s quiet): the screen's TSX compiled for Solid's SSR build (about 1 s, cached by
+// content) and the in-process route; the stand-in tests alone are milliseconds.
 import { dropScratchAgentDir } from "../../server/testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

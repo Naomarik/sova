@@ -684,9 +684,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
             <CopyButton label="Copy Path" text={() => shown(info()!.path)} onCopy={(text) => copyText(text, "Copied the path.")} />
             <ButtonRow action={changeAct} />
           </Show>
-          <Show when={info() && !folderUnknown(info()) && info()!.locked}>
-            <ButtonRow action={changeAct} />
-          </Show>
         </div>
         <Show when={i}>
           {(fi) => (

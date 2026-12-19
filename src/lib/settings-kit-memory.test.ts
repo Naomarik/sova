@@ -14,16 +14,22 @@ import { MEMORY_FORM } from "./settings-forms/memory";
 import { PAGE } from "./settings-pages/memory";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
-import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import { pathToFileURL } from "node:url";
+import { compileSsr, loadR1Screen } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Memory's own words and views, from one compiled SSR graph (cached by file content).
+const componentUrl = new URL("../components/MemorySettings.r1.test.helper.tsx", import.meta.url);
 const { PageView, words, views } = await loadR1Screen("memory", {
-  component: new URL("../components/MemorySettings.tsx", import.meta.url),
+  component: componentUrl,
   words: "MEMORY_WORDS",
   views: "MEMORY_VIEWS",
 });
+const { createMemoryLive } = await import("./memory-screen");
+const { makeMemoryViews } = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as {
+  makeMemoryViews: (source: import("./memory-screen").MemoryViewSource) => Readonly<Record<string, () => unknown>>;
+};
 
 const HAIKU: WorkerChoice = { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" };
 const SONNET: WorkerChoice = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" };
@@ -127,6 +133,86 @@ test("a problem across the fields holds Save in today's sentences, one at a time
   assert.equal(problem(), "Memory needs an effort for its primary model.");
   form.field("memory.summarizer").pick({ backend: "claude-code", model: "", effort: "" });
   assert.equal(problem(), "Memory needs a primary model.");
+});
+
+/** A live source over the fake server, with the app's outside calls recorded. */
+function liveOver(init?: Parameters<typeof server>[0]) {
+  const { s, t } = server(init);
+  const form = createForm(MEMORY_FORM, t, plainCells);
+  const calls: { copy?: { text: string; done: string } } = {};
+  const live = createMemoryLive({
+    form,
+    transport: t,
+    cells: plainCells,
+    home: () => "/home/proof",
+    copyText: async (text, done) => {
+      calls.copy = { text, done };
+      return true;
+    },
+  });
+  return { s, t, form, live, calls };
+}
+
+test("the live factory: open reads the form and the file path; the views show and copy the stored path", async () => {
+  const { live, calls } = liveOver({ settings: { ...defaults(), default: { type: "zoomable" } } });
+  const views2 = makeMemoryViews(live.source);
+  assert.equal(live.source.pathShown(), "…", "before the read the path is blank");
+  assert.equal(live.source.savedType(), "uniichat", "before the read the help opens on UniiChat");
+  await live.open();
+  assert.equal(live.source.form.loaded(), true, "open reads the form");
+  assert.equal(live.source.pathShown(), "~/mode-memory.json", "open's read names the file, shown under home");
+  assert.equal(live.source.savedType(), "zoomable", "the saved default type is what the help opens on");
+  const out = html(() => PageView({ page: PAGE, forms: [live.source.form], words, views: views2 }));
+  assert.ok(out.includes("Stored in <code>~/mode-memory.json</code>."), "the stored-in view draws the read path");
+  assert.match(out, /<button[^>]*>[\s\S]*?Copy Path/);
+  assert.equal(await live.source.copyPath("~/mode-memory.json"), true);
+  assert.deepEqual(calls.copy, { text: "~/mode-memory.json", done: "Copied the path." }, "Copy Path copies the path with the app's toast words");
+});
+
+test("the live factory: the help opens on the saved default type, else UniiChat", async () => {
+  const withDefault = liveOver({ settings: { ...defaults(), default: { type: "zoomable" } } });
+  await withDefault.live.open();
+  assert.equal(withDefault.live.source.savedType(), "zoomable");
+  const noDefault = liveOver();
+  await noDefault.live.open();
+  assert.equal(noDefault.live.source.savedType(), "uniichat");
+});
+
+test("V1: a failed read draws one banner at the top, and no raw server text outside it", async () => {
+  const { s, t } = server();
+  s.readFails = true;
+  const form = createForm(MEMORY_FORM, t, plainCells);
+  const live = createMemoryLive({ form, transport: t, cells: plainCells, home: () => "/home/proof", copyText: async () => true });
+  await live.open();
+  const views2 = makeMemoryViews(live.source);
+  const out = html(() => PageView({ page: PAGE, forms: [form], words, views: views2 }));
+  assert.equal([...out.matchAll(/data-item="frame:memory#load-error"/g)].length, 1, "one read-failed banner for the one form");
+  const banner = /<div[^>]*data-item="frame:memory#load-error"[\s\S]*?<\/div>/.exec(out)?.[0] ?? "";
+  assert.ok(out.includes("Couldn't load the memory settings."), "the banner says the screen's words");
+  assert.ok(out.includes("boom"), "the banner carries the server's reason");
+  assert.ok(!out.replace(banner, "").includes("boom"), "the server's raw text stays inside the banner");
+  assert.ok(out.includes('<code>…</code>'), "a failed read leaves the stored path blank");
+  assert.doesNotMatch(out, /Copy Path/, "no Copy Path before a read landed");
+});
+
+test("V2: a refused or failed save keeps what the user picked", async () => {
+  for (const fail of [{ status: 400, error: "Memory summarizer primary: refused" }, { status: 500, error: "the server had trouble" }]) {
+    const { s, form } = await loaded();
+    form.field("memory.summarizer").pick(SONNET);
+    form.field("memory.size-uniichat").pick(64);
+    s.fail = fail;
+    const out = await form.save();
+    assert.equal(out.status, fail.status === 400 ? "refused" : "failed");
+    assert.deepEqual(form.field("memory.summarizer").value(), SONNET, "the picked summarizer stays in the form");
+    assert.equal(form.field("memory.size-uniichat").value(), 64, "the picked size stays in the form");
+    assert.equal(form.dirty(), true, "the edits still wait");
+  }
+});
+
+test("the screen's one form joins the footer under its name", async () => {
+  await import("./memory-draft");
+  const { gatedForms } = await import("./settings-draft");
+  assert.deepEqual(gatedForms().filter((f) => f.tab === "memory").map((f) => f.label), ["Memory"], "Memory's staged form is in the footer registry");
 });
 
 const html = (f: () => unknown) =>

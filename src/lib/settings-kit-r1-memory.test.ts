@@ -6,7 +6,7 @@
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("memory", {
-  component: new URL("../components/MemorySettings.tsx", import.meta.url),
+  component: new URL("../components/MemorySettings.r1.test.helper.tsx", import.meta.url),
   words: "MEMORY_WORDS",
   views: "MEMORY_VIEWS",
 });

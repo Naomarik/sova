@@ -1,11 +1,12 @@
 import type { FormBinding } from "../../shared/settings-kit";
 import { createSignal, For, onMount, Show } from "solid-js";
 import type { MemoryType } from "../../shared/protocol";
-import { tildePath } from "../lib/format";
 import { initialHelpTab, MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS, SIZE_LINES, type HelpDrawing } from "../lib/memory-help";
-import { loadMemoryInfo, memoryFile, memoryForm, memorySavedType } from "../lib/memory-draft";
+import { createMemoryLive, type MemoryViewSource } from "../lib/memory-screen";
+import { memoryForm } from "../lib/memory-draft";
 import { PAGE } from "../lib/settings-pages/memory";
 import { copyText, home } from "../lib/ui-state";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { parseVis } from "../vis/parse";
 import { Figure } from "../vis/Figure";
 import { viewFor } from "../vis/Visual";
@@ -21,24 +22,12 @@ export const MEMORY_WORDS: FormWords = {
   saveUnchanged: "Your saved choice is unchanged.",
 };
 
-/** The path shown in the stored-in line (MEM-013): the tilde path today's screen shows, when the file is known. */
-const memoryPathShown = (): string => {
-  const file = memoryFile();
-  return file ? tildePath(file, home()) : "…";
-};
-
-/** The page's one reading state, as its kit rows read it: not read yet, and the read hasn't failed. */
-const readingOf = (form: FormBinding<any>): boolean => !form.loaded() && form.loadError() === null;
 /**
  * The page's context as PageView passes it to a view (kit-shapes-round2 item 22): the forms the page draws (the
- * render check's fake forms or the screen's real one) and whether any of them reads. Undefined on the page before the
- * context arrives; the screen's own form then answers.
+ * render check's fake forms or the screen's real one) and whether any of them reads. Undefined until the kit passes
+ * it; the screen's live source then answers for its own form.
  */
 type MemoryViewContext = { forms?: readonly FormBinding<any>[]; reading?: () => boolean };
-const formOf = (ctx?: MemoryViewContext): FormBinding<any> => ctx?.forms?.[0] ?? memoryForm;
-const readingOfView = (ctx?: MemoryViewContext): boolean => (ctx?.reading ? ctx.reading() : readingOf(formOf(ctx)));
-/** Why the page's controls are off now ("Not read yet." / "Saving…"), or null. */
-const busyOf = (form: FormBinding<any>): boolean => form.field("memory.summarizer").disabled() !== null;
 
 /** One static drawing, drawn by the chat's renderer without its Source and Copy. */
 function HelpFigure(props: { drawing: HelpDrawing }) {
@@ -126,48 +115,66 @@ function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?:
   );
 }
 
-/** Memory's own parts that save nothing, by the page's view names: the help, the sizes' line and the stored-in path. */
-export const MEMORY_VIEWS = {
-  "how-it-works": (ctx?: MemoryViewContext) => (
-    <span class="memory-settings-title" data-item="memory.how-it-works#open">
-      <MemoryHelp
-        saved={memorySavedType()}
-        disabled={busyOf(formOf(ctx))}
-        describedBy={readingOfView(ctx) ? readLineId("memory") : undefined}
-      />
-    </span>
-  ),
-  "sizes-applies": () => (
-    <p class="field-hint" data-item="memory.size-uniichat#applies">
-      {SIZE_LINES.both}
-    </p>
-  ),
-  "stored-in": (ctx?: MemoryViewContext) => {
-    const form = () => formOf(ctx);
-    return (
-      <div class="settings-delegate-file memory-stored-in" data-item="frame:memory#stored-in">
-        <span>
-          Stored in <code>{memoryPathShown()}</code>.
-        </span>
-        <Show when={form().loaded() && !form().saving()}>
-          <CopyButton label="Copy Path" text={() => memoryPathShown()} onCopy={(t) => copyText(t, "Copied the path.")} />
-        </Show>
-      </div>
-    );
-  },
-};
+/**
+ * Memory's own parts that save nothing, by the page's view names (the help, the sizes' line and the stored-in path),
+ * over the screen's live source: the file path and saved default type the one read named, the path copy, and the form
+ * that says when its controls wait.
+ */
+export function makeMemoryViews(source: MemoryViewSource) {
+  const formOf = (ctx?: MemoryViewContext): FormBinding<any> => ctx?.forms?.[0] ?? source.form;
+  const readingOfView = (ctx?: MemoryViewContext): boolean => (ctx?.reading ? ctx.reading() : !source.form.loaded() && source.form.loadError() === null);
+  /** Why the page's controls are off now ("Not read yet." / "Saving…"), or null. */
+  const busyOf = (form: FormBinding<any>): boolean => form.field("memory.summarizer").disabled() !== null;
+  return {
+    "how-it-works": (ctx?: MemoryViewContext) => (
+      <span class="memory-settings-title" data-item="memory.how-it-works#open">
+        <MemoryHelp
+          saved={source.savedType()}
+          disabled={busyOf(formOf(ctx))}
+          describedBy={readingOfView(ctx) ? readLineId("memory") : undefined}
+        />
+      </span>
+    ),
+    "sizes-applies": () => (
+      <p class="field-hint" data-item="memory.size-uniichat#applies">
+        {SIZE_LINES.both}
+      </p>
+    ),
+    "stored-in": (ctx?: MemoryViewContext) => {
+      const form = () => formOf(ctx);
+      return (
+        <div class="settings-delegate-file memory-stored-in" data-item="frame:memory#stored-in">
+          <span>
+            Stored in <code>{source.pathShown()}</code>.
+          </span>
+          <Show when={form().loaded() && !form().saving()}>
+            <CopyButton label="Copy Path" text={() => source.pathShown()} onCopy={(t) => source.copyPath(t)} />
+          </Show>
+        </div>
+      );
+    },
+  };
+}
 
 /**
  * Settings → Memory (§app.settings-dialog/memory): which model writes memory's summaries — a primary and an
  * optional fallback — and each type's Summary size, which every chat and the Overseer use. Drawn by the Settings kit
  * from its page (src/lib/settings-pages/memory.ts) over its one staged form (memory-draft.ts), so every control is a
- * kit row over a field binding. Read when the tab opens (the panel is mounted only while its tab is): a clean form
- * starts from what's saved, a form holding edits keeps them and rebases on the read.
+ * kit row over a field binding. The live wiring (one open read of the form and the stored path/default type, the
+ * views' source and Copy Path) is one DOM-free factory (src/lib/memory-screen.ts createMemoryLive): the component
+ * hands it the page's transport, cells, home and toast; the tests hand it stand-ins. Read when the tab opens (the
+ * panel is mounted only while its tab is): a clean form starts from what's saved, a form holding edits keeps them and
+ * rebases on the read.
  */
 export function MemorySettings() {
-  onMount(() => {
-    void memoryForm.load();
-    void loadMemoryInfo();
+  const live = createMemoryLive({
+    form: memoryForm,
+    transport: pageTransport,
+    cells: solidCells,
+    home: () => home(),
+    copyText: (text, done) => copyText(text, done),
   });
-  return <PageView page={PAGE} forms={[memoryForm]} words={MEMORY_WORDS} views={MEMORY_VIEWS} />;
+  onMount(() => void live.open());
+  const views = makeMemoryViews(live.source);
+  return <PageView page={PAGE} forms={[memoryForm]} words={MEMORY_WORDS} views={views} />;
 }

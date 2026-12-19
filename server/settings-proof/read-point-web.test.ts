@@ -2,8 +2,8 @@
 // Settings → Alignment's Adversarial review, read through server/web-settings.ts reviewInForce, which a chat's first
 // start and the settings card call; the screen's GET (readWebSettings) reads the same rule over the same file.
 // Generated from the declaration (every ordered pair of its values): save A through the owner's writer, read; save B,
-// read; write the file by hand (same file, not through the owner), read. An answer cached anywhere on the path fails at
-// the second step or the hand edit. Then the old key and a document of the wrong version, and a scan: only the row's
+// read; rewrite the file by hand, in place, keeping its time, size and inode, read. An answer cached anywhere on the
+// path, even one keyed on the file's stat, fails at the second step or the hand edit. Then the old key and a document of the wrong version, and a scan: only the row's
 // GET, a show-only card or a module the declaration names calls the read point, and nothing outside the owner picks
 // the value out of the whole store's read. The store's other settings keep their rows in server/settings-readers.test.ts.
 import "../testing/scratch-agent-dir.ts";
@@ -15,6 +15,7 @@ import { placesOf, settingsList, isSetting, STORES, type Setting, type Store } f
 import { stateRoot } from "../state-root";
 import { readWebSettings, reviewInForce, writeWebSettings } from "../web-settings";
 import { importsOf } from "./imports.test.helper";
+import { handEdit } from "./read-point.test.helper";
 
 const ID = "alignment.review";
 const DECL = settingsList().find((d): d is Setting => isSetting(d) && d.id === ID)!;
@@ -36,10 +37,9 @@ describe("alignment.review's read point follows every write", () => {
       assert.ok(!("error" in writeWebSettings({ alignment: { review: a } })));
       assert.deepEqual(reads(), all(a), "after the first save");
       assert.ok(!("error" in writeWebSettings({ alignment: { review: b } })));
-      assert.deepEqual(reads(), all(b), "after the second save");
-      const doc = JSON.parse(readFileSync(FILE(), "utf8")) as Record<string, unknown>;
-      writeFileSync(FILE(), JSON.stringify({ ...doc, alignment: { review: a } }));
-      assert.deepEqual(reads(), all(a), "after the hand edit");
+      const edited = handEdit(FILE(), (doc) => ({ ...doc, alignment: { review: a } }), reads);
+      assert.deepEqual(edited.before, all(b), "after the second save");
+      assert.deepEqual(edited.after, all(a), "after the hand edit");
       assert.deepEqual(reviewInForce(), { value: a, why: "stored", stored: a });
     });
 });

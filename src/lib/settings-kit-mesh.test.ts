@@ -18,9 +18,10 @@ import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Mesh's own words, from one compiled SSR graph (cached by file content).
-const { PageView, words } = await loadR1Screen("mesh", {
+const { PageView, words, rowDrawers } = await loadR1Screen("mesh", {
   component: new URL("../components/MeshSettings.tsx", import.meta.url),
   words: "MESH_WORDS",
+  rowDrawers: "MESH_ROW_DRAWERS",
 });
 
 type Ids = SettingIdsOf<"mesh">;
@@ -199,7 +200,7 @@ const html = (f: () => unknown) =>
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 /** The page as the screen draws it (its own words), over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words }));
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, rowDrawers }));
 
 test("the page is the brief's: J's two sections in order, today's legend, labels, hints and placeholder", async () => {
   const { form } = await loaded();

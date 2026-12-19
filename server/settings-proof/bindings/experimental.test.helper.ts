@@ -66,6 +66,8 @@ async function toldOfHandOff(env: ProofEnv, path: string): Promise<boolean> {
 
 /** Proven in a file of its own: a whole hermetic server, its chats and workers each a process with the subagents extension. */
 export const EXPERIMENTAL_TEAMS = "server/settings-proof/experimental-teams.integration.test.ts";
+/** The team places (team-briefing, briefing-mode) proven in the unit tier by proveOnePlace through registerSubagents. */
+export const EXPERIMENTAL_TEAMS_RECEIVER = "server/settings-proof/receiver-subagents-teams.test.ts";
 /** Proven in a file of its own: a save asks agy, the runner's stand-in. */
 export const EXPERIMENTAL_ANTIGRAVITY = "server/settings-proof/experimental-antigravity.integration.test.ts";
 
@@ -124,7 +126,7 @@ export const EXPERIMENTAL_BINDINGS = {
     prepare: quietTurns,
     save: (v: boolean, env) => saveForm(env, { teamBriefing: v }),
     places: {
-      teams: { provenIn: EXPERIMENTAL_TEAMS, by: "pi-config/extensions/subagents/index.ts" },
+      teams: { provenIn: EXPERIMENTAL_TEAMS_RECEIVER, by: "pi-config/extensions/subagents/index.ts" },
       "open-chats": {
         seam: "server/modes/engine.ts modeBlock → pi-config/extensions/mode/prompt.ts composePrompt (teamBriefingOn, read at each composition) → what a Delegate chat's turn's model request tells it a team member starts with",
         observe: async (env) => memberPrompts(env, await aChatIn(env, "delegate")),
@@ -142,7 +144,7 @@ export const EXPERIMENTAL_BINDINGS = {
     },
     save: (v: "all" | "one", env) => saveForm(env, { briefingMode: v }),
     places: {
-      teams: { provenIn: EXPERIMENTAL_TEAMS, by: "pi-config/extensions/subagents/index.ts" },
+      teams: { provenIn: EXPERIMENTAL_TEAMS_RECEIVER, by: "pi-config/extensions/subagents/index.ts" },
     },
   },
   "experimental.plan-to-workers": {

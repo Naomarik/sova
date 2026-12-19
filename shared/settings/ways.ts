@@ -56,6 +56,7 @@ export const WAYS: readonly WayIn[] = [
     opens: ["any"],
     by: ["src/App.tsx", "src/lib/settings-nav.ts", "src/lib/settings/address.ts", "server/outreach/health.ts", "server/project-settings.ts"],
   }),
+  way({ id: "address.section", kind: "address", label: "#/settings/<tab>/section/<id>, a section of a screen", opens: ["any"], by: ["src/App.tsx", "src/lib/settings-nav.ts", "src/lib/settings/address.ts"] }),
   way({ id: "address.subagents", kind: "address", label: "The retired Subagents tab's address, Profiles now", opens: ["profiles"], by: ["src/lib/settings-nav.ts", "src/lib/settings/address.ts"] }),
   way({ id: "address.merge-queue-project", kind: "address", label: "#/settings/merge-queue/<project>", opens: ["merge-queue"], at: ["project"], by: ["src/lib/settings-nav.ts", "src/lib/settings/address.ts", "server/project-settings.ts"] }),
   way({ id: "address.accounts-provider", kind: "address", label: "#/settings/accounts/<provider>", opens: ["accounts"], at: ["account"], by: ["src/lib/settings-nav.ts", "src/lib/settings/address.ts"] }),

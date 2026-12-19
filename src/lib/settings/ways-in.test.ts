@@ -23,23 +23,26 @@ import {
   settingsOpenAt,
   settingsProjectFromHash,
   settingsSection,
+  settingsSections,
+  loadSettingsSections,
   settingsTabFromHash,
   tabNamed,
   type SettingsSection,
   type SettingsTab,
 } from "../settings-nav";
-import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, SEED_SECTIONS, type SectionsOf } from "./address";
+import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, type SectionsOf } from "./address";
 
 const isScreen = (id: string): id is Screen => (SCREENS as readonly string[]).includes(id);
 /** The screens a way opens: its own, or all 22 for "any" (an entry per screen). */
 const screensOf = (open: readonly (Screen | "any")[]): readonly Screen[] => (open.includes("any") ? [...SETTINGS_TABS] : (open as readonly Screen[]));
-/** TEMPORARY: the three deep-link sections, until builder a's page list is in the trunk and this reads pageOf(screen).sections. */
-const sections: SectionsOf = (screen) => (SEED_SECTIONS[screen] ?? []).map((id) => ({ id }));
+/** Each screen's sections, from Kit's pages: the same lookup the app's links resolve against. */
+await loadSettingsSections();
+const sections: SectionsOf = settingsSections;
 /** The Accounts provider tabs the address parser needs: the caller always passes them, so an unknown provider names nothing. */
 const addressOpts = { accounts: ACCOUNT_TABS };
 const file = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 /** The screen that owns a deep-link section id ("server" → general, "spec" → profiles, "overseer-limits" → overseer). */
-const ownersOf = (id: string): Screen[] => (Object.entries(SEED_SECTIONS) as [Screen, readonly string[]][]).filter(([, ids]) => ids.includes(id)).map(([s]) => s);
+const ownersOf = (id: string): Screen[] => SCREENS.filter((screen) => sections(screen).some((s) => s.id === id));
 
 test("every way is well formed, naming a real screen and known parts", () => {
   assert.ok(WAYS.length > 0, "the ways list is not empty");

@@ -119,6 +119,9 @@
 }
 .settings-page-save { white-space: nowrap; }
 
+/* Why a link opened the screen rather than the section it named. */
+.settings-page-notice { margin-bottom: var(--space-4); }
+
 /* A screen's own heading that repeats the title stays for screen readers only; a head row it held
    alone leaves the flow, so no empty row opens under the title. */
 .settings-panel :has(> .settings-repeated-title:only-child) { position: absolute; }

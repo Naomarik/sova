@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
+import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, settingsAddressFromHash, settingsHashNamesSection, settingsNotice, openSettingsAddress, settingsSections, loadSettingsSections, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
 
 test("Configure Spec opens Profiles at the Spec writer's row, and a plain open asks for none", () => {
   openProfiles({ section: "spec" });
@@ -110,6 +110,51 @@ test("#/settings/accounts/<provider> opens Accounts on that provider tab; anythi
   }
   assert.equal(settingsTabFromHash("#/settings/accounts/nope"), null);
   assert.equal(settingsTabFromHash("#/settings/merge-queue/prj_abc"), "merge-queue", "the project link is unchanged");
+});
+
+test("#/settings/<tab>/section/<id> opens that section of its screen; a section the screen lacks opens the screen and says why", async () => {
+  // The tab is known from the link alone; its sections are read from Kit's pages once a link names one.
+  assert.equal(settingsTabFromHash("#/settings/overseer/section/overseer-limits"), "overseer");
+  assert.equal(settingsHashNamesSection("#/settings/overseer/section/overseer-limits"), true);
+  for (const plain of ["#/settings/overseer", "#/settings/merge-queue/prj_abc", "#/settings/accounts/claude", "#/settings/overseer/section/Bad", "#/nope"]) {
+    assert.equal(settingsHashNamesSection(plain), false, plain);
+  }
+  await loadSettingsSections();
+  // Every section a screen lists opens at itself, on that screen and no other.
+  for (const tab of SETTINGS_TABS) {
+    for (const { id } of settingsSections(tab)) {
+      assert.deepEqual(settingsAddressFromHash(`#/settings/${tab}/section/${id}`), { tab, section: id }, `${tab}/${id}`);
+      for (const other of SETTINGS_TABS.filter((t) => t !== tab && !settingsSections(t).some((s) => s.id === id))) {
+        const at = settingsAddressFromHash(`#/settings/${other}/section/${id}`);
+        assert.equal(at?.tab, other, `${other}/${id}: the screen it names`);
+        assert.equal(at?.section, null, `${other}/${id}: another screen's section isn't this one's`);
+        assert.ok(at?.reason, `${other}/${id}: says why it stopped at the screen`);
+      }
+    }
+  }
+  assert.ok(settingsSections("overseer").some((s) => s.id === "overseer-limits"), "today's deep-link sections are listed");
+  assert.deepEqual(settingsAddressFromHash("#/settings/subagents/section/spec"), { tab: "profiles", section: "spec" }, "the retired id still opens Profiles");
+  assert.equal(settingsAddressFromHash("#/settings/nope/section/spec"), null, "an unknown screen opens nothing");
+  // An address opens where it points: Profiles' spec as Configure Spec does (a profile request at Models).
+  openSettingsAddress(settingsAddressFromHash("#/settings/profiles/section/spec")!);
+  assert.deepEqual([settingsOpenAt(), settingsSection(), profilesRequest()], ["profiles", "spec", { part: "models" }]);
+  closeSettings();
+  openSettingsAddress(settingsAddressFromHash("#/settings/overseer/section/overseer-limits")!);
+  assert.deepEqual([settingsOpenAt(), settingsSection(), settingsNotice()], ["overseer", "overseer-limits", null]);
+  openSettingsAddress(settingsAddressFromHash("#/settings/general/section/nope")!);
+  assert.deepEqual([settingsOpenAt(), settingsSection(), settingsNotice()?.tab], ["general", null, "general"]);
+  closeSettings();
+  clearSettingsSection();
+  clearProfilesRequest();
+  // A link's reason is said on its screen, and goes with the dialog.
+  const at = settingsAddressFromHash("#/settings/general/section/nope")!;
+  openSettings(at.tab, at.section, { notice: at.reason! });
+  assert.deepEqual(settingsNotice(), { tab: "general", text: at.reason });
+  openSettings("general");
+  assert.equal(settingsNotice(), null, "an open without a reason says none");
+  openSettings(at.tab, at.section, { notice: at.reason! });
+  closeSettings();
+  assert.equal(settingsNotice(), null);
 });
 
 test("openSettings asks Accounts for a provider tab, and closing forgets it", () => {

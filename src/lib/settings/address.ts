@@ -32,19 +32,6 @@ export interface SectionEntry {
 /** One screen's sections, in page order: the screen's page list. */
 export type SectionsOf = (screen: Screen) => readonly SectionEntry[];
 
-/**
- * TEMPORARY, until Kit's pages (`src/lib/settings-pages/`) are in the trunk: the deep-link sections
- * today's openers already ask for (`openSettings`'s `SettingsSection`), by screen: `general/server`,
- * `overseer/overseer-limits`, `profiles/spec`. The page list is the one registry of sections; its
- * files carry these ids, and like every section id they are append-only, since old links name them.
- * When the page list lands, this table goes: the tests read the page list's sections instead.
- */
-export const SEED_SECTIONS: Readonly<Partial<Record<Screen, readonly string[]>>> = {
-  general: ["server"],
-  overseer: ["overseer-limits"],
-  profiles: ["spec"],
-};
-
 /** A screen id that is no longer a screen: Subagents' screen is Profiles now. */
 const RETIRED_SCREENS: Readonly<Record<string, Screen>> = { subagents: "profiles" };
 

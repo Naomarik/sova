@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { MeshSettings, SummarizerSettings } from "../../shared/protocol";
 import { acceptMeshSave, meshChanges, meshDirty, meshDraft, meshDraftIssue, meshDraftOf, resetMeshDraft, sameMesh, setMeshDraft, setMeshSaved } from "./mesh-draft";
 import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEnabled, type ModelPolicy } from "./model-policy";
-import { createDraftStore, dirtyForms, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
+import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
 import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
 import "./decision-draft";
@@ -154,4 +154,21 @@ test("the footer's forms follow the rail: Frame's page list order, then name wit
   const order = real.map((f) => rail.indexOf(f.tab));
   assert.ok(order.every((i) => i >= 0), `a form's tab isn't in the rail: ${real.map((f) => f.tab)}`);
   assert.deepEqual(order, [...order].sort((a, b) => a - b), `forms not in rail order: ${real.map((f) => f.tab).join(", ")}`);
+});
+
+test("the footer's words: each form named as unsaved, the last save confirmed, a failure beside a partial save, a problem, saving, and nothing", () => {
+  const form = (label: string) => ({ label });
+  const base = { saving: false, dirty: [], problem: null, failed: [], lastSaved: [] };
+  // The four screens whose save-and-reload browser cases retired (General's Updates, Alignment,
+  // Notifications, Public links' visitor logging): their footer words are the page model's, pure here.
+  for (const label of ["Updates", "Alignment", "Phone Notifications", "Visitor logging"]) {
+    assert.equal(footerStatus({ ...base, dirty: [form(label)] }), `Unsaved: ${label}`, label);
+    assert.equal(footerStatus({ ...base, lastSaved: [form(label)] }), `Saved ${label}.`, label);
+  }
+  assert.equal(footerStatus({ ...base, dirty: [form("Models"), form("Request limits")] }), "Unsaved: Models, Request limits", "forms in the order given");
+  assert.equal(footerStatus({ ...base, lastSaved: [form("Models")], failed: [form("Delegate")] }), "Saved Models; Delegate failed.");
+  assert.equal(footerStatus({ ...base, failed: [form("Delegate")] }), "Delegate failed.");
+  assert.equal(footerStatus({ ...base, saving: true, dirty: [form("Updates")], problem: "Updates: bad" }), "Saving…", "saving first");
+  assert.equal(footerStatus({ ...base, dirty: [form("Updates")], problem: "Updates: bad", failed: [form("Delegate")] }), "Updates: bad", "the first problem names what holds Save");
+  assert.equal(footerStatus(base), "", "nothing to say");
 });

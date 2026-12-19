@@ -417,6 +417,27 @@ describe("R2 generator: each planned break turns its named test red", () => {
     await valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH]));
     await assert.rejects(valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH], { resetNeighbours: true })), /reset its neighbour organizations\.r2-switch/);
   });
+  test("a gate seeded as a neighbour keeps its dependents enabled, and the dependents are still checked as neighbours", async () => {
+    // Hand-off defaults' shape: a switch (organizations.photos) gates settings of the same form (enabledWhen). Seeding
+    // the gate off disabled its dependents; skipping one then discarded the whole form while the seeds stayed listed.
+    const ids = ["organizations.messages-max", "organizations.photos", "organizations.photo-mb", "organizations.photos-per-message"];
+    const decls = ids.map((id) => declOf(id) as Setting<any>);
+    const [target, gate, dependent] = decls as [Setting<any>, Setting<any>, Setting<any>];
+    assert.equal(dependent.enabledWhen?.setting, gate.id, "the case needs a dependent gated by a setting of its own form");
+    const real = (breaks: Breaks = {}): R2World => {
+      const w = stubWorld(decls, breaks);
+      return { ...w, makeForm: (s) => createForm(s, w.transport, plainCells) as FormBinding<any> as never };
+    };
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const spec = stubSpec(decls, "organizations", "Hand-off defaults");
+    await valid.run(target, spec, real());
+    await assert.rejects(valid.run(target, spec, real({ resetNeighbours: true })), new RegExp(`reset its neighbour ${dependent.id.replace(/\./g, "\\.")}`));
+    // A neighbour off for a reason outside the form (its gate is another form's, read as off) is left as stored.
+    const apart = [target, dependent];
+    const w = stubWorld(apart);
+    const offWorld: R2World = { ...w, makeForm: (s) => createForm(s, w.transport, plainCells, { outside: () => false }) as FormBinding<any> as never };
+    await valid.run(target, stubSpec(apart, "organizations", "Hand-off defaults"), offWorld);
+  });
   test("no sound check turns red for the same declaration", async () => {
     assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);
   });

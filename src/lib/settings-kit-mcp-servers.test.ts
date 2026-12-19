@@ -1014,13 +1014,15 @@ describe("Desk 3 P4: the component's own bindings hold the work", () => {
     assert.equal(w.live.source.rowUi("alpha").confirm, true, "alpha's remove confirm is open");
     assert.equal(w.live.source.signIn()?.rowId, "beta", "beta's sign-in dialog is open");
     w.live.source.pressEdit(alpha);
-    await pending; // the confirm was declined
     await flush();
+    // Assertions first, so a break that leaves the confirm or the dialog open fails at once, never waits.
     assert.equal(w.live.source.rowUi("alpha").confirm, false, "Edit closed the other server's remove confirm");
     assert.equal(w.live.source.signIn(), null, "Edit closed the other server's sign-in dialog");
     assert.ok(calls.some((c) => c.method === "DELETE" && c.path === "/api/mcp/rows/beta/sign-in"), "the sign-in in flight was cancelled at the server");
     const st = w.live.source.add();
     assert.equal(st.step === "form" && st.mode, "edit");
+    w.live.source.replyConfirm(alpha, false); // a break that left it open still lets the press settle here
+    await pending; // Edit declined the confirm
     w.live.dispose();
   });
 

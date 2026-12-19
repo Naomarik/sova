@@ -801,6 +801,17 @@ export function elementsOf(out: string, mark: string): string[] {
   return found;
 }
 
+/** Every element carrying `attr="value"`, whole (its tag through its matching close), in a string render. */
+export function elementsByAttribute(out: string, attr: string, value: string): string[] {
+  const found: string[] = [];
+  const needle = ` ${attr}="${value}"`;
+  for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
+    const el = elementAt(out, out.lastIndexOf("<", at));
+    if (el !== null) found.push(el);
+  }
+  return found;
+}
+
 /** What R1's failing facts say as their error: a server's own text, which a page never draws while its read failed. */
 export const R1_FACT_RAW = "r1: the fact's server said no";
 
@@ -1142,7 +1153,9 @@ export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<S
   const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
   for (const it of flat(items)) {
     if ("editor" in it) {
-      const roots = (out: string) => (it.settings as readonly string[]).flatMap((id) => elementsOf(out, id)).join("\n");
+      // The Editor host's marker element wraps everything the editor draws: R1 checks the editor's declared actions
+      // and facts against this drawn region (item 99's growth), not the union of its settings' marks.
+      const roots = (out: string) => elementsByAttribute(out, "data-editor", it.editor).join("\n");
       const declared = (it.actions ?? []) as readonly string[];
       for (const a of declared) if (!states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: declares action ${a}, whose mark isn't drawn inside it in any state`);
       for (const a of actions) if (!declared.includes(a) && states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: draws action ${a}, which it doesn't declare (actions)`);
@@ -1315,6 +1328,13 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
  * button) are their own screen's to check.
  */
 export function savingControlProblems(out: string, forms: readonly FormBinding<any>[], inFlight: FormBinding<any>): string[] {
+  // A declared action's ButtonRow (data-row on .row-button) belongs to no form: every control inside one is left out
+  // of the marked rows' saving ranges (item 99's growth), so an action inside an editor row is never judged by its form.
+  const actionRanges: { from: number; to: number }[] = [];
+  for (const m of out.matchAll(/<div\b[^>]*\bclass="[^"]*\brow-button\b[^"]*"[^>]*>/g)) {
+    const el = elementAt(out, m.index!) ?? "";
+    actionRanges.push({ from: m.index!, to: m.index! + el.length });
+  }
   // A setting's row, a composite's editor root and each part row its editor bound: a part's control follows the part.
   const ranges: { from: number; to: number; form: FormBinding<any>; id: string; binding: Editable }[] = [];
   for (const t of rowTargets(forms)) {
@@ -1328,6 +1348,7 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
   const problems: string[] = [];
   for (const m of out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)) {
     const at = m.index!;
+    if (actionRanges.some((r) => r.from <= at && at < r.to)) continue;
     const off = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
     const owner = ranges.filter((r) => r.from <= at && at < r.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
     if (!owner) {

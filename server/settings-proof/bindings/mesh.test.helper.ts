@@ -42,7 +42,6 @@ async function claudeSetup(): Promise<{ signedIn: boolean | null; connected: str
   const r = await accountSetup({ ...accountSetupSources, providers: async () => [], program: () => "/proof/claude", login: () => false, asked: async () => false, antigravity: () => false });
   return { signedIn: r.claude.signedIn, connected: r.connected };
 }
-const SETUP_OPEN = { pending: "a page already open keeps the account setup it last read until Settings closes, its tab is shown again or its poll asks: the page's modules load once per process here" } as const;
 const POOL_ASKS_AFRESH = "every give-back is b's own call, answered by this host's one pool agent, made at the mesh's start before any save, which asks whether this host may hold a login at each one";
 /** Settings → Accounts' ChatGPT row, as the page asks for it: whether a sign-out here reaches the computers sharing
     sign-ins, and whether this host keeps its sign-in to itself (API keys only). */
@@ -59,8 +58,6 @@ async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keys
     toldKeptHere: !!sectionNote(row)?.includes("this sign-in stays on this device"),
   };
 }
-/** An Accounts page already open keeps the row it loaded (createResource, once per mount) until it is opened again. */
-const ACCOUNTS_OPEN = { pending: "an Accounts page already open in another tab, which loads its row once when it opens: closed by an Accounts client test over that page's own reads (or the lead's meshInForce consumer move) — the page's modules load once per process here" } as const;
 
 /** The open page's mesh state, filled from GET /api/mesh as the page fills it: the client source every host-name reader shares. */
 async function meshPageName(env: ProofEnv): Promise<string> {
@@ -99,12 +96,13 @@ async function accountsBanner(env: ProofEnv): Promise<string | null> {
  * own reads, a fake server): this Node proof reads GET /api/mesh afresh at each look, and the none reason points at
  * the browser test that holds the already-open page itself (the form effect after a save, or the app's next poll).
  */
-const openPageNone = (seam: string, test: string) => ({
-  none: `the Node proof reads GET /api/mesh afresh at each look (${seam.split(" ")[0]}); the already-open page's follow is proven in ${test}`,
+const openPageNone = (seam: string, test: string, reads = "GET /api/mesh") => ({
+  none: `the Node proof reads ${reads} afresh at each look (${seam.split(" ")[0]}); the already-open page's follow is proven in ${test}`,
 });
 const MESH_PAGE_OPEN = 'src/lib/mesh-page-open.browser.test.ts ("an already-open page\'s host name takes the saved name without a reload")';
 const MESH_PAGE_DOOR_OPEN = 'src/lib/mesh-page-open.browser.test.ts ("an already-open Mesh page takes the saved front door without a reload")';
 const ACCOUNTS_BANNER_OPEN_NONE = 'src/lib/accounts-banner-open.browser.test.ts ("an already-open Accounts page takes the keys-only banner from a save in Settings → Mesh without a reload")';
+const ACCOUNTS_PAGE_OPEN = 'src/lib/accounts-mesh-open.browser.test.ts ("an already-open Accounts page follows a changed host name, Logins switch and subscriptions without a reload")';
 /**
  * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET
  * /api/settings/accounts/keys's meshSharesLogins): whether it asks to remove the key here and on the mesh computers.
@@ -345,13 +343,13 @@ export const MESH_BINDINGS = {
           seam: "server/claude-accounts.ts ClaudeAccountsService.info's deviceLabel (GET /api/claude/accounts, as Settings → Accounts loads its Claude logins): the name it gives this device",
           observe: async (env) => (await claudeAccounts(env)).device.label,
           expect: (v: string | null) => v ?? hostId,
-          opened: ACCOUNTS_OPEN,
+          opened: openPageNone("server/claude-accounts.ts", ACCOUNTS_PAGE_OPEN, "GET /api/claude/accounts"),
         },
         {
           seam: "server/claude-pool/index.ts mountClaudePool's selfLabel (the pool agent's view in GET /api/claude/accounts, Settings → Accounts' pool and its devices): the name the pool gives this device",
           observe: async (env) => (await claudeAccounts(env)).pool?.devices.find((d) => d.self)?.label ?? null,
           expect: (v: string | null) => v ?? hostId,
-          opened: ACCOUNTS_OPEN,
+          opened: openPageNone("server/claude-pool/index.ts", ACCOUNTS_PAGE_OPEN, "GET /api/claude/accounts"),
         },
       ],
       "open-chats": [
@@ -518,13 +516,13 @@ export const MESH_BINDINGS = {
           seam: "server/openai-login.ts OpenAiLoginService.info over defaultMeshSharesLogins (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): whether signing out here reaches the computers that share sign-ins",
           observe: chatGptRow,
           expect: (v: boolean) => ({ sharesSignIns: v, keysOnly: false, toldShared: v, toldKeptHere: false }),
-          opened: ACCOUNTS_OPEN,
+          opened: openPageNone("server/openai-login.ts", ACCOUNTS_PAGE_OPEN, "GET /api/settings/accounts/openai"),
         },
         {
           seam: "server/provider-keys.ts ProviderKeys' listing over defaultMeshSharesLogins (GET /api/settings/accounts/keys, the Keys tab's Remove question as src/lib/provider-keys.ts removeQuestion asks it): whether removing a key here removes it on the computers that get logins",
           observe: keysRemoveAsks,
           expect: (v: boolean) => ({ sharesLogins: v, everywhere: v }),
-          opened: ACCOUNTS_OPEN,
+          opened: openPageNone("server/provider-keys.ts", ACCOUNTS_PAGE_OPEN, "GET /api/settings/accounts/keys"),
         },
       ],
     },
@@ -565,13 +563,13 @@ export const MESH_BINDINGS = {
           seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): a keys-only host's sign-in kept to itself",
           observe: chatGptRow,
           expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys", toldShared: v !== "api-keys", toldKeptHere: v === "api-keys" }),
-          opened: ACCOUNTS_OPEN,
+          opened: openPageNone("server/openai-login.ts", ACCOUNTS_PAGE_OPEN, "GET /api/settings/accounts/openai"),
         },
         {
           seam: "server/account-setup.ts accountSetup over accountSetupSources' borrowable (the pool agent's view, as GET /api/settings/accounts/setup answers; only the outer sources stand in: no login's files here, a Claude program that says it is signed out, no provider and no Antigravity): whether Claude counts as signed in through a login of the pool this host can borrow",
           observe: claudeSetup,
           expect: (v: string) => ({ signedIn: v !== "api-keys", connected: v === "api-keys" ? "no" : "yes" }),
-          opened: SETUP_OPEN,
+          opened: openPageNone("server/account-setup.ts", ACCOUNTS_PAGE_OPEN, "GET /api/settings/accounts/setup"),
         },
       ],
       page: {

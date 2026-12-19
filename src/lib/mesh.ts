@@ -43,6 +43,18 @@ export function followMeshSubscriptions(refetch: () => unknown): void {
   const keysOnly = createMemo(meshKeysOnly);
   createEffect(on(keysOnly, () => void refetch(), { defer: true }));
 }
+/** Whether this host's Logins switch is on, as GET /api/mesh's sync line last said. */
+export const meshLoginsOn = (): boolean => state()?.sync.find((s) => s.category === "logins")?.enabled ?? false;
+/** Read again when this host's name in the mesh state changes after the page opened, never at its first read. */
+export function followMeshHostName(refetch: () => unknown): void {
+  const name = createMemo(() => selfName(state()));
+  createEffect(on(name, () => void refetch(), { defer: true }));
+}
+/** Read again when this host's Logins switch changes after the page opened, never at its first read. */
+export function followMeshLogins(refetch: () => unknown): void {
+  const logins = createMemo(meshLoginsOn);
+  createEffect(on(logins, () => void refetch(), { defer: true }));
+}
 export const peerInfo = (id: string): PeerStatus | undefined => meshPeers().find((p) => p.id === id);
 /** What a host is called in the UI: its label, else its id. */
 export const hostLabel = (id: string): string => peerInfo(id)?.label || id;

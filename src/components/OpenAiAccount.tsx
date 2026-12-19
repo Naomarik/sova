@@ -1,6 +1,7 @@
 import { createEffect, createResource, createSignal, onCleanup, Show } from "solid-js";
 import { cancelOpenAiLogin, fetchUsage, getOpenAiAccount, getOpenAiLogin, sendOpenAiLoginAnswer, signOutOpenAi, startOpenAiLogin } from "../lib/api";
 import { readAccountSetup } from "../lib/account-setup";
+import { followMeshLogins, followMeshSubscriptions } from "../lib/mesh";
 import { loadModels } from "../lib/models";
 import { EXPIRED_TEXT, failedText, flowOpen, introText, type OpenAiAccountInfo, type OpenAiLoginFlow, sectionNote, signedInFacts, signOutText, standingOf } from "../lib/openai-login";
 import { TextField } from "./form";
@@ -19,6 +20,9 @@ const USAGE_TRY_MS = 2500;
  */
 export function OpenAiAccountSection() {
   const [info, { mutate, refetch }] = createResource(getOpenAiAccount);
+  // The row's words follow the Logins switch and "Sync subscriptions to this host" while the page is open.
+  followMeshLogins(refetch);
+  followMeshSubscriptions(refetch);
   const loaded = () => (info.error ? undefined : info());
   /** OpenAI's latest usage reading: its plan, and whether the sign-in stopped working. */
   const readUsage = () => fetchUsage().then((u) => u.providers.find((p) => p.id === "openai")).catch(() => undefined);

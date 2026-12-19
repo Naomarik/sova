@@ -12,5 +12,6 @@ await r1Render("summaries", {
   editors: "SUMMARIES_EDITORS",
   facts: "SUMMARIES_FACTS",
   options: "SUMMARIES_FORM_OPTIONS",
+  offer: "SUMMARIES_OFFER",
   states: "SUMMARIES_STATES",
 });

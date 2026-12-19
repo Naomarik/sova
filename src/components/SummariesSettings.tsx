@@ -11,10 +11,16 @@ import { PAGE } from "../lib/settings-pages/summaries";
 import { FALLBACK_SWITCH } from "../lib/settings-forms/summaries";
 import { summarizerIssue } from "../lib/summarizer-form";
 import { copyText, home } from "../lib/ui-state";
-import { PageView, type FormWords, type MultiFormWords } from "./form/page";
+import { PageView, type FormWords, type MultiFormWords, type OfferRead } from "./form/page";
 import { readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { Banner, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
+
+/** The screen's live offer read (Kit item 107): Delegate's offer's failure and the read again Check Again runs. */
+export const SUMMARIES_OFFER: OfferRead = {
+  failed: () => optionsErrorNow(),
+  retry: () => void loadDelegateOptions(),
+};
 
 /** The words each form's failures are said in (SUM-005, SUM-013, SUM-018, SUM-027), and the page's one failed-read title (SUM-005). */
 export const SUMMARIES_WORDS: MultiFormWords = Object.assign(
@@ -154,20 +160,6 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
           Checking which models each backend offers…
         </p>
       </Show>
-      <Show when={optionsErrorNow()}>
-        <div data-item="summaries.line-models#options-unchecked">
-          <Banner
-            tone="warn"
-            title="Couldn't check which models are offered."
-            body="Your saved choices stay, marked not verified."
-            action={
-              <button type="button" class="button button-sm" disabled={field.disabled() !== null} onClick={() => void loadDelegateOptions()}>
-                Check Again
-              </button>
-            }
-          />
-        </div>
-      </Show>
       <Show when={draft()}>
         {(d) => (
           <>
@@ -277,7 +269,7 @@ export const SUMMARIES_FACTS: Readonly<Record<string, FactBinding>> = { "summari
  */
 export function SummariesSettings() {
   onMount(() => void openSummaries());
-  return <PageView page={PAGE} forms={[summariesForm, titlesForm]} words={SUMMARIES_WORDS} views={SUMMARIES_VIEWS} editors={SUMMARIES_EDITORS} facts={SUMMARIES_FACTS} />;
+  return <PageView page={PAGE} forms={[summariesForm, titlesForm]} words={SUMMARIES_WORDS} views={SUMMARIES_VIEWS} editors={SUMMARIES_EDITORS} facts={SUMMARIES_FACTS} offer={SUMMARIES_OFFER} />;
 }
 
 export { SUMMARIES_FORM_OPTIONS } from "../lib/summaries-draft";

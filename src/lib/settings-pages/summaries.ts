@@ -21,7 +21,7 @@ export const PAGE = {
       items: [
         { view: "summary-intro", parts: ["frame:summaries#intro"] },
         { reset: ["summaries.line-models"], label: "Reset to Defaults", part: "summaries.line-models#reset" },
-        { editor: "summary-line", settings: ["summaries.line-models"] },
+        { editor: "summary-line", settings: ["summaries.line-models"], copy: { unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" } } },
       ],
     },
     {

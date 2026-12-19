@@ -7,5 +7,6 @@ export {
   SUMMARIES_EDITORS,
   SUMMARIES_FACTS,
   SUMMARIES_FORM_OPTIONS,
+  SUMMARIES_OFFER,
 } from "../components/SummariesSettings";
 export { SUMMARIES_STATES } from "./summaries-states.test.helper";

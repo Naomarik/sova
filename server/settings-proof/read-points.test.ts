@@ -8,8 +8,9 @@
  *    answer is an InForce (value, stored, why);
  *  - nothing waits that its read point already answers, or that isn't its store's;
  *  - a registered read point's test (read-point-*.test.ts, the one that calls it) rewrites the file by hand through
- *    read-point.test.helper.ts handEdit, which keeps the file's size and time and asserts both held: a cache keyed on
- *    them comes back stale there, where a hand edit that changes either is no test of it.
+ *    read-point.test.helper.ts handEdit, which owns the order (set the time, read, rewrite keeping size, mtime and inode,
+ *    read again) and asserts the stat held: a cache keyed on them comes back stale there, where a hand edit that changes
+ *    either, or a read primed before the time is set, is no test of it.
  * A setting's store isn't in its type, so only this test holds a read point to its store. And every kind of hand-off
  * (HANDOFF_KINDS) has its record tests: the start (the kit's handOffProblems, the build-twice check, each obliged
  * follower) in the unit tier, and the sweep over every other setting in the integration tier.
@@ -83,7 +84,7 @@ describe("every read point's test edits its file by hand, keeping its size and t
       assert.deepEqual(
         mine.filter((t) => !editsKeepingStat(t.text)).map((t) => t.file),
         [],
-        `rewrite the file by hand with read-point.test.helper.ts handEdit (same size, its time set back with still): a cache keyed on size and mtime is missed otherwise`,
+        `rewrite the file by hand with read-point.test.helper.ts handEdit (it reads, rewrites keeping size, mtime and inode, and reads again): a cache keyed on size and mtime is missed otherwise`,
       );
     });
   }

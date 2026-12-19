@@ -15,7 +15,7 @@ import { placesOf, settingsList, isSetting, STORES, type Setting, type Store } f
 import { stateRoot } from "../state-root";
 import { readWebSettings, reviewInForce, writeWebSettings } from "../web-settings";
 import { importsOf } from "./imports.test.helper";
-import { handEdit, still } from "./read-point.test.helper";
+import { handEdit } from "./read-point.test.helper";
 
 const ID = "alignment.review";
 const DECL = settingsList().find((d): d is Setting => isSetting(d) && d.id === ID)!;
@@ -37,10 +37,9 @@ describe("alignment.review's read point follows every write", () => {
       assert.ok(!("error" in writeWebSettings({ alignment: { review: a } })));
       assert.deepEqual(reads(), all(a), "after the first save");
       assert.ok(!("error" in writeWebSettings({ alignment: { review: b } })));
-      still(FILE());
-      assert.deepEqual(reads(), all(b), "after the second save");
-      handEdit(FILE(), (doc) => ({ ...doc, alignment: { review: a } }));
-      assert.deepEqual(reads(), all(a), "after the hand edit");
+      const edited = handEdit(FILE(), (doc) => ({ ...doc, alignment: { review: a } }), reads);
+      assert.deepEqual(edited.before, all(b), "after the second save");
+      assert.deepEqual(edited.after, all(a), "after the hand edit");
       assert.deepEqual(reviewInForce(), { value: a, why: "stored", stored: a });
     });
 });

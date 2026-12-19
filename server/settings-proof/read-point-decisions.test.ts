@@ -19,7 +19,7 @@ import { isSetting, placesOf, settingsList, STORES, valueAt, type Setting, type 
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
 import type { DecisionSettings } from "../../shared/protocol";
 import { importsOf } from "./imports.test.helper";
-import { handEdit, pairs, setAt, still } from "./read-point.test.helper";
+import { handEdit, pairs, setAt, type HandEdited } from "./read-point.test.helper";
 import { decisionsFile, decisionsInForce, parseDecisionSettings, readDecisionSettings, writeDecisionSettings, type DecisionsInForce } from "../decide-settings";
 import { createDecisionRuntime } from "../decide-runtime";
 import { decisionsInfo } from "../decide-routes";
@@ -65,16 +65,20 @@ function reads(id: Id): Record<string, unknown> {
 const all = (v: unknown) => ({ decisionsInForce: v, readDecisionSettings: v, "GET /api/settings/decisions": v, "the checks' runtime": v });
 
 /**
- * By hand (the shared handEdit: in place, the same inode, byte length and time; the owner's indentation and a long
+ * By hand (the shared handEdit: it reads, rewrites in place keeping the inode, byte length and time, and reads again; the owner's indentation and a long
  * field the step doesn't read free the room). Too long: the room field gives its room back, at its shortest.
  */
-function handEditKey(key: string, v: unknown): void {
+function handEditKey<R>(key: string, v: unknown, read: () => R): HandEdited<R> {
   const file = decisionsFile();
   const size = statSync(file).size;
-  handEdit(file, (doc) => {
-    const next = setAt(doc, key, v);
-    return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "exclusions" ? "fallback" : "exclusions", key === "exclusions" ? null : []), key, v);
-  });
+  return handEdit(
+    file,
+    (doc) => {
+      const next = setAt(doc, key, v);
+      return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "exclusions" ? "fallback" : "exclusions", key === "exclusions" ? null : []), key, v);
+    },
+    read,
+  );
 }
 
 describe("decisions' read point follows every write", () => {
@@ -94,10 +98,9 @@ describe("decisions' read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(a), "after the first save");
         save(id, b);
-        still(decisionsFile());
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        handEditKey(KEY[id], a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = handEditKey(KEY[id], a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         assert.equal(decisionsInForce()[id].why, "stored");
       });
 });

@@ -17,7 +17,7 @@ import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { importsOf } from "./imports.test.helper";
-import { handEdit, still } from "./read-point.test.helper";
+import { handEdit, type HandEdited } from "./read-point.test.helper";
 import { alignInForce, alignInForcePick, alignSettingsFile, alignSettingsInfo, saveAlignSettingsBody, type AlignInForce } from "../align-settings";
 
 type Id = keyof AlignInForce;
@@ -48,17 +48,21 @@ function reads(id: Id): Record<string, unknown> {
 const all = (v: unknown) => ({ "alignInForce": v, "GET /api/settings/align": v, "a chat with no pick": v });
 
 /**
- * By hand (the shared handEdit: in place, the same inode, byte length and time), the field written out even when it
- * is the default. When the field adds more than the owner's indentation frees, the other fields take their shortest
+ * By hand (the shared handEdit: it reads, rewrites in place keeping the inode, byte length and time, and reads again),
+ * the field written out even when it is the default. When the field adds more than the owner's indentation frees, the other fields take their shortest
  * values, which this test never reads.
  */
-function handEditField(field: string, v: unknown): void {
+function handEditField<R>(field: string, v: unknown, read: () => R): HandEdited<R> {
   const file = alignSettingsFile();
   const size = statSync(file).size;
-  handEdit(file, (doc) => {
-    const next = { ...doc, [field]: v };
-    return JSON.stringify(next).length <= size ? next : { ...doc, style: "pm", visuals: true, [field]: v };
-  });
+  return handEdit(
+    file,
+    (doc) => {
+      const next = { ...doc, [field]: v };
+      return JSON.stringify(next).length <= size ? next : { ...doc, style: "pm", visuals: true, [field]: v };
+    },
+    read,
+  );
 }
 
 describe("align's read point follows every write", () => {
@@ -77,10 +81,9 @@ describe("align's read point follows every write", () => {
         assert.ok(!("error" in saveAlignSettingsBody(body(field, a))));
         assert.deepEqual(reads(id), all(a), "after the first save");
         assert.ok(!("error" in saveAlignSettingsBody(body(field, b))));
-        still(alignSettingsFile());
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        handEditField(field, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = handEditField(field, a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         assert.equal(alignInForce(null)[id].why, "stored");
       });
 });

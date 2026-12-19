@@ -36,6 +36,8 @@ export const MERGE_QUEUE = screen("merge-queue", {
     save: "immediate",
     // Only turning it off with work in line asks (src/lib/queue-switch.ts switchRefusal, the server's needs-confirm).
     confirm: "Turn off the merge queue?",
+    // Turn Off Queue (busy "Turning Off…") shows only in the 409 needs-confirm panel (a passing state).
+    parts: [{ key: "turn-off", label: "Turn Off Queue", find: false }],
     followers: [
       {
         context: "merge-queue",
@@ -72,6 +74,11 @@ export const MERGE_QUEUE = screen("merge-queue", {
     store: "merge-queue-strategy",
     key: "how",
     save: "immediate",
+    // Save on This Computer and Clear Override show only in the pending override editor / with an override in force.
+    parts: [
+      { key: "save", label: "Save on This Computer", find: false },
+      { key: "clear", label: "Clear Override", find: false },
+    ],
     followers: [{ context: "merge-queue", when: "next-landing", note: "how a tested branch lands, over the project's choice", by: ["server/merge-queue/queue.ts", "server/merge-queue/strategy.ts"] }],
   }),
   "merge-queue.squash": setting<boolean>({
@@ -140,6 +147,11 @@ export const MERGE_QUEUE = screen("merge-queue", {
     store: "merge-queue-scan",
     key: "level",
     save: "immediate",
+    // Save on This Computer and Clear Override show only in the pending override editor / with an override in force.
+    parts: [
+      { key: "save", label: "Save on This Computer", find: false },
+      { key: "clear", label: "Clear Override", find: false },
+    ],
     followers: [{ context: "merge-queue", when: "next-landing", note: "the scan, over the project's choice", by: ["server/merge-queue/queue.ts", "server/merge-queue/scan-level.ts", "server/merge-queue/setup-map.ts"] }],
   }),
   "merge-queue.checks": setting<unknown[] | "none" | null>({
@@ -195,6 +207,8 @@ export const MERGE_QUEUE = screen("merge-queue", {
     store: "merge-queue-models",
     key: "review",
     save: "immediate",
+    // Use New-Chat Model clears an explicit pick: shown only while one is picked (a passing state).
+    parts: [{ key: "use-new-chat-model", label: "Use New-Chat Model", find: false }],
     followers: [{ context: "merge-queue", when: "next-review", note: "the reviewer's model and thinking; a review already running keeps its own", by: ["server/merge-queue/reviewer.ts"] }],
   }),
   "merge-queue.thread-model": setting<{ model: string; thinking?: string } | null>({
@@ -208,6 +222,8 @@ export const MERGE_QUEUE = screen("merge-queue", {
     store: "merge-queue-models",
     key: "thread",
     save: "immediate",
+    // Use New-Chat Model clears an explicit pick: shown only while one is picked (a passing state).
+    parts: [{ key: "use-new-chat-model", label: "Use New-Chat Model", find: false }],
     followers: [{ context: "merge-queue", when: "next-merge-thread", note: "the merge thread's model and thinking, from its next fresh thread", by: ["server/merge-queue/thread.ts"] }],
   }),
   "merge-queue.save-project": action({
@@ -220,6 +236,17 @@ export const MERGE_QUEUE = screen("merge-queue", {
     // branch the project lands by; its words are built by the screen's own function.
     confirm: "what is saved to .sova/project.json and how (one commit on the target, a PR, an MR or a pushed branch)",
     confirmBy: { module: "src/lib/merge-queue-settings.ts", name: "saveConfirmWords" },
+    // The save button's words by landing method and state: commit "Save to {target}" is the local project's own
+    // (findable); the other methods' verbs and the waiting words are variants or passing states (no find rows);
+    // Cancel Save shows only while a save waits.
+    parts: [
+      { key: "commit", label: "Save to {target}" },
+      { key: "when-it-finishes", label: "Save When It Finishes", find: false },
+      { key: "open-pr", label: "Open a PR", find: false },
+      { key: "open-mr", label: "Open an MR", find: false },
+      { key: "push-branch", label: "Push a Branch", find: false },
+      { key: "cancel-waiting", label: "Cancel Save", find: false },
+    ],
     effects: [{ context: "merge-queue", when: "at-once", note: "commits the project's merge settings to its target, or publishes them for a request; a save while a check runs waits behind it", by: ["server/merge-queue/settings-routes.ts"] }],
   }),
   "merge-queue.setup-chat": action({

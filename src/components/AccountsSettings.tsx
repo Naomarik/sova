@@ -1,7 +1,8 @@
-import { createEffect, lazy, on, onCleanup, onMount, Suspense } from "solid-js";
+import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { accountSetup, followAccountSetup, followAccountSetupSubscriptions, readAccountSetup } from "../lib/account-setup";
 import { createAccountsScreen, type AccountsEditorCtx } from "../lib/accounts-screen";
 import type { EditorProps } from "../../shared/settings-kit";
+import { drawAccountsShell } from "../lib/accounts-shell";
 import { ACCOUNTS_WORDS, ACCOUNTS_BUSY_REASON, createAccountsLive, isPart, makeAccountsForm, storedTab, type AccountPart } from "../lib/settings-forms/accounts";
 import { PAGE } from "../lib/settings-pages/accounts";
 import { followMeshHostName, followMeshLogins, followMeshSubscriptions } from "../lib/mesh";
@@ -11,20 +12,12 @@ import { accountTabRequest } from "../lib/settings-nav";
 import { PageView } from "./form/page";
 import "./ProviderKeys.css";
 
-/** The editor's drawing is its own chunk, loaded once when the screen opens (src/lib/accounts-editor.tsx). */
-const Editor = lazy(async () => {
-  const m = await import("../lib/accounts-editor");
-  return { default: (p: { props: EditorProps<any>; ctx: AccountsEditorCtx }) => m.drawAccountsEditor(p.props, p.ctx) };
-});
-
 export const accountsLive = createAccountsLive(solidCells);
 export const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
 export const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, {
-  editor: (props, ctx) => (
-    <Suspense fallback={null}>
-      <Editor props={props} ctx={ctx} />
-    </Suspense>
-  ),
+  // The panel (src/lib/accounts-parts.tsx) draws in the entry chunk; each provider's editor (src/lib/accounts-shell.tsx)
+  // loads when its part is opened, so opening Accounts costs the entry plus at most the opening part's editor.
+  editor: (props: EditorProps<any>, ctx: AccountsEditorCtx) => drawAccountsShell(props, ctx),
 });
 
 /** The words the screen's one failed-read / failed-save banner says. */

@@ -111,6 +111,9 @@ test("Reset stages removal and carries its declared effect to save once; unsaved
   assert.ok(!(form.field("profiles.yours" as never).value() as any).rows.some((r: any) => r.key === "user:balanced"), "the saved copy row is gone from the draft");
   const next = { "profiles.yours": form.field("profiles.yours" as never).value(), "profiles.helpers": form.field("profiles.helpers" as never).value(), "profiles.default": form.field("profiles.default" as never).value() } as Record<string, unknown>;
   assert.deepEqual(editEffects(next), [{ setting: "profiles.yours", route: "/api/profiles/mine/delete", method: "POST", body: { key: "user:balanced", reset: true } }], "the declared effect is carried once, with {key} filled");
+  const out = await form.save();
+  assert.equal(out.status, "saved");
+  assert.deepEqual(writes(world).map((w) => [w.method, w.path, w.body]), [["POST", "/api/profiles/mine/delete", { key: "user:balanced", reset: true }]], "the declared effect runs once at save, never at the press");
   clearEditEffects();
 
   // Unsaved built-in edit: reset restores the built-in as read and stages no effect (draft clean).

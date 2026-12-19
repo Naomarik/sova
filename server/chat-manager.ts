@@ -1455,6 +1455,8 @@ class ChatSession {
   /** What this chat's align mode started with (review, Visuals), set by openSession; null in a chat built
       without it (tests), which then reads the vis tools from its mode alone and sends no `alignReview`. */
   alignLaunch: AlignLaunch | null = null;
+  /** The launch flags its runtime's last build handed pi (read only by the chat's hand-off record): null until one is read. */
+  handedFlags: () => OpenFlags | null = () => null;
   /** The `sova-loadout` entry this runtime was built with, and the loader's unfiltered lists
       (§chat.transcript/setup-card-toggles). Null for a special session, which keeps its own loadout. */
   loadoutState: LoadoutState | null = null;
@@ -5487,7 +5489,14 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       }
     : build;
   try {
-    const host = new PiChatHost(await file.start(openCwd, placed));
+    // What pi is handed as the flags, kept as it reads them (the chat's hand-off record reads them back).
+    const handed: { flags: OpenFlags | null } = { flags: null };
+    const host = new PiChatHost(
+      await file.start(openCwd, async (o) => {
+        const b = await placed(o);
+        return { ...b, flags: () => (handed.flags = b.flags()) };
+      }),
+    );
     let unregisterUsage: (() => void) | undefined;
     const chat = new ChatSession(path, host, () => {
       unregisterUsage?.();
@@ -5495,6 +5504,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       onDisposed();
     });
     chat.sendKeys = sendKeys;
+    chat.handedFlags = () => handed.flags;
     chat.cwdFallback = fallback;
     chat.modesApply = modes.applies;
     chat.modesSource = () => modes.handle;

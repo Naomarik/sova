@@ -4,22 +4,28 @@
  * changes in turn. Pure test machinery, unit tier: no process, no socket (the settings proof's in-process app saves).
  *
  * Per kind:
- *  - stable: two builds over an unchanged world are equal byte for byte (a time, a pid, a path outside the world or a
- *    random id would make every comparison below lie);
- *  - each setting a follower obliges (its context in `contexts`, its `by` naming a module of `carries` or none) is
- *    saved through its screen's own save (the proof binding's `save`) at each value its proof tries, and the record is
- *    built after each: if every value leaves the record as it was, the follower is DEAD;
- *  - every other setting followed in its contexts (by a module the record doesn't carry) is saved the same way: if any
- *    value changes the record, it is an UNDECLARED consumer.
+ *  - stable: two builds over an unchanged world are equal byte for byte, and the record names no path outside the
+ *    world's roots, no process id and no time near now (a second build in the same process would share those);
+ *  - each setting a follower obliges (its context in `contexts`, its `by` naming a module of `carries` or none, and its
+ *    declared moment one at which this record is handed over, the kind's `moments`) is saved through its screen's own
+ *    save (the proof binding's `save`) at each value its proof tries, and the record is built after each: if every
+ *    value leaves the record as it was, the follower is DEAD;
+ *  - a follower in a carried module at another moment (a turn's gate, a loop's check) is declared and not obliged: its
+ *    setting may change the record or not;
+ *  - every other non-secret setting, followed in these contexts or not, is saved the same way: if any value changes
+ *    the record, it is an UNDECLARED consumer, and if no value could be written at all the test fails (a setting
+ *    nothing wrote is no evidence). The only exception is a setting the kind names as written elsewhere, with the
+ *    test file that proves it, which must exist and name it.
  * Each setting starts from the world as `prepare` and `base` left it, and its store's file is put back after it.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SETTINGS, type SettingId } from "../../shared/settings";
-import { isSetting, type Context, type Setting } from "../../shared/settings/declare";
+import { isSetting, type Context, type Moment, type Setting } from "../../shared/settings/declare";
 import type { HandOff, HandOffWorld, Json } from "../../shared/settings-kit/read-point";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { edgesOf, isActionBinding, isPending, valuesOf, type ProofEnv, type SettingBinding } from "./engine.test.helper";
@@ -32,27 +38,33 @@ export interface Case {
   /** The contexts of `contexts` whose follower obliges this record to change; empty: it must not change it. */
   obliged: Context[];
   /** Every follower of the kind's contexts, for the finding's words. */
-  followers: { context: Context; by: readonly string[] }[];
+  followers: { context: Context; when: Moment; by: readonly string[] }[];
 }
 
 const declFor = (id: string): Setting<any> => (SETTINGS as unknown as Record<string, Setting<any>>)[id]!;
 const decls = (): Setting<any>[] => Object.values(SETTINGS as Record<string, unknown>).filter((d): d is Setting<any> => isSetting(d as never));
 
 /**
- * The settings a kind's record test varies: those with a follower in its contexts, obliged when that follower's `by`
- * names a module the record carries (or none). Secrets are never written.
+ * How each non-secret setting stands to a kind's record. `obliged`: a follower in its contexts whose `by` names a module
+ * the record carries (or none) and whose moment is one of `moments`. `later`: such a follower only at other moments
+ * (declared, so free to change the record or not; never varied). `others`: every other non-secret setting, those with
+ * no follower in these contexts included. Secrets are never written.
  */
-export function casesOf(h: Pick<HandOff, "contexts" | "carries">): { obliged: Case[]; others: Case[] } {
+export function casesOf(h: Pick<HandOff, "contexts" | "carries">, moments: readonly Moment[]): { obliged: Case[]; later: Case[]; others: Case[] } {
   const obliged: Case[] = [];
+  const later: Case[] = [];
   const others: Case[] = [];
   for (const d of decls()) {
     if (d.secret) continue;
-    const followers = d.followers.filter((f) => h.contexts.includes(f.context)).map((f) => ({ context: f.context, by: f.by }));
-    const ob = [...new Set(followers.filter((f) => f.by.length === 0 || f.by.some((m) => h.carries.includes(m))).map((f) => f.context))];
-    if (ob.length) obliged.push({ id: d.id as SettingId, obliged: ob, followers });
-    else if (followers.length) others.push({ id: d.id as SettingId, obliged: ob, followers });
+    const followers = d.followers.filter((f) => h.contexts.includes(f.context)).map((f) => ({ context: f.context, when: f.when, by: f.by }));
+    const carried = followers.filter((f) => f.by.length === 0 || f.by.some((m) => h.carries.includes(m)));
+    const ob = [...new Set(carried.filter((f) => moments.includes(f.when)).map((f) => f.context))];
+    const c = { id: d.id as SettingId, obliged: ob, followers };
+    if (ob.length) obliged.push(c);
+    else if (carried.length) later.push(c);
+    else others.push(c);
   }
-  return { obliged, others };
+  return { obliged, later, others };
 }
 
 /** The first path at which two JSON values differ ("" for the whole). */
@@ -68,19 +80,90 @@ export function firstDiff(a: unknown, b: unknown, at = ""): string | null {
   return at || "(whole record)";
 }
 
+const REPO = join(import.meta.dirname, "..", "..");
 /** Plain JSON with the world's paths named, so a record never holds where this run's scratch dir happens to be. */
 export function normalized(v: unknown, world: HandOffWorld): Json {
-  const roots = [world.project && ["<PROJECT>", world.project], [`<STATE>`, world.stateDir], ["<AGENT>", world.agentDir]].filter(Boolean) as [string, string][];
+  // The world's own roots, then this checkout (the code's own files a record names) and the run's home folder.
+  const roots = [world.project && ["<PROJECT>", world.project], [`<STATE>`, world.stateDir], ["<AGENT>", world.agentDir], ["<REPO>", REPO], ["<HOME>", homedir()]].filter(Boolean) as [string, string][];
   const text = JSON.stringify(v, (_k, x) => (typeof x === "function" ? undefined : x)) ?? "null";
   let out = text;
   for (const [name, root] of roots) out = out.split(root).join(name);
   return JSON.parse(out) as Json;
 }
 
+const DAY = 86_400_000;
+/**
+ * A path only this run or machine has: under this process's temp or home folder, this checkout, the folder it runs
+ * in, or any user's home or temp folder. A system path the code names (/proc, /dev/fd) is the same everywhere.
+ */
+const runPath = (p: string): boolean =>
+  [tmpdir(), homedir(), REPO, process.cwd()].some((r) => r.length > 1 && (p === r || p.startsWith(`${r}/`))) || /^\/(home|Users|root|tmp|private|var\/folders|run\/user)(\/|$)/.test(p);
+/**
+ * What in a normalized record could only be this run's: an absolute path whose first folder exists on this machine (the
+ * world's own are named by now), this process's id, or a time within a month of now (ms or s since the epoch, or an
+ * ISO date and time). Two builds in one process share all three, so the stability check can't see them otherwise.
+ */
+export function leaksIn(record: unknown, pid = process.pid, now = Date.now()): string[] {
+  const out: string[] = [];
+  const near = (n: number) => Math.abs(n - now) < 31 * DAY || Math.abs(n * 1000 - now) < 31 * DAY;
+  const pidRe = new RegExp(`(?<![\\w.])${pid}(?![\\w])`);
+  const text = (v: string, at: string) => {
+    for (const m of v.matchAll(/(?<![\w.~<>:/-])\/[\w.@+%-]+(?:\/[\w.@+%-]*)*/g)) if (runPath(m[0])) out.push(`${at}: the path ${m[0]}, outside the world`);
+    if (pidRe.test(v)) out.push(`${at}: this process's id ${pid}`);
+    for (const m of v.matchAll(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/g)) if (near(Date.parse(`${m[0]}Z`))) out.push(`${at}: the time ${m[0]}`);
+  };
+  const walk = (v: unknown, at: string): void => {
+    if (typeof v === "string") text(v, at || "(record)");
+    else if (typeof v === "number") {
+      if (v === pid) out.push(`${at}: this process's id ${pid}`);
+      else if (Number.isInteger(v) && v > 1e9 && near(v)) out.push(`${at}: the time ${v}`);
+    } else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) {
+        const here = at ? `${at}.${k}` : k;
+        text(k, `${here} (key)`);
+        walk(x, here);
+      }
+  };
+  walk(record, "");
+  return out;
+}
+
 const bindingOf = (id: SettingId): SettingBinding | null => {
   const b = (SERVER_BINDINGS as Record<string, unknown>)[id] as SettingBinding | undefined;
   return b && !isPending(b as never) && !isActionBinding(b as never) && typeof b.save === "function" ? b : null;
 };
+
+/**
+ * Settings whose save this unit tier can't make, and the unit proof that writes them in a world of its own. A kind spreads
+ * these into its `elsewhere`: MCP servers (a server row's save runs its Check in a child process, and its rows are kept
+ * per server row), and Outreach outside a world with its sender (its save reaches the sender's socket and service).
+ */
+export const MCP_ELSEWHERE = {
+  "mcp-servers.servers": { provenIn: "server/settings-proof/mcp-servers.test.ts", why: "its save runs a Check in a child process" },
+  "mcp-servers.new-chats": { provenIn: "server/settings-proof/mcp-servers.test.ts", why: "kept per server row, in that file's world" },
+  "mcp-servers.tools": { provenIn: "server/settings-proof/mcp-servers.test.ts", why: "kept per server row, in that file's world" },
+} as const satisfies Partial<Record<SettingId, { provenIn: string; why: string }>>;
+/**
+ * Settings no hand-off world of this tier can write, for every kind: each kind's sweep leaves them to their screen's
+ * proof, which writes them in a world of its own. The mesh's pool (the mesh is off here: no pool), Voice's model and
+ * device calibration (no model downloaded, none calibrated), the agents' CPU (the test copy runs with
+ * SOVA_AGENT_CPU=off) and the merge queue's project settings (kept per project, in a project with a repository).
+ */
+const UNWRITABLE_HERE: Partial<Record<SettingId, { provenIn: string; why: string }>> = Object.fromEntries([
+  ...(["accounts.pool-keeper", "accounts.pool-order", "accounts.pool-logins"] as const).map((id) => [id, { provenIn: "server/settings-proof/accounts.test.ts", why: "the mesh is off in this world: there is no pool" }]),
+  ...(["voice.model", "voice.device-settings"] as const).map((id) => [id, { provenIn: "server/settings-proof/voice.test.ts", why: "no voice model is downloaded or calibrated in this world" }]),
+  ["general.agent-cpu", { provenIn: "server/settings-proof/general.test.ts", why: "the test copy leaves the agents' CPU alone (SOVA_AGENT_CPU=off)" }],
+  ...(
+    ["merge-queue.on", "merge-queue.land", "merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.scan-here", "merge-queue.checks", "merge-queue.reuse", "merge-queue.review", "merge-queue.review-model", "merge-queue.thread-model"] as const
+  ).map((id) => [id, { provenIn: "server/settings-proof/merge-queue.test.ts", why: "kept per project, in a project with a repository that file's world makes" }]),
+]);
+
+export const OUTREACH_ELSEWHERE = Object.fromEntries(
+  (["outreach.sender", "outreach.numbers", "outreach.labels", "outreach.accept-from", "outreach.paused", "outreach.org-senders"] as const).map((id) => [
+    id,
+    { provenIn: "server/settings-proof/outreach.test.ts", why: "its save reaches the WhatsApp sender's socket and service, which that file's world stands in for" },
+  ]),
+) as Partial<Record<SettingId, { provenIn: string; why: string }>>;
 
 /** A kind's own world for one setting, after its binding's `prepare` and before the first record (test-side). */
 export type Arrange = (env: ProofEnv, binding: SettingBinding | null) => Promise<void>;
@@ -104,16 +187,42 @@ export interface Varied {
 export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: HandOffWorld, arrange?: Arrange, prepared = false): Promise<Varied> {
   const decl = declFor(id);
   const binding = bindingOf(id);
-  const kept = snapshotFile(env.files, decl.store);
   const out: Varied = { id, changed: false, tried: [], refused: [], how: binding ? "save" : "raw" };
+  // The binding's `prepare` readies its place proofs (open chats, sessions), which this record needs none of; a kind
+  // names the settings whose values need it (a profile to pick must exist). A store kept per project or per row needs
+  // it too: it names the project or row its file is.
+  let kept: string | null;
   try {
-    // The binding's `prepare` readies its place proofs (open chats, sessions), which this record needs none of; a
-    // kind names the settings whose values need it (a profile to pick must exist).
     if (prepared) await binding?.prepare?.(env);
+    try {
+      kept = snapshotFile(env.files, decl.store);
+    } catch {
+      if (!prepared) await binding?.prepare?.(env);
+      kept = snapshotFile(env.files, decl.store);
+    }
+  } catch (e) {
+    out.how = "none";
+    out.refused.push(`its store: ${(e as Error).message.slice(0, 160)}`);
+    return out;
+  }
+  try {
     await arrange?.(env, binding);
-    const r0 = await h.build(world);
     const values = binding ? valuesOf(decl, binding) : edgesOf(decl);
     if (!values.length) out.how = "none";
+    await tryValues(values);
+    // Nothing taken: its binding's `prepare` makes what its values name (a profile to pick, this device's logins).
+    if (!out.tried.length && !prepared && binding?.prepare) {
+      await binding.prepare(env);
+      out.refused = [];
+      await tryValues(values);
+    }
+  } finally {
+    restoreFile(env.files, decl.store, kept);
+  }
+  return out;
+
+  async function tryValues(values: readonly unknown[]): Promise<void> {
+    const r0 = await h.build(world);
     for (const v of values) {
       if (binding) {
         const res = await binding.save(v, env).catch((e: Error) => new Response(e.message, { status: 599 }));
@@ -121,7 +230,13 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
           out.refused.push(`${JSON.stringify(v)}: ${res.status} ${(await res.text()).slice(0, 160)}`);
           continue;
         }
-      } else writeKey(env.files, decl.store, decl.key, v);
+      } else
+        try {
+          writeKey(env.files, decl.store, decl.key, v);
+        } catch (e) {
+          out.refused.push(`${JSON.stringify(v)}: ${(e as Error).message.slice(0, 160)}`);
+          continue;
+        }
       out.tried.push(v);
       const r = await h.build(world);
       const path = firstDiff(r0, r);
@@ -130,10 +245,7 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
         out.where = { path, from: pick(r0, path), to: pick(r, path) };
       }
     }
-  } finally {
-    restoreFile(env.files, decl.store, kept);
   }
-  return out;
 }
 
 const pick = (v: unknown, path: string): unknown => {
@@ -154,14 +266,34 @@ const show = (v: unknown): string => {
  * asserts the finding still holds, so a fix turns it red until the entry goes.
  */
 export interface HandOffTestOptions {
-  /** Findings already reported and routed, by test words ("<id> × <context> changes the record", "<id> undeclared"). */
+  /**
+   * The declared moments at which this record is handed over: a follower in a carried module obliges the record only at
+   * one of these (a worker's start: "next-worker"; a Claude process: "next-process"; a run's start: "next-turn").
+   */
+  moments: readonly [Moment, ...Moment[]];
+  /**
+   * Findings already reported and routed, by test words ("<id> × <context> changes the record", "<id> undeclared"): each
+   * is asserted to still hold (a declared follower still leaves the record unchanged, an undeclared one still changes
+   * it), so a fix turns it red until its entry goes.
+   */
   known?: Readonly<Record<string, string>>;
   /** Per setting, the world it needs to reach the record (the default profile set to the profile it edits). */
   arrange?: Partial<Record<SettingId, Arrange>>;
   /** Settings whose binding's `prepare` makes what their values name (the profiles a default picks). */
   prepared?: readonly SettingId[];
-  /** Settings this unit-tier test can't write, each with why and where it is proven instead: listed as skipped. */
-  skip?: Partial<Record<SettingId, string>>;
+  /**
+   * Settings this unit-tier test can't write (their save needs a process, say), each with why and the test file that
+   * proves them in these contexts instead. Each is a test of its own that the file exists and names the setting; the
+   * setting is then neither varied nor counted as unwritten. Anything else nothing could write fails.
+   */
+  elsewhere?: Partial<Record<SettingId, { provenIn: string; why: string }>>;
+  /**
+   * Obliged followers this record shows only part of (a team's start, where the rest acts after it), by test words: the
+   * record must still change, and the place's proof is the named file, which must exist and name the setting.
+   */
+  partOnly?: Readonly<Record<string, { provenIn: string; why: string }>>;
+  /** The sweep's own world, made after the prepared settings' bindings (a default profile chosen, say). */
+  sweepWorld?: (env: ProofEnv) => Promise<void>;
   /**
    * Followers that act after the start, outside the record (a turn's gate, a loop's check, a tool's read), by test words
    * ("<id> × <context> changes the record"): the test file that proves each where it acts, and why it is not the
@@ -171,21 +303,26 @@ export interface HandOffTestOptions {
   outside?: Readonly<Record<string, { provenIn: string; why: string }>>;
 }
 
-const ROOT = join(import.meta.dirname, "..", "..");
 /**
  * Does `file` prove `id` at `context`: it exists, and either names the setting (a proof of its own) or is the setting's
  * screen's proof (server/settings-proof/<screen>.test.ts) and the setting's binding drives a seam at that context.
  */
 function provesThere(id: SettingId, context: string, file: string): boolean {
-  if (!existsSync(join(ROOT, file))) return false;
-  if (readFileSync(join(ROOT, file), "utf8").includes(id)) return true;
+  if (!existsSync(join(REPO, file))) return false;
+  if (readFileSync(join(REPO, file), "utf8").includes(id)) return true;
   const place = (bindingOf(id)?.places as Record<string, unknown> | undefined)?.[context];
   const entries = Array.isArray(place) ? place : place === undefined ? [] : [place];
   return file === `server/settings-proof/${id.split(".")[0]}.test.ts` && entries.some((e) => !!e && typeof e === "object" && "seam" in e);
 }
 
-export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; world: HandOffWorld }>, opts: HandOffTestOptions = {}): void {
+/**
+ * `part`: "start" registers the kit's rule, the stability check, the written-elsewhere checks and each obliged
+ * follower's test (handoff-<kind>.test.ts, unit tier); "sweep" registers the undeclared check over every other
+ * setting, a record per value of each (handoff-<kind>.integration.test.ts: no process either, but many records).
+ */
+export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; world: HandOffWorld }>, opts: HandOffTestOptions, part: "start" | "sweep"): void {
   const known = opts.known ?? {};
+  const elsewhere = { ...UNWRITABLE_HERE, ...opts.elsewhere };
   let ready: Promise<{ env: ProofEnv; world: HandOffWorld }> | null = null;
   const once = () => (ready ??= (async () => {
     const s = await setup();
@@ -198,7 +335,9 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
     }
     return s;
   })());
-  const { obliged, others } = casesOf(h);
+  const { obliged, others } = casesOf(h, opts.moments);
+
+  if (part === "sweep") return sweep();
 
   test(`${h.kind}: its names pass the kit's rule (each carried module and by's file exist, by's export is a function)`, async () => {
     assert.deepEqual(await handOffProblems(h), []);
@@ -210,20 +349,25 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
     const b = await h.build(world);
     const path = firstDiff(a, b);
     if (path !== null) assert.fail(`${h.kind} (${h.by}): the record differs between two builds at ${path}: ${show(pick(a, path))} then ${show(pick(b, path))}`);
+    assert.deepEqual(leaksIn(a), [], `${h.kind} (${h.by}): the record holds what only this run has`);
   });
 
-  const skip = opts.skip ?? {};
+  for (const [id, e] of Object.entries(elsewhere))
+    test(`${id} is written elsewhere: proven in ${e!.provenIn} (${e!.why})`, () => {
+      // Its screen's own proof file, or a file that names it: where its save is made and what follows it is proven.
+      const screen = e!.provenIn === `server/settings-proof/${id.split(".")[0]}.test.ts` && existsSync(join(REPO, e!.provenIn));
+      assert.ok(screen || h.contexts.some((ctx) => provesThere(id as SettingId, ctx, e!.provenIn)), `${id}: ${e!.provenIn} doesn't prove it (gone, or neither its screen's proof nor names it)`);
+    });
   for (const c of obliged)
     for (const context of c.obliged) {
       const name = `${c.id} × ${context} changes the record`;
-      if (skip[c.id]) {
-        test(name, { skip: skip[c.id] }, () => {});
-        continue;
-      }
+      if (elsewhere[c.id]) continue;
       const why = known[name];
       const out = opts.outside?.[name];
-      test(why ? `${name} (known: ${why})` : out ? `${name} (outside the record: proven in ${out.provenIn})` : name, async () => {
+      const part = opts.partOnly?.[name];
+      test(why ? `${name} (known: ${why})` : out ? `${name} (outside the record: proven in ${out.provenIn})` : part ? `${name} (its part at the start only: the place is proven in ${part.provenIn})` : name, async () => {
         if (out) assert.ok(provesThere(c.id, context, out.provenIn), `${name}: ${out.provenIn} doesn't prove it (gone, or neither names ${c.id} nor is its screen's proof of a ${context} seam)`);
+        if (part) assert.ok(provesThere(c.id, context, part.provenIn), `${name}: ${part.provenIn} doesn't prove the place (gone, or doesn't name ${c.id})`);
         const { env, world } = await once();
         const r = await vary(h, c.id, env, world, opts.arrange?.[c.id], opts.prepared?.includes(c.id));
         const by = c.followers.filter((f) => f.context === context).flatMap((f) => f.by).join(", ") || "(no module)";
@@ -234,18 +378,31 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
       });
     }
 
-  test(`${h.kind}: no undeclared setting changes the record`, async () => {
+  function sweep(): void {
+  test(`${h.kind}: no undeclared setting changes the record (every non-secret setting not obliged or declared later, ${others.length})`, async () => {
     const { env, world } = await once();
+    // The world the start checks run in: what each prepared setting's binding makes (the profiles a default picks,
+    // this device's logins), so a setting that acts only once those exist is seen acting.
+    for (const id of opts.prepared ?? []) await bindingOf(id)?.prepare?.(env);
+    await opts.sweepWorld?.(env);
     const found: string[] = [];
     for (const c of others) {
-      if (skip[c.id]) continue;
+      if (elsewhere[c.id]) continue;
       const r = await vary(h, c.id, env, world, opts.arrange?.[c.id], opts.prepared?.includes(c.id));
+      if (!r.tried.length) {
+        found.push(`NOT WRITTEN: ${c.id}: no value could be written (${r.how}; refused: ${r.refused.join("; ") || "none"})`);
+        continue;
+      }
+      const listed = known[`${c.id} undeclared`];
+      if (listed) {
+        if (!r.changed) found.push(`${c.id}: listed as a known undeclared consumer (${listed}) and it leaves the record unchanged now: take it out of the list`);
+        continue;
+      }
       if (!r.changed) continue;
-      if (known[`${c.id} undeclared`]) continue;
       const ctx = c.followers.length ? c.followers.map((f) => `${f.context} by ${f.by.join(",") || "-"}`).join("; ") : `no follower in ${h.contexts.join(", ")}`;
       found.push(`UNDECLARED: ${c.id} (${ctx}) changes ${h.kind}'s record (${h.by}) at ${r.where!.path}: ${show(r.where!.from)} → ${show(r.where!.to)}`);
     }
     assert.deepEqual(found, []);
   });
-  for (const c of others) if (skip[c.id]) test(`${c.id} leaves the record unchanged`, { skip: skip[c.id] }, () => {});
+  }
 }

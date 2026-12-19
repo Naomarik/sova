@@ -8,7 +8,8 @@
  *    answer is an InForce (value, stored, why);
  *  - nothing waits that its read point already answers, or that isn't its store's.
  * A setting's store isn't in its type, so only this test holds a read point to its store. And every kind of hand-off
- * (HANDOFF_KINDS) has its record test, which runs the kit's handOffProblems and the build-twice check over it.
+ * (HANDOFF_KINDS) has its record tests: the start (the kit's handOffProblems, the build-twice check, each obliged
+ * follower) in the unit tier, and the sweep over every other setting in the integration tier.
  */
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
@@ -60,11 +61,12 @@ describe("every store has its one read point, or waits with a reason", () => {
 });
 
 describe("every kind of hand-off has its record test", () => {
-  test("each kind's file registers its HandOff with the generated test (handOffTests: the kit's rule, build twice, each setting)", () => {
+  test("each kind's helper declares its HandOff, and its two files register the generated test's start and sweep", () => {
+    const read = (f: string) => (existsSync(join(import.meta.dirname, f)) ? readFileSync(join(import.meta.dirname, f), "utf8") : "");
     const missing = HANDOFF_KINDS.filter((k) => {
-      const file = join(import.meta.dirname, `handoff-${k}.test.ts`);
-      return !existsSync(file) || !new RegExp(`kind:\\s*"${k}"`).test(readFileSync(file, "utf8")) || !/\bhandOffTests\(/.test(readFileSync(file, "utf8"));
+      const calls = (f: string, part: string) => new RegExp(`\\bhandOffTests\\([^)]*"${part}"\\)`).test(read(f));
+      return !new RegExp(`kind:\\s*"${k}"`).test(read(`handoff-${k}.test.helper.ts`)) || !calls(`handoff-${k}.test.ts`, "start") || !calls(`handoff-${k}.integration.test.ts`, "sweep");
     });
-    assert.deepEqual(missing, [], "server/settings-proof/handoff-<kind>.test.ts declares the kind's HandOff and calls handOffTests with it");
+    assert.deepEqual(missing, [], "handoff-<kind>.test.helper.ts declares the kind's HandOff; handoff-<kind>.test.ts calls handOffTests(…, \"start\") and handoff-<kind>.integration.test.ts handOffTests(…, \"sweep\")");
   });
 });

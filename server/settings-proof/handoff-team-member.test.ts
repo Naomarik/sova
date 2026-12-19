@@ -1,60 +1,9 @@
 /**
- * R5 layer 1: a team member's hand-off record (shared/settings-kit/read-point.ts `HandOff`, kind "team-member"). What
- * Sova gives each member a team starts: the subagents extension's team_create (pi-config/extensions/subagents/index.ts
- * registerSubagents, in this process with a recording runner; resolveMemberSpec composes each member inside it, with
- * the helper profile's team defaults and its primary/fallback pick), each member's WorkerStart
- * (subagents/chat-worker.ts workerStartOf) and the tool's answer (the "Sova added …" lines), or its refusal. Each
- * declared setting of a team is saved in turn through its screen's own save and the record compared
- * (handoff.test.helper.ts). Unit tier.
- *
- * Layer 2 for the same places: receiver-subagents-teams.test.ts (team-briefing × teams, briefing-mode × teams, by
- * proveOnePlace). The worker witness stays experimental-teams.integration.test.ts's first case.
- *
- * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
- * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
- * 3.0 s on this machine. Ceiling 5 s.
+ * R5 layer 1, team-member: the record's start checks (handoff-team-member.test.helper.ts says what the record is): the kit's rule, two
+ * builds alike with nothing of this run in them, and each obliged follower changing it. The sweep over every other
+ * setting is handoff-team-member.integration.test.ts.
  */
-import "../testing/scratch-agent-dir";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { after } from "node:test";
-import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
-import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
-import { proofEnv } from "./harness.test.helper";
-import { handOffTests, normalized } from "./handoff.test.helper";
-import { spawnIn, stableIds } from "./subagents-world.test.helper";
-import { ID as MINE } from "./bindings/profiles-yours.test.helper";
+import { handOffTests } from "./handoff.test.helper";
+import { TEAM_MEMBER, OPTIONS, SETUP } from "./handoff-team-member.test.helper";
 
-globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
-after(() => dropScratchAgentDir());
-
-export const TEAM_MEMBER: HandOff = {
-  kind: "team-member",
-  by: "pi-config/extensions/subagents/index.ts#registerSubagents",
-  contexts: ["teams"],
-  carries: ["pi-config/extensions/subagents/index.ts"],
-  // On, so the member named by its role alone is made and what else decides its start shows.
-  base: { "experimental.team-briefing": true },
-  async build(world: HandOffWorld) {
-    // A member named by its role and kind of work alone: taken only while team briefing is on, run on the helper
-    // profile's route for that kind.
-    return normalized(stableIds(await spawnIn(world, "team_create", { name: "Crew", objective: "ship it", members: [{ role: "dev", kind: "routine" }] })), world);
-  },
-};
-
-handOffTests(
-  TEAM_MEMBER,
-  async () => {
-    const env = await proofEnv(scratchAgentDir);
-    const project = join(scratchAgentDir, "project");
-    mkdirSync(project, { recursive: true });
-    return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
-  },
-  {
-    prepared: ["profiles.helpers"],
-    arrange: {
-      // Proof Mine's helpers reach a team while they are the chat's helper profile: this computer's default one.
-      "profiles.helpers": async (env) => writeFileSync(join(env.agentDir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: MINE })),
-    },
-  },
-);
+handOffTests(TEAM_MEMBER, SETUP, OPTIONS, "start");

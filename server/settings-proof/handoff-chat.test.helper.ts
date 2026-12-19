@@ -1,0 +1,99 @@
+/**
+ * R5 layer 1: a chat's hand-off record (shared/settings-kit/read-point.ts `HandOff`, kind "chat"). What Sova gives a
+ * new chat at its start, captured at the real start: a new chat made as the page makes one (POST /api/sessions in the
+ * folder, which applies this computer's default start, server/default-start.ts startOnDefault), opened on the
+ * in-process host (server/chat-manager.ts acquireChat), and read back from the chat as it was opened: the launch flags
+ * its build handed pi (launchFlagsOf, kept by the open as pi reads them), what its align mode launched with
+ * (alignLaunchOf), its loader's folder rule (folderRuleFor), and what it is on (its profile, helpers, model, effort and
+ * modes), or the default's refusal. Each declared setting of a new chat is saved in turn through its screen's own save
+ * and the record compared (handoff.test.helper.ts). Unit tier: the proof's in-process app, chats in this process, no
+ * socket; each record is a new chat (about 20 ms).
+ *
+ */
+import "../testing/scratch-agent-dir";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { after } from "node:test";
+import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
+import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
+import { json, proofEnv } from "./harness.test.helper";
+import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
+import { stableIds } from "./subagents-world.test.helper";
+import type { ProofEnv, SettingBinding } from "./engine.test.helper";
+import { SERVER_BINDINGS } from "./bindings.test.helper";
+import { chatState, cwdOf } from "./bindings/profiles.test.helper";
+import { KEY as MINE } from "./bindings/profiles-yours.test.helper";
+import { valuesOf } from "./engine.test.helper";
+import { SETTINGS } from "../../shared/settings";
+
+globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+await import("../testing/in-process-chats"); // chats open in this process (the server hosts none)
+const { acquireChat, disposeHeldChat } = await import("../chat-manager");
+const { acquireChatHandle } = await import("../chat-handle");
+after(() => dropScratchAgentDir());
+
+/** The proof's app, made once by the setup below: a new chat is made through its route. */
+let app: ProofEnv | null = null;
+
+export const CHAT: HandOff = {
+  kind: "chat",
+  by: "server/chat-manager.ts#acquireChat",
+  contexts: ["new-chats"],
+  carries: ["server/chat-manager.ts", "server/default-start.ts", "server/projects/folder-rule.ts"],
+  async build(world: HandOffWorld) {
+    // A new chat as the page makes one: no profile named, so it starts on the default (or says why it didn't).
+    const res = await app!.request("/api/sessions", json("POST", { cwd: world.project! }));
+    const made = (await res.json()) as { path?: string; error?: string; defaultNotApplied?: string };
+    if (!res.ok || !made.path) return normalized({ refused: `${res.status} ${made.error}` }, world);
+    const path = made.path;
+    try {
+      const chat = await acquireChat(path);
+      const cur = (await (await acquireChatHandle(path)).chatProfileState()).current;
+      return normalized(
+        stableIds({
+          flags: chat.handedFlags(),
+          align: chat.alignLaunch?.data ?? null,
+          rule: chat.loadoutState?.rule ?? null,
+          on: { profile: cur.key ?? null, helpers: cur.libraryId ?? null, ...(await chatState(path)) },
+          defaultNotApplied: made.defaultNotApplied ?? null,
+        }),
+        world,
+      );
+    } finally {
+      await disposeHeldChat(path, "hand-off record taken");
+    }
+  },
+};
+
+export const SETUP = async () => {
+  const env = (app = await proofEnv(scratchAgentDir));
+  // The folder the profile bindings save a default for: a new chat starts there.
+  const project = cwdOf(env);
+  mkdirSync(project, { recursive: true });
+  return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
+};
+export const OPTIONS: HandOffTestOptions = {
+  known: {
+    // A provider turned off refuses the default's model, so a new chat starts on the built-in default instead
+    // (default-start.ts startOnDefault, modelDenial); no new-chats follower.
+    "models.providers-off undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
+  },
+  moments: ["next-new-chat", "first-message"],
+  // The sweep's world: a default profile chosen, with its own model, effort and modes, what a new chat then starts on,
+  // so a setting that acts on that start (a model turned off, say) is seen acting. Picked by the default's own binding.
+  async sweepWorld(env) {
+    const binding = SERVER_BINDINGS["profiles.default"] as SettingBinding;
+    const picked = await binding.save(valuesOf(SETTINGS["profiles.default"] as never, binding)[0], env);
+    if (!picked.ok) throw new Error(`choosing the default profile: ${picked.status} ${await picked.text()}`);
+  },
+  prepared: ["profiles.default"],
+  elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
+  arrange: {
+    // A profile of yours reaches a new chat's start while it is the default: made with the first value, then picked.
+    "profiles.yours": async (env, b) => {
+      await b!.save(valuesOf(SETTINGS["profiles.yours"] as never, b!)[0], env);
+      const res = await env.request("/api/profiles/default", json("PUT", { key: MINE, cwd: cwdOf(env) }));
+      if (!res.ok) throw new Error(`picking ${MINE} as the default: ${res.status} ${await res.text()}`);
+    },
+  },
+};

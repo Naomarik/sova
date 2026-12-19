@@ -175,18 +175,21 @@ const NOT_READERS: Record<string, string> = {
 const READS_ONLY: Record<string, { reads: Id[]; why: string }> = {
   "server/voice/models.ts": { reads: [ID_MODEL], why: "reads the active model and model records and writes model records; it touches no device decoding settings" },
 };
+/** Helper readers of the voice file beside the owner: modules that hand out the active model through the owner's reader. */
+const HELPER_READERS: { module: string; names: string[] }[] = [{ module: "server/voice/install", names: ["activeModel"] }];
 
 const sources = productSources();
 const declared = settingsList().filter((d) => isSetting(d) && d.store === "voice-settings");
 const named = new Set(declared.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => m !== OWNER);
-/** What each reader answers: the model reader the model; the whole-file reads both settings. */
+const callers = () => [...new Set([...importersOf(sources, OWNER_MODULE, READ_POINT), ...HELPER_READERS.flatMap((r) => importersOf(sources, r.module, r.names))])].filter((m) => m !== OWNER).sort();
+/** What each reader answers: the model reader the model; the whole-file reads both settings; activeModel reads the model. */
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
   voiceSettingsInForce: (u) => ("whole" in u ? [...IDS] : IDS.filter((id) => id === u.field).length ? IDS.filter((id) => id === u.field) : [...IDS]),
   readSettings: () => IDS,
   activeModelId: () => [ID_MODEL],
   decodeFor: () => IDS,
   updateSettings: () => IDS,
+  activeModel: () => [ID_MODEL],
 };
 
 describe("voice settings have one read point", () => {
@@ -203,6 +206,10 @@ describe("voice settings have one read point", () => {
     const found = callers();
     assert.deepEqual(found.filter((m) => !named.has(m) && !NOT_READERS[m]), [], "a module that follows voice settings is one of its places: add it to the follower's by");
     for (const m of ["server/voice/calibration.ts", "server/voice/install.ts", "server/voice/models.ts", "server/voice/service.ts"]) assert.ok(found.includes(m), `${m} calls the read point`);
+    for (const r of HELPER_READERS) {
+      assert.ok(sources.some((f) => f.path === `${r.module}.ts`), `${r.module} is still a helper reader`);
+      assert.ok(importersOf(sources, r.module, r.names).some((m) => found.includes(m)), `${r.module}'s helper readers have callers the scan holds`);
+    }
   });
 
   test("each setting a caller reads through the read point is one it is a place of", () => {
@@ -210,7 +217,7 @@ describe("voice settings have one read point", () => {
       .filter((m) => !NOT_READERS[m])
       .flatMap((m) => {
         const src = sources.find((f) => f.path === m)!;
-        const taken = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+        const taken = src.found.filter((i) => i.from === OWNER_MODULE || HELPER_READERS.some((r) => r.module === i.from)).flatMap((i) => i.names);
         const read = [...new Set(readsThrough(src.text, READERS, taken))];
         const only = READS_ONLY[m];
         if (only) assert.ok(only.reads.every((id) => read.includes(id)), `${m}: its listed reads are among the scan's (${read.join(", ")})`);

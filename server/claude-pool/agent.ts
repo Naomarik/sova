@@ -244,6 +244,9 @@ function readPoolDocument(stateDir: string): PoolDoc | null {
   }
 }
 
+/** The pool document behind each read point answer: the same single read, so PoolAgent.doc() never opens the file itself. */
+const poolDocs = new WeakMap<ClaudePoolInForce, PoolDoc>();
+
 /**
  * The one read point of Settings → Accounts' Claude login pool (rule R3): `accounts.pool-keeper`,
  * `accounts.pool-order` and `accounts.pool-logins` in force from the pool document (<state root>/claude-pool.json),
@@ -253,18 +256,24 @@ function readPoolDocument(stateDir: string): PoolDoc | null {
  */
 export function claudePoolInForce(stateDir: string = stateRoot()): ClaudePoolInForce {
   const doc = readPoolDocument(stateDir);
-  if (doc) {
-    return {
-      "accounts.pool-keeper": { value: doc.keeper.value, why: "stored", stored: doc.keeper.value },
-      "accounts.pool-order": { value: doc.order.value, why: "stored", stored: doc.order.value },
-      "accounts.pool-logins": { value: doc.logins, why: "stored", stored: doc.logins },
-    };
-  }
-  return {
-    "accounts.pool-keeper": { value: null, why: "default", stored: undefined },
-    "accounts.pool-order": { value: [], why: "default", stored: undefined },
-    "accounts.pool-logins": { value: {}, why: "default", stored: undefined },
-  };
+  const answer: ClaudePoolInForce = doc
+    ? {
+        "accounts.pool-keeper": { value: doc.keeper.value, why: "stored", stored: doc.keeper.value },
+        "accounts.pool-order": { value: doc.order.value, why: "stored", stored: doc.order.value },
+        "accounts.pool-logins": { value: doc.logins, why: "stored", stored: doc.logins },
+      }
+    : {
+        "accounts.pool-keeper": { value: null, why: "default", stored: undefined },
+        "accounts.pool-order": { value: [], why: "default", stored: undefined },
+        "accounts.pool-logins": { value: {}, why: "default", stored: undefined },
+      };
+  poolDocs.set(answer, doc ?? emptyDoc());
+  return answer;
+}
+
+/** The whole pool document in force: claudePoolInForce's read, not a private one (PoolAgent.doc()). */
+function poolDocumentInForce(stateDir: string = stateRoot()): PoolDoc {
+  return poolDocs.get(claudePoolInForce(stateDir)) ?? emptyDoc();
 }
 
 /** A chat archived or deleted: its hand-picks end, on every login here (`<login dir>/.sova-picks/`). */
@@ -398,7 +407,7 @@ export class PoolAgent {
   // ---- the document -------------------------------------------------------------------------
 
   doc(): PoolDoc {
-    return readPoolDocument(this.o.stateDir) ?? emptyDoc();
+    return poolDocumentInForce(this.o.stateDir);
   }
   private writeDoc(doc: PoolDoc): void {
     mkdirSync(this.o.stateDir, { recursive: true });

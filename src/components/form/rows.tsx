@@ -266,7 +266,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
-                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined}
+                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
                     onChange={() => field.pick(value)}
                   />
                   <span class="toggle-box" aria-hidden="true" />
@@ -581,7 +581,7 @@ export function ButtonRow(props: ButtonRowProps) {
         </Show>
         <Show when={why()}>
           {(w) => (
-            <span class="field-hint row-why" id={whyId}>
+            <span class="visually-hidden row-why" id={whyId}>
               {w()}
             </span>
           )}

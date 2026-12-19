@@ -365,6 +365,35 @@ test("item 86: a secret box after a 422 keeps what was typed and a retry sends e
   assert.equal(form.dirty(), false);
 });
 
+test("item 92: a successful form.load() clears a prior save error and failed at-once states; the draft and its Changed mark stay", async () => {
+  // Staged: a refused save keeps the edit; a successful reload clears the error, the edit stays dirty.
+  const id = "alignment.style" as const;
+  const { t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const form = createForm(specOf([id], "staged", "Alignment"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.pick("default");
+  assert.equal((await form.save()).status, "refused");
+  assert.equal(form.error()?.message, "Not that one.");
+  assert.equal(f.dirty(), true);
+  await form.load();
+  assert.equal(form.error(), null, "a successful load clears the prior save error");
+  assert.equal(f.value(), "default", "the draft stays");
+  assert.equal(f.dirty(), true, "Changed stays, so Save is still offered");
+  // Immediate: a failed pick's row marker clears on a successful load too.
+  const n = "general.summary-line" as const;
+  const box = fakeServer({ [n]: false }, { [n]: (v) => (v === true ? "Summary lines are off on this host." : null) });
+  const iform = createForm(specOf([n], "immediate", "Summary line"), box.t, plainCells);
+  await iform.load();
+  const g = iform.field(n);
+  g.pick(true);
+  assert.equal((await iform.save()).status, "refused");
+  assert.equal(g.atOnce()?.state, "failed");
+  await iform.load();
+  assert.equal(g.atOnce(), null, "the failed at-once marker clears on a successful load");
+  assert.equal(iform.error(), null);
+});
+
 test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {
   const key = "public-links.account-token" as const;
   const LEAK = "cf_live_x";

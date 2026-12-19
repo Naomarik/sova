@@ -1881,7 +1881,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         <Show when={show()}>
           <div class="voice-actions" data-item="voice.uninstall#open">
             <ButtonRow action={actions["voice.repair"]!} title="Checks every file again, every model included, and reruns the self-test." />
-            <ButtonRow action={actions["voice.uninstall"]!} look="destructive" confirmCopy={{ confirm: "Uninstall" }} />
+            <ButtonRow action={actions["voice.uninstall"]!} part="open" look="destructive" confirmCopy={{ confirm: "Uninstall" }} />
           </div>
         </Show>
       </div>

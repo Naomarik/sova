@@ -1,7 +1,7 @@
-// Every way into Settings resolves to a real screen, through settings-nav and the address module: the
-// 38 ways of shared/settings/ways.ts, the command palette's settings:<tab> rows, the keyboard's
-// settings-tab.<tab> keys, the Overseer's settings:<tab>[/spec] targets, the addresses the server and
-// the owner card send, and the old links (Subagents, Organizations, a project's queue, a provider).
+// Every way into Settings resolves to a real screen, through settings-nav and the address module: every way
+// of shared/settings/ways.ts (including address.section), the command palette's settings:<tab> rows, the
+// keyboard's settings-tab.<tab> keys, the Overseer's settings:<tab>[/spec] targets, the addresses the
+// server and the owner card send, and the old links (Subagents, Organizations, a project's queue, a provider).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -20,6 +20,7 @@ import {
   SETTINGS_TAB_LABEL,
   SETTINGS_TABS,
   settingsAccountFromHash,
+  settingsAddressFromHash,
   settingsOpenAt,
   settingsProjectFromHash,
   settingsSection,
@@ -126,6 +127,44 @@ test("every way resolves to a real screen, and to its section, project or accoun
       }
     }
   }
+});
+
+test("the section-address way resolves every section link through address.ts and settings-nav, and an unknown one opens its screen with the fixed reason", () => {
+  const way = WAYS.find((w) => w.id === "address.section");
+  assert.ok(way, "the section-address way is listed");
+  assert.equal(way.kind, "address");
+  assert.deepEqual(way.opens, ["any"]);
+  assert.ok(way.by.includes("src/lib/settings/address.ts"));
+  let seen = 0;
+  for (const screen of SCREENS) {
+    for (const entry of sections(screen)) {
+      const hash = formatSettingsAddress(screen, entry.id);
+      assert.deepEqual(parseSettingsAddress(hash, addressOpts), { screen, section: entry.id }, hash);
+      const res = resolveSettingsAddress(hash, sections, addressOpts);
+      if (entry.hidden || entry.unavailable) {
+        assert.equal(res?.screen, screen, hash);
+        assert.equal(res?.section, null, hash);
+        assert.ok(res?.reason, `${hash} says why it stopped at the screen`);
+      } else {
+        assert.deepEqual(res, { screen, section: entry.id }, hash);
+      }
+      // Through the dialog's own resolver: a shown section opens at it; a hidden or unavailable one at its screen with the reason.
+      const nav = settingsAddressFromHash(hash);
+      assert.equal(nav?.tab, screen, hash);
+      assert.equal(nav?.section, res?.section, hash);
+      assert.equal(nav?.reason, res && "reason" in res ? res.reason : undefined, hash);
+      seen++;
+    }
+  }
+  assert.ok(seen >= 3, `every page's sections are covered (${seen})`);
+  // A well-formed id on no page opens the screen with the fixed reason, never echoing the id.
+  const unknown = formatSettingsAddress("general", "no-such-section");
+  const unknownReason = "That section isn't on this screen. This screen is open instead.";
+  assert.deepEqual(resolveSettingsAddress(unknown, sections, addressOpts), { screen: "general", section: null, reason: unknownReason });
+  assert.deepEqual(settingsAddressFromHash(unknown), { tab: "general", section: null, reason: unknownReason });
+  // A malformed tail opens the screen with the fixed invalid-link reason, never repeating the link.
+  const malformed = "#/settings/general/section/<b>not-a-slug</b>";
+  assert.deepEqual(settingsAddressFromHash(malformed), { tab: "general", section: null, reason: "That section link isn't valid. This screen is open instead." });
 });
 
 test("the command palette's settings:<tab> row for every tab resolves to its screen", () => {

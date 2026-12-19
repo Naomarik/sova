@@ -781,7 +781,10 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
   const state = (out: string, extra: { refused?: { setting: string }; reason?: string } = {}) => ({ out, sentences, immediate: false, ...extra });
   const renders = (failed: ReturnType<typeof state>, partial = state(banner(`${reason}.`))) => ({
     ready: "<div></div>",
-    readFailed: { out: "", sentences: [] },
+    readFailed: {
+      out: `<div data-item="frame:decisions#load-error"><div class="banner banner-error"><p class="banner-title">Couldn't read the decisions settings.</p><p class="banner-body">Nothing was changed.</p></div></div>`,
+      sentences: [],
+    },
     saveFailed: [failed],
     partial,
     savedWithNotes: state(notes),

@@ -325,3 +325,17 @@ test("search lists each entry of a screen under a label of its own, with no plac
   const placeholders = listed.filter((d) => searchLabelOf(d).includes("<")).map((d) => `${d.id}: "${searchLabelOf(d)}"`);
   assert.deepEqual(placeholders, [], "listed with a placeholder in its words: give it a searchLabel");
 });
+
+test("general.worker-priority's parse is pi-config's parseNice: the same accepted and refused edges, and the default 10", async () => {
+  const { parseNice } = await import("../../pi-config/extensions/subagents/priority.ts");
+  const decl = declOf("general.worker-priority");
+  assert.ok(decl && isSetting(decl), "general.worker-priority is a declared setting");
+  assert.equal(decl.default, 10, "its default is 10");
+  const parse = (raw: unknown) => decl.parse!(raw, undefined);
+  // The edges: out of range both sides, the bounds, numeric text, junk text, a fraction, null and missing.
+  const edges: unknown[] = [-1, 0, 19, 20, "10", "x", 10.5, null, undefined];
+  const expected = [undefined, 0, 19, undefined, 10, undefined, undefined, undefined, undefined];
+  assert.deepEqual(edges.map(parse), expected, "general.ts's local parseNice (the declaration's parse)");
+  assert.deepEqual(edges.map((raw) => parseNice(raw)), expected, "pi-config's parseNice differs from the declaration's parse");
+  for (const raw of edges) assert.deepEqual(parse(raw), parseNice(raw), `parse(${String(raw)}) differs between general.ts and pi-config`);
+});

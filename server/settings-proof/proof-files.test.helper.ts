@@ -28,11 +28,18 @@ export interface ProofHook {
 
 /**
  * The proof hooks each screen's world module must export and its generated part file must register, by part and name.
- * bindings.test.ts loads each named world module and checks its exported `hooks` holds them all, so deleting or
- * emptying a required hook is red; a world or hook body is still proven only when its proof runs.
+ * bindings.test.ts loads each named world module and checks its exported `hooks` holds them all with the same part,
+ * name and expected value, so deleting, emptying or no-opping a required hook is red; its observe is still proven only when
+ * its proof runs.
  */
-export const REQUIRED_WORLD_HOOKS: Partial<Record<Screen, readonly { part: number; name: string }[]>> = {
-  "merge-queue": [{ part: 2, name: "a landing's run does what the queue planned from the project file: one commit, secrets only, pushed" }],
+export const REQUIRED_WORLD_HOOKS: Partial<Record<Screen, readonly { part: number; name: string; expected: unknown }[]>> = {
+  "merge-queue": [
+    {
+      part: 2,
+      name: "a landing's run does what the queue planned from the project file: one commit, secrets only, pushed",
+      expected: { state: "landed", oneCommit: true, scan: "secrets only", pushed: true },
+    },
+  ],
 };
 
 /**

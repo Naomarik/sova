@@ -91,7 +91,7 @@ test("every way resolves to a real screen, and to its section, project or accoun
           if (other === owner) continue;
           if (!w.opens.includes("any") && !w.opens.includes(other)) continue;
           const otherHash = formatSettingsAddress(other, part);
-          assert.deepEqual(resolveSettingsAddress(otherHash, sections, addressOpts), { screen: other, section: null, reason: `There's no section named "${part}" on this screen.` }, `${w.id}: ${otherHash}`);
+          assert.deepEqual(resolveSettingsAddress(otherHash, sections, addressOpts), { screen: other, section: null, reason: "That section isn't on this screen. This screen is open instead." }, `${w.id}: ${otherHash}`);
         }
       } else if (part === "project") {
         assert.ok(w.opens.includes("merge-queue"), `${w.id}: names a project, opens ${w.opens.join(", ")}`);

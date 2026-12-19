@@ -3,6 +3,7 @@
 // r1Render's `states` part.
 import type { FormRead, FormSpec, WriteAnswer } from "../../../shared/settings-kit";
 import { ALIGNMENT } from "../../../shared/settings/alignment";
+import { announce } from "../ui-state";
 import type { R1States } from "./r1.test.helper";
 
 export const STATE_WORDS = { readFailed: "Couldn't read the alignment settings." };
@@ -51,5 +52,24 @@ export const STATE_RUNNING: R1States = {
         },
       },
     }),
+  },
+};
+
+/**
+ * A state that announces through the app's one live region (ui-state `announce()`, drawn by GlobalRegions), as
+ * Decisions' key-saved state does, beside a quiet state that must not inherit its words (item 44).
+ */
+export const STATE_ANNOUNCE: R1States = {
+  "alignment.review#announced": {
+    shows: ["alignment.review"],
+    enter: ({ forms }) => {
+      for (const f of forms) if ((f.spec.settings as readonly string[]).includes("alignment.review")) f.field("alignment.review" as never).pick(true as never);
+      announce("Review is on.");
+      return {};
+    },
+  },
+  "alignment.review#quiet": {
+    shows: ["alignment.review"],
+    enter: () => ({}),
   },
 };

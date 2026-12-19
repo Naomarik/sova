@@ -41,7 +41,16 @@ export function worldOf(facts: SettingsFacts, decl: ConditionsOf): { visibility:
     const a = decl(id)?.available;
     return !a || facts.holds[a.when] === true ? null : a.because;
   };
-  const hiddenBecause = (id: string): string | undefined => decl(id)?.visibleWhen?.because;
+  // A hidden declaration's own because; if its condition held but the setting it names is itself hidden, the
+  // chain's failing link gives the reason (mesh.subscriptions under mesh.on off says Turn on the mesh first).
+  const hiddenBecause = (id: string, seen: ReadonlySet<string> = new Set()): string | undefined => {
+    if (seen.has(id)) return undefined;
+    const c = decl(id)?.visibleWhen;
+    if (!c) return undefined;
+    if (!holds(c)) return c.because;
+    const next = new Set([...seen, id]);
+    return shown(c.setting, next) ? undefined : (hiddenBecause(c.setting, next) ?? c.because);
+  };
   return {
     visibility: (id) => ({ shown: shown(id), available: unavailable(id) === null }),
     world: { shown: (id) => shown(id), unavailable, hiddenBecause, holds },

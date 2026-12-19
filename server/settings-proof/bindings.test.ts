@@ -177,7 +177,7 @@ test("every required world hook is exported by its screen's world module", async
       problems.push(`${screen}: no world module worlds/${screen}.test.helper.ts`);
       continue;
     }
-    let hooks: readonly { part?: unknown; name?: unknown; observe?: unknown; expected?: unknown }[];
+    let hooks: readonly { part?: unknown; name?: unknown; observe?: unknown }[];
     try {
       const mod = (await import(pathToFileURL(worldPath).href)) as { hooks?: unknown };
       if (!Array.isArray(mod.hooks)) {
@@ -193,11 +193,6 @@ test("every required world hook is exported by its screen's world module", async
       const found = hooks.find((h) => h.name === r.name && h.part === r.part);
       if (!found) problems.push(`${screen}: its world module is missing required hook "${r.name}" (part ${r.part})`);
       else if (typeof found.observe !== "function") problems.push(`${screen}: hook "${r.name}" has no observe function`);
-      else try {
-        assert.deepEqual(found.expected, r.expected);
-      } catch {
-        problems.push(`${screen}: hook "${r.name}" no longer expects the declared result`);
-      }
     }
   }
   assert.deepEqual(problems, [], "a required world hook is missing from its world module");

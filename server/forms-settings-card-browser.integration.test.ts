@@ -118,3 +118,56 @@ describe("the Settings change card in a browser", { timeout: 180_000, skip: h.sk
     await page.unroute(/SettingsChangeCard[^/]*\.js$/);
   });
 });
+
+describe("Settings: a link inside a screen switches screens and takes focus into the new panel", { timeout: 180_000, skip: h.skip }, () => {
+  test("Accounts' Open Models link opens Models with focus on the new screen's heading", async () => {
+    const { page, s } = h;
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/deepseek`);
+    const panel = page.locator("#settings-panel-accounts");
+    await panel.waitFor({ timeout: 30_000 });
+    // DeepSeek is turned off in Models: its key row then carries the link, which calls openSettings("models") with no section.
+    const policy = (await page.evaluate(async () => (await fetch("/api/settings/models")).json())) as { disabledProviders: string[] };
+    const saved = policy.disabledProviders;
+    try {
+      const put = await page.evaluate(
+        async (p) => {
+          const r = await fetch("/api/settings/models", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+          return { ok: r.ok, status: r.status, text: await r.text() };
+        },
+        { ...policy, disabledProviders: [...saved, "deepseek"] },
+      );
+      assert.ok(put.ok, `couldn't turn DeepSeek off in Models: ${put.status} ${put.text}`);
+      await page.goto("about:blank");
+      await page.goto(`${s.base}/#/settings/accounts/deepseek`);
+      await panel.waitFor({ timeout: 30_000 });
+      const link = panel.getByRole("button", { name: "Open Models" });
+      await link.waitFor({ timeout: 15_000 });
+      await link.click();
+      await page.locator("#settings-panel-models").waitFor({ timeout: 30_000 });
+      await until(
+        "focus is on the Models heading inside its panel",
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            return a?.id === "settings-page-title-models" && !!a.closest("#settings-panel-models");
+          }),
+        5_000,
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            return `${a?.tagName}#${a?.id ?? ""} in ${a?.closest(".settings-panel")?.id ?? "no panel"}`;
+          }),
+      );
+    } finally {
+      if (!page.url().startsWith(s.base)) await page.goto(s.base);
+      await page.evaluate(
+        async ([p, list]) => {
+          await fetch("/api/settings/models", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(p as object), disabledProviders: list }) });
+        },
+        [policy, saved] as const,
+      );
+    }
+  });
+});

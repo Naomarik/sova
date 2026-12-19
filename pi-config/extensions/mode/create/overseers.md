@@ -63,7 +63,7 @@ The project ones need a project: in a folder that isn't one, offer Add as Projec
 - Change: the model that writes its replies, the model for coding sessions it starts, and the model for feature request chats. A project can set its own coding and gathering models. It has no instructions of its own to edit: the nearest way is the owner page's controls.
 - Lives: a default on this computer, an organization's own pick in its workspace, and a project's pick in Sova's settings for it.
 - Approves: the person.
-- By: Card or Screen. The default is the Sova-wide setting `assistant.default`, or Settings → Organizations; a project's is `overseer.assistant-models`. An organization's pick is on its Owner card, with no card of Create's.
+- By: Card or Screen. The default is the Sova-wide setting `assistant.default`, or Settings → Hand-off defaults; a project's is `overseer.assistant-models`. An organization's pick is on its Owner card, with no card of Create's.
 - Live: from its next read: replies, fixes and feature request chats all follow it.
 - Check: the Owner card shows each model and whether it's ready.
 
@@ -72,6 +72,6 @@ The project ones need a project: in a folder that isn't one, offer Add as Projec
 - Change: an organization's About text, hours, workspace repository, number and login; limits for gathering chats, photos and files. Gathering chats can't use Create.
 - Lives: the organization's workspace and this computer.
 - Approves: the person.
-- By: Screen. The organization's Settings tab, and Settings → Organizations.
+- By: Screen. The organization's Settings tab, and Settings → Hand-off defaults.
 - Live: new gathering chats for the message limit; the next upload for photos and files.
 - Check: the same screens show them.

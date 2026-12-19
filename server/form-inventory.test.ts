@@ -184,6 +184,8 @@ function r1Bypasses(file: string, text: string): string[] {
     if (!/^[A-Z]/.test(tag.name)) continue; // native elements are counted above; <option value> is no input
     if (KIT_PROPS_OK.has(tag.name)) continue;
     const raw = tag.attrs.filter((a) => RAW_PROPS.has(a));
+    // Kit 120: PartPickButton's contract is the value it picks beside its field binding (`value`), never a screen's own copy.
+    if (tag.name === "PartPickButton" && raw.length > 0 && raw.every((a) => a === "value")) continue;
     if (raw.length) hits.push(`<${tag.name}> given ${raw.join(", ")}`);
   }
   return hits;

@@ -168,6 +168,21 @@ test("a row is a kind the kit draws, a model row names its picker, and a composi
   assert.deepEqual(bad, []);
 });
 
+test("item 24: a select row (copy.as: \"select\") is a choice row, and outside/outsideHint belong only to a select choice row", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string }) | undefined;
+      if (!copy) continue;
+      const kind = settingOf(i.row).kind;
+      if (copy.as !== undefined && (copy.as !== "select" || kind !== "choice")) bad.push(`${s}: ${i.row} asks for as: ${JSON.stringify(copy.as)} but it is a ${kind} (only a choice row can be a select)`);
+      if ((copy.outside !== undefined || copy.outsideHint !== undefined) && (kind !== "choice" || copy.as !== "select")) bad.push(`${s}: ${i.row} names outside words without being a choice select row`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
   const bad: string[] = [];
   const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>

@@ -278,6 +278,36 @@ test("item 127: accounts.add-login and accounts.openai-sign-in declare their in-
   }
 });
 
+test("item 137: Outreach declares its action parts with today's words: Resume Sender, Use a Pairing Code Instead and Unlink This Number are findable; in-flow parts are find: false; the local or confirm-only Cancels are not parts", () => {
+  const parts = (id: string) => (declOf(id) as { parts?: readonly { key: string; label: string; find?: false }[] }).parts ?? [];
+  assert.deepEqual(parts("outreach.reconnect"), [{ key: "anyway", label: "Reconnect Anyway", find: false }], "Reconnect Anyway shows only inside the blocked confirm (OutreachSettings.tsx:354-364)");
+  assert.deepEqual(parts("outreach.pause-sender"), [{ key: "resume", label: "Resume Sender" }], "Resume Sender shows whenever the sender is paused (OutreachSettings.tsx:381-394)");
+  assert.deepEqual(parts("outreach.link-phone"), [
+    { key: "pairing-code", label: "Use a Pairing Code Instead" },
+    { key: "get-code", label: "Get Pairing Code", find: false },
+    { key: "cancel", label: "Cancel", find: false },
+    { key: "try-again", label: "Try Again", find: false },
+  ]);
+  assert.deepEqual(parts("outreach.unlink"), [{ key: "open", label: "Unlink This Number" }], "the opener is visible whenever the sender is linked (item 125's part mark)");
+  for (const [id, label] of [
+    ["outreach.pause-sender#resume", "Resume Sender"],
+    ["outreach.link-phone#pairing-code", "Use a Pairing Code Instead"],
+    ["outreach.unlink#open", "Unlink This Number"],
+  ] as const) {
+    const row = FIND_ROWS.find((r) => r[0] === id);
+    assert.ok(row, `${id}: a find row`);
+    assert.deepEqual([row[1], row[2]], ["action", label]);
+  }
+  // The in-flow parts have no find row; the three Cancels that only close a confirm or go back locally are not parts at all.
+  for (const id of ["outreach.reconnect#anyway", "outreach.link-phone#get-code", "outreach.link-phone#cancel", "outreach.link-phone#try-again"]) {
+    assert.equal(FIND_ROWS.find((r) => r[0] === id), undefined, `${id}: no find row`);
+  }
+  for (const [base, key] of [["outreach.reconnect", "cancel"], ["outreach.link-phone", "cancel-code"], ["outreach.unlink", "cancel"]] as const) {
+    assert.ok(!parts(base).some((p) => p.key === key), `${base}#${key}: not a declared part`);
+    assert.equal(FIND_ROWS.find((r) => r[0] === `${base}#${key}`), undefined, `${base}#${key}: no find row`);
+  }
+});
+
 test("item 52: a declared part gets a find row of its own, placed in its base's section and hidden with its base", () => {
   const base = { ...declOf("accounts.add-login")!, parts: [{ key: "cancel", label: "Cancel" }] } as Decl;
   const sections = { accounts: [["sign-ins", "Sign-ins", 1, ["accounts.add-login"]]] };

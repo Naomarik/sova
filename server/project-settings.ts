@@ -1786,11 +1786,9 @@ export async function settingsInfo(projectId: string): Promise<ProjectSettingsIn
         state = "Broken";
         detail = CONTRACT_FILE;
       } else {
-        const md = mergeDefInForce(root);
-        const checksSetting = md["merge-queue.checks"];
+        const { "merge-queue.checks": checksSetting, "merge-queue.review": reviewSetting, "merge-queue.push": push } = mergeDefInForce(root, undefined, svc);
         const checks = checksSetting.stored === "none" ? "no automated tests" : Array.isArray(checksSetting.stored) ? `${checksSetting.stored.length} check${checksSetting.stored.length === 1 ? "" : "s"}` : null;
-        const review = md["merge-queue.review"].value;
-        const push = md["merge-queue.push"];
+        const review = reviewSetting.value;
         if (checks || review || push.stored !== undefined) {
           state = [checks ?? "checks from the test command", review ? "review on" : "review off", push.value === false ? "doesn't push" : "pushes to origin"].join(" · ");
           detail = "as the project folder has it; the queue uses the target's";

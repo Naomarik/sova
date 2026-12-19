@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { LOCAL_BUTTONS } from "../src/lib/settings-kit/local-buttons.test.helper";
+import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "../src/lib/settings-kit/local-buttons.test.helper";
 import { KIT_DRAWN } from "../src/lib/settings/kit-drawn";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -136,8 +136,31 @@ const RAW_PROPS = new Set(["value", "checked", "onInput", "onChange"]);
  * Opening tags in a source text, with the attributes written on the tag itself. A component nested
  * in an attribute's value (a <Show fallback={…}>) is its own tag, never an attribute of the outer one.
  */
-function jsxTags(text: string): { name: string; attrs: string[] }[] {
-  const out: { name: string; attrs: string[] }[] = [];
+/** The opening tag starting at `lt`, to its matching `>` (quotes and braces respected). */
+function tagText(text: string, lt: number): string {
+  let i = lt + 1;
+  let quote: string | null = null;
+  let depth = 0;
+  for (; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") depth++;
+    else if (ch === "}") depth--;
+    else if (ch === ">" && depth === 0) break;
+  }
+  return text.slice(lt, i + 1);
+}
+
+function jsxTags(text: string): { name: string; attrs: string[]; raw: string }[] {
+  const out: { name: string; attrs: string[]; raw: string }[] = [];
   for (let lt = text.indexOf("<"); lt >= 0; lt = text.indexOf("<", lt + 1)) {
     const m = /^<([A-Za-z][\w.]*)/.exec(text.slice(lt, lt + 80));
     if (!m) continue;
@@ -180,19 +203,46 @@ function jsxTags(text: string): { name: string; attrs: string[] }[] {
         name = "";
       }
     }
-    out.push({ name: m[1]!, attrs });
+    out.push({ name: m[1]!, attrs, raw: text.slice(lt, i + 1) });
   }
   return out;
 }
 
-/** The R1 bypasses in one file's source: a hand-drawn control, or a raw value or handler on a tag. */
-function r1Bypasses(file: string, text: string): string[] {
+/** Native or kit input controls: a literal data-local on one of these is a local input control (item 150). */
+const INPUT_TAG_NAMES = new Set(["input", "textarea", "select", "SearchField", "TextField", "TextArea", "NumberField", "Select"]);
+/** The kit form components that draw an input: a local input drawn with one of them may carry raw value/handler props. */
+const INPUT_COMPONENTS = new Set(["SearchField", "TextField", "TextArea", "NumberField", "Select"]);
+
+/** The literal data-local name on a tag, or null. */
+function dataLocalOf(tag: string): string | null {
+  const d = /\sdata-local=(?:"([^"]+)"|'([^']+)'|\{\s*["']([^"']+)["']\s*\})/.exec(tag);
+  return d?.[1] ?? d?.[2] ?? d?.[3] ?? null;
+}
+
+/**
+ * Whether a source tag is a registered view-only local input (item 150): a literal data-local name with a kind "input"
+ * LOCAL_BUTTONS entry for this file and name with a non-empty why, the file drawing that literal, and the file not
+ * bound to a setting (no field binding, no form write, settingBoundReason).
+ */
+function registeredLocalInput(file: string, tag: string, fileText: string, registry: readonly LocalButtonEntry[]): boolean {
+  const name = dataLocalOf(tag);
+  if (!name) return false;
+  if (!registry.some((e) => e.file === file && e.name === name && e.kind === "input" && e.why.trim() !== "")) return false;
+  if (!fileText.includes(`data-local="${name}"`)) return false;
+  return settingBoundReason(fileText) === null;
+}
+
+/**
+ * The R1 bypasses in one file's source: a hand-drawn control, or a raw value or handler on a tag. A registered
+ * view-only local input (item 150: data-local plus a kind "input" entry, never bound to a setting) is no bypass.
+ */
+function r1Bypasses(file: string, text: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS): string[] {
   const hits: string[] = [];
   for (const m of text.matchAll(/<(input|textarea|select)\b|\scontent[eE]ditable\s*=\s*[{"]/g)) {
     const kind = m[1] ?? "contenteditable";
-    const end = text.indexOf("/>", m.index);
-    const tag = text.slice(m.index, end < 0 ? m.index + 600 : Math.min(end, m.index + 600));
+    const tag = m[1] ? tagText(text, m.index!) : text.slice(m.index, Math.min(text.length, m.index! + 600));
     if (EXEMPT.some((x) => x.is(file, kind, tag))) continue;
+    if (m[1] && registeredLocalInput(file, tag, text, registry)) continue;
     hits.push(`a hand-drawn <${kind}>`);
   }
   for (const tag of jsxTags(text)) {
@@ -200,6 +250,9 @@ function r1Bypasses(file: string, text: string): string[] {
     const raw = tag.attrs.filter((a) => RAW_PROPS.has(a));
     // Kit 120: PartPickButton's contract is the value it picks beside its field binding (`value`), never a screen's own copy.
     if (tag.name === "PartPickButton" && raw.length > 0 && raw.every((a) => a === "value")) continue;
+    // Item 150: a registered view-only local input drawn with a kit input component is no bypass (its file holds no
+    // field binding or form write; checked in registeredLocalInput).
+    if (raw.length && INPUT_COMPONENTS.has(tag.name) && registeredLocalInput(file, tag.raw, text, registry)) continue;
     if (raw.length) hits.push(`<${tag.name}> given ${raw.join(", ")}`);
   }
   return hits;
@@ -375,6 +428,44 @@ function kitDrawnInterimProblems(): string[] {
 }
 
 /** The 1-based line of a character offset in a source text. */
+test("item 150: the registry covers view-only local inputs; an unregistered input and a registered input bound to a setting are both red", () => {
+  const file = "src/components/XSearch.tsx";
+  const search = `<SearchField label="Search" data-local="Search models" value={source.query()} onInput={(v) => source.setQuery(v)} />`;
+  const raw = `<input type="search" class="input" data-local="Filter list" value={source.query()} onInput={(e) => source.setQuery(e.currentTarget.value)} />`;
+  const inputEntry = { file, name: "Search models", kind: "input" as const, why: "view-only: filters the list; changes no setting, sends no write" };
+  const filterEntry = { ...inputEntry, name: "Filter list" };
+  const here = (text: string) => (f: string) => (f === file ? text : null);
+  const scanned = (text: string) => [{ file, text }];
+  // A registered view-only search input passes the registry and the bypass scan (kit SearchField and raw input alike).
+  assert.deepEqual(localButtonProblems(scanned(search), [inputEntry], here(search)), []);
+  assert.deepEqual(r1Bypasses(file, search, [inputEntry]), []);
+  assert.deepEqual(localButtonProblems(scanned(raw), [filterEntry], here(raw)), []);
+  assert.deepEqual(r1Bypasses(file, raw, [filterEntry]), []);
+  // An unregistered one fails both ways: never data-local alone.
+  assert.deepEqual(localButtonProblems(scanned(search), [], here(search)), [`${file}: local input "Search models" is not in LOCAL_BUTTONS`]);
+  assert.deepEqual(r1Bypasses(file, search, []), ["<SearchField> given value, onInput"]);
+  assert.deepEqual(localButtonProblems(scanned(raw), [], here(raw)), [`${file}: local input "Filter list" is not in LOCAL_BUTTONS`]);
+  assert.deepEqual(r1Bypasses(file, raw, []), ["a hand-drawn <input>"]);
+  // A registered input bound to a setting is red: no field binding, no form write.
+  const bound = `<SearchField label="Search" data-local="Search models" value={field.text()} onInput={(v) => field.input(v)} />`;
+  assert.deepEqual(localButtonProblems(scanned(bound), [inputEntry], here(bound)), [
+    `${file}: local input "Search models" is bound to a setting (it reads or changes a field binding); a registered local input must be view-only: no field binding, no form write`,
+  ]);
+  assert.deepEqual(r1Bypasses(file, bound, [inputEntry]), ["<SearchField> given value, onInput"]);
+  const boundRaw = `<input type="search" class="input" data-local="Filter list" value={form.field("models.query").text()} onInput={(e) => form.field("models.query").input(e.currentTarget.value)} />`;
+  assert.ok(localButtonProblems(scanned(boundRaw), [filterEntry], here(boundRaw)).some((p) => p.includes("is bound to a setting")));
+  assert.deepEqual(r1Bypasses(file, boundRaw, [filterEntry]), ["a hand-drawn <input>"]);
+  // Kinds do not cross: a button entry does not cover a data-local input and an input entry does not cover a button.
+  const buttonEntry = { file, name: "Search models", why: "a button of the same name" };
+  assert.ok(localButtonProblems(scanned(search), [buttonEntry], here(search)).some((p) => p.includes('local input "Search models" is not in LOCAL_BUTTONS')));
+  const btn = `<button type="button" data-local="Search models">Go</button>`;
+  const cross = localButtonProblems(scanned(btn), [inputEntry], here(btn));
+  assert.ok(cross.includes(`${file}: local button "Search models" is not in LOCAL_BUTTONS`));
+  assert.ok(cross.includes(`${file}: LOCAL_BUTTONS names "Search models" but no local input data-local="Search models" is drawn (remove the entry)`));
+  // A stale input entry, in a scanned file or read through lookup, fails too.
+  assert.ok(localButtonProblems(scanned(`<div></div>`), [inputEntry], here(`<div></div>`)).some((p) => p.includes('no local input data-local="Search models" is drawn')));
+});
+
 const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
 
 /**
@@ -451,29 +542,67 @@ function rawButtonLocals(text: string): { name: string | null; line: number }[] 
   return out;
 }
 
-/** What is wrong with a set of scanned screen files' raw buttons and the LOCAL_BUTTONS registry (empty when all is well). */
+/** Every input control tag in a comment-stripped source with a literal data-local attribute: its name and line (item 150). */
+function localInputLocals(text: string): { name: string; line: number }[] {
+  const out: { name: string; line: number }[] = [];
+  for (let lt = text.indexOf("<"); lt >= 0; lt = text.indexOf("<", lt + 1)) {
+    const m = /^<([A-Za-z][\w.]*)/.exec(text.slice(lt, lt + 80));
+    if (!m || !INPUT_TAG_NAMES.has(m[1]!)) continue;
+    const raw = tagText(text, lt);
+    const name = dataLocalOf(raw);
+    if (name) out.push({ name, line: lineOf(text, lt) });
+  }
+  return out;
+}
+
+/**
+ * What is wrong with scanned screen files' local controls against the LOCAL_BUTTONS registry (empty when all is well):
+ * items 88 + 150 — raw buttons are named data-local and registered as buttons (or unnamed, red); view-only inputs are
+ * data-local and registered with kind "input"; every entry's why is non-empty and its file draws the literal control;
+ * and a file drawing a local input must not be bound to a setting (no field binding, no form write).
+ */
 function localButtonProblems(
   scanned: readonly { file: string; text: string }[],
-  allowed: readonly { file: string; name: string; why: string }[],
+  allowed: readonly LocalButtonEntry[],
   lookup: (file: string) => string | null = () => null,
 ): string[] {
   const problems: string[] = [];
-  const drawn = new Map<string, { name: string | null; line: number }[]>();
+  const drawnButtons = new Map<string, { name: string | null; line: number }[]>();
+  const drawnInputs = new Map<string, { name: string; line: number }[]>();
   for (const { file, text } of scanned) {
-    const buttons = rawButtonLocals(stripComments(text));
-    drawn.set(file, buttons);
+    const clean = stripComments(text);
+    const buttons = rawButtonLocals(clean);
+    drawnButtons.set(file, buttons);
     for (const b of buttons) {
       if (b.name === null) {
         problems.push(`${file}: a raw <button> has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`);
-      } else if (!allowed.some((e) => e.file === file && e.name === b.name)) {
+      } else if (!allowed.some((e) => e.file === file && e.name === b.name && (e.kind ?? "button") === "button")) {
         problems.push(`${file}: local button "${b.name}" is not in LOCAL_BUTTONS`);
+      }
+    }
+    const inputs = localInputLocals(clean);
+    drawnInputs.set(file, inputs);
+    const bound = inputs.length > 0 ? settingBoundReason(clean) : null;
+    for (const input of inputs) {
+      if (!allowed.some((e) => e.file === file && e.name === input.name && e.kind === "input")) {
+        problems.push(`${file}: local input "${input.name}" is not in LOCAL_BUTTONS`);
+      }
+      if (bound !== null) {
+        problems.push(`${file}: local input "${input.name}" is bound to a setting (${bound}); a registered local input must be view-only: no field binding, no form write`);
       }
     }
   }
   for (const e of allowed) {
     if (!e.why.trim()) problems.push(`${e.file}: LOCAL_BUTTONS entry "${e.name}" has no why`);
-    const buttons = drawn.get(e.file) ?? rawButtonLocals(stripComments(lookup(e.file) ?? ""));
-    if (!buttons.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no raw <button data-local="${e.name}"> is drawn (remove the entry)`);
+    const scannedFile = drawnButtons.has(e.file);
+    const clean = scannedFile ? "" : stripComments(lookup(e.file) ?? "");
+    if ((e.kind ?? "button") === "input") {
+      const inputs = scannedFile ? (drawnInputs.get(e.file) ?? []) : localInputLocals(clean);
+      if (!inputs.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no local input data-local="${e.name}" is drawn (remove the entry)`);
+    } else {
+      const buttons = scannedFile ? (drawnButtons.get(e.file) ?? []) : rawButtonLocals(clean);
+      if (!buttons.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no raw <button data-local="${e.name}"> is drawn (remove the entry)`);
+    }
   }
   return problems;
 }

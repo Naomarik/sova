@@ -11,8 +11,11 @@
  * - The focus order is only what the test fires: `mouseClick` fires the real order — `pointerdown`, then `focus()`
  *   (which bubbles `focusout` on the old node with relatedTarget new, sets `activeElement`, then bubbles `focusin` on
  *   the new node with relatedTarget old), then pointerup and `click` — and respects a cancelled `pointerdown` (no
- *   focus move). A programmatic `node.focus()` fires the same focusout/focusin pair. No capture listeners, no event
- *   delegation beyond bubbling, and disabled controls take no focus.
+ *   focus move). A programmatic `node.focus()` fires the same focusout/focusin pair. It does NOT dispatch
+ *   `mousedown`/`mouseup`/`focus`/`blur` events (only pointerdown/pointerup/click and focusout/focusin), clicks a
+ *   disabled node if `click` is called on it (a browser would not), and focuses any element that is not `disabled` —
+ *   it does not enforce native focusability or tab order (the screen's own checks are what tests pin). No capture
+ *   listeners, no event delegation beyond bubbling, and disabled controls take no focus.
  * - `select()` sets `selectionStart`/`selectionEnd` only and does NOT change `activeElement` (a browser's
  *   `input.select()` focuses too; leaving it out keeps an explicit `focus()` call pinned by the tests).
  * - `removeNode`/`remove()` clear `activeElement` when it points inside the removed subtree.

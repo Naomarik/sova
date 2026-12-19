@@ -18,7 +18,7 @@
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
  * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
  */
-import { createContext, createSignal, For, Match, Show, Switch, useContext, type JSX } from "solid-js";
+import { createContext, createSignal, For, Show, useContext, type JSX } from "solid-js";
 import type {
   ActionBinding,
   ButtonBinding,
@@ -27,8 +27,6 @@ import type {
   ConfirmAsk,
   ConfirmOptionAsk,
   ConfirmQuestion,
-  FactBinding,
-  FactRowProps,
   FieldBinding,
   RowBinding,
   OptionCopy,
@@ -79,7 +77,7 @@ export const readLineId = (screen: string): string => `settings-${screen}-not-re
  * The page's reading state for rows that have no form of their own (a button row): its screen, for the line's id,
  * and whether any of its forms reads now. PageView provides it; a row drawn alone reads as never reading.
  */
-const PageReading = createContext<{ screen: string; reading: () => boolean; failed?: () => boolean } | null>(null);
+export const PageReading = createContext<{ screen: string; reading: () => boolean; failed?: () => boolean } | null>(null);
 
 /**
  * Draws its children inside a page's reading state (PageView; a test draws a button row in it). `failed`: a form's
@@ -535,45 +533,6 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
-  );
-}
-
-/**
- * A read-only fact: its label, then one value slot that says what it says now, or that it is still reading, or why
- * its read failed. A fact has a read of its own, which lands or fails on its own, so it keeps its own "Reading…";
- * but while the page's form read also runs and the fact has nothing yet, only the page's line speaks ("Not read
- * yet.") and the slot waits blank. The slot is the same one-line element in every state (blank: a no-break space),
- * so the row keeps its height when the value lands. The row is busy only while the fact's own read runs.
- */
-export function FactRow(props: FactRowProps) {
-  const fact: FactBinding = props.fact;
-  const id = fact.decl.id;
-  const page = useContext(PageReading);
-  const waiting = () => fact.loading() && fact.text() === null && page !== null && page.reading();
-  // The page's read failed: its banner says so, and the fact adds nothing (no line, no error of its own).
-  const quiet = () => page?.failed?.() === true;
-  return (
-    <div class="field row-fact" data-row={id} data-item={id} aria-busy={fact.loading() && !quiet() ? "true" : undefined}>
-      <span class="field-label">{fact.decl.label}</span>
-      <Show when={props.hint}>
-        <span class="field-hint row-hint">{props.hint}</span>
-      </Show>
-      <span class="fact-value">
-        <Switch fallback={fact.text() ?? "\u00a0"}>
-          <Match when={waiting() || quiet()}>{"\u00a0"}</Match>
-          <Match when={fact.loading()}>
-            <span class="field-hint row-loading">Reading…</span>
-          </Match>
-          <Match when={fact.error()}>
-            {(err) => (
-              <span class="field-error" role="alert">
-                {err()}
-              </span>
-            )}
-          </Match>
-        </Switch>
-      </span>
-    </div>
   );
 }
 

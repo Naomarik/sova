@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { DelegateOptions, ModelInfo, WorkerChoice } from "../../shared/protocol";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
-import { bindForTest } from "./settings-kit/testing.test.helper";
+import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 import { loadModels } from "./models";
 
 // @ts-expect-error untyped .mjs import
@@ -95,7 +95,7 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
       rows.ModelRow({ field: badField, copy: { picker: "worker" } }),
     );
     assert.equal(count(bad, /class="field-error"/g), 1);
-    assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error">Choose a model\.<\/span>/);
+    assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error" data-item="memory\.fallback#problems">Choose a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3, "each select");
     assert.match(bad, /aria-describedby="setting-memory\.fallback-error setting-memory\.fallback-hint"/);
 
@@ -113,6 +113,19 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
 });
 
 describe("model row: pick picker (Provider, Model, Thinking)", () => {
+  test("changing only the Provider stages nothing: Save keeps the saved default until a model is picked", async () => {
+    const saved = { model: "zai/glm-5.3", thinking: "high" } as const;
+    const field = await bindForTest("organizations.assistant-model", { stored: saved });
+    // The Provider select's change, as the row makes it: another provider, then back to the saved one's.
+    assert.equal(rows.chooseProvider(field, "openai"), "openai", "the row browses openai's models");
+    assert.equal(field.dirty(), false, "a provider alone is no edit");
+    assert.deepEqual(field.value(), saved, "the draft keeps the saved default");
+    const out = await field.form.save();
+    assert.equal(out.status, "skipped", "nothing staged, nothing written");
+    assert.deepEqual(ownerHolds(field), saved, "the saved default is intact");
+    assert.equal(rows.chooseProvider(field, "zai"), null, "the saved model's own provider browses nothing");
+  });
+
   test("default: provider and model from the value over the model list, thinking from the model's ladder", async () => {
     const field = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3", thinking: "high" } });
     const out = html(() =>
@@ -178,7 +191,7 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     const badField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { problem: () => "Pick a model." });
     const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "pick" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
-    assert.match(bad, /Pick a model\./);
+    assert.match(bad, /<span class="field-error" id="setting-organizations\.assistant-model-error" data-item="organizations\.assistant-model#problems">Pick a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3);
     const offField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { disabled: () => "Saving…" });
     const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "pick" } }));
@@ -220,6 +233,7 @@ describe("model row: ref picker (a model ref over the model list)", () => {
     const badField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { problem: () => "Pick a model." });
     const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "ref" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
+    assert.match(bad, /<span class="field-error" id="setting-overseer\.model-error" data-item="overseer\.model#problems">Pick a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 1);
     const offField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { disabled: () => "Saving…" });
     const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "ref" } }));

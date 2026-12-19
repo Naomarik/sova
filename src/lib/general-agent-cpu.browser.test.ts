@@ -323,7 +323,7 @@ async function compileDom(entry: string): Promise<any> {
     writeFileSync(target, rewritten);
     return target;
   };
-  return import(pathToFileURL(compile(fileURLToPath(entry))).href);
+  return import(pathToFileURL(compile(entry)).href);
 }
 
 const screen = await compileDom(fileURLToPath(new URL("../components/GeneralSettings.tsx", import.meta.url)));

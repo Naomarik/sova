@@ -1,4 +1,11 @@
 {
+  "tests": {
+    "§app.project-overseer/sessions-list": {
+      "named": [
+        "each row kind says \"No branch\" exactly when it shows no labels line and has no branch"
+      ]
+    }
+  },
   "§app.project-overseer/coding-mode": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",
@@ -536,10 +543,10 @@
   },
   "§app.project-overseer/sessions-list": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "at": "2026-12-19T01:10:40.989Z",
+    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
     "recordSha": "77e33d180b7fe8f0ce8804b427e8e7b2df0b8ac6157ffc4b9e744727420a1d73",
-    "wordsSha256": "7b7234e6fc71fadb032d44c97c3f146cee144812e4b75ef7a7a870431caee2af",
+    "wordsSha256": "0783627c2146609b2116b4d258e0a56301056c717a04295591693bcfeb5b4122",
     "files": [
       {
         "path": "server/merge-queue-ui.integration.test.ts",
@@ -564,7 +571,7 @@
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "f1471f55c605223e578cc6f30c75edf0bb229654578e407ae9b590a634e58148"
+        "sha256": "b9358635d102822a382a17356425186a6e01a4ddb73914cef69b8ba0c93fc6c1"
       },
       {
         "path": "src/components/ProjectsView.tsx",
@@ -574,12 +581,12 @@
       {
         "path": "src/components/SessionBoardRow.tsx",
         "state": "present",
-        "sha256": "dd63f470cbf33bb79d565416932203d34e9674b9192dcce6149a4c8d0771f83d"
+        "sha256": "f4bbf3de5278cb8088ec51388e46d73f997def701c9fc6bad870df9d2bbee7a0"
       },
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "1756893ec50364ca7f76f7b9f4d2a6fb911d6bc610ad97fcb7861bedcab13ad8"
+        "sha256": "86cf604a1399ef0fd4a1334f0f619a85257a96bf5d59c855274d243845e6ad14"
       },
       {
         "path": "src/components/SessionRowMenu.tsx",
@@ -599,7 +606,7 @@
       {
         "path": "src/lib/agents-board.ts",
         "state": "present",
-        "sha256": "826ccf058193817645c87c4515578cf6f95ae61d4ecd62a9149a223dc11074ed"
+        "sha256": "449dc0c4410418f46dfaea8c1dfd2b4844c2faace45cb36718d38e28d47c9344"
       },
       {
         "path": "src/lib/label-show-page.ts",
@@ -609,7 +616,7 @@
       {
         "path": "src/lib/label-show-project-row.test.ts",
         "state": "present",
-        "sha256": "6ad223d3b64ecfe1a556098c946801f2323dc8430b69ac6ba96b48e6b99e1212"
+        "sha256": "8d45b54d079b2ea3b4762236853642508e85e8bce4983724a73677f260fd568f"
       },
       {
         "path": "src/lib/project-sessions.test.ts",
@@ -642,6 +649,6 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Read ProjectSessionsTab.tsx, label-show-page.ts rowItemsFor(sessionId, labels) and coding-worktrees.ts at 52561be8b. src/lib/label-show-project-row.test.ts draws the tab: a labelled coding session missing from the session list shows its line (failed before the fix), none for no label, a bidi value or another extension's label. Earlier hermetic browser check (be4560d04) of the full project row's line and hover. Per core-builder: pnpm test, typecheck, build green."
+    "note": "Read a41c5ca6d: the shared board row and ProjectSessionsTab's reduced row pass quietEmpty from their label items, so neither says No branch beside a labels line. Per ui-builder: the project row test green."
   }
 }

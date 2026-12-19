@@ -636,13 +636,29 @@
       "src/lib/waiting.test.ts",
       "src/components/HostMark.tsx",
       "src/lib/session-board-row.test.ts",
-      "src/components/ShownLabels.tsx"
+      "src/components/ShownLabels.tsx",
+      "src/lib/label-show-row.test.ts",
+      "server/shown-labels-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-12-11T10:59Z",
       "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_9a4623b9-2fd7-4bf9-bed6-187258ba04a0",
+        "ask": "On a row that shows an extension's labels, what should Sova do with its own \"No project\" and \"No branch\"?",
+        "chosenOption": "Hide them on rows with labels",
+        "recommendation": "Hide them on rows with labels",
+        "rationale": "It removes the contradiction exactly where it appears and keeps the promise that a session without labels looks as it always did.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T18:35:56.541Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Hide them on rows with labels"
+      }
+    ]
   },
   "§app.insights/time-tab": {
     "kind": "behavior",

@@ -598,8 +598,11 @@ to it, and nothing on it is live until it is approved.
   entry is approved once as it stands, and the file is written even with none, so anything later waits.
 - **A named list.** Only a server started with `SOVA_EXTENSIONS_FILE` set is exempt: the entries of that file
   count as approved as they appear and never read Changed, because that server's own environment named
-  the file, and no chat sets it. They can still be turned off and removed. Every server started without
-  the variable holds to this section whole. This is what test copies use.
+  the file, and no chat sets it. They can still be turned off and removed. With no Approve to restart it,
+  a running program whose entry names a new folder or command is restarted by Sova's pass
+  (§app.extensions/program); its files replaced in the same folder restart nothing until **Restart
+  Program**. Every server started without the variable holds to this section whole. This is what test
+  copies use.
 - **Changed.** A background pass, about every 3 s, compares the code folders' sizes and times and hashes
   only when those moved; a request reads its last result, and no list read, served file, key check or
   forwarded call ever walks a folder. So within about 3 s of an edit the row reads Changed and its page
@@ -663,6 +666,22 @@ It runs as you with no sandbox, and the review says so before anything is on.
 - **Sova restarts it, not the driver.** Both drivers run it with their own restart off, so nothing can bring
   changed code back by itself. Sova's background pass restarts a failed program, at most 5 starts in
   60 s, then it stays Stopped until you press Start. It never restarts one that reads Changed.
+- **What it was started with.** Sova keeps a note of what it started each program with: its folder, its
+  command as listed, and the port, address, key file, data folder and chats folder it handed it (not the
+  inherited environment, nor where a bare program name resolved, so a new runtime alone restarts nothing).
+  At each server start and on each 3 s pass, a running program that is on and approved and whose entry no
+  longer matches its note, that has no note, or that something other than Sova started again (another
+  process than the one noted), is stopped and started again: a new folder or command in
+  a named list (§app.extensions/loader), a new address for Sova, a new chats folder. That restart counts
+  toward the 5 starts in 60 s. It never touches one that reads Changed, one you stopped, one that is off,
+  or one held for a Chats folder move (§app.chat-homes/chats-folder). Files replaced inside the same folder
+  are no new folder or command: under approvals they read Changed and Approve restarts the program; in a
+  named list, **Restart Program** picks them up. The first start of the Sova that brought the note has none
+  for programs already running, so each running program restarts once then, and after that only when
+  something differs. A program still running after that stop is not started beside it: the next pass
+  tries again. Stopping a program forgets its note. When the new command can't be found, the old program
+  still stops and the row reads Stopped with the reason; Sova doesn't look for that same entry again pass
+  after pass, and the pass after the entry changes starts it.
 - **What it is given.** It runs from the extension's folder, with the same small allow-listed environment
   and Sova's `PATH`, plus `PORT` (the port in its `api`), `SOVA_URL` (where to call Sova), `SOVA_EXTENSION_ID`,
   `SOVA_EXTENSION_KEY_FILE` (§app.extensions/backend-key), `SOVA_CHATS_DIR` for one that reads chats
@@ -679,7 +698,8 @@ It runs as you with no sandbox, and the review says so before anything is on.
 - **A Sova restart.** The program keeps running through one, and Turn Off still stops it afterwards. At each
   server start Sova brings units back to the list: an active, approved one not running is started; a Changed
   one is not; a unit whose id isn't active, or whose active entry names no program, is stopped, and the
-  3 s pass stops those too. Only a start checks the version.
+  3 s pass stops those too. Only a start checks the version, and a running program whose start note no
+  longer matches its entry is started again (above).
 - **While Sova isn't running,** nothing brings a program back, with a service manager or without one (macOS
   has none here). One that stopped, at a crash or a reboot, returns when Sova starts, not by itself at
   login. The review says so.
@@ -1000,7 +1020,7 @@ Sova, the page and the network by the same wall.
 ## §app.extensions/shown-labels — Labels an extension shows on sessions
 
 An extension may have Sova show a few of the labels it keeps on chats (v1.26): one extra muted line on each
-session row that carries one, and one under the folder in the open session's head. Sova draws them itself,
+session row that carries one, and one along the bottom of the open session's head. Sova draws them itself,
 as text; the extension says only which of its own labels and where.
 
 - **Declaring and answering.** An extension names `labels` in its `screens`. Sova then asks `GET
@@ -1038,9 +1058,16 @@ as text; the extension says only which of its own labels and where.
   its folder and computer. A helper session with none
   of its own shows the labels of the session that started it, at most 8 up; an archived session shows
   its own. A session with none is exactly the row it was.
-- **In the head.** The open session's head gets one more line under its folder line, each value after
-  its name (`Project web-shop · Branch fix-rounding`), one line, later items giving way first, each with
-  its own ellipsis, the whole text on hover. Focus hides it with the folder line. A workspace pane's small head has no room: there the labels join its name's hover text only.
+- **Sova's absences give way.** On the Agents board and a project's Sessions tab, a row that draws the
+  labels line leaves out Sova's own "No project" and "No branch": its where line keeps the computer and
+  the folder, and its Branch cell stays empty at its usual width. A real project or branch still shows.
+  It follows the labels the row draws, so a row whose labels arrive after it was first drawn drops the
+  two words then, and a row whose labels go takes them back.
+- **In the head.** The open session's head gets one more line, its own last line across its whole width,
+  under the title, the folder line and the chips and buttons, so the chips never narrow it: each value
+  after its name (`Project web-shop · Branch fix-rounding`), one line, later items giving way first, each
+  with its own ellipsis, the whole text on hover. On a phone it starts at the head's left edge. A session
+  with none has exactly the head it had. Focus hides it with the folder line. A workspace pane's small head has no room: there the labels join its name's hover text only.
 - **Several extensions.** One extra line per row and one per head in all, never one per extension:
   extensions in the list's order, at most 4 values on a row and 6 in a head.
 - **Only plain text.** A value is drawn as text, never markup, and does nothing when pressed. A value

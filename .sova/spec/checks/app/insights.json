@@ -1,11 +1,25 @@
 {
+  "tests": {
+    "§app.insights/team-cards": {
+      "named": [
+        "a board row says \"No project\" and \"No branch\" exactly when it shows no labels line and has no project or branch",
+        "the board: labels arriving after the first draw take \"No project\" and \"No branch\" off that row only",
+        "where line: project, org · project, who started it, or the folder; \"No project\" only on a row with no labels"
+      ]
+    }
+  },
   "§app.insights/team-cards": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
-    "recordSha": "bbfe0903045c5f63f891f2d9610229f19f85d1a2b6fe09cf7d2699ee1a842d62",
-    "wordsSha256": "69150c097861e9b6b5a3b905b3cfc4f0830a187700fcdcd276e2bb7d86fea052",
+    "at": "2026-12-19T01:10:40.989Z",
+    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
+    "recordSha": "0303a402ece67ecc035996e39dc727703e80e0a742155fbb72b72f318092aba9",
+    "wordsSha256": "3a63f82f417a3befb034a5324a67089746a0388d11960f31b6943f5b6c095ef7",
     "files": [
+      {
+        "path": "server/shown-labels-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "b5396766f9bbdd19d26588f8fc5f49846a8531c3e238b32c6adf504bfb6d7884"
+      },
       {
         "path": "src/agents-board.css",
         "state": "present",
@@ -14,7 +28,7 @@
       {
         "path": "src/components/AgentsView.tsx",
         "state": "present",
-        "sha256": "8fb3e7ddc278eb0be6df9b8b585c3bc703e5c04871bae53e82f8ac79d55cadac"
+        "sha256": "28bbdb0bf827efdb011f908b603c52e4aea40e10a74f5a17d198dd7392e282a0"
       },
       {
         "path": "src/components/HostMark.tsx",
@@ -24,12 +38,12 @@
       {
         "path": "src/components/SessionBoardRow.tsx",
         "state": "present",
-        "sha256": "dd63f470cbf33bb79d565416932203d34e9674b9192dcce6149a4c8d0771f83d"
+        "sha256": "f4bbf3de5278cb8088ec51388e46d73f997def701c9fc6bad870df9d2bbee7a0"
       },
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "1756893ec50364ca7f76f7b9f4d2a6fb911d6bc610ad97fcb7861bedcab13ad8"
+        "sha256": "86cf604a1399ef0fd4a1334f0f619a85257a96bf5d59c855274d243845e6ad14"
       },
       {
         "path": "src/components/SessionRowMenu.tsx",
@@ -59,12 +73,12 @@
       {
         "path": "src/lib/agents-board.test.ts",
         "state": "present",
-        "sha256": "ab5d17fadf440e934f4551b20b0643547853bfd348ceb7755b7738a1dae974b7"
+        "sha256": "226c0a3b4af8279b7eae887cff702d5c19564ced0240ecf17cc4d0d250da3cdc"
       },
       {
         "path": "src/lib/agents-board.ts",
         "state": "present",
-        "sha256": "826ccf058193817645c87c4515578cf6f95ae61d4ecd62a9149a223dc11074ed"
+        "sha256": "449dc0c4410418f46dfaea8c1dfd2b4844c2faace45cb36718d38e28d47c9344"
       },
       {
         "path": "src/lib/auto-title.test.ts",
@@ -75,6 +89,11 @@
         "path": "src/lib/auto-title.ts",
         "state": "present",
         "sha256": "4ba5ccd3c8c89d4bf0c059a1c543cc76c0be97c4653d21dfde9b0fa199743648"
+      },
+      {
+        "path": "src/lib/label-show-row.test.ts",
+        "state": "present",
+        "sha256": "d280da07820e7138a22f95726ac1f82d6eb22c957887d8feb874d1bd351ca513"
       },
       {
         "path": "src/lib/project-sessions.ts",
@@ -94,7 +113,7 @@
       {
         "path": "src/lib/session-board-row.test.ts",
         "state": "present",
-        "sha256": "0add5f8b40228c5425d64455824a46eef1b0bf2faa52ef491bab4a02d693c7c5"
+        "sha256": "8da270a81e10675d0a34c0368a64c6d56ad1d8f6fd5aaff2e03488265ad60bc0"
       },
       {
         "path": "src/lib/session-row-menu.snapshot.json",
@@ -122,7 +141,7 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Read SessionBoardRow.tsx (RowLabels after the where line, title hover gains labels) at e49c1294d. Browser (ui-builder at e49c1294d, two hermetic servers paired (A:4991, B:4992), test extension with needsContract 1.25 and screens [labels]): Agents board rows show the line. Unit suite, typecheck, build green."
+    "note": "Read a41c5ca6d: whereLine returns the folder alone with labels and no project/org, else No project · folder; AgentsView passes cwdLabel (target:folder for a remote session) and the row keeps title = cwd; BranchLines' quietEmpty renders an empty cell at the same column width. Per ui-builder: unit tests and the Chrome board test (late labels, remote folder, hover) green."
   },
   "§app.insights/usage-model-rows": {
     "by": "the user (Land)",

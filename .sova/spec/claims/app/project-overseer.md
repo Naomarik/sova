@@ -1201,7 +1201,8 @@ group name. On it:
   branch reads its landing words, then its name; with several, those on their way in or landed
   read "{words} · {branch}" first, then the rest by name alone (with none on its way, the first
   says its own state, so the row always has words). Up to 3, then "+{n} more" (**Show fewer** once
-  opened); "No branch" when it has none; a Ready to land branch has a small green dot before its
+  opened); "No branch" when it has none, and nothing on a row that draws the labels line
+  (§app.extensions/shown-labels), reduced rows included; a Ready to land branch has a small green dot before its
   name and its words in green, the Worktrees Ready chip's (success);
 - a Ready to land branch's name opens its summary in a popover
   (§app.project-overseer/ready-branch-popover);

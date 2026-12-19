@@ -98,6 +98,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/modes/slim-tools-align.test.ts > the compact schema: one flat op object that takes every call; applyAlignCall stays the gate",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "server/modes/slim-tools-align.test.ts > the engine registers the compact tool in every chat, whatever its flags; a worker's never changes form",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -188,6 +194,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/modes/slim-tools-align.test.ts > the engine registers the compact tool in every chat, whatever its flags; a worker's never changes form",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "server/modes/slim-tools-align.test.ts > when an alignment opens is said once, and the answers, the trade-off wording and the worked examples are kept",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -275,6 +287,12 @@
           "test": "server/modes/slim-tools-align.test.ts > when an alignment opens is said once, and the answers, the trade-off wording and the worked examples are kept",
           "state": "passing",
           "revision": "bf38060e9510d6233beb2a4e72d66b7f79d65878",
+          "day": "2026-12-18"
+        },
+        {
+          "test": "server/modes/slim-tools-align.test.ts > when an alignment opens is said once, and the answers, the trade-off wording and the worked examples are kept",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
         }
       ]
@@ -401,6 +419,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -515,6 +539,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -626,6 +656,12 @@
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "bf38060e9510d6233beb2a4e72d66b7f79d65878",
+          "day": "2026-12-18"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
         }
       ]
@@ -746,6 +782,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -854,6 +896,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -959,6 +1007,12 @@
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
           "state": "passing",
           "revision": "bf38060e9510d6233beb2a4e72d66b7f79d65878",
+          "day": "2026-12-18"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
         }
       ]
@@ -1063,6 +1117,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: a result is an observation of a test at a revision on a day — a rerun at a later revision keeps the earlier one",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1150,6 +1210,12 @@
           "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order",
           "state": "passing",
           "revision": "bf38060e9510d6233beb2a4e72d66b7f79d65878",
+          "day": "2026-12-18"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
         },
         {
@@ -1243,6 +1309,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/spec-observations.test.ts > a failure past the fifty a report keeps still overturns an earlier pass of that test at that revision",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "server/spec-observations.test.ts > a run in a clean checkout keeps what it observed at once, at that checkout's full revision and the UTC day",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1333,6 +1405,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/spec-observations.test.ts > a run in a clean checkout keeps what it observed at once, at that checkout's full revision and the UTC day",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
+          "day": "2026-12-18"
+        },
+        {
           "test": "src/lib/spec-tab.test.ts > a result belongs to the revision it ran at: one from another revision says which, and which revision the read is at",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1420,6 +1498,12 @@
           "test": "src/lib/spec-tab.test.ts > a result belongs to the revision it ran at: one from another revision says which, and which revision the read is at",
           "state": "passing",
           "revision": "bf38060e9510d6233beb2a4e72d66b7f79d65878",
+          "day": "2026-12-18"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > a result belongs to the revision it ran at: one from another revision says which, and which revision the read is at",
+          "state": "passing",
+          "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
         }
       ]

@@ -319,7 +319,9 @@
       "docs/commands.md",
       "server/extension-program-rules.integration.test.ts",
       "server/extension-link-trust.ts",
-      "server/extension-link-trust.test.ts"
+      "server/extension-link-trust.test.ts",
+      "server/extension-program.ts",
+      "server/extension-program-named.integration.test.ts"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -605,13 +607,30 @@
       "server/extension-loader.integration.test.ts",
       "docs/customization.md",
       "server/extension-program-rules.integration.test.ts",
-      "server/extension-reads-chats.test.ts"
+      "server/extension-reads-chats.test.ts",
+      "server/extension-loader.ts",
+      "server/extension-program.test.ts",
+      "server/extension-program-named.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-11-24T11:20Z",
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_550f5773-eb44-4d18-b296-f6cd2a9550d8",
+        "ask": "On a server that runs extensions from its own list, should replacing an extension's files inside the same folder also restart its program?",
+        "chosenOption": "Only a new folder or command",
+        "recommendation": "Only a new folder or command",
+        "rationale": "It fixes the reported case without ever restarting a program on half-copied files, and a server that updates in place has a one-press way to pick the update up.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T18:35:56.541Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Only a new folder or command"
+      }
+    ]
   },
   "§app.extensions/reads-chats": {
     "kind": "behavior",
@@ -829,7 +848,11 @@
       "server/mesh/labels-two-copies.integration.test.ts",
       "server/extension-offers.test.ts",
       "src/lib/label-show-project-row.test.ts",
-      "src/components/ProjectSessionsTab.tsx"
+      "src/components/ProjectSessionsTab.tsx",
+      "src/app.css",
+      "src/components/SessionList.tsx",
+      "src/lib/agents-board.ts",
+      "server/shown-labels-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",

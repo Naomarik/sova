@@ -1,6 +1,7 @@
 // Settings → Search on the Settings kit: its immediate form (src/lib/settings-forms/search.ts) over a fake server
 // of its one route, its page (src/lib/settings-pages/search.ts) string-rendered by the kit's PageView over its own
-// views in each named state (src/lib/search-states.ts), and every parity mark found across those states.
+// views in each named state (src/lib/search-states.test.helper.ts via src/lib/search-r1.test.helper.tsx), and every
+// parity mark found across those states.
 // Time (R6): the first run in a fresh checkout compiles the component's TSX graph for Solid's SSR build
 // (0.6-0.7 s cold on trunk's 8-module closure; 3.8 s measured under load 91; esbuild/Babel compile, cached
 // under .cache/settings-kit-ssr by file content); a fresh run with the cache warm measures 0.2-0.7 s.
@@ -9,10 +10,11 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { SearchSettingsInfo } from "../../shared/protocol";
 import type { FormBinding, Transport } from "../../shared/settings-kit";
-import type { SearchSnapshot, SearchViewSource } from "./search-screen";
+import type { SearchSnapshot } from "./search-states.test.helper";
+import type { SearchViewSource } from "./search-screen";
 import { searchStartAction } from "./search-screen";
 import { getSearchSettings } from "./api";
-import { SEARCH_SNAPSHOTS } from "./search-states";
+import { SEARCH_SNAPSHOTS } from "./search-states.test.helper";
 import { parityItemsOf, compileSsr, loadR1Screen } from "./settings-kit/r1.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -21,7 +23,7 @@ import { PAGE } from "./settings-pages/search";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const componentUrl = new URL("../components/SearchSettings.tsx", import.meta.url);
+const componentUrl = new URL("./search-r1.test.helper.tsx", import.meta.url);
 const { PageView, words, views: defaultViews } = await loadR1Screen("search", {
   component: componentUrl,
   words: "SEARCH_WORDS",

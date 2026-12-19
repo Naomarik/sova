@@ -1,10 +1,21 @@
 import type { LocalSearchState, SearchSettingsInfo, SearchSourceInfo, WebHelperInfo } from "../../shared/protocol";
-import type { SearchSnapshot } from "./search-screen";
 
 /**
- * Settings → Search's named states (rule R1): one snapshot per state a parity item shows in, so the kit's
- * render check draws the page in each and finds that state's mark. Pure, DOM- and Solid-free.
+ * Settings → Search's R1 fixtures (test-side only; never imported by the app): one snapshot per state a parity item
+ * shows in, so the kit's render check draws the page in each and finds that state's mark. Pure, DOM- and Solid-free.
  */
+
+/** One named state Search can be drawn in (rule R1's per-state render). */
+export interface SearchSnapshot {
+  /** The standing, or absent before the first answer / when the read failed. */
+  info?: SearchSettingsInfo;
+  /** Try Again's failure line: "Couldn't start the local search service." + reason. */
+  startError?: string | null;
+  /** The switch is saving now (Try Again waits while it does). */
+  saving?: boolean;
+  /** The poll's read failure, shown when there is no standing (the form itself read). */
+  readError?: string | null;
+}
 
 /** The helpers the server lists today. */
 const HELPERS: WebHelperInfo[] = [

@@ -3,6 +3,7 @@
 // tests run it without a DOM. Types: shared/mesh-resync.ts.
 
 import { type MeshResync, noRecipeReason, relationRefusal, type ResyncHost, type ResyncJob, type ResyncSelf } from "../../shared/mesh-resync";
+import { selfNameOf } from "./mesh";
 
 export type { MeshResync, ResyncHost, ResyncJob, ResyncSelf } from "../../shared/mesh-resync";
 
@@ -91,13 +92,14 @@ export type CardSheet = { commit: string; lines: string[] } | { problem: string 
 export function cardSheet(info: MeshResync, peer: string): CardSheet {
   const h = info.hosts.find((x) => x.id === peer);
   if (!h) return { problem: `No computer ${peer} here.` };
-  if (!h.recipe) return { problem: noRecipeReason({ id: h.id, label: h.label }, info.self.label) };
+  const here = selfNameOf(info);
+  if (!h.recipe) return { problem: noRecipeReason({ id: h.id, label: h.label }, here) };
   if (h.recipeProblem) return { problem: `The recipe for ${h.label} can't run: ${h.recipeProblem}` };
   if (info.self.blocked) return { problem: info.self.blocked };
-  if (h.state === "up") return { problem: `${h.label} already runs ${info.self.label}'s version` };
+  if (h.state === "up") return { problem: `${h.label} already runs ${here}'s version` };
   if (h.state !== "skewed") return { problem: `${h.label} isn't answering (${h.state}), so its build can't be compared` };
-  if (h.relation !== "behind") return { problem: relationRefusal(h.relation, h.label, info.self.label) };
-  if (!info.self.commit) return { problem: `${info.self.label}'s build can't be named` };
+  if (h.relation !== "behind") return { problem: relationRefusal(h.relation, h.label, here) };
+  if (!info.self.commit) return { problem: `${here}'s build can't be named` };
   const s = sheetText(h, info.self);
   return { commit: info.self.commit, lines: [s.what, s.running, s.job] };
 }

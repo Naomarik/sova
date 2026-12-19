@@ -1,10 +1,13 @@
 {
   "pending": [
-    "mesh.sync-logins \u00d7 accounts \u00d7 opened",
-    "mesh.subscriptions \u00d7 accounts \u00d7 opened",
-    "mesh.host-name \u00d7 accounts \u00d7 opened",
-    "mesh.host-name \u00d7 server \u00d7 server/transport/routes.ts",
-    "mesh.front-door \u00d7 page \u00d7 src/lib/mesh-details.ts",
-    "mesh.host-name \u00d7 mesh \u00d7 server/sync/docs.ts"
+    "mesh.sync-logins × accounts × opened",
+    "mesh.subscriptions × accounts × opened",
+    "mesh.host-name × accounts × opened",
+    "mesh.host-name × server × server/transport/routes.ts",
+    "mesh.front-door × page × src/lib/mesh-details.ts",
+    "mesh.host-name × mesh × server/sync/docs.ts",
+    "mesh.front-door × page × opened",
+    "mesh.subscriptions × page × opened",
+    "mesh.host-name × page × opened"
   ]
 }

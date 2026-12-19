@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { PEER_ID_RE } from "../../shared/mesh-id";
 import { parseIp, relayAddress, relayBindAddress } from "../../shared/mesh-lan";
 import type { SyncCategory } from "../../shared/protocol";
-import { inForce, type InForce } from "../../shared/settings/in-force";
+import { inForce } from "../../shared/settings/in-force";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { MESH } from "../../shared/settings/mesh";
 import { stateRoot } from "../state-root";
 import { loginKindsPin } from "../sync/logins-merge";
@@ -355,15 +356,15 @@ export function readPeers(file = peersFile()): PeersRead {
 }
 
 /** Each of Settings → Mesh's seven settings in the `peers` store: value in force, what is stored and why. */
-export interface MeshInForce {
-  "mesh.host-name": InForce<string | null>;
-  "mesh.sync-settings": InForce<boolean>;
-  "mesh.sync-themes": InForce<boolean>;
-  "mesh.sync-extensions": InForce<boolean>;
-  "mesh.sync-logins": InForce<boolean>;
-  "mesh.subscriptions": InForce<string>;
-  "mesh.front-door": InForce<string | null>;
-}
+export type MeshInForce = InForceOf<
+  | "mesh.host-name"
+  | "mesh.sync-settings"
+  | "mesh.sync-themes"
+  | "mesh.sync-extensions"
+  | "mesh.sync-logins"
+  | "mesh.subscriptions"
+  | "mesh.front-door"
+>;
 
 /** The file as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
 function peersDoc(file: string): unknown {

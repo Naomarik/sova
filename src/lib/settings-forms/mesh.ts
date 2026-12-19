@@ -10,8 +10,8 @@ knowDeclarations(MESH);
 
 type Ids = SettingIdsOf<"mesh">;
 
-/** GET/PUT /api/mesh/settings, plus the row read's read point (the peers store's in-force answers). */
-type MeshRead = MeshLocalSettings & { inForce?: InForceOf<Ids> };
+/** GET/PUT /api/mesh/settings, with the row read's read point (the peers store's in-force answers). */
+type MeshRead = MeshLocalSettings & { inForce: InForceOf<Ids> };
 
 const ROUTE = "/api/mesh/settings";
 
@@ -26,34 +26,19 @@ const SYNC: readonly (readonly [string & Ids, SyncCategory])[] = [
 const valuesOf = (info: MeshRead): Values<Ids> => {
   const f = info.inForce;
   return {
-    "mesh.host-name": f ? (f["mesh.host-name"].stored ?? null) : info.hostLabel,
-    "mesh.sync-settings": f ? (f["mesh.sync-settings"].stored ?? true) : info.sync.settings,
-    "mesh.sync-themes": f ? (f["mesh.sync-themes"].stored ?? true) : info.sync.themes,
-    "mesh.sync-extensions": f ? (f["mesh.sync-extensions"].stored ?? true) : info.sync.extensions,
-    "mesh.sync-logins": f ? (f["mesh.sync-logins"].stored ?? true) : info.sync.logins,
-    "mesh.subscriptions": f ? f["mesh.subscriptions"].value : info.loginKinds === "api-keys" ? "api-keys" : "all",
-    "mesh.front-door": f ? (f["mesh.front-door"].stored ?? null) : info.frontDoor,
+    "mesh.host-name": f["mesh.host-name"].stored ?? null,
+    "mesh.sync-settings": f["mesh.sync-settings"].stored ?? true,
+    "mesh.sync-themes": f["mesh.sync-themes"].stored ?? true,
+    "mesh.sync-extensions": f["mesh.sync-extensions"].stored ?? true,
+    "mesh.sync-logins": f["mesh.sync-logins"].stored ?? true,
+    "mesh.subscriptions": f["mesh.subscriptions"].value,
+    "mesh.front-door": f["mesh.front-door"].stored ?? null,
   };
 };
 
 async function read(t: Transport): Promise<FormRead<Ids>> {
   const info = await readRoute<MeshRead>(t, ROUTE);
-  return {
-    values: valuesOf(info),
-    inForce: {
-      "mesh.host-name": info.inForce?.["mesh.host-name"] ?? { value: info.hostLabel, why: "default", stored: info.hostLabel },
-      "mesh.sync-settings": info.inForce?.["mesh.sync-settings"] ?? { value: info.sync.settings, why: "default", stored: info.sync.settings },
-      "mesh.sync-themes": info.inForce?.["mesh.sync-themes"] ?? { value: info.sync.themes, why: "default", stored: info.sync.themes },
-      "mesh.sync-extensions": info.inForce?.["mesh.sync-extensions"] ?? { value: info.sync.extensions, why: "default", stored: info.sync.extensions },
-      "mesh.sync-logins": info.inForce?.["mesh.sync-logins"] ?? { value: info.sync.logins, why: "default", stored: info.sync.logins },
-      "mesh.subscriptions": info.inForce?.["mesh.subscriptions"] ?? {
-        value: info.loginKinds === "api-keys" ? "api-keys" : "all",
-        why: info.loginKindsPinned ? "overridden" : "default",
-        stored: info.loginKinds === "api-keys" ? "api-keys" : undefined,
-      },
-      "mesh.front-door": info.inForce?.["mesh.front-door"] ?? { value: info.frontDoor, why: "default", stored: info.frontDoor },
-    },
-  };
+  return { values: valuesOf(info), inForce: info.inForce };
 }
 
 /**

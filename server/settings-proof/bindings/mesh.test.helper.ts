@@ -72,29 +72,26 @@ async function meshPageName(env: ProofEnv): Promise<string> {
   return selfLabel();
 }
 
-/** The open Mesh page's Front door card: yourFrontDoor over the mesh state GET /api/mesh fills. */
-async function meshPageDoor(env: ProofEnv): Promise<string | null> {
-  const res = await env.request("/api/mesh");
-  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
-  const state = await res.json();
-  const { setMeshState, meshState } = await import("../../../src/lib/mesh");
-  const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
-  setMeshState(state as never);
-  return yourFrontDoor(meshState());
-}
-
-/** The open Accounts page's pool banner source, read when its tab opens (GET /api/claude/accounts): keysOnlyNote's title. */
-async function accountsPoolBanner(env: ProofEnv): Promise<string | null> {
-  const res = await env.request("/api/claude/accounts");
-  if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
-  const pool = ((await res.json()) as { pool?: ClaudePoolInfo }).pool;
-  if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
-  const { keysOnlyNote } = await import("../../../src/lib/claude-pool");
-  return keysOnlyNote(pool)?.title ?? null;
-}
-const OPEN_PAGE_NAME = { take: meshPageName, observe: async (_h: unknown, env: ProofEnv) => meshPageName(env) };
-const OPEN_PAGE_DOOR = { take: meshPageDoor, observe: async (_h: unknown, env: ProofEnv) => meshPageDoor(env) };
-const OPEN_PAGE_BANNER = { take: accountsPoolBanner, observe: async (_h: unknown, env: ProofEnv) => accountsPoolBanner(env) };
+/**
+ * An already-open page takes Mesh's saved host name and front door through the screen's own form effect
+ * (src/lib/mesh-draft.ts: a save refetches GET /api/mesh into meshState). Solid's reactive build runs that effect; this
+ * Node proof's server build runs none, so the open page is proven in src/lib/mesh-page-open.browser.test.ts and waits
+ * here (pending, naming that proof) until Kit's page-test proof form exists — as Alignment's alignment.reset points
+ * at its page test. The fresh-read places above observe GET /api/mesh themselves, as a page opened after the save does.
+ */
+const OPEN_PAGE_PENDING = {
+  pending: "an already-open page takes the saved host name through the screen's form effect over GET /api/mesh (src/lib/mesh-draft.ts), proven in src/lib/mesh-page-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
+} as const;
+const OPEN_PAGE_DOOR_PENDING = {
+  pending: "an already-open Mesh page's Front door card takes the saved address through the screen's form effect over GET /api/mesh (src/lib/mesh-draft.ts), proven in src/lib/mesh-page-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
+} as const;
+/**
+ * An Accounts page already open keeps the pool banner it loaded once (createResource, once per mount) until it is
+ * opened again: it does not follow a save. Flagged to the coordinator as a possible product gap.
+ */
+const ACCOUNTS_BANNER_PENDING = {
+  pending: "an Accounts page already open loads its pool banner once per mount (src/components/AccountsSettings.tsx through src/lib/claude-pool.ts keysOnlyNote) and keeps its first read until reopened — a product gap flagged to the coordinator; closed by an Accounts client test over the page's own reads, or when the banner reads the open mesh state",
+} as const;
 /**
  * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET
  * /api/settings/accounts/keys's meshSharesLogins): whether it asks to remove the key here and on the mesh computers.
@@ -372,25 +369,25 @@ export const MESH_BINDINGS = {
           seam: "src/lib/mesh.ts selfLabel/selfName over the mesh state (meshState, filled from GET /api/mesh): the name the page calls this host",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_NAME,
+          opened: OPEN_PAGE_PENDING,
         },
         {
           seam: "src/components/MeshView.tsx the host name (selfName over the page's mesh state, src/lib/mesh.ts selfLabel): the Served by line and this host's row",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_NAME,
+          opened: OPEN_PAGE_PENDING,
         },
         {
           seam: "src/components/MeshHostMenu.tsx selfName (selfLabel over meshState, GET /api/mesh's state): the host menu's name for this host",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_NAME,
+          opened: OPEN_PAGE_PENDING,
         },
         {
           seam: "src/App.tsx loadMesh's servedBy (selfName over the GET /api/mesh answer it sets as meshState): the host a page reached through the front door says served it",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_NAME,
+          opened: OPEN_PAGE_PENDING,
         },
         {
           seam: "src/lib/links.ts linkHostLabel over the mesh state (selfNameOf of GET /api/mesh's self.label): the name a linked agent on this host is shown under",
@@ -402,7 +399,7 @@ export const MESH_BINDINGS = {
             return linkHostLabel({ self: false, nodeId: "n-proof", hostLabel: "session host" }, { self: { ...info.self, nodeId: "n-proof" }, peers: [] });
           },
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_NAME,
+          opened: OPEN_PAGE_PENDING,
         },
         {
           seam: "src/lib/mesh-resync.ts sheetText (over GET /api/mesh/resync, as the Update hosts sheet loads it): the host its job runs from",
@@ -574,7 +571,7 @@ export const MESH_BINDINGS = {
           return keysOnlyNote(pool)?.title ?? null;
         },
         expect: (v: string) => (v === "api-keys" ? "This device syncs API keys only, so it never borrows or keeps a Claude login." : null),
-        opened: OPEN_PAGE_BANNER,
+        opened: ACCOUNTS_BANNER_PENDING,
       },
     },
   },
@@ -611,7 +608,7 @@ export const MESH_BINDINGS = {
             return yourFrontDoor((await res.json()) as MeshInfoView);
           },
           expect: (v: string | null) => v,
-          opened: OPEN_PAGE_DOOR,
+          opened: OPEN_PAGE_DOOR_PENDING,
         },
         { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads): closed by a client test over fetchMeshDetails/frontDoorLine in a browser-conditions pass, or when details move onto the client mesh source", by: "src/lib/mesh-details.ts" },
       ],

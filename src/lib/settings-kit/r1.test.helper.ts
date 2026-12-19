@@ -4,7 +4,7 @@
  * state a person can see (read; reading; read failed; save failed), and every parity item of the screen
  * (shared/settings/parity/<screen>.json) found by its `data-item` mark in the state it shows in.
  *
- * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, options? })`;
+ * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, actions?, options? })`;
  * `options` names its form options (form.ts `ScreenFormOptions`), with which the check makes its forms.
  * The component module and PageView are compiled together for Solid's SSR build by one import graph, cached by file
  * content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only itself).
@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
-import type { FactBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
@@ -45,6 +45,8 @@ export interface R1Parts {
   editors?: string;
   /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
   facts?: string;
+  /** The export name of its buttons by declaration id (PageView's `actions`), when its page draws a button. */
+  actions?: string;
   /**
    * The export name of its form options (form.ts `ScreenFormOptions`), when its forms take any (`locked`, `outside`):
    * the render check makes the screen's forms with them, as its component does.
@@ -66,6 +68,7 @@ export interface R1Screen {
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
     facts?: Record<string, FactBinding>;
+    actions?: Record<string, ActionBinding>;
   }) => unknown;
   /** PageView's Try Again on a failed read: what its button runs. */
   tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
@@ -75,6 +78,7 @@ export interface R1Screen {
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
   facts?: Record<string, FactBinding>;
+  actions?: Record<string, ActionBinding>;
   options?: ScreenFormOptions;
 }
 
@@ -303,6 +307,8 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
   const facts = parts.facts ? (mod.screen[parts.facts] as R1Screen["facts"]) : undefined;
   assert.ok(!parts.facts || facts, `r1: ${screen}: ${parts.component.href} exports no facts "${parts.facts}"`);
+  const actions = parts.actions ? (mod.screen[parts.actions] as R1Screen["actions"]) : undefined;
+  assert.ok(!parts.actions || actions, `r1: ${screen}: ${parts.component.href} exports no actions "${parts.actions}"`);
   const options = parts.options ? (mod.screen[parts.options] as R1Screen["options"]) : undefined;
   assert.ok(!parts.options || typeof options === "function", `r1: ${screen}: ${parts.component.href} exports no form options "${parts.options}" (ScreenFormOptions)`);
   return {
@@ -313,6 +319,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
     ...(facts ? { facts } : {}),
+    ...(actions ? { actions } : {}),
     ...(options ? { options } : {}),
   };
 }
@@ -635,14 +642,14 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
  *   carry the screen's read-failed words and the save-failed sentence.
  */
 export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
-  const { PageView, words, views, editors, facts, sentences, options } = await loadR1Screen(screen, parts);
+  const { PageView, words, views, editors, facts, actions, sentences, options } = await loadR1Screen(screen, parts);
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
     renderToString(f as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts }));
+  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts, actions }));
 
   test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
     const items = parityItemsOf(screen);
@@ -731,7 +738,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts }))), [], `${screen}: controls on before the read`);
+    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions }))), [], `${screen}: controls on before the read`);
     if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
 
     // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen

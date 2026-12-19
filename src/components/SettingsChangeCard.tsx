@@ -1,10 +1,11 @@
-import { createContext, createEffect, createSignal, For, Show, useContext } from "solid-js";
+import { createEffect, createSignal, For, Show, useContext } from "solid-js";
 import type { SettingsCardView, SettingsHistoryRow, SettingsToolDetails } from "../../shared/project-settings";
 import { applySettingsCard, applySovaSettingsCard, cancelLocalSettingsSave, cancelMergeSettings, getProjectSettings, getSovaSettingsCards, undoSettingsRow, withdrawSettingsCard, withdrawSovaSettingsCard } from "../lib/api";
 import { applyToast, cancelHeldSave, cardCanAct, createCardLive, heldButton, PARTLY_APPLIED, QUEUE_CARD_WAITS, typedInput, type CardTimer, type SettingsCardScope } from "../lib/settings-card-live";
 import { MESH_HREF } from "../lib/mesh";
 import { pollReads } from "../lib/request-gate";
 import { toast } from "../lib/ui-state";
+import { SettingsCardContext } from "./settings-card-context";
 
 /**
  * The Settings change card (§app.project-overseer/settings, §chat.create-mode/settings-cards): what the
@@ -15,7 +16,7 @@ import { toast } from "../lib/ui-state";
  * without it the card shows its state only.
  */
 
-export const SettingsCardContext = createContext<SettingsCardScope>({ overseer: false, create: false });
+export { SettingsCardContext };
 
 export { QUEUE_CARD_WAITS };
 

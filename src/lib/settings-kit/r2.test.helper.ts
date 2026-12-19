@@ -149,7 +149,8 @@ function textEdges(decl: Setting<any>): R2Edge[] {
   }
   const edges: R2Edge[] = raws.map((raw) => {
     const c = check(rule, raw);
-    if (c.ok) return { input: raw, probe: raw, valid: true, value: c.value, why: `typed ${shown(raw)}` };
+    // A text whose default is none (null): an empty box is none, as the field model and the owner hold it.
+    if (c.ok) return { input: raw, probe: raw, valid: true, value: c.value === "" && decl.default === null ? null : c.value, why: `typed ${shown(raw)}` };
     return { input: raw, probe: raw, valid: false, why: `typed ${shown(raw)}`, message: c.message };
   });
   if (!edges.some((e) => e.valid)) throw new Error(`r2: ${decl.id}: no valid edge from its rule (add a sample)`);
@@ -262,23 +263,40 @@ async function sendForm(form: FormBinding<any>): Promise<SaveOutcome> {
 /**
  * Every other setting of the form set to a valid value that isn't its default, and saved once, so a save that puts a
  * neighbour back (a whole-file write that drops an untouched key) is seen: each neighbour's owner must then keep it.
- * Settings a condition of `decl` names are left to the condition. Answers the neighbours and the values they hold.
+ * Settings a condition of `decl` names are left to the condition. A gate (a neighbour another setting of the form
+ * shows or enables by, `visibleWhen`/`enabledWhen`) is seeded first, and only to a value that keeps every setting it
+ * gates shown and enabled, so those are seeded and checked too; a gate with no such value away from its default
+ * stays as stored. A neighbour hidden or off for any other reason is left as stored; nothing seeded is ever discarded.
+ * Answers the neighbours and the values they hold.
  */
 async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world: R2World): Promise<Map<SettingOnlyId, unknown>> {
   const conditions = new Set([decl.visibleWhen?.setting, decl.enabledWhen?.setting].filter(Boolean));
+  const ids = form.spec.settings as readonly SettingOnlyId[];
+  // What each gate of the form must hold for the settings it gates to stay shown and enabled.
+  const keeps = new Map<string, unknown[]>();
+  for (const id of ids) {
+    const d = form.field(id).decl as Setting<any>;
+    for (const c of [d.visibleWhen, d.enabledWhen]) if (c && ids.includes(c.setting as SettingOnlyId)) keeps.set(c.setting, [...(keeps.get(c.setting) ?? []), c.equals]);
+  }
   const seeded = new Map<SettingOnlyId, unknown>();
-  for (const nid of form.spec.settings as readonly SettingOnlyId[]) {
+  for (const nid of [...ids.filter((id) => keeps.has(id)), ...ids.filter((id) => !keeps.has(id))]) {
     if (nid === decl.id || conditions.has(nid)) continue;
     const nf = form.field(nid) as FieldBinding<any>;
     const n = nf.decl as Setting<any>;
     if (n.kind === "composite" || n.kind === "list" || n.kind === "model") continue;
-    const edge = r2Edges(n).find((e) => e.valid && (e.input !== undefined || e.pick !== undefined) && !isDeepStrictEqual(e.value, n.default) && !isDeepStrictEqual(e.value, nf.saved()));
+    if (!nf.shown() || nf.disabled() !== null) continue;
+    const keep = keeps.get(nid) ?? [];
+    const edge = r2Edges(n).find(
+      (e) =>
+        e.valid &&
+        (e.input !== undefined || e.pick !== undefined) &&
+        !isDeepStrictEqual(e.value, n.default) &&
+        !isDeepStrictEqual(e.value, nf.saved()) &&
+        keep.every((v) => isDeepStrictEqual(e.value, v)),
+    );
     if (!edge) continue;
     applyEdge(nf, edge);
-    if (nf.problem() !== null || !nf.shown() || nf.disabled() !== null) {
-      form.discard();
-      continue;
-    }
+    assert.equal(nf.problem(), null, `${decl.id}: seeding its neighbour ${nid} with ${edge.why} has a problem: ${nf.problem()}`);
     seeded.set(nid, edge.value);
   }
   if (form.dirty()) {

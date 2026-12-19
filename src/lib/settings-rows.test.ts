@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { SETTINGS } from "../../shared/settings/index";
-import type { Transport } from "../../shared/settings-kit";
+import type { FormSpec, Transport } from "../../shared/settings-kit";
+import { createForm } from "./settings-kit/form";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
@@ -27,6 +28,8 @@ const count = (out: string, piece: RegExp | string) => (typeof piece === "string
 
 const howMemory = SETTINGS["memory.how-it-works"];
 const checkNow = SETTINGS["general.check-now"];
+/** A key the Jev key rule takes (shared/decision-limits.ts JEV_KEY_RULE: 20 to 512 characters, no spaces). */
+const JEV_KEY = "jev_live_0123456789abcdef";
 
 const eagerCopy = {
   hint: "Either way, nothing is built until you confirm a card.",
@@ -213,6 +216,23 @@ describe("choice row", () => {
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
     assert.match(out, /Read the settings first\./);
   });
+
+  test("pinned while overridden: the value in force is checked, every radio waits, and the read point's words are under #pinned", async () => {
+    const from = "Set by SOVA_SYNC_LOGIN_KINDS on this host.";
+    const pinned = { value: "api-keys", why: "overridden", stored: "all", from };
+    const field = await bindForTest("mesh.subscriptions", { stored: "all" }, { inForce: () => pinned, disabled: () => from });
+    const copy = { choices: { all: { label: "All" }, "api-keys": { label: "API keys only" } } };
+    const out = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(out, /<input[^>]*value="api-keys"[^>]*checked/, "the value in force, never the stored one");
+    assert.doesNotMatch(out, /<input[^>]*value="all"[^>]*checked/);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
+    assert.match(out, /<span class="field-hint row-why" id="setting-mesh\.subscriptions-why" data-item="mesh\.subscriptions#pinned">Set by SOVA_SYNC_LOGIN_KINDS on this host\.<\/span>/);
+    // Overridden by a profile (not pinned): its own value, no #pinned line.
+    const own = await bindForTest("alignment.eagerness", { stored: "eager" }, { inForce: () => ({ value: "careful", why: "overridden", stored: "eager", from: "Its profile." }) });
+    const ownOut = html(() => rows.ChoiceRow({ field: own, copy: eagerCopy }));
+    assert.match(ownOut, /<input[^>]*value="eager"[^>]*checked/);
+    assert.doesNotMatch(ownOut, /#pinned/);
+  });
 });
 
 describe("number row", () => {
@@ -294,7 +314,7 @@ describe("text row", () => {
   });
 
   test("a secret's box hides what was typed, never spellchecked or filled in; any other box is plain text", async () => {
-    const key = await bindForTest("decisions.jev-key", { typed: "jev_live_1" });
+    const key = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
     const out = html(() => rows.TextRow({ field: key }));
     assert.equal(attr(out, "input", "type"), "password");
     assert.equal(attr(out, "input", "autocomplete"), "off");
@@ -324,8 +344,29 @@ describe("text row", () => {
     const picked = await bindForTest("decisions.jev-key", { picked: LEAK });
     assert.doesNotMatch(html(() => rows.TextRow({ field: picked })), new RegExp(LEAK));
     // What was typed is drawn, so the box shows the keys pressed (hidden by the password box).
-    const typed = await bindForTest("decisions.jev-key", { typed: "jev_live_1" });
-    assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), "jev_live_1");
+    const typed = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), JEV_KEY);
+  });
+
+  test("a secret that is also pinned draws only what was typed, never its value in force", async () => {
+    // A secret part of a composite, pinned by its own read point (a part pins whenever its read point says overridden).
+    const LEAK = "env_token_x";
+    const GW = "public-links.gateway" as const;
+    const spec: FormSpec<typeof GW> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [GW],
+      read: async () => ({ values: { [GW]: null }, inForce: { [GW]: { value: { token: LEAK }, why: "overridden", stored: null, from: "Set by SOVA_X." } } }) as never,
+      write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    await form.load();
+    const part = form.part(GW, { key: "token", label: "Token", kind: "text", secret: true, inForce: (w) => (w ? { ...w, value: (w.value as { token: string }).token, stored: undefined } : undefined) });
+    assert.equal(part.disabled(), "Set by SOVA_X.", "pinned");
+    assert.doesNotMatch(html(() => rows.TextRow({ field: part as never })), new RegExp(LEAK), "never its value in force");
+    part.input("typed_1");
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), "typed_1", "what was typed is drawn");
   });
 
   test("a setting with nothing of its own here shows the wider value it follows as its placeholder; else the page's", async () => {
@@ -339,13 +380,13 @@ describe("text row", () => {
   test("an immediate text saves on its commit (Enter: commitText), never per key; a red or staged box commits nothing", async () => {
     const key = await bindForTest("decisions.jev-key", { stored: "" });
     key.input("j");
-    key.input("jev_live_1");
+    key.input(JEV_KEY);
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(key.saved(), "", "typing saved nothing");
     assert.equal(key.form.saving(), false);
     const out = await rows.commitText(key);
     assert.equal(out?.status, "saved");
-    assert.equal(ownerHolds(key), "jev_live_1", "the commit saved what was typed");
+    assert.equal(ownerHolds(key), JEV_KEY, "the commit saved what was typed");
     assert.equal(key.saved(), "", "a key is never read back");
     assert.equal(rows.commitText(key), null, "nothing left to commit");
     const red = await bindForTest("decisions.jev-key", { stored: "", typed: "x" }, { problem: () => "That doesn't look like a Jev key." });

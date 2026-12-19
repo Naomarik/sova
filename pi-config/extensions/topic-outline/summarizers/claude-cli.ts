@@ -23,8 +23,9 @@ import { beginClaudeOneShot } from "../../llm-inflight/claude.ts";
 import { resolveUsageAttribution } from "../../llm-inflight/attribution.ts";
 import { recordClaudeEnvelope } from "../../llm-inflight/record.ts";
 
-/** This host's first usable Claude login's environment (CLAUDE_CONFIG_DIR, or none for `default`). */
-function loginEnv(): Record<string, string> {
+/** This host's first usable Claude login's environment (CLAUDE_CONFIG_DIR, or none for `default`): what the one-shot's
+    child is handed over its own environment. Exported for Sova's receiver-contract test. */
+export function claudeCliLoginEnv(): Record<string, string> {
   try { return hostLogins().select().env; } catch { return {}; }
 }
 
@@ -92,7 +93,7 @@ export function createClaudeCliSummarizer(spec: SummarizerSpec, configuredBin?: 
           reject(new SummarizerError(`cannot create temp dir: ${String(error)}`));
           return;
         }
-        const env = claudeCliEnv(process.env, loginEnv());
+        const env = claudeCliEnv(process.env, claudeCliLoginEnv());
         const args = claudeCliArgs(spec.model, budget);
         let child;
         try {

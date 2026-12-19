@@ -157,9 +157,9 @@ const playbookCardNoteHere = async (sessionId: string): Promise<string | null> =
 const cardNoteHere = async (sessionId: string, since: string | null): Promise<string | null> =>
   (await import("./merge-queue/card-note")).withMergeCardNote((await import("./transcript-cards")).cardNoteFor(sessionId, since), sessionId, since);
 import { noteUsageSession, registerUsageSession, resolveUsageAttribution } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { reviewSaved } from "./web-settings";
+import { reviewInForce } from "./web-settings";
 import { visToolsWanted } from "../pi-config/extensions/mode/minor.ts";
-import { alignForPick } from "./align-settings";
+import { alignInForcePick } from "./align-settings";
 import { agentRoot, stateRoot } from "./state-root";
 import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { SendKeys } from "./send-keys";
@@ -296,11 +296,22 @@ function sessionFlags(cwd: string, outline = true, linkTools: "member" | "legacy
   const target = targetOfCwd(cwd);
   if (target) flags.target = target;
   flags.claudeCode = true;
-  if (launch ? launch.review : reviewSaved()) flags.review = true;
+  if (launch ? launch.review : reviewInForce().value) flags.review = true;
   if (launch) flags.alignVisuals = launch.visuals;
   flags.slimTools = true;
   if (linkOrigin) flags.link = { origin: linkOrigin, token: linkToken ?? sovaToken(), tools: linkTools };
   return flags;
+}
+
+/**
+ * The launch flags a chat's runtime is built with (its build's `flags`): sessionFlags, then what its kind adds. A special
+ * loadout (the Overseer's own chat) keeps the long tool forms; the merge thread its sandbox (MERGE_THREAD_FLAGS); a
+ * Transport agent's chat its scope (`agent`, read last, as agentLaunchFlags answers); Sova's machine-facing chats no reply
+ * shape; those and the special loadouts no built-in helper profile. The one builder of a chat's launch flags, and its
+ * hand-off record's.
+ */
+export function launchFlagsOf(i: { cwd: string; outline: boolean; linkTools: "member" | "legacy"; launch?: AlignLaunchData; special: boolean; named: ReturnType<typeof sovaNamedKind>; agent: () => Partial<OpenFlags> | null }): OpenFlags {
+  return { ...sessionFlags(i.cwd, i.outline, i.linkTools, i.launch), ...(i.special ? { slimTools: false } : {}), ...(i.named === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(i.agent() ?? {}), ...(i.named ? { replyShapeOff: true } : {}), ...(i.special || i.named ? { noHelperProfile: true } : {}) };
 }
 
 /** The extension flags a runtime is handed: none for a loadout that loads no extension (a flag
@@ -325,7 +336,7 @@ export function alignLaunchOf(state: Pick<SessionState, "branch" | "file">): Ali
   const recorded = state.file().first(ALIGN_LAUNCH)?.data;
   if (recorded) return { data: recorded, recorded: true };
   const pick = state.branch().latest(SUBAGENT_PROFILE)?.data.profile;
-  return { data: { v: 1, review: reviewSaved(), visuals: alignForPick(pick).visuals }, recorded: false };
+  return { data: { v: 1, review: reviewInForce().value, visuals: alignInForcePick(pick)["alignment.visuals"].value }, recorded: false };
 }
 
 /** The extensions every ordinary session loads beyond pi-config's: resource monitoring, inherited
@@ -1444,6 +1455,8 @@ class ChatSession {
   /** What this chat's align mode started with (review, Visuals), set by openSession; null in a chat built
       without it (tests), which then reads the vis tools from its mode alone and sends no `alignReview`. */
   alignLaunch: AlignLaunch | null = null;
+  /** The launch flags its runtime's last build handed pi (read only by the chat's hand-off record): null until one is read. */
+  handedFlags: () => OpenFlags | null = () => null;
   /** The `sova-loadout` entry this runtime was built with, and the loader's unfiltered lists
       (§chat.transcript/setup-card-toggles). Null for a special session, which keeps its own loadout. */
   loadoutState: LoadoutState | null = null;
@@ -5406,7 +5419,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       // Those and the special loadouts (the Overseer's own chat): no built-in helper profile while no default is chosen.
       // A Transport agent's chat (§app.transport/agent): its sandbox On from its first tool call, confined to its scope.
       // A special loadout (the Overseer's own chat) keeps the long tool forms: no slim tools flag.
-      flags: () => ({ ...sessionFlags(cwd, outline, linkTools, launch.data ?? undefined), ...(special ? { slimTools: false } : {}), ...(sovaNamedKind(snap) === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(agentLaunchFlags(stateRoot(), read.id, path) ?? {}), ...(sovaNamedKind(snap) ? { replyShapeOff: true } : {}), ...(special || sovaNamedKind(snap) ? { noHelperProfile: true } : {}) }),
+      flags: () => launchFlagsOf({ cwd, outline, linkTools, launch: launch.data ?? undefined, special: !!special, named: sovaNamedKind(snap), agent: () => agentLaunchFlags(stateRoot(), read.id, path) }),
       // Removals: the SDK's excludeTools, a filter on the registry itself, so no extension's
       // setActiveTools or re-registration brings a removed tool back.
       // The look-alikes join them, never the profile's own list (what the profile card says it removed).
@@ -5476,7 +5489,14 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       }
     : build;
   try {
-    const host = new PiChatHost(await file.start(openCwd, placed));
+    // What pi is handed as the flags, kept as it reads them (the chat's hand-off record reads them back).
+    const handed: { flags: OpenFlags | null } = { flags: null };
+    const host = new PiChatHost(
+      await file.start(openCwd, async (o) => {
+        const b = await placed(o);
+        return { ...b, flags: () => (handed.flags = b.flags()) };
+      }),
+    );
     let unregisterUsage: (() => void) | undefined;
     const chat = new ChatSession(path, host, () => {
       unregisterUsage?.();
@@ -5484,6 +5504,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       onDisposed();
     });
     chat.sendKeys = sendKeys;
+    chat.handedFlags = () => handed.flags;
     chat.cwdFallback = fallback;
     chat.modesApply = modes.applies;
     chat.modesSource = () => modes.handle;

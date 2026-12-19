@@ -4,7 +4,7 @@
  * `decisions.json` (server/decide-settings.ts), the Jev key in its own secret file. Every switch here is
  * followed by the Decisions checks themselves, from the next one.
  */
-import { EXCLUSIONS_RULE, storedExclusions } from "../decision-limits";
+import { EXCLUSIONS_RULE, JEV_KEY_RULE, storedExclusions } from "../decision-limits";
 import { RECONCILE_DEFAULT } from "../decisions";
 import type { WorkerChoice } from "../protocol";
 import { action, fact, gating, screen, setting } from "./declare";
@@ -45,6 +45,7 @@ export const DECISIONS = screen("decisions", {
     label: "Jev key",
     words: ["API key"],
     secret: true,
+    rule: JEV_KEY_RULE,
     default: "",
     store: "decisions-key",
     key: "",

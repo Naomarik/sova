@@ -1,8 +1,9 @@
 /**
  * Settings → Overseer's named states for rule R1's render check: the states the kit's own (read, reading, read
  * failed, save failed, saving, saved in part, saved with notes) don't reach — the live count line, the notes clash and
- * over-limit warnings, the explorer's loading/failed, unchecked and needs-model lines, an open quick-action row with
- * its invalid label, an empty action and the over-12 warning. The live screen has none of these overrides.
+ * over-limit warnings, the explorer's loading/failed, unchecked and needs-model lines, an invalid number keeping what
+ * was typed and its rule's own label, an open quick-action row with its invalid label, an empty action and the over-12
+ * warning. The live screen has none of these overrides.
  */
 import type { FormBinding } from "../../shared/settings-kit";
 import type { OverseerAutonomy, OverseerSettingsInfo } from "../../shared/protocol";
@@ -72,6 +73,10 @@ export const OVERSEER_STATES: Readonly<Record<string, ReturnType<typeof state>>>
   "notes-over-limit": state({
     shows: ["overseer.notes#over-limit"],
     override: { notesIssue: "over-limit" },
+  }),
+  "pair-notes-invalid": state({
+    shows: ["overseer.pair-notes"],
+    edit: (forms) => fieldOf(formOf(forms), "overseer.pair-notes").input("abc"),
   }),
   "explorer-loading": state({
     shows: ["overseer.explorer#loading"],

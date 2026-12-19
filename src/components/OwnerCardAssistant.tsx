@@ -127,7 +127,7 @@ export function OwnerCardAssistant(props: { orgId: string; ownerName: string }) 
                           <Show when={kind === "reply" && m() && i().replyProblem}>
                             {(why) => (
                               <span class="field-error">
-                                {why() === "turned-off" ? `Settings → Models turned this model off: ${first()}'s assistant isn't ready.` : `This host can't run this model: ${first()}'s assistant isn't ready.`}
+                                {why() === "turned-off" ? `${settingsPath("models")} turned this model off: ${first()}'s assistant isn't ready.` : `This host can't run this model: ${first()}'s assistant isn't ready.`}
                               </span>
                             )}
                           </Show>

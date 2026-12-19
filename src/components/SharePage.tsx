@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createMemo, createSignal, For, Match, onMount, Show, Switch } from "solid-js";
 import {
   ANYONE_LABEL,
@@ -286,7 +287,7 @@ export function SharePage(props: { route: ShareRoute; titleRef?(el: HTMLHeadingE
         <Match when={sharingOffHere(host) && !changing() && step() !== "done"}>
           <div class="empty">
             <p class="empty-title">Sharing is off on this computer.</p>
-            <p class="empty-body">Nothing is shared. Turn it on in Settings → Public links.</p>
+            <p class="empty-body">Nothing is shared. Turn it on in {settingsPath("public-links")}.</p>
             <div class="empty-action">
               <button type="button" class="button" onClick={() => openSettings("public-links")}>
                 Open Settings

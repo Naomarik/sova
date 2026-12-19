@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createMemo, For, Show } from "solid-js";
 import { checkNowBlocked, COMMAND_KEY_LINE, fireworksLine, reasonText, refusedModels, unansweredModels, warnsNoModels } from "../lib/fireworks-check";
 import type { FireworksStatus } from "../lib/fireworks-status";
@@ -93,7 +94,7 @@ export function FireworksKeyFindings(props: { check: FireworksStatus; command: b
           <Banner
             tone="warn"
             title="This key can use no Fireworks models."
-            body="Fireworks accepts the key but refused every model Sova checked. Settings → Models lists each one with the reason."
+            body={`Fireworks accepts the key but refused every model Sova checked. ${settingsPath("models")} lists each one with the reason.`}
             action={
               <button type="button" class="button button-sm" onClick={() => openSettings("models")}>
                 Open Models

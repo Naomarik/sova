@@ -67,6 +67,7 @@
 //
 // This file stays DOM-free at import: listeners attach on the first `bindKey`.
 
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal } from "solid-js";
 import { KEY_DEFAULTS } from "../../shared/key-defaults";
 import { ariaShortcut, chordForSystem, formatChord, isLoneModifier, normalizeChord, parseChord, SEQUENCE_MS, stepFiresInTextEntry, stepMatches, type DefaultChord, type Step } from "../lib/key-bindings";
@@ -162,7 +163,7 @@ type RowSpec = Omit<KeyRow, Defaults | "defaultChord"> & Partial<Pick<KeyRow, De
 const row = (r: RowSpec): KeyRow => ({ rebindable: true, composing: "fires", modal: "ignored", target: "document", textEntry: "chord", ...r, defaultChord: KEY_DEFAULTS[r.id] ?? null });
 
 const settingsTab = (id: SettingsTab): KeyRow =>
-  row({ id: `settings-tab.${id}`, group: "Settings", label: `Settings → ${SETTINGS_TAB_LABEL[id]}`, does: `Opens Settings on its ${SETTINGS_TAB_LABEL[id]} tab.` });
+  row({ id: `settings-tab.${id}`, group: "Settings", label: settingsPath(id), does: `Opens Settings on its ${SETTINGS_TAB_LABEL[id]} tab.` });
 
 const detailsTab = (n: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8): KeyRow =>
   row({

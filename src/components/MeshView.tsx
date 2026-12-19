@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { ApiError, claimMeshLogin, fetchFrontDoor, fetchMesh, fetchMeshAccess, fetchMeshCandidates, fetchMeshLogins, fetchMeshResync, getClaudeAccounts, getMeshSettings, putMeshPeers, putMeshSettings, reconnectMeshHere } from "../lib/api";
 import { MESH_PRESETS, PRESET_HINT, PRESET_LABEL, type MeshAccessView, type MeshPreset } from "../lib/mesh-access";
@@ -595,7 +596,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
             They stay on that machine: while it's off, they can't be opened.
           </li>
           <li>
-            Want one address that keeps working while a host is down? Set the front door in <strong>Settings → Mesh</strong>.
+            Want one address that keeps working while a host is down? Set the front door in <strong>{settingsPath("mesh")}</strong>.
           </li>
         </ol>
       </details>
@@ -1103,7 +1104,7 @@ function FrontDoorSection(props: { frontDoor: string | null }) {
             <p class="settings-intro">
               Then put the address it serves in{" "}
               <button type="button" class="mesh-link" onClick={() => openSettings("mesh")}>
-                Settings → Mesh → Front door
+                {settingsPath("mesh")} → Front door
               </button>
               , so the hosts know it.
             </p>

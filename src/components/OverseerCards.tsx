@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createContext, createEffect, createMemo, createSignal, For, type JSX, on, Show, useContext } from "solid-js";
 import type { OverseerQuickAction, PairView, SovaConfirmDetails, SovaConfirmItem } from "../../shared/protocol";
 import {
@@ -868,7 +869,7 @@ export function QuickActions(props: {
             <menu.Item
               label="No quick actions"
               aria="No quick actions. Add them in Settings, Overseer."
-              description="Add them in Settings → Overseer."
+              description={`Add them in ${settingsPath("overseer")}.`}
               onRun={() => openSettings("overseer")}
             />
           }

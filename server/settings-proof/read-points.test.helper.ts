@@ -36,6 +36,7 @@ import { scanLevelInForce } from "../merge-queue/scan-level";
 import { modelsInForce } from "../merge-queue/models";
 import { contextApprovalInForce } from "../context-approval-setting";
 import { agentCpuInForce } from "../agent-cpu";
+import { updatesSettingsInForce } from "../updates/state";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
@@ -88,6 +89,8 @@ export const READ_POINTS: ReadPoints = {
   "context-approval": { by: "server/context-approval-setting.ts#contextApprovalInForce", read: () => contextApprovalInForce() },
   // Settings → General's agents' CPU ceiling: <state root>/agent-cpu.json's maxCores.
   "agent-cpu": { by: "server/agent-cpu.ts#agentCpuInForce", read: () => agentCpuInForce() },
+  // Settings → General's Updates form: <state root>/updates.json's source, autoCheck and autoUpgrade.
+  updates: { by: "server/updates/state.ts#updatesSettingsInForce", read: () => updatesSettingsInForce() },
   // Settings → Merge Queue's project values: the working .sova/project.json's merge section, parsed whole.
   "merge-def": { by: "shared/project-contract.ts#mergeDefInForce", read: () => mergeDefInForce(process.cwd()) as unknown as InForceOf<"merge-queue.land" | "merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches" | "merge-queue.scan" | "merge-queue.checks" | "merge-queue.reuse" | "merge-queue.review"> },
   // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
@@ -130,7 +133,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "baton",
       "memory",
       "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

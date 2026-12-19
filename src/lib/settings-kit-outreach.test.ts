@@ -81,6 +81,11 @@ async function loaded(file?: Partial<OutreachFile>, info?: Partial<OutreachInfo>
 
 const pick = (form: any, id: string, v: unknown) => (form.field(id) as { pick(x: unknown): void }).pick(v);
 const part = (form: any, id: string, spec: unknown) => form.part(id, spec);
+/** The button a mark names: Kit 125 puts an action's mark on its ButtonRow root around opener and confirm; an opener part is on the button itself. */
+const buttonOf = (out: string, mark: string): string => {
+  const el = elementsOf(out, mark)[0] ?? "";
+  return /^<button\b/.test(el) ? el : /<button\b[^>]*>/.exec(el)?.[0] ?? "";
+};
 
 test("the staged form reads the file and saves sender, acceptFrom, numbers and labels whole; labels trimmed, empty dropped", async () => {
   const { s, form } = await loaded({ sender: { local: {} }, numbers: [{ id: "office", socket: "/srv/wa/office.sock" }], labels: { local: " Front desk " }, acceptFrom: ["nDESK"] });
@@ -398,7 +403,7 @@ test("the link flow draws today's states: the pairing form's sentence, the unlin
   const confirm = await drawn("unlink confirm");
   assert.match(textOf(elementsOf(confirm, "outreach.unlink#input")[0]!), /Type UNLINK to confirm/);
   assert.match(textOf(elementsOf(confirm, "outreach.unlink#confirm")[0]!), /Unlinking logs this device out of WhatsApp and deletes its keys on this host\./);
-  const unlinkButton = (out: string) => /<button[^>]*data-item="outreach\.unlink"[^>]*>/.exec(out)?.[0] ?? "";
+  const unlinkButton = (out: string) => buttonOf(out, "outreach.unlink");
   assert.match(unlinkButton(confirm), /\sdisabled(?:=""|\s|>)/, "Unlink Number is off until UNLINK is typed");
   const ready = await drawn("unlink ready");
   assert.doesNotMatch(unlinkButton(ready), /\sdisabled(?:=""|\s|>)/, "Unlink Number is on once UNLINK is typed");
@@ -413,20 +418,20 @@ test("today's names and looks: Manage office and Manage Desk are ghost buttons; 
   assert.ok(manages.some((b) => /aria-label="Manage office"/.test(b)), "Manage on office is named Manage office");
   assert.ok(manages.some((b) => /aria-label="Manage Desk"/.test(b)), "Manage on Desk is named Manage Desk");
   assert.ok(manages.every((b) => /button-ghost/.test(b)), "Manage is a ghost button");
-  const check = /<button[^>]*data-item="outreach\.check"[^>]*>/.exec(roster)?.[0] ?? "";
+  const check = buttonOf(roster, "outreach.check");
   assert.match(check, /button-ghost/, "Check Again is the quiet one");
   const loggedOut = await drawn("state logged out");
-  const open = /<button[^>]*data-item="outreach\.unlink#open"[^>]*>/.exec(loggedOut)?.[0] ?? "";
+  const open = buttonOf(loggedOut, "outreach.unlink#open");
   assert.match(open, /button-destructive/, "Unlink This Number is destructive");
   const confirm = await drawn("unlink confirm");
-  const unlink = /<button[^>]*data-item="outreach\.unlink"[^>]*>/.exec(confirm)?.[0] ?? "";
+  const unlink = buttonOf(confirm, "outreach.unlink");
   assert.match(unlink, /button-destructive/, "Unlink Number is destructive");
-  const cancel = /<button[^>]*data-item="outreach\.unlink#cancel"[^>]*>/.exec(confirm)?.[0] ?? "";
+  const cancel = buttonOf(confirm, "outreach.unlink#cancel");
   assert.match(cancel, /button-ghost/, "Cancel is quiet");
   const blocked = await drawn("state blocked confirm");
-  const again = /<button[^>]*data-item="outreach\.reconnect#anyway"[^>]*>/.exec(blocked)?.[0] ?? "";
+  const again = buttonOf(blocked, "outreach.reconnect#anyway");
   assert.match(again, /button-destructive/, "Reconnect Anyway is destructive");
-  const blockedCancel = /<button[^>]*data-item="outreach\.reconnect#cancel"[^>]*>/.exec(blocked)?.[0] ?? "";
+  const blockedCancel = buttonOf(blocked, "outreach.reconnect#cancel");
   assert.match(blockedCancel, /button-ghost/, "Cancel blocked reconnect is quiet");
 });
 

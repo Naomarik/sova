@@ -29,6 +29,7 @@ import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
 import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
+import { LOCAL_BUTTONS, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
@@ -1043,6 +1044,43 @@ export function stateProblems(name: string, state: Pick<R1State, "shows">, targe
 /** Every control in a render (input, button, select, textarea), and whether it is off. */
 const controlsOf = (out: string): { tag: string; off: boolean }[] =>
   [...out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)].map((m) => ({ tag: m[0], off: /\sdisabled(?:=""|\s|>|\/)/.test(m[0]) }));
+
+const LOCAL_SOURCE_CACHE = new Map<string, string | null>();
+const readLocalSource = (file: string): string | null => {
+  if (!LOCAL_SOURCE_CACHE.has(file)) {
+    const p = join(ROOT, file);
+    LOCAL_SOURCE_CACHE.set(file, existsSync(p) ? readFileSync(p, "utf8") : null);
+  }
+  return LOCAL_SOURCE_CACHE.get(file) ?? null;
+};
+
+/**
+ * Item 145: whether a drawn control is a registered view-only local button. It changes no setting and sends no
+ * write, so R1's off-before-read and reading-line rules skip it (it stays usable while the page reads, as today's
+ * Memory help does). It takes BOTH the control's `data-local="<name>"` attribute AND a LOCAL_BUTTONS entry naming the
+ * button's file and that name, whose file draws that literal button — never data-local alone, so an unregistered
+ * button can't escape the rules. `registry` and `source` let tests supply their own registry and files.
+ */
+export function isLocalButton(tag: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): boolean {
+  const name = /\sdata-local="([^"]+)"/.exec(tag)?.[1];
+  if (!name) return false;
+  return registry.some((e) => e.name === name && e.why.trim() !== "" && (source(e.file) ?? "").includes(`data-local="${name}"`));
+}
+
+/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped). One tag each. */
+export function beforeReadProblems(out: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): string[] {
+  return controlsOf(out)
+    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source))
+    .map((c) => c.tag);
+}
+
+/** Controls off while the page reads that don't name the page's "Not read yet." line (item 145: registered local buttons skipped). */
+export function readingLineProblems(out: string, lineId: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): string[] {
+  const names = new RegExp(`\\saria-describedby="(?:[^"]*\\s)?${escapeRe(lineId)}(?:\\s[^"]*)?"`);
+  return controlsOf(out)
+    .filter((c) => c.off && !isLocalButton(c.tag, registry, source) && !names.test(c.tag))
+    .map((c) => c.tag);
+}
 
 export const marksOf = (out: string): Set<string> => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -2142,10 +2180,13 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       `${screen}: banners that don't say what this screen says`,
     );
 
-    // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
-    const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, ...(rowDrawers ? { rowDrawers } : {}),
-          ...(values ? { values } : {}), facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
+    // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit);
+    // a registered view-only local button stays usable while the page reads (item 145).
+    fail(
+      beforeReadProblems(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, ...(rowDrawers ? { rowDrawers } : {}),
+          ...(values ? { values } : {}), facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))),
+      `${screen}: controls on before the read`,
+    );
     // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
     // unless its own binding has them off (the screen's form options lock it).
     const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render, prime);
@@ -2162,9 +2203,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     // A composite's part rows (and its editor root, when marked) are its rows: R1 drives it through its parts.
     check(drawnRows(readingOut, readingForms).length > 0, `${screen}: no row drawn while reading`);
     fail(readingRowProblems(readingOut, readingForms), `${screen}: rows not aria-busy while reading`);
-    const undescribed = controlsOf(readingOut)
-      .filter((c) => c.off && !new RegExp(`\\saria-describedby="(?:[^"]*\\s)?${escapeRe(lineId)}(?:\\s[^"]*)?"`).test(c.tag))
-      .map((c) => c.tag);
+    const undescribed = readingLineProblems(readingOut, lineId);
     fail(undescribed, `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     fail(elementsByClass(readingOut, "row-why"), `${screen}: rows draw their own why line while reading`);

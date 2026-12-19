@@ -86,6 +86,8 @@ const buttonOf = (out: string, mark: string): string => {
   const el = elementsOf(out, mark)[0] ?? "";
   return /^<button\b/.test(el) ? el : /<button\b[^>]*>/.exec(el)?.[0] ?? "";
 };
+/** Every button inside the elements a mark names (a ButtonRow root or a local button's wrapper span). */
+const buttonsOf = (out: string, mark: string): string[] => elementsOf(out, mark).map((el) => (/^<button\b/.test(el) ? el : /<button\b[^>]*>/.exec(el)?.[0] ?? ""));
 
 test("the staged form reads the file and saves sender, acceptFrom, numbers and labels whole; labels trimmed, empty dropped", async () => {
   const { s, form } = await loaded({ sender: { local: {} }, numbers: [{ id: "office", socket: "/srv/wa/office.sock" }], labels: { local: " Front desk " }, acceptFrom: ["nDESK"] });
@@ -377,7 +379,7 @@ test("the add form: Name and Socket are kit rows under 'Add a Number'; Add Numbe
   assert.match(textOf(form), /Name/);
   assert.match(textOf(form), /Socket/);
   assert.ok(textOf(form).includes("docs/outreach/whatsapp.md"));
-  const stageOf = (html: string) => /<button[^>]*data-item="outreach\.numbers#stage"[^>]*>/.exec(html)?.[0] ?? "";
+  const stageOf = (html: string) => buttonOf(html, "outreach.numbers#stage");
   const stage = stageOf(out);
   assert.ok(stage.length > 0 && !/\sdisabled(?:=""|\s|>)/.test(stage), "valid name and socket: Add Number is on");
   assert.equal((out.match(/data-item="outreach\.numbers#cancel"/g) ?? []).length, 1, "Cancel once");
@@ -413,7 +415,7 @@ test("the link flow draws today's states: the pairing form's sentence, the unlin
 
 test("today's names and looks: Manage office and Manage Desk are ghost buttons; Unlink This Number, Unlink Number and Reconnect Anyway are destructive; Cancel and Check Again are quiet", async () => {
   const roster = await drawn("default this host");
-  const manages = [...roster.matchAll(/<button[^>]*data-item="outreach\.sender#manage"[^>]*>/g)].map((m) => m[0]);
+  const manages = buttonsOf(roster, "outreach.sender#manage");
   assert.equal(manages.length, 2);
   assert.ok(manages.some((b) => /aria-label="Manage office"/.test(b)), "Manage on office is named Manage office");
   assert.ok(manages.some((b) => /aria-label="Manage Desk"/.test(b)), "Manage on Desk is named Manage Desk");

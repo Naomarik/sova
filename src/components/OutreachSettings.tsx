@@ -344,37 +344,39 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                           </span>
                         </div>
                         <Show when={!e.unsaved && e.id !== sc.selected()}>
-                          <button
-                            type="button"
-                            class="button button-ghost"
-                            data-local="Manage"
-                            data-item="outreach.sender#manage"
-                            aria-label={`Manage ${sc.labelFor(e.id)}`}
-                            disabled={sc.manageButton(e.id).disabled() !== null && !sc.manageButton(e.id).saving()}
-                            aria-disabled={sc.manageButton(e.id).disabled() !== null && sc.manageButton(e.id).saving() ? "true" : undefined}
-                            onClick={() => {
-                              if (sc.manageButton(e.id).disabled() !== null) return;
-                              void sc.manageButton(e.id).press();
-                            }}
-                          >
-                            Manage
-                          </button>
+                          <span class="sender-row-manage" data-item="outreach.sender#manage">
+                            <button
+                              type="button"
+                              class="button button-ghost"
+                              data-local="Manage"
+                              aria-label={`Manage ${sc.labelFor(e.id)}`}
+                              disabled={sc.manageButton(e.id).disabled() !== null && !sc.manageButton(e.id).saving()}
+                              aria-disabled={sc.manageButton(e.id).disabled() !== null && sc.manageButton(e.id).saving() ? "true" : undefined}
+                              onClick={() => {
+                                if (sc.manageButton(e.id).disabled() !== null) return;
+                                void sc.manageButton(e.id).press();
+                              }}
+                            >
+                              Manage
+                            </button>
+                          </span>
                         </Show>
                         <Show when={e.unsaved}>
-                          <button
-                            type="button"
-                            class="button button-ghost"
-                            data-local="Remove Unsaved Number"
-                            data-item="outreach.numbers#remove-unsaved"
-                            disabled={sc.removeUnsavedButton(e.id).disabled() !== null && !sc.removeUnsavedButton(e.id).saving()}
-                            aria-disabled={sc.removeUnsavedButton(e.id).disabled() !== null && sc.removeUnsavedButton(e.id).saving() ? "true" : undefined}
-                            onClick={() => {
-                              if (sc.removeUnsavedButton(e.id).disabled() !== null) return;
-                              void sc.removeUnsavedButton(e.id).press();
-                            }}
-                          >
-                            Remove Number
-                          </button>
+                          <span class="sender-row-manage" data-item="outreach.numbers#remove-unsaved">
+                            <button
+                              type="button"
+                              class="button button-ghost"
+                              data-local="Remove Unsaved Number"
+                              disabled={sc.removeUnsavedButton(e.id).disabled() !== null && !sc.removeUnsavedButton(e.id).saving()}
+                              aria-disabled={sc.removeUnsavedButton(e.id).disabled() !== null && sc.removeUnsavedButton(e.id).saving() ? "true" : undefined}
+                              onClick={() => {
+                                if (sc.removeUnsavedButton(e.id).disabled() !== null) return;
+                                void sc.removeUnsavedButton(e.id).press();
+                              }}
+                            >
+                              Remove Number
+                            </button>
+                          </span>
                         </Show>
                         <Show when={e.id === "local" && isLocalRoute(sc.draftSender())}>
                           <TextRow field={partOf("outreach.sender", SENDER_SOCKET)} copy={{ placeholder: "Default: the sender's own (sova/whatsapp/sender.sock)" }} />
@@ -399,20 +401,21 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                 when={adding()}
                 fallback={
                   <div class="button-row">
-                    <button
-                      type="button"
-                      class="button"
-                      data-local="Add a Number"
-                      data-item="outreach.numbers#add"
-                      disabled={sc.addOpenButton.disabled() !== null && !sc.addOpenButton.saving()}
-                      aria-disabled={sc.addOpenButton.disabled() !== null && sc.addOpenButton.saving() ? "true" : undefined}
-                      onClick={() => {
-                        if (sc.addOpenButton.disabled() !== null) return;
-                        void sc.addOpenButton.press();
-                      }}
-                    >
-                      Add a Number
-                    </button>
+                    <span data-item="outreach.numbers#add">
+                      <button
+                        type="button"
+                        class="button"
+                        data-local="Add a Number"
+                        disabled={sc.addOpenButton.disabled() !== null && !sc.addOpenButton.saving()}
+                        aria-disabled={sc.addOpenButton.disabled() !== null && sc.addOpenButton.saving() ? "true" : undefined}
+                        onClick={() => {
+                          if (sc.addOpenButton.disabled() !== null) return;
+                          void sc.addOpenButton.press();
+                        }}
+                      >
+                        Add a Number
+                      </button>
+                    </span>
                   </div>
                 }
               >
@@ -426,34 +429,36 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   <TextRow field={partOf("outreach.numbers", NEW_SOCKET)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />
                   <Show when={socketIssue()}>{(why) => <span class="field-error">{why()}</span>}</Show>
                   <div class="button-row">
-                    <button
-                      type="button"
-                      class="button"
-                      data-local="Add Number"
-                      data-item="outreach.numbers#stage"
-                      disabled={sc.stageAddButton.disabled() !== null && !sc.stageAddButton.saving()}
-                      aria-disabled={sc.stageAddButton.disabled() !== null && sc.stageAddButton.saving() ? "true" : undefined}
-                      onClick={() => {
-                        if (sc.stageAddButton.disabled() !== null) return;
-                        void sc.stageAddButton.press();
-                      }}
-                    >
-                      Add Number
-                    </button>
-                    <button
-                      type="button"
-                      class="button button-ghost"
-                      data-local="Cancel"
-                      data-item="outreach.numbers#cancel"
-                      disabled={sc.cancelAddButton.disabled() !== null && !sc.cancelAddButton.saving()}
-                      aria-disabled={sc.cancelAddButton.disabled() !== null && sc.cancelAddButton.saving() ? "true" : undefined}
-                      onClick={() => {
-                        if (sc.cancelAddButton.disabled() !== null) return;
-                        void sc.cancelAddButton.press();
-                      }}
-                    >
-                      Cancel
-                    </button>
+                    <span data-item="outreach.numbers#stage">
+                      <button
+                        type="button"
+                        class="button"
+                        data-local="Add Number"
+                        disabled={sc.stageAddButton.disabled() !== null && !sc.stageAddButton.saving()}
+                        aria-disabled={sc.stageAddButton.disabled() !== null && sc.stageAddButton.saving() ? "true" : undefined}
+                        onClick={() => {
+                          if (sc.stageAddButton.disabled() !== null) return;
+                          void sc.stageAddButton.press();
+                        }}
+                      >
+                        Add Number
+                      </button>
+                    </span>
+                    <span data-item="outreach.numbers#cancel">
+                      <button
+                        type="button"
+                        class="button button-ghost"
+                        data-local="Cancel"
+                        disabled={sc.cancelAddButton.disabled() !== null && !sc.cancelAddButton.saving()}
+                        aria-disabled={sc.cancelAddButton.disabled() !== null && sc.cancelAddButton.saving() ? "true" : undefined}
+                        onClick={() => {
+                          if (sc.cancelAddButton.disabled() !== null) return;
+                          void sc.cancelAddButton.press();
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </span>
                   </div>
                 </div>
               </Show>

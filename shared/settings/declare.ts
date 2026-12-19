@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import { STORES, type Store, type StoreId } from "./stores";
+import { PLACES, STORES, type Place, type Store, type StoreId } from "./stores";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -296,6 +296,20 @@ export interface ConfirmOption {
   default?: boolean;
 }
 
+/**
+ * A typed-word gate inside a button's confirm (item 110, Outreach's Unlink Number): one text input labelled `label`,
+ * the confirm button off until the box holds exactly `word` (case-sensitive, untrimmed); the typed text reaches the
+ * action's run as `chosen[field]`. Plain data.
+ */
+export interface ConfirmGate {
+  /** The input's label ("Type UNLINK to confirm"). */
+  label: string;
+  /** The exact word that turns the confirm button on: case-sensitive, no trimming. */
+  word: string;
+  /** The key the run receives the typed text under ("confirm"). A key with no spaces or #, not an option's key. */
+  field: string;
+}
+
 /** A button: what it does is its effect on the places it names. */
 interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
@@ -306,6 +320,8 @@ interface ActionSpec extends Common {
   confirmBy?: ConfirmBy;
   /** Checkboxes the confirm shows beside its question, each a boolean; the run gets them by key. */
   confirmOptions?: readonly ConfirmOption[];
+  /** A typed-word gate inside the confirm (item 110): a labelled text input gating the confirm button, its text to the run. */
+  confirmGate?: ConfirmGate;
   effects: Followers;
 }
 
@@ -313,6 +329,11 @@ interface ActionSpec extends Common {
 interface FactSpec extends Common {
   /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
   source: StoreId | "probe";
+  /**
+   * A probe fact's where (item 21: "This host"): what it asks runs on that place, printed as its where tag in the
+   * section head; a probe fact is never synced. Refused on a fact with a store: its where is the store's own.
+   */
+  where?: Place;
 }
 
 declare const brand: unique symbol;
@@ -340,6 +361,14 @@ function confirmOptionsOk(id: string, confirm: string | undefined, by: ConfirmBy
     keys.add(o.key);
     if (!o.label.trim()) throw new Error(`settings: ${id}'s confirm option "${o.key}" has no label`);
   }
+}
+function confirmGateOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, gate: ConfirmGate | undefined, options: readonly ConfirmOption[] | undefined): void {
+  if (gate === undefined) return;
+  if (!confirm?.trim() && !by) throw new Error(`settings: ${id} has a confirm gate but no question to ask it with`);
+  if (!gate.label.trim()) throw new Error(`settings: ${id}'s confirm gate has no label`);
+  if (!gate.word.trim()) throw new Error(`settings: ${id}'s confirm gate has no word`);
+  if (!/^[\w-]+$/.test(gate.field)) throw new Error(`settings: ${id}'s confirm gate field "${gate.field}" needs a key with no spaces or #`);
+  if ((options ?? []).some((o) => o.key === gate.field)) throw new Error(`settings: ${id}'s confirm gate field "${gate.field}" is also a confirm option's key`);
 }
 function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
@@ -394,12 +423,17 @@ export function action(spec: ActionSpec): Action {
   notOnlyPage(spec.id, spec.store, spec.effects);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);
+  confirmGateOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmGate, spec.confirmOptions);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 
 /** Declare a read-only fact the screen shows. */
 export function fact(spec: FactSpec): Fact {
   common(spec);
+  if (spec.where !== undefined) {
+    if (spec.source !== "probe") throw new Error(`settings: ${spec.id}'s where is for a probe fact only`);
+    if (!(spec.where in PLACES)) throw new Error(`settings: ${spec.id}'s where "${String(spec.where)}" isn't a place`);
+  }
   return Object.freeze({ ...spec, kind: "fact", save: "read-only" }) as unknown as Fact;
 }
 

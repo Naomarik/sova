@@ -17,7 +17,9 @@
  * options list couldn't be read and the value isn't none; `refused` is the row's line under `<id>#refused` (role
  * alert) when a refused save names this setting (`SaveFailure.setting`). While a drawn row says the refusal, the
  * page's save-failed banner keeps its title alone (page.tsx `rowSaysRefusal`). Typed ModelRow props (`ModelRowProps`):
- * `startChoosing` opens the picker from outside, `optionsFailed`/`retryOptions` supply the list's failure and retry.
+ * `startChoosing` opens the picker from outside, `optionsFailed`/`retryOptions` supply the list's failure and retry
+ * (on a page, PageView hands each model row the screen's live offer read, item 107: its `failed()` and its `retry`,
+ * and the banner's Check Again calls `checkAgain(retryOptions)`, once per press).
  *
  * The row holds no copy of the value: it reads field.value(), field.problem(), field.disabled(),
  * field.dirty() and field.shown(), and writes only through field.pick. The catalogue is read from
@@ -39,6 +41,7 @@ import { pickWithModel } from "../../lib/model-pick";
 import { Banner } from "../ui";
 import { Select } from "./index";
 import {
+  checkAgain,
   delegateBackends,
   delegateOptions,
   ensureDelegateCatalog,
@@ -46,7 +49,7 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, checkboxChange, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -71,7 +74,7 @@ function RowFrame(props: {
   children: JSX.Element;
 }) {
   return (
-    <fieldset class="field picker row-model" data-item={props.id} aria-busy={props.busy}>
+    <fieldset class="field picker row-model" data-item={props.id} title={props.copy?.title} aria-busy={props.busy}>
       <legend class="field-label">
         {props.label}
         <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
@@ -114,7 +117,8 @@ export interface ModelRowProps<T> extends RowProps<T> {
   /**
    * The options list couldn't be read (the screen's own read failed): with `copy.unchecked`, the row draws the warn
    * banner under `<id>#options-unchecked`, only while the value isn't none. Left out, the worker picker's live read
-   * error counts (the page's own read).
+   * error counts (the page's own read). On a page, PageView passes the screen's offer read's `failed()` here (item
+   * 107).
    */
   optionsFailed?: boolean;
   /** The `unchecked` banner's retry button: reads the options list again; left out, the row re-reads its catalogue. */
@@ -134,7 +138,7 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
   const model = () => value()?.model ?? "";
   const effort = () => browsingEffort() ?? value()?.effort ?? "";
   const choice = (): DraftChoice => ({ backend: backend() as DelegateBackendId, model: model(), effort: effort() });
-  const off = () => props.field.disabled() !== null;
+  const off = () => controlOff(props.field);
   const levels = () => effortSelectOptions(info(), options(), choice());
   const settle = () => {
     setBrowsingBackend(null);
@@ -161,7 +165,8 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         label="Backend"
         value={choice().backend}
         options={info().backends.map((b) => ({ value: b.id, label: b.label }))}
-        disabled={off()}
+        disabled={off().disabled}
+        aria-disabled={off().ariaDisabled}
         onChange={(v) => {
           setBrowsingBackend(v);
           setBrowsingEffort(null);
@@ -175,7 +180,8 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         value={model()}
-        disabled={off()}
+        disabled={off().disabled}
+        aria-disabled={off().ariaDisabled}
         onChange={pickModel}
       >
         <Show when={!model()}>
@@ -197,7 +203,8 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         describedBy={props.describedBy}
         label="Effort"
         value={choice().effort}
-        disabled={off() || !model()}
+        disabled={off().disabled || !model()}
+        aria-disabled={off().ariaDisabled || !model() ? "true" : undefined}
         onChange={pickEffort}
       >
         <Show when={!choice().effort}>
@@ -239,7 +246,7 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
   };
   const models = () => groups().find((g) => g.provider === provider())?.models ?? [];
   const levels = () => thinkingLevelsFor(ref());
-  const off = () => props.field.disabled() !== null;
+  const off = () => controlOff(props.field);
   const pickRef = (next: string) => {
     const current = value();
     props.field.pick(next ? pickWithModel(current, next, thinkingLevelsFor(next)) : null);
@@ -258,7 +265,8 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         describedBy={props.describedBy}
         label="Provider"
         value={provider()}
-        disabled={off()}
+        disabled={off().disabled}
+        aria-disabled={off().ariaDisabled}
         onChange={(v) => setPendingProvider(chooseProvider(props.field, v))}
       >
         <Show when={!provider()}>
@@ -276,7 +284,8 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         value={shownRef()}
-        disabled={off()}
+        disabled={off().disabled}
+        aria-disabled={off().ariaDisabled}
         onChange={(v) => pickRef(v)}
       >
         <Show when={!shownRef()}>
@@ -304,7 +313,8 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         label="Thinking"
         data-item={`${props.field.decl.id}#thinking`}
         value={value()?.thinking ?? ""}
-        disabled={off() || !ref() || levels().length <= 1}
+        disabled={off().disabled || !ref() || levels().length <= 1}
+        aria-disabled={off().ariaDisabled || !ref() || levels().length <= 1 ? "true" : undefined}
         onChange={(v) => pickThinking(v)}
       >
         <option value="" selected={!value()?.thinking}>
@@ -321,7 +331,7 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
   const ref = () => (props.field.value() as string | null | undefined) ?? "";
   const groups = () => providerGroups();
   const listed = () => groups().some((g) => g.models.some((m) => m.ref === ref()));
-  const off = () => props.field.disabled() !== null;
+  const off = () => controlOff(props.field);
   return (
     <Select
       id={`${props.fid}-model`}
@@ -331,7 +341,8 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
       data-item={`${props.field.decl.id}#value`}
       selectClass="text-mono"
       value={ref()}
-      disabled={off()}
+      disabled={off().disabled}
+      aria-disabled={off().ariaDisabled}
       onChange={(v) => props.field.pick(v === "" ? null : v)}
     >
       <option value="" selected={ref() === ""}>
@@ -401,6 +412,7 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const off = () => field.disabled() !== null;
+  const ctl = () => controlOff(field);
   const describedBy = rowDescribedBy(field, fid, why);
   const value = () => field.value() as unknown;
   // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked).
@@ -412,7 +424,7 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   const optionsFailed = () => props.optionsFailed === true || (live !== null && live[0].error === true);
   const uncheckedNow = () => (optionsFailed() && on() ? unchecked() : undefined);
   const retryOptions = () => {
-    if (props.retryOptions) return props.retryOptions();
+    if (props.retryOptions) return checkAgain(props.retryOptions);
     if (picker === "worker") {
       if (live) void live[1].refetch();
       else ensureDelegateCatalog();
@@ -421,11 +433,16 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
       void loadModelPolicy().catch(() => undefined);
     }
   };
-  // copy.refused: the server's reason and the row's words while a refused save names this setting.
+  // copy.refused: the server's reason and the row's words while a refused save names this setting (or, on a part
+  // row, the composite setting when the refused save wrote this part: item 94).
   const refusal = () => {
     const refused = copy()?.refused;
     const err = field.form.error();
-    return refused && err && err.setting === id ? `${sentence(err.message)} ${refused}` : null;
+    if (!refused || !err) return null;
+    const part = "of" in field.decl;
+    const named = part ? field.decl.of.id : id;
+    const wrote = !part || (field as { written(): boolean }).written();
+    return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
   const head = () => {
     if (none === undefined) return undefined;
@@ -441,9 +458,15 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
               type="checkbox"
               role="switch"
               checked={on()}
-              disabled={field.disabled() !== null}
+              disabled={ctl().disabled}
+              aria-disabled={ctl().ariaDisabled}
               aria-describedby={[describedBy(), !on() && offId].filter(Boolean).join(" ") || undefined}
-              onChange={(e) => choose(e.currentTarget.checked ? "some" : "none")}
+              onClick={(e) => {
+                if (ctl().ignore) e.preventDefault();
+              }}
+              onChange={(e) =>
+                void checkboxChange(e.currentTarget, on(), ctl().ignore, () => choose(e.currentTarget.checked ? "some" : "none"))
+              }
             />
             <span class="toggle-box" aria-hidden="true" />
           </label>
@@ -471,10 +494,16 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
                   type="radio"
                   name={`${fid}-none`}
                   checked={o.key === "none" ? !on() : on()}
-                  disabled={field.disabled() !== null}
+                  disabled={ctl().disabled}
+                  aria-disabled={ctl().ariaDisabled}
                   aria-labelledby={`${oid}-title`}
                   aria-describedby={radioDescribedBy}
-                  onChange={() => choose(o.key)}
+                  onClick={(e) => {
+                    if (ctl().ignore) e.preventDefault();
+                  }}
+                  onChange={(e) =>
+                    void checkboxChange(e.currentTarget, o.key === "none" ? !on() : on(), ctl().ignore, () => choose(o.key))
+                  }
                 />
                 <span class="toggle-box" aria-hidden="true" />
                 <span class="choice-text">
@@ -508,20 +537,7 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
         after={
           <>
             <Show when={uncheckedNow()}>
-              {(u) => (
-                <div data-item={`${id}#options-unchecked`}>
-                  <Banner
-                    tone="warn"
-                    title={u().title}
-                    body={u().body}
-                    action={
-                      <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} disabled={off()} onClick={retryOptions}>
-                        {u().retry}
-                      </button>
-                    }
-                  />
-                </div>
-              )}
+              {(u) => <UncheckedBanner id={id} copy={u()} failed retry={retryOptions} disabled={off()} describedBy={readingId(field) || undefined} />}
             </Show>
             <Show when={refusal()}>
               {(text) => (

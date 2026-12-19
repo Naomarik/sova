@@ -320,6 +320,12 @@ describe("model row: picker is required", () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     assert.throws(() => rows.ModelRow({ field }), /memory\.fallback is a model row with no picker/);
   });
+  test("item 95: copy.title is drawn as the title attribute of the marked model row", async () => {
+    const field = await bindForTest("memory.summarizer", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", title: "The model that writes memory's summaries." } }));
+    assert.match(out, /^<fieldset class="field picker row-model" data-item="memory\.summarizer"[^>]*title="The model that writes memory's summaries\."/);
+    assert.doesNotMatch(html(() => rows.ModelRow({ field, copy: { picker: "worker" } })), /<fieldset[^>]*\stitle=/);
+  });
 });
 
 describe("model row: the dialog's stylesheet draws it (src/components/SettingsDialog.css)", () => {
@@ -524,5 +530,37 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     await otherForm.save();
     assert.equal(otherForm.error()?.setting, "decisions.attention");
     assert.doesNotMatch(html(() => rows.ModelRow({ field: otherForm.field("decisions.fallback"), copy })), /#refused/);
+  });
+
+  test("item 94: a part row's refused line belongs only to the part the refused save wrote", async () => {
+    const ID = "public-links.gateway" as const;
+    const spec: FormSpec<typeof ID> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [ID],
+      read: async () => ({ values: { [ID]: { a: null, b: null } } } as never),
+      write: async () => ({ ok: false, outcome: "refused", message: "That model is off for subagents", partial: false, setting: ID }),
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
+    await form.load();
+    const part = (key: string) =>
+      form.part(ID, {
+        key,
+        label: key.toUpperCase(),
+        kind: "choice",
+        choices: [null, "claude-sonnet-5-5"],
+        read: (w: unknown) => (w as Record<string, string | null> | null)?.[key] ?? null,
+        toValue: (w: unknown, v: unknown) => ({ ...((w as Record<string, unknown> | null) ?? {}), [key]: v }),
+      } as never);
+    const a = part("a");
+    const b = part("b");
+    (a as unknown as { pick(v: unknown): void }).pick("claude-sonnet-5-5");
+    assert.equal((await form.save()).status, "refused");
+    const copy = { picker: "ref" as const, refused: "Your saved model is unchanged." };
+    const outA = html(() => rows.ModelRow({ field: a as never, copy }));
+    const outB = html(() => rows.ModelRow({ field: b as never, copy }));
+    assert.match(outA, /<span class="field-error row-refused" role="alert" data-item="public-links\.gateway#a#refused">That model is off for subagents\. Your saved model is unchanged\.<\/span>/);
+    assert.doesNotMatch(outB, /#refused/, "the part the refused save did not write draws no refused line");
   });
 });

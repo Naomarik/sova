@@ -14,11 +14,4 @@ await r1Render("profiles", {
   offer: "PROFILES_OFFER",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
-  // Words a parity item quotes that the page itself doesn't draw (the added profile's name in the list is the
-  // behaviour, not the button's text; the partial-save sentence waits on Kit item 72).
-  unquoted: {
-    "PRF-002": { "Some profiles were saved, then this failed: <reason>": "Kit item 72: FormWords.savePartial not landed; the form returns partial and the kit banner says the reason" },
-    "PRF-014": { "New profile": "the added profile's name, drawn in the list after the press", "New profile 2": "the second added profile's name, drawn in the list after the press" },
-    "PRF-031": { "<name> copy": "the duplicated profile's name, drawn in the list after the press" },
-  },
 });

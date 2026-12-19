@@ -237,6 +237,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
         {current()?.name ?? ""}
       </span>
       <div class="profiles-list-pane" data-item="profiles.list">
+        <div data-item="profiles.yours#new">
         <Show when={restore().error}>
           {(e) => (
             <div data-item="profiles.restore-library#error">
@@ -327,6 +328,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
             </ul>
           </section>
         </Show>
+        </div>
       </div>
     </div>
     </Show>
@@ -460,7 +462,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
       </Show>
       <Show when={row()}>
         {(r) => (
-          <>
+          <div data-item="profiles.yours#duplicate">
             <h4 class="visually-hidden" id="profile-editor-title">
               {r().name}
             </h4>
@@ -582,7 +584,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
             <Show when={shared()}>
               {(s) => <p class="field-hint profiles-shared">{s()}. An edit here changes it for each.</p>}
             </Show>
-          </>
+          </div>
         )}
       </Show>
     </div>

@@ -217,6 +217,19 @@ export const PROFILES_STATES: R1States = {
       return { adversarialReview: true, openRows: ["planning", "investigation", "routine", "complex", "coordinator", "monitor", "spec", "reviewer"] };
     },
   ),
+  "new profile created": state([], (form) => {
+    seed(
+      form,
+      [ROW({ key: "new:1", name: "New profile", lib: "mine" }), ROW({ key: "new:2", name: "New profile 2", lib: "mine" })],
+      { mine: HELPER() },
+      "user:mine",
+    );
+    return { picked: "new:1" };
+  }),
+  "profile duplicated": state([], (form) => {
+    seed(form, [ROW(), ROW({ key: "new:copy", name: "Mine copy", lib: "mine" })], { mine: HELPER() });
+    return { picked: "new:copy" };
+  }),
   "profile: this chat": state([], (form) => {
     withRow(form);
     return { listing: listingOf({ thisChat: "user:mine" }) };

@@ -1,26 +1,30 @@
 /**
  * The read points' rule (rule R3; shared/settings-kit/read-point.ts `ReadPoints`, the registry in
  * read-points.test.helper.ts). For every store the declarations name:
- *  - a store that keeps a non-secret setting has a registered read point, or waits with a reason; one that keeps none
- *    needs neither, and a pending reason for it is stale;
+ *  - a store that keeps a setting, a secret included, has a registered read point, or waits with a reason; one that
+ *    keeps none needs neither, and a pending reason for it is stale;
  *  - a registered read point is its store's owner's export (`by` names STORES[store].owner and a function it exports),
  *    and it answers exactly that store's declared settings, no more and no fewer, but those waiting with a reason; each
  *    answer is an InForce (value, stored, why);
- *  - nothing waits that its read point already answers, or that isn't its store's.
+ *  - nothing waits that its read point already answers, or that isn't its store's;
+ *  - a registered read point's test (read-point-*.test.ts, the one that calls it) rewrites the file by hand through
+ *    read-point.test.helper.ts handEdit, which keeps the file's size and time and asserts both held: a cache keyed on
+ *    them comes back stale there, where a hand edit that changes either is no test of it.
  * A setting's store isn't in its type, so only this test holds a read point to its store. And every kind of hand-off
  * (HANDOFF_KINDS) has its record tests: the start (the kit's handOffProblems, the build-twice check, each obliged
  * follower) in the unit tier, and the sweep over every other setting in the integration tier.
  */
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { HANDOFF_KINDS } from "../../shared/settings-kit/read-point";
 import { isSetting, settingsList, STORES, type Setting, type StoreId } from "../../shared/settings";
 import { PENDING_SETTINGS, PENDING_STORES, READ_POINTS } from "./read-points.test.helper";
 
-const declared = settingsList().filter((d): d is Setting => isSetting(d) && !d.secret);
+// Every setting, secrets too: a store that keeps only a secret has one owner, and a read point or a reason to wait.
+const declared = settingsList().filter((d): d is Setting => isSetting(d));
 const settingsOf = (store: string) => declared.filter((d) => d.store === store).map((d) => d.id).sort();
 const stores = Object.keys(STORES) as StoreId[];
 
@@ -58,6 +62,31 @@ describe("every store has its one read point, or waits with a reason", () => {
       assert.ok(!(id in ((await point.read()) as object)), `${id}: ${point.by} answers it now: take it out of PENDING_SETTINGS`);
     }
   });
+});
+
+describe("every read point's test edits its file by hand, keeping its size and time", () => {
+  const dir = import.meta.dirname;
+  const tests = readdirSync(dir)
+    .filter((f) => /^read-point-.+\.test\.ts$/.test(f))
+    .map((f) => ({ file: f, text: readFileSync(join(dir, f), "utf8") }));
+  /** The test imports the shared handEdit (its own copy could drop the stat check) and calls it. */
+  const editsKeepingStat = (text: string) =>
+    /import\s*\{[^}]*\bhandEdit\b[^}]*\}\s*from\s*"\.\/read-point\.test\.helper"/.test(text) && /\bhandEdit\(/.test(text);
+
+  for (const store of stores) {
+    const point = READ_POINTS[store];
+    if (!point) continue;
+    const name = point.by.split("#")[1]!;
+    test(`${store}: the test that calls ${name} edits the file by hand through the shared handEdit`, () => {
+      const mine = tests.filter((t) => new RegExp(`\\b${name}\\(`).test(t.text));
+      assert.ok(mine.length > 0, `a read-point-*.test.ts calls ${name}`);
+      assert.deepEqual(
+        mine.filter((t) => !editsKeepingStat(t.text)).map((t) => t.file),
+        [],
+        `rewrite the file by hand with read-point.test.helper.ts handEdit (same size, its time set back with still): a cache keyed on size and mtime is missed otherwise`,
+      );
+    });
+  }
 });
 
 describe("every kind of hand-off has its record test", () => {

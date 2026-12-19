@@ -40,7 +40,7 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../McpSettings"), import("../../../shared/settings/mcp-servers")]).then(([m, d]) => ({ view: () => <m.McpSettingsSection />, decls: own(d.MCP_SERVERS) })),
   // It reads the search standing while it shows, and saves on its own.
   search: () =>
-    Promise.all([import("../SearchSettings"), import("../../../shared/settings/search")]).then(([m, d]) => ({ view: () => <m.SearchSettingsSection />, decls: own(d.SEARCH) })),
+    Promise.all([import("../SearchSettings"), import("../../../shared/settings/search")]).then(([m, d]) => ({ view: () => <m.SearchSettings />, decls: own(d.SEARCH) })),
   // The same: it reads its list while it shows, and saves on its own.
   extensions: () =>
     Promise.all([import("../ExtensionsSettings"), import("../../../shared/settings/extensions")]).then(([m, d]) => ({

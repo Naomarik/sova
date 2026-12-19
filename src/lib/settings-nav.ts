@@ -60,6 +60,10 @@ export const settingsSection = section;
 export const clearSettingsSection = (): void => {
   setSection(null);
 };
+/** Inside an open dialog (a find-box pick): bring one of today's deep-link sections into view, if `id` names one. */
+export const showSettingsSection = (id: string): void => {
+  if (id === "spec" || id === "overseer-limits" || id === "server") setSection(id);
+};
 
 /** The tab Settings is open at, or null when it's closed. */
 export const settingsOpenAt = openTab;

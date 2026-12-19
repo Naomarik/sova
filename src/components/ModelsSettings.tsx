@@ -325,7 +325,10 @@ export function ModelsPanel() {
                                       <Show when={keptFireworks().get(m.ref)}>{(why) => <span class="fireworks-kept">{why()}</span>}</Show>
                                       <Show when={fresh().has(m.ref) || freshFireworks().has(m.ref)}>
                                         {" "}
-                                        <span class="chip chip-info" title={m.provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week"}>New</span>
+                                        <span class="chip chip-info" title={m.provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week"}>
+                                          <i class="chip-dot" />
+                                          New
+                                        </span>
                                       </Show>
                                     </span>
                                     <Toggle

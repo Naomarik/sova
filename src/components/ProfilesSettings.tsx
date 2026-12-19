@@ -331,7 +331,7 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
       <Icon name="attention" small />
       <div class="profiles-row-main">
         <span class="profiles-row-name">
-          {pp.x.file.split("/").pop()} <span class="chip chip-error">Can't be read</span>
+          {pp.x.file.split("/").pop()} <span class="chip chip-error"><i class="chip-dot" />Can't be read</span>
         </span>
         <span class="profile-muted text-mono profiles-row-file">{path(pp.x.file)}</span>
         <span class="profiles-row-error">{pp.x.error}</span>

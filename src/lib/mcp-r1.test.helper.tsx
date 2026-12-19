@@ -12,14 +12,17 @@ import type { R1Bindings, R1State, R1States } from "./settings-kit/r1.test.helpe
 export { makeMcpEditors, makeMcpViews, MCP_WORDS } from "../components/McpSettings";
 import { makeMcpEditors, makeMcpViews } from "../components/McpSettings";
 
-const NO_TRANSPORT: Transport = async () => {
+/** A check that hangs (for the checking state's running ButtonRow); every other call fails like an offline server. */
+let hangCheck = false;
+const transport: Transport = async (path, init) => {
+  if (hangCheck && init?.method === "POST" && path.endsWith("/check")) return new Promise<Response>(() => {});
   throw new TypeError("Failed to fetch");
 };
 
 /** One fresh live screen over stand-ins: the factory the component also uses, with plain cells. */
 function snapshotLive(): McpServersLive {
   return createMcpServersLive({
-    transport: NO_TRANSPORT,
+    transport,
     cells: plainCells,
     fetchServers: async () => serversOf([]),
     every: () => () => {},
@@ -38,12 +41,12 @@ const formWith = <I extends SettingOnlyId>(forms: readonly FormBinding<any>[], i
   return f as unknown as FormBinding<I>;
 };
 
-const state = (shows: readonly string[], setup: (forms: readonly FormBinding<any>[]) => void | Promise<void>): R1State => ({
+const state = (shows: readonly string[], setup: (forms: readonly FormBinding<any>[]) => void | R1Bindings | Promise<void | R1Bindings>): R1State => ({
   shows,
   async enter({ forms }): Promise<R1Bindings> {
     r1Live.reset();
-    await setup(forms);
-    return {};
+    hangCheck = false;
+    return (await setup(forms)) ?? {};
   },
 });
 
@@ -194,7 +197,19 @@ export const MCP_STATES: R1States = {
     connected,
     { opened: true },
   ),
-  "mcp-servers.check#checking": card(["mcp-servers.check"], sampleRow({ checking: true }), { opened: true }),
+  "mcp-servers.check#checking": {
+    shows: ["mcp-servers.check"],
+    async enter(): Promise<R1Bindings> {
+      r1Live.reset();
+      hangCheck = true;
+      const row = sampleRow({ checking: true, tools: [], secrets: [] });
+      r1Live.noteAnswer(serversOf([row]));
+      r1Live.patchRow(row.id, { opened: true });
+      const binding = r1Live.source.checkAction(row);
+      void binding.press(() => Promise.resolve(true));
+      return { actions: { "mcp-servers.check": binding } };
+    },
+  },
   "mcp-servers.check#failed": card(["mcp-servers.check#failed", "mcp-servers.check#errors", "mcp-servers.check"], failedRow, { opened: true }),
   "mcp-servers.sign-ins#needed": card(["mcp-servers.sign-ins#needed", "mcp-servers.sign-ins#sign-in"], signInNeeded),
 

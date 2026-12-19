@@ -11,6 +11,7 @@
  */
 import { createEffect, onCleanup, onMount } from "solid-js";
 import type { McpServerRow, McpServers, McpSignIn } from "../../shared/mcp";
+import type { Action } from "../../shared/settings/declare";
 import type { ActionBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { MCP_SERVERS } from "../../shared/settings/mcp-servers";
 import { APPROVE_CHANGED, nameTaken, pastedName, removeQuestion, signInTitle, waitingLine, type AddWay } from "./mcp";
@@ -102,6 +103,13 @@ export interface McpViewSource {
   setWay(way: AddWay): void;
   /** Whether Add and Check / Save and Check may send now (complete, valid, not sending). */
   canSend(): boolean;
+  /** Kit action button bindings (ButtonRow over createAction) for the screen's declared actions. */
+  addAction(): ActionBinding;
+  editAction(row: McpServerRow): ActionBinding;
+  approveAction(row: McpServerRow): ActionBinding;
+  checkAction(row: McpServerRow): ActionBinding;
+  removeAction(row: McpServerRow): ActionBinding;
+  removeSecretAction(row: McpServerRow, name: string): ActionBinding;
   /** Paste from Another Tool fills Name automatically only when the pasted definition names exactly one server. */
   applyPastedName(): void;
   pressAdd(): Promise<void>;
@@ -169,6 +177,11 @@ export interface McpServersLive {
 const done: SaveOutcome = { status: "saved", notes: [] };
 const failed = (message: string): SaveOutcome => ({ status: "failed", message, partial: false });
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** A local action button over a declared action: same id and mark, its own label and no kit confirm UI (the screen
+ * draws the confirm's own line and buttons where today's screen has them). */
+const localAction = (decl: (typeof MCP_SERVERS)[keyof typeof MCP_SERVERS], label?: string): Action =>
+  ({ ...decl, ...(label ? { label } : {}), confirm: undefined, confirmBy: undefined }) as Action;
 
 /** What a sign-in title is: "Sign in to {name}". */
 export { signInTitle };
@@ -346,29 +359,53 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     state.add.set({ ...st, way });
   };
 
-  const addBinding = (): ActionBinding =>
-    createAction(
-      MCP_SERVERS["mcp-servers.add-server"],
-      async (t): Promise<SaveOutcome> => {
-        const st = state.add.get();
-        if (st.step !== "form" || st.mode !== "add") return failed("Nothing to add.");
-        if (!canSendNow()) return { status: "skipped", why: "invalid" };
-        state.addError.set(null);
-        state.nameError.set(null);
-        const a = await postAddServer(t, st.way, draftText());
-        if (!a.ok) {
-          refuseForm(a);
-          return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-        }
-        clearDraft();
-        state.add.set({ step: "result", row: a.body });
-        await refreshAsync();
-        return done;
-      },
-      deps.transport,
-      deps.cells,
-      { disabled: () => (canSendNow() ? null : "") },
-    );
+  const rowById = (id: string): McpServerRow | undefined => state.answer.get()?.servers.find((r) => r.id === id);
+  const readingRows = (): boolean => !formRows.loaded() && formRows.loadError() === null;
+
+  // The declared actions' kit bindings (ButtonRow over createAction), cached per row/target so a row keeps its own
+  // running/error state.
+  const editBindings = new Map<string, ActionBinding>();
+  const approveBindings = new Map<string, ActionBinding>();
+  const checkBindings = new Map<string, ActionBinding>();
+  const removeBindings = new Map<string, ActionBinding>();
+  const removeSecretBindings = new Map<string, ActionBinding>();
+  let addBindingCache: ActionBinding | null = null;
+  const clearActionBindings = (): void => {
+    addBindingCache = null;
+    editBindings.clear();
+    approveBindings.clear();
+    checkBindings.clear();
+    removeBindings.clear();
+    removeSecretBindings.clear();
+  };
+
+  function addAction(): ActionBinding {
+    if (!addBindingCache) {
+      addBindingCache = createAction(
+        MCP_SERVERS["mcp-servers.add-server"],
+        async (t): Promise<SaveOutcome> => {
+          const st = state.add.get();
+          if (st.step !== "form" || st.mode !== "add") return { status: "skipped", why: "clean" };
+          if (!canSendNow()) return { status: "skipped", why: "invalid" };
+          state.addError.set(null);
+          state.nameError.set(null);
+          const a = await postAddServer(t, st.way, draftText());
+          if (!a.ok) {
+            refuseForm(a);
+            return { status: "skipped", why: "clean" };
+          }
+          clearDraft();
+          state.add.set({ step: "result", row: a.body });
+          await refreshAsync();
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: () => (!formServers.loaded() && formServers.loadError() === null ? "" : !canSendNow() || state.busyForm.get() !== null ? "" : null) },
+      );
+    }
+    return addBindingCache;
+  }
 
   const pressAdd = async (): Promise<void> => {
     const st = state.add.get();
@@ -376,34 +413,44 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     if (!canSendNow()) return;
     state.busyForm.set("add");
     try {
-      await addBinding().press(() => Promise.resolve(true));
+      await addAction().press(() => Promise.resolve(true));
     } finally {
       state.busyForm.set(null);
     }
   };
 
-  const editBinding = (editing: McpServerRow): ActionBinding =>
-    createAction(
-      MCP_SERVERS["mcp-servers.edit-server"],
-      async (t): Promise<SaveOutcome> => {
-        if (!canSendNow()) return { status: "skipped", why: "invalid" };
-        state.addError.set(null);
-        state.nameError.set(null);
-        const way = editing.kind === "command" ? "command" : "address";
-        const a = await putEditServer(t, editing.id, way, draftText());
-        if (!a.ok) {
-          refuseForm(a);
-          return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-        }
-        clearDraft();
-        state.add.set({ step: "result", row: a.body });
-        await refreshAsync();
-        return done;
-      },
-      deps.transport,
-      deps.cells,
-      { disabled: () => (canSendNow() ? null : "") },
-    );
+  function editAction(row: McpServerRow): ActionBinding {
+    let b = editBindings.get(row.id);
+    if (!b) {
+      const rowId = row.id;
+      b = createAction(
+        MCP_SERVERS["mcp-servers.edit-server"],
+        async (t): Promise<SaveOutcome> => {
+          const st = state.add.get();
+          if (st.step !== "form" || st.mode !== "edit") return { status: "skipped", why: "clean" };
+          if (!canSendNow()) return { status: "skipped", why: "invalid" };
+          state.addError.set(null);
+          state.nameError.set(null);
+          const current = rowById(rowId) ?? row;
+          const way = current.kind === "command" ? "command" : "address";
+          const a = await putEditServer(t, rowId, way, draftText());
+          if (!a.ok) {
+            refuseForm(a);
+            return { status: "skipped", why: "clean" };
+          }
+          clearDraft();
+          state.add.set({ step: "result", row: a.body });
+          await refreshAsync();
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: () => (!formServers.loaded() && formServers.loadError() === null ? "" : !canSendNow() || state.busyForm.get() !== null ? "" : null) },
+      );
+      editBindings.set(row.id, b);
+    }
+    return b;
+  }
 
   const pressSaveEdit = async (): Promise<void> => {
     const st = state.add.get();
@@ -411,7 +458,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     if (!canSendNow()) return;
     state.busyForm.set("save");
     try {
-      await editBinding(st.editing).press(() => Promise.resolve(true));
+      await editAction(st.editing).press(() => Promise.resolve(true));
     } finally {
       state.busyForm.set(null);
     }
@@ -441,53 +488,72 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
   const toggleRow = (row: McpServerRow): void => patchRow(row.id, { opened: !rowUi(row.id).opened });
   const openRow = (id: string): void => patchRow(id, { opened: true });
 
-  const approve = (row: McpServerRow): ActionBinding =>
-    createAction(
-      MCP_SERVERS["mcp-servers.approve"],
-      async (t): Promise<SaveOutcome> => {
-        patchRow(row.id, { busy: true, error: null });
-        const a = await mcpApi.approve(t, row.id, row.entry.version);
-        patchRow(row.id, { busy: false });
-        if (!a.ok) {
-          if (a.code === "changed" && a.row) replaceRow(a.row);
-          const message = a.code === "changed" ? APPROVE_CHANGED : sentence(a.message);
-          patchRow(row.id, { error: message });
-          return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-        }
-        replaceRow(a.body);
-        await refreshAsync();
-        return done;
-      },
-      deps.transport,
-      deps.cells,
-      { question: () => waitingLine(!!row.changed) },
-    );
+  const rowWhy = (id: string, extra?: () => string | null): string | null =>
+    readingRows() ? "" : rowUi(id).busy || rowUi(id).checking ? "" : (extra?.() ?? null);
+
+  function approveAction(row: McpServerRow): ActionBinding {
+    let b = approveBindings.get(row.id);
+    if (!b) {
+      const rowId = row.id;
+      b = createAction(
+        localAction(MCP_SERVERS["mcp-servers.approve"]),
+        async (t): Promise<SaveOutcome> => {
+          const current = rowById(rowId) ?? row;
+          patchRow(rowId, { busy: true, error: null });
+          const a = await mcpApi.approve(t, rowId, current.entry.version);
+          patchRow(rowId, { busy: false });
+          if (!a.ok) {
+            if (a.code === "changed" && a.row) replaceRow(a.row);
+            const message = a.code === "changed" ? APPROVE_CHANGED : sentence(a.message);
+            patchRow(rowId, { error: message });
+            return { status: "skipped", why: "clean" };
+          }
+          replaceRow(a.body);
+          await refreshAsync();
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: () => rowWhy(rowId) },
+      );
+      approveBindings.set(row.id, b);
+    }
+    return b;
+  }
   const pressApprove = async (row: McpServerRow): Promise<void> => {
     if (rowUi(row.id).busy) return;
-    await approve(row).press(() => Promise.resolve(true));
+    await approveAction(row).press(() => Promise.resolve(true));
   };
 
-  const check = (row: McpServerRow): ActionBinding =>
-    createAction(
-      MCP_SERVERS["mcp-servers.check"],
-      async (t): Promise<SaveOutcome> => {
-        patchRow(row.id, { checking: true, busy: true, error: null });
-        const a = await mcpApi.check(t, row.id);
-        patchRow(row.id, { checking: false, busy: false });
-        if (!a.ok) {
-          patchRow(row.id, { error: sentence(a.message) });
-          return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-        }
-        replaceRow(a.body);
-        await formRows.load().catch(() => {});
-        return done;
-      },
-      deps.transport,
-      deps.cells,
-    );
+  function checkAction(row: McpServerRow): ActionBinding {
+    let b = checkBindings.get(row.id);
+    if (!b) {
+      const rowId = row.id;
+      b = createAction(
+        MCP_SERVERS["mcp-servers.check"],
+        async (t): Promise<SaveOutcome> => {
+          patchRow(rowId, { checking: true, busy: true, error: null });
+          const a = await mcpApi.check(t, rowId);
+          patchRow(rowId, { checking: false, busy: false });
+          if (!a.ok) {
+            patchRow(rowId, { error: sentence(a.message) });
+            return { status: "skipped", why: "clean" };
+          }
+          replaceRow(a.body);
+          await formRows.load().catch(() => {});
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { busy: "Checking…", disabled: () => rowWhy(rowId, () => (rowById(rowId)?.checking ? "" : null)) },
+      );
+      checkBindings.set(row.id, b);
+    }
+    return b;
+  }
   const pressCheck = async (row: McpServerRow): Promise<void> => {
     if (rowUi(row.id).busy || row.checking) return;
-    await check(row).press(() => Promise.resolve(true));
+    await checkAction(row).press(() => Promise.resolve(true));
   };
 
   const confirms = new Map<string, (yes: boolean) => void>();
@@ -510,60 +576,75 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     if (!yes) patchRow(row.id, { confirm: false });
     resolve?.(yes);
   };
-  const remove = (row: McpServerRow): ActionBinding =>
-    createAction(
-      MCP_SERVERS["mcp-servers.remove-server"],
-      async (t): Promise<SaveOutcome> => {
-        patchRow(row.id, { busy: true, error: null });
-        const a = await mcpApi.remove(t, row.id);
-        if (!a.ok) {
-          patchRow(row.id, { busy: false, error: sentence(a.message) });
-          return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-        }
-        patchRow(row.id, { busy: false, confirm: false });
-        await refreshAsync();
-        return done;
-      },
-      deps.transport,
-      deps.cells,
-      { question: () => removeQuestion(row.name) },
-    );
+  function removeAction(row: McpServerRow): ActionBinding {
+    let b = removeBindings.get(row.id);
+    if (!b) {
+      const rowId = row.id;
+      b = createAction(
+        localAction(MCP_SERVERS["mcp-servers.remove-server"]),
+        async (t): Promise<SaveOutcome> => {
+          const yes = await new Promise<boolean>((resolve) => {
+            openConfirm(rowId, (ok) => {
+              if (ok) patchRow(rowId, { busy: true });
+              resolve(ok);
+            });
+          });
+          if (!yes) return { status: "skipped", why: "clean" };
+          patchRow(rowId, { busy: true, error: null });
+          const a = await mcpApi.remove(t, rowId);
+          if (!a.ok) {
+            patchRow(rowId, { busy: false, error: sentence(a.message) });
+            return { status: "skipped", why: "clean" };
+          }
+          patchRow(rowId, { busy: false, confirm: false });
+          await refreshAsync();
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: () => rowWhy(rowId) },
+      );
+      removeBindings.set(row.id, b);
+    }
+    return b;
+  }
   const pressRemove = async (row: McpServerRow): Promise<void> => {
     if (rowUi(row.id).busy || rowUi(row.id).confirm) return;
     if (state.signIn.get()) closeSignIn();
-    const binding = remove(row);
-    await binding.press(
-      () =>
-        new Promise<boolean>((resolve) => {
-          openConfirm(row.id, (yes) => {
-            if (yes) patchRow(row.id, { busy: true });
-            resolve(yes);
-          });
-        }),
-    );
+    await removeAction(row).press(() => Promise.resolve(true));
   };
 
-  const removeSecret = (row: McpServerRow, name: string): ActionBinding =>
-    createAction(
-      MCP_SERVERS["mcp-servers.remove-secret"],
-      async (t): Promise<SaveOutcome> => {
-        patchRow(row.id, { busy: true, error: null });
-        const a = await mcpApi.removeSecret(t, row.id, name);
-        patchRow(row.id, { busy: false });
-        if (!a.ok) {
-          patchRow(row.id, { error: sentence(a.message) });
-          return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-        }
-        replaceRow(a.body);
-        await formRows.load().catch(() => {});
-        return done;
-      },
-      deps.transport,
-      deps.cells,
-    );
+  function removeSecretAction(row: McpServerRow, name: string): ActionBinding {
+    const key = `${row.id}\0${name}`;
+    let b = removeSecretBindings.get(key);
+    if (!b) {
+      const rowId = row.id;
+      const secretName = name;
+      b = createAction(
+        localAction(MCP_SERVERS["mcp-servers.remove-secret"], "Remove"),
+        async (t): Promise<SaveOutcome> => {
+          patchRow(rowId, { busy: true, error: null });
+          const a = await mcpApi.removeSecret(t, rowId, secretName);
+          patchRow(rowId, { busy: false });
+          if (!a.ok) {
+            patchRow(rowId, { error: sentence(a.message) });
+            return { status: "skipped", why: "clean" };
+          }
+          replaceRow(a.body);
+          await formRows.load().catch(() => {});
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: () => rowWhy(rowId) },
+      );
+      removeSecretBindings.set(key, b);
+    }
+    return b;
+  }
   const pressRemoveSecret = async (row: McpServerRow, name: string): Promise<void> => {
     if (rowUi(row.id).busy) return;
-    await removeSecret(row, name).press(() => Promise.resolve(true));
+    await removeSecretAction(row, name).press(() => Promise.resolve(true));
   };
 
   const secretPartOf = (rowId: string, name: string) => formRows.part("mcp-servers.secrets", secretPart(rowId, name));
@@ -701,6 +782,12 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     pressCloseResult,
     setWay,
     canSend: canSendNow,
+    addAction,
+    editAction,
+    approveAction,
+    checkAction,
+    removeAction,
+    removeSecretAction,
     applyPastedName,
     pressAdd,
     pressSaveEdit,
@@ -745,6 +832,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
       state.nameError.set(null);
       state.busyForm.set(null);
       state.rowUi.set({});
+      clearActionBindings();
       formServers.reset();
       formRows.reset();
     },
@@ -765,6 +853,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
       state.busyForm.set(null);
       state.rowUi.set({});
       state.signIn.set(null);
+      clearActionBindings();
     },
   };
 }

@@ -238,10 +238,6 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * and declared actions (ButtonRow, the kit's own buttons). Named interims only, each with why; the list only shrinks.
  */
 const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
-  "src/components/McpSettings.tsx": {
-    count: 25,
-    why: "MCP's inline Add/Edit form, card actions and sign-in dialog (tabs, Cancel/Close/Keep, Replace/Remove/Save Secret, Sign In/Open/Finish, Details, and the declared actions): waiting on Kit item 52's part button row and item 65 (confirm text and buttons)",
-  },
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
 };
 

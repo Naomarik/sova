@@ -386,15 +386,16 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
         } else if (out.status === "refused" || out.status === "failed") {
           const failure: SaveFailure = { message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
-          // Back to the saved value: each carried field nobody changed since (a field that landed in part already is).
+          // Back to the saved value: each picked carried field nobody changed since (a field that landed in part already
+          // is). What was typed into a box stays, draft and text together, so what a retry sends is the kept text (item
+          // 86); a landed save or a discard clears it. A pick has no typed text, so it goes back alone (change 2).
           u(() => {
             const r = readValues();
             if (r === null || draft.get() === null) return;
-            const back = carried.filter(untouched);
+            const t = typed.get();
+            const typedHere = (id: string) => Object.keys(t).some((k) => typedFor(k, id));
+            const back = carried.filter((id) => untouched(id) && !typedHere(id));
             draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
-            const t = { ...typed.get() };
-            for (const k of Object.keys(t)) if (back.some((id) => typedFor(k, id))) delete t[k];
-            typed.set(t);
           });
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
         }

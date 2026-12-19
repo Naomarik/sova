@@ -19,7 +19,7 @@ import { FACT_ROW_DRAWER } from "../components/form/fact-row";
 import type { FormWords } from "../components/form/page";
 import { ButtonRow } from "../components/form/rows";
 import { TypographyPreview } from "../components/TypographySection";
-import { Banner, Chip, CopyButton } from "../components/ui";
+import { Banner, Chip, CopyButton, Icon } from "../components/ui";
 import { tildePath } from "./format";
 import { createForm } from "./settings-kit/form";
 import { pageTransport, solidCells } from "./settings-kit/solid";
@@ -86,22 +86,39 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: Composi
     const d = droppedTheme();
     return d && d.slot === props.slot ? d : null;
   };
-  /** The grid's options: one per theme of this base (a broken file listed disabled with its reason, no radio). */
-  const options = createMemo<CompositeOption<ThemePickValue>[]>(() => {
+  const checkedId = (pick: ThemePickValue | undefined): string | null => {
     const list = rows();
     const builtin = props.slot === "light" ? "light" : "dark";
-    const replaced = list.some((t) => t.id === builtin && t.replacesBuiltin);
-    const checkedId = (pick: ThemePickValue | undefined): string | null => pick?.id ?? (replaced ? null : builtin);
-    return list.map((t): CompositeOption<ThemePickValue> => {
-      if (t.error !== undefined) return { key: t.id, label: fileName(t.path), title: t.path, error: t.error, is: () => false };
-      return {
-        key: t.id,
-        label: t.name,
-        value: { id: t.id, base: t.base, tokens: t.tokens },
-        is: (pick) => checkedId(pick) === t.id,
-        mark: t.source === "user" ? "themes.files#user-file" : "themes.files#built-in",
-        ...(t.source === "user" ? { title: t.path } : {}),
-      };
+    if (pick?.id) return pick.id;
+    return list.some((t) => t.id === builtin && t.replacesBuiltin) ? null : builtin;
+  };
+  /**
+   * The grid's options: one per theme of this base (a broken file listed disabled with its reason, no radio). Each
+   * option object is kept by theme id while its ThemeInfo entry is unchanged (noteThemeList reuses entries an
+   * unchanged poll or an add/remove leaves alone), so CompositeGrid's <For> keeps the card elements and keyboard
+   * focus across the 2-second poll.
+   */
+  const optionCache = new Map<string, { theme: ThemeInfo; option: CompositeOption<ThemePickValue> }>();
+  const options = createMemo<CompositeOption<ThemePickValue>[]>(() => {
+    const list = rows();
+    const live = new Set(list.map((t) => t.id));
+    for (const key of optionCache.keys()) if (!live.has(key)) optionCache.delete(key);
+    return list.map((t) => {
+      const hit = optionCache.get(t.id);
+      if (hit && hit.theme === t) return hit.option;
+      const option: CompositeOption<ThemePickValue> =
+        t.error !== undefined
+          ? { key: t.id, label: fileName(t.path), title: t.path, error: t.error, is: () => false }
+          : {
+              key: t.id,
+              label: t.name,
+              value: { id: t.id, base: t.base, tokens: t.tokens },
+              is: (pick) => checkedId(pick) === t.id,
+              mark: t.source === "user" ? "themes.files#user-file" : "themes.files#built-in",
+              ...(t.source === "user" ? { title: t.path } : {}),
+            };
+      optionCache.set(t.id, { theme: t, option });
+      return option;
     });
   });
   /** The card's visual body through Kit 146's body slot: meta line, 5 swatches, Aa 0x1F in the theme's own faces. */
@@ -116,6 +133,11 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: Composi
           "--theme-font-mono": effectiveStack("mono", t.tokens, typography()),
         }}
       >
+        <Show when={option.is(props.field.value())}>
+          <span class="settings-theme-check" aria-hidden="true">
+            <Icon name="check" small />
+          </span>
+        </Show>
         <span class="settings-theme-meta">{metaLine(t)}</span>
         <span class="settings-theme-swatches" role="img" aria-label="Page, surface, accent, error, and text colors">
           <For each={SWATCH_KEYS}>{(key) => <span class="settings-theme-swatch" style={{ background: t.tokens[key] }} />}</For>

@@ -2,7 +2,7 @@ import { createEffect, on, onMount } from "solid-js";
 import { PAGE } from "../lib/settings-pages/themes";
 import { createPoll } from "../lib/poll";
 import { pageTransport } from "../lib/settings-kit/solid";
-import { announcementsFor, noteThemeList, noteThemeListError, THEMES_WORDS, themeFontResets, type AnnouncedThemeValues } from "../lib/themes-source";
+import { announcementsFor, noteThemeList, noteThemeListError, THEMES_WORDS, themeFontResetIsPending, type AnnouncedThemeValues } from "../lib/themes-source";
 import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_ROW_DRAWERS, THEMES_VIEWS, themesForm } from "../lib/themes-screen";
 import { refreshThemes } from "../lib/theme";
 import { announce } from "../lib/ui-state";
@@ -43,20 +43,20 @@ export function ThemesPanel() {
     ),
   );
   // Today's announcements for every choice the screen changes (Appearance, the two font faces, Text size), once the
-  // form has read; the reset button announces its own line.
+  // form has read. While a Use Theme Fonts reset is in flight the generic font-default lines are skipped; the action
+  // itself says "Back to the theme's fonts." once the cleared values have landed.
   let last: AnnouncedThemeValues | null = null;
   createEffect(() => {
     const mode = themesForm.field("themes.mode").value() as string | undefined;
     const size = themesForm.field("themes.text-size").value() as string | undefined;
     const text = themesForm.field("themes.text-font").value() as string | null | undefined;
     const code = themesForm.field("themes.code-font").value() as string | null | undefined;
-    const resets = themeFontResets();
     if (!themesForm.loaded() || mode === undefined || size === undefined || text === undefined || code === undefined) {
       last = null;
       return;
     }
-    const next: AnnouncedThemeValues = { mode, size, text, code, resets };
-    if (last) for (const words of announcementsFor(last, next)) announce(words);
+    const next: AnnouncedThemeValues = { mode, size, text, code };
+    if (last && !themeFontResetIsPending()) for (const words of announcementsFor(last, next)) announce(words);
     last = next;
   });
   return <PageView page={PAGE} forms={[themesForm]} words={THEMES_WORDS} views={THEMES_VIEWS} editors={THEMES_EDITORS} rowDrawers={THEMES_ROW_DRAWERS} facts={THEMES_FACTS} actions={THEMES_ACTIONS} />;

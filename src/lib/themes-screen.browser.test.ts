@@ -72,6 +72,7 @@ const pageMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/com
 };
 const screenMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/lib/themes-screen.tsx"))).href)) as {
   themesScreen: (forms: readonly Form[], t?: Transport) => Record<string, unknown>;
+  themesForm: Form;
 };
 
 import type { FormBinding as FormBindingOf, SettingIdsOf, Transport } from "../../shared/settings-kit";
@@ -85,6 +86,7 @@ const { createForm } = await import("./settings-kit/form");
 const { THEMES_FORM } = await import("./settings-forms/themes");
 const { PAGE } = await import("./settings-pages/themes");
 const { noteThemeList, resetThemeList, THEMES_WORDS } = await import("./themes-source");
+const { announcement, unannounce } = await import("./ui-state");
 const { clearTheme, clearTypography, setTextSize } = await import("./theme");
 const { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, SOLAR, THEMES_DIR } = await import("./themes-fixtures.test.helper");
 
@@ -107,6 +109,22 @@ const until = async (what: string, cond: () => boolean, ms = 3000): Promise<void
 };
 const classOf = (n: DomNode): string => String(n.props?.class ?? n.props?.className ?? "");
 const radioOf = (card: DomNode): DomNode | undefined => findAll(card, (x) => x.tag === "input" && x.props?.type === "radio")[0];
+const hasClass = (n: DomNode, cls: string): boolean => classOf(n).split(/\s+/).includes(cls);
+const hasCheck = (slot: "dark" | "light", key: string): boolean => {
+  const card = byMark(root!, `themes.${slot}#${key}`)[0];
+  return !!card && findAll(card, (x) => hasClass(x, "settings-theme-check")).length > 0;
+};
+/** The list's one tab stop (tabindex 0) is the checked card's radio; every other usable radio is -1. */
+const assertTabStop = (slot: "dark" | "light", key: string): void => {
+  const inputs = cardsOf(slot).map(radioOf).filter((x): x is DomNode => !!x);
+  const stops = inputs.filter((x) => x.props?.tabindex === 0 || x.props?.tabindex === "0");
+  assert.equal(stops.length, 1, `${slot}: one tab stop (got ${stops.length})`);
+  assert.equal(stops[0], radioOf(byMark(root!, `themes.${slot}#${key}`)[0]!), `${slot}: the tab stop is the checked card ${key}`);
+  assert.ok(
+    inputs.filter((x) => x !== stops[0]).every((x) => x.props?.tabindex === -1 || x.props?.tabindex === "-1"),
+    `${slot}: every other usable radio is -1`,
+  );
+};
 const cardsOf = (slot: "dark" | "light"): DomNode[] =>
   findAll(root!, (x) => x.kind === "el" && typeof x.props?.["data-grid-option"] === "string" && String(x.props?.["data-item"] ?? "").startsWith(`themes.${slot}#`));
 const keysOf = (slot: "dark" | "light"): string[] => cardsOf(slot).filter((c) => !!radioOf(c)).map((c) => String(c.props!["data-grid-option"]));
@@ -141,8 +159,9 @@ function stampDataset(): void {
 }
 
 /** Mount the real Themes page (PageView + themesScreen editors) over the list, with the form loaded. */
-async function mount(list: ThemeList): Promise<{ root: DomNode; form: Form }> {
+async function mount(list: ThemeList, opts: { theme?: string } = {}): Promise<{ root: DomNode; form: Form }> {
   fresh();
+  if (opts.theme !== undefined) stored.set("sova:theme", opts.theme);
   const f = createForm(THEMES_FORM, transport, solidCells);
   await f.load();
   const sc = screenMod.themesScreen([f], transport);
@@ -239,6 +258,12 @@ test("the cards carry today's marks, swatches, the Aa 0x1F sample in the theme's
     const darkCard = byMark(r, "themes.dark#dark")[0]!;
     assert.ok(darkCard, "the dark card is marked themes.dark#dark");
     assert.equal(darkCard.props!["data-grid-option"], "dark");
+    // The selected card shows its check mark (as today's screen and J); an unchecked card does not.
+    assert.ok(findAll(darkCard, (x) => hasClass(x, "settings-theme-check")).length === 1, "the checked card carries the check mark");
+    assert.ok(findAll(darkCard, (x) => hasClass(x, "icon")).length >= 1, "the check mark draws the check icon");
+    assert.equal(hasCheck("dark", "dracula"), false, "an unchecked card carries no check mark");
+    assert.equal(hasCheck("light", "light"), true, "the light list's checked card carries its check mark");
+    assert.equal(hasCheck("light", "solar"), false);
     const body = byMark(darkCard, "themes.files#swatches")[0];
     assert.ok(body, "the body wrapper carries themes.files#swatches");
     assert.ok(byMark(body!, "themes.files#built-in").length > 0, "a built-in card's body carries the nested themes.files#built-in");
@@ -304,6 +329,9 @@ test("a click picks once; Left/Right wrap; Home/End reach the first and last usa
     assert.equal((f.field("themes.dark" as never).value() as { id?: string } | undefined)?.id, "dracula");
     assert.equal(checkedRadio("dark"), radioOf(byMark(r, "themes.dark#dracula")[0]!), "the clicked card is checked");
     assert.equal(doc.activeElement, radioOf(byMark(r, "themes.dark#dracula")[0]!), "the click focused the radio (real mouse order)");
+    assertTabStop("dark", "dracula");
+    assert.equal(hasCheck("dark", "dracula"), true, "the selected card shows its check mark after the click");
+    assert.equal(hasCheck("dark", "dark"), false, "the previously selected card loses its check mark");
 
     // Arrows move the focused radio: each real move picks and saves once, and focus follows.
     const focusKey = (key: string) => radioOf(byMark(r, `themes.dark#${key}`)[0]!)!.focus!();
@@ -326,8 +354,12 @@ test("a click picks once; Left/Right wrap; Home/End reach the first and last usa
     await pressAndPick("ArrowLeft", "d4"); // Left at the first card wraps to the last usable, never the broken file
     assert.equal(doc.activeElement, radioOf(byMark(r, "themes.dark#d4")[0]!), "focus moved to the card Left landed on");
     await pressAndPick("Home", "dark");
+    assertTabStop("dark", "dark");
     await pressAndPick("End", "d4");
     assert.equal(darkId(), "d4", "End lands on the last usable card, not the broken one");
+    assertTabStop("dark", "d4");
+    assert.equal(hasCheck("dark", "d4"), true);
+    assert.equal(hasCheck("dark", "dark"), false);
     await pressAndPick("ArrowRight", "dark"); // Right at the last card wraps to the first
     // The broken card is no radio and no tab stop; it was never picked.
     assert.equal(radioOf(byMark(r, "themes.dark#zz-broken")[0]!), undefined);
@@ -403,6 +435,129 @@ test("Up/Down step one rendered row with stubbed card positions, stop at the edg
     await tick(15);
     assert.equal(res.prevented, true);
     assert.equal(themeWrites - before, 0, "Down at the last card writes nothing");
+  } finally {
+    unmount();
+  }
+});
+
+test("a 2-second poll with the same list keeps the same card elements and focus; adding or removing a theme keeps focus on a survivor", { timeout: 20_000 }, async () => {
+  const darks = darkCards(5);
+  const base = listOf([...darks, LIGHT_BUILTIN, SOLAR]);
+  const { root: r } = await mount(base);
+  try {
+    clickCard("dark", "dracula");
+    await until("the click picks Dracula", () => darkId() === "dracula");
+    const radio = radioOf(byMark(r, "themes.dark#dracula")[0]!)!;
+    assert.equal(doc.activeElement, radio);
+
+    // A poll with the same list (fresh objects, as a fetch answers) keeps the card element and focus.
+    noteThemeList(JSON.parse(JSON.stringify(base)) as ThemeList);
+    await tick(10);
+    assert.equal(byMark(r, "themes.dark#dracula").length, 1);
+    assert.equal(radioOf(byMark(r, "themes.dark#dracula")[0]!), radio, "the same radio element survives a no-change poll");
+    assert.equal(doc.activeElement, radio, "focus stays on the radio after a no-change poll");
+    assert.equal(hasCheck("dark", "dracula"), true);
+    // An Arrow key still moves the pick after the poll.
+    let before = themeWrites;
+    const moved = pressKey("ArrowRight");
+    assert.equal(moved.prevented, true);
+    await until("ArrowRight still picks after a poll", () => darkId() === "d1");
+    assert.equal(themeWrites - before, 1, "one save for the arrow after the poll");
+    const d1Radio = radioOf(byMark(r, "themes.dark#d1")[0]!)!;
+    assert.equal(doc.activeElement, d1Radio, "focus moved with the arrow after the poll");
+
+    // A poll that adds a theme keeps the surviving card's element and focus.
+    const added = { ...DRACULA, id: "added", name: "Added", source: "user" as const, path: `${THEMES_DIR}/added.json` };
+    noteThemeList(listOf([...darks, added, LIGHT_BUILTIN, SOLAR]));
+    await tick(10);
+    assert.equal(byMark(r, "themes.dark#added").length, 1, "the added theme is drawn");
+    assert.equal(radioOf(byMark(r, "themes.dark#d1")[0]!), d1Radio, "the surviving card keeps its radio after a poll adds a theme");
+    assert.equal(doc.activeElement, d1Radio, "focus stays on the surviving card after a poll adds a theme");
+    assertTabStop("dark", "d1");
+
+    // A poll that removes another theme keeps the surviving card's element and focus.
+    noteThemeList(listOf([...darks.filter((t) => t.id !== "d3"), LIGHT_BUILTIN, SOLAR]));
+    await tick(10);
+    assert.equal(byMark(r, "themes.dark#d3").length, 0, "the removed theme is gone");
+    assert.equal(radioOf(byMark(r, "themes.dark#d1")[0]!), d1Radio, "the surviving card keeps its radio after a poll removes a theme");
+    assert.equal(doc.activeElement, d1Radio, "focus stays on the surviving card after a poll removes a theme");
+    assertTabStop("dark", "d1");
+  } finally {
+    unmount();
+  }
+});
+
+test("Use Theme Fonts announces Back to the theme's fonts. as the final line (the real two-step effect)", { timeout: 20_000 }, async () => {
+  fresh();
+  stored.set("sova:typography", JSON.stringify({ text: "ibm-plex-sans", mono: "ibm-plex-mono" }));
+  stored.set("sova:theme", JSON.stringify({ v: 2, mode: "dark", light: null, dark: null }));
+  const list = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+    if (url.includes("/api/themes")) return Response.json(list);
+    return new Response("no route", { status: 404 });
+  }) as typeof fetch;
+  (doc as TestDom & { hidden?: boolean }).hidden = false;
+  const seen: string[] = [];
+  const container = makeNode(doc, "root");
+  doc.setRoot(container);
+  doc.activeElement = null;
+  const panelMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/components/ThemesSettings.tsx"))).href)) as {
+    ThemesPanel: (props: Record<string, unknown>) => unknown;
+  };
+  let dispose: (() => void) | null = null;
+  try {
+    dispose = solid.createRoot((d) => {
+      solid.createEffect(() => {
+        const line = announcement();
+        if (line) seen.push(line);
+      });
+      shimMod.insert(container, () => shimMod.createComponent(panelMod.ThemesPanel, {}));
+      return d;
+    });
+    await until("ThemesPanel draws its cards", () => byMark(container, "themes.dark#dark").length > 0);
+    await until("the panel form read", () => screenMod.themesForm.loaded());
+    await until("both font picks loaded", () => screenMod.themesForm.field("themes.text-font" as never).value() === "ibm-plex-sans");
+    const row = byMark(container, "themes.theme-fonts")[0]!;
+    const button = findAll(row, (n) => n.tag === "button")[0]!;
+    assert.ok(button, "Use Theme Fonts button is drawn");
+    const held = announcement();
+    if (held) unannounce(held);
+    await tick(5);
+    seen.length = 0;
+    // The real press: clears storage/root/selects, reloads the form, and the screen's effect announces in order.
+    mouseClick(doc, button);
+    await until("both faces cleared", () => screenMod.themesForm.field("themes.text-font" as never).value() === null);
+    await until("the reset line lands", () => seen.length > 0);
+    await tick(20);
+    assert.equal(seen.at(-1), "Back to the theme's fonts.", `final announcement: ${JSON.stringify(seen)}`);
+    assert.ok(!seen.some((l) => /is now the theme's font/.test(l)), `no font-default line is announced: ${JSON.stringify(seen)}`);
+  } finally {
+    dispose?.();
+    globalThis.fetch = realFetch;
+    delete (doc as TestDom & { hidden?: boolean }).hidden;
+    resetThemeList();
+    await tick();
+  }
+});
+
+test("the roving tab stop follows the checked card, not the first card", { timeout: 20_000 }, async () => {
+  const darks = darkCards(5);
+  const seed = JSON.stringify({ v: 2, mode: "dark", light: null, dark: { id: "dracula", base: "dark", tokens: DRACULA.tokens } });
+  const { root: r } = await mount(listOf([...darks, LIGHT_BUILTIN]), { theme: seed });
+  try {
+    assert.equal(darkId(), "dracula", "the list starts with a non-first card checked");
+    assert.equal(radioOf(byMark(r, "themes.dark#dracula")[0]!)!.props?.tabindex, 0, "the checked (second) card is the tab stop");
+    assert.equal(radioOf(byMark(r, "themes.dark#dark")[0]!)!.props?.tabindex, -1, "the first card is not the tab stop");
+    assertTabStop("dark", "dracula");
+    // Moving to another card moves the single tab stop with the check.
+    const radio = radioOf(byMark(r, "themes.dark#dracula")[0]!)!;
+    radio.focus!();
+    pressKey("ArrowRight");
+    await until("ArrowRight picks d1", () => darkId() === "d1");
+    assertTabStop("dark", "d1");
+    assert.equal(radioOf(byMark(r, "themes.dark#dracula")[0]!)!.props?.tabindex, -1, "the previously checked card is no longer the tab stop");
   } finally {
     unmount();
   }

@@ -500,7 +500,7 @@ test("the font select rows show the current choice and its hint; the preview is 
 });
 
 test("today's announcements follow every choice: Appearance, both font faces and Text size; Use Theme Fonts keeps its own line", () => {
-  const base = { mode: "dark", size: "medium", text: null, code: null, resets: 0 };
+  const base = { mode: "dark", size: "medium", text: null, code: null };
   assert.deepEqual(announcementsFor(base, { ...base, mode: "light" }), ["Appearance is now Light."]);
   assert.deepEqual(announcementsFor(base, { ...base, mode: "auto" }), ["Appearance is now Auto."]);
   assert.deepEqual(announcementsFor(base, { ...base, size: "large" }), ["Text size is now Large."]);
@@ -511,6 +511,7 @@ test("today's announcements follow every choice: Appearance, both font faces and
     "Text is now the theme's font.",
     "Code is now the theme's font.",
   ]);
-  // Use Theme Fonts clears both faces in one save and its action announces "Back to the theme's fonts." itself.
-  assert.deepEqual(announcementsFor({ ...base, text: "inter", code: "fira-code" }, { ...base, resets: 1 }), []);
+  // A simultaneous clearing of both faces is what Use Theme Fonts does; its action suppresses these lines while the
+  // reset is pending and says "Back to the theme's fonts." once after the cleared values land (real effect test in
+  // themes-screen.browser.test.ts).
 });

@@ -4,8 +4,8 @@
  * The screen's JSX views and editors and its tests both use this module; the browser keys themselves are opened only
  * by src/lib/theme.ts.
  */
-import { createSignal } from "solid-js";
-import type { ThemeList } from "../../shared/protocol";
+import { createSignal, untrack } from "solid-js";
+import type { ThemeInfo, ThemeList } from "../../shared/protocol";
 import { THEMES } from "../../shared/settings/themes";
 import type { ActionBinding, FactBinding, FormBinding, SaveOutcome, SettingIdsOf, Transport } from "../../shared/settings-kit";
 import type { FormWords } from "../components/form/page";
@@ -41,9 +41,45 @@ export function followThemeList(f: () => void): () => void {
   return () => listWatchers.delete(f);
 }
 
-/** One list answer landed: the cards, count, folder and failed files follow it; its error clears. */
+/** Two token maps hold the same colours. */
+const sameTokens = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean => {
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  return ak.length === bk.length && ak.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
+};
+
+/** Whether two list entries are the same theme in every field the cards, counts and errors read. */
+const sameTheme = (a: ThemeInfo, b: ThemeInfo): boolean =>
+  a.id === b.id &&
+  a.name === b.name &&
+  a.source === b.source &&
+  a.path === b.path &&
+  a.base === b.base &&
+  a.replacesBuiltin === b.replacesBuiltin &&
+  a.error === b.error &&
+  sameTokens(a.tokens, b.tokens) &&
+  a.warnings.length === b.warnings.length &&
+  a.warnings.every((w, i) => w === b.warnings[i]);
+
+/**
+ * One list answer landed: the cards, count, folder and failed files follow it; its error clears. An answer that
+ * changed nothing keeps the previous list object (no signal write, no card redraw), and an answer that adds or
+ * removes a theme reuses the previous entry for every theme whose fields are unchanged — createPoll's reconcile-by-id
+ * guarantee — so a 2-second poll leaves the surviving cards' elements and keyboard focus in place.
+ */
 export function noteThemeList(list: ThemeList): void {
-  setThemeList(list);
+  const prev = untrack(() => themeList());
+  let next = list;
+  if (prev !== null) {
+    const byId = new Map(prev.themes.map((t) => [t.id, t]));
+    const themes = list.themes.map((t) => {
+      const old = byId.get(t.id);
+      return old !== undefined && sameTheme(old, t) ? old : t;
+    });
+    const sameThemes = themes.length === prev.themes.length && themes.every((t, i) => t === prev.themes[i]);
+    next = list.dir === prev.dir && list.error === prev.error && sameThemes ? prev : { ...list, themes };
+  }
+  if (next !== prev) setThemeList(next);
   setThemeListError(null);
   for (const f of listWatchers) f();
 }
@@ -81,9 +117,13 @@ export function themesFacts(t: Transport = pageTransport, cells: Cells = solidCe
 
 // ---- Today's announcements: each choice says what it became, once the form has read; Use Theme Fonts says its own.
 
-/** Counts Use Theme Fonts presses: its action announces "Back to the theme's fonts." and clears both faces in one save. */
-let fontResets = 0;
-export const themeFontResets = (): number => fontResets;
+/** True while a Use Theme Fonts press clears both faces: the screen's effect skips the generic font-default lines. */
+let themeFontResetPending = false;
+export const themeFontResetIsPending = (): boolean => themeFontResetPending;
+/** The cleared faces have landed and the reset's own line is about to be said. */
+export function endThemeFontReset(): void {
+  themeFontResetPending = false;
+}
 
 const MODE_WORDS: Readonly<Record<string, string>> = { light: "Light", dark: "Dark", auto: "Auto" };
 const SIZE_WORDS: Readonly<Record<string, string>> = { small: "Small", medium: "Medium", large: "Large" };
@@ -93,19 +133,18 @@ export interface AnnouncedThemeValues {
   size?: string;
   text?: string | null;
   code?: string | null;
-  resets?: number;
 }
 
 /**
  * The live region's lines for a change between two reads of the form (origin/master's announcements: Appearance is now
  * …, Text size is now …, Text/Code is now …, or "the theme's font" for Theme default). A Use Theme Fonts reset clears
- * both faces at once and announces itself in the action, so it adds nothing here.
+ * both faces at once: its action says "Back to the theme's fonts." once after the cleared values land, and the
+ * screen's effect skips these generic lines while the reset is pending.
  */
 export function announcementsFor(prev: AnnouncedThemeValues, next: AnnouncedThemeValues): string[] {
   const out: string[] = [];
   if (prev.mode !== next.mode && next.mode !== undefined) out.push(`Appearance is now ${MODE_WORDS[next.mode] ?? next.mode}.`);
   if (prev.size !== next.size && next.size !== undefined) out.push(`Text size is now ${SIZE_WORDS[next.size] ?? next.size}.`);
-  if (prev.resets !== next.resets) return out;
   if (prev.text !== next.text && next.text !== undefined) out.push(`Text is now ${fontById("text", next.text)?.label ?? "the theme's font"}.`);
   if (prev.code !== next.code && next.code !== undefined) out.push(`Code is now ${fontById("mono", next.code)?.label ?? "the theme's font"}.`);
   return out;
@@ -113,9 +152,8 @@ export function announcementsFor(prev: AnnouncedThemeValues, next: AnnouncedThem
 
 /** Use Theme Fonts, as the screen's button presses it: both overrides off, back to the theme's own faces. */
 export function useThemeFonts(): void {
-  fontResets++;
+  themeFontResetPending = true;
   clearTypography();
-  announce("Back to the theme's fonts.");
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
@@ -154,7 +192,17 @@ export function themesActions(forms: readonly FormBinding<ThemeSettingId>[], t: 
       THEMES["themes.theme-fonts"],
       async (): Promise<SaveOutcome> => {
         useThemeFonts();
-        if (!form.saving()) await form.load();
+        try {
+          if (!form.saving()) await form.load();
+          // Let the screen's effect settle the cleared faces (suppressed while the reset is pending), then say the
+          // one line today's screen says, once, after the reset landed.
+          await Promise.resolve();
+          endThemeFontReset();
+          announce("Back to the theme's fonts.");
+        } catch (err) {
+          endThemeFontReset();
+          throw err;
+        }
         return done;
       },
       t,

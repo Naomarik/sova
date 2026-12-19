@@ -11,3 +11,17 @@
 .settings-modal .composite-grid-broken { cursor: not-allowed; opacity: 0.6; }
 .settings-modal .choice-grid-body { display: flex; flex-direction: column; min-width: 0; width: 100%; }
 .settings-modal .settings-theme-card-body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; width: 100%; }
+
+/* The selected card's check mark (today's card and J): drawn through Kit 146's body slot when the option is the
+   list's checked one; positioned at the card's top-right like today's .settings-theme-check. */
+.settings-modal .composite-grid-card { position: relative; }
+.settings-modal .settings-theme-check {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent);
+  visibility: visible;
+  pointer-events: none;
+}

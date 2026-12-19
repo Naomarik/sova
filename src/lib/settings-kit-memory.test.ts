@@ -105,7 +105,11 @@ test("the server's notes come back as the save's notes; a refusal keeps the edit
 
 test("a problem across the fields holds Save in today's sentences, one at a time", async () => {
   const { form } = await loaded();
-  const problem = () => (form.problem() ?? "").split(": ").slice(1).join(": ");
+  // The kit leaves off "Memory: " when the sentence already starts with the label (today's sentence verbatim).
+  const problem = () => {
+    const p = form.problem() ?? "";
+    return p.startsWith("Memory: ") ? p.slice("Memory: ".length) : p;
+  };
   // A fallback the same as the primary.
   form.field("memory.fallback").pick({ ...HAIKU });
   assert.equal(problem(), "Memory has a fallback that's the same model as its primary.");

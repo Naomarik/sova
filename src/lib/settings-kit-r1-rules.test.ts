@@ -377,6 +377,27 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });
 
+test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
+  const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
+  const { announcement } = await import("./ui-state");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_ANNOUNCE" });
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual(named.map((n) => n.spoken), ["Review is on.", ""], "the live region's words, read in the announcing state and cleared after");
+  assert.equal(announcement(), "", "the announcement never leaks past its state");
+  // The quote is said in the state that announces, and unsaid in the quiet state that draws the same mark.
+  const text = '"Review is on."';
+  const to = "alignment.review";
+  const said = (n: typeof named[number]) => textsOfMark(to, named[0]!.out, [n.out], [n.spoken]);
+  assert.deepEqual(unsaidWords(text, said(named[0]!)), [], "an announcement counts as drawn text");
+  assert.deepEqual(unsaidWords(text, said(named[1]!)), ["Review is on."], "a quiet state says none of it");
+  assert.deepEqual(unsaidWords(text, textsOfMark(to, named[0]!.out, [named[0]!.out])), ["Review is on."], "a quote nowhere drawn is unsaid");
+});
+
 test("R1's named states: the buttons a state has running are the ones it may draw busy", async () => {
   const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");

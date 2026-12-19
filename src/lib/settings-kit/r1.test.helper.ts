@@ -28,6 +28,7 @@ import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, F
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
+import { announcement, unannounce } from "../ui-state";
 import { plainCells } from "./cells";
 import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
 
@@ -407,13 +408,15 @@ function defaultsOf(spec: FormSpec<any>): FormRead<any> {
 
 /** The screen's real FormSpecs over an in-memory read (defaults) and a write that succeeds or fails on demand. */
 export type WriteMode = "fail" | "partial" | "hang" | "notes";
+/** What R1's failing reads say: the server's own text, which only the read-failed banner draws. */
+export const R1_READ_FAILED = "r1: the server could not answer";
 /** What the server says about a landed save in the saved-with-notes state. */
 export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
 function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
   return {
     ...spec,
     read: (async () => {
-      if (mode.read === "fail") throw new Error("r1: the server could not answer");
+      if (mode.read === "fail") throw new Error(R1_READ_FAILED);
       return defaultsOf(spec);
     }) as FormSpec<any>["read"],
     write: (async (): Promise<WriteAnswer<any>> => {
@@ -654,6 +657,26 @@ export function elementsOf(out: string, mark: string): string[] {
   return found;
 }
 
+/** What R1's failing facts say as their error: a server's own text, which a page never draws while its read failed. */
+export const R1_FACT_RAW = "r1: the fact's server said no";
+
+/**
+ * Each fact bound as failing, its error the server's own text (R1_FACT_RAW), as a binding that passed it on would:
+ * drawn in the read-failed state, the page must say none of it.
+ */
+export const failingFacts = (facts: Readonly<Record<string, FactBinding>> | undefined): Record<string, FactBinding> =>
+  Object.fromEntries(Object.entries(facts ?? {}).map(([id, f]) => [id, { decl: f.decl, text: () => null, loading: () => false, error: () => R1_FACT_RAW }]));
+
+/**
+ * The server's texts (`raws`) a read-failed render draws anywhere but its read-failed banner (`frame:<screen>#load-error`,
+ * which says the read's reason by design): a row, a fact or a line repeating the server's text is the item 58 defect.
+ */
+export function rawOutsideBanner(out: string, screen: string, raws: readonly string[]): string[] {
+  let rest = out;
+  for (const el of elementsOf(out, `frame:${screen}#load-error`)) rest = rest.replace(el, "");
+  return raws.filter((r) => rest.includes(r));
+}
+
 /** The element with this id, whole, in a string render; null when there is none. */
 export function elementById(out: string, id: string): string | null {
   const at = out.indexOf(` id="${id}"`);
@@ -741,10 +764,12 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
 
 /**
  * The texts an item's quoted words are looked for in: its marked elements in its own state's render (or the read
- * state's), and in every named state that draws its mark. A quoted word found in none of them is unsaid.
+ * state's), in every named state that draws its mark, and the words the screen announces through the app's one live
+ * region in its named states (`spoken`, item 44: announcements count as drawn text, a sentence said after the act,
+ * when the mark it belongs to may no longer be drawn). A quoted word found in none of them is unsaid.
  */
-export function textsOfMark(to: string, own: string, named: readonly string[]): string[] {
-  return [own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)]));
+export function textsOfMark(to: string, own: string, named: readonly string[], spoken: readonly string[] = []): string[] {
+  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)])), ...spoken.filter(Boolean)];
 }
 
 /** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
@@ -872,19 +897,29 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string> }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string }[]> {
   const { PageView, words, views, editors, facts, actions, options, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string> }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string }[] = [];
+  const clearSpoken = () => {
+    const held = announcement();
+    if (held) unannounce(held);
+  };
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
+    clearSpoken();
     const b = await state.enter({ forms });
+    // The app's one live region (`GlobalRegions`, src/components/ui.tsx) speaks what `announce()` set; a state leaves
+    // its announcement in it when `enter` resolves. Read it and clear it so it never leaks into the next state.
+    await new Promise((r) => setTimeout(r, 0));
+    const spoken = announcement();
+    clearSpoken();
     const all = { ...actions, ...b.actions };
     const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all }));
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running });
+    named.push({ name, out, marks: marksOf(out), running, spoken });
   }
   return named;
 }
@@ -1261,6 +1296,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
+    // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
+    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions }));
+    assert.deepEqual(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), [], `${screen}: the read-failed state draws the server's text outside its banner`);
     // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
     const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
     const readBanner = readFailed.indexOf(`data-item="frame:${screen}#load-error"`);
@@ -1379,9 +1417,11 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#save-notes`]: savedWithNotes,
     };
     const unsaid: string[] = [];
+    // What the screen says through the app's one live region in its named states: an announcement counts as drawn text.
+    const announced = named.flatMap((n) => n.spoken);
     for (const [id, it] of items) {
       if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null || parts.provenBy?.[id]) continue;
-      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
+      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
     assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
@@ -1397,7 +1437,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         stale.push(`${id}: ${it.to} isn't looked for in the page (${notInPage(it.to, screen, frameDraws)})`);
         continue;
       }
-      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
+      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const word of Object.keys(words).map(plainQuotes)) {
         if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
         else if (saysQuote(word, inside)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);

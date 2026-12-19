@@ -2,7 +2,7 @@ import type { WebSettings, WebSettingsPatch } from "../../../shared/protocol";
 import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { EXPERIMENTAL } from "../../../shared/settings/experimental";
 import { knowDeclarations } from "../settings-kit/declarations";
-import { readRoute } from "../settings-kit/http";
+import { readRoute, UNREACHABLE } from "../settings-kit/http";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(EXPERIMENTAL);
@@ -66,7 +66,10 @@ async function write(t: Transport, next: Values<Ids>, _fresh: FormRead<Ids>): Pr
   try {
     res = await t(SETTINGS, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(experimentalPatchOf(next)) });
   } catch (err) {
-    return { ok: false, outcome: "failed", message: err instanceof Error && err.message ? err.message : "The Sova server isn't reachable.", partial: false };
+    // Kit item 3a's rule: a browser's fetch rejection is a TypeError in its own words ("Failed to fetch"); a request
+    // that got no answer says Sova's own sentence, as the app's api words it. Another transport error keeps its message.
+    const said = !(err instanceof TypeError) && err instanceof Error && err.message ? err.message : UNREACHABLE;
+    return { ok: false, outcome: "failed", message: said, partial: false };
   }
   if (res.ok) {
     const body = (await res.json()) as Partial<WebSettings>;

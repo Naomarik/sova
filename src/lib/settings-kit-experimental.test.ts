@@ -264,6 +264,24 @@ test("save failures use Experimental's words: the title and reason, and the unch
   assert.ok(!partial.includes("Your saved choice is unchanged."), "a save that landed in part never says the saved choice is unchanged");
 });
 
+test("a failed save with no answer says Sova's sentence, never the browser's \"Failed to fetch\"", async () => {
+  const { UNREACHABLE } = await import("./settings-kit/http");
+  assert.equal(UNREACHABLE, "The Sova server isn't reachable.", "the app's own words (src/lib/api.ts)");
+  const { t } = server();
+  const down: Transport = async (path, req) => {
+    if (req?.method === "PUT") throw new TypeError("Failed to fetch");
+    return t(path, req);
+  };
+  const form = createForm(EXPERIMENTAL_FORM, down, plainCells);
+  await form.load();
+  form.field("experimental.antigravity").pick(true);
+  await form.save();
+  const failed = render(form);
+  assert.ok(failed.includes("Couldn't save the experimental settings."), "EXP-012's title");
+  assert.ok(failed.includes(`${UNREACHABLE} Your saved choice is unchanged.`), "Sova's sentence, then Experimental's unchanged choice");
+  assert.ok(!failed.includes("Failed to fetch"), "the browser's words reached the save banner");
+});
+
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;

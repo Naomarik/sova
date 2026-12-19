@@ -11,7 +11,9 @@
  * - The focus order is only what the test fires: `mouseClick` fires the real order — `pointerdown`, then `focus()`
  *   (which bubbles `focusout` on the old node with relatedTarget new, sets `activeElement`, then bubbles `focusin` on
  *   the new node with relatedTarget old), then pointerup and `click` — and respects a cancelled `pointerdown` (no
- *   focus move). A programmatic `node.focus()` fires the same focusout/focusin pair. It does NOT dispatch
+ *   focus move). A programmatic `node.focus()` fires the same focusout/focusin pair. `tabTo` models the browser's Tab
+ *   order: the Tab keydown (through the test's press callback), then a microtask checkpoint, then the focus move
+ *   (unless the keydown was cancelled). It does NOT dispatch
  *   `mousedown`/`mouseup`/`focus`/`blur` events (only pointerdown/pointerup/click and focusout/focusin), clicks a
  *   disabled node if `click` is called on it (a browser would not), and focuses any element that is not `disabled` —
  *   it does not enforce native focusability or tab order (the screen's own checks are what tests pin). No capture
@@ -210,6 +212,8 @@ export interface TestEvent {
   code?: string;
   defaultPrevented?: boolean;
   stopPropagation?(): void;
+  stopImmediatePropagation?(): void;
+  immediateStopped?: boolean;
   preventDefault?(): void;
   [k: string]: unknown;
 }
@@ -249,6 +253,37 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
   if (root && !contains(root, node)) return; // removed by the focus change: a real browser never clicks it
   fireBubble(node, handlerNames("onPointerUp"), { type: "pointerup", pointerId: 1, button: 0 });
   fireBubble(node, handlerNames("onClick"), { type: "click", button: 0 });
+}
+
+/**
+ * The browser's Tab order: fires its Tab keydown through `press` (so a test can deliver the event to window
+ * listeners), waits a microtask checkpoint (Chrome runs microtasks queued by the keydown handler before the default
+ * Tab focus move), then moves focus to `target` unless the keydown was cancelled. Answers whether focus moved.
+ */
+export async function tabTo(doc: TestDom, target: DomNode, press?: (ev: TestEvent) => void): Promise<boolean> {
+  let prevented = false;
+  const ev: TestEvent = {
+    type: "keydown",
+    key: "Tab",
+    code: "Tab",
+    target: doc.activeElement,
+    relatedTarget: null,
+    defaultPrevented: false,
+    immediateStopped: false,
+    preventDefault() {
+      prevented = true;
+      ev.defaultPrevented = true;
+    },
+    stopPropagation() {},
+    stopImmediatePropagation() {
+      ev.immediateStopped = true;
+    },
+  };
+  press?.(ev);
+  await new Promise<void>((r) => queueMicrotask(r));
+  if (prevented) return false;
+  target.focus?.();
+  return doc.activeElement === target;
 }
 
 /** Fires a click without pointer/focus events (programmatic activation: Enter on a focused button). */

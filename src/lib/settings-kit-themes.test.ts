@@ -202,7 +202,63 @@ test("Dark themes and Light themes carry their live '· {n}' count inside the se
   assert.equal(elementsOf(next, "themes.mode#showing").length, 2, "both lists keep the showing note");
 });
 
-test("the theme cards are read-only, carry today's card facts and marks, and the selected card is checked", async () => {
+test("the theme cards are Kit 146's card grid: option marks, nested THM marks, swatches, Aa 0x1F in the theme's own faces and a listed disabled broken card", async () => {
+  fresh();
+  const mine = { ...DRACULA, id: "mine", name: "Mine", source: "user" as const, path: `${THEMES_DIR}/mine.json`, tokens: { ...DRACULA.tokens, "font-body": '"Georgia", serif', "font-mono": '"Courier New", monospace' } };
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR, mine, NEON_BROKEN]);
+  noteThemeList(served);
+  const form = await loaded();
+  pick(form, "themes.dark", { id: "dracula", base: "dark", tokens: DRACULA.tokens });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  const out = render(form);
+  assert.doesNotMatch(out, /aria-readonly/, "the cards are operable, not read-only");
+  const darkGrid = elementsOf(out, "themes.dark")[0]!;
+  const list = elementsOf(darkGrid, "themes.files#keys")[0]!;
+  assert.match(list, /role="radiogroup"/);
+  assert.match(list, /aria-label="Dark theme"/);
+  assert.match(list, /data-grid-choice="themes\.dark"/);
+  // A usable built-in option: its option element, the body slot's #swatches wrapper and nested #built-in mark.
+  const dracula = elementsOf(list, "themes.dark#dracula")[0]!;
+  assert.match(dracula, /data-grid-option="dracula"/);
+  const body = elementsOf(dracula, "themes.files#swatches")[0]!;
+  assert.ok(body.length > 0, "the body wrapper carries the #swatches mark");
+  assert.ok(elementsOf(body, "themes.files#built-in").length > 0, "a built-in card's body carries the nested #built-in mark");
+  assert.match(textOf(body), /Dark base · Built-in/);
+  // Swatches (5, the theme's own colours) and the Aa 0x1F sample.
+  const dots = [...body.matchAll(/class="settings-theme-swatch" style="background:([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(dots, ["bg", "surface", "accent", "status-error", "ink"].map((k) => (DRACULA.tokens as Record<string, string>)[k]!));
+  assert.match(textOf(body), /Aa 0x1F/);
+  // A user file: the nested #user-file mark, its path title, and the sample in the theme's own faces.
+  const mineCard = elementsOf(list, "themes.dark#mine")[0]!;
+  assert.match(mineCard, new RegExp(`title="${THEMES_DIR.replace(/\//g, "\\/")}/mine\\.json"`));
+  const mineBody = elementsOf(mineCard, "themes.files#swatches")[0]!;
+  assert.ok(mineBody.includes('data-item="themes.files#user-file"'), "a user card's body carries the nested #user-file mark");
+  assert.match(mineBody, /--theme-font-body/);
+  assert.match(mineBody, /Georgia/);
+  assert.match(mineBody, /Courier New/);
+  // The broken card stays listed, disabled, with its reason and spoken suffix, and no radio.
+  const broken = elementsOf(list, "themes.dark#neon")[0]!;
+  assert.match(broken, /data-grid-option="neon"/);
+  assert.match(broken, /data-disabled="true"/);
+  const brokenMark = elementsOf(broken, "themes.files#broken")[0]!;
+  assert.match(textOf(brokenMark), /neon\.json/);
+  assert.match(textOf(brokenMark), /We couldn't read this theme\. Expected double-quoted property name/);
+  assert.match(textOf(broken), /can't be used/);
+  assert.doesNotMatch(broken, /<input\b/, "a broken card has no radio");
+  // One roving tab stop per list: the checked card's radio 0; every other usable radio -1.
+  const radiosOf = (el: string) => [...el.matchAll(/<input\b[^>]*type="radio"[^>]*>/g)].map((m) => m[0]);
+  const darkRadio = radiosOf(dracula)[0]!;
+  assert.match(darkRadio, /tabindex="0"/);
+  assert.equal(radiosOf(list).filter((r) => /tabindex="0"/.test(r)).length, 1);
+  assert.equal(radiosOf(list).filter((r) => /tabindex="-1"/.test(r)).length, radiosOf(list).length - 1);
+  const lightGrid = elementsOf(out, "themes.light")[0]!;
+  const lightList = elementsOf(lightGrid, "themes.files#keys")[0]!;
+  assert.equal(radiosOf(lightList).filter((r) => /tabindex="0"/.test(r)).length, 1);
+  assert.match(radiosOf(elementsOf(lightList, "themes.light#light")[0]!)[0]!, /tabindex="0"/);
+  assert.ok(elementsOf(lightList, "themes.light#solar").length > 0);
+});
+
+test("the theme cards carry today's card facts and marks, and the selected card is checked", async () => {
   fresh();
   served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
   noteThemeList(served);
@@ -210,15 +266,17 @@ test("the theme cards are read-only, carry today's card facts and marks, and the
   pick(form, "themes.dark", { id: "dracula", base: "dark", tokens: DRACULA.tokens });
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   const out = render(form);
-  const darkCard = /<div[^>]*role="radio"[^>]*aria-checked="true"[^>]*aria-label="Dracula, dark base, built-in"[^>]*>/.exec(out)?.[0] ?? "";
-  assert.ok(darkCard, "Dracula is the dark list's checked card");
-  const lightCard = /<div[^>]*role="radio"[^>]*aria-checked="true"[^>]*aria-label="Light, light base, built-in"[^>]*>/.exec(out)?.[0] ?? "";
-  assert.ok(lightCard, "with no light pick the built-in Light is checked");
-  assert.match(out, /Dark base · Built-in/);
-  assert.match(out, /Light base · User/);
+  const radioOf = (el: string) => /<input\b[^>]*type="radio"[^>]*>/.exec(el)?.[0] ?? "";
+  const draculaCard = elementsOf(out, "themes.dark#dracula")[0]!;
+  assert.match(radioOf(draculaCard), /\schecked(?:=""|\s|\/|>)/, "Dracula is the dark list's checked card");
+  const lightCard = elementsOf(out, "themes.light#light")[0]!;
+  assert.match(radioOf(lightCard), /\schecked(?:=""|\s|\/|>)/, "with no light pick the built-in Light is checked");
+  assert.match(textOf(out), /Dark base · Built-in/);
+  assert.match(textOf(out), /Light base · User/);
   assert.ok(out.includes(`title="${THEMES_DIR}/solar.json"`), "a user card carries its file path on hover");
   for (const grid of elementsOf(out, "themes.files#keys")) {
-    assert.doesNotMatch(grid, /<(input|button|select|textarea)\b/, "the read-only lists hold no control");
+    assert.match(grid, /role="radiogroup"/);
+    assert.match(radioOf(grid), /type="radio"/, "each list draws its usable cards' radios");
   }
   assert.match(out, /aria-label="Dark theme"/);
   assert.match(out, /aria-label="Light theme"/);
@@ -228,7 +286,7 @@ test("the theme cards are read-only, carry today's card facts and marks, and the
   // A user file replacing a built-in says so; a broken file stays with its reason.
   noteThemeList(listOf([DARK_BUILTIN, LIGHT_BUILTIN, { ...DRACULA, source: "user", path: `${THEMES_DIR}/dracula.json`, replacesBuiltin: true }, NEON_BROKEN]));
   const out2 = render(form);
-  assert.match(out2, /Dark base · User · replaces the built-in/);
+  assert.match(textOf(out2), /Dark base · User · replaces the built-in/);
   const broken = elementsOf(out2, "themes.files#broken")[0]!;
   assert.match(textOf(broken), /neon\.json/);
   assert.match(textOf(broken), /We couldn't read this theme\. Expected double-quoted property name in JSON at position 15 \(line 3 column 1\)\./);

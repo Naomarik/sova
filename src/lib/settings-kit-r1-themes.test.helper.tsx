@@ -10,7 +10,7 @@ import type { R1State } from "./settings-kit/r1.test.helper";
 import { clearTheme, clearTypography, pickTheme, reconcileTheme, setTextSize } from "./theme";
 import { noteThemeList, noteThemeListError, resetThemeList } from "./themes-source";
 import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_VIEWS, THEMES_WORDS, themesScreen } from "./themes-screen";
-import { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, installThemesTestDom, SOLAR, store } from "./themes-fixtures.test.helper";
+import { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, installThemesTestDom, SOLAR, store, THEMES_DIR } from "./themes-fixtures.test.helper";
 import { pageTransport } from "./settings-kit/solid";
 
 export { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_VIEWS, THEMES_WORDS };
@@ -47,7 +47,7 @@ function state(shows: readonly string[], enter: (ctx: { forms: readonly FormBind
   } satisfies R1State;
 }
 
-const BOTH_LISTS = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
+const BOTH_LISTS = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, { ...DRACULA, id: "nord", name: "Nord", source: "user" as const, path: `${THEMES_DIR}/nord.json` }, SOLAR]);
 
 export const THEMES_STATES: Readonly<Record<string, R1State>> = {
   "dark and light lists": state(["themes.files#built-in", "themes.files#user-file", "themes.files#swatches", "themes.files#keys"], () => {

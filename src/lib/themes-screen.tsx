@@ -3,19 +3,21 @@
  * declared action bindings of src/lib/themes-source.ts and the DOM-free form of src/lib/settings-forms/themes.ts.
  * No document or localStorage here: the browser keys are read and written only by src/lib/theme.ts.
  *
- * The theme cards stay read-only for now, the one listed Kit gap: a choice over a composite with today's cards,
- * picking and the grid keyboard waits on Kit item 146. They still draw today's card facts and option marks, and the
- * buttons are createAction + ButtonRow over the declared actions. The font rows are Kit 24 native selects drawn by
- * the page.
+ * The theme cards are Kit 146's card grid (CompositeGrid, CompositeChoice's grid mode): one radio card per usable
+ * theme with today's swatches and Aa 0x1F sample in the theme's own faces through its body slot, broken files listed
+ * disabled with their reason, and today's grid keyboard. The buttons are createAction + ButtonRow over the declared
+ * actions, and the font rows are Kit 24 native selects drawn by the page.
  */
-import { For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
 import type { ThemeInfo } from "../../shared/protocol";
 import type { ThemeBase } from "../../shared/theme";
-import type { ActionBinding, EditorProps, FieldBinding, FormBinding, Transport, ValueOf } from "../../shared/settings-kit";
+import type { ActionBinding, CompositeGridCopy, EditorCopy, EditorProps, FieldBinding, FormBinding, Transport, ValueOf } from "../../shared/settings-kit";
+import type { CompositeOption } from "../components/form/composite-choice";
+import { CompositeGrid } from "../components/form/composite-grid";
 import type { FormWords } from "../components/form/page";
-import { ButtonRow, rowBusy } from "../components/form/rows";
+import { ButtonRow } from "../components/form/rows";
 import { TypographyPreview } from "../components/TypographySection";
-import { Banner, Chip, CopyButton, Icon } from "../components/ui";
+import { Banner, Chip, CopyButton } from "../components/ui";
 import { tildePath } from "./format";
 import { createForm } from "./settings-kit/form";
 import { pageTransport, solidCells } from "./settings-kit/solid";
@@ -39,10 +41,10 @@ const metaLine = (t: ThemeInfo) => {
 };
 
 /**
- * One theme list (Dark themes or Light themes): read-only cards as today's screen drew them (name, meta, 5 swatches,
- * Aa/0x1F sample in the faces the theme would wear, the check on the list's pick, broken files kept with their reason,
- * the dropped-pick notice), plus the "Showing now" / "Shows in …" note under the section heading. The count "· {n}"
- * rides on the heading line through the page's Kit 59 suffix views.
+ * One theme list (Dark themes or Light themes): Kit 146's card grid — today's cards (name, meta, 5 swatches, Aa/0x1F
+ * sample in the faces the theme would wear, the check on the list's pick, broken files kept with their reason, the
+ * dropped-pick notice) and today's picking and grid keyboard, plus the "Showing now" / "Shows in …" note under the
+ * section heading. The count "· {n}" rides on the heading line through the page's Kit 59 suffix views.
  */
 type ThemePickValue = ValueOf<"themes.dark">;
 
@@ -57,17 +59,19 @@ function themesFormOf(field: FieldBinding<ThemePickValue>): FormBinding<ThemeSet
   return field.form;
 }
 
-function ThemeCards(props: { field: FieldBinding<ThemePickValue>; slot: ThemeBase }): JSX.Element {
+/** The page editor's declared card-grid copy (the `grid` entry of EditorCopy), when it is one. */
+function gridCopyOf(copy: EditorCopy | undefined): CompositeGridCopy | undefined {
+  const grid = copy?.grid;
+  if (!grid || typeof grid !== "object") return undefined;
+  if ("title" in grid || "up" in grid) return undefined;
+  return grid;
+}
+
+function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: CompositeGridCopy; slot: ThemeBase }): JSX.Element {
   const form = themesFormOf(props.field);
   const mode = (): ThemeMode => form.field("themes.mode").value() ?? "dark";
   const all = () => themeList()?.themes ?? [];
   const rows = () => all().filter((t) => t.base === props.slot);
-  const checkedId = (): string | null => {
-    const pick = props.field.value();
-    if (pick?.id) return pick.id;
-    const builtin = props.slot === "light" ? "light" : "dark";
-    return rows().some((t) => t.id === builtin && t.replacesBuiltin) ? null : builtin;
-  };
   const note = (): string => {
     const m = mode();
     const wearing: ThemeBase = m === "auto" ? (systemPrefersLight() ? "light" : "dark") : m;
@@ -77,9 +81,50 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; slot: ThemeBas
     const d = droppedTheme();
     return d && d.slot === props.slot ? d : null;
   };
+  /** The grid's options: one per theme of this base (a broken file listed disabled with its reason, no radio). */
+  const options = createMemo<CompositeOption<ThemePickValue>[]>(() => {
+    const list = rows();
+    const builtin = props.slot === "light" ? "light" : "dark";
+    const replaced = list.some((t) => t.id === builtin && t.replacesBuiltin);
+    const checkedId = (pick: ThemePickValue | undefined): string | null => pick?.id ?? (replaced ? null : builtin);
+    return list.map((t): CompositeOption<ThemePickValue> => {
+      if (t.error !== undefined) return { key: t.id, label: fileName(t.path), title: t.path, error: t.error, is: () => false };
+      return {
+        key: t.id,
+        label: t.name,
+        value: { id: t.id, base: t.base, tokens: t.tokens },
+        is: (pick) => checkedId(pick) === t.id,
+        mark: t.source === "user" ? "themes.files#user-file" : "themes.files#built-in",
+        ...(t.source === "user" ? { title: t.path } : {}),
+      };
+    });
+  });
+  /** The card's visual body through Kit 146's body slot: meta line, 5 swatches, Aa 0x1F in the theme's own faces. */
+  const body = (option: CompositeOption<ThemePickValue>): JSX.Element => {
+    const t = rows().find((x) => x.id === option.key);
+    if (!t) return null;
+    return (
+      <span
+        class="settings-theme-card-body"
+        style={{
+          "--theme-font-body": effectiveStack("text", t.tokens, typography()),
+          "--theme-font-mono": effectiveStack("mono", t.tokens, typography()),
+        }}
+      >
+        <span class="settings-theme-meta">{metaLine(t)}</span>
+        <span class="settings-theme-swatches" role="img" aria-label="Page, surface, accent, error, and text colors">
+          <For each={SWATCH_KEYS}>{(key) => <span class="settings-theme-swatch" style={{ background: t.tokens[key] }} />}</For>
+        </span>
+        <span class="settings-theme-font-sample">
+          Aa <span class="mono">0x1F</span>
+        </span>
+      </span>
+    );
+  };
+  const labelId = `themes-${props.slot}-label`;
   return (
-    <div class="stack-2" data-item={`themes.${props.slot}`} role="group" aria-labelledby={`themes-${props.slot}-label`} aria-busy={rowBusy(props.field)}>
-      <span class="visually-hidden" id={`themes-${props.slot}-label`}>
+    <>
+      <span class="visually-hidden" id={labelId}>
         {slotLabel(props.slot)}
       </span>
       <p class="field-hint">
@@ -114,55 +159,19 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; slot: ThemeBas
           </Show>
         }
       >
+        {/* Kit 146's grid leaves an Up/Down press at the top or bottom edge to the browser, whose native radio group
+            would then wrap the pick; the card grid stops at the edges as today's cards did, so the default is
+            cancelled here (the grid still handles every press that moves). */}
         <div
-          class="settings-theme-list"
-          role="radiogroup"
-          aria-label={slotLabel(props.slot)}
-          data-item="themes.files#keys"
-          style={{ "grid-template-columns": "repeat(auto-fill, minmax(180px, 1fr))" }}
+          class="settings-theme-grid"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault();
+          }}
         >
-          <For each={rows()}>
-            {(t) =>
-              t.error ? (
-                <div class="settings-theme-row settings-theme-broken" data-item="themes.files#broken" title={t.path}>
-                  <span class="settings-theme-name">{fileName(t.path)}</span>
-                  <span class="settings-theme-meta">We couldn't read this theme. {t.error}</span>
-                  <span class="visually-hidden">, can't be used</span>
-                </div>
-              ) : (
-                <div
-                  class="settings-theme-row"
-                  role="radio"
-                  aria-checked={checkedId() === t.id}
-                  aria-readonly="true"
-                  aria-label={`${t.name}, ${t.base} base, ${t.source === "user" ? "user" : "built-in"}`}
-                  title={t.source === "user" ? t.path : undefined}
-                  data-item="themes.files#swatches"
-                  style={{
-                    "--theme-font-body": effectiveStack("text", t.tokens, typography()),
-                    "--theme-font-mono": effectiveStack("mono", t.tokens, typography()),
-                  }}
-                >
-                  <span class="settings-theme-name">{t.name}</span>
-                  <span class="settings-theme-check" aria-hidden="true">
-                    <Icon name="check" small />
-                  </span>
-                  <span class="settings-theme-meta" data-item={t.source === "user" ? "themes.files#user-file" : "themes.files#built-in"}>
-                    {metaLine(t)}
-                  </span>
-                  <span class="settings-theme-swatches" role="img" aria-label="Page, surface, accent, error, and text colors">
-                    <For each={SWATCH_KEYS}>{(key) => <span class="settings-theme-swatch" style={{ background: t.tokens[key] }} />}</For>
-                  </span>
-                  <span class="settings-theme-font-sample">
-                    Aa <span class="mono">0x1F</span>
-                  </span>
-                </div>
-              )
-            }
-          </For>
+          <CompositeGrid field={props.field} options={options()} label={slotLabel(props.slot)} copy={props.copy} body={body} labelledBy={labelId} />
         </div>
       </Show>
-    </div>
+    </>
   );
 }
 
@@ -259,8 +268,8 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
   const preview = (): JSX.Element => <TypographyPreview text={() => typography().text} code={() => typography().mono} />;
 
   const editors = {
-    "dark-themes": (p: EditorProps<"themes.dark">) => <ThemeCards field={p.fields["themes.dark"]} slot="dark" />,
-    "light-themes": (p: EditorProps<"themes.light">) => <ThemeCards field={p.fields["themes.light"]} slot="light" />,
+    "dark-themes": (p: EditorProps<"themes.dark">) => <ThemeCards field={p.fields["themes.dark"]} copy={gridCopyOf(p.copy)} slot="dark" />,
+    "light-themes": (p: EditorProps<"themes.light">) => <ThemeCards field={p.fields["themes.light"]} copy={gridCopyOf(p.copy)} slot="light" />,
   };
 
   const listCount = (slot: ThemeBase): string => ` · ${(themeList()?.themes ?? []).filter((t) => t.base === slot).length}`;

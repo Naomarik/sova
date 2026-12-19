@@ -7,6 +7,7 @@ import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_VIEWS, themesForm 
 import { refreshThemes } from "../lib/theme";
 import { announce } from "../lib/ui-state";
 import { PageView } from "./form/page";
+import "./ThemesSettings.css";
 
 /** The dialog spec: re-fetched every 2s while this tab is open and visible, so a file saved in another window shows
     up without a click. The panel unmounts with the tab, and the poll stops with it. */

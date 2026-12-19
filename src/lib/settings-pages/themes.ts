@@ -1,21 +1,24 @@
-import type { Page } from "../../../shared/settings-kit";
+import type { CompositeGridCopy, Page } from "../../../shared/settings-kit";
 
 /**
  * Settings → Themes' page (shared/settings-kit/page.ts), as its brief places the 39 inventory items
  * (settings-parallel/briefs/themes.md), in design J's order: Appearance, Dark themes, Light themes, Theme files,
  * Typography. Labels, choices and defaults are the declarations' (shared/settings/themes.ts); hints and option
- * words are today's.
- *
- * Interim, a listed gap waiting on Kit:
- * - the theme cards (composites themes.dark / themes.light) stay as today's read-only cards: picking and the grid's
- *   roving keyboard wait on Kit item 146 (a card-grid mode of CompositeChoice with a card body, nested card marks,
- *   disabled broken cards and the grid keyboard).
+ * words are today's. The theme lists are Kit 146's card grid (CompositeGrid), with its marks, broken-file words and
+ * sub-marks declared here.
  */
 const TEXT_HINT = "Everything you read: the sidebar, messages, and headings.";
 const CODE_HINT = "Paths, ids, diffs, and code blocks.";
 
 /** Today's TypographySection hint for a chosen face: the font's own note, else the kind's hint. */
 const PLEX_MONO_NOTE = "Static weights: medium and display text render one step heavier.";
+
+/** The theme cards' grid copy (Kit 146): the THM marks, the broken file's reason words and the nested sub-marks. */
+const GRID_COPY = {
+  marks: { keys: "themes.files#keys", body: "themes.files#swatches", broken: "themes.files#broken" },
+  disabled: { reason: "We couldn't read this theme. {error}", spoken: ", can't be used" },
+  subMarks: ["themes.files#built-in", "themes.files#user-file"],
+} as const satisfies CompositeGridCopy;
 export const PAGE = {
   screen: "themes",
   sections: [
@@ -36,13 +39,13 @@ export const PAGE = {
       id: "dark-themes",
       title: "Dark themes",
       suffix: "dark-count",
-      items: [{ editor: "dark-themes", settings: ["themes.dark"] }],
+      items: [{ editor: "dark-themes", settings: ["themes.dark"], copy: { grid: GRID_COPY } }],
     },
     {
       id: "light-themes",
       title: "Light themes",
       suffix: "light-count",
-      items: [{ editor: "light-themes", settings: ["themes.light"] }],
+      items: [{ editor: "light-themes", settings: ["themes.light"], copy: { grid: GRID_COPY } }],
     },
     {
       id: "theme-files",

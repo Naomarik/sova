@@ -689,6 +689,14 @@ export type RowCopy<T> = {
    */
   outsideHint?: string;
   /**
+   * A select row's stored value outside its declared choices, placed among them (item 144, Memory MEM-015/016): left
+   * out, the outside option is drawn after the declared choices (item 24); `"numeric"`, the declared choices and the
+   * outside option are placed in numeric order by their value (a value that isn't a finite number sorts last, stably),
+   * keeping each option's mark and label. Only `"numeric"` is allowed, and only on a select choice row that gives
+   * `outside` (rule test holds it). Plain data.
+   */
+  outsideOrder?: "numeric";
+  /**
    * A model setting's picker, required on a model row (a rule test holds it; the kind isn't in the type):
    * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
    */

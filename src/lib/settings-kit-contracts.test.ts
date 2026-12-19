@@ -275,6 +275,10 @@ export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own
 // A model part: PartSpec.kind is "model", its value the row's model shape (ref string or null, a pair, a pick, a worker choice).
 export const MODEL_PART: PartSpec<{ m?: string | null }, string | null> = { key: "m", label: "M", kind: "model" };
 export const CHAT_PART_SPEC: PartSpec<{ chat?: ModelRefPick }, ModelRefPick> = { key: "chat", label: "This chat model", kind: "model" };
+// Item 144: a select row's stored outside value placed in numeric order among the declared choices.
+export const ROW_OUTSIDE_ORDER: RowCopy<number> = { as: "select", outside: "{range}", outsideOrder: "numeric", choices: { "16": { label: "Small" } } };
+// @ts-expect-error outsideOrder is only "numeric"
+export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "{range}", outsideOrder: "alphabetical", choices: { "16": { label: "Small" } } };
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;

@@ -48,7 +48,7 @@ const API_KEYS = {
         opened: { take: theRuntime, observe: runtimeOffers },
       },
       "open-chats": { pending: "a chat on the provider's models sends with the key in use (server/harness/pi/open.ts)" },
-      workers: { pending: "a worker on the provider's models, in its own pi process" },
+      workers: { provenIn: "server/settings-proof/experimental-teams.integration.test.ts", by: "pi-config/extensions/subagents/index.ts" },
       "new-chats": { pending: "the built-in profile the connected accounts give" },
       decisions: { pending: "whether Decisions' model has a key or a sign-in (server/decide-availability.ts)" },
       usage: { pending: "each provider's standing and usage in the usage view" },

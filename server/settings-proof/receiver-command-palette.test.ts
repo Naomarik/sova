@@ -4,7 +4,7 @@
 // Settings covered: `models.providers-off` (a provider's models leave the palette) and
 // `models.models-off` (one model leaves it). The policy file is the hand-off the save writes; the
 // observed outcome is the model rows the palette would show.
-import { utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,16 +16,19 @@ after(() => rmSync(root, { recursive: true, force: true }));
 process.env.PI_CODING_AGENT_DIR = root; // before the extension's policy module is evaluated
 
 const { modelItems } = await import("../../pi-config/extensions/command-palette/index.ts");
+// The model-policy store owner writes the file the palette reads (its canonical shape, through its parser).
+const { writeModelPolicy } = await import("../model-policy");
 
 const policyFile = join(root, "model-policy.json");
 let stamp = 1_700_000_000;
-/** Save the policy as Settings → Models writes it, with a distinct mtime so the reader's stat cache moves. */
+/** Save the policy through the store owner (Settings → Models' writer), with a distinct mtime so the reader's stat cache moves. */
 function savePolicy(policy: Record<string, unknown> | undefined): void {
   if (policy === undefined) {
     rmSync(policyFile, { force: true });
     return;
   }
-  writeFileSync(policyFile, JSON.stringify(policy));
+  const saved = writeModelPolicy(policy);
+  if ("error" in saved) throw new Error(`the policy wasn't saved: ${saved.error}`);
   utimesSync(policyFile, stamp, stamp);
   stamp += 10;
 }
@@ -73,8 +76,10 @@ test("Enable <model> takes one exact model out, leaving its provider's other mod
   const { pi, ctx } = harness();
   savePolicy(policy({ disabledModels: ["zai/glm-5.3"] }));
   assert.deepEqual(ids(modelItems(pi as never, ctx as never, undefined, policyFile)), ["model:anthropic/claude-sonnet-5-5", "model:openai/gpt-4o", "model:zai/glm-4.6"], "only zai/glm-5.3 is gone: its sibling stays");
-  // Hand edit of the file, not through the writer: the next open sees it.
-  writeFileSync(policyFile, JSON.stringify(policy({ disabledModels: ["openai/gpt-4o"] })));
+  // Hand edit of the file, not through the writer: the next open sees it (key names taken from the owner's own text).
+  const edited = JSON.parse(readFileSync(policyFile, "utf8"));
+  edited.disabledModels = ["openai/gpt-4o"];
+  writeFileSync(policyFile, JSON.stringify(edited));
   utimesSync(policyFile, stamp, stamp);
   stamp += 10;
   assert.deepEqual(ids(modelItems(pi as never, ctx as never, undefined, policyFile)), ["model:anthropic/claude-sonnet-5-5", "model:zai/glm-4.6", "model:zai/glm-5.3"], "the hand-edited model is the one gone");

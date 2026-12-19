@@ -71,7 +71,6 @@
     "voice.uninstall",
     "voice.download-model",
     "accounts.api-keys × open-chats",
-    "accounts.api-keys × workers",
     "accounts.api-keys × new-chats",
     "accounts.api-keys × decisions",
     "accounts.api-keys × usage",

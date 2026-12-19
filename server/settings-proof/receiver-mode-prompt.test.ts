@@ -2,11 +2,13 @@
 // own process) acts on two Experimental switches through the hand-off each produces:
 // - `experimental.team-briefing`: the file `team-briefing.json` (owner briefing.ts), read at each prompt
 //   composition here; on, the chat is told its coordinator writes every team member's brief.
-// - `experimental.plan-to-workers`: the worker-card switch (file `align-worker-card.json`, read by Sova's
-//   mode engine, which hands the value to `composePrompt` / `buildDelegateAlignBridge`); on, the chat is
-//   told its workers are handed the plan instead of being told to copy the decided questions.
+// - `experimental.plan-to-workers`: given the worker-card flag the mode engine hands it, `composePrompt` /
+//   `buildDelegateAlignBridge` tell the chat its workers are handed the plan instead of being told to copy
+//   the decided questions. The test reads the flag from `align-worker-card.json` itself and passes it in;
+//   the engine's own read of the switch at each turn (server/modes/engine.ts) is proven by the worker
+//   witness, experimental-teams.integration.test.ts (a worker's first request carries the plan).
 // Receiver under test: `pi-config/extensions/mode/prompt.ts`.
-import { utimesSync, writeFileSync } from "node:fs";
+import { utimesSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,10 +58,10 @@ test("team briefing off: the Delegate prompt says every worker's prompt is self-
     assert.ok(composePrompt(DELEGATE, [])!.includes(WORKER_PROMPTS_BRIEFED), `on/${mode}: no-helper branch follows too`);
   }
 
-  // Hand edit of the file (not the owner writer): the next composition reads it anew.
-  writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: false, mode: "all" }));
+  // Saved off again through the owner writer: the next composition reads the changed file anew.
+  assert.equal(writeTeamBriefing(root, { on: false, mode: "all" }), null);
   utimesSync(join(root, "team-briefing.json"), 1_700_100_000, 1_700_100_000);
-  assert.ok(buildDelegatePrompt(DEFAULT_ROUTES).includes(WORKER_PROMPTS), "hand-edited off is read at the next composition");
+  assert.ok(buildDelegatePrompt(DEFAULT_ROUTES).includes(WORKER_PROMPTS), "the saved-off file is read at the next composition");
 });
 
 test("plan hand-off off: the align bridge tells the chat to give workers the decided questions; on: the workers are handed the plan instead", () => {
@@ -70,7 +72,7 @@ test("plan hand-off off: the align bridge tells the chat to give workers the dec
   assert.ok(onBridge.includes(WORKER_CARD_PARAGRAPH), "on: the chat is told its workers get the plan");
   assert.ok(!onBridge.includes("Give implementation workers the decided questions (align get)."), "on: the old clause is superseded");
 
-  // The engine's hand-off: the switch read from align-worker-card.json at each turn, passed to composePrompt.
+  // The flag the engine hands composePrompt (its read of align-worker-card.json at each turn is the worker witness's): on, the chat is told.
   assert.equal(writeAlignWorkerCard(root, false), null);
   const off = composePrompt(ALIGN_ONLY, [], null, ["align"], undefined, [], alignWorkerCardOn(root) && true);
   assert.ok(!off!.includes(WORKER_CARD_PARAGRAPH), "switch off: no plan paragraph in an align chat");

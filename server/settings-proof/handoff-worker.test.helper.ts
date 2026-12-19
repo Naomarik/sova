@@ -6,8 +6,9 @@
  * is saved in turn through its screen's own save and the record compared (handoff.test.helper.ts). Unit tier.
  *
  * The plan a chat hands its workers (experimental.plan-to-workers) rides the mode engine's event
- * (server/modes/engine.ts publishWorkerModes), outside this record: its receiver is proven in
- * receiver-align-worker-card.test.ts and the worker witness (experimental-teams.integration.test.ts, its first case).
+ * (server/modes/engine.ts publishWorkerModes), outside this record: the worker witness proves it end to end
+ * (experimental-teams.integration.test.ts, its proveOnePlace at workers), and receiver-subagents-index.test.ts proves
+ * the receiver (a worker's prompt carries the event's card).
  *
  * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
  * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
@@ -60,7 +61,9 @@ export const OPTIONS: HandOffTestOptions = {
     "profiles.helpers × workers changes the record": "ruled a declaration correction (closeout-A): the helper profile leaves a plain worker's record unchanged",
   },
   outside: {
-    // The plan a chat hands its workers rides the mode engine's event (server/modes/engine.ts publishWorkerModes).
-    "experimental.plan-to-workers × workers changes the record": { provenIn: "server/settings-proof/receiver-align-worker-card.test.ts", why: "the mode engine's event, after the start" },
+    // The plan a chat hands its workers rides the mode engine's event (server/modes/engine.ts publishWorkerModes): proven
+    // at a real worker by the witness's proveOnePlace; its receiver (the worker's prompt carries the event's card) in
+    // receiver-subagents-index.test.ts.
+    "experimental.plan-to-workers × workers changes the record": { provenIn: "server/settings-proof/experimental-teams.integration.test.ts", why: "the mode engine's event, after the start (receiver: receiver-subagents-index.test.ts)" },
   },
 };

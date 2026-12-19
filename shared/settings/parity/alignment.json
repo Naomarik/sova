@@ -86,6 +86,11 @@
       "kind": "control",
       "text": "Switch \"Adversarial review\", default off; hint \"In align sessions, a read-only reviewer checks the plan and the diff of risky work, at most once each per alignment. Applies to sessions you start after saving.\" — saves: footer; kept: computer, ~s/settings.json (alignment.review; an older file's Experimental value is read when it has none), synced when sync is on; takes effect in chats started after; src/components/AlignmentSettings.tsx:79, server/web-settings.ts:77, shared/sova-settings-reference.ts:82",
       "to": "alignment.review"
+    },
+    "ALN-018": {
+      "kind": "button",
+      "text": "New in the rebuild, not on today's screen (design J's J-093, al_1 a16): \"Reset Alignment to Defaults\" stages Eagerness, Writing style and Draw when it helps back to their defaults; Adversarial review keeps its value; Save Changes writes them as any edit — saves: footer; kept: n/a; today: nothing (src/components/AlignmentSettings.tsx has no reset)",
+      "to": "alignment.reset"
     }
   },
   "dropped": {}

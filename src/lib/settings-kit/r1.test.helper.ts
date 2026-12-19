@@ -1350,12 +1350,35 @@ type ChoiceCopy = {
  * A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
  * description; every radio the page draws is one of these cards. A model row whose none is a switch (contract change
  * 9: `copy.none { form: "switch" }`) draws no cards: its `<id>#none` toggle's own accessible name is its label, and it
- * is no choice card for the radio count. Each problem is one line.
+ * is no choice card for the radio count. A row drawn inside an editor (item 97) is not a page row: its cards are the
+ * `label.choice` elements inside that editor's drawn region (`data-editor="<name>"`) marked `<id>#<part>` for a
+ * setting the editor declares (a choice row's cards, a model row's copy.none cards, a composite's CompositeChoice
+ * option labels); a radio of a setting the editor doesn't declare, or outside its region, is still outside. Each
+ * problem is one line.
  */
 export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: string): string[] {
   const problems: string[] = [];
   const cards: string[] = [];
+  const cardOf = (el: string) => {
+    const mark = /\sdata-item="([^"]*)"/.exec(el)?.[1];
+    if (!mark || !mark.includes("#")) return null;
+    return { mark, id: mark.slice(0, mark.indexOf("#")) };
+  };
   for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if ("editor" in it) {
+      // A row drawn inside an editor: its cards are found from the editor's declared settings, inside its region.
+      const declared = new Set<string>(it.settings as readonly string[]);
+      for (const region of elementsByAttribute(ready, "data-editor", it.editor)) {
+        for (const el of elementsByClass(region, "choice")) {
+          const card = cardOf(el);
+          if (!card || !declared.has(card.id) || !/<input\b[^>]*type="radio"/.test(el)) continue;
+          const d = declOf(card.id);
+          if (!d || !isSetting(d)) continue;
+          if (d.kind === "choice" || d.kind === "model" || d.kind === "composite") cards.push(el);
+        }
+      }
+      continue;
+    }
     if (!("row" in it)) continue;
     const d = declOf(it.row as string);
     if (!d || !isSetting(d)) continue;

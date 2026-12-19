@@ -274,3 +274,14 @@ test("a fact can read a field's draft: an unsaved pick shows its own price, the 
   field.form.discard();
   assert.equal(fact.text(), "Its price shows once saved.", "discarded, the server's line again");
 });
+
+test("the render check loads a screen's buttons (R1Parts.actions), so a page that draws a button renders it with its mark", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const component = new URL("./settings-kit/r1-facts.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("general", { component, words: "FACT_WORDS", actions: "FACT_ACTIONS" });
+  assert.ok(screen.actions?.["general.check-now"], "the actions export isn't loaded");
+  await assert.rejects(() => loadR1Screen("general", { component, words: "FACT_WORDS", actions: "NO_SUCH_ACTIONS" }), /exports no actions "NO_SUCH_ACTIONS"/);
+  const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
+  const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
+  assert.match(out, /<button[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+});

@@ -9,7 +9,7 @@ import { BATON_RULES } from "../../shared/baton-limits";
 import { declOf, type Setting } from "../../shared/settings/index";
 import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
-import { createForm, parseTyped } from "./settings-kit/form";
+import { createForm, labelled, parseTyped } from "./settings-kit/form";
 import { route, readRoute } from "./settings-kit/http";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
@@ -221,6 +221,140 @@ test("immediate: keys typed while a save runs are saved right after it, the newe
   assert.deepEqual(state.writes, [{ [id]: 4 }, { [id]: 12 }], "the half-typed 1 (under Recent's 3) was never sent");
   assert.equal(f.text(), "12");
   assert.ok(!form.dirty());
+  assert.deepEqual(f.atOnce(), { state: "saved", notes: [] }, "a box says its own save landed");
+});
+
+test("immediate: a picked field is off while its own change is written, then says it landed, with the server's notes", async () => {
+  const id = "general.summary-line" as const;
+  const { state, t } = fakeServer({ [id]: false });
+  const spec = specOf([id], "immediate", "Summary line");
+  const write = spec.write;
+  spec.write = async (tr, next, fresh) => {
+    const a = await write(tr, next, fresh);
+    return a.ok ? { ...a, notes: ["Open chats pick it up at once."] } : a;
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  assert.equal(f.atOnce(), null, "nothing before its first change");
+  let release!: () => void;
+  state.hold = new Promise((r) => (release = r));
+  f.pick(true);
+  assert.deepEqual(f.atOnce(), { state: "saving" });
+  assert.equal(f.disabled(), "Saving…", "a picked immediate field waits for its own write");
+  release();
+  await form.save();
+  assert.deepEqual(f.atOnce(), { state: "saved", notes: ["Open chats pick it up at once."] });
+  assert.equal(f.disabled(), null);
+  // A staged field never answers an immediate save's state.
+  const staged = createForm(specOf(["alignment.style"], "staged", "Alignment"), fakeServer({ "alignment.style": "pm" }).t, plainCells);
+  await staged.load();
+  staged.field("alignment.style").pick("simplified");
+  assert.equal(staged.field("alignment.style").atOnce(), null);
+});
+
+test("said(): what the last landed save said, while nothing is unsaved; gone at an edit, a failed save, a discard or a reset", async () => {
+  const id = "alignment.style" as const;
+  const { state, t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const spec = specOf([id], "staged", "Alignment");
+  const write = spec.write;
+  let notes: string[] | undefined = ["Open chats pick it up at their next message."];
+  spec.write = async (tr, next, fresh) => {
+    const a = await write(tr, next, fresh);
+    return a.ok ? { ...a, notes } : a;
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  assert.equal(form.said(), null, "nothing saved yet");
+  f.pick("simplified");
+  await form.save();
+  assert.deepEqual(form.said(), ["Open chats pick it up at their next message."]);
+  f.pick("pm");
+  assert.equal(form.said(), null, "an edit makes it old news");
+  f.pick("simplified");
+  assert.equal(form.said(), null, "back to the saved value: still gone, not shown again");
+  f.pick("default");
+  await form.save();
+  assert.equal(form.said(), null, "a refused save said nothing that landed");
+  notes = undefined;
+  f.pick("pm");
+  await form.save();
+  assert.deepEqual(form.said(), [], "landed with no notes: said, with none");
+  notes = ["A note."];
+  f.pick("simplified");
+  await form.save();
+  form.discard();
+  assert.equal(form.said(), null, "discard");
+  f.pick("pm");
+  await form.save();
+  assert.deepEqual(form.said(), ["A note."]);
+  form.reset();
+  assert.equal(form.said(), null, "reset");
+  assert.equal(state.writes.length, 4);
+});
+
+test("immediate: a refused change goes back to the saved value, the field says why in the server's words, and its next change clears it", async () => {
+  const id = "general.summary-line" as const;
+  const { state, t } = fakeServer({ [id]: false }, { [id]: (v) => (v === true ? "Summary lines are off on this host." : null) });
+  const form = createForm(specOf([id], "immediate", "Summary line"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.pick(true);
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(f.value(), false, "back to the saved value");
+  assert.ok(!f.dirty() && !form.dirty(), "nothing waits to be saved");
+  assert.deepEqual(f.atOnce(), { state: "failed", failure: { message: "Summary lines are off on this host.", partial: false } });
+  assert.equal(state.writes.length, 0);
+  f.pick(false);
+  assert.equal(f.atOnce(), null, "a change after the failure clears it (nothing to save: the value is the saved one)");
+  // A box's refused value goes back too, what was typed with it.
+  const n = "general.recent-count" as const;
+  const box = fakeServer({ [n]: 5 }, { [n]: (v) => (v === 9 ? "Recent is capped at 8 on this host." : null) });
+  const bform = createForm(specOf([n], "immediate", "Recent"), box.t, plainCells);
+  await bform.load();
+  bform.field(n).input("9");
+  await bform.save();
+  assert.equal(bform.field(n).text(), "5", "the box shows the saved value again");
+  assert.equal(bform.field(n).atOnce()?.state, "failed");
+});
+
+test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {
+  const key = "public-links.account-token" as const;
+  const LEAK = "cf_live_x";
+  // The read itself: the form stays unread, and its error names the setting, never the value.
+  const leaky = fakeServer({ [key]: LEAK });
+  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells);
+  await form.load();
+  assert.match(form.loadError() ?? "", /public-links\.account-token is a secret/);
+  assert.doesNotMatch(form.loadError() ?? "", new RegExp(LEAK));
+  assert.equal(form.field(key).text(), "");
+  assert.equal(form.field(key).saved(), undefined);
+  // The read a save makes first: nothing is sent.
+  const later = fakeServer({ [key]: "" });
+  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  await saving.load();
+  saving.field(key).input("cf_new");
+  later.state.doc[key] = LEAK;
+  const out = await saving.save();
+  assert.equal(out.status, "failed");
+  assert.equal(later.state.writes.length, 0);
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(LEAK));
+  // The value it follows (the read point) is the secret's too.
+  const inForce = createForm(
+    { ...specOf([key], "staged", "Public links"), read: async () => ({ values: { [key]: "" }, inForce: { [key]: { value: LEAK, why: "inherited", stored: undefined } } }) as never },
+    leaky.t,
+    plainCells,
+  );
+  await inForce.load();
+  assert.match(inForce.loadError() ?? "", /is a secret/);
+  // Its default is taken.
+  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  later.state.doc[key] = "";
+  await fine.load();
+  assert.equal(fine.loadError(), null);
+  assert.equal(fine.field(key).disabled(), null);
 });
 
 test("a form refuses what can't be: a setting of another save kind, a condition outside it with no lookup, a typed switch, a pick that isn't a choice", () => {
@@ -279,6 +413,24 @@ test("a problem across fields: checked once each field passes its own rule, said
   assert.equal(form.problem(), null);
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   assert.equal(state.doc["organizations.messages-max"], 5);
+});
+
+test("a form's problem leaves off its \"{label}: \" when the sentence already starts with the label", async () => {
+  const { t } = fakeServer(orgDoc(), mbRule);
+  const spec: FormSpec<Org> = {
+    ...specOf(ORG, "staged", "Photos"),
+    check: (next) => (next["organizations.messages-max"] < 10 ? "Photos need at least 10 messages." : next["organizations.messages-max"] > 50 ? "Too many messages for photos." : null),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("5");
+  assert.equal(form.problem(), "Photos need at least 10 messages.", "never \"Photos: Photos need…\"");
+  form.field("organizations.messages-max").input("60");
+  assert.equal(form.problem(), "Photos: Too many messages for photos.", "a sentence that doesn't start with the label keeps the prefix");
+  assert.equal(labelled("Folders", "Folders must be one per line."), "Folders must be one per line.");
+  assert.equal(labelled("Folders", "Folders: none given."), "Folders: none given.");
+  assert.equal(labelled("Folder", "Folders must be one per line."), "Folder: Folders must be one per line.", "a label that is only the start of a word is no label");
+  assert.equal(labelled("Hand-off defaults", "Photos need at least 10 messages."), "Hand-off defaults: Photos need at least 10 messages.");
 });
 
 test("a save that landed in part reads again: what landed stops being an edit, the rest stays one; a failed re-read keeps the last read", async () => {

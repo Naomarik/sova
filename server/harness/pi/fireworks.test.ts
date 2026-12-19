@@ -148,6 +148,30 @@ describe("at once", () => {
     await all((l) => l.length === 0, "no key");
   });
 
+  test("a sign-in or sign-out in auth.json is in a whole read made after it, though this module's own refresh lands during that read", async (t) => {
+    const runtime = await ModelRuntime.create();
+    const fw = (await installFireworks(runtime, { watchMs: 60_000 }))!;
+    t.after(() => fw.stop());
+    // Hold pi's whole pass midway, where a sign-in's tick of the watch can land (P58).
+    const inner = (runtime as unknown as { models: { getAvailable(p?: string, o?: object): Promise<unknown> } }).models;
+    const pass = inner.getAvailable.bind(inner);
+    let open = (): void => undefined;
+    inner.getAvailable = async (p, o) => {
+      if (p === undefined) await new Promise<void>((r) => (open = r));
+      return pass(p, o);
+    };
+    const other = async () => (await runtime.getAvailable()).some((m) => m.provider === "deepseek");
+    for (const [key, signedIn] of [["a", true], [null, false]] as const) {
+      save(key && stub.account(key));
+      const read = other();
+      const synced = fw.sync();
+      await Promise.race([synced, new Promise((r) => setTimeout(r, 200))]);
+      open();
+      assert.equal(await read, signedIn, signedIn ? "signed in, the read still answered the list from before" : "signed out, the read still answered the list from before");
+      await synced;
+    }
+  });
+
   test("auth.json caught half-written is read as it last was, not as no key", async (t) => {
     save(stub.account("a"));
     const p = await start(t);

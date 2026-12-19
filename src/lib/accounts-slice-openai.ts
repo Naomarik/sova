@@ -1,9 +1,9 @@
 /** Settings → Accounts' OpenAI slice: the sign-in flow state machine, usage reading, and the Sign In/Sign Out/Copy entry points. */
 import type { OpenAiAccountInfo, OpenAiLoginFlow, UsageProvider } from "../../shared/protocol";
-import type { ActionPartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import type { AccountsRuntime } from "./accounts-runtime";
 import { ACCOUNTS } from "../../shared/settings/accounts";
-import { makeActionPart } from "./accounts-action";
+import { makeAction, makeActionPart } from "./accounts-action";
 import { sentence } from "./accounts-text";
 import { flowOpen } from "./openai-login";
 import { signOutText } from "./openai-login";
@@ -95,13 +95,39 @@ export function onOpen(rt: AccountsRuntime): void {
   scheduleOpenAiPoll(rt);
 }
 
+async function cancelOpenAiFlow(rt: AccountsRuntime): Promise<void> {
+  rt.clearTimer("openai-poll");
+  rt.ui.openaiFlow[1](null);
+  rt.ui.openaiAnswer[1]("");
+  rt.ui.openaiAnswering[1](false);
+  const res = await route<OpenAiAccountInfo>(rt.t, `${OPENAI}/login`, { method: "DELETE" });
+  if (res.ok) rt.live.openai.set(res.body);
+  else {
+    const r = await route<OpenAiAccountInfo>(rt.t, OPENAI);
+    if (r.ok) rt.live.openai.set(r.body);
+  }
+}
+const actionCache = new WeakMap<AccountsRuntime, { signIn: ActionBinding; signOut: ActionBinding }>();
+function openaiActions(rt: AccountsRuntime): { signIn: ActionBinding; signOut: ActionBinding } {
+  let a = actionCache.get(rt);
+  if (!a) {
+    const signIn = makeAction(ACCOUNTS["accounts.openai-sign-in"], async (tr) => openaiSignInRun(rt, tr), rt.t, rt.cells, { disabled: () => openaiSignInDisabled(rt) });
+    const signOut = makeAction(ACCOUNTS["accounts.openai-sign-out"], async (tr) => openaiSignOutRun(rt, tr), rt.t, rt.cells, { question: () => openaiSignOutQuestion(rt) });
+    a = { signIn, signOut };
+    actionCache.set(rt, a);
+  }
+  return a;
+}
+export const openaiSignIn = (rt: AccountsRuntime): ActionBinding => openaiActions(rt).signIn;
+export const openaiSignOut = (rt: AccountsRuntime): ActionBinding => openaiActions(rt).signOut;
+
 const cancelParts = new WeakMap<AccountsRuntime, ActionPartBinding>();
 /** The OpenAI sign-in flow's Cancel buttons: the one declared accounts.openai-sign-in#cancel part (Kit 52/127). */
 export function openaiCancel(rt: AccountsRuntime): ActionPartBinding {
   let b = cancelParts.get(rt);
   if (!b) {
     b = makeActionPart(ACCOUNTS["accounts.openai-sign-in"], "cancel", async () => {
-      await rt.cancelOpenAiFlow();
+      await cancelOpenAiFlow(rt);
       return { status: "saved", notes: [] };
     }, rt.t, rt.cells);
     cancelParts.set(rt, b);

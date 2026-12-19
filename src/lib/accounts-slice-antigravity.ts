@@ -1,6 +1,8 @@
 /** Settings → Accounts' Antigravity slice: the section's own read on open, the follow-up read while checking, and Check Again. */
 import type { AntigravityInfo } from "../../shared/antigravity";
-import type { SaveOutcome, Transport } from "../../shared/settings-kit";
+import { ACCOUNTS } from "../../shared/settings/accounts";
+import type { ActionBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import { makeAction } from "./accounts-action";
 import type { AccountsRuntime } from "./accounts-runtime";
 import { sentence } from "./accounts-text";
 import { checkButton } from "./antigravity-account";
@@ -28,6 +30,16 @@ export function onOpen(rt: AccountsRuntime): void {
     void readAntiOnce(rt);
   }
   scheduleAnti(rt);
+}
+
+const antiChecks = new WeakMap<AccountsRuntime, ActionBinding>();
+export function antiCheck(rt: AccountsRuntime): ActionBinding {
+  let b = antiChecks.get(rt);
+  if (!b) {
+    b = makeAction(ACCOUNTS["accounts.antigravity-check"], async (tr) => antiCheckRun(rt, tr), rt.t, rt.cells, { disabled: () => antiCheckDisabled(rt) });
+    antiChecks.set(rt, b);
+  }
+  return b;
 }
 
 export function antiCheckDisabled(rt: AccountsRuntime): string | null {

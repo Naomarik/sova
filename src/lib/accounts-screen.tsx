@@ -11,7 +11,6 @@ import type { ActionBinding, EditorProps, FactBinding, FormBinding, SaveOutcome,
 import { ACCOUNTS } from "../../shared/settings/accounts";
 import type { AccountsEditorCtx, AccountsFlags, AccountsOverrides, AccountsRuntime, AccountsScreen, AccountsState, AccountsTiming, FireworksUi, PartSlice } from "./accounts-runtime";
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
-import { ACCOUNT_PARTS } from "./settings-forms/accounts";
 import { sentence } from "./accounts-text";
 import { makeAction } from "./accounts-action";
 import { loadModels } from "./models";
@@ -40,25 +39,9 @@ export const ACCOUNTS_TIMING: AccountsTiming = {
   fireworksIdleMs: 30_000,
 };
 
-const PART_PROVIDER: Record<AccountPart, string | null> = {
-  claude: "anthropic",
-  openai: "openai",
-  antigravity: null,
-  "ollama-cloud": "ollama-cloud",
-  deepseek: "deepseek",
-  zai: "zai",
-  fireworks: "fireworks",
-  other: null,
-};
-const PROVIDER_PART: Record<string, AccountPart> = {
-  anthropic: "claude",
-  openai: "openai",
-  "ollama-cloud": "ollama-cloud",
-  deepseek: "deepseek",
-  zai: "zai",
-  fireworks: "fireworks",
-};
-const partForProvider = (provider: string): AccountPart => PROVIDER_PART[provider] ?? "other";
+const providerOf = (part: AccountPart): string | null => (part === "claude" ? "anthropic" : part === "antigravity" || part === "other" ? null : part);
+const partForProvider = (provider: string): AccountPart =>
+  provider === "anthropic" ? "claude" : provider === "openai" || provider === "ollama-cloud" || provider === "deepseek" || provider === "zai" || provider === "fireworks" ? provider : "other";
 
 /** The screen's live factory: editors, actions, facts and state over the screen's one form and transport. */
 export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Transport, cells: Cells, live: AccountsLive, o: AccountsOverrides = {}): AccountsScreen {
@@ -118,13 +101,12 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   // ---- the Claude Code CLI line: read when the Claude part first opens (old ClaudeCliStatusLine was mounted then) ----
   let cliHandle: FactHandle | null = null;
   const cliDecl = ACCOUNTS["accounts.claude-cli"];
-  const cliFact: FactBinding =
-    o.facts?.["accounts.claude-cli"] ?? {
-      decl: cliDecl,
-      text: () => cliUi()?.text ?? cliHandle?.text() ?? null,
-      loading: () => cliUi()?.loading ?? (cliHandle ? cliHandle.loading() : true),
-      error: () => cliUi()?.error ?? cliHandle?.error() ?? null,
-    };
+  const cliFact: FactBinding = {
+    decl: cliDecl,
+    text: () => cliUi()?.text ?? cliHandle?.text() ?? null,
+    loading: () => cliUi()?.loading ?? (cliHandle ? cliHandle.loading() : true),
+    error: () => cliUi()?.error ?? cliHandle?.error() ?? null,
+  };
 
   const flags: AccountsFlags = { usageAsked: false, antiSectionRead: false, fireworksAsked: false, firstChecked: new Set() };
   const openedSoFar = () => live.opened.get();
@@ -145,6 +127,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     const have = o.slices?.[part];
     if (have) {
       loadedSlices.set(part, have);
+      registerSliceActions(part, have);
       return Promise.resolve(have as Q);
     }
     let p = pendingSlices.get(part);
@@ -152,6 +135,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       if (!o.loadSlice) return Promise.reject(new Error(`settings accounts: no slice loader for ${part}`));
       p = o.loadSlice(part).then((m) => {
         loadedSlices.set(part, m);
+        registerSliceActions(part, m);
         return m;
       });
       pendingSlices.set(part, p);
@@ -209,7 +193,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       const cs = sliceNow("claude") ?? (await slice("claude"));
       cs.ensureCli?.(rt);
     }
-    const provider = part ? PART_PROVIDER[part] : null;
+    const provider = part ? providerOf(part) : null;
     if (provider && live.keys.get()) s?.maybeFirstOpenKey?.(rt, provider);
   }
   live.afterRead = () => refreshSideEffects();
@@ -234,15 +218,13 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     arm(`key-clear:${provider}`, 0, () => clearFormSaveError(form));
   };
 
+  const keyRun = async (provider: string, run: "keyShowRun" | "keyCopyRun"): Promise<void> => {
+    const s = await slice(partForProvider(provider));
+    await s[run]?.(rt, provider);
+  };
   const keyRow = {
-    async show(provider: string): Promise<void> {
-      const s = await slice(partForProvider(provider));
-      await s.keyShowRun?.(rt, provider);
-    },
-    async copy(provider: string): Promise<void> {
-      const s = await slice(partForProvider(provider));
-      await s.keyCopyRun?.(rt, provider);
-    },
+    show: (provider: string): Promise<void> => keyRun(provider, "keyShowRun"),
+    copy: (provider: string): Promise<void> => keyRun(provider, "keyCopyRun"),
     hide(provider: string): void {
       clearTimer(`reveal:${provider}`);
       clearTimer(`copy:${provider}`);
@@ -273,6 +255,11 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       setKeyReplacing({});
       setKeyCopied({});
       setKeyCopyFailed({});
+      clearConfirms();
+      setRenaming(null);
+      setActionError(null);
+      setAntiError(null);
+      setFireworks({ status: undefined, loadError: null, askError: null, due: Date.now() });
       flags.firstChecked.clear();
       if (part === "antigravity") flags.antiSectionRead = false;
       if (part === "fireworks") flags.fireworksAsked = false;
@@ -308,65 +295,8 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     { disabled: () => sliceNow("claude")?.addLoginDisabled?.(rt) ?? null },
   );
 
-  const openaiSignIn = makeAction(
-    ACCOUNTS["accounts.openai-sign-in"],
-    async (tr) => (await slice("openai")).openaiSignInRun!(rt, tr),
-    t,
-    cells,
-    { disabled: () => sliceNow("openai")?.openaiSignInDisabled?.(rt) ?? null },
-  );
-
-  const openaiSignOut = makeAction(
-    ACCOUNTS["accounts.openai-sign-out"],
-    async (tr) => (await slice("openai")).openaiSignOutRun!(rt, tr),
-    t,
-    cells,
-    {
-      question: () => {
-        const s = sliceNow("openai");
-        if (!s?.openaiSignOutQuestion) throw new Error("settings accounts: the OpenAI part is not loaded");
-        return s.openaiSignOutQuestion(rt);
-      },
-    },
-  );
-
-  const antiCheck = makeAction(
-    ACCOUNTS["accounts.antigravity-check"],
-    async (tr) => (await slice("antigravity")).antiCheckRun!(rt, tr),
-    t,
-    cells,
-    { disabled: () => sliceNow("antigravity")?.antiCheckDisabled?.(rt) ?? null },
-  );
-
-  const actions: Record<string, ActionBinding> = {
-    "accounts.add-login": addLogin,
-    "accounts.openai-sign-in": openaiSignIn,
-    "accounts.openai-sign-out": openaiSignOut,
-    "accounts.antigravity-check": antiCheck,
-  };
-  const facts: Record<string, FactBinding> = { "accounts.claude-cli": cliFact, ...(o.facts ?? {}) };
-
-  async function cancelClaudeFlow(): Promise<void> {
-    setClaudeFlow(null);
-    setClaudeCode("");
-    const res = await route<ClaudeAccountsInfo>(t, "/api/claude/accounts/flow", { method: "DELETE" });
-    if (res.ok) {
-      const was = live.claude.get();
-      live.claude.set(was?.handedOver && !res.body.handedOver ? { ...res.body, handedOver: was.handedOver } : res.body);
-    } else refetchClaude();
-  }
-  async function cancelOpenAiFlow(): Promise<void> {
-    clearTimer("openai-poll");
-    setOpenaiFlow(null);
-    setOpenaiAnswer("");
-    setOpenaiAnswering(false);
-    const res = await route<OpenAiAccountInfo>(t, `${OPENAI}/login`, { method: "DELETE" });
-    if (res.ok) live.openai.set(res.body);
-    else {
-      const r = await route<OpenAiAccountInfo>(t, OPENAI);
-      if (r.ok) live.openai.set(r.body);
-    }
-  }
+  const actions: Record<string, ActionBinding> = { "accounts.add-login": addLogin };
+  const facts: Record<string, FactBinding> = { "accounts.claude-cli": cliFact };
 
   const rt: AccountsRuntime = {
     live,
@@ -390,22 +320,29 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     keyUrl,
     slice,
     sliceNow,
-    cancelClaudeFlow,
-    cancelOpenAiFlow,
     loginActions,
     keyActions,
     takeBacks,
   };
 
-  const allInternalActions = (): ActionBinding[] => [
-    addLogin,
-    openaiSignIn,
-    openaiSignOut,
-    antiCheck,
-    ...[...loginActions.values()].flatMap((a) => [a.clear, a.remove, a.signInAgain, a.ret]),
-    ...[...keyActions.values()].flatMap((a) => [a.remove, a.test]),
-    ...takeBacks.values(),
-  ];
+  function registerSliceActions(part: AccountPart, s?: PartSlice): void {
+    if (!s) return;
+    if (part === "openai") {
+      actions["accounts.openai-sign-in"] = s.openaiSignIn!(rt);
+      actions["accounts.openai-sign-out"] = s.openaiSignOut!(rt);
+    } else if (part === "antigravity") actions["accounts.antigravity-check"] = s.antiCheck!(rt);
+  }
+  for (const [part, s] of Object.entries(o.slices ?? {})) registerSliceActions(part as AccountPart, s);
+
+  const allInternalActions = (): ActionBinding[] => {
+    const out: ActionBinding[] = [addLogin];
+    const oa = sliceNow("openai");
+    if (oa) out.push(oa.openaiSignIn!(rt), oa.openaiSignOut!(rt));
+    const anti = sliceNow("antigravity");
+    if (anti) out.push(anti.antiCheck!(rt));
+    out.push(...[...loginActions.values()].flatMap((a) => [a.clear, a.remove, a.signInAgain, a.ret]), ...[...keyActions.values()].flatMap((a) => [a.remove, a.test]), ...takeBacks.values());
+    return out;
+  };
   const clearConfirms = (): void => {
     const all = allInternalActions();
     clearActionConfirms(all);
@@ -417,9 +354,15 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     cliFact,
     claudeBusyNow,
     addLogin,
-    openaiSignIn,
-    openaiSignOut,
-    antiCheck,
+    get openaiSignIn() {
+      return sliceNowOf("openai").openaiSignIn!(rt);
+    },
+    get openaiSignOut() {
+      return sliceNowOf("openai").openaiSignOut!(rt);
+    },
+    get antiCheck() {
+      return sliceNowOf("antigravity").antiCheck!(rt);
+    },
     keyRow,
   };
   const editors: Record<string, import("../components/form/editor").EditorDraw<any>> = {
@@ -482,17 +425,21 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       get addLoginCancel() {
         return sliceNowOf("claude").addLoginCancel!(rt);
       },
-      openaiSignIn,
-      openaiSignOut,
+      get openaiSignIn() {
+        return sliceNowOf("openai").openaiSignIn!(rt);
+      },
+      get openaiSignOut() {
+        return sliceNowOf("openai").openaiSignOut!(rt);
+      },
       get openaiCancel() {
         return sliceNowOf("openai").openaiCancel!(rt);
       },
-      antiCheck,
+      get antiCheck() {
+        return sliceNowOf("antigravity").antiCheck!(rt);
+      },
     },
     clearConfirms,
     keyRow,
-    cancelClaude: cancelClaudeFlow,
-    cancelOpenai: cancelOpenAiFlow,
     closeVisit: async () => {
       const cf = claudeFlow();
       const cancelClaudeNow = !!cf && cf.state !== "done" && cf.state !== "failed";
@@ -509,4 +456,3 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   return { editors, actions, facts, state };
 }
 
-void ACCOUNT_PARTS;

@@ -152,7 +152,6 @@ export function ClaudeBody(
                                   const ids = moveLogin(accountGroups(pl().logins, loginFacts), gi(), li(), by, loginFacts);
                                   if (ids) claudeSlice.movePool(ctx, ids);
                                 }}
-                                onOrder={() => {}}
                               />
                             )}
                           </For>
@@ -192,7 +191,6 @@ export function ClaudeBody(
                             const ids = moveLogin(accountGroups(localLogins(), loginFacts), gi(), li(), by, loginFacts);
                             if (ids) claudeSlice.moveLocal(ctx, ids);
                           }}
-                          onOrder={() => {}}
                         />
                       )}
                     </For>

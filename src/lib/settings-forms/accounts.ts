@@ -166,9 +166,9 @@ export function makeAccountsForm(t: Transport, cells: Cells, live: AccountsLive)
           if (!isPart(tab)) return { ok: false, outcome: "refused", message: "That provider isn't on this screen.", partial: false, setting: "accounts.tab" };
           storeTab(tab);
         }
-        return { ok: true, read: { values: live ? valuesNow(live) : was } };
+        return { ok: true, read: { values: valuesNow(live) } };
       }
-      return (await import(/* user-action */ "./accounts-write")).writeAccounts(tr, next, fresh, live, cells);
+      return (await import(/* user-action */ "../accounts-write")).writeAccounts(tr, next, fresh, live, cells);
     },
   };
   self = createForm(spec, t, cells, { locked: () => (live.busy.get() ? ACCOUNTS_BUSY_REASON : null) });
@@ -182,3 +182,5 @@ export const ACCOUNTS_WORDS = {
   saveFailed: "Couldn't save the change.",
   saveUnchanged: "Your saved setting is unchanged.",
 } as const;
+
+export { FORMS, ACCOUNTS_FORM } from "../accounts-form-spec";

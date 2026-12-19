@@ -19,6 +19,15 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
   const [target] = ctx.ui.flowTarget;
   const f = flow;
   const cancelPart = claudeSlice.addLoginCancel(ctx);
+  const copyUrl = async (url: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(url);
+      ctx.ui.claudeCopied[1](true);
+      ctx.arm("claude-copy", 1500, () => ctx.ui.claudeCopied[1](false));
+    } catch {
+      /* the link is still there to open */
+    }
+  };
   return (
     <div class="accounts-flow" aria-live="polite">
       <Show when={f()?.state === "starting"}>
@@ -31,7 +40,7 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
             {(url) => (
               <p class="accounts-flow-url">
                 <a href={url()} target="_blank" rel="noopener noreferrer" class="text-mono">{url()}</a>
-                <button type="button" class="button button-sm button-ghost" data-local="Copy Link" onClick={() => void claudeSlice.copyUrl(ctx, url())}>{copied() ? "Copied" : "Copy Link"}</button>
+                <button type="button" class="button button-sm button-ghost" data-local="Copy Link" onClick={() => void copyUrl(url())}>{copied() ? "Copied" : "Copy Link"}</button>
               </p>
             )}
           </Show>

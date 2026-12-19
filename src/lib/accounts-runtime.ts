@@ -81,8 +81,6 @@ export interface AccountsState {
   /** The key row's reveal/copy toggles (what the row's Show, Copy and Hide buttons run). */
   keyRow: { show(provider: string): Promise<void>; copy(provider: string): Promise<void>; hide(provider: string): void };
   /** Cancel the sign-ins in progress (the sign-in panels' Cancel buttons and closing Settings, ACC-054). */
-  cancelClaude(): Promise<void>;
-  cancelOpenai(): Promise<void>;
   /** Closing Settings: cancels a sign-in still waiting for its code, then resets the factory (ACC-054). */
   closeVisit(): Promise<void>;
   /** Test/R1 hooks: the UI signals a state sets. */
@@ -136,22 +134,19 @@ export interface PartSlice {
   addLoginDisabled?(rt: AccountsRuntime): string | null;
   addLoginCancel?(rt: AccountsRuntime): ActionPartBinding;
   addLoginRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
-  clearRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
-  removeRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
-  signInAgainRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
-  returnRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
-  takeBackRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
   movePool?(rt: AccountsRuntime, ids: string[]): void;
   moveLocal?(rt: AccountsRuntime, ids: string[]): void;
-  copyClaudeUrl?(rt: AccountsRuntime, url: string): Promise<void>;
   // OpenAI
   openaiSignInDisabled?(rt: AccountsRuntime): string | null;
   openaiSignOutQuestion?(rt: AccountsRuntime): string;
   openaiCancel?(rt: AccountsRuntime): ActionPartBinding;
+  openaiSignIn?(rt: AccountsRuntime): ActionBinding;
+  openaiSignOut?(rt: AccountsRuntime): ActionBinding;
   openaiSignInRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   openaiSignOutRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   copyOpenaiUrl?(rt: AccountsRuntime, url: string): Promise<void>;
   // Antigravity
+  antiCheck?(rt: AccountsRuntime): ActionBinding;
   antiCheckDisabled?(rt: AccountsRuntime): string | null;
   antiCheckRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   // Keys (re-exported by every key-showing part's slice)
@@ -187,8 +182,6 @@ export interface AccountsRuntime {
   keyUrl(provider: string, tail?: string): string;
   slice<Q extends PartSlice = PartSlice>(part: AccountPart): Promise<Q>;
   sliceNow<Q extends PartSlice = PartSlice>(part: AccountPart): Q | undefined;
-  cancelClaudeFlow(): Promise<void>;
-  cancelOpenAiFlow(): Promise<void>;
   loginActions: Map<string, { clear: ActionBinding; remove: ActionBinding; signInAgain: ActionBinding; ret: ActionBinding }>;
   keyActions: Map<string, { remove: ActionBinding; test: ActionBinding }>;
   takeBacks: Map<string, ActionBinding>;

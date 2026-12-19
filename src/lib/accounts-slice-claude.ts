@@ -41,7 +41,7 @@ export function addLoginCancel(rt: AccountsRuntime): ActionPartBinding {
   let b = cancelParts.get(rt);
   if (!b) {
     b = makeActionPart(ACCOUNTS["accounts.add-login"], "cancel", async () => {
-      await rt.cancelClaudeFlow();
+      await cancelClaudeRun(rt);
       return { status: "saved", notes: [] };
     }, rt.t, rt.cells);
     cancelParts.set(rt, b);
@@ -51,13 +51,10 @@ export function addLoginCancel(rt: AccountsRuntime): ActionPartBinding {
 
 export const onOpen = ensureCli;
 
+const cancelClaudeRun = async (rt: AccountsRuntime): Promise<void> => (await actions()).cancelClaudeRun(rt);
+
 const actions = () => import(/* user-action */ "./accounts-claude-actions");
 export const addLoginRun = async (rt: AccountsRuntime, tr: Transport) => (await actions()).addLoginRun(rt, tr);
-export const clearRun = async (rt: AccountsRuntime, id: string, tr: Transport) => (await actions()).clearRun(rt, id, tr);
-export const removeRun = async (rt: AccountsRuntime, id: string, tr: Transport) => (await actions()).removeRun(rt, id, tr);
-export const signInAgainRun = async (rt: AccountsRuntime, id: string, tr: Transport) => (await actions()).signInAgainRun(rt, id, tr);
-export const returnRun = async (rt: AccountsRuntime, id: string, tr: Transport) => (await actions()).returnRun(rt, id, tr);
-export const takeBackRun = async (rt: AccountsRuntime, id: string, tr: Transport) => (await actions()).takeBackRun(rt, id, tr);
 
 const claudeBusyNow = (rt: AccountsRuntime): boolean => rt.live.busy.get() || rt.form.saving();
 
@@ -70,14 +67,14 @@ export function loginAction(rt: AccountsRuntime, id: string, pooled: boolean, _o
       const c = rt.live.claude.get();
       return [...(c?.logins ?? []), ...((c?.pool?.logins ?? []) as unknown as ClaudeLoginRow[])].find((l) => l.id === id);
     };
-    const clear = makeAction(ACCOUNTS["accounts.clear-login"], async (tr) => clearRun(rt, id, tr), rt.t, rt.cells, {
+    const clear = makeAction(ACCOUNTS["accounts.clear-login"], async (tr) => (await actions()).clearRun(rt, id, tr), rt.t, rt.cells, {
       hidden: () => (row()?.standing.state ?? "ready") === "ready",
       disabled: () => (claudeBusyNow(rt) ? "One action is running." : null),
     });
-    const signInAgain = makeAction(ACCOUNTS["accounts.sign-in-again"], async (tr) => signInAgainRun(rt, id, tr), rt.t, rt.cells, {
+    const signInAgain = makeAction(ACCOUNTS["accounts.sign-in-again"], async (tr) => (await actions()).signInAgainRun(rt, id, tr), rt.t, rt.cells, {
       disabled: () => (claudeBusyNow(rt) ? "One action is running." : null),
     });
-    const remove = makeAction(ACCOUNTS["accounts.remove-login"], async (tr) => removeRun(rt, id, tr), rt.t, rt.cells, {
+    const remove = makeAction(ACCOUNTS["accounts.remove-login"], async (tr) => (await actions()).removeRun(rt, id, tr), rt.t, rt.cells, {
       question: () => {
         const c = rt.live.claude.get();
         const l = row();
@@ -86,7 +83,7 @@ export function loginAction(rt: AccountsRuntime, id: string, pooled: boolean, _o
       },
       disabled: () => (claudeBusyNow(rt) ? "One action is running." : null),
     });
-    const ret = makeAction(ACCOUNTS["accounts.return-login"], async (tr) => returnRun(rt, id, tr), rt.t, rt.cells, {
+    const ret = makeAction(ACCOUNTS["accounts.return-login"], async (tr) => (await actions()).returnRun(rt, id, tr), rt.t, rt.cells, {
       disabled: () => (claudeBusyNow(rt) ? "One action is running." : null),
     });
     set = { clear, remove, signInAgain, ret };
@@ -98,7 +95,7 @@ export function loginAction(rt: AccountsRuntime, id: string, pooled: boolean, _o
 export function takeBackFor(rt: AccountsRuntime, id: string): ActionBinding {
   let b = rt.takeBacks.get(id);
   if (!b) {
-    b = makeAction(ACCOUNTS["accounts.take-back"], async (tr) => takeBackRun(rt, id, tr), rt.t, rt.cells, { disabled: () => null });
+    b = makeAction(ACCOUNTS["accounts.take-back"], async (tr) => (await actions()).takeBackRun(rt, id, tr), rt.t, rt.cells, { disabled: () => null });
     rt.takeBacks.set(id, b);
   }
   return b;
@@ -122,13 +119,4 @@ export function movePool(rt: AccountsRuntime, ids: string[]): void {
 export function moveLocal(rt: AccountsRuntime, ids: string[]): void {
   const f = rt.form.field("accounts.claude-order" as never) as unknown as { pick(v: Record<string, unknown>): void };
   f?.pick({ order: [...ids, "default"] });
-}
-export async function copyUrl(rt: AccountsRuntime, url: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(url);
-    rt.ui.claudeCopied[1](true);
-    rt.arm("claude-copy", 1500, () => rt.ui.claudeCopied[1](false));
-  } catch {
-    /* the link is still there to open */
-  }
 }

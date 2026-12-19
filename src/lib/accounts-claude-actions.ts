@@ -93,6 +93,16 @@ export async function takeBackRun(rt: AccountsRuntime, id: string, tr: Transport
   return { status: "skipped", why: "clean" };
 }
 
+export async function cancelClaudeRun(rt: AccountsRuntime): Promise<void> {
+  rt.ui.claudeFlow[1](null);
+  rt.ui.claudeCode[1]("");
+  const res = await route<ClaudeAccountsInfo>(rt.t, "/api/claude/accounts/flow", { method: "DELETE" });
+  if (res.ok) {
+    const was = rt.live.claude.get();
+    rt.live.claude.set(was?.handedOver && !res.body.handedOver ? { ...res.body, handedOver: was.handedOver } : res.body);
+  } else rt.refetchClaude();
+}
+
 export async function addLoginRun(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome> {
   const [fFlow, setFlow] = rt.ui.claudeFlow;
   const [code, setCode] = rt.ui.claudeCode;

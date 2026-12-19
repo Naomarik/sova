@@ -3,13 +3,13 @@
  * answer updates the live state, so a save's requests are today's. A failure stops the rest and answers with what
  * already landed (`partial`).
  */
-import type { ClaudeAccountsInfo, ClaudeLoginRow, ClaudePoolInfo, ProviderKeyRow, ProviderKeyWrite } from "../../../shared/protocol";
-import type { FormRead, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
-import type { Cells } from "../settings-kit/cells";
-import { same } from "../settings-kit/form";
-import { route } from "../settings-kit/http";
-import { isPart, keepHandedOver, storeTab, valuesNow, withKeyRow, type AccountsLive } from "./accounts";
-import { noteLoaded } from "../accounts-loaded";
+import type { ClaudeAccountsInfo, ClaudeLoginRow, ClaudePoolInfo, ProviderKeyRow, ProviderKeyWrite } from "../../shared/protocol";
+import type { FormRead, SettingIdsOf, Transport, Values, WriteAnswer } from "../../shared/settings-kit";
+import type { Cells } from "./settings-kit/cells";
+import { same } from "./settings-kit/form";
+import { route } from "./settings-kit/http";
+import { isPart, keepHandedOver, storeTab, valuesNow, withKeyRow, type AccountsLive } from "./settings-forms/accounts";
+import { noteLoaded } from "./accounts-loaded";
 noteLoaded("accounts-write");
 
 type Ids = SettingIdsOf<"accounts">;

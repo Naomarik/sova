@@ -19,6 +19,7 @@ export interface RenameProps {
   edit: EditorProps<any>;
   l: ClaudeLoginRow;
   called: string;
+  name: string;
   onDone: () => void;
 }
 const LazyRename = lazy(async () => ({ default: await loadClaudeRename() }));
@@ -104,7 +105,6 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
     index: number;
     count: number;
     onMove: (by: -1 | 1) => void;
-    onOrder: (ids: string[]) => void;
   }): JSX.Element => {
     let renameButton: HTMLButtonElement | undefined;
     const l = props.l;
@@ -144,13 +144,16 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
             {(_v) => {
               const onDone = () => {
                 setNaming(false);
-                queueMicrotask(() => renameButton?.focus());
+                queueMicrotask(() => {
+                  const current = typeof document !== "undefined" ? document.querySelector<HTMLButtonElement>(`[data-login="${l.id}"] [data-local="Rename Login"]`) : null;
+                  (current ?? renameButton)?.focus();
+                });
               };
               return renameBox ? (
-                renameBox({ ctx, edit, l, called: called(), onDone })
+                renameBox({ ctx, edit, l, called: called(), name: name(), onDone })
               ) : (
                 <Suspense fallback={<p class="accounts-part-loading" role="status">Loading…</p>}>
-                  <LazyRename ctx={ctx} edit={edit} l={l} called={called()} onDone={onDone} />
+                  <LazyRename ctx={ctx} edit={edit} l={l} called={called()} name={name()} onDone={onDone} />
                 </Suspense>
               );
             }}

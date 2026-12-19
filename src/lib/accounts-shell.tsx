@@ -4,7 +4,7 @@
  * on mount; the other parts load only when the person opens them. The factory loads the opening part's slice through
  * the same module loader (loadPartSlice), so only the opening provider's editor and flows load on open.
  */
-import { lazy, Show, Suspense, type JSX } from "solid-js";
+import { lazy, Suspense, type JSX } from "solid-js";
 import type { EditorProps } from "../../shared/settings-kit";
 import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
 import type { AccountPart } from "./settings-forms/accounts";
@@ -28,13 +28,14 @@ interface PartModule {
 }
 
 /** One loader per provider part: the only place a provider part's module is imported (on open, one-of). */
+const keysLoader = () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys");
 const loaders: Record<AccountPart, () => Promise<PartModule>> = {
   claude: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-claude"),
   openai: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-openai"),
   antigravity: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-antigravity"),
-  "ollama-cloud": () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"),
-  deepseek: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"),
-  zai: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-keys"),
+  "ollama-cloud": keysLoader,
+  deepseek: keysLoader,
+  zai: keysLoader,
   fireworks: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-fireworks"),
   other: () => import(/* on-open: one-of accounts-provider */ "./accounts-part-other"),
 };
@@ -49,15 +50,16 @@ const loaded = <M extends PartModule>(load: () => Promise<M>, draw: (m: M, p: Pa
     return { default: (p: PartProps) => draw(m, p) };
   });
 
-const Claude = loaded(loaders.claude, (m, p) => m.ClaudeBody!(p.props, p.ctx));
-const OpenAI = loaded(loaders.openai, (m, p) => m.OpenAiBody!(p.props, p.ctx));
-const Antigravity = loaded(loaders.antigravity, (m, p) => m.AntigravityBody!(p.props, p.ctx));
-const keyEditor = (part: Keypart) => loaded(loaders[part], (m, p) => m.KeyBody!(p.props, p.ctx, part));
-const Ollama = keyEditor("ollama-cloud");
-const DeepSeek = keyEditor("deepseek");
-const Zai = keyEditor("zai");
-const Fireworks = loaded(loaders.fireworks, (m, p) => m.FireworksBody!(p.props, p.ctx));
-const Other = loaded(loaders.other, (m, p) => m.OtherBody!(p.props, p.ctx));
+const bodies: Record<AccountPart, ReturnType<typeof loaded>> = {
+  claude: loaded(loaders.claude, (m, p) => m.ClaudeBody!(p.props, p.ctx)),
+  openai: loaded(loaders.openai, (m, p) => m.OpenAiBody!(p.props, p.ctx)),
+  antigravity: loaded(loaders.antigravity, (m, p) => m.AntigravityBody!(p.props, p.ctx)),
+  "ollama-cloud": loaded(loaders["ollama-cloud"], (m, p) => m.KeyBody!(p.props, p.ctx, "ollama-cloud")),
+  deepseek: loaded(loaders.deepseek, (m, p) => m.KeyBody!(p.props, p.ctx, "deepseek")),
+  zai: loaded(loaders.zai, (m, p) => m.KeyBody!(p.props, p.ctx, "zai")),
+  fireworks: loaded(loaders.fireworks, (m, p) => m.FireworksBody!(p.props, p.ctx)),
+  other: loaded(loaders.other, (m, p) => m.OtherBody!(p.props, p.ctx)),
+};
 
 const Loading = (p: { part: AccountPart }): JSX.Element => (
   <p class="accounts-part-loading" data-loading-part={p.part} role="status">
@@ -67,32 +69,10 @@ const Loading = (p: { part: AccountPart }): JSX.Element => (
 
 /** The part's lazy editor in Suspense, with the brief "Loading…" body while its chunk arrives. */
 function PartEditor(p: PartProps & { part: AccountPart }): JSX.Element {
+  const View = bodies[p.part];
   return (
     <Suspense fallback={<Loading part={p.part} />}>
-      <Show when={p.part === "claude"}>
-        <Claude props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "openai"}>
-        <OpenAI props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "antigravity"}>
-        <Antigravity props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "ollama-cloud"}>
-        <Ollama props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "deepseek"}>
-        <DeepSeek props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "zai"}>
-        <Zai props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "fireworks"}>
-        <Fireworks props={p.props} ctx={p.ctx} />
-      </Show>
-      <Show when={p.part === "other"}>
-        <Other props={p.props} ctx={p.ctx} />
-      </Show>
+      <View props={p.props} ctx={p.ctx} />
     </Suspense>
   );
 }

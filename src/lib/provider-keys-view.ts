@@ -55,7 +55,9 @@ export function tabMark(tab: AccountTab, info: ProviderKeysInfo | undefined): { 
   const signed = (on: boolean, provider: string): { tone: ChipTone; words: string } => {
     if (on) return { tone: "success", words: "Signed in" };
     const r = rowOf(provider);
-    return r && r.status !== "nokey" ? { tone: chipOf(r).tone, words: `API key: ${chipOf(r).text}` } : { tone: undefined, words: "Not signed in" };
+    if (!r || r.status === "nokey") return { tone: undefined, words: "Not signed in" };
+    const c = chipOf(r);
+    return { tone: c.tone, words: `API key: ${c.text}` };
   };
   if (tab === "claude") return signed(info.signIns.claude, "anthropic");
   if (tab === "openai") return signed(info.signIns.openai, "openai");

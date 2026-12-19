@@ -3,38 +3,21 @@ import { accountSetup, followAccountSetup, followAccountSetupSubscriptions, read
 import { createAccountsScreen, type AccountsEditorCtx } from "../lib/accounts-screen";
 import type { EditorProps } from "../../shared/settings-kit";
 import { drawAccountsShell, loadPartSlice } from "../lib/accounts-shell";
-import { ACCOUNTS_WORDS, ACCOUNTS_BUSY_REASON, createAccountsLive, isPart, makeAccountsForm, storedTab, type AccountPart } from "../lib/settings-forms/accounts";
+import { ACCOUNTS_WORDS, createAccountsLive, isPart, makeAccountsForm, storedTab, type AccountPart } from "../lib/settings-forms/accounts";
 import { PAGE } from "../lib/settings-pages/accounts";
 import { followMeshHostName, followMeshLogins, followMeshSubscriptions } from "../lib/mesh";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
-import type { ScreenFormOptions } from "../lib/settings-kit/form";
 import { accountTabRequest } from "../lib/settings-nav";
 import { PageView } from "./form/page";
 import "./ProviderKeys.css";
 
-export const accountsLive = createAccountsLive(solidCells);
-export const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
-export const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, {
+const accountsLive = createAccountsLive(solidCells);
+const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
+const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, {
   // The panel (src/lib/accounts-parts.tsx) draws in the entry chunk; each provider's editor (src/lib/accounts-shell.tsx)
   // loads when its part is opened, so opening Accounts costs the entry plus at most the opening part's editor.
   editor: (props: EditorProps<any>, ctx: AccountsEditorCtx) => drawAccountsShell(props, ctx),
   loadSlice: loadPartSlice,
-});
-
-/** The words the screen's one failed-read / failed-save banner says. */
-export { ACCOUNTS_WORDS };
-/** The screen's bespoke editor (its page names `accounts`). */
-export const ACCOUNTS_EDITORS = accountScreen.editors;
-/** The declared buttons, by declaration id, the editor draws. */
-export const ACCOUNTS_ACTIONS = accountScreen.actions;
-/** The declared facts, by declaration id. */
-export const ACCOUNTS_FACTS = accountScreen.facts;
-/** The screen's live state (tests and R1 named states read and set it). */
-export const accountsScreenState = accountScreen.state;
-
-/** The screen's own form options (R1's named states make the form with these too): locked while a login action runs. */
-export const ACCOUNTS_OPTIONS: ScreenFormOptions = () => ({
-  locked: () => (accountsLive.busy.get() ? ACCOUNTS_BUSY_REASON : null),
 });
 
 /**
@@ -46,17 +29,18 @@ export const ACCOUNTS_OPTIONS: ScreenFormOptions = () => ({
  * Settings forgets the form, cancels a sign-in still waiting for its code and clears the factory's timers/errors.
  */
 export function AccountsSettings() {
+  const load = () => void accountsForm.load();
   const refetchClaude = () => {
     accountsLive.claude.set(null);
-    void accountsForm.load();
+    load();
   };
   const refetchKeys = () => {
     accountsLive.keys.set(null);
-    void accountsForm.load();
+    load();
   };
   const refetchOpenai = () => {
     if (accountsLive.openai.get() !== null) accountsLive.openai.set(null);
-    void accountsForm.load();
+    load();
   };
   // Mesh's four follows (src/lib/accounts-mesh-open.browser.test.ts, accounts-banner-open.browser.test.ts): the
   // device/pool names, the ChatGPT row and Keys Remove question, the pool banner and account setup follow Mesh.

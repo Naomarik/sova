@@ -45,7 +45,7 @@ import type {
 } from "../../shared/protocol";
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
 import { createAccountsLive, makeAccountsForm } from "./settings-forms/accounts";
-import { ACCOUNTS_FORM } from "./settings-forms/accounts-spec";
+import { ACCOUNTS_FORM } from "./accounts-form-spec";
 import { compileSsr } from "./settings-kit/r1.test.helper";
 import { actionLook } from "./settings-kit/actions";
 import { announcement, unannounce } from "./ui-state";
@@ -396,6 +396,31 @@ test("a save with no live form answers the written values: saving accounts.tab o
   assert.equal(stored.get("sova.settings.accountsTab"), "openai", "the browser store holds it");
 });
 
+test("a save with no live form answers a landed accounts.pool-keeper", async () => {
+  stored.clear();
+  const sent: { method: string; path: string; body: unknown }[] = [];
+  const json = (b: unknown) => Response.json(b as object);
+  const minimal: Transport = async (path, req) => {
+    const p = new URL(path, "http://localhost").pathname;
+    const method = req?.method ?? "GET";
+    if (method !== "GET") sent.push({ method, path: p, body: req?.body ? JSON.parse(String(req.body)) : undefined });
+    if (p === "/api/claude/pool/keeper" && method === "PUT") return json({ ok: true });
+    if (p === "/api/settings/accounts/keys") return json({ rows: [], others: [], revealAllowed: true, meshSharesLogins: false, signIns: { claude: false, openai: false } });
+    if (p === "/api/claude/accounts") return json({ device: { id: "self", label: "Workstation" }, logins: [], elsewhere: [], flow: null });
+    if (p === "/api/settings/accounts/antigravity") return json({ enabled: false, status: null, usage: null, checking: false });
+    if (p === "/api/settings/accounts/openai") return json({ signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
+    return json({});
+  };
+  const fresh = await ACCOUNTS_FORM.read(minimal);
+  assert.equal(fresh.values["accounts.pool-keeper"], null, "nothing chosen yet: the read is none");
+  const out = await ACCOUNTS_FORM.write(minimal, { ...fresh.values, "accounts.pool-keeper": "d-laptop" }, fresh);
+  assert.equal(out.ok, true, "the keeper saves");
+  if (!out.ok) return;
+  const answer = await out.read;
+  assert.equal(answer.values["accounts.pool-keeper"], "d-laptop", "the save's answer has the landed keeper");
+  assert.deepEqual(sent, [{ method: "PUT", path: "/api/claude/pool/keeper", body: { device: "d-laptop" } }], "the one keeper write is sent");
+});
+
 test("request counts are today's: opening Claude reads keys, the Claude accounts, Antigravity and the CLI once; OpenAI adds its account and usage; Antigravity reads again; another parts reads nothing new", async () => {
   const { srv, sc, live } = await setup({
     open: "claude",
@@ -449,6 +474,35 @@ test("choosing a part writes accounts.tab in this browser through the kit field 
   assert.deepEqual(sc.state.ui.claudeFlow[0](), { state: "waiting", url: "https://example" }, "a sign-in stays alive across parts (Kit 68)");
   sc.state.setOpen(null);
   assert.deepEqual(sc.state.ui.claudeFlow[0](), { state: "waiting", url: "https://example" }, "folding a part drops no sign-in");
+});
+
+test("per-item reset on part switch: open confirms, action errors and the rename box close when switching away and back; sign-ins stay; reset clears them too", async () => {
+  const { srv, sc } = await setup({ open: "claude" });
+  const never = () => new Promise<never>(() => {});
+  void sc.state.bindings.login("l-1", false).remove.press(never);
+  assert.notEqual(sc.state.bindings.login("l-1", false).remove.asking(), null, "the Remove Login confirm is open");
+  void sc.state.bindings.key("anthropic").remove.press(never);
+  assert.notEqual(sc.state.bindings.key("anthropic").remove.asking(), null, "the Remove Key confirm is open");
+  sc.state.ui.renaming[1]("l-1");
+  sc.state.ui.actionError[1]("That didn't work.");
+  sc.state.ui.antiError[1]("Couldn't check.");
+  sc.state.ui.keyError[1]({ anthropic: "The key was refused." });
+  sc.state.ui.claudeFlow[1]({ state: "waiting", url: "https://example" });
+  sc.state.setOpen("openai");
+  await waitFor(() => count(srv, "GET", "/api/settings/accounts/openai") === 1);
+  sc.state.setOpen("claude");
+  assert.equal(sc.state.bindings.login("l-1", false).remove.asking(), null, "the Remove Login confirm closed across the switch");
+  assert.equal(sc.state.bindings.key("anthropic").remove.asking(), null, "the Remove Key confirm closed across the switch");
+  assert.equal(sc.state.ui.renaming[0](), null, "the rename box closed across the switch");
+  assert.equal(sc.state.ui.actionError[0](), null, "the action error cleared across the switch");
+  assert.equal(sc.state.ui.antiError[0](), null, "the Antigravity error cleared across the switch");
+  assert.deepEqual(sc.state.ui.keyError[0](), {}, "the key row's error cleared across the switch");
+  assert.deepEqual(sc.state.ui.claudeFlow[0](), { state: "waiting", url: "https://example" }, "a sign-in stays alive across parts (Kit 68)");
+  void sc.state.bindings.login("l-1", false).remove.press(never);
+  sc.state.ui.renaming[1]("l-1");
+  sc.state.reset();
+  assert.equal(sc.state.bindings.login("l-1", false).remove.asking(), null, "leaving the screen closes its confirm");
+  assert.equal(sc.state.ui.renaming[0](), null, "leaving the screen closes the rename box");
 });
 
 test("a Claude login's Use switch is one PATCH with {enabled} and no read back; Up/Down is one PUT order with default last; a refused toggle says why and reads the accounts again", async () => {
@@ -576,7 +630,7 @@ test("add-login and Sign In Again: start POSTs the flow then reads the accounts;
   assert.equal((sc.state.ui.claudeFlow[0]() as { error?: string }).error, "That code was already used.");
   srv.custom = null;
   srv.reqs.length = 0;
-  await sc.state.cancelClaude();
+  await sc.state.bindings.addLoginCancel.press(async () => true);
   assert.deepEqual(srv.reqs.map((r) => `${r.method} ${r.path}`), ["DELETE /api/claude/accounts/flow"], "cancel sends DELETE only (its answer is the accounts info)");
   assert.equal(sc.state.ui.claudeFlow[0](), null);
   srv.reqs.length = 0;
@@ -643,7 +697,7 @@ test("OpenAI sign-in: start POSTs /login; the code step polls GET /login; the br
   srv.reqs.length = 0;
   srv.s.loginPoll = [];
   sc.state.ui.openaiFlow[1]({ state: "code", userCode: "WXYZ", url: "https://auth.openai.com/codex", expiresAt: NOW + 900_000 });
-  await sc.state.cancelOpenai();
+  await sc.state.bindings.openaiCancel.press(async () => true);
   assert.deepEqual(srv.reqs.filter((r) => r.method !== "GET").map((r) => `${r.method} ${r.path}`), ["DELETE /api/settings/accounts/openai/login"]);
   const polls = count(srv, "GET", "/api/settings/accounts/openai/login");
   await tick(30);
@@ -881,7 +935,7 @@ test("Antigravity's Check Again POSTs the check and reloads models; while the se
   assert.notEqual(sc.state.bindings.antiCheck.disabled(), null);
 });
 
-test("Fireworks' findings read the check when its part opens, poll while it checks, and a key save reads them again; the none, US and command lines draw today's words (ACC-077..079)", async () => {
+test("Fireworks' check polls while checking (re-arming each time), stops once the check ended, and a key save or remove reads it again; the US line draws (ACC-077..079)", async () => {
   const keys = baseKeys();
   keys.rows = keys.rows.map((r) => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected" } : r));
   const fireworks: FireworksCheckStatus = {
@@ -893,15 +947,17 @@ test("Fireworks' findings read the check when its part opens, poll while it chec
     usOnly: true,
     models: [{ ref: "fireworks/fw1", name: "FW1", state: "refused", reason: "no access" }],
   };
-  const { srv, form, sc, live, reloads } = await setup({ open: "fireworks", init: { keys, fireworks } });
-  await waitFor(() => count(srv, "GET", "/api/settings/models/check/fireworks") >= 1);
+  const { srv, form, sc, live, reloads } = await setup({ open: "fireworks", init: { keys, fireworks }, timing: { fireworksIdleMs: 5000 } });
+  // While the server says checking, each read arms the next: a second GET arrives without another open.
+  await waitFor(() => count(srv, "GET", "/api/settings/models/check/fireworks") >= 2, 1000);
   assert.equal(sc.state.ui.fireworks[0]().status?.usOnly, true);
   srv.s.fireworks = { ...fireworks, checking: false };
-  await tick(25);
-  const polls = count(srv, "GET", "/api/settings/models/check/fireworks");
-  assert.ok(polls >= 1);
+  await waitFor(() => sc.state.ui.fireworks[0]().status?.checking === false, 1000);
+  const settled = count(srv, "GET", "/api/settings/models/check/fireworks");
+  await tick(30);
+  assert.equal(count(srv, "GET", "/api/settings/models/check/fireworks"), settled, "polling stops once the check ended (the idle wait is 5 s)");
   assert.ok(reloads() >= 1, "findings changed: the model list was read again");
-  // A key save re-reads the Fireworks check (keyChanged).
+  // A key save re-reads the Fireworks check at once (keyChanged), not waiting for the idle timer.
   srv.reqs.length = 0;
   const part = form.part("accounts.api-keys", {
     key: "fireworks",
@@ -913,6 +969,11 @@ test("Fireworks' findings read the check when its part opens, poll while it chec
   });
   part.input("fw-new-key");
   await form.save();
-  await waitFor(() => count(srv, "GET", "/api/settings/models/check/fireworks") === 1);
+  await waitFor(() => count(srv, "GET", "/api/settings/models/check/fireworks") === 1, 500);
   assert.ok(live.keys.get()!.rows.find((r) => r.provider === "fireworks")!.saved);
+  // A key remove re-reads it too (keyChanged).
+  srv.reqs.length = 0;
+  await sc.state.bindings.key("fireworks").remove.press(async () => true);
+  await waitFor(() => count(srv, "GET", "/api/settings/models/check/fireworks") >= 1, 500);
+  assert.equal(live.keys.get()!.rows.find((r) => r.provider === "fireworks")!.saved, false);
 });

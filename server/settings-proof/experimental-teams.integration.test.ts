@@ -9,8 +9,10 @@
 // worker's own one is read. The switch is saved as the screen's Save Changes saves it (the binding's save,
 // bindings/experimental.test.helper.ts). The proof's rule is settings-proof/engine.test.helper.ts, narrowed to this
 // follower (proveOnePlace); a chat open across the save, its plan agreed before it, starts its next worker by the
-// switch then (the repaired case, 29df171bc). Also accounts.api-keys × workers: the worker's pi process reads the
-// agent dir's auth.json at each request.
+// switch then (the repaired case, 29df171bc). Also accounts.api-keys × workers, by proveOnePlace with the binding's
+// save going through Accounts' own key route (PUT /api/settings/accounts/keys/mock with the operator's page cookie):
+// a worker's own pi process reads the agent dir's auth.json at each request, so its request's Authorization header
+// is the effect; a worker started before the save follows the key saved after at its next request.
 // The team places this file used to carry (Team briefing, How the coordinator briefs) are covered in the unit tier:
 // the layer 1 record handoff-team-member.test.ts (and handoff.test.helper.ts's generated stability/undeclared checks)
 // and the layer 2 contracts receiver-subagents-teams.test.ts (experimental.team-briefing, experimental.briefing-mode)
@@ -165,8 +167,30 @@ async function steeredHandedPlan(c: Chat, w: Worker): Promise<boolean> {
   return carriesPlan((await until(`${w.id}'s request after ${word}`, () => requestsOf(w).find(({ body }) => messagesOf(body).some((m) => m.role === "user" && textOf(m).includes(word))))).body);
 }
 
-/** The API key pi's auth.json holds for the stand-in's provider, as the Accounts screen's save leaves it. */
-const saveWorkerKey = (key: string) => writeFileSync(join(s.agentDir, "auth.json"), JSON.stringify({ mock: { type: "api_key", key } }));
+/** Save the stand-in provider's key through Accounts' own key route (PUT /api/settings/accounts/keys/mock), as the screen's Save does: the operator's page cookie, not the token in a header. */
+async function saveWorkerKey(key: string): Promise<Response> {
+  const { authCookieName } = await import("../auth");
+  return fetch(`${s.base}/api/settings/accounts/keys/mock`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", cookie: `${authCookieName(s.agentDir)}=${s.token}` },
+    body: JSON.stringify({ key }),
+  });
+}
+/** A new worker the chat starts, at its first model request: the Authorization header the stand-in received. */
+async function newWorkerAuthorization(c: Chat): Promise<string> {
+  const w = await aWorker(c);
+  return (await until(`${w.id}'s first request`, () => requestsOf(w)[0])).authorization ?? "";
+}
+/** A worker started before the save, given more work after it (agent_ops steer): the Authorization header its next request carries. */
+async function steeredAuthorization(c: Chat, w: Worker): Promise<string> {
+  const word = `Auth steer ${++steers}: say done again.`;
+  await turn(c, call("agent_ops", { op: "steer", id: w.id, message: word }));
+  return (
+    await until(`${w.id}'s request after ${word}`, () =>
+      requestsOf(w).find(({ body }) => messagesOf(body).some((m) => m.role === "user" && textOf(m).includes(word))),
+    )
+  ).authorization ?? "";
+}
 
 /** One chat for the whole proof, its plan agreed once, before the first save: each save's worker is its next one. */
 let chat: Promise<Chat> | undefined;
@@ -183,22 +207,38 @@ const PLACE: PlaceProof<boolean, boolean> = {
 /** The binding's own save (Save Changes' PUT /api/settings); its in-process world (prepare) is not this server's. */
 const binding: SettingBinding = { save: EXPERIMENTAL_BINDINGS["experimental.plan-to-workers"].save, places: {} };
 
+/** accounts.api-keys' own save: Accounts' key route for the stand-in provider, checked as the screen's Save is. */
+const API_KEY_BINDING: SettingBinding = {
+  save: async (v: Record<string, string>) => {
+    const res = await saveWorkerKey(v.mock!);
+    if (!res.ok) throw new Error(`the key wasn't saved: ${res.status} ${await res.text()}`);
+    return res;
+  },
+  values: [{ mock: "proof-worker-key-1" }, { mock: "proof-worker-key-2" }],
+  places: {},
+};
+/** accounts.api-keys × workers (R5 layer 3): a worker's own pi process reads the agent dir's auth.json at each request; the Authorization header is its effect. */
+const API_KEY_PLACE: PlaceProof<Record<string, string>, string> = {
+  seam: "pi-config/extensions/subagents/index.ts agent_spawn → a worker's own pi process on the same agent dir reads auth.json at each request: the Authorization header its request to the stand-in carries (Bearer mock from models.json with no key saved)",
+  observe: async () => newWorkerAuthorization(await theChat()),
+  expect: (v) => (v.mock ? `Bearer ${v.mock}` : "Bearer mock"),
+  // A worker started before the save reads the key saved after at its next request (the follower's next-request moment).
+  opened: {
+    take: async () => {
+      const w = await aWorker(await theChat());
+      await until(`${w.id}'s first request`, () => requestsOf(w)[0]);
+      return w;
+    },
+    observe: async (h) => steeredAuthorization(await theChat(), h as Worker),
+  },
+};
+
 test("Hand a chat's plan to its workers: on, the next worker a chat starts is handed its agreed plan; off, it isn't", { timeout: 600_000 }, async () => {
-  saveWorkerKey("proof-worker-key-1");
   assert.deepEqual(await proveOnePlace(SETTINGS["experimental.plan-to-workers"], "workers", "pi-config/extensions/subagents/index.ts", binding, PLACE, env), []);
 
-  // accounts.api-keys × workers (R5 layer 3): a key in the agent dir's auth.json reaches the worker's provider,
-  // and the worker's own pi process reads a key saved afterwards at its next request.
-  const lastWorker = startedWorkers.at(-1)!;
-  const first = requestsOf(lastWorker)[0];
-  assert.equal(first?.authorization, "Bearer proof-worker-key-1", "the worker's request was sent with auth.json's saved key");
-  saveWorkerKey("proof-worker-key-2");
-  const word = "Auth key two: say done again.";
-  await turn(await theChat(), call("agent_ops", { op: "steer", id: lastWorker.id, message: word }));
-  const next = await until(`${lastWorker.id}'s request after ${word}`, () =>
-    requestsOf(lastWorker).find(({ body }) => messagesOf(body).some((m) => m.role === "user" && textOf(m).includes(word))),
-  );
-  assert.equal(next.authorization, "Bearer proof-worker-key-2", "the worker's own pi process read the new auth.json key at its next request");
+  // accounts.api-keys × workers (R5 layer 3): the key is saved through Accounts' own key route, and the worker's
+  // own pi process sends with it.
+  assert.deepEqual(await proveOnePlace(SETTINGS["accounts.api-keys"], "workers", "pi-config/extensions/subagents/index.ts", API_KEY_BINDING, API_KEY_PLACE, env), []);
 });
 
 async function aChat(): Promise<Chat> {

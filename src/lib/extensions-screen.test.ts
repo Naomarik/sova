@@ -381,3 +381,71 @@ test("the list reads again on the injected timer while open, and stops on dispos
   live.dispose();
   assert.equal(timer.stops(), 1);
 });
+
+test("the kit's action-button bindings carry their parity marks and press the same actions as the source's own presses", async () => {
+  const { h, live, said, servers } = await openLive();
+  const notes = live.source.answer()!.rows[0]!;
+  const pg = live.source.answer()!.rows[1]!;
+  const old = live.source.answer()!.rows[2]!;
+  const press = () => Promise.resolve(true);
+
+  assert.equal(live.source.reviewButton(notes).decl.id, "extensions.approve#open");
+  assert.equal(live.source.startButton(pg).decl.id, "extensions.program");
+  assert.equal(live.source.restartButton(notes).decl.id, "extensions.program#restart");
+  assert.equal(live.source.logButton(notes).decl.id, "extensions.installed#log");
+  assert.equal(live.source.chooseFolderButton(pg).decl.id, "extensions.choose-folder");
+  assert.equal(live.source.removeButton(notes).decl.id, "extensions.remove");
+  assert.equal(live.source.updatesButton(old).decl.id, "extensions.installed#restart-sova");
+  assert.equal(live.source.confirmRemoveButton(notes).decl.id, "extensions.remove#confirm-button");
+  assert.equal(live.source.folderReviewButton.decl.id, "extensions.add#review");
+  assert.equal(live.source.installButton.decl.id, "extensions.add");
+  assert.equal(live.source.approveButton.decl.id, "extensions.approve");
+
+  await live.source.reviewButton(notes).press(press);
+  assert.equal(live.source.add().step, "review", "Review opens the entry's approval panel");
+  assert.ok(h.calls.includes('POST /api/extensions/inspect {"id":"notes"}'));
+  live.source.closeAdd();
+
+  await live.source.startButton(pg).press(press);
+  await live.source.restartButton(notes).press(press);
+  assert.ok(h.calls.includes('POST /api/extensions/pg/program {"action":"start"}'));
+  assert.ok(h.calls.includes('POST /api/extensions/notes/program {"action":"restart"}'));
+
+  await live.source.logButton(notes).press(press);
+  assert.deepEqual(live.source.rowUi("notes").log, ["line one", "line two"]);
+  await live.source.logButton(notes).press(press);
+  assert.equal(live.source.rowUi("notes").log, null, "the second press closes the log");
+
+  live.setRestartAvailable(false);
+  assert.equal(live.source.updatesButton(old).decl.label, "Open Updates");
+  live.setRestartAvailable(true);
+  assert.equal(live.source.updatesButton(old).decl.label, "Restart Sova");
+  await live.source.updatesButton(old).press(press);
+  assert.equal(servers.length, 1, "the updates button calls the frame's General at Server link");
+
+  await live.source.chooseFolderButton({ ...pg, state: "folder-not-found" }).press(press);
+  assert.equal(live.source.add().step, "folder");
+  assert.equal(live.source.add().step === "folder" ? live.source.add().forId : null, "pg");
+  live.source.closeAdd();
+
+  await live.source.addStart.press(press);
+  await live.source.inspectFolder("/home/me/extensions/notes");
+  await live.source.folderReviewButton.press(press);
+  const installing = live.source.add();
+  assert.equal(installing.step, "review");
+  assert.equal(installing.step === "review" ? installing.mode : null, "install");
+  await live.source.installButton.press(press);
+  assert.ok(h.calls.includes('POST /api/extensions/install {"folder":"/home/me/extensions/notes","version":"0.2.0"}'));
+  assert.deepEqual(said, [onToast("Notes", true)]);
+
+  live.setAdd({ step: "review", mode: "approve", review: SAMPLE_REVIEW, changed: true });
+  await live.source.approveButton.press(press);
+  assert.ok(h.calls.includes('POST /api/extensions/notes/approve {"version":"0.2.0"}'));
+  assert.equal(live.source.add().step, "closed");
+
+  const removing = live.source.pressRemove(pg);
+  assert.equal(live.source.rowUi("pg").confirm, true);
+  await live.source.confirmRemoveButton("pg").press(press);
+  await removing;
+  assert.ok(h.calls.includes('DELETE /api/extensions/pg {"deleteData":false}'));
+});

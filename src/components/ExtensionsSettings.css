@@ -24,3 +24,22 @@
   .exts-card-name { font-size: var(--fs-heading-s); }
   .exts-card .button { min-height: var(--tap-min); }
 }
+
+/* Kit action buttons (ButtonRow) inside Extensions' bespoke views: compact inline rows, emphasis and ghost looks. */
+.exts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.exts-action { display: inline-flex; min-width: 0; max-width: 100%; }
+.exts-action .row-button { flex-direction: row; align-items: center; gap: 0; margin: 0; min-width: 0; }
+.exts-action .row-button .cluster { display: contents; }
+.exts-confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.exts-flow .confirm-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.exts-flow .confirm-actions .row-button { flex-direction: row; margin: 0; }
+.exts-flow .confirm-actions .row-button .cluster { display: contents; }
+.exts-action--primary .button { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.exts-action--primary .button:hover,
+.exts-action--primary .button:active { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+.exts-action--destructive .button { background: transparent; border-color: var(--status-error); color: var(--status-error); }
+.exts-action--destructive .button:hover,
+.exts-action--destructive .button:active { background: var(--status-error-bg); }
+.exts-action--ghost .button { background: transparent; border-color: transparent; color: var(--color-ink-muted); }
+.exts-action--ghost .button:hover,
+.exts-action--ghost .button:active { background: var(--color-sunken); color: var(--color-ink); }

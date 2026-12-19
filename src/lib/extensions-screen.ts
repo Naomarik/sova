@@ -124,6 +124,18 @@ export interface ExtensionsViewSource {
   toggleLog(row: ExtensionRow): Promise<void>;
   replyConfirm(key: string, yes: boolean): void;
   setConfirmOption(key: string, option: string, on: boolean): void;
+  /** The kit's action buttons (ButtonRow over createAction): each action's own binding with its parity mark. */
+  reviewButton(row: ExtensionRow): ActionBinding;
+  startButton(row: ExtensionRow): ActionBinding;
+  restartButton(row: ExtensionRow): ActionBinding;
+  logButton(row: ExtensionRow): ActionBinding;
+  chooseFolderButton(row: ExtensionRow): ActionBinding;
+  removeButton(row: ExtensionRow): ActionBinding;
+  updatesButton(row: ExtensionRow): ActionBinding;
+  confirmRemoveButton(key: string): ActionBinding;
+  folderReviewButton: ActionBinding;
+  installButton: ActionBinding;
+  approveButton: ActionBinding;
 }
 
 /** The live screen: its source, its form and the lifecycle/state hooks the component and tests share. */
@@ -365,9 +377,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     deps.announce(onToast(review.title, asksCards(review.asks)));
   };
 
-  const pressReviewPrimary = async (): Promise<void> => {
-    const at = state.add.get();
-    if (at.step !== "review") return;
+  const sendReviewPrimary = async (at: ReviewAdd): Promise<void> => {
     const action = reviewAction(at.mode);
     state.flowError.set(null);
     const out = await action.press(() => Promise.resolve(true));
@@ -376,6 +386,12 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
       return;
     }
     if (out.status === "saved") await landedReview(at.review);
+  };
+
+  const pressReviewPrimary = async (): Promise<void> => {
+    const at = state.add.get();
+    if (at.step !== "review") return;
+    await sendReviewPrimary(at);
   };
 
   // ---- the installed rows' actions and per-row UI -------------------------------------------------------
@@ -511,6 +527,122 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     patchRow(row.key, { log: a.body.lines.map((l) => l.text), error: null });
   };
 
+  // ---- the kit's action buttons over createAction (ButtonRow) -----------------------------------------------
+
+  /** A control that is off with no reason line of its own (Notifications' NO_WHY): disables the button without drawing a line. */
+  const NO_WHY = "";
+  const buttonCache = new Map<string, ActionBinding>();
+  const cachedButton = (cacheKey: string, make: () => ActionBinding): ActionBinding => {
+    let b = buttonCache.get(cacheKey);
+    if (!b) {
+      b = make();
+      buttonCache.set(cacheKey, b);
+    }
+    return b;
+  };
+  const busyWhy = (rowKey: string, busy = true) => (): string | null => (!form.loaded() ? NO_WHY : busy && rowUi(rowKey).busy ? NO_WHY : null);
+  const rowButton = (
+    cacheKey: string,
+    base: (typeof EXTENSIONS)[keyof typeof EXTENSIONS],
+    id: string,
+    label: string,
+    rowKey: string,
+    run: () => Promise<void> | void,
+    busy = true,
+  ): ActionBinding =>
+    cachedButton(cacheKey, () =>
+      createAction(
+        partOf(base, id, label),
+        async () => {
+          await run();
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: busyWhy(rowKey, busy) },
+      ),
+    );
+
+  const reviewButton = (row: ExtensionRow): ActionBinding =>
+    rowButton(`review:${row.key}`, EXTENSIONS["extensions.approve"], "extensions.approve#open", "Review", row.key, () => pressReview(row));
+  const startButton = (row: ExtensionRow): ActionBinding =>
+    rowButton(`start:${row.key}`, EXTENSIONS["extensions.program"], "extensions.program", "Start", row.key, () => pressStart(row));
+  const restartButton = (row: ExtensionRow): ActionBinding =>
+    rowButton(`restart:${row.key}`, EXTENSIONS["extensions.program"], "extensions.program#restart", "Restart Program", row.key, () => pressRestart(row));
+  const logButton = (row: ExtensionRow): ActionBinding =>
+    rowButton(`log:${row.key}`, EXTENSIONS["extensions.program"], "extensions.installed#log", "View Log", row.key, () => toggleLog(row), false);
+  const chooseFolderButton = (row: ExtensionRow): ActionBinding =>
+    rowButton(`choose-folder:${row.key}`, EXTENSIONS["extensions.choose-folder"], "extensions.choose-folder", "Choose Folder", row.key, () => pressChooseFolder(row));
+  const removeButton = (row: ExtensionRow): ActionBinding =>
+    rowButton(`remove:${row.key}`, EXTENSIONS["extensions.remove"], "extensions.remove", "Remove", row.key, () => {
+      void pressRemove(row);
+    });
+  const updatesButton = (row: ExtensionRow): ActionBinding =>
+    cachedButton(`updates:${row.key}`, () => {
+      const decl = { ...(partOf(EXTENSIONS["extensions.add"], "extensions.installed#restart-sova", "Restart Sova") as unknown as Record<string, unknown>) };
+      Object.defineProperty(decl, "label", { get: () => (state.restartAvailable.get() ? "Restart Sova" : "Open Updates"), enumerable: true });
+      return createAction(
+        decl as never,
+        async () => {
+          await pressUpdates(row);
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: busyWhy(row.key) },
+      );
+    });
+  const confirmRemoveButton = (key: string): ActionBinding =>
+    cachedButton(`confirm-remove:${key}`, () =>
+      createAction(
+        partOf(EXTENSIONS["extensions.remove"], "extensions.remove#confirm-button", "Remove"),
+        async () => {
+          replyConfirm(key, true);
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: busyWhy(key) },
+      ),
+    );
+  const folderReviewButton = cachedButton("folder-review", () =>
+    createAction(
+      partOf(EXTENSIONS["extensions.add"], "extensions.add#review", "Review"),
+      async () => {
+        openReview();
+        return done;
+      },
+      deps.transport,
+      deps.cells,
+      {
+        disabled: () => {
+          if (!form.loaded()) return NO_WHY;
+          const at = state.add.get();
+          return at.step === "folder" && at.inspect?.state === "ok" ? null : NO_WHY;
+        },
+      },
+    ),
+  );
+  const primaryButton = (mode: "install" | "approve"): ActionBinding =>
+    cachedButton(`primary:${mode}`, () =>
+      createAction(
+        partOf(
+          mode === "install" ? EXTENSIONS["extensions.add"] : EXTENSIONS["extensions.approve"],
+          mode === "install" ? "extensions.add" : "extensions.approve",
+          mode === "install" ? "Install and Turn On" : "Approve",
+        ),
+        async () => {
+          const at = state.add.get();
+          if (at.step !== "review") return done;
+          await sendReviewPrimary(at);
+          return done;
+        },
+        deps.transport,
+        deps.cells,
+        { disabled: () => (!form.loaded() ? NO_WHY : null) },
+      ),
+    );
+
   const source: ExtensionsViewSource = {
     answer: () => state.answer.get(),
     rowError: () => state.rowError.get(),
@@ -535,6 +667,17 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     toggleLog,
     replyConfirm,
     setConfirmOption,
+    reviewButton,
+    startButton,
+    restartButton,
+    logButton,
+    chooseFolderButton,
+    removeButton,
+    updatesButton,
+    confirmRemoveButton,
+    folderReviewButton,
+    installButton: primaryButton("install"),
+    approveButton: primaryButton("approve"),
   };
 
   // ---- the standing and save reactions (DOM-free; the component passes Solid's cells) ----------------------

@@ -82,7 +82,8 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
   const describedBy = () => readingId(props.field) || undefined;
   const folder = () => tildePath(r().folder ?? "", props.home);
 
-  const buttonClass = (name: string) => `button button-sm${emphasised(r().state) === name && name !== "remove" ? " button-primary" : ""}${name === "remove" ? " button-destructive" : ""}`;
+  const actionClass = (name: string) =>
+    `exts-action${emphasised(r().state) === name && name !== "remove" ? " exts-action--primary" : ""}${name === "remove" ? " exts-action--destructive" : ""}`;
   const busy = () => reading() || ui().busy === true;
 
   return (
@@ -125,46 +126,39 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
             {(a) => (
               <>
                 <Show when={a === "review"}>
-                  <button type="button" class={buttonClass("review")} data-item="extensions.approve#open" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressReview(r())}>
-                    Review
-                  </button>
+                  <div class={actionClass("review")}>
+                    <ButtonRow action={props.source.reviewButton(r())} />
+                  </div>
                 </Show>
                 <Show when={a === "start"}>
-                  <button type="button" class={buttonClass("start")} data-item="extensions.program" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressStart(r())}>
-                    Start
-                  </button>
+                  <div class={actionClass("start")}>
+                    <ButtonRow action={props.source.startButton(r())} />
+                  </div>
                 </Show>
                 <Show when={a === "restart"}>
-                  <button type="button" class={buttonClass("restart")} data-item="extensions.program#restart" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressRestart(r())}>
-                    Restart Program
-                  </button>
+                  <div class={actionClass("restart")}>
+                    <ButtonRow action={props.source.restartButton(r())} />
+                  </div>
                 </Show>
                 <Show when={a === "log"}>
-                  <button type="button" class="button button-sm button-ghost" data-item="extensions.installed#log" aria-expanded={ui().log !== null && ui().log !== undefined} disabled={reading()} aria-describedby={describedBy()} onClick={() => void props.source.toggleLog(r())}>
-                    View Log
-                  </button>
+                  <div class="exts-action exts-action--ghost">
+                    <ButtonRow action={props.source.logButton(r())} />
+                  </div>
                 </Show>
                 <Show when={a === "choose-folder"}>
-                  <button type="button" class={buttonClass("choose-folder")} data-item="extensions.choose-folder" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressChooseFolder(r())}>
-                    Choose Folder
-                  </button>
+                  <div class={actionClass("choose-folder")}>
+                    <ButtonRow action={props.source.chooseFolderButton(r())} />
+                  </div>
                 </Show>
                 <Show when={a === "updates"}>
-                  <button
-                    type="button"
-                    class={buttonClass("updates")}
-                    data-item="extensions.installed#restart-sova"
-                    disabled={busy()}
-                    aria-describedby={describedBy()}
-                    onClick={() => void props.source.pressUpdates(r())}
-                  >
-                    {props.source.restartAvailable() ? "Restart Sova" : "Open Updates"}
-                  </button>
+                  <div class={actionClass("updates")}>
+                    <ButtonRow action={props.source.updatesButton(r())} />
+                  </div>
                 </Show>
                 <Show when={a === "remove"}>
-                  <button type="button" class={buttonClass("remove")} data-item="extensions.remove" disabled={busy()} aria-describedby={describedBy()} aria-expanded={ui().confirm === true} onClick={() => void props.source.pressRemove(r())}>
-                    Remove
-                  </button>
+                  <div class={actionClass("remove")}>
+                    <ButtonRow action={props.source.removeButton(r())} />
+                  </div>
                 </Show>
               </>
             )}
@@ -183,14 +177,14 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
             onChange={(opt, on) => props.source.setConfirmOption(key(), opt, on)}
             disabled={busy()}
           />
-          <span class="button-row">
-            <button type="button" class="button button-sm button-destructive" data-item="extensions.remove#confirm-button" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), true)}>
-              Remove
-            </button>
+          <div class="button-row exts-confirm-actions">
+            <div class="exts-action exts-action--destructive">
+              <ButtonRow action={props.source.confirmRemoveButton(key())} />
+            </div>
             <button type="button" class="button button-sm button-ghost" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
               Keep
             </button>
-          </span>
+          </div>
         </div>
       </Show>
       <Show when={ui().log !== null && ui().log !== undefined}>
@@ -218,7 +212,6 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
   const at = () => props.source.add() as FolderAdd;
   const browsing = () => at().browsing !== false;
   const inspect = () => at().inspect ?? null;
-  const ready = () => inspect()?.state === "ok";
   return (
     <section
       class="exts-flow exts-folder-flow"
@@ -290,9 +283,9 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
         <button type="button" class="button button-ghost" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
           Cancel
         </button>
-        <button type="button" class="button button-primary" data-item="extensions.add#review" disabled={!ready()} onClick={() => props.source.openReview()}>
-          Review
-        </button>
+        <div class="exts-action exts-action--primary">
+          <ButtonRow action={props.source.folderReviewButton} />
+        </div>
       </div>
     </section>
   );
@@ -316,9 +309,6 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
   const places = () => placeLines(a().screens);
   const heading = () => reviewTitle(at().mode, r().title);
   const confirmMark = () => (at().mode === "approve" ? "extensions.approve#confirm" : at().mode === "folder" ? "extensions.choose-folder#confirm" : "extensions.add#confirm");
-  const primaryLabel = () => (at().mode === "install" ? "Install and Turn On" : "Approve");
-  const primaryMark = () => (at().mode === "install" ? "extensions.add" : "extensions.approve");
-  const busy = () => props.source.reviewBusy();
   return (
     <section
       class="exts-flow exts-review"
@@ -437,9 +427,11 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
         <button type="button" class="button button-ghost" data-item="extensions.approve#cancel" onClick={() => props.source.closeAdd()}>
           Cancel
         </button>
-        <button type="button" class="button button-primary" data-item={primaryMark()} disabled={busy()} onClick={() => void props.source.pressReviewPrimary()}>
-          {primaryLabel()}
-        </button>
+        <Show when={at().mode === "install"} fallback={<div class="exts-action exts-action--primary"><ButtonRow action={props.source.approveButton} /></div>}>
+          <div class="exts-action exts-action--primary">
+            <ButtonRow action={props.source.installButton} />
+          </div>
+        </Show>
       </div>
     </section>
   );

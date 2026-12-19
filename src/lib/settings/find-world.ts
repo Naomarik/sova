@@ -23,8 +23,13 @@ export function conditionsNamed(decls: readonly Decl[] = settingsList()): { valu
   return { values: [...values].sort(), holds: [...holds].sort() };
 }
 
+/** Kit's section world as Settings gives it: a hidden section always says why, in its declaration's own words. */
+export interface FrameWorld extends SectionWorld {
+  hiddenBecause(id: string): string | undefined;
+}
+
 /** Each declaration's shown/available state under these facts (search's lookup) and the same as Kit's section world. */
-export function settingsWorld(facts: SettingsFacts, decl: (id: string) => Decl | undefined = declOf): { visibility: VisibilityOf; world: SectionWorld } {
+export function settingsWorld(facts: SettingsFacts, decl: (id: string) => Decl | undefined = declOf): { visibility: VisibilityOf; world: FrameWorld } {
   const shown = (id: string): boolean => {
     const c = decl(id)?.visibleWhen;
     return !c || (Object.hasOwn(facts.values, c.setting) && facts.values[c.setting] === c.equals);
@@ -33,5 +38,6 @@ export function settingsWorld(facts: SettingsFacts, decl: (id: string) => Decl |
     const a = decl(id)?.available;
     return !a || facts.holds[a.when] === true ? null : a.because;
   };
-  return { visibility: (id) => ({ shown: shown(id), available: unavailable(id) === null }), world: { shown, unavailable } };
+  const hiddenBecause = (id: string): string | undefined => decl(id)?.visibleWhen?.because;
+  return { visibility: (id) => ({ shown: shown(id), available: unavailable(id) === null }), world: { shown, unavailable, hiddenBecause } };
 }

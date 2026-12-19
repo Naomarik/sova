@@ -30,6 +30,8 @@ test("a declaration is shown while its condition's setting has the value it name
     { shown: true, available: true },
   ]);
   assert.deepEqual([none.world.shown(brief), none.world.unavailable(cpu), none.world.unavailable(plain)], [false, cpuWhy, null]);
+  // A hidden one says why in its declaration's own words; one with no condition has nothing to say.
+  assert.deepEqual([none.world.hiddenBecause(brief), none.world.hiddenBecause(plain)], ["Turn on Team briefing first.", undefined]);
   // The facts say Team briefing is on and the CPU can be limited.
   const on = at({ "experimental.team-briefing": true }, { "agent-cpu": true });
   assert.deepEqual([on.visibility(brief), on.visibility(cpu)], [{ shown: true, available: true }, { shown: true, available: true }]);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, settingsAddressFromHash, settingsHashNamesSection, settingsNotice, openSettingsAddress, settingsSections, loadSettingsSections, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
+import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, settingsAddressFromHash, settingsHashNamesSection, settingsNotice, openSettingsAddress, settingsSections, loadSettingsSections, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsSectionAsk, showSettingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
 
 test("Configure Spec opens Profiles at the Spec writer's row, and a plain open asks for none", () => {
   openProfiles({ section: "spec" });
@@ -13,6 +13,22 @@ test("Configure Spec opens Profiles at the Spec writer's row, and a plain open a
   openProfiles({ section: "spec" });
   openProfiles();
   assert.equal(settingsSection(), null, "a later open without a section forgets the earlier one");
+  closeSettings();
+});
+
+test("a section ask names its screen, and only its own answer or give-up clears it", () => {
+  openSettings("overseer", "overseer-limits");
+  const first = settingsSectionAsk();
+  assert.deepEqual(first, { tab: "overseer", id: "overseer-limits" });
+  showSettingsSection("alignment", "review");
+  const second = settingsSectionAsk();
+  assert.deepEqual(second, { tab: "alignment", id: "review" }, "a find-box pick asks for its own screen");
+  clearSettingsSection(first!);
+  assert.equal(settingsSectionAsk(), second, "an earlier ask's answer leaves a later one standing");
+  showSettingsSection("alignment", "review");
+  assert.notEqual(settingsSectionAsk(), second, "asking again for the same section is a new ask, so it scrolls again");
+  clearSettingsSection(settingsSectionAsk()!);
+  assert.equal(settingsSectionAsk(), null);
   closeSettings();
 });
 

@@ -39,7 +39,6 @@ import {
   setOverseerDraft,
   setOverseerSaved,
 } from "../lib/overseer-draft";
-import { clearSettingsSection, settingsSection } from "../lib/settings-nav";
 import { home } from "../lib/ui-state";
 import { keyHint } from "../commands/keys";
 import { CAP_RULES, EXTRA_PROMPT_RULE, NOTES_RULE, PAIR_NOTES_LABEL, PAIR_NOTES_RULE, QA_RULES, qaLabel } from "../../shared/overseer-limits";
@@ -109,18 +108,6 @@ export function OverseerSettingsSection() {
   const d = () => draft();
   /** The last save stopped because the merged notes ran over the limit: said beside the notes too. */
   const notesTooLong = () => overseerSaveError()?.message === NOTES_TOO_LONG_MESSAGE;
-
-  // Opened from the composer's "3 of 10 running": bring Limits into view once the form renders.
-  let limits: HTMLFieldSetElement | undefined;
-  createEffect(() => {
-    if (settingsSection() !== "overseer-limits" || !loaded() || !d()) return;
-    clearSettingsSection();
-    // The panel alone scrolls: scrollIntoView would also scroll the modal, hiding its title.
-    requestAnimationFrame(() => {
-      const panel = limits?.closest<HTMLElement>(".settings-panel");
-      if (limits && panel) panel.scrollTop += limits.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-    });
-  });
 
   // The folded groups, and the quick actions open for editing (by id, so a row that moves keeps its state).
   const [perMessageOpen, setPerMessageOpen] = createSignal(false);
@@ -335,8 +322,10 @@ export function OverseerSettingsSection() {
                 <p class="field-hint">Applies when the Overseer is idle. It never changes the model new sessions start with.</p>
               </fieldset>
 
-              <fieldset class="settings-delegate-profile overseer-group" ref={limits}>
-                <legend class="settings-delegate-legend">Limits</legend>
+              <fieldset class="settings-delegate-profile overseer-group" id="settings-overseer-overseer-limits">
+                <legend class="settings-delegate-legend" id="settings-overseer-overseer-limits-title" tabindex="-1">
+                  Limits
+                </legend>
                 <ResetButton atDefault={atDefault().limits} onClick={() => setOverseerDraft(resetLimits(cur(), defaults()))} />
                 <p class="field-hint settings-delegate-desc">
                   Before acting, the Overseer checks these. When one is reached it stops and asks you instead. "Per message" counts

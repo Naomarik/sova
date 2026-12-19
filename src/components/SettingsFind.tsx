@@ -1,11 +1,13 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { FIND_LABEL, searchSettings, type SearchEntry } from "../lib/settings/search";
+import type { SearchEntry } from "../lib/settings/search";
+import { FIND_LABEL } from "../lib/settings/find-label";
+import { chunkCache } from "../lib/settings/chunk-cache";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
 import { readSettingsFacts } from "../lib/settings/find-facts";
-import { settingsWorld, type SettingsFacts } from "../lib/settings/find-world";
-import { searchSectionsOfPages } from "../lib/settings/page-sections";
-import { PAGES as KIT_PAGES } from "../lib/settings-pages";
+import type { SettingsFacts } from "../lib/settings/find-world";
+import type { findSettings } from "../lib/settings/find-index";
 import type { SettingsTab } from "../lib/settings-nav";
+import { enterRow, findKey } from "../lib/settings/find-keys";
 import { SearchField } from "./form";
 import { Icon } from "./ui";
 
@@ -20,6 +22,10 @@ interface FindOption {
   screen: SettingsTab;
   section?: string;
 }
+
+/** The search index (the declarations, Kit's pages and the sections), loaded when the box first opens or its trigger
+    is pointed at, never with the dialog: the frame stays small. */
+const findIndex = chunkCache({ index: () => import("../lib/settings/find-index") });
 
 const screenDesc = (screen: SettingsTab) => PAGE_GROUPS.find((g) => g.id === PAGES_BY_ID[screen].group)!.label;
 
@@ -39,8 +45,9 @@ function hitOption(hit: SearchEntry, i: number): FindOption {
 /**
  * "Find a setting · all 22" in the dialog's head (design J): a trigger, and under it a popover with a
  * search box. Empty, it lists the 22 screens in their five groups; typed into, it lists what the
- * search index (lib/settings/search.ts) finds, best first. Arrow keys move, Enter opens, Esc closes
- * the popover alone; `/` anywhere in the dialog but a text box opens it.
+ * search index (lib/settings/search.ts) finds, best first. Arrow keys move, Enter opens (the row stepped to,
+ * else the first match; on the empty list only a row stepped to), Esc closes the popover first, wherever focus
+ * is in the dialog; `/` anywhere in the dialog but where the user is typing opens it.
  */
 export function SettingsFind(props: {
   /** The screen showing: its row in the empty list says Open. */
@@ -58,11 +65,12 @@ export function SettingsFind(props: {
 
   /** What the server says now of the facts the declarations' conditions name; none known until the box first opens. */
   const [facts, setFacts] = createSignal<SettingsFacts>({ values: {}, holds: {} });
-  const lookups = createMemo(() => {
-    const { visibility, world } = settingsWorld(facts());
-    return { visibility, sections: searchSectionsOfPages(KIT_PAGES, world) };
+  /** The index once loaded; "failed" when its chunk didn't come (the box's next open asks again). */
+  const [index, setIndex] = createSignal<typeof findSettings | "failed" | null>(null);
+  const hits = createMemo(() => {
+    const find = index();
+    return typeof find === "function" ? find(query(), facts()).map(hitOption) : [];
   });
-  const hits = createMemo(() => searchSettings(query(), lookups()).map(hitOption));
   /** The empty list: every screen, in its group. */
   const groups = createMemo(() =>
     PAGE_GROUPS.map((g) => ({
@@ -83,6 +91,8 @@ export function SettingsFind(props: {
   const options = () => (typed() ? hits() : groups().flatMap((g) => g.options));
   const foot = () => {
     if (!typed()) return `${PAGES.length} screens in ${PAGE_GROUPS.length} groups. Arrow keys move, Enter opens, Esc closes.`;
+    if (index() === "failed") return "Couldn't load the search. Close the box and open it again to try again.";
+    if (index() === null) return "Loading the search…";
     const n = hits().length;
     if (n === 0) return `Nothing matches “${query().trim()}”. Clear the box to see all ${PAGES.length}.`;
     return `${n} ${n === 1 ? "match" : "matches"}. Enter opens the first.`;
@@ -93,6 +103,13 @@ export function SettingsFind(props: {
     setActive(-1);
     setOpen(true);
     void readSettingsFacts().then(setFacts);
+    if (typeof index() !== "function") {
+      if (index() === "failed") setIndex(null);
+      findIndex.load("index").then(
+        (m) => setIndex(() => m.findSettings),
+        () => setIndex("failed"),
+      );
+    }
     document.getElementById("settings-find-q")?.focus();
   };
   const hide = (refocus: boolean) => {
@@ -119,22 +136,24 @@ export function SettingsFind(props: {
       const t = e.target as Node;
       if (open() && !box.contains(t) && !trigger.contains(t)) hide(false);
     };
-    // `/` opens it while focus is in the dialog, unless the key is typing into a field.
-    const slash = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || open()) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-      // Stopped here, so the app's own `/` (Search sessions, which fires under a modal) never sees it.
+    // On the dialog itself, so both keys are met before the dialog's own Esc and the app's own `/` (Search
+    // sessions, which fires under a modal), and stopped here.
+    // Esc closes the box first, even once Tab has taken focus out of it; `/` opens it unless the user is typing
+    // where the key was pressed (lib/settings/find-keys.ts).
+    const keys = (e: KeyboardEvent) => {
+      const act = findKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null }, open());
+      if (!act) return;
       e.preventDefault();
       e.stopPropagation();
-      show();
+      if (act === "close") hide(true);
+      else show();
     };
     const dialog = trigger.closest<HTMLElement>(".settings-modal");
     document.addEventListener("mousedown", down);
-    dialog?.addEventListener("keydown", slash);
+    dialog?.addEventListener("keydown", keys);
     onCleanup(() => {
       document.removeEventListener("mousedown", down);
-      dialog?.removeEventListener("keydown", slash);
+      dialog?.removeEventListener("keydown", keys);
     });
   });
 
@@ -171,6 +190,8 @@ export function SettingsFind(props: {
         aria-keyshortcuts="/"
         data-item="frame:shell#search"
         ref={trigger}
+        onPointerEnter={() => findIndex.preload("index")}
+        onFocus={() => findIndex.preload("index")}
         onClick={() => (open() ? hide(true) : show())}
       >
         <Icon name="search" small />
@@ -200,12 +221,7 @@ export function SettingsFind(props: {
               move(e.key === "ArrowDown" ? 1 : -1);
             } else if (e.key === "Enter") {
               e.preventDefault();
-              pick(options()[Math.max(active(), 0)]);
-            } else if (e.key === "Escape") {
-              // Esc closes the box, not the dialog.
-              e.preventDefault();
-              e.stopPropagation();
-              hide(true);
+              pick(enterRow(options(), active(), typed()));
             }
           }}
         />

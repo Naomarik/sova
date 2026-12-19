@@ -2,13 +2,17 @@
  * The sections a Settings link may name, read from Kit's pages (`src/lib/settings-pages/`), the one registry of a
  * screen's sections: each section by its id, then each address an item inside it answers to ("spec": Profiles'
  * editor). Whether one is hidden or unavailable, and why, is Kit's `sectionState` over its items' declarations, in
- * the world the caller passes. Pure, DOM- and Solid-free.
+ * the world the caller passes. A screen the kit doesn't draw yet (kit-drawn.ts) gives only its placeholders: the
+ * sections and addresses whose items draw nothing, which its hand-drawn panel answers itself. Pure, DOM- and Solid-free.
  */
 import type { Page, PageItem, Pages } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { sectionIds, sectionState, type SectionState, type SectionWorld } from "../settings-kit/section";
 import type { SectionEntry, SectionsOf } from "./address";
 import type { SearchSection, SectionsOf as SearchSectionsOf } from "./search";
+import { FORM_TO_COME } from "../settings-forms/index";
+import { kitDraws } from "./kit-drawn";
+import { settingsWorld, type SettingsFacts } from "./find-world";
 
 /** Every item shown and every item available: the world before any value is read. */
 export const EVERY_ITEM_SHOWN: SectionWorld = { shown: () => true, unavailable: () => null };
@@ -19,6 +23,16 @@ const entryOf = (id: string, state: SectionState): SectionEntry => {
   return { id };
 };
 
+/** Whether these items draw nothing: no row, fact, button, view or reset, and no editor but one whose settings'
+    forms are still to come (FORM_TO_COME), the same count as Kit's rebuilt-screen rule (settings-kit-r1.test.ts). */
+export function drawsNothing<S extends Screen>(items: readonly PageItem<S>[]): boolean {
+  return items.every((i) => {
+    if ("group" in i) return i.items.length > 0 && drawsNothing(i.items);
+    if ("editor" in i) return i.settings.every((id) => Object.hasOwn(FORM_TO_COME, id));
+    return false;
+  });
+}
+
 /** The addresses inside these items, each with the items it brings into view. */
 function itemAddresses<S extends Screen>(items: readonly PageItem<S>[]): { id: string; items: readonly PageItem<S>[] }[] {
   return items.flatMap((item) => {
@@ -28,21 +42,40 @@ function itemAddresses<S extends Screen>(items: readonly PageItem<S>[]): { id: s
 }
 
 /** One page's sections and the addresses inside them, in page order. */
-export function pageSections<S extends Screen>(page: Page<S>, world: SectionWorld = EVERY_ITEM_SHOWN): SectionEntry[] {
+export function pageSections<S extends Screen>(page: Page<S>, world: SectionWorld = EVERY_ITEM_SHOWN, drawn: (screen: Screen) => boolean = kitDraws): SectionEntry[] {
+  const counts = drawn(page.screen) ? () => true : drawsNothing;
   return page.sections.flatMap((section) => [
-    entryOf(section.id, sectionState(section, world)),
-    ...itemAddresses(section.items).map((a) => entryOf(a.id, sectionState({ id: a.id, items: a.items }, world))),
+    ...(counts(section.items) ? [entryOf(section.id, sectionState(section, world))] : []),
+    ...itemAddresses(section.items)
+      .filter((a) => counts(a.items))
+      .map((a) => entryOf(a.id, sectionState({ id: a.id, items: a.items }, world))),
   ]);
 }
 
 /** The find box's sections over every page: each section's heading, the declarations it shows, and its state now. */
 export const searchSectionsOfPages =
-  (pages: Pages, world: SectionWorld = EVERY_ITEM_SHOWN): SearchSectionsOf =>
-  (screen) =>
-    (pages[screen] as Page<Screen>).sections.map((section): SearchSection => {
-      const state = sectionState(section, world);
-      return { id: section.id, ...(section.title ? { title: section.title } : {}), items: sectionIds(section.items), ...(state.hidden ? { hidden: true } : {}), ...(state.unavailable ? { unavailable: true } : {}) };
-    });
+  (pages: Pages, world: SectionWorld = EVERY_ITEM_SHOWN, drawn: (screen: Screen) => boolean = kitDraws): SearchSectionsOf =>
+  (screen) => {
+    const kit = drawn(screen);
+    return (pages[screen] as Page<Screen>).sections
+      .filter((section) => kit || drawsNothing(section.items))
+      .map((section): SearchSection => {
+        const state = sectionState(section, world);
+        // A hand-drawn screen's placeholder places no setting: where a setting sits there is its panel's own business.
+        const items = kit ? sectionIds(section.items) : [];
+        return { id: section.id, ...(section.title ? { title: section.title } : {}), items, ...(state.hidden ? { hidden: true } : {}), ...(state.unavailable ? { unavailable: true } : {}) };
+      });
+  };
 
 /** The sections lookup the address resolver takes, over every page. */
-export const sectionsOfPages = (pages: Pages, world: () => SectionWorld = () => EVERY_ITEM_SHOWN): SectionsOf => (screen) => pageSections(pages[screen] as Page<Screen>, world());
+export const sectionsOfPages =
+  (pages: Pages, world: () => SectionWorld = () => EVERY_ITEM_SHOWN, drawn: (screen: Screen) => boolean = kitDraws): SectionsOf =>
+  (screen) =>
+    pageSections(pages[screen] as Page<Screen>, world(), drawn);
+
+/** The sections a link may name under the facts the server answered (find-facts.ts): a link to a section hidden or
+    unavailable now opens its screen and says why. */
+export const linkSectionsOf = (pages: Pages, facts: SettingsFacts, drawn: (screen: Screen) => boolean = kitDraws): SectionsOf => {
+  const { world } = settingsWorld(facts);
+  return sectionsOfPages(pages, () => world, drawn);
+};

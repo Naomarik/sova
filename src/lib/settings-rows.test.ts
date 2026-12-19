@@ -145,6 +145,31 @@ describe("switch row", () => {
     const out = html(() => rows.SwitchRow({ field }));
     assert.doesNotMatch(out, /data-item|Draw when it helps/);
   });
+
+  test("item 114: form checkbox draws today's Profiles checkbox look and name (no switch track, no role=switch); the default stays a switch, and R1 still finds the row's mark and name", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false });
+    const out = html(() => rows.SwitchRow({ field, copy: { form: "checkbox", hint: "Draws a picture when it helps." } }));
+    // Today's Profiles checkbox (Toggle without switch): <label class="toggle"> input, box, label text beside it.
+    assert.match(out, /<label class="toggle"><input type="checkbox" id="setting-alignment\.visuals"[^>]*><span class="toggle-box" aria-hidden="true"><\/span><span>Draw when it helps<\/span><\/label>/);
+    assert.doesNotMatch(out, /toggle-switch|toggle-text|toggle-title|role="switch"/);
+    assert.equal(attr(out, "input", "id"), "setting-alignment.visuals");
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-hint");
+    assert.ok(!hasDisabled(out, "input"));
+    // Changed, problem and why work as on the switch: the Changed word describes the control, not its name.
+    const picked = await bindForTest("alignment.visuals", { stored: false, picked: true });
+    const changed = html(() => rows.SwitchRow({ field: picked, copy: { form: "checkbox" } }));
+    assert.match(changed, /<input type="checkbox" id="setting-alignment\.visuals"[^>]*\schecked/);
+    assert.match(attr(changed, "input", "aria-describedby") ?? "", /setting-alignment\.visuals-changed/);
+    assert.match(changed, /<span>Draw when it helps <span class="chip row-changed"/);
+    // R1 still finds the row's mark and its name is the declaration's label (the Changed chip and hidden word are hidden).
+    const { elementsOf, rowNameOf, marksOf } = await import("./settings-kit/r1.test.helper");
+    assert.ok(marksOf(changed).has("alignment.visuals"), "R1 finds the row's data-item mark");
+    assert.equal(rowNameOf(elementsOf(changed, "alignment.visuals")[0]!, changed), "Draw when it helps");
+    // Left out, the row is still a switch.
+    const plain = html(() => rows.SwitchRow({ field, copy: { hint: "Draws a picture when it helps." } }));
+    assert.match(plain, /<label class="toggle toggle-switch spread">/);
+    assert.match(plain, /<input type="checkbox" role="switch"/);
+  });
 });
 
 describe("choice row", () => {

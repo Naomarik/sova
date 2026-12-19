@@ -26,7 +26,7 @@ import {
   writeTeamBriefing,
   type TeamBriefingInForce,
 } from "../../pi-config/extensions/subagents/briefing.ts";
-import { handEdit, importersOf, pairs, productSources, reachBeyond, still } from "./read-point.test.helper";
+import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 type Id = keyof TeamBriefingInForce;
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "team-briefing");
@@ -64,10 +64,9 @@ describe("team briefing's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(id, a), "after the first save");
         save(id, b);
-        still(FILE());
-        assert.deepEqual(reads(id), all(id, b), "after the second save");
-        handEdit(FILE(), (doc) => ({ ...doc, [FIELD[id]]: a }));
-        assert.deepEqual(reads(id), all(id, a), "after the hand edit");
+        const edited = handEdit(FILE(), (doc) => ({ ...doc, [FIELD[id]]: a }), () => reads(id));
+        assert.deepEqual(edited.before, all(id, b), "after the second save");
+        assert.deepEqual(edited.after, all(id, a), "after the hand edit");
         assert.deepEqual(teamBriefingInForce(agentRoot())[id], { value: a, why: "stored", stored: a });
       });
 });

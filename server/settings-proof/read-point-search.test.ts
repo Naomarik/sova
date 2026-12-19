@@ -19,7 +19,7 @@ import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } f
 import type { EngineRunner, RunResult } from "../web/local-engine";
 import { CONTAINER_NAME, LocalService, searchInForce } from "../web/local-service";
 import { searchSettingsInfo } from "../web/search-settings-routes";
-import { handEdit, importersOf, pairs, productSources, reachBeyond, still } from "./read-point.test.helper";
+import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 after(dropScratchAgentDir);
 
@@ -84,10 +84,9 @@ describe("search's read point follows every write", () => {
       await svc.setOn(a);
       assert.deepEqual(await reads(file, svc, other), all(a), "after the first save");
       await svc.setOn(b);
-      still(file);
-      assert.deepEqual(await reads(file, svc, other), all(b), "after the second save");
-      handEdit(file, (doc) => ({ ...doc, localService: a }));
-      assert.deepEqual(await reads(file, svc, other), all(a), "after the hand edit");
+      const edited = await handEdit(file, (doc) => ({ ...doc, localService: a }), () => reads(file, svc, other));
+      assert.deepEqual(edited.before, all(b), "after the second save");
+      assert.deepEqual(edited.after, all(a), "after the hand edit");
       assert.deepEqual(searchInForce(file)[ID], { value: a, why: "stored", stored: a });
       for (const s of [svc, other]) assert.equal(s.stateNow().phase === "off", !a, "the service's standing follows the file");
     });
@@ -99,9 +98,8 @@ describe("search's read point follows every write", () => {
     await svc.setOn(true);
     await settle(() => calls.some((c) => c.startsWith("image")));
     const before = calls.length;
-    still(file);
-    handEdit(file, (doc) => ({ ...doc, localService: false }));
-    assert.equal(svc.on(), false);
+    const edited = handEdit(file, (doc) => ({ ...doc, localService: false }), () => svc.on());
+    assert.deepEqual(edited, { before: true, after: false });
     await settle(() => calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`));
     assert.ok(calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), `removed: ${calls.slice(before).join("; ")}`);
     assert.equal(svc.stateNow().phase, "off");

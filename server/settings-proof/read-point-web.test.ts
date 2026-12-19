@@ -22,7 +22,7 @@ import { stateRoot } from "../state-root";
 import { antigravityOn, chatHomesOn, readWebSettings, reviewInForce, webInForce, writeWebSettings, type WebInForce } from "../web-settings";
 import { newChatPlacer } from "../chat-homes/place";
 import { importsOf } from "./imports.test.helper";
-import { handEdit, importersOf, pairs, productSources, reachBeyond, setAt, still } from "./read-point.test.helper";
+import { handEdit, importersOf, pairs, productSources, reachBeyond, setAt } from "./read-point.test.helper";
 import { readsThrough, usesOf, type Use } from "./read-point-picks.test.helper";
 
 type Id = keyof WebInForce;
@@ -61,10 +61,9 @@ describe("the web store's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(id, a), "after the first save");
         save(id, b);
-        still(FILE());
-        assert.deepEqual(reads(id), all(id, b), "after the second save");
-        handEdit(FILE(), (doc) => setAt(doc, KEY[id], a));
-        assert.deepEqual(reads(id), all(id, a), "after the hand edit");
+        const edited = handEdit(FILE(), (doc) => setAt(doc, KEY[id], a), () => reads(id));
+        assert.deepEqual(edited.before, all(id, b), "after the second save");
+        assert.deepEqual(edited.after, all(id, a), "after the hand edit");
         assert.deepEqual(webInForce()[id], { value: a, why: "stored", stored: a });
       });
 });

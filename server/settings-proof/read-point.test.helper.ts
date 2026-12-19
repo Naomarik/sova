@@ -33,12 +33,17 @@ export interface HandEdited<R> {
   before: R;
   after: R;
 }
-type Edit = (doc: Record<string, unknown>) => Record<string, unknown>;
+/**
+ * The edit: of a JSON file's document (a function), or of a text file's whole text (`{ text }`, for a store that keeps
+ * one value as plain text, a secret's file).
+ */
+type Edit = ((doc: Record<string, unknown>) => Record<string, unknown>) | { text: (text: string) => string };
 
-/** The rewrite: compact JSON padded with spaces to the file's byte length, in place, its time set back to STILL. */
+/** The rewrite: compact JSON (or the edited text) padded with spaces to the file's byte length, in place, its time set back to STILL. */
 function rewrite(file: string, edit: Edit): void {
   const before = stamp(file);
-  const text = JSON.stringify(edit(JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>));
+  const old = readFileSync(file, "utf8");
+  const text = typeof edit === "function" ? JSON.stringify(edit(JSON.parse(old) as Record<string, unknown>)) : edit.text(old);
   assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes`);
   writeFileSync(file, text.padEnd(before.size, " "));
   utimesSync(file, STILL, STILL);
@@ -52,7 +57,8 @@ function rewrite(file: string, edit: Edit): void {
  * By hand, in the one order that tests a cache: the file's time set to STILL, then `read()` (so a cache keyed on the
  * file's stat now holds the stat the edit keeps), then the file rewritten in place, keeping its size, mtime and inode
  * (compact JSON padded to its byte length; the owners write indented JSON, so it has room), then `read()` again. A
- * reader that caches on the file's time, size or inode answers the old value after. The test asserts on what is
+ * reader that caches on the file's time, size or inode answers the old value after. A text file's edit pads the same
+ * way, so its reader must take trailing spaces as nothing (a key's file is trimmed). The test asserts on what is
  * returned: `before` is the value the last save stored, `after` the value the edit wrote. A failure message names no
  * value of the file.
  */

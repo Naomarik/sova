@@ -92,10 +92,16 @@ export function rowWhy(field: FieldBinding<any>): () => string | null {
 /** A row's root while its form reads, and only then: busy, for screen readers only. */
 export const rowBusy = (field: FieldBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
 
-/** A row's description ids: the page's reading line, why it is off, its problem, that it changed, its hint. */
+/** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
+export const atOnceFailure = (field: FieldBinding<any>): string | null => {
+  const s = field.atOnce();
+  return s?.state === "failed" ? s.failure.message : null;
+};
+
+/** A row's description ids: the page's reading line, why it is off, its problem, why its save failed, that it changed, its hint. */
 export function rowDescribedBy(field: FieldBinding<any>, fid: string, why: () => string | null, opts: { reading?: boolean } = {}): () => string {
   return () =>
-    [opts.reading !== false && readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`]
+    [opts.reading !== false && readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid), `${fid}-hint`]
       .filter(Boolean)
       .join(" ");
 }
@@ -123,6 +129,32 @@ export function RowLines(props: { id: string; copy?: LinesCopy }) {
         )}
       </For>
     </>
+  );
+}
+
+/** A reason as one sentence. */
+const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/**
+ * An immediate field's own save (`FieldBinding.atOnce`), drawn only on an immediate form's row: why its change didn't
+ * save, under `<id>#failed` (its value is back to the saved one), and a polite "Saved." once it landed, for screen
+ * readers only. Its status box is there from the start, so the announcement is heard.
+ */
+export function AtOnceLines(props: { field: FieldBinding<any>; fid: string }): JSX.Element {
+  const field = props.field;
+  return (
+    <Show when={field.form.saves === "immediate"}>
+      <Show when={atOnceFailure(field)}>
+        {(m) => (
+          <span class="field-error row-failed" id={`${props.fid}-failed`} role="alert" data-item={`${field.decl.id}#failed`}>
+            {sentence(m())}
+          </span>
+        )}
+      </Show>
+      <span class="visually-hidden" role="status">
+        {field.atOnce()?.state === "saved" ? "Saved." : ""}
+      </span>
+    </Show>
   );
 }
 
@@ -161,6 +193,7 @@ export function SwitchRow(props: RowProps<boolean>) {
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
   );
@@ -233,6 +266,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <AtOnceLines field={field} fid={fid} />
       </fieldset>
     </Show>
   );
@@ -272,7 +306,7 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
       return field.disabled() !== null;
     },
     get describedBy() {
-      return [readingId(field), why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
+      return [readingId(field), why() && `${fid}-why`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
     onInput: (raw: string) => field.input(raw),
   };
@@ -290,6 +324,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
       <div class="row-number" data-item={id} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
   );
@@ -309,6 +344,7 @@ export function TextRow<T extends string>(props: RowProps<T>) {
       <div class="row-text" data-item={id} aria-busy={rowBusy(field)}>
         {long ? <TextArea {...box} /> : <TextField {...box} />}
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
   );

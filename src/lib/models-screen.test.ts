@@ -53,6 +53,7 @@ const CLAUDE: ClaudeAccountsInfo = {
 
 function fakeServer() {
   const s = {
+    calls: [] as { method: string; path: string }[],
     policyFail: null as { status: number; error: string } | null,
     limitsFail: null as { status: number; error: string } | null,
     modelsFail: null as { status: number; error: string } | null,
@@ -66,6 +67,7 @@ function fakeServer() {
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const t: Transport = async (path, req) => {
     const method = req?.method ?? "GET";
+    s.calls.push({ method, path });
     const body = req?.body ? (JSON.parse(String(req.body)) as unknown) : undefined;
     if (path === "/api/settings/models") {
       if (method === "PUT") return json(body);
@@ -252,6 +254,34 @@ test("S2 addition #16: the account words are drawn on the groups from the two re
   const silent = render(live2);
   assert.ok(!silent.includes('class="models-account"'), "no account words when the reads failed");
   assert.ok(!silent.includes("keys down") && !silent.includes("claude down"), "no raw read error drawn");
+});
+
+test("the search is a view-only local control (data-local and its why): filtering writes nothing, changes no draft and dirties no form", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  const live = makeLive(t);
+  await live.open();
+  const before = render(live);
+  assert.match(before, /<input[^>]*data-local="Search models and providers"/, "the search input carries its data-local local-control name");
+  assert.match(before, /1 model with credentials on this machine\./);
+  const policySaved = live.policyForm.field("models.providers-off" as never).saved();
+  const limitsSaved = live.limitsForm.field("models.request-limits" as never).saved();
+  s.calls.length = 0;
+  live.source.setQuery("known");
+  const filtered = render(live);
+  assert.match(filtered, /1 of 1 model match\./, "the query narrows the view's count");
+  assert.match(filtered, /<input[^>]*value="known"/, "the input shows the view's query");
+  assert.equal(s.calls.length, 0, "filtering sends no request (no write, no read)");
+  assert.equal(live.policyForm.dirty(), false, "the policy draft is not dirty");
+  assert.equal(live.limitsForm.dirty(), false, "the limits draft is not dirty");
+  assert.deepEqual(live.policyForm.field("models.providers-off" as never).value(), policySaved, "no policy value changed");
+  assert.deepEqual(live.limitsForm.field("models.request-limits" as never).value(), limitsSaved, "no limits value changed");
+  assert.equal(live.policyForm.error(), null);
+  assert.equal(live.limitsForm.error(), null);
+  assert.equal(live.policyForm.saving(), false);
+  assert.equal(live.limitsForm.saving(), false);
+  live.source.setQuery("");
+  assert.match(render(live), /1 model with credentials on this machine\./);
 });
 
 test("S4 wiring: rendering ModelsPanel hands PageView its forms, words, views and editors (dropping editors throws)", () => {

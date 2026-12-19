@@ -57,7 +57,33 @@ export interface R1Parts {
    * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
    */
   unquoted?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
+   * The export name of the screen's own named states (`R1States`), when it shows parity items the kit's states don't
+   * reach: a service off, checking, running; a part a fact or an action shows only after it ran.
+   */
+  states?: string;
 }
+
+/** The bindings a named state draws with, over the screen's own fake transport: each replaces the screen's own. */
+export interface R1Bindings {
+  facts?: Record<string, FactBinding>;
+  actions?: Record<string, ActionBinding>;
+  views?: Record<string, (ctx?: unknown) => unknown>;
+}
+
+/**
+ * One named state of a screen, beyond the kit's own (read, reading, read failed, save failed, saving, saved in part).
+ * R1 renders the page in it and checks it as it checks the read state.
+ */
+export interface R1State {
+  /** The parity targets drawn in this state: each must be found in it. An item only a state shows is found there. */
+  shows: readonly string[];
+  /** Puts the screen in the state: starts from forms that are read (conditional rows shown); answers what to draw with. */
+  enter(ctx: { forms: readonly FormBinding<any>[] }): R1Bindings | Promise<R1Bindings>;
+}
+
+/** A screen's named states, by name ("search.local-service#off"): the component module's `R1Parts.states` export. */
+export type R1States = Readonly<Record<string, R1State>>;
 
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
@@ -80,6 +106,7 @@ export interface R1Screen {
   facts?: Record<string, FactBinding>;
   actions?: Record<string, ActionBinding>;
   options?: ScreenFormOptions;
+  states?: R1States;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -311,6 +338,8 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   assert.ok(!parts.actions || actions, `r1: ${screen}: ${parts.component.href} exports no actions "${parts.actions}"`);
   const options = parts.options ? (mod.screen[parts.options] as R1Screen["options"]) : undefined;
   assert.ok(!parts.options || typeof options === "function", `r1: ${screen}: ${parts.component.href} exports no form options "${parts.options}" (ScreenFormOptions)`);
+  const states = parts.states ? (mod.screen[parts.states] as R1States | undefined) : undefined;
+  assert.ok(!parts.states || states, `r1: ${screen}: ${parts.component.href} exports no states "${parts.states}"`);
   return {
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,
@@ -321,6 +350,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     ...(facts ? { facts } : {}),
     ...(actions ? { actions } : {}),
     ...(options ? { options } : {}),
+    ...(states ? { states } : {}),
   };
 }
 
@@ -561,11 +591,29 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
   return quotesOf(text).filter((q) => !skip.includes(q) && !saysQuote(q, texts));
 }
 
+/**
+ * The texts an item's quoted words are looked for in: its marked elements in its own state's render (or the read
+ * state's), and in every named state that draws its mark. A quoted word found in none of them is unsaid.
+ */
+export function textsOfMark(to: string, own: string, named: readonly string[]): string[] {
+  return [own, ...named].flatMap((out) => elementsOf(out, to).map(textOf));
+}
+
+/**
+ * A named state's problems: a `shows` target that isn't one of the screen's parity targets (a typo would pass), or one
+ * its render doesn't mark.
+ */
+export function stateProblems(name: string, state: Pick<R1State, "shows">, targets: ReadonlySet<string>, marks: ReadonlySet<string>): string[] {
+  return state.shows.flatMap((to) =>
+    !targets.has(to) ? [`${name}: ${to} is no parity target of the screen`] : !marks.has(to) ? [`${name}: ${to} isn't drawn in this state`] : [],
+  );
+}
+
 /** Every control in a render (input, button, select, textarea), and whether it is off. */
 const controlsOf = (out: string): { tag: string; off: boolean }[] =>
   [...out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)].map((m) => ({ tag: m[0], off: /\sdisabled(?:=""|\s|>|\/)/.test(m[0]) }));
 
-const marksOf = (out: string): Set<string> => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
+export const marksOf = (out: string): Set<string> => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export interface ParityItem {
@@ -620,9 +668,11 @@ export function missingMarks(
   drawn: ReadonlySet<string>,
   where: Readonly<Record<string, ReadonlySet<string>>>,
   frameDraws: ReadonlySet<string>,
+  /** The marks of the screen's named states (`R1State`): an item one of them draws is found there too. */
+  named: readonly ReadonlySet<string>[] = [],
 ): string[] {
   return items
-    .filter(([, it]) => it.to === null || (notInPage(it.to, screen, frameDraws) === null && !(where[it.to] ?? drawn).has(it.to)))
+    .filter(([, it]) => it.to === null || (notInPage(it.to, screen, frameDraws) === null && !(where[it.to] ?? drawn).has(it.to) && !named.some((m) => m.has(it.to!))))
     .map(([id, it]) => `${id} → ${it.to ?? "(unmapped)"}`);
 }
 
@@ -630,6 +680,30 @@ export function missingMarks(
 export function parityItemsOf(screen: Screen): [string, ParityItem][] {
   const parity: { screens: Record<string, string>; items: Record<string, ParityItem> } = readParity();
   return Object.entries(parity.items).filter(([id]) => parity.screens[id.split("-")[0]!] === screen);
+}
+
+/**
+ * The screen's named states (`R1Parts.states`), each drawn by PageView: from forms over these specs made with the
+ * screen's options and read (conditional rows shown), put in the state by its `enter`, and drawn with the bindings it
+ * answers over the screen's own. In the states' order.
+ */
+export async function drawNamedStates(
+  loaded: R1Screen,
+  page: Page<any>,
+  specs: readonly FormSpec<any>[],
+  html: (f: () => unknown) => string,
+): Promise<{ name: string; out: string; marks: Set<string> }[]> {
+  const { PageView, words, views, editors, facts, actions, options, states } = loaded;
+  const named: { name: string; out: string; marks: Set<string> }[] = [];
+  for (const [name, state] of Object.entries(states ?? {})) {
+    const forms = formsOver(specs, {}, options);
+    for (const f of forms) await f.load();
+    showConditionalRows(forms);
+    const b = await state.enter({ forms });
+    const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: { ...actions, ...b.actions } }));
+    named.push({ name, out, marks: marksOf(out) });
+  }
+  return named;
 }
 
 /**
@@ -642,7 +716,8 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
  *   carry the screen's read-failed words and the save-failed sentence.
  */
 export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
-  const { PageView, words, views, editors, facts, actions, sentences, options } = await loadR1Screen(screen, parts);
+  const loaded = await loadR1Screen(screen, parts);
+  const { PageView, words, views, editors, facts, actions, sentences, options, states } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
@@ -697,6 +772,16 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const partial = render(partForms);
 
     const ready = render(readyForms);
+    // The screen's named states: each from read forms, drawn with the bindings it answers.
+    const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
+    const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
+    const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
+    assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);
+    for (const n of named) {
+      // Read, in a state of its own: nothing busy, no control names the reading line.
+      assert.deepEqual([...n.out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)].map((m) => m[0]), [], `${screen}: something aria-busy in the state ${n.name}`);
+      assert.ok(!new RegExp(`aria-describedby="[^"]*settings-${screen}-not-read`).test(n.out), `${screen}: a control names the reading line in the state ${n.name}`);
+    }
     const where: Record<string, Set<string>> = {
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: marksOf(readFailed),
@@ -706,7 +791,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const frameDraws = frameDrawnParts();
     const both = [...kitDrawnParts()].filter((p) => frameDraws.has(p));
     assert.deepEqual(both, [], `r1: frame: parts both the frame (FRAME_DRAWS) and the kit (src/components/form/) mark`);
-    const missing = missingMarks(screen, items, drawn, where, frameDraws);
+    const missing = missingMarks(screen, items, drawn, where, frameDraws, named.map((n) => n.marks));
     assert.deepEqual(missing, [], `${screen}: parity items missing their data-item mark`);
     const stateMarks: Record<string, Set<string>> = {
       [`frame:${screen}#form`]: drawn,
@@ -832,7 +917,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.equal(cards.length, (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length, `${screen}: a radio drawn outside a choice card the page names`);
     assert.deepEqual(wrong, [], `${screen}: choice cards whose radio isn't named by its title and described by its sentence`);
 
-    // Each item's quoted words are inside its marked element, in the state it shows in.
+    // Each item's quoted words are inside its marked element, in the state it shows in or any named state drawing it.
     const renders: Record<string, string> = {
       [`frame:${screen}#load-error`]: readFailed,
       [`frame:${screen}#save-error`]: saveFailed,
@@ -840,7 +925,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const unsaid: string[] = [];
     for (const [id, it] of items) {
       if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null) continue;
-      const inside = elementsOf(renders[it.to] ?? ready, it.to).map(textOf);
+      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
     assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
@@ -856,7 +941,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         stale.push(`${id}: ${it.to} isn't looked for in the page (${notInPage(it.to, screen, frameDraws)})`);
         continue;
       }
-      const inside = elementsOf(renders[it.to] ?? ready, it.to).map(textOf);
+      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
       for (const word of Object.keys(words).map(plainQuotes)) {
         if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
         else if (saysQuote(word, inside)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);

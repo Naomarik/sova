@@ -8,15 +8,19 @@
 // (server/modes/engine.ts) is covered by its place proof (server/settings-proof/bindings/alignment.test.helper.ts,
 // open-chats). Then a profile's override (stored kept, the profile's value in force, why), a document the strict
 // parse refuses (every field its default), and a scan over every form of import: only the owner reaches the
-// extension's readers, and only the row's GET, a show-only card or a module a declaration names calls the read point.
+// extension's readers, and only the row's GET, a show-only card or a module a declaration names calls the read point,
+// and each setting a caller reads through it (the part of each reader's answer it takes,
+// read-point-picks.test.helper.ts) is one it is a place of, or one it only shows.
 // This replaces the store's rows in server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { importsOf } from "./imports.test.helper";
+import { readsThrough, type Use } from "./read-point-picks.test.helper";
+import { handEdit, type HandEdited } from "./read-point.test.helper";
 import { alignInForce, alignInForcePick, alignSettingsFile, alignSettingsInfo, saveAlignSettingsBody, type AlignInForce } from "../align-settings";
 
 type Id = keyof AlignInForce;
@@ -46,28 +50,22 @@ function reads(id: Id): Record<string, unknown> {
 }
 const all = (v: unknown) => ({ "alignInForce": v, "GET /api/settings/align": v, "a chat with no pick": v });
 
-/** A whole second, so a time set on the file reads back exactly. */
-const STILL = 1_700_000_000;
-const stamp = (file: string) => {
-  const s = statSync(file);
-  return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
-};
 /**
- * By hand: the same file rewritten in place, the field written out even when it is the default, so that nothing a
- * stat shows changes: the same inode, the same byte length (compact JSON padded with spaces; when the field adds
- * more than the owner's indentation frees, the other fields take their shortest values, which this test never
- * reads) and the same time, set back. A reader that caches on the file's time, size or inode misses it.
+ * By hand (the shared handEdit: it reads, rewrites in place keeping the inode, byte length and time, and reads again),
+ * the field written out even when it is the default. When the field adds more than the owner's indentation frees, the other fields take their shortest
+ * values, which this test never reads.
  */
-function handEdit(field: string, v: unknown): void {
+function handEditField<R>(field: string, v: unknown, read: () => R): HandEdited<R> {
   const file = alignSettingsFile();
-  const before = stamp(file);
-  const doc = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  let text = JSON.stringify({ ...doc, [field]: v });
-  if (text.length > before.size) text = JSON.stringify({ ...doc, style: "pm", visuals: true, [field]: v });
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
-  writeFileSync(file, text.padEnd(before.size, " "));
-  utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
+  const size = statSync(file).size;
+  return handEdit(
+    file,
+    (doc) => {
+      const next = { ...doc, [field]: v };
+      return JSON.stringify(next).length <= size ? next : { ...doc, style: "pm", visuals: true, [field]: v };
+    },
+    read,
+  );
 }
 
 describe("align's read point follows every write", () => {
@@ -86,10 +84,9 @@ describe("align's read point follows every write", () => {
         assert.ok(!("error" in saveAlignSettingsBody(body(field, a))));
         assert.deepEqual(reads(id), all(a), "after the first save");
         assert.ok(!("error" in saveAlignSettingsBody(body(field, b))));
-        utimesSync(alignSettingsFile(), STILL, STILL);
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        handEdit(field, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = handEditField(field, a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         assert.equal(alignInForce(null)[id].why, "stored");
       });
 });
@@ -136,10 +133,21 @@ const EXTENSION_ALLOWED: Record<string, { names: string[]; why: string }> = {
 };
 /** The read point's functions. */
 const READ_POINT = ["alignInForce", "alignInForcePick", "alignSettingsInfo"];
-/** Callers that only show or save the settings, and why. */
-const SHOW_ONLY: Record<string, string> = {
-  "server/app.ts": "the row's own GET /api/settings/align",
-  "server/sova-settings.ts": "a Create chat's settings card reads and writes the file as the screen does",
+/** Callers that only show or save the settings, the settings they show, and why. */
+const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = {
+  "server/app.ts": { shows: "all", why: "the row's own GET /api/settings/align" },
+  "server/sova-settings.ts": { shows: "all", why: "a Create chat's settings card reads and writes the file as the screen does" },
+};
+/**
+ * Each function of the read point and the settings one use of its answer reads (read-point-picks.test.helper.ts
+ * usesOf): alignInForce and alignInForcePick by id (whole, all three), the row's read by its settings.
+ */
+const ALL = () => SETTINGS.map((d) => d.id as Id);
+const byId = (u: Use) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field));
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  alignInForce: byId,
+  alignInForcePick: byId,
+  alignSettingsInfo: (u) => ("whole" in u || u.field === "settings" ? ALL() : []),
 };
 
 function files(dir: string): string[] {
@@ -155,7 +163,8 @@ const imports = ["server", "src", "shared", "pi-config/extensions"]
   .map((p) => {
     const path = relative(ROOT, p);
     const from = (spec: string) => (spec.startsWith(".") ? normalize(join(dirname(path), spec)) : spec).replace(/\.tsx?$/, "");
-    return { path, found: importsOf(readFileSync(p, "utf8")).map((i) => ({ from: from(i.spec), names: i.names })) };
+    const text = readFileSync(p, "utf8");
+    return { path, text, found: importsOf(text).map((i) => ({ from: from(i.spec), names: i.names })) };
   });
 const importersOf = (module: string, names: string[]) =>
   imports.filter((f) => f.found.some((i) => i.from === module && i.names.some((n) => n === "*" || names.includes(n)))).map((f) => f.path).sort();
@@ -193,5 +202,27 @@ describe("align has one read point", () => {
     assert.deepEqual(callers.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows an align setting is one of its places: add it to the follower's by");
     // The scan finds what it should: both declared consumers, and both show-only modules still call it.
     for (const m of ["server/modes/engine.ts", "server/chat-manager.ts", ...Object.keys(SHOW_ONLY)]) assert.ok(callers.includes(m), `${m} calls the read point`);
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const stray = importersOf("server/align-settings", READ_POINT)
+      .filter((m) => m !== OWNER && !SHOW_ONLY[m])
+      .flatMap((m) => {
+        const src = imports.find((f) => f.path === m)!;
+        return readsThrough(src.text, READERS, src.found.filter((i) => i.from === "server/align-settings").flatMap((i) => i.names))
+          .filter((id) => !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
+          .map((id) => `${m}: ${id}`);
+      });
+    assert.deepEqual(stray, [], "a module that reads an align setting is one of that setting's places (or shows it, SHOW_ONLY)");
+  });
+
+  test("the reads scan sees each form", () => {
+    assert.deepEqual(Object.keys(READERS).sort(), [...READ_POINT].sort(), "each function of the read point says what it reads");
+    // A snippet takes the readers it names.
+    const r = (text: string) => readsThrough(text, READERS, READ_POINT.filter((n) => new RegExp(`\\b${n}\\b`).test(text)));
+    assert.deepEqual(r('const v = alignInForcePick(pick)["alignment.visuals"].value;'), ["alignment.visuals"]);
+    assert.deepEqual(r("return alignValues(alignInForce(subs, dir));"), ALL().sort());
+    assert.deepEqual(r("const f = alignSettingsInfo().file;"), []);
+    assert.deepEqual(r("read: () => alignSettingsInfo().settings,"), ALL().sort());
   });
 });

@@ -2,8 +2,15 @@
 // credential in its auth.json under its own lock (the store chats and pi /login read) and signs out.
 // Sova answers pi's questions itself: the method menu by the method asked for, the browser route's
 // paste-back from the dialog; pi's own text never reaches the user (quirk P37).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { CredentialSynchronizationError, ModelRuntime, readStoredCredential } from "@earendil-works/pi-coding-agent";
 import type { ProviderKeyStore, ProviderSignIn, SignInHandlers, SignInMethod, SignInOutcome, StoredProviderKey } from "../../../shared/harness";
+import type { UsageProvider } from "../../../shared/protocol";
+import { ACCOUNTS } from "../../../shared/settings/accounts";
+import { inForce } from "../../../shared/settings/in-force";
+import type { InForceOf } from "../../../shared/settings-kit/read-point";
+import { agentRoot } from "../../state-root";
 
 /** The ids of pi's method menu (openai-codex's `select` prompt), by Sova's method (quirk P37). */
 export const PI_METHOD_IDS: Record<SignInMethod, string> = { code: "device_code", browser: "browser" };
@@ -150,5 +157,144 @@ export function piProviderKeys(authPath: () => string, modelsPath: () => string)
         .filter((p) => typeof (p as { auth?: { apiKey?: { login?: unknown } } }).auth?.apiKey?.login === "function")
         .map((p) => ({ id: p.id, name: p.name || p.id }));
     },
+  };
+}
+
+// ---- Settings → Accounts' API keys: the auth.json read point (rule R3) ------------------------------------------
+
+/** The environment variable whose key serves a provider when nothing is saved here (pi reads the same ones). */
+export const ENV_KEYS: Record<string, string> = {
+  anthropic: "ANTHROPIC_API_KEY",
+  openai: "OPENAI_API_KEY",
+  deepseek: "DEEPSEEK_API_KEY",
+  zai: "ZAI_API_KEY",
+  fireworks: "FIREWORKS_API_KEY",
+};
+
+/** The agent directory's pi credential store: `<agent dir>/auth.json` (or a test's own directory). */
+export const piAuthPath = (agentDir: string = agentRoot()): string => join(agentDir, "auth.json");
+
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The settings file read afresh: parsed JSON, or undefined when it is missing or not JSON. */
+function authDocument(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/** A stored credential as pi keeps it: read through pi's readStoredCredential without resolving a key (a `!command` is never run). */
+function storedCredential(provider: string, file: string): { type?: unknown; key?: unknown } | undefined {
+  try {
+    return readStoredCredential(provider, file) as { type?: unknown; key?: unknown } | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The `{ [provider]: keyText }` map of a document's stored API keys: each own provider whose entry is an api_key (a `!command` key's text included, never run); an oauth sign-in is not an API key. */
+function apiKeysOf(doc: Record<string, unknown>, file: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const provider of Object.keys(doc)) {
+    const cred = storedCredential(provider, file);
+    if (cred && cred.type === "api_key" && typeof cred.key === "string" && cred.key !== "") out[provider] = cred.key;
+  }
+  return out;
+}
+
+/** Settings → Accounts' read point answer: the API-key map in force, what is stored and why. */
+export type ApiKeysInForce = InForceOf<"accounts.api-keys">;
+
+/**
+ * The one read point of Settings → Accounts' API keys (rule R3): `auth.json`'s stored API keys as Settings' map
+ * `{ [provider]: keyText }` — every own provider whose entry pi keeps as an api_key (a `!command` key's text is part of
+ * the stored value and is never run), oauth sign-ins left out — what is stored and why, read afresh at every call. A
+ * missing, unreadable, non-JSON or non-object file holds none (the default, {}); a file holding no api_key entry still
+ * reads as stored {}. pi's own runtime reads `auth.json` itself for chats and workers (it is pi's file).
+ */
+export function authInForce(file: string = piAuthPath()): ApiKeysInForce {
+  const doc = authDocument(file);
+  return {
+    "accounts.api-keys": inForce(ACCOUNTS["accounts.api-keys"], {
+      doc,
+      parse: (raw) => (isRec(raw) ? apiKeysOf(raw, file) : undefined),
+    }),
+  };
+}
+
+export interface ApiKeyOptions {
+  file?: string;
+  env?: NodeJS.ProcessEnv;
+  /** The key written in models.json for this provider, as written, when the caller reads it there (a `!command` text is kept as written, never run). */
+  modelsApiKey?: string;
+}
+
+/**
+ * The same read point narrowed to one provider: its API key in force — the one saved in `auth.json` (why "stored",
+ * a `!command` key's text included), else the provider's environment variable (why "inherited", from its name; every
+ * provider whose variable that is is in ENV_KEYS), else `modelsApiKey` when the caller read one from models.json (why
+ * "inherited", from "models.json"), else the default, {}. Another kind of sign-in kept for the provider (oauth) is no
+ * API key and nothing wider serves it. Read afresh at every call.
+ */
+export function apiKeyInForce(provider: string, opts: ApiKeyOptions = {}): ApiKeysInForce {
+  const { file = piAuthPath(), env = process.env, modelsApiKey } = opts;
+  const map = authInForce(file)["accounts.api-keys"].stored;
+  const stored = map === undefined ? undefined : Object.hasOwn(map, provider) ? { [provider]: map[provider]! } : {};
+  const answer = (value: Record<string, unknown>, why: "stored" | "inherited" | "default", from?: string): ApiKeysInForce => ({
+    "accounts.api-keys": { value, why, stored, ...(from ? { from } : {}) },
+  });
+  if (stored && Object.hasOwn(stored, provider)) return answer({ [provider]: stored[provider]! }, "stored");
+  if (storedKeyOf(provider, file).kind === "other") return answer({}, "default");
+  const envName = ENV_KEYS[provider];
+  const envValue = envName ? env[envName] : undefined;
+  if (typeof envValue === "string" && envValue !== "") return answer({ [provider]: envValue }, "inherited", envName);
+  if (typeof modelsApiKey === "string" && modelsApiKey !== "") return answer({ [provider]: modelsApiKey }, "inherited", "models.json");
+  return answer({}, "default");
+}
+
+/** The JWT claim OpenAI keeps the account's profile under. */
+const OPENAI_PROFILE_CLAIM = "https://api.openai.com/profile";
+const EMAIL = /^[^\s@]{1,128}@[^\s@]{1,253}$/;
+
+/**
+ * An OpenAI access token's email (`https://api.openai.com/profile` → `email`), decoded from its
+ * payload and nothing else: no signature is checked, as this is a label. Anything that isn't a
+ * plain email address gives nothing.
+ */
+export function emailOf(token: unknown): { email?: string } {
+  if (typeof token !== "string") return {};
+  const payload = token.split(".")[1];
+  if (!payload) return {};
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    const email = isRec(claims) && isRec(claims[OPENAI_PROFILE_CLAIM]) ? claims[OPENAI_PROFILE_CLAIM].email : undefined;
+    return typeof email === "string" && EMAIL.test(email) ? { email } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** auth.json keys fetch.ts reads an API key from, by usage provider. */
+const API_KEY_ENTRIES: [string, UsageProvider["id"]][] = [["ollama-cloud", "ollama"], ["zai", "zai"], ["deepseek", "deepseek"]];
+
+/** What pi's auth.json says for the usage view: the OpenAI sign-in's expiry and email, and which providers' keys are stored — numbers, flags and the one email label, never a token or key. */
+export interface PiAuthFacts {
+  openai?: { expiresAt?: number; email?: string };
+  apiKeys: UsageProvider["id"][];
+}
+
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const has = (v: unknown): boolean => typeof v === "string" && v.length > 0;
+
+/** The auth.json facts the usage view reads (§app.usage): its openai-codex sign-in and stored API keys, read afresh at every call; undefined when the file is missing, unreadable or not an object. */
+export function piAuthFacts(file: string = piAuthPath()): PiAuthFacts | undefined {
+  const doc = authDocument(file);
+  if (!isRec(doc)) return undefined;
+  const codex = doc["openai-codex"];
+  return {
+    ...(isRec(codex) && has(codex.access) ? { openai: { expiresAt: num(codex.expires), ...emailOf(codex.access) } } : {}),
+    apiKeys: API_KEY_ENTRIES.filter(([key]) => isRec(doc[key]) && has((doc[key] as Record<string, unknown>).key)).map(([, id]) => id),
   };
 }

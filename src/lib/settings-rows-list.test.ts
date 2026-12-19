@@ -66,7 +66,7 @@ describe("list row", () => {
     assert.deepEqual(field.value(), ["~/work", "relative"], "the draft items stay while the list fails its rule");
     const out = html(() => rows.ListRow({ field }));
     assert.equal(count(out, /class="field-error"/g), 1);
-    assert.match(out, /<span class="field-error" id="setting-decisions\.exclusions-error">"relative" isn't a full path\. Start it with \/ or ~\/\.<\/span>/);
+    assert.match(out, /<span class="field-error" id="setting-decisions\.exclusions-error" data-item="decisions\.exclusions#problems">"relative" isn't a full path\. Start it with \/ or ~\/\.<\/span>/);
     assert.equal(count(out, /aria-invalid="true"/g), 2);
     assert.equal(attr(out, "input", "aria-describedby"), "setting-decisions.exclusions-error setting-decisions.exclusions-changed setting-decisions.exclusions-hint");
     assert.equal(attr(out, "input", "value"), "~/work");

@@ -18,6 +18,8 @@ interface FieldProps {
   ruleLabel?: string;
   /** A problem the form knows that no rule says (a duplicate name, a save that failed). Wins over the rule's. */
   error?: string | null;
+  /** The problem line's `data-item` mark (a Settings row's `<id>#problems`), when the page's parity names it. */
+  errorMark?: string;
   /** Drawn beside the control, in a row of class `afterClass` (both, or neither): a live "Now: 3 of 10 running.". */
   after?: JSX.Element;
   afterClass?: string;
@@ -30,7 +32,7 @@ interface FieldProps {
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "hideLabel", "hint", "rule", "ruleLabel", "error", "after", "afterClass", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorMark", "after", "afterClass", "describedBy", "class", "id"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
@@ -66,7 +68,7 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
         </span>
       </Show>
       <Show when={problem()}>
-        <span class="field-error" id={`${id}-error`}>
+        <span class="field-error" id={`${id}-error`} data-item={p.errorMark}>
           {problem()}
         </span>
       </Show>

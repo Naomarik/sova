@@ -40,7 +40,14 @@ export const GROUPS = [
     title: "Chat processes",
     // The end-to-end trial: Sova and its chats started as real programs and driven from outside, so
     // what it reaches is never in its import closure.
-    files: ["server/chat-runtime/trial-*.integration.test.ts", "server/settings-proof/project-session-modes.integration.test.ts", "server/settings-proof/team-role-fallback.integration.test.ts", "server/settings-proof/experimental-teams.integration.test.ts"],
+    files: [
+      "server/chat-runtime/trial-*.integration.test.ts",
+      "server/settings-proof/project-session-modes.integration.test.ts",
+      "server/settings-proof/team-role-fallback.integration.test.ts",
+      "server/settings-proof/experimental-teams.integration.test.ts",
+      "server/settings-proof/summaries-pi.integration.test.ts",
+      "server/overseer-memory-claude.integration.test.ts",
+    ],
     except: [],
     landing: "triggered",
     triggers: [
@@ -55,6 +62,14 @@ export const GROUPS = [
       // And its check of a team role's fallback after start: the out-of-usage classifier, and the words the team's events read in.
       "pi-config/extensions/provider-limits/**",
       "server/reports.ts",
+      // And its check of the summary line's pi summarizer, and of the Overseer's memory switch with its conversation closed.
+      "shared/settings/summaries.ts",
+      "server/topic-outline-settings.ts",
+      "pi-config/extensions/topic-outline/**",
+      "shared/settings/overseer.ts",
+      "server/memory/**",
+      "pi-config/extensions/claude-code/**",
+      "shared/memory.ts",
       // The settings proof's split reviewed lists, read when the trial's proof checks call proveOnePlace.
       "server/settings-proof/none/**",
       "server/settings-proof/restart/**",
@@ -82,7 +97,6 @@ export const GROUPS = [
       "scripts/fake-claude.mjs",
       "scripts/stop-chats.ts",
       "pi-config/extensions/subagents/**",
-      "pi-config/extensions/claude-code/**",
       "pi-config/extensions/btw/**",
       "pi-config/extensions/explain/**",
       "pi-config/extensions/compact-handoff/**",

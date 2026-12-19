@@ -326,6 +326,12 @@ export interface ConfirmAsk {
   question: ConfirmQuestion;
   options: readonly ConfirmOptionAsk[];
   gate?: ConfirmGate;
+  /**
+   * The confirm group's declared accessible name (item 131), already filled from item 101's values when its
+   * declaration's `confirmName` had placeholders (General's "Confirm the restart"). Left out, the group is named
+   * `${name}?`.
+   */
+  name?: string;
 }
 
 /**
@@ -540,8 +546,19 @@ export interface ButtonRowProps {
   confirmCopy?: {
     confirm?: string;
     cancel?: string;
+    /**
+     * The open confirm group's accessible name in this placement (item 131), overriding the declaration's
+     * `confirmName` or the `${name}?` fallback; `{…}` placeholders filled from the action's item 101 values. Plain
+     * data, read on each render (so a screen's reactive expression fits: General's "Confirm going back to v0.18.2").
+     */
+    name?: string;
     parts?: { question?: string; yes?: string; cancel?: string };
   };
+  /**
+   * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
+   * Now, Read Their Notes, Cancel); left out, it follows the confirm and Cancel buttons as before. Plain data.
+   */
+  confirmActionBeforeCancel?: boolean;
   /**
    * One more declared action drawn inside the confirm beside the confirm and cancel buttons (General's "Read Their
    * Notes", general.version#read-notes): its own ButtonRow with its own mark and label from its declaration, disabled

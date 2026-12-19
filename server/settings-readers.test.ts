@@ -16,7 +16,10 @@ const ROOT = join(import.meta.dirname, "..");
  * owner, and the store's own generated test scans that only the owner opens the file and only its places, the row's
  * read or a show-only module call the read point. Such a store leaves READERS and NOT_PLACES.
  */
-const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts" };
+const READ_POINTS: Partial<Record<StoreId, string>> = {
+  align: "server/settings-proof/read-point-align.test.ts",
+  memory: "server/settings-proof/read-point-memory.test.ts",
+};
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -131,7 +134,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("decisions").includes("server/reconcile.ts"), "a namespace's member counts");
   assert.ok(readersOf("decisions").includes("server/message-labeller-wiring.ts"), "a reader handed on, not called, counts");
   assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");
-  assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
+  assert.ok(readersOf("voice-settings").includes("server/voice/service.ts"), "an import beside its module (./settings) counts");
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
   assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
   assert.ok(!readersOf("peers", false, "frontDoor").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
@@ -141,7 +144,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("peers").includes("server/create-settings-run.ts"), "the mesh's state as handed to a Create chat counts");
   assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
-  assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
+  assert.ok(!readersOf("voice-settings").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Voice's");
   assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
   assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");

@@ -274,7 +274,37 @@ export const choiceOf = (raw: unknown) => {
 export type Dec = ReturnType<typeof normalizeDecisionSettings>;
 export type Baton = ReturnType<typeof readBatonSettings>;
 export type Mem = ReturnType<typeof normalizeMemorySettings>;
-export const mem = (pick: (s: Mem) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "memory", pick, ...more });
+/**
+ * Settings → Memory's file read by hand, as its owner read it before it moved onto the in-force rule
+ * (server/memory/settings.ts memoryInForce): each slot that doesn't parse takes its default alone, and an older file's
+ * size saved beside its default type is that type's size while `sizes` names none for it. The owner now reads
+ * through the rule, so the rule and the owner are both held to this (Owner.expect) instead of to each other.
+ */
+export function memoryByHand(value: unknown): Mem {
+  const rec = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+  const size = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 8 && v <= 512; // MEMORY_SIZE_MIN, MEMORY_SIZE_MAX, written out
+  const type = (v: unknown): v is "uniichat" | "zoomable" => v === "uniichat" || v === "zoomable";
+  const out: Mem = { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null }, sizes: { uniichat: 128, zoomable: 32 } };
+  if (!rec(value)) return out;
+  const s = rec(value.summarizer) ? value.summarizer : undefined;
+  if (s) {
+    const p = parseChoice(s.primary);
+    if (!("error" in p)) out.summarizer.primary = p;
+    if (s.fallback !== null && s.fallback !== undefined) {
+      const f = parseChoice(s.fallback);
+      if (!("error" in f)) out.summarizer.fallback = f;
+    }
+  }
+  const sizes = rec(value.sizes) ? value.sizes : {};
+  for (const t of ["uniichat", "zoomable"] as const) if (size(sizes[t])) out.sizes![t] = sizes[t];
+  const d = rec(value.default) ? value.default : undefined;
+  if (d && type(d.type)) {
+    out.default = { type: d.type };
+    if (size(d.size) && sizes[d.type] === undefined) out.sizes![d.type] = d.size;
+  }
+  return out;
+}
+export const mem = (pick: (s: Mem) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "memory", pick, expect: (doc) => pick(memoryByHand(doc)), ...more });
 export const WORKERS = [{ backend: "pi", model: "prov/m", effort: "off" }, { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" }, { backend: "pi", model: "m", effort: "nope" }];
 /** A whole-file strict parse, its defaults when it refuses. */
 export const strictOr = <T>(parse: (v: unknown) => T | { error: string }, doc: unknown, defaults: T): T => {

@@ -19,6 +19,7 @@ import { jevKeyInForce } from "../decide-secret";
 import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
 import { mcpListInForce } from "../mcp/config";
+import { modelPolicyInForce } from "../model-policy";
 import { mcpRowInForce } from "../mcp/store";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
@@ -58,6 +59,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-rows": { by: "server/mcp/store.ts#mcpRowInForce", read: () => mcpRowInForce({ kind: "computer" }, "read-point-row") },
   // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
+  // The Models policy: model-policy.json's four lists (model-policy.json's legacy fallback while it is missing).
+  "model-policy": { by: "server/model-policy.ts#modelPolicyInForce", read: () => modelPolicyInForce() },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
   // The Overseer's settings: each of overseer.json's eighteen settings (a missing or malformed file holds every default).
@@ -82,7 +85,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "baton",
-      "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
+      "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "claude-accounts", "claude-pool", "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",

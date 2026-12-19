@@ -1,26 +1,26 @@
 // Run: pnpm test -- src/lib/search-live.browser.test.ts (Solid's reactive build).
-// Settings → Search's live part (src/lib/search-screen.ts: createSearchLive, standingTransport, searchStartAction)
-// under Solid's reactive build, DOM-free: a saved switch change announces once through the app's own live region and
-// the PUT's answer becomes the standing; a failed change does neither; a change made elsewhere reaches the switch;
-// the standing is read again at 5 s and at 1.5 s while the service is settling; Try Again's answer becomes the
-// standing; a failed first form read heals from the poll. This file is the proof of SRC-006's announcement, which
-// goes through the app's live region and is not drawn in the page.
-// Time (R6): about 0.2-0.5 s fresh (bun + Solid's browser build + mock timers; no browser, no DOM).
+// Settings → Search's whole wiring (src/lib/search-screen.ts createSearchScreen: poll, form over the standing
+// transport, createSearchLive, Try Again, views' source) under Solid's reactive build, DOM-free: a saved switch
+// change announces once through the app's live region and its PUT answer becomes the standing; a failed change does
+// neither; a change made elsewhere reaches the switch; the standing is read again at 5 s and at 1.5 s while the
+// service is settling; Try Again's answer becomes the standing; a failed first form read heals from the poll; the
+// default announce is the app's own live region. This file is the proof of SRC-006's announcement, which goes
+// through the app's live region and is not drawn in the page.
+// Time (R6): about 0.2-0.8 s fresh (bun + Solid's browser build + mock timers; no browser, no DOM).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 import type { LocalSearchState, SearchSettingsInfo, SearchSourceInfo, WebHelperInfo } from "../../shared/protocol";
-import type { FormBinding, Transport } from "../../shared/settings-kit";
+import type { Transport } from "../../shared/settings-kit";
+import type { SearchScreen } from "./search-screen";
 import type { Cells } from "./settings-kit/cells";
 
 // createPoll listens for visibility changes; a bare stand-in is enough here.
 (globalThis as { document?: unknown }).document ??= { hidden: false, addEventListener() {}, removeEventListener() {} };
 
 const solid = await import("solid-js");
-const { createPoll } = await import("./poll");
-const { createForm } = await import("./settings-kit/form");
-const { SEARCH_FORM } = await import("./settings-forms/search");
-const { createSearchLive, standingTransport, searchStartAction, SEARCH_POLL_MS, SEARCH_SETTLING_MS } = await import("./search-screen");
+const { createSearchScreen, SEARCH_POLL_MS, SEARCH_SETTLING_MS } = await import("./search-screen");
+const { announcement, unannounce } = await import("./ui-state");
 
 /** Solid's signals as the form's cells (the page's side, src/lib/settings-kit/solid.ts, without the API graph). */
 const cells: Cells = {
@@ -74,6 +74,8 @@ interface MountOptions {
   failFormGets?: number;
   /** What Try Again's POST answers, or null for a 409 refusal. */
   startInfo?: SearchSettingsInfo | null;
+  /** Use the screen's default announce (the app's own live region, ui-state `announcement()`) instead of a spy. */
+  defaultAnnounce?: boolean;
 }
 
 function mount(opts: MountOptions) {
@@ -110,26 +112,30 @@ function mount(opts: MountOptions) {
     return new Response("no route", { status: 404 });
   };
 
-  let poll!: ReturnType<typeof createPoll<SearchSettingsInfo>>;
-  let form!: FormBinding<"search.local-service">;
-  let live!: ReturnType<typeof createSearchLive>;
+  let screen!: SearchScreen;
   const dispose = solid.createRoot((d) => {
-    poll = createPoll<SearchSettingsInfo>(async () => {
-      calls.poll++;
-      if (failPoll) throw new Error("The server isn't reachable.");
-      return server;
-    }, SEARCH_POLL_MS);
-    form = createForm(SEARCH_FORM, standingTransport(transport, poll), cells);
-    const field = form.field("search.local-service");
-    live = createSearchLive({ poll, form, field, announce: (words) => announces.push(words), hidden: () => false });
+    screen = createSearchScreen({
+      fetcher: async () => {
+        calls.poll++;
+        if (failPoll) throw new Error("The server isn't reachable.");
+        return server;
+      },
+      transport,
+      cells,
+      copy: async () => true,
+      ...(opts.defaultAnnounce ? {} : { announce: (words: string) => announces.push(words) }),
+      hidden: () => false,
+    });
     return d;
   });
 
   return {
-    poll,
-    form,
-    field: () => form.field("search.local-service"),
-    live,
+    screen,
+    poll: screen.poll,
+    form: screen.form,
+    field: () => screen.field,
+    live: screen.live,
+    action: screen.action,
     announces,
     calls,
     transport,
@@ -197,7 +203,7 @@ test("a change made elsewhere reaches the switch on the poll", async () => {
     await flush();
     assert.equal(w.field().saved(), false);
     w.setServer(info(true));
-    mock.timers.tick(SEARCH_POLL_MS);
+    mock.timers.tick(5000);
     await flush();
     assert.equal(w.calls.poll, 2, "the 5 s poll read again");
     assert.equal(w.poll.data()?.settings.localService, true);
@@ -209,12 +215,15 @@ test("a change made elsewhere reaches the switch on the poll", async () => {
 });
 
 test("the standing is read again at 5 s, and at 1.5 s while the service is settling", async () => {
+  // The two intervals are pinned: the screen reads again every 5 s, and every 1.5 s while settling.
+  assert.equal(SEARCH_POLL_MS, 5000);
+  assert.equal(SEARCH_SETTLING_MS, 1500);
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const moving = mount({ initial: () => info(true, { phase: "building", busy: true }) });
     await flush();
     assert.equal(moving.calls.poll, 1);
-    mock.timers.tick(SEARCH_SETTLING_MS);
+    mock.timers.tick(1500);
     await flush();
     assert.equal(moving.calls.poll, 2, "settling reads again at 1.5 s");
     moving.dispose();
@@ -222,10 +231,10 @@ test("the standing is read again at 5 s, and at 1.5 s while the service is settl
     const idle = mount({ initial: () => info(false) });
     await flush();
     assert.equal(idle.calls.poll, 1);
-    mock.timers.tick(SEARCH_SETTLING_MS);
+    mock.timers.tick(1500);
     await flush();
     assert.equal(idle.calls.poll, 1, "no settling read while nothing moves");
-    mock.timers.tick(SEARCH_POLL_MS);
+    mock.timers.tick(5000);
     await flush();
     assert.equal(idle.calls.poll, 2, "the standing is read again at 5 s");
     idle.dispose();
@@ -238,8 +247,7 @@ test("Try Again's answer becomes the standing, and its refusal is said in its ow
   const running = info(true, { phase: "running" });
   const w = mount({ initial: () => info(true, { phase: "cant-start", why: "no container engine" }), startInfo: running });
   await flush();
-  const action = searchStartAction(w.poll, w.form, w.transport, cells);
-  const out = await action.press(async () => true);
+  const out = await w.action.press(async () => true);
   assert.equal(out.status, "saved");
   assert.equal(w.calls.start, 1);
   assert.equal(w.poll.data()?.local.phase, "running", "Try Again's answer is the standing");
@@ -250,9 +258,8 @@ test("Try Again's answer becomes the standing, and its refusal is said in its ow
   const refused = mount({ initial: () => info(true, { phase: "cant-start" }), startInfo: null });
   await flush();
   const before = refused.poll.data();
-  const no = searchStartAction(refused.poll, refused.form, refused.transport, cells);
-  assert.equal((await no.press(async () => true)).status, "refused");
-  assert.equal(no.error()?.message, "Couldn't start the local search service. The engine isn't ready.");
+  assert.equal((await refused.action.press(async () => true)).status, "refused");
+  assert.equal(refused.action.error()?.message, "Couldn't start the local search service. The engine isn't ready.");
   assert.equal(refused.poll.data(), before, "a refusal leaves the standing");
   refused.dispose();
 });
@@ -264,4 +271,25 @@ test("a failed first form read heals when the poll brings the standing", async (
   assert.equal(w.field().saved(), true, "the form recovered from the poll's standing");
   assert.equal(w.calls.get, 2, "the form read again after the failure");
   w.dispose();
+});
+
+test("the screen's default announce is the app's own live region", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    unannounce(announcement());
+    const w = mount({ initial: () => info(false), defaultAnnounce: true });
+    await flush();
+    w.field().pick(true);
+    await w.form.save();
+    await flush();
+    assert.equal(announcement(), "Local search service on.", "the save spoke through ui-state's live region");
+    w.field().pick(false);
+    await w.form.save();
+    await flush();
+    assert.equal(announcement(), "Local search service off.");
+    unannounce(announcement());
+    w.dispose();
+  } finally {
+    mock.timers.reset();
+  }
 });

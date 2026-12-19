@@ -2,11 +2,14 @@ import { createEffect, onCleanup } from "solid-js";
 import type { SearchSettingsInfo } from "../../shared/protocol";
 import { SEARCH } from "../../shared/settings/search";
 import type { ActionBinding, FieldBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
-import type { Poll } from "./poll";
+import { createPoll, type Poll } from "./poll";
 import { settling, startFailure, switchedAnnouncement } from "./search-settings";
 import { createAction } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
 import { route, type RouteAnswer } from "./settings-kit/http";
+import { SEARCH_FORM } from "./settings-forms/search";
+import { announce as appAnnounce } from "./ui-state";
 
 /**
  * What Settings → Search's screen views read: the last good standing the tab polled, the immediate switch's
@@ -132,4 +135,51 @@ export function searchStartAction(
     cells,
     { disabled: () => (!form.loaded() ? "Not read yet." : form.saving() ? "Saving…" : null) },
   );
+}
+
+export interface SearchScreenOptions {
+  /** The route the poll (and, through the form's transport, the form) reads. */
+  fetcher: () => Promise<SearchSettingsInfo>;
+  /** The page's transport, before the standing wrapper. */
+  transport: Transport;
+  cells: Cells;
+  copy: (text: string) => Promise<boolean>;
+  /** The screen's live region; defaults to the app's own `announce` (src/lib/ui-state.ts). */
+  announce?: (text: string) => void;
+  /** Whether the tab is hidden; passed to the live part. */
+  hidden?: () => boolean;
+  load?: boolean;
+}
+
+export interface SearchScreen {
+  poll: Poll<SearchSettingsInfo>;
+  form: FormBinding<"search.local-service">;
+  field: FieldBinding<boolean>;
+  live: SearchLive;
+  action: ActionBinding;
+  source: SearchViewSource;
+}
+
+/**
+ * Settings → Search's whole wiring, DOM-free (call inside a reactive owner): the poll (every 5 s), the immediate
+ * form over the standing transport (its GET/PUT answers feed the poll), the live part (createSearchLive with the
+ * app's own live region `announce`), Try Again (searchStartAction) and the views' source. SearchSettings.tsx only
+ * renders PageView over this; src/lib/search-live.browser.test.ts drives this same function, so skipping the live
+ * part (or its timers), a silent announce or a plain transport each turns tests red.
+ */
+export function createSearchScreen(opts: SearchScreenOptions): SearchScreen {
+  const poll = createPoll<SearchSettingsInfo>(opts.fetcher, SEARCH_POLL_MS);
+  const form = createForm(SEARCH_FORM, standingTransport(opts.transport, poll), opts.cells);
+  const field = form.field("search.local-service");
+  const live = createSearchLive({
+    poll,
+    form,
+    field,
+    announce: opts.announce ?? appAnnounce,
+    ...(opts.hidden ? { hidden: opts.hidden } : {}),
+    ...(opts.load === undefined ? {} : { load: opts.load }),
+  });
+  const action = searchStartAction(poll, form, opts.transport, opts.cells);
+  const source: SearchViewSource = { info: poll.data, readError: live.readError, action, copy: opts.copy };
+  return { poll, form, field, live, action, source };
 }

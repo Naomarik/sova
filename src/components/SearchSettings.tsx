@@ -1,9 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
-import type { SearchSettingsInfo } from "../../shared/protocol";
 import { SEARCH } from "../../shared/settings/search";
 import { getSearchSettings } from "../lib/api";
-import { createPoll } from "../lib/poll";
-import { createSearchLive, searchStartAction, standingTransport, SEARCH_POLL_MS, type SearchViewSource } from "../lib/search-screen";
+import { createSearchScreen, type SearchViewSource } from "../lib/search-screen";
 import {
   canRetry,
   engineLine,
@@ -17,11 +15,9 @@ import {
   tallyLine,
   type ChipTone,
 } from "../lib/search-settings";
-import { createForm } from "../lib/settings-kit/form";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
-import { SEARCH_FORM } from "../lib/settings-forms/search";
 import { PAGE } from "../lib/settings-pages/search";
-import { announce, copyText } from "../lib/ui-state";
+import { copyText } from "../lib/ui-state";
 import { ButtonRow } from "./form/rows";
 import { PageView, type FormWords } from "./form/page";
 import { Banner } from "./ui";
@@ -249,18 +245,12 @@ export function makeSearchViews(source: SearchViewSource): Readonly<Record<strin
  * errors. The switch saves at once; Try Again acts at once.
  */
 export function SearchSettings() {
-  const poll = createPoll<SearchSettingsInfo>(getSearchSettings, SEARCH_POLL_MS);
-  const form = createForm(SEARCH_FORM, standingTransport(pageTransport, poll), solidCells);
-  const field = form.field("search.local-service");
-  const live = createSearchLive({ poll, form, field, announce });
-  const action = searchStartAction(poll, form, pageTransport, solidCells);
-
-  const source: SearchViewSource = {
-    info: poll.data,
-    readError: live.readError,
-    action,
+  const { form, source } = createSearchScreen({
+    fetcher: getSearchSettings,
+    transport: pageTransport,
+    cells: solidCells,
     copy: (text) => copyText(text, "Path copied."),
-  };
+  });
   const views = makeSearchViews(source);
 
   return (

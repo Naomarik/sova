@@ -1,4 +1,4 @@
-import { createSignal, onCleanup } from "solid-js";
+import { createSignal, onCleanup, onMount } from "solid-js";
 import type { DecisionProbeResult, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
 import type { ActionBinding, FieldBinding, FormBinding, SaveFailure } from "../../shared/settings-kit";
 import type { PlacedWarnings } from "./decision-form";
@@ -86,4 +86,34 @@ export function fallbackNoneField(field: FieldBinding<any>): FieldBinding<boolea
       if (on) f.pick(null);
     },
   } as unknown as FieldBinding<boolean>;
+}
+
+
+/** The live wiring a screen mounts: open on mount, close on leaving, and the forms the page draws. */
+export interface DecisionScreenLive {
+  forms: readonly FormBinding<any>[];
+  open(): Promise<void>;
+  close(): void;
+}
+export function createDecisionScreenWiring(live: DecisionScreenLive): { forms: readonly FormBinding<any>[] } {
+  onMount(() => void live.open());
+  onCleanup(() => live.close());
+  return { forms: live.forms };
+}
+
+/** The Remove Key confirm: pressing Remove asks, and a removal that lands closes the question; a failure leaves it open. */
+export async function confirmAndRemoveKey(removeAction: ActionBinding, ui: KeyAreaState, ask: (question: string) => Promise<boolean>): Promise<void> {
+  const out = await removeAction.press(ask);
+  if (out.status === "saved") ui.setConfirm(null);
+}
+
+/** Cancel in the key box: the typed key is discarded and the box closes. */
+export function cancelKeyEdit(keyForm: { discard(): void }, ui: KeyAreaState): void {
+  keyForm.discard();
+  ui.setEditing(false);
+}
+
+/** Check Again: reads the model list again through the source. */
+export function checkAgainOptions(source: DecisionSource): void {
+  void source.readOptions?.();
 }

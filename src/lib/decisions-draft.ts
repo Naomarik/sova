@@ -117,9 +117,10 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
       probeError.set(null);
       const a = await route<DecisionProbeResult>(t, "/api/settings/decisions/probe", { method: "POST" });
       if (!a.ok) {
+        // The result line says the route's failure once; the action stays without an error of its own.
         probe.set(null);
         probeError.set(a.message);
-        return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
+        return { status: "skipped", why: "clean" };
       }
       probe.set(a.body);
       // The probe also checked the key: show that at once, then take the server's own status.
@@ -165,6 +166,8 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
       const a = await route<DecisionKeyInfo>(t, "/api/settings/decisions/key", { method: "DELETE" });
       if (!a.ok) return { status: a.outcome, message: `${sentence(a.message)} The key is still stored.`, partial: false, ...(a.status ? { http: a.status } : {}) };
       info.set(info.get() ? { ...info.get()!, key: a.body } : info.get());
+      // The box comes back empty after a removal: the earlier save's "Saved." (atOnce) goes with it.
+      keyForm.discard();
       say("Jev key removed.");
       void readInfo();
       return { status: "saved", notes: [] };

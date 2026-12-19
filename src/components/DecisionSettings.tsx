@@ -1,4 +1,4 @@
-import { For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { DecisionKeyInfo } from "../../shared/protocol";
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
@@ -16,12 +16,11 @@ import {
   DECISIONS_FORM_OPTIONS,
   decisionsForm,
   decisionsKeyForm,
-  closeDecisionsLive,
+  decisionsLive,
   liveDecisionActions,
   liveDecisionSource,
-  openDecisionsLive,
 } from "../lib/decisions-draft";
-import { createKeyAreaState, fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
+import { cancelKeyEdit, checkAgainOptions, confirmAndRemoveKey, createDecisionScreenWiring, createKeyAreaState, fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
@@ -286,11 +285,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         setConfirm({ question, resolve });
       });
     const pressRemove = () => {
-      void removeAction()
-        .press(ask)
-        .then((out) => {
-          if (out.status === "saved") setConfirm(null);
-        });
+      void confirmAndRemoveKey(removeAction(), keyArea, ask);
     };
     const reply = (yes: boolean) => {
       const c = confirm();
@@ -322,10 +317,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                 data-item="decisions.jev-key#cancel"
                 aria-describedby={readingId(field) || undefined}
                 disabled={busy() || field.disabled() !== null}
-                onClick={() => {
-                  keyForm().discard();
-                  setEditing(false);
-                }}
+                onClick={() => cancelKeyEdit(keyForm(), keyArea)}
               >
                 Cancel
               </button>
@@ -440,7 +432,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
               title="Couldn't check which models are offered."
               body="Your saved choice stays, marked not verified."
               action={
-                <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} onClick={() => void source().readOptions?.()}>
+                <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} onClick={() => checkAgainOptions(source())}>
                   Check Again
                 </button>
               }
@@ -504,12 +496,11 @@ export { DECISIONS_FORM_OPTIONS };
  * area and fallback model are its G3 editors over kit rows, and the read-only lines are its views.
  */
 export function DecisionSettingsSection() {
-  onMount(() => void openDecisionsLive());
-  onCleanup(() => closeDecisionsLive());
+  const wiring = createDecisionScreenWiring(decisionsLive);
   return (
     <PageView
       page={PAGE}
-      forms={[decisionsForm, decisionsKeyForm]}
+      forms={wiring.forms}
       words={DECISIONS_WORDS}
       views={DECISIONS_VIEWS}
       editors={DECISIONS_EDITORS}

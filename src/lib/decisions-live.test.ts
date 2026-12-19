@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { DecisionKeyInfo, DecisionProbeResult, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import { createDecisionsLive } from "./decisions-draft";
+import { cancelKeyEdit, checkAgainOptions, confirmAndRemoveKey } from "./decisions-screen";
 import { fallbackNoneField } from "./decisions-screen";
 import { plainCells } from "./settings-kit/cells";
 
@@ -39,6 +40,7 @@ interface ServerOpts {
   putHangs?: boolean;
   rejectKey?: boolean;
   removeFails?: boolean;
+  probeFails?: boolean;
   warnings?: string[];
 }
 
@@ -82,7 +84,10 @@ function server(o: ServerOpts = {}) {
       s.key = { present: false, status: "absent" };
       return Response.json(s.key);
     }
-    if (path === "/api/settings/decisions/probe" && method === "POST") return Response.json(probe());
+    if (path === "/api/settings/decisions/probe" && method === "POST") {
+      if (o.probeFails) return Response.json({ error: "probe broke" }, { status: 500 });
+      return Response.json(probe());
+    }
     return new Response("no route", { status: 404 });
   };
   return { s, t, info };
@@ -283,4 +288,78 @@ test("leaving and reopening the screen clears the Test Decisions result, the las
   assert.equal(live.source.notes(), null, "reopening shows no old notes");
   const reopened = live.keyForm.field("decisions.jev-key" as never) as unknown as { text(): string };
   assert.equal(reopened.text(), "", "reopening starts with an empty key box");
+});
+
+test("a failing Test Decisions route says its reason once (the result line only; the action carries no error of its own)", async () => {
+  const { live } = liveFor({ chainReady: true, probeFails: true });
+  await live.open();
+  const out = await live.actions.test.press(() => Promise.resolve(true));
+  assert.equal(out.status, "skipped");
+  assert.equal(live.source.probe(), null);
+  assert.match(live.source.probeError() ?? "", /probe broke/);
+  assert.equal(live.actions.test.error(), null, "the button row draws no second copy of the reason");
+});
+
+test("removing a saved key clears the earlier save's 'Saved.' line under the key box", async () => {
+  const { live } = liveFor();
+  await live.open();
+  const field = live.keyForm.field("decisions.jev-key" as never) as unknown as {
+    input(raw: string): void;
+    atOnce(): { state: string } | null;
+  };
+  field.input(`ts_${"a".repeat(32)}`);
+  assert.equal((await live.actions.saveKey.press(() => Promise.resolve(true))).status, "saved");
+  assert.equal(field.atOnce()?.state, "saved", "the save lands with its Saved. line");
+  assert.equal((await live.actions.removeKey.press(() => Promise.resolve(true))).status, "saved");
+  assert.equal(field.atOnce(), null, "the box comes back with no earlier Saved. line");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(live.source.info()?.key.present, false, "the key is gone");
+});
+
+test("a removal that lands closes the Remove Key question; a failed one leaves it open", async () => {
+  const ui = (question: string | null) => {
+    let confirm: { question: string; resolve: (yes: boolean) => void } | null = question ? { question, resolve() {} } : null;
+    return {
+      editing: () => false,
+      setEditing() {},
+      confirm: () => confirm,
+      setConfirm: (next: typeof confirm) => {
+        confirm = next;
+      },
+    };
+  };
+  const action = (status: "saved" | "failed") =>
+    ({ press: async () => (status === "saved" ? { status: "saved", notes: [] } : { status: "failed", message: "no", partial: false }) }) as never;
+  const landed = ui("Remove Key?");
+  await confirmAndRemoveKey(action("saved"), landed, () => Promise.resolve(true));
+  assert.equal(landed.confirm(), null, "a removal that lands closes the question");
+  const failed = ui("Remove Key?");
+  await confirmAndRemoveKey(action("failed"), failed, () => Promise.resolve(true));
+  assert.ok(failed.confirm() !== null, "a failed removal leaves the question open");
+});
+
+test("Cancel in the key box discards what was typed and closes the box", async () => {
+  const { live } = liveFor();
+  await live.open();
+  const field = live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void; text(): string };
+  field.input(`ts_${"a".repeat(32)}`);
+  let editing = true;
+  cancelKeyEdit(live.keyForm, { editing: () => editing, setEditing: (v: boolean) => (editing = v), confirm: () => null, setConfirm() {} });
+  assert.equal(field.text(), "", "Cancel discards the typed key");
+  assert.equal(editing, false, "Cancel closes the box");
+});
+
+test("a save that lands re-reads the info (the chip and chain line follow the answer)", async () => {
+  const { live, reads } = liveFor();
+  await live.open();
+  assert.equal(reads().infoReads, 1);
+  (live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
+  assert.equal((await live.actions.saveKey.press(() => Promise.resolve(true))).status, "saved");
+  assert.ok(reads().infoReads >= 2, "the info was read again after the save landed");
+});
+
+test("Check Again reads the model list again through the source", () => {
+  let reads = 0;
+  checkAgainOptions({ readOptions: async () => void reads++ } as never);
+  assert.equal(reads, 1, "Check Again called the source's readOptions");
 });

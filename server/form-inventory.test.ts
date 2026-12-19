@@ -239,7 +239,25 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
+  { file: "src/components/MergeQueueSettings.tsx", name: "keep-editing", why: "stays on the current project with its staged edits when switching projects asks" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "discard-and-switch", why: "drops the staged edits and switches to the picked project; a local navigation choice" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "cancel-save-waiting", why: "cancels a project-file save that is waiting behind a landing" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "cancel-turn-off", why: "dismisses the queue switch's turn-off confirm without turning it off" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "turn-off-queue", why: "confirms turning the merge queue off, through its own confirm" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "clear-override", why: "removes this computer's landing or scan override so the project file's value applies" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "save-computer", why: "saves the landing or scan choice as this computer's override, no project commit" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "save-project", why: "stages the landing or scan choice for the project file's own confirm" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "cancel-override", why: "closes the landing or scan editor and drops its pending choice" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "show-more-checks", why: "reveals or folds the checks past the first shown rows" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "change-model", why: "opens the inline review or thread model picker" },
+  { file: "src/components/MergeQueueFieldEditors.tsx", name: "use-new-chat-model", why: "picks the new-chat model for review or the merge thread" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "open-review-folder", why: "opens or closes the review instructions folder viewer" },
+  { file: "src/components/MergeQueueSettings.tsx", name: "open-thread-folder", why: "opens or closes the merge-thread playbooks folder viewer" },
+  { file: "src/components/MergeQueueProposed.tsx", name: "cancel-confirm", why: "backs out of the project-file save's own confirm without committing" },
+  { file: "src/components/MergeQueueProposed.tsx", name: "confirm-save", why: "commits the staged project-file changes through the own confirm" },
+  { file: "src/components/MergeQueueProposed.tsx", name: "discard-changes", why: "drops the staged project-file edits without saving" },
+];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,

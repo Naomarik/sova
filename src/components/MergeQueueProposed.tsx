@@ -14,24 +14,6 @@ import { mergeQueueLive } from "../lib/merge-queue-live";
 
 const sentence = (t: string): string => (/[.?!]$/.test(t) ? t : `${t}.`);
 
-function Btn(p: {
-  mark?: string;
-  children: JSX.Element;
-  onClick(): void;
-  ghost?: boolean;
-  primary?: boolean;
-  destructive?: boolean;
-  disabled?: boolean;
-  describedBy?: string;
-  expanded?: boolean;
-}): JSX.Element {
-  const look = p.primary ? " button-primary" : p.destructive ? " button-destructive" : p.ghost ? " button-ghost" : "";
-  return (
-    <button type="button" class={`button button-sm${look}`} data-item={p.mark} disabled={p.disabled} aria-describedby={p.describedBy} aria-expanded={p.expanded} onClick={p.onClick}>
-      {p.children}
-    </button>
-  );
-}
 
 export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element | null {
   const form = () => ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("merge-queue.land"));
@@ -139,18 +121,12 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             )}
           </Show>
           <div class="button-row">
-            <Btn mark="merge-queue.save-project#cancel" ghost disabled={busy() || ctx.reading()} describedBy={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
+            <button type="button" data-local="cancel-confirm" class="button button-sm button-ghost" data-item="merge-queue.save-project#cancel" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
               Cancel
-            </Btn>
-            <Btn
-              mark={pressMark()}
-              primary
-              disabled={busy() || ctx.reading() || locked()}
-              describedBy={ctx.reading() ? readLine : undefined}
-              onClick={() => void mergeQueueLive.confirmProjectSave()}
-            >
+            </button>
+            <button type="button" data-local="confirm-save" class="button button-sm button-primary" data-item={pressMark()} disabled={busy() || ctx.reading() || locked()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => void mergeQueueLive.confirmProjectSave()}>
               {busy() ? "Saving…" : (cw()?.press ?? `Save to ${target()}`)}
-            </Btn>
+            </button>
           </div>
         </div>
       </Show>
@@ -160,9 +136,9 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             {(p) => <span class="field-error">{p()}</span>}
           </Show>
           <div class="button-row">
-            <Btn mark="merge-queue.save-project#discard" ghost disabled={busy() || ctx.reading()} describedBy={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
+            <button type="button" data-local="discard-changes" class="button button-sm button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes
-            </Btn>
+            </button>
             <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} />
           </div>
         </div>

@@ -7,21 +7,30 @@
 // has none of these overrides, and none of these fixtures ships: they live in this test helper (desk rule: no test
 // states in screen modules). The live wiring (words, views, editors, form options) is re-exported from the component
 // the page renders, never copied.
-import type { ActionBinding, FormBinding } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FormBinding } from "../../shared/settings-kit";
 import type { MergeQueueView } from "../../shared/merge-queue";
 import type { MergeQueueSettings } from "../../shared/merge-queue-settings";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
-import { mergeQueueCheckParts } from "../components/MergeQueueSettings";
+import { MergeQueueChecksEditor, MergeQueueLandEditor, MergeQueueReviewModelEditor, MergeQueueScanEditor, MergeQueueThreadModelEditor, mergeQueueCheckParts } from "../components/MergeQueueFieldEditors";
 import type { ProjectIds } from "./merge-queue-form";
 import { setMergeQueueOverride, type MergeQueueOverride } from "./merge-queue-state";
 import { createHeld } from "./settings-kit/held";
 
-export { MERGE_QUEUE_WORDS, MERGE_QUEUE_VIEWS, MERGE_QUEUE_EDITORS, MERGE_QUEUE_FORM_OPTIONS } from "../components/MergeQueueSettings";
-import { MERGE_QUEUE_VIEWS } from "../components/MergeQueueSettings";
+export { MERGE_QUEUE_WORDS, MERGE_QUEUE_VIEWS, MERGE_QUEUE_FORM_OPTIONS } from "../components/MergeQueueSettings";
+import { MERGE_QUEUE_EDITORS as LAZY_EDITORS, MERGE_QUEUE_VIEWS } from "../components/MergeQueueSettings";
 import { Proposed } from "../components/MergeQueueProposed";
 
 // The real proposed-changes panel (the app loads it lazily; the render check needs its code compiled).
 const REAL_VIEWS = { ...MERGE_QUEUE_VIEWS, proposed: (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => Proposed(ctx) };
+// The real field editors (the app loads them lazily; the render check needs their code compiled).
+export const MERGE_QUEUE_EDITORS = {
+  ...LAZY_EDITORS,
+  land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => MergeQueueLandEditor(props),
+  scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => MergeQueueScanEditor(props),
+  checks: (props: EditorProps<"merge-queue.checks">) => MergeQueueChecksEditor(props),
+  "review-model": (props: EditorProps<"merge-queue.review-model">) => MergeQueueReviewModelEditor(props),
+  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => MergeQueueThreadModelEditor(props),
+};
 
 const SHA = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const OPUS = { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" };
@@ -130,6 +139,9 @@ const runningSetup: ActionBinding = {
   running: () => true,
   error: () => null,
   disabled: () => null,
+  asking: () => null,
+  typed: () => "",
+  input: () => {},
 };
 
 interface Named {

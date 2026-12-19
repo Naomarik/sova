@@ -59,7 +59,9 @@ describe("what a landing runs", () => {
   });
 
   test("an extension under pi-config/extensions/subagents runs Chat processes; so does the harness or a steer-keys change", () => {
-    for (const f of ["pi-config/extensions/subagents/team.ts", "server/harness/pi/quirks.ts", "server/send-keys.ts"]) {
+    // A subagents module runs Settings start records too (a worker's and a team member's start is built there).
+    assert.deepEqual(landing(["pi-config/extensions/subagents/team.ts"]).ran, ["trial", "settings-sweeps"]);
+    for (const f of ["server/harness/pi/quirks.ts", "server/send-keys.ts"]) {
       assert.deepEqual(landing([f]).ran, ["trial"], f);
     }
     // The test setup triggers every group a landing runs.
@@ -111,22 +113,30 @@ describe("what a landing runs", () => {
     for (const f of ["src/components/Sidebar.tsx", "package.json", "server/merge-queue/run.ts", "src/lib/settings-forms-roundtrip.test.ts"]) assert.ok(!run([f]).ran.includes("forms"), f);
   });
 
-  test("a declaration, a kind's start code or a sweep's helper runs Settings start records, at landing and under --changed", () => {
+  test("a declaration, a kind's start code, a module that shapes a record, the proof or a sweep's helper runs Settings start records, at landing and under --changed", () => {
     const sweep = "server/settings-proof/handoff-chat.integration.test.ts";
     assert.equal(groupOf(sweep)?.name, "settings-sweeps");
     assert.equal(groupOf("server/settings-proof/handoff-chat.test.ts"), null, "a kind's unit start test stays in the unit tier's run");
     const run = (changed: string[], mode: "landing" | "changed") => selectFiles([sweep, everyday], changed, { mode, closure: () => [] });
-    // One path from each trigger: the declarations, each kind's start code, and the sweeps' helpers.
+    // One path from each trigger: the declarations, each kind's start code, the modules that shape a record, the proof,
+    // and the sweeps' helpers. teams.ts is the review desk's planted consumer: a subagents module neither kind names.
     for (const f of [
       "shared/settings/models.ts",
       "server/chat-manager.ts",
       "server/default-start.ts",
+      "server/default-profile.ts",
+      "server/model-policy.ts",
       "server/projects/folder-rule.ts",
       "server/overseer.ts",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/chat-worker.ts",
+      "pi-config/extensions/subagents/teams.ts",
       "pi-config/extensions/claude-code/provider/index.ts",
       "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "server/settings-proof/bindings/models.test.helper.ts",
+      "server/settings-proof/engine.test.helper.ts",
+      "server/settings-proof/harness.test.helper.ts",
       "server/settings-proof/handoff.test.helper.ts",
       "server/settings-proof/handoff-overseer.test.helper.ts",
       "server/settings-proof/tests/subagents-world.test.helper.ts",
@@ -137,7 +147,7 @@ describe("what a landing runs", () => {
         assert.ok(run([f], mode).ran.includes("settings-sweeps"), `${f} (${mode})`);
         assert.ok(run([f], mode).files.includes(sweep), `${f} (${mode})`);
       }
-    for (const f of ["src/components/Sidebar.tsx", "server/settings-proof/bindings/models.test.helper.ts", "pi-config/extensions/subagents/team.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("settings-sweeps"), f);
+    for (const f of ["src/components/Sidebar.tsx", "pi-config/extensions/mode/routing.ts", "server/settings-proof/decisions.test.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("settings-sweeps"), f);
   });
 
   test("a changed test file triggers only its own group, never the area it sits in", () => {
@@ -164,7 +174,7 @@ describe("what a session's --changed adds", () => {
   });
 
   test("a subagents extension change adds Chat processes, as at landing", () => {
-    assert.deepEqual(changedRun(["pi-config/extensions/subagents/team.ts"]).ran, ["trial"]);
+    assert.deepEqual(changedRun(["pi-config/extensions/subagents/team.ts"]).ran, ["trial", "settings-sweeps"]);
   });
 });
 

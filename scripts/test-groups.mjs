@@ -266,16 +266,23 @@ export const GROUPS = [
     triggers: [
       // The declarations: a follower added or gone changes what each sweep may find.
       "shared/settings/**",
-      // The start code: each kind's record function and the modules it carries (the kinds' HandOff `by` and `carries`).
+      // The start code: each kind's record function, the modules it carries (the kinds' HandOff `by` and `carries`), and
+      // what shapes a record beside them. The two pi-config extensions whole: a consumer can enter by any of their
+      // modules (subagents/teams.ts reaches a team member's record through index.ts), never only by the two named.
+      "pi-config/extensions/subagents/**",
+      "pi-config/extensions/claude-code/**",
       "server/chat-manager.ts",
       "server/default-start.ts",
+      "server/default-profile.ts",
+      "server/model-policy.ts",
       "server/projects/folder-rule.ts",
       "server/overseer.ts",
-      "pi-config/extensions/subagents/index.ts",
-      "pi-config/extensions/subagents/chat-worker.ts",
-      "pi-config/extensions/claude-code/provider/index.ts",
-      "pi-config/extensions/claude-code/provider/session-bridge.ts",
-      // The sweeps' helpers: each kind's record and options, the generated test; their stand-in pi pieces (the in-process subagents world, the Claude launch's context).
+      // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app.
+      "server/settings-proof/bindings/**",
+      "server/settings-proof/engine.test.helper.ts",
+      "server/settings-proof/harness.test.helper.ts",
+      // The sweeps' helpers: each kind's record and options, the generated test; their stand-in pi pieces (the
+      // in-process subagents world, the Claude launch's context).
       "server/settings-proof/handoff*.test.helper.ts",
       "server/settings-proof/tests/**",
       ...TEST_SETUP,

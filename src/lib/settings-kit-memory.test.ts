@@ -226,6 +226,30 @@ test("the screen's one form joins the footer under its name", async () => {
   assert.deepEqual(gatedForms().filter((f) => f.tab === "memory").map((f) => f.label), ["Memory"], "Memory's staged form is in the footer registry");
 });
 
+test("the screen component passes PageView its row drawers and live offer; its help tab is the named local button (Kit 138/107/88)", async () => {
+  const screen = (await import(pathToFileURL(compileSsr(new URL("../components/MemorySettings.tsx", import.meta.url).pathname)).href)) as {
+    MemorySettings: () => unknown;
+    MEMORY_ROW_DRAWERS: { model?: unknown };
+    MEMORY_VALUES: Record<string, (v: unknown) => Record<string, string>>;
+  };
+  assert.ok(screen.MEMORY_ROW_DRAWERS.model, "the screen module exports the model drawer");
+  assert.equal(screen.MEMORY_VALUES["memory.size-uniichat"]!(96).range, "48–96 KB");
+  // SSR of the component itself: onMount does not run, so it reads nothing and draws its page over its form.
+  const out = html(() => screen.MemorySettings());
+  assert.match(out, /<fieldset class="field picker row-model" data-item="memory\.summarizer"/, "the summarizer draws as the kit's model row through the screen's drawer");
+  assert.match(out, /<fieldset class="field picker row-model" data-item="memory\.fallback"/, "the fallback draws as the kit's model row through the screen's drawer");
+  assert.ok(out.includes('data-local="Memory help tab"'), "the help tab carries its local button name");
+  const { setMemoryOfferOverride } = await import("./memory-screen");
+  setMemoryOfferOverride(true);
+  try {
+    const failed = html(() => screen.MemorySettings());
+    assert.match(failed, /data-item="memory\.summarizer#options-unchecked"/, "the component hands PageView its live offer read: a failed offer draws the kit's banner");
+    assert.ok(failed.includes("Couldn't check which models are offered."));
+  } finally {
+    setMemoryOfferOverride(null);
+  }
+});
+
 const html = (f: () => unknown) =>
   renderToString(f as never)
     .replace(/ data-hk="[^"]*"/g, "")

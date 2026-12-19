@@ -8,7 +8,8 @@
 //
 // pnpm run build runs it after the app build; a first load over the limit fails the build.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
+import ts from "typescript";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -65,6 +66,8 @@ export const SETTINGS_FIND_LIMIT = 48 * 1024;
 export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
 /** The module the Settings frame's chunk is named for. */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
+/** The find box's fact readers; the frame loads them lazily, so a screen's new probe-fact reader never grows its chunk. */
+export const FIND_FACTS_MODULE = "src/lib/settings/find-facts.ts";
 
 interface ChunkNode {
   module: string | null;
@@ -81,14 +84,155 @@ export interface ChunkCost {
   gzip: number;
 }
 
-export interface SettingsLoad {
-  frame: ChunkCost;
-  later: ChunkCost[];
+export interface LaterCost extends ChunkCost {
+  /** The Settings screen this entry measures, when the screen loader maps the entry to one. */
+  screen?: string;
+  /** The entry chunk(s) and every chunk they statically import, less what is already loaded. */
+  entry: ChunkCost;
+  /** The chunks loaded by import() on mount (recursively), less the entry and what is already loaded. */
+  onMount: ChunkCost;
 }
 
-/** The Settings frame and each chunk it loads later, each with what it adds to what is already loaded. Absent when
-    the build's manifest has no chunk graph or no Settings frame chunk. */
-export function measureSettings(dist: string): SettingsLoad | null {
+export interface SettingsLoad {
+  frame: ChunkCost;
+  later: LaterCost[];
+}
+
+/** A dynamic import's target source, and whether its call is explicitly marked as loaded on a user action. */
+interface SourceDynamicImport {
+  spec: string;
+  userAction: boolean;
+}
+
+/** Reads a source module's dynamic import calls. A dynamic import counts toward a screen's on-open cost unless the
+    call between the import keyword and its specifier carries a block-comment marker whose body is `user-action`
+    (a block comment saying user-action, before the specifier): one opened by a click or a part opening, never when
+    the screen opens. */
+function sourceDynamicImports(file: string, text: string): SourceDynamicImport[] {
+  const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const out: SourceDynamicImport[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const arg = node.arguments[0];
+      if (arg && ts.isStringLiteralLike(arg)) {
+        const between = text.slice(node.expression.end, arg.getStart(sf));
+        out.push({ spec: arg.text, userAction: /user-action/.test(between) });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+function moduleChunksOf(graph: Record<string, ChunkNode>): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  const add = (module: string | null | undefined, chunk: string) => {
+    if (!module) return;
+    let set = map.get(module);
+    if (!set) map.set(module, (set = new Set()));
+    set.add(chunk);
+  };
+  for (const [chunk, node] of Object.entries(graph)) {
+    add(node.module, chunk);
+    for (const module of node.modules ?? []) add(module, chunk);
+  }
+  return map;
+}
+
+/** Resolve a relative source specifier to a repo module that exists in the build graph. */
+function resolveSourceModule(importer: string, spec: string, moduleChunks: Map<string, Set<string>>): string | null {
+  const clean = spec.split("?")[0]!;
+  if (!clean.startsWith(".")) return moduleChunks.has(clean) ? clean : null;
+  const base = posix.normalize(posix.join(posix.dirname(importer), clean));
+  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.jsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+    if (moduleChunks.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** Dynamic targets each chunk loads only on a user action: every import() call leading to that target carries the
+    user-action block-comment marker. Anything unmarked, or unresolved, counts toward the screen's on-open cost. */
+function userActionTargets(graph: Record<string, ChunkNode>, moduleChunks: Map<string, Set<string>>, sourceRoot: string): Map<string, Set<string>> {
+  const edges = new Map<string, Set<string>>();
+  for (const [chunk, node] of Object.entries(graph)) {
+    const dynamic = new Set(node.dynamic ?? []);
+    if (dynamic.size === 0) continue;
+    const marked = new Set<string>();
+    const unmarked = new Set<string>();
+    const modules = [...new Set([node.module, ...(node.modules ?? [])].filter((m): m is string => typeof m === "string"))];
+    for (const importer of modules) {
+      let text: string;
+      try {
+        text = readFileSync(join(sourceRoot, importer), "utf8");
+      } catch {
+        continue;
+      }
+      for (const imp of sourceDynamicImports(importer, text)) {
+        const resolved = resolveSourceModule(importer, imp.spec, moduleChunks);
+        if (!resolved) continue;
+        for (const target of moduleChunks.get(resolved) ?? []) {
+          if (!dynamic.has(target)) continue;
+          (imp.userAction ? marked : unmarked).add(target);
+        }
+      }
+    }
+    const onlyOnAction = new Set([...marked].filter((target) => !unmarked.has(target)));
+    if (onlyOnAction.size) edges.set(chunk, onlyOnAction);
+  }
+  return edges;
+}
+
+/** The Settings screen loader's direct imports per screen: everything the screen loads when its tab opens. */
+function screenEntryModules(sourceRoot: string, moduleChunks: Map<string, Set<string>>): { screen: string; chunks: string[] }[] | null {
+  const file = join(sourceRoot, "src/components/settings/screens.tsx");
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, "utf8");
+  const importer = "src/components/settings/screens.tsx";
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let found = false;
+  const out: { screen: string; chunks: string[] }[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === "SCREEN_CHUNKS" &&
+      node.initializer &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      found = true;
+      for (const prop of node.initializer.properties) {
+        if (!ts.isPropertyAssignment(prop)) continue;
+        const screen = ts.isStringLiteral(prop.name) || ts.isIdentifier(prop.name) ? prop.name.text : null;
+        if (!screen) continue;
+        const chunks = new Set<string>();
+        const collect = (n: ts.Node): void => {
+          if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
+            const arg = n.arguments[0];
+            if (arg && ts.isStringLiteralLike(arg)) {
+              const module = resolveSourceModule(importer, arg.text, moduleChunks);
+              if (module) for (const chunk of moduleChunks.get(module) ?? []) chunks.add(chunk);
+            }
+          }
+          ts.forEachChild(n, collect);
+        };
+        collect(prop.initializer);
+        if (chunks.size) out.push({ screen, chunks: [...chunks].sort() });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found ? out : null;
+}
+
+/** The Settings frame and each screen or chunk it loads later, measured by everything it loads when it opens:
+    its entry chunk and static imports, plus every import() made on mount (every dynamic import unless the call
+    carries the user-action block-comment marker) recursively, each file counted once. Absent when the build's
+    manifest has no chunk graph or no Settings frame chunk. `sourceRoot` is where the sources live (the repo root
+    by default). */
+export function measureSettings(dist: string, sourceRoot = process.cwd()): SettingsLoad | null {
   const manifest = join(dist, "assets", "sova-chunks.json");
   if (!existsSync(manifest)) return null;
   const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
@@ -118,13 +262,77 @@ export function measureSettings(dist: string): SettingsLoad | null {
   const first = new Set(firstLoadFiles(dist));
   const frameFiles = closure(root, first);
   const loaded = new Set([...first, ...frameFiles]);
-  const later = [...new Set(frameFiles.flatMap((f) => graph[f]?.dynamic ?? []))]
-    .filter((f) => !loaded.has(f))
-    .map((f) => cost(graph[f]?.module ?? f, closure(f, loaded)))
+  const moduleChunks = moduleChunksOf(graph);
+  const userAction = userActionTargets(graph, moduleChunks, sourceRoot);
+  /** A screen's on-open closure: static imports and every unmarked import() on mount, recursively, each file once. */
+  const openClosure = (start: string, have: ReadonlySet<string>): string[] => {
+    const out = new Set<string>();
+    const visit = (file: string) => {
+      if (out.has(file) || have.has(file)) return;
+      out.add(file);
+      const node = graph[file];
+      if (!node) return;
+      for (const css of node.css ?? []) if (!have.has(css)) out.add(css);
+      for (const next of node.imports ?? []) visit(next);
+      const onAction = userAction.get(file);
+      for (const next of node.dynamic ?? []) if (!onAction?.has(next)) visit(next);
+    };
+    visit(start);
+    return [...out].sort();
+  };
+  const dynamicRoots = [...new Set(frameFiles.flatMap((f) => graph[f]?.dynamic ?? []))].filter((f) => !loaded.has(f) && graph[f]);
+  const screens = screenEntryModules(sourceRoot, moduleChunks);
+  const assigned = new Set<string>();
+  const groups: { name: string; screen?: string; roots: string[] }[] = [];
+  if (screens) {
+    for (const entry of screens) {
+      const roots = entry.chunks.filter((f) => dynamicRoots.includes(f));
+      if (roots.length === 0) continue;
+      const first = roots[0]!;
+      groups.push({ name: graph[first]?.module ?? first, screen: entry.screen, roots });
+      for (const rootFile of roots) assigned.add(rootFile);
+    }
+  }
+  for (const rootFile of dynamicRoots) if (!assigned.has(rootFile)) groups.push({ name: graph[rootFile]?.module ?? rootFile, roots: [rootFile] });
+  const later: LaterCost[] = groups
+    .map(({ name, screen, roots }): LaterCost => {
+      const entryFiles = [...new Set(roots.flatMap((r) => closure(r, loaded)))].sort();
+      const all = new Set<string>();
+      for (const r of roots) for (const file of openClosure(r, loaded)) all.add(file);
+      const files = [...all].sort();
+      const entrySet = new Set(entryFiles);
+      const onMountFiles = files.filter((file) => !entrySet.has(file));
+      const entry = cost(name, entryFiles);
+      const onMount = cost(name, onMountFiles);
+      return { name, ...(screen ? { screen } : {}), files, gzip: entry.gzip + onMount.gzip, entry, onMount };
+    })
     .sort((a, b) => b.gzip - a.gzip);
   return { frame: cost(SETTINGS_FRAME_MODULE, frameFiles), later };
 }
 
+
+/** The find box's fact readers that ride in the Settings frame's static closure: the frame chunk and what it imports,
+    never a chunk it loads later by import(). Empty when the frame keeps the readers lazy. */
+export function findFactsInFrame(dist: string): string[] {
+  const manifest = join(dist, "assets", "sova-chunks.json");
+  if (!existsSync(manifest)) return [];
+  const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
+  if (!graph) return [];
+  const root = Object.keys(graph).find((f) => graph[f]!.module === SETTINGS_FRAME_MODULE);
+  if (!root) return [];
+  const seen = new Set<string>();
+  const found = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const node = graph[file];
+    if (!node) return;
+    for (const module of [node.module, ...(node.modules ?? [])]) if (module === FIND_FACTS_MODULE) found.add(FIND_FACTS_MODULE);
+    for (const next of node.imports) visit(next);
+  };
+  visit(root);
+  return [...found];
+}
 
 /** The typing fixture (server/typing-fixture/) is test-only: it must never ride in the app's build, behind a flag
     or not. Answers the production build's chunk modules and asset files that hold it: any module under
@@ -178,12 +386,18 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     }
     for (const c of settings.later) {
       const limit = c.name === SETTINGS_FIND_MODULE ? SETTINGS_FIND_LIMIT : SETTINGS_LATER_LIMIT;
-      console.log(`  later: ${c.name} · ${kb1(c.gzip)} gzipped`);
+      console.log(`  later: ${c.screen ? `${c.screen} · ` : ""}${c.name} · ${kb1(c.gzip)} gzipped (${kb1(c.entry.gzip)} entry + ${kb1(c.onMount.gzip)} on mount)`);
       if (c.gzip > limit) {
-        console.error(`bundle-size: ${c.name}'s chunk is ${kb1(c.gzip)} gzipped, over the ${kb(limit)} limit for ${c.name === SETTINGS_FIND_MODULE ? "the find box's index" : "a chunk the Settings frame loads later"}: ${c.files.join(", ")}.`);
+        const what = c.name === SETTINGS_FIND_MODULE ? "the find box's index" : c.screen ? `screen ${c.screen} (open: ${c.entry.files.length} entry files + ${c.onMount.files.length} on-mount files)` : "a chunk the Settings frame loads later";
+        console.error(`bundle-size: ${c.name}'s open load is ${kb1(c.gzip)} gzipped, over the ${kb(limit)} limit for ${what}: ${c.files.join(", ")}.`);
         over = true;
       }
     }
+  }
+  const readers = findFactsInFrame(dist);
+  if (readers.length) {
+    console.error(`bundle-size: the Settings frame's chunk holds the find box's fact readers (${readers.join(", ")}): load find-facts.ts lazily so each screen's new probe-fact reader stays out of the frame chunk.`);
+    over = true;
   }
   const fixtures = fixtureInBuild(dist);
   if (fixtures.length) {

@@ -184,6 +184,22 @@ test("item 24: a select row (copy.as: \"select\") is a choice row, and outside/o
   assert.deepEqual(bad, []);
 });
 
+test('item 144: outsideOrder may only be "numeric", and only on a select choice row with an outside template', () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string; outsideOrder?: unknown }) | undefined;
+      if (!copy || copy.outsideOrder === undefined) continue;
+      const kind = settingOf(i.row).kind;
+      const optionsFrom = (settingOf(i.row) as { optionsFrom?: unknown }).optionsFrom !== undefined;
+      if (copy.outsideOrder !== "numeric") bad.push(`${s}: ${i.row} asks for outsideOrder: ${JSON.stringify(copy.outsideOrder)} (only "numeric" is allowed)`);
+      if (kind !== "choice" || copy.as !== "select" || copy.outside === undefined || optionsFrom) bad.push(`${s}: ${i.row} asks for outsideOrder without being a select choice row with an outside template`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
   const bad: string[] = [];
   const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>

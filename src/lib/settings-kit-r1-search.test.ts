@@ -3,8 +3,9 @@
 // Search's page drawn by the kit's PageView over its forms, facts/actions and named states (SEARCH_STATES,
 // keyed by parity target), every parity item found by its mark in the state it shows in.
 // Time (R6): the first run in a fresh checkout compiles the component's TSX graph for Solid's SSR build
-// (measured 4.3 s cold); the compile is cached under .cache/settings-kit-ssr by content hash and a fresh run
-// with it warm measures 1.5 s.
+// (measured 2.5 s cold at load 35, 4.3 s at load 87); the compile is cached under .cache/settings-kit-ssr by
+// content hash and a fresh run with it warm measures 0.3-1.1 s. Cold is over the 2 s target because of that
+// shared kit compile, under the 5 s ceiling.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("search", {

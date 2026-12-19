@@ -3,6 +3,8 @@
 // drawn by the kit's PageView over its five forms in each state and in the screen's own named states
 // (GeneralSettings.states.tsx: chats folder and move dialog, server and restart phases, updates status, offer and
 // confirms, release list, Agents' CPU states), every parity item found by its mark.
+// Time (R6): 0.5 s fresh at load 21 (0.9-1.5 s cold); the SSR cache under .cache/settings-kit-ssr holds the compiled
+// kit graph.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("general", {

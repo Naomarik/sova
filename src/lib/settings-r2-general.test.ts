@@ -2,7 +2,10 @@
 // Rule R2's per-setting tests for Settings → General: generated from its declarations (shared/settings/general.ts)
 // and run through its own forms (src/lib/settings-forms/general.ts) over the in-process app, with the owner re-read
 // from the scratch stores, not the GET route. No socket, no process.
-// Time (R6): about 2.5 s fresh, most of it importing server/app.ts for the in-process app (testApp), as Alignment's.
+// Time (R6): 2.9 s fresh at load 21, 3.2-5.0 s at load 25-60, 10.3 s at load 63; over the unit tier's 2 s target
+// and the 5 s ceiling under load. The cause is importing server/app.ts for the in-process app (testApp) plus the
+// custom world's stand-in AgentCpu (32 generated cases over five forms); the lighter app is the proof engine owner's,
+// as Alignment's R2 header says.
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";

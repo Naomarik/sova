@@ -4,7 +4,8 @@
 // the screen's own form (src/lib/settings-forms/general.ts BROWSER_FORM — the page's own save), while a reactive read
 // of the page's consumer (sidebarRecent, workRuns/drawsWhenCompressed, showSummaries, rowHoverCard/rowCardOn) is held
 // open from before the save: the same effect shows the saved value with no reload. A page that keeps its first read
-// fails here. Time (R6): under 0.5 s; the four modules and the form are the whole import.
+// fails here.
+// Time (R6): 0.1-0.2 s fresh; Solid's reactive build and the four preference modules are the whole import.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");

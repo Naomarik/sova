@@ -253,7 +253,7 @@ describe("choice row", () => {
   test("pinned while overridden: the value in force is checked, every radio waits, and the read point's words are under #pinned", async () => {
     const from = "Set by SOVA_SYNC_LOGIN_KINDS on this host.";
     const pinned = { value: "api-keys", why: "overridden", stored: "all", from };
-    const field = await bindForTest("mesh.subscriptions", { stored: "all" }, { inForce: () => pinned, disabled: () => from });
+    const field = await bindForTest("mesh.subscriptions", { stored: "all", outside: (id) => (id === "mesh.sync-logins" || id === "mesh.on" ? true : undefined) }, { inForce: () => pinned, disabled: () => from });
     const copy = { choices: { all: { label: "All" }, "api-keys": { label: "API keys only" } } };
     const out = html(() => rows.ChoiceRow({ field, copy }));
     assert.match(out, /<input[^>]*value="api-keys"[^>]*checked/, "the value in force, never the stored one");
@@ -808,6 +808,59 @@ describe("confirm options", () => {
     const out = html(() => rows.ButtonRow({ action: made }));
     assert.match(out, />Remove<\/button>/);
     assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
+  });
+});
+
+describe("item 11: hints by state and unavailable", () => {
+  test("a switch row draws the hint for its draft value under <id>#on / #off, in place of its hint; a state with no words keeps the hint", async () => {
+    const sw = await bindForTest("alignment.visuals", { stored: false });
+    const copy = { hint: "Plain hint.", byState: { on: "On words.", off: "Off words." } };
+    const off = html(() => rows.SwitchRow({ field: sw, copy }));
+    assert.match(off, /<span class="row-state" data-item="alignment\.visuals#off">Off words\.<\/span>/);
+    assert.ok(!off.includes("Plain hint."), "the byState words stand in place of the hint");
+    assert.doesNotMatch(off, /alignment\.visuals#applies/);
+    sw.pick(true);
+    const on = html(() => rows.SwitchRow({ field: sw, copy }));
+    assert.match(on, /<span class="row-state" data-item="alignment\.visuals#on">On words\.<\/span>/);
+    assert.ok(!on.includes("Off words."));
+    const partial = html(() => rows.SwitchRow({ field: sw, copy: { hint: "Plain hint.", byState: { off: "Off words." } } }));
+    assert.match(partial, /data-item="alignment\.visuals#applies"/);
+    assert.ok(partial.includes("Plain hint."), "no words for this state: the row's hint still shows");
+  });
+
+  test("a choice row draws byState by the draft value's key (or its option's part), in place of its hint", async () => {
+    const field = await bindForTest("mesh.subscriptions", { stored: "all", outside: (id) => (id === "mesh.sync-logins" || id === "mesh.on" ? true : undefined) });
+    const copy = {
+      hint: "Plain hint.",
+      choices: { all: { label: "On", part: "on" }, "api-keys": { label: "Off", part: "off" } },
+      byState: { on: "On words.", off: "Off words." },
+    };
+    const on = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(on, /<span class="row-state" data-item="mesh\.subscriptions#on">On words\.<\/span>/);
+    assert.ok(!on.includes("Plain hint."));
+    field.pick("api-keys");
+    const off = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(off, /<span class="row-state" data-item="mesh\.subscriptions#off">Off words\.<\/span>/);
+    assert.ok(!off.includes("On words."));
+    const plain = await bindForTest("alignment.eagerness", { stored: "eager" });
+    const eager = html(() => rows.ChoiceRow({ field: plain, copy: { ...eagerCopy, byState: { careful: "Careful chosen." } } }));
+    assert.match(eager, /data-item="alignment\.eagerness#applies"/);
+    assert.ok(eager.includes(eagerCopy.hint), "no words for the current key: the hint shows");
+    plain.pick("careful");
+    const careful = html(() => rows.ChoiceRow({ field: plain, copy: { ...eagerCopy, byState: { careful: "Careful chosen." } } }));
+    assert.match(careful, /<span class="row-state" data-item="alignment\.eagerness#careful">Careful chosen\.<\/span>/);
+  });
+
+  test("a row unavailable on this computer says why in its why line marked <id>#unavailable", async () => {
+    const field = await bindForTest("general.agent-cpu", { stored: 2, available: () => false });
+    const out = html(() => rows.NumberRow({ field }));
+    assert.equal(field.disabled(), "This computer can't limit the agents' CPU.");
+    const line = out.match(/<span class="field-hint row-why"[^>]*data-item="general\.agent-cpu#unavailable"[^>]*>([\s\S]*?)<\/span>/);
+    assert.ok(line, `its why line carries general.agent-cpu#unavailable: ${out}`);
+    assert.ok(line![1]!.includes("This computer can"), line![1]);
+    const ok = await bindForTest("general.agent-cpu", { stored: 2, available: () => true });
+    const okOut = html(() => rows.NumberRow({ field: ok }));
+    assert.doesNotMatch(okOut, /#unavailable|row-why/);
   });
 });
 

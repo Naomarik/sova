@@ -26,11 +26,16 @@ export type ConditionsOf = (id: string) => Pick<Decl, "visibleWhen" | "available
 
 /** Each declaration's shown/available state under these facts (search's lookup) and the same as Kit's section world. */
 export function worldOf(facts: SettingsFacts, decl: ConditionsOf): { visibility: VisibilityOf; world: FrameWorld } {
-  /** Whether a page condition holds on the known facts (item 115): an unknown fact holds nothing. */
+  /** Whether a condition holds on the known facts: an unknown fact holds nothing (a probe fact's reader answers it). */
   const holds = (c: PageCondition): boolean => Object.hasOwn(facts.values, c.setting) && pageConditionHolds(c, facts.values[c.setting]);
-  const shown = (id: string): boolean => {
+  // Transitive (item 11): a declaration is shown only while its condition holds and the declaration it names is
+  // itself shown. A loop reads as not shown (a rule test refuses one).
+  const shown = (id: string, seen: ReadonlySet<string> = new Set()): boolean => {
+    if (seen.has(id)) return false;
     const c = decl(id)?.visibleWhen;
-    return !c || (Object.hasOwn(facts.values, c.setting) && facts.values[c.setting] === c.equals);
+    if (!c) return true;
+    if (!holds(c)) return false;
+    return shown(c.setting, new Set([...seen, id]));
   };
   const unavailable = (id: string): string | null => {
     const a = decl(id)?.available;
@@ -39,6 +44,6 @@ export function worldOf(facts: SettingsFacts, decl: ConditionsOf): { visibility:
   const hiddenBecause = (id: string): string | undefined => decl(id)?.visibleWhen?.because;
   return {
     visibility: (id) => ({ shown: shown(id), available: unavailable(id) === null }),
-    world: { shown, unavailable, hiddenBecause, holds },
+    world: { shown: (id) => shown(id), unavailable, hiddenBecause, holds },
   };
 }

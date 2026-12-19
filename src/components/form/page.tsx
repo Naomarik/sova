@@ -271,14 +271,17 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
   );
 }
 
-/** Whether a read-only fact's or a button's declaration is shown now: its `visibleWhen` over the form that holds the setting it names. */
+/**
+ * Whether a read-only fact's or a button's declaration is shown now: its `visibleWhen` holds over the form that holds
+ * the setting it names, and that declaration is itself shown (transitive, item 11).
+ */
 function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly FormBinding<any>[]): boolean {
   const c = decl.visibleWhen;
   if (!c) return true;
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(c.setting));
   if (!form) return true;
   const field = form.field(c.setting as SettingOnlyId);
-  return same(conditionValue(c, field.value()), c.equals);
+  return field.shown() && same(conditionValue(c, field.value()), c.equals);
 }
 
 /**

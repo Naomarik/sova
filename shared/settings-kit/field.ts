@@ -419,6 +419,12 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
+   * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
+   * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
+   * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.
+   */
+  byState?: { readonly [K in string]?: string };
+  /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */

@@ -11,8 +11,8 @@ import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 import { worldOf } from "./find-conditions";
 
-test("the conditions the declarations name: Team briefing's switch, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
-  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "public-links.route"], holds: ["agent-cpu", "jev-key-not-from-env"] });
+test("the conditions the declarations name: Team briefing's switch, whether the mesh is on, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
+  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "mesh.on", "mesh.sync-logins", "public-links.route"], holds: ["agent-cpu", "jev-key-not-from-env"] });
 });
 
 // The rule over every declaration, secret ones included, read here rather than through conditionsNamed: a condition no
@@ -45,6 +45,20 @@ test("item 115: a page condition's fact is named among the conditions, and the f
   assert.equal(world({ "public-links.route": "quick" }).holds!({ setting: "public-links.route", equals: "via", variant: true }), false);
   assert.equal(world({ "public-links.route": "quick" }).holds!({ setting: "public-links.route", in: ["quick", "account"] }), true);
   assert.equal(world({ "experimental.team-briefing": true }).holds!({ setting: "experimental.team-briefing", equals: true }), true);
+});
+
+test("item 11: a declaration is shown only while its condition holds and the declaration it names is shown (transitive), and a variant condition reads the variant", () => {
+  const conds: Record<string, Pick<Decl, "visibleWhen" | "available">> = {
+    "a.one": { visibleWhen: { setting: "a.two", equals: true, because: "two" } },
+    "a.two": { visibleWhen: { setting: "a.three", equals: true, because: "three" } },
+    "a.via": { visibleWhen: { setting: "a.route", equals: "via", variant: true, because: "via" } },
+  };
+  const world = (values: Record<string, unknown>) => worldOf({ values, holds: {} }, (id) => conds[id]).world;
+  assert.equal(world({ "a.two": true, "a.three": true }).shown("a.one"), true);
+  assert.equal(world({ "a.two": true, "a.three": false }).shown("a.one"), false, "a.two is itself hidden, so a.one is too");
+  assert.equal(world({ "a.two": false, "a.three": true }).shown("a.one"), false);
+  assert.equal(world({ "a.route": { via: { nodeId: "n" } } }).shown("a.via"), true, "the variant condition reads the route's variant");
+  assert.equal(world({ "a.route": "quick" }).shown("a.via"), false);
 });
 
 test("a declaration is shown while its condition's setting has the value it names, and available while its fact holds", () => {

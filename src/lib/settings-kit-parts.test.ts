@@ -122,7 +122,8 @@ const EAGER = "alignment.eagerness" as const;
 test("pinned while overridden: an opted-in setting is off in its read point's words; one not opted in stays editable", async () => {
   const pinWords = "Set by SOVA_SYNC_LOGIN_KINDS on this host.";
   const mesh = fakeServer({ [SUBS]: "all" }, { [SUBS]: { value: "api-keys", why: "overridden", stored: "all", from: pinWords } as InForce<unknown> });
-  const subs = createForm(specOf([SUBS], mesh, "Mesh"), mesh.t, plainCells);
+  const outside = (id: string) => (id === "mesh.sync-logins" || id === "mesh.on" ? true : undefined);
+  const subs = createForm(specOf([SUBS], mesh, "Mesh"), mesh.t, plainCells, { outside });
   await subs.load();
   assert.equal(subs.field(SUBS).disabled(), pinWords, "the read point's own words, never a string on the page");
 
@@ -133,7 +134,7 @@ test("pinned while overridden: an opted-in setting is off in its read point's wo
   assert.equal(eager.field(EAGER).disabled(), null, "a profile's override leaves the row editable");
 
   const free = fakeServer({ [SUBS]: "all" }, { [SUBS]: { value: "all", why: "stored", stored: "all" } as InForce<unknown> });
-  const unpinned = createForm(specOf([SUBS], free, "Mesh"), free.t, plainCells);
+  const unpinned = createForm(specOf([SUBS], free, "Mesh"), free.t, plainCells, { outside });
   await unpinned.load();
   assert.equal(unpinned.field(SUBS).disabled(), null, "not overridden now: editable");
 });

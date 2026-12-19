@@ -17,7 +17,7 @@ import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus,
 import { conditionValue, type Condition, type Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
-import { clearActionErrors } from "../../lib/settings-kit/actions";
+import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/actions";
 import { sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
@@ -342,6 +342,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
 export function endVisit(forms: readonly FormBinding<any>[], actions: readonly ActionBinding[] = []): void {
   for (const f of forms) clearFormSaveError(f);
   clearActionErrors(actions);
+  clearActionConfirms(actions);
 }
 
 /** Try Again on a read that failed: reads the form again (what its button runs). */

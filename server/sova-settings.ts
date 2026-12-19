@@ -29,7 +29,7 @@ import { saveSubagentProfileDefault, saveSubagentProfiles, subagentProfilesInfo 
 import { settingsSpreadNow } from "./sync/spreads";
 import { parseTargets, targetsFile, loadTargets, writeTargets } from "./targets";
 import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writeSummarizerSettings } from "./topic-outline-settings";
-import { lineModelsInForce, saveSummaryLineLimits } from "../pi-config/extensions/topic-outline/config.ts";
+import { readSummaryLineLimits, saveSummaryLineLimits, type SummaryLineLimit } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
 import { reviewInForce, webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
@@ -298,17 +298,15 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   },
   "summaries.limits": {
     files: () => [topicOutlineFile()],
-    // The members timeoutMs / maxBudgetUsd of the Summary line, read through the owner's read point and saved through its writer.
+    // Every summarizer's timeoutMs / maxBudgetUsd in the file, in order, as the card always listed them (through the
+    // owner's reader), saved through the owner's writer.
     read() {
-      const p = lineModelsInForce(dirname(topicOutlineFile()))["summaries.line-models"];
-      if (p.why === "default") return [];
-      const lim = (m: { timeoutMs?: number; maxBudgetUsd?: number }) => ({ ...(m.timeoutMs !== undefined ? { timeoutMs: m.timeoutMs } : {}), ...(m.maxBudgetUsd !== undefined ? { maxBudgetUsd: m.maxBudgetUsd } : {}) });
-      return [lim(p.value.primary), ...(p.value.fallback ? [lim(p.value.fallback)] : [])];
+      return readSummaryLineLimits(dirname(topicOutlineFile())).entries;
     },
     check(v) {
-      const p = lineModelsInForce(dirname(topicOutlineFile()))["summaries.line-models"];
-      if (p.why === "default") return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
-      const n = p.value.fallback ? 2 : 1;
+      const listed = readSummaryLineLimits(dirname(topicOutlineFile()));
+      if (!listed.present) return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
+      const n = listed.entries.length;
       if (!Array.isArray(v) || v.length !== n) return `Expected ${n} entries, one per summarizer.`;
       for (const e of v) {
         if (!isObj(e)) return "Each entry is {timeoutMs?, maxBudgetUsd?}.";
@@ -320,7 +318,7 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
       return null;
     },
     async write(v) {
-      return saveSummaryLineLimits(v as { timeoutMs?: number; maxBudgetUsd?: number }[], dirname(topicOutlineFile()));
+      return saveSummaryLineLimits(v as SummaryLineLimit[], dirname(topicOutlineFile()));
     },
   },
   "summaries.titles": {

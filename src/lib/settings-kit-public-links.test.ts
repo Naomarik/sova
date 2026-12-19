@@ -333,6 +333,23 @@ test("Turn On's banner draws today's question above its button; no Cancel and no
   assert.ok(!/>Cancel</.test(out), "no Cancel button: Turn On acts once, as today");
 });
 
+test("item 40b: the ingress port row and the Gateway on this host section show only on their route", async () => {
+  const sections = (out: string) => [...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]!);
+  const free = await drawn("free, not turned on");
+  const account = await drawn("a new Cloudflare Account");
+  const gateway = await drawn("this host as the gateway, edited, pinned");
+  const via = await drawn("through another computer, its gateway asleep");
+  const row = 'data-item="public-links.ingress-port"';
+  assert.equal(free.includes(row), false, "Free: no ingress port row");
+  assert.equal(account.includes(row), false, "Account: no ingress port row");
+  assert.equal(gateway.includes(row), false, "Gateway: no ingress port row");
+  assert.equal(via.includes(row), true, "Through another computer: the ingress port row shows");
+  assert.ok(sections(gateway).includes("gateway"), "Gateway on this host shows on the gateway route");
+  for (const [name, out] of [["Free", free], ["Account", account], ["Through", via]] as const)
+    assert.equal(sections(out).includes("gateway"), false, `${name}: no Gateway on this host section`);
+  assert.equal(gateway.includes('data-item="public-links.gateway"'), true, "the gateway editor draws on its route");
+});
+
 // ---- The route chooser on the kit's composite choice (item 47): choosing each route through the real binding ----
 
 async function chooser(file: Partial<PublicLinksFile> = {}, opts: Parameters<typeof server>[1] = {}) {

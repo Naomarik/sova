@@ -411,12 +411,13 @@ test("the link flow draws today's states: the pairing form's sentence, the unlin
   assert.match(textOf(elementsOf(failed, "outreach.link-phone#failed")[0]!), /The sender didn't answer\./);
 });
 
-test("today's names and looks: Manage buttons are named Manage (the editor copy's plain-data label) and ghost; Unlink This Number, Unlink Number and Reconnect Anyway are destructive; Cancel and Check Again are quiet", async () => {
+test("today's names and looks: Manage office and Manage Desk are ghost buttons; Unlink This Number, Unlink Number and Reconnect Anyway are destructive; Cancel and Check Again are quiet", async () => {
   const roster = await drawn("default this host");
   const manages = elementsOf(roster, "outreach.sender#manage");
   assert.equal(manages.length, 2);
   assert.ok(manages.every((el) => /^<button\b[^>]*data-local="Manage"/.test(el)), "the mark and data-local stay on the button itself");
-  assert.ok(manages.every((el) => !/aria-label=/.test(el) && textOf(el).trim() === "Manage"), "Manage takes its accessible name from the editor copy's plain-data word (Manage)");
+  assert.ok(manages.some((el) => /aria-label="Manage office"/.test(el)), "Manage on office is named Manage office");
+  assert.ok(manages.some((el) => /aria-label="Manage Desk"/.test(el)), "Manage on Desk is named Manage Desk");
   assert.ok(manages.every((el) => /button-ghost/.test(el)), "Manage is a ghost button");
   const check = buttonOf(roster, "outreach.check");
   assert.match(check, /button-ghost/, "Check Again is the quiet one");
@@ -433,6 +434,14 @@ test("today's names and looks: Manage buttons are named Manage (the editor copy'
   assert.match(again, /button-destructive/, "Reconnect Anyway is destructive");
   const blockedCancel = buttonOf(blocked, "outreach.reconnect#cancel");
   assert.match(blockedCancel, /button-ghost/, "Cancel blocked reconnect is quiet");
+});
+
+test("each sender row's Manage button is named Manage <that sender>", async () => {
+  const roster = await drawn("default this host");
+  const names = elementsOf(roster, "outreach.sender#manage")
+    .map((el) => /\saria-label="([^"]*)"/.exec(el)?.[1] ?? "")
+    .sort();
+  assert.deepEqual(names, ["Manage Desk", "Manage office"], "each Manage button carries today's per-row name");
 });
 
 test("the sender's words and parts: every state's chip, the facts' order, and the controls offered", () => {

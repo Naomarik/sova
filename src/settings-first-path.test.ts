@@ -20,7 +20,7 @@ const NEVER: readonly [RegExp, string][] = [
   [/^src\/lib\/settings-pages\//, "Kit's pages"],
   [/^src\/lib\/settings-kit\//, "the settings kit"],
   [/^src\/lib\/settings-forms\//, "a screen's form"],
-  [/^src\/lib\/settings\/(search|find-world|find-facts|find-keys|page-sections|kit-drawn|screen-scope|where-when)\.ts$/, "the frame's lazy parts"],
+  [/^src\/lib\/settings\/(search|find-world|find-facts|find-index|find-keys|page-sections|kit-drawn|screen-scope|where-when)\.ts$/, "the frame's lazy parts"],
   [/^src\/components\/[A-Za-z]*Settings\.tsx$/, "a Settings screen"],
   [/^src\/components\/settings\//, "a Settings screen's part"],
 ];

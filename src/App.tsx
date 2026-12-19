@@ -155,8 +155,17 @@ function openSettingsFromHash() {
   const open = (at: SettingsAddress | null) => {
     if (at) openSettingsAddress(at);
   };
-  // A section is looked up in the screens' pages, read the first time a link names one.
-  if (settingsHashNamesSection(hash)) void loadSettingsSections().then(() => open(settingsAddressFromHash(hash)));
+  // A section is looked up in the screens' pages, read when a link names one; if they can't be read, the link opens
+  // its screen without the section.
+  if (settingsHashNamesSection(hash)) {
+    void loadSettingsSections().then(
+      () => open(settingsAddressFromHash(hash)),
+      () => {
+        const tab = settingsTabFromHash(hash);
+        if (tab) openSettings(tab);
+      },
+    );
+  }
   else open(settingsAddressFromHash(hash));
 }
 

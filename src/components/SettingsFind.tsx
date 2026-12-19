@@ -1,10 +1,9 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { FIND_LABEL, searchSettings, type SearchEntry } from "../lib/settings/search";
+import { FIND_LABEL, type SearchEntry } from "../lib/settings/search";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
 import { readSettingsFacts } from "../lib/settings/find-facts";
-import { settingsWorld, type SettingsFacts } from "../lib/settings/find-world";
-import { searchSectionsOfPages } from "../lib/settings/page-sections";
-import { PAGES as KIT_PAGES } from "../lib/settings-pages";
+import type { SettingsFacts } from "../lib/settings/find-world";
+import { findSettings } from "../lib/settings/find-index";
 import type { SettingsTab } from "../lib/settings-nav";
 import { enterRow, findKey } from "../lib/settings/find-keys";
 import { SearchField } from "./form";
@@ -60,11 +59,7 @@ export function SettingsFind(props: {
 
   /** What the server says now of the facts the declarations' conditions name; none known until the box first opens. */
   const [facts, setFacts] = createSignal<SettingsFacts>({ values: {}, holds: {} });
-  const lookups = createMemo(() => {
-    const { visibility, world } = settingsWorld(facts());
-    return { visibility, sections: searchSectionsOfPages(KIT_PAGES, world) };
-  });
-  const hits = createMemo(() => searchSettings(query(), lookups()).map(hitOption));
+  const hits = createMemo(() => findSettings(query(), facts()).map(hitOption));
   /** The empty list: every screen, in its group. */
   const groups = createMemo(() =>
     PAGE_GROUPS.map((g) => ({

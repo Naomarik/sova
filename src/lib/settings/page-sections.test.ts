@@ -82,13 +82,3 @@ test("the find box's sections carry each section's heading, the declarations it 
   assert.deepEqual(searchSectionsOfPages(pages, { shown: () => false, unavailable: () => null }, KIT)("organizations")[0], { id: "photos", title: "Photos", items: ["organizations.photos"], hidden: true });
   assert.deepEqual(searchSectionsOfPages(pages, { shown: () => true, unavailable: () => "No." }, KIT)("organizations")[0], { id: "photos", title: "Photos", items: ["organizations.photos"], unavailable: true });
 });
-
-test("no section a link can name holds a conditional setting yet: section links count every item as shown", () => {
-  // settings-nav resolves a section link with EVERY_ITEM_SHOWN (no facts read on a link's open). That is right only
-  // while no page's section holds a setting with visibleWhen or available. When one does, read the facts there
-  // (find-facts.ts readSettingsFacts → find-world.ts settingsWorld) and change this test.
-  const conditional = SCREENS.flatMap((screen) =>
-    (PAGES[screen] as Page<typeof screen>).sections.flatMap((s) => sectionIds(s.items).filter((id) => declOf(id)?.visibleWhen || declOf(id)?.available).map((id) => `${screen}/${s.id}: ${id}`)),
-  );
-  assert.deepEqual(conditional, []);
-});

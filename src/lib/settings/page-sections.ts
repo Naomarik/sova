@@ -12,6 +12,7 @@ import type { SectionEntry, SectionsOf } from "./address";
 import type { SearchSection, SectionsOf as SearchSectionsOf } from "./search";
 import { FORM_TO_COME } from "../settings-forms/index";
 import { kitDraws } from "./kit-drawn";
+import { settingsWorld, type SettingsFacts } from "./find-world";
 
 /** Every item shown and every item available: the world before any value is read. */
 export const EVERY_ITEM_SHOWN: SectionWorld = { shown: () => true, unavailable: () => null };
@@ -71,3 +72,10 @@ export const sectionsOfPages =
   (pages: Pages, world: () => SectionWorld = () => EVERY_ITEM_SHOWN, drawn: (screen: Screen) => boolean = kitDraws): SectionsOf =>
   (screen) =>
     pageSections(pages[screen] as Page<Screen>, world(), drawn);
+
+/** The sections a link may name under the facts the server answered (find-facts.ts): a link to a section hidden or
+    unavailable now opens its screen and says why. */
+export const linkSectionsOf = (pages: Pages, facts: SettingsFacts, drawn: (screen: Screen) => boolean = kitDraws): SectionsOf => {
+  const { world } = settingsWorld(facts);
+  return sectionsOfPages(pages, () => world, drawn);
+};

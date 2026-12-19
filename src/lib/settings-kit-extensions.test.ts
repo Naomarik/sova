@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
-import type { Transport } from "../../shared/settings-kit";
+import type { SaveOutcome, Transport } from "../../shared/settings-kit";
 import { onPart, trustPart } from "./extensions-parts";
 import { countLine } from "./extensions-settings";
 import { plainCells } from "./settings-kit/cells";
@@ -66,7 +66,7 @@ async function loaded(rows?: ExtensionRow[]) {
 }
 
 /** An immediate field's save finishes in its flight; form.save() awaits it. */
-const settle = (form: ReturnType<typeof createForm>) => form.save();
+const settle = (form: { save(): Promise<SaveOutcome> }): Promise<SaveOutcome> => form.save();
 
 test("the read: only the rows with a switch and the trusts that are on are the form's values; a waiting row holds none", async () => {
   const { form } = await loaded();

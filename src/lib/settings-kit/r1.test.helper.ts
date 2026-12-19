@@ -2,7 +2,7 @@
  * Rule R1's parity render check, generated for every rebuilt screen: the screen's page (src/lib/settings-pages/<screen>.ts)
  * drawn by the kit's PageView over the screen's forms (src/lib/settings-forms/<screen>.ts), string-rendered in each
  * state a person can see (read; reading; read failed; save failed), and every parity item of the screen
- * (shared/settings/parity.json) found by its `data-item` mark in the state it shows in.
+ * (shared/settings/parity/<screen>.json) found by its `data-item` mark in the state it shows in.
  *
  * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors? })`.
  * The component module and PageView are compiled together for Solid's SSR build by one import graph, cached by file
@@ -21,6 +21,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
+import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
@@ -453,12 +454,9 @@ interface ParityItem {
   text?: string;
 }
 
-/** The parity items of one screen (shared/settings/parity.json: `to` is a declaration, a part, or a frame part). */
+/** The parity items of one screen (shared/settings/parity/<screen>.json, gathered: `to` is a declaration, a part, or a frame part). */
 export function parityItemsOf(screen: Screen): [string, ParityItem][] {
-  const parity = JSON.parse(readFileSync(join(ROOT, "shared/settings/parity.json"), "utf8")) as {
-    screens: Record<string, string>;
-    items: Record<string, ParityItem>;
-  };
+  const parity: { screens: Record<string, string>; items: Record<string, ParityItem> } = readParity();
   return Object.entries(parity.items).filter(([id]) => parity.screens[id.split("-")[0]!] === screen);
 }
 

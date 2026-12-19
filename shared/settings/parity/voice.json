@@ -1,0 +1,427 @@
+{
+  "screen": "voice",
+  "prefix": "VOI",
+  "items": {
+    "VOI-001": {
+      "kind": "way-in",
+      "text": "Voice tab or #/settings/voice, shares setup with composer mic sheet; only Settings has full ready tools — saves: n/a; kept: browser; src/components/VoiceSetup.tsx:145",
+      "to": "frame:voice#way-in"
+    },
+    "VOI-002": {
+      "kind": "state",
+      "text": "Loading skeleton, refresh while tab open, every second during setup — saves: n/a; kept: browser; src/components/VoiceSetup.tsx:190",
+      "to": "frame:voice#loading"
+    },
+    "VOI-003": {
+      "kind": "warning",
+      "text": "“Couldn't read the voice status.” plus reason — saves: n/a; kept: host; src/components/VoiceSetup.tsx:190",
+      "to": "frame:voice#load-error"
+    },
+    "VOI-004": {
+      "kind": "warning",
+      "text": "Unsupported host displays reason instead of install controls — saves: n/a; kept: host; src/components/VoiceSetup.tsx:193",
+      "to": "voice.status#unsupported"
+    },
+    "VOI-005": {
+      "kind": "fact",
+      "text": "Not installed: dictation on Sova host, CPU build or prebuilt CPU, or detected GPU build; model download and self-test. Audio stays on host — saves: n/a; kept: host; src/components/VoiceSetup.tsx:29",
+      "to": "voice.status#not-installed"
+    },
+    "VOI-006": {
+      "kind": "button",
+      "text": "“Set Up Voice” installs, resumes prior work if cancelled, unavailable during actions — saves: action; kept: host; src/components/VoiceSetup.tsx:205",
+      "to": "voice.setup"
+    },
+    "VOI-007": {
+      "kind": "state",
+      "text": "“Setting up voice · step {n} of {total}” each step Waiting, Running, Done, Skipped or Failed with progress or note — saves: n/a; kept: host; src/components/VoiceSetup.tsx:211",
+      "to": "voice.setup#progress"
+    },
+    "VOI-008": {
+      "kind": "fact",
+      "text": "Setup steps “Detect this host”, “Check packages”, “Get whisper.cpp”, “Build whisper.cpp”, “Get the model”, “Self-test”, “Finish” — saves: n/a; kept: host; src/lib/voice/format.ts:14",
+      "to": "voice.setup#steps"
+    },
+    "VOI-009": {
+      "kind": "button",
+      "text": "“Cancel Setup” stops installation; completed work retained — saves: action; kept: host; src/components/VoiceSetup.tsx:215",
+      "to": "voice.cancel-setup"
+    },
+    "VOI-010": {
+      "kind": "state",
+      "text": "“Setup cancelled. Everything done so far is kept; Set Up Voice picks up where it stopped.” — saves: n/a; kept: host; src/components/VoiceSetup.tsx:200",
+      "to": "voice.cancel-setup#cancelled"
+    },
+    "VOI-011": {
+      "kind": "button",
+      "text": "“Show Log” / “Hide Log” reveals focusable setup log — saves: action; kept: browser; src/components/VoiceSetup.tsx:63",
+      "to": "voice.setup#log"
+    },
+    "VOI-012": {
+      "kind": "empty",
+      "text": "“No log lines yet.” — saves: n/a; kept: host; src/components/VoiceSetup.tsx:67",
+      "to": "voice.setup#no-log"
+    },
+    "VOI-013": {
+      "kind": "warning",
+      "text": "Needs packages: count, names if no command, or command to run on Sova host. “Sova never runs sudo.” — saves: n/a; kept: host; src/components/VoiceSetup.tsx:225",
+      "to": "voice.setup#needs-packages"
+    },
+    "VOI-014": {
+      "kind": "button",
+      "text": "“Check Again” after installing packages — saves: action; kept: host; src/components/VoiceSetup.tsx:241",
+      "to": "voice.setup#check-again"
+    },
+    "VOI-015": {
+      "kind": "button",
+      "text": "“Copy Command” if available; announces “Copied.” — saves: action; kept: browser; src/components/VoiceSetup.tsx:247",
+      "to": "voice.setup#copy-command"
+    },
+    "VOI-016": {
+      "kind": "warning",
+      "text": "“Couldn't copy. Select the command and copy it by hand.” — saves: n/a; kept: browser; src/components/VoiceSetup.tsx:177",
+      "to": "voice.setup#copy-failed"
+    },
+    "VOI-017": {
+      "kind": "button",
+      "text": "“Use CPU Instead” if offered after package or GPU setup problem — saves: action; kept: host; src/components/VoiceSetup.tsx:253",
+      "to": "voice.setup#cpu"
+    },
+    "VOI-018": {
+      "kind": "warning",
+      "text": "“Setup stopped at {step}.” reason or unknown error. “Everything before it is kept.” — saves: n/a; kept: host; src/components/VoiceSetup.tsx:265",
+      "to": "voice.setup#stopped"
+    },
+    "VOI-019": {
+      "kind": "button",
+      "text": "“Retry” retries failed setup — saves: action; kept: host; src/components/VoiceSetup.tsx:270",
+      "to": "voice.setup#retry"
+    },
+    "VOI-020": {
+      "kind": "warning",
+      "text": "“That didn't work.” with action error — saves: n/a; kept: host; src/components/VoiceSetup.tsx:334",
+      "to": "voice.status#action-error"
+    },
+    "VOI-021": {
+      "kind": "fact",
+      "text": "“Ready” engine Vulkan, Metal, CUDA or CPU, device when known, self-test time, active model, disk use, “Loaded”, “Loading” or “Not loaded” — saves: n/a; kept: host; src/lib/voice/format.ts:57",
+      "to": "voice.status#ready"
+    },
+    "VOI-022": {
+      "kind": "warning",
+      "text": "“whisper-server stopped 3 times in a minute.” “Repair to try again.” — saves: n/a; kept: host; src/components/VoiceSetup.tsx:292",
+      "to": "voice.status#stopped-server"
+    },
+    "VOI-023": {
+      "kind": "button",
+      "text": "“Test Microphone” records up to 3 seconds, no insertion; “Stop ({n} s)” ends early; “Transcribing…” unavailable until done — saves: action; kept: device; src/components/VoiceSetup.tsx:138",
+      "to": "voice.test-mic"
+    },
+    "VOI-024": {
+      "kind": "state",
+      "text": "“Heard: “{text}” ({n} s)” or “Heard nothing.” — saves: n/a; kept: browser; src/components/VoiceSetup.tsx:101",
+      "to": "voice.test-mic#heard"
+    },
+    "VOI-025": {
+      "kind": "warning",
+      "text": "“Voice needs HTTPS or localhost.” or “This browser can't record audio.” — saves: n/a; kept: browser; src/lib/voice/format.ts:70",
+      "to": "voice.test-mic#no-recording"
+    },
+    "VOI-026": {
+      "kind": "warning",
+      "text": "Browser blocked microphone, allow then retry; missing input: “No microphone found.” — saves: n/a; kept: device; src/lib/voice/format.ts:78",
+      "to": "voice.test-mic#blocked"
+    },
+    "VOI-027": {
+      "kind": "warning",
+      "text": "Microphone start timed out after 10 seconds, quit and reopen advice; other errors include reason — saves: n/a; kept: device; src/lib/voice/format.ts:80",
+      "to": "voice.test-mic#timed-out"
+    },
+    "VOI-028": {
+      "kind": "button",
+      "text": "“Repair” rechecks all files including models and reruns self-test — saves: action; kept: host; src/components/VoiceSetup.tsx:301",
+      "to": "voice.repair"
+    },
+    "VOI-029": {
+      "kind": "button",
+      "text": "“Uninstall Voice” opens confirmation — saves: action; kept: host; src/components/VoiceSetup.tsx:304",
+      "to": "voice.uninstall#open"
+    },
+    "VOI-030": {
+      "kind": "confirm",
+      "text": "“Uninstall voice?” folder size if known, engines, models, clips and logs removed. System packages stay — saves: n/a; kept: host; src/components/VoiceSetup.tsx:311",
+      "to": "voice.uninstall#confirm"
+    },
+    "VOI-031": {
+      "kind": "button",
+      "text": "“Uninstall” removes voice data, “Cancel” leaves it — saves: action; kept: host; src/components/VoiceSetup.tsx:325",
+      "to": "voice.uninstall"
+    },
+    "VOI-032": {
+      "kind": "fact",
+      "text": "“One model runs for the whole host. Each device keeps its own settings for each model.” — saves: n/a; kept: host; src/components/VoiceModels.tsx:203",
+      "to": "voice.model#one-per-host"
+    },
+    "VOI-033": {
+      "kind": "option",
+      "text": "large-v3-turbo · q5_0 multilingual, default — saves: action; kept: host; server/voice/pins.ts:34",
+      "to": "voice.model#ggml-large-v3-turbo-q5-0"
+    },
+    "VOI-034": {
+      "kind": "option",
+      "text": "Parakeet TDT 0.6B v2 · q8_0 English only, no prompt or voice detection — saves: action; kept: host; server/voice/pins.ts:46",
+      "to": "voice.model#parakeet-tdt-0-6b-v2-q8-0"
+    },
+    "VOI-035": {
+      "kind": "option",
+      "text": "large-v3-turbo · q8_0 multilingual — saves: action; kept: host; server/voice/pins.ts:58",
+      "to": "voice.model#ggml-large-v3-turbo-q8-0"
+    },
+    "VOI-036": {
+      "kind": "option",
+      "text": "large-v3 · q5_0 multilingual — saves: action; kept: host; server/voice/pins.ts:69",
+      "to": "voice.model#ggml-large-v3-q5-0"
+    },
+    "VOI-037": {
+      "kind": "option",
+      "text": "distil-large-v3.5 · f16 English only — saves: action; kept: host; server/voice/pins.ts:81",
+      "to": "voice.model#ggml-distil-large-v3-5"
+    },
+    "VOI-038": {
+      "kind": "option",
+      "text": "large-v3-turbo · f16 multilingual — saves: action; kept: host; server/voice/pins.ts:92",
+      "to": "voice.model#ggml-large-v3-turbo"
+    },
+    "VOI-039": {
+      "kind": "fact",
+      "text": "Each model’s file size, languages, limits, “Not downloaded”, “Downloaded” or “Copied from {path}”; aggregate model count, disk and free space — saves: n/a; kept: host; src/components/VoiceModels.tsx:55",
+      "to": "voice.models#sizes"
+    },
+    "VOI-040": {
+      "kind": "state",
+      "text": "“In Use” active model, switch away first; “Recommended” on recommended model — saves: n/a; kept: host; src/components/VoiceModels.tsx:83",
+      "to": "voice.model#in-use"
+    },
+    "VOI-041": {
+      "kind": "button",
+      "text": "“Download” missing model or “Retry” failed download; disabled for concurrent download, busy or insufficient space, displays bytes needed vs free — saves: action; kept: host; src/components/VoiceModels.tsx:147",
+      "to": "voice.download-model"
+    },
+    "VOI-042": {
+      "kind": "state",
+      "text": "Space needed includes file, first engine install and 50 MB spare — saves: n/a; kept: host; src/components/VoiceModels.tsx:10",
+      "to": "voice.download-model#space"
+    },
+    "VOI-043": {
+      "kind": "state",
+      "text": "“Downloading”, “Checking the file…” with percentage, or “Testing…” — saves: n/a; kept: host; src/components/VoiceModels.tsx:95",
+      "to": "voice.download-model#progress"
+    },
+    "VOI-044": {
+      "kind": "warning",
+      "text": "Checksum mismatch deletes download, asks to download again; other failure names model, reason, no other change — saves: n/a; kept: host; src/components/VoiceModels.tsx:71",
+      "to": "voice.download-model#failed"
+    },
+    "VOI-045": {
+      "kind": "warning",
+      "text": "Parakeet engine requires packages: count, command if available or install list — saves: n/a; kept: host; src/components/VoiceModels.tsx:124",
+      "to": "voice.download-model#needs-packages"
+    },
+    "VOI-046": {
+      "kind": "button",
+      "text": "“Check Again” after Parakeet prerequisites; “Copy Command” when supplied — saves: action; kept: host; src/components/VoiceModels.tsx:157",
+      "to": "voice.download-model#check-again"
+    },
+    "VOI-047": {
+      "kind": "button",
+      "text": "“Cancel Download” stops current model download — saves: action; kept: host; src/components/VoiceModels.tsx:170",
+      "to": "voice.download-model#cancel"
+    },
+    "VOI-048": {
+      "kind": "button",
+      "text": "“Use This Model” tests downloaded model before switching, keeps prior model on failure. Disabled while busy, downloading or “Stop Calibration first.” — saves: action; kept: host; src/components/VoiceModels.tsx:181",
+      "to": "voice.model#choose"
+    },
+    "VOI-049": {
+      "kind": "button",
+      "text": "“Delete Model” only for inactive model, unavailable during download — saves: action; kept: host; src/components/VoiceModels.tsx:190",
+      "to": "voice.delete-model"
+    },
+    "VOI-050": {
+      "kind": "confirm",
+      "text": "“Delete {model}?” size to remove, calibration results stay for later download. Cancel or confirm deletion — saves: action; kept: host; src/components/VoiceModels.tsx:212",
+      "to": "voice.delete-model#confirm"
+    },
+    "VOI-051": {
+      "kind": "fact",
+      "text": "“This device: {name}” default model settings and estimated work, or last calibration date, clips, word error and time per clip — saves: n/a; kept: device on host; src/components/VoiceCalibration.tsx:499",
+      "to": "voice.device-settings#this-device"
+    },
+    "VOI-052": {
+      "kind": "fact",
+      "text": "Parakeet scores only, no settings to tune; prior score or explanation of comparison — saves: n/a; kept: device on host; src/components/VoiceCalibration.tsx:504",
+      "to": "voice.device-settings#parakeet"
+    },
+    "VOI-053": {
+      "kind": "button",
+      "text": "“Calibrate This Device” or “Calibrate Again” begins at first unrecorded sentence; disabled for unavailable recording with reason — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:546",
+      "to": "voice.calibrate"
+    },
+    "VOI-054": {
+      "kind": "button",
+      "text": "“Find Best Settings” with enough clips; “Score This Model” instead for Parakeet — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:24",
+      "to": "voice.find-best"
+    },
+    "VOI-055": {
+      "kind": "warning",
+      "text": "Cannot start while another device calibrates or download runs; identifies device or says “Another download is running.” — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:472",
+      "to": "voice.calibrate#busy"
+    },
+    "VOI-056": {
+      "kind": "state",
+      "text": "“Sentence {n} of {total}”, then optional “Passage” about 35 seconds; shows text to read — saves: n/a; kept: browser; src/components/VoiceCalibration.tsx:133",
+      "to": "voice.calibrate#sentence"
+    },
+    "VOI-057": {
+      "kind": "button",
+      "text": "“Record Sentence” starts capture, “Stop Recording” ends it; timer while recording, disabled during upload — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:213",
+      "to": "voice.calibrate#record"
+    },
+    "VOI-058": {
+      "kind": "keyboard",
+      "text": "Escape during recording handled by recording step — saves: n/a; kept: device; src/components/VoiceCalibration.tsx:144",
+      "to": "voice.calibrate#escape"
+    },
+    "VOI-059": {
+      "kind": "state",
+      "text": "“Got {n} s.” for recorded clip — saves: n/a; kept: device on host; src/components/VoiceCalibration.tsx:80",
+      "to": "voice.calibrate#got"
+    },
+    "VOI-060": {
+      "kind": "warning",
+      "text": "“Didn't catch any speech. Record it again.” — saves: n/a; kept: device; src/components/VoiceCalibration.tsx:76",
+      "to": "voice.calibrate#no-speech"
+    },
+    "VOI-061": {
+      "kind": "warning",
+      "text": "“Recording stopped when the app went to the background. Record this sentence again.” — saves: n/a; kept: device; src/components/VoiceCalibration.tsx:109",
+      "to": "voice.calibrate#backgrounded"
+    },
+    "VOI-062": {
+      "kind": "button",
+      "text": "“Next Sentence” advances after recorded clip — saves: action; kept: browser; src/components/VoiceCalibration.tsx:218",
+      "to": "voice.calibrate#next"
+    },
+    "VOI-063": {
+      "kind": "button",
+      "text": "“Record Again” retries a recorded sentence — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:222",
+      "to": "voice.calibrate#record-again"
+    },
+    "VOI-064": {
+      "kind": "button",
+      "text": "“Skip Sentence” while idle without a clip — saves: action; kept: browser; src/components/VoiceCalibration.tsx:227",
+      "to": "voice.calibrate#skip"
+    },
+    "VOI-065": {
+      "kind": "button",
+      "text": "“Cancel Calibration” leaves recording flow — saves: action; kept: browser; src/components/VoiceCalibration.tsx:154",
+      "to": "voice.calibrate#cancel"
+    },
+    "VOI-066": {
+      "kind": "state",
+      "text": "“At least 4 clips are needed.” prevents run, otherwise count of settings × clips, estimated duration and backend — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:164",
+      "to": "voice.find-best#needs-clips"
+    },
+    "VOI-067": {
+      "kind": "state",
+      "text": "During run, setting and clip counters, remaining time or “Paused for dictation.” Parakeet shows clip count only — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:333",
+      "to": "voice.find-best#progress"
+    },
+    "VOI-068": {
+      "kind": "fact",
+      "text": "Best so far word error and time per clip; can close Settings, run continues on host — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:346",
+      "to": "voice.find-best#best-so-far"
+    },
+    "VOI-069": {
+      "kind": "button",
+      "text": "“Stop Calibration” stops active sweep, reports progress without saving — saves: action; kept: host; src/components/VoiceCalibration.tsx:353",
+      "to": "voice.find-best#stop"
+    },
+    "VOI-070": {
+      "kind": "state",
+      "text": "Best settings auto-saved for device and model; no change when current not beaten by 3 words or more; no settings saved for Parakeet — saves: at once; kept: device on host; src/components/VoiceCalibration.tsx:376",
+      "to": "voice.device-settings#saved"
+    },
+    "VOI-071": {
+      "kind": "warning",
+      "text": "Calibration stopped at setting or scoring stopped at clip, error and retry guidance; clips kept — saves: n/a; kept: device on host; src/components/VoiceCalibration.tsx:391",
+      "to": "voice.find-best#stopped"
+    },
+    "VOI-072": {
+      "kind": "warning",
+      "text": "“The host was busy during calibration.” timings may be slower, word error unaffected — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:400",
+      "to": "voice.find-best#host-busy"
+    },
+    "VOI-073": {
+      "kind": "warning",
+      "text": "Voice detection model unavailable, count of skipped settings — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:425",
+      "to": "voice.find-best#no-vad"
+    },
+    "VOI-074": {
+      "kind": "button",
+      "text": "“Revert to Previous” after changed tunable result when previous available. “Back to the previous settings.” — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:409",
+      "to": "voice.device-settings#revert"
+    },
+    "VOI-075": {
+      "kind": "button",
+      "text": "“Done” dismisses unchanged result — saves: action; kept: browser; src/components/VoiceCalibration.tsx:416",
+      "to": "voice.device-settings#done"
+    },
+    "VOI-076": {
+      "kind": "fact",
+      "text": "Top 5 plus current, sorted by word error, jargon, time; “Best” and “Current” markers — saves: n/a; kept: device on host; src/components/VoiceCalibration.tsx:365",
+      "to": "voice.device-settings#results"
+    },
+    "VOI-077": {
+      "kind": "button",
+      "text": "Open score row to compare each recorded clip against recognized words; wrong case marked ~, missed − and extra + — saves: action; kept: browser; src/components/VoiceCalibration.tsx:269",
+      "to": "voice.device-settings#compare"
+    },
+    "VOI-078": {
+      "kind": "button",
+      "text": "“Use These Settings” applies alternative tunable row, disabled while busy — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:294",
+      "to": "voice.device-settings#entry"
+    },
+    "VOI-079": {
+      "kind": "fact",
+      "text": "Other models’ best results on this device’s clips are read-only comparisons — saves: n/a; kept: device on host; src/components/VoiceCalibration.tsx:302",
+      "to": "voice.device-settings#other-models"
+    },
+    "VOI-080": {
+      "kind": "button",
+      "text": "“Delete Clips” when clips exist, asks before removal — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:555",
+      "to": "voice.delete-clips"
+    },
+    "VOI-081": {
+      "kind": "confirm",
+      "text": "“Delete this device's clips?” names count, results removed, saved settings stay. “Cancel” or “Delete Clips” — saves: action; kept: device on host; src/components/VoiceCalibration.tsx:577",
+      "to": "voice.delete-clips#confirm"
+    },
+    "VOI-082": {
+      "kind": "fact",
+      "text": "Only if present: device name, last seen time and calibrated model names — saves: n/a; kept: host; src/components/VoiceCalibration.tsx:619",
+      "to": "voice.device-settings#other-devices"
+    },
+    "VOI-083": {
+      "kind": "button",
+      "text": "“Forget” opens confirmation for that device — saves: action; kept: host; src/components/VoiceCalibration.tsx:639",
+      "to": "voice.forget-device"
+    },
+    "VOI-084": {
+      "kind": "confirm",
+      "text": "“Forget {label}?” Settings and clips removed, defaults until recalibrated. “Cancel” or “Forget” — saves: action; kept: host; src/components/VoiceCalibration.tsx:597",
+      "to": "voice.forget-device#confirm"
+    }
+  },
+  "dropped": {}
+}

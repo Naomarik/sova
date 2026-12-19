@@ -1,0 +1,117 @@
+{
+  "screen": "organizations",
+  "prefix": "ORG",
+  "items": {
+    "ORG-001": {
+      "kind": "way-in",
+      "text": "Organizations tab or #/settings/organizations — saves: n/a; kept: browser; src/lib/settings-nav.ts:8",
+      "to": "frame:organizations#way-in"
+    },
+    "ORG-002": {
+      "kind": "fact",
+      "text": "Messages from everyone count toward hand-back; session can set its own limit — saves: n/a; kept: host; src/components/BatonSettings.tsx:78",
+      "to": "frame:organizations#intro"
+    },
+    "ORG-003": {
+      "kind": "state",
+      "text": "Heading and intro while loading; fields appear with draft and disable while saving — saves: n/a; kept: browser; src/components/BatonSettings.tsx:84",
+      "to": "frame:organizations#loading"
+    },
+    "ORG-004": {
+      "kind": "warning",
+      "text": "“Couldn't load the hand-off settings.” “Nothing was changed.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:82",
+      "to": "frame:organizations#load-error"
+    },
+    "ORG-005": {
+      "kind": "button",
+      "text": "“Try Again” reloads after read error — saves: action; kept: browser; src/components/BatonSettings.tsx:82",
+      "to": "frame:organizations#load-error"
+    },
+    "ORG-006": {
+      "kind": "control",
+      "text": "“Message limit” 1–1,000 whole messages, default 60. “New sessions only; sessions already started keep theirs.” — saves: footer; kept: host; src/components/BatonSettings.tsx:85",
+      "to": "organizations.messages-max"
+    },
+    "ORG-007": {
+      "kind": "control",
+      "text": "“People can send photos” on by default; affects every gathering session on this host from next message — saves: footer; kept: host; src/components/BatonSettings.tsx:89",
+      "to": "organizations.photos"
+    },
+    "ORG-008": {
+      "kind": "control",
+      "text": "“Per message” 1–8 photos, default 4; disabled with photos off — saves: footer; kept: host; src/components/BatonSettings.tsx:91",
+      "to": "organizations.photos-per-message"
+    },
+    "ORG-009": {
+      "kind": "control",
+      "text": "“Largest photo (MB)” 1–10, default 5; disabled with photos off — saves: footer; kept: host; src/components/BatonSettings.tsx:92",
+      "to": "organizations.photo-mb"
+    },
+    "ORG-010": {
+      "kind": "control",
+      "text": "“Per conversation” 1–200 photos, default 40; disabled with photos off — saves: footer; kept: host; src/components/BatonSettings.tsx:93",
+      "to": "organizations.photos-per-conversation"
+    },
+    "ORG-011": {
+      "kind": "warning",
+      "text": "Typed non-whole or out-of-range limit stays visible with its field’s rule; every photo and file box shows its range — saves: n/a; kept: browser; src/components/BatonSettings.tsx:57",
+      "to": "frame:organizations#field-problems"
+    },
+    "ORG-012": {
+      "kind": "control",
+      "text": "“Largest file (MB)” 1–25, default 25, from next upload in sessions taking files — saves: footer; kept: host; src/components/BatonSettings.tsx:100",
+      "to": "organizations.file-mb"
+    },
+    "ORG-013": {
+      "kind": "fact",
+      "text": "“Default model” with model and thinking if set, unset by default. “Every organization uses it unless it picks its own.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:108",
+      "to": "organizations.assistant-model#value"
+    },
+    "ORG-014": {
+      "kind": "button",
+      "text": "“Choose Model” when unset, “Change” otherwise; disabled while saving; stages separately written default — saves: footer; kept: host; src/components/BatonSettings.tsx:114",
+      "to": "organizations.assistant-model#pick"
+    },
+    "ORG-015": {
+      "kind": "control",
+      "text": "“Model and thinking” opens model picker, clears unsupported thinking on model change — saves: footer; kept: host; src/components/ModelPickButton.tsx:21",
+      "to": "organizations.assistant-model"
+    },
+    "ORG-016": {
+      "kind": "option",
+      "text": "Each supported thinking level for selected model — saves: footer; kept: host; src/components/ModelPickButton.tsx:59",
+      "to": "organizations.assistant-model#thinking"
+    },
+    "ORG-017": {
+      "kind": "keyboard",
+      "text": "Navigate picker by key, Escape dismisses — saves: n/a; kept: browser; src/components/ModelPickButton.tsx:123",
+      "to": "organizations.assistant-model#keyboard"
+    },
+    "ORG-018": {
+      "kind": "fact",
+      "text": "Saved price line for unchanged pick, otherwise “Its price shows once saved.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:48",
+      "to": "organizations.assistant-price"
+    },
+    "ORG-019": {
+      "kind": "warning",
+      "text": "“This host can't run this model: organizations that follow it aren't ready.” when absent from loaded list — saves: n/a; kept: host; src/components/BatonSettings.tsx:37",
+      "to": "organizations.assistant-model#warning"
+    },
+    "ORG-020": {
+      "kind": "warning",
+      "text": "“Settings → Models turned this model off: organizations that follow it aren't ready.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:39",
+      "to": "organizations.assistant-model#warning"
+    },
+    "ORG-021": {
+      "kind": "warning",
+      "text": "“This model can't see photos: owners who follow it won't get an attach button.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:40",
+      "to": "organizations.assistant-model#warning"
+    },
+    "ORG-022": {
+      "kind": "warning",
+      "text": "“Couldn't save the message limit.” plus error — saves: n/a; kept: host; src/components/BatonSettings.tsx:125",
+      "to": "frame:organizations#save-error"
+    }
+  },
+  "dropped": {}
+}

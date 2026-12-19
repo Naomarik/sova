@@ -1,4 +1,16 @@
 {
+  "tests": {
+    "§design.copy-deck/insights": {
+      "named": [
+        "where line: project, org · project, who started it, or the folder; \"No project\" only on a row with no labels"
+      ]
+    },
+    "§design.copy-deck/project-sessions": {
+      "named": [
+        "each row kind says \"No branch\" exactly when it shows no labels line and has no branch"
+      ]
+    }
+  },
   "§design.copy-deck/archive-compression": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",
@@ -148,6 +160,70 @@
       }
     ],
     "note": "Read at e4780a75c: ComposerMenu.tsx:398 plus title 'More Actions' + palette key, aria-label 'More Actions', aria-haspopup dialog; opens the palette on Actions with the chat actions and their reasons (chat-acts)."
+  },
+  "§design.copy-deck/insights": {
+    "by": "the user (Land)",
+    "at": "2026-12-19T01:10:40.989Z",
+    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
+    "recordSha": "b742268aca588210ca64ac06a532e305c50eb867f404c83b9467792fac27f3da",
+    "wordsSha256": "5168ed44d317de251a5510028cf476395c909cd40430b0d7733b5899526577e9",
+    "files": [
+      {
+        "path": "pi-config/extensions/usage-status/index.ts",
+        "state": "present",
+        "sha256": "8bf1c13bacbfa5e7fffde75f5a1cc3fbfbdcdbe27d8ffe5063e11c364a263dcc",
+        "oid": "d401e368499839e4697e90727ce60899133c9b63"
+      },
+      {
+        "path": "src/components/AgentsView.tsx",
+        "state": "present",
+        "sha256": "28bbdb0bf827efdb011f908b603c52e4aea40e10a74f5a17d198dd7392e282a0",
+        "oid": "785c430245c5d3ef648896d3f06f907b4da50228"
+      },
+      {
+        "path": "src/components/CostBreakdown.tsx",
+        "state": "present",
+        "sha256": "c01635223fe2ec4540bdd06875f7411e154b63642bd92968b6af036405900ebc",
+        "oid": "c5e5029a5fafe28f622fee3406b2f6240828d631"
+      },
+      {
+        "path": "src/components/CostsTab.tsx",
+        "state": "present",
+        "sha256": "4241946d5ec0f801408c1a419629adb2aa12574a4f9e6fa1c4e1e4dda9d66b87",
+        "oid": "54d6f5e16b5141c5e9e1484771ab82afd7b76dcb"
+      },
+      {
+        "path": "src/components/UsageHistory.tsx",
+        "state": "present",
+        "sha256": "8d1ce3ea3d311cc9915eae622ae1b9b33fa71b5c55ce8b1b97f5b8cff23f24ef",
+        "oid": "b1b95e177777b76d61382dd6994446aa4b99d8a3"
+      },
+      {
+        "path": "src/components/UsageOllama.tsx",
+        "state": "present",
+        "sha256": "d4fe961327c01879d8f964ff10674a113f69d9e9d45d836321c6ecf9cf58de5f",
+        "oid": "7e8e1c678762006b02e09b901c4f9c59ebd52897"
+      },
+      {
+        "path": "src/components/UsageView.tsx",
+        "state": "present",
+        "sha256": "0e3e111d566932c88014afc01be722cdbb8247821b7b0c77da7b316ed64effb5",
+        "oid": "d044f8ad573f96b9250088d6eb5bc9146b92d91c"
+      },
+      {
+        "path": "src/lib/cost-history.ts",
+        "state": "present",
+        "sha256": "9376350d6d56adc496f79fd4d2684b73b6d482df7e42c9c092343e965460bf83",
+        "oid": "83d458dc5fe09599821a7b4a56b668e5f383b22b"
+      },
+      {
+        "path": "src/lib/insights.ts",
+        "state": "present",
+        "sha256": "bfdd46ca48b7052a7778ceffabbd8b83335de369453cfb986a81c470945b3574",
+        "oid": "729985f5e709ea81bc89111cccc7bf1a4d6ab494"
+      }
+    ],
+    "note": "Read a41c5ca6d: whereLine's words (No project · folder, folder alone beside labels, target:folder via cwdLabel) match the copy."
   },
   "§design.copy-deck/list-top": {
     "by": "the user (Land)",
@@ -313,6 +389,28 @@
     ],
     "note": "Read and compared at f1b62996c. Compared the changed rows (update button, edited built-in, new chat line) with the strings in ModeMenu.tsx, profiles-settings.ts and profile-switch.ts. Run by me at f1b62996c, passing: profiles-settings.test.ts (18), profile-switch.test.ts (16). Unchanged rows were not compared."
   },
+  "§design.copy-deck/project-sessions": {
+    "by": "the user (Land)",
+    "at": "2026-12-19T01:10:40.989Z",
+    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
+    "recordSha": "db079956dfbf7070eee62cab42fce2e970a1406d52ea5a2adb612cf5a6386431",
+    "wordsSha256": "196071fcb7f8ab1f5004415c1d359dd23f7a4e59ee44cecb0d692a6a2fd92e54",
+    "files": [
+      {
+        "path": "src/components/SessionList.tsx",
+        "state": "present",
+        "sha256": "86cf604a1399ef0fd4a1334f0f619a85257a96bf5d59c855274d243845e6ad14",
+        "oid": "268da5a4e4e3c26f8e10f1bf0c70474f86e1e4a0"
+      },
+      {
+        "path": "src/lib/project-sessions.ts",
+        "state": "present",
+        "sha256": "720f71de9bd7096bba71846bbb1cba3616dee5d1fc48ee2952b1dc7be1bb04a3",
+        "oid": "cdb67e8bed09a8b39d48d80c54130d11b25375cc"
+      }
+    ],
+    "note": "Read a41c5ca6d: BranchLines draws No branch only when quietEmpty is off; copy matches."
+  },
   "§design.copy-deck/project-setup": {
     "by": "the user (Land)",
     "at": "2026-12-13T16:21:30.972Z",
@@ -419,12 +517,30 @@
   },
   "§design.copy-deck/settings-extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "5554aaa63b1f21f234e876ed537fb61b7e7a3986223ca73ad1a068e356d3e083",
-    "wordsSha256": "2695b072cb6db9c2a35554e45d9b06e8277d71ab499d94d889732686bbca4764",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "41990f716f382a360e3b9536e2d177cd1b10552ffd7f121ecd1a819e09d83cc1",
+    "wordsSha256": "d685ebc65b5ef6b6c5bc91fc2cbfa7b4a60b72bf5f4c1736cf11e499f7a31dfe",
     "files": [],
-    "note": "Compared with the code at b19e95fd9. Read in src/lib/extensions-settings.ts and src/components/ExtensionView.tsx. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (the two switch labels). The review's new line has no test of its own words."
+    "note": "Split only: compared the topic plus its two parts with the base table row by row; every string kept, two added (review line, page switch and notice)."
+  },
+  "§design.copy-deck/settings-extensions-page": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "99f494cefd96eee17c11f955810299096b19e96553cd090cbbe2d4ddf95c2478",
+    "wordsSha256": "3c952fc118cd0e2e4415833a05e0eff46df42309e2ba928a830d094d242d921b",
+    "files": [],
+    "note": "ExtensionView.tsx draws the switch words and the muted notice word for word; Hermetic browser at be4560d04 by ui-builder (two paired copies, test extension needsContract 1.25, screens [labels]) saw both on screen."
+  },
+  "§design.copy-deck/settings-extensions-review": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "6f5f34920c194b76aedde7d6c11b05233d8c4da0fc4bfb88ac55dc27325e700d",
+    "wordsSha256": "ef7e59a62fee48a7a9bc9dab92feee87954ae0f35668b7b0eb096079612d9522",
+    "files": [],
+    "note": "extensions-settings.ts PLACE_WORDS.labels is 'Shows its labels on sessions' at e49c1294d; ui-builder saw the review dialog list it in a hermetic browser."
   },
   "§design.copy-deck/settings-overseer": {
     "by": "the user (Land)",

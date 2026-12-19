@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, useContext, type JSX } from "solid-js";
 import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { MovedPanel } from "./TransportDialog";
 import { TransportHeadStatus } from "./TransportProgress";
@@ -44,6 +44,8 @@ import { withKey } from "../commands/keys";
 import { Banner, Chip, Icon } from "./ui";
 import { hostOf, sendingOff, updateNeededFor } from "../lib/mesh";
 import { HostStateMark } from "./HostStateMark";
+import { HeadLabels, headLabelItems, paneLabelsTitle } from "./ShownLabels";
+import { LabelShowContext } from "../lib/label-show-page";
 import { HostDisplayBar } from "./HostStateNotices";
 import { HostUpdatePage } from "./HostUpdatePage";
 import { HostScopeProvider } from "../lib/host-scope";
@@ -164,6 +166,8 @@ export function SessionView(props: {
   const path = props.path;
   trackSessionView(path, props.front);
   const s = () => props.summary();
+  /** The labels its extensions ask Sova to show in the head (lib/label-show): a line under the folder, or a pane head's hover text. */
+  const shownLabels = headLabelItems(useContext(LabelShowContext), s);
   let titleEl: HTMLHeadingElement | undefined;
   const titleRef = (el: HTMLHeadingElement) => {
     titleEl = el;
@@ -287,7 +291,7 @@ export function SessionView(props: {
   const memberSpend = props.paneId ? createSessionSpend(() => s()?.id ?? sessionIdOfPath(path)) : null;
   const paneTitle = () => {
     const cost = paneTitleCost(memberSpend?.data());
-    return [paneName(), cwdLabel(s(), null), ...(cost ? [cost] : [])].filter(Boolean).join(" · ");
+    return [paneName(), cwdLabel(s(), null), paneLabelsTitle(shownLabels()), ...(cost ? [cost] : [])].filter(Boolean).join(" · ");
   };
 
   // A transport of this chat under way from here (§app.transport/dialog): its line under the title, read from the
@@ -296,8 +300,11 @@ export function SessionView(props: {
   createEffect(on(transportChat, (id) => void (id && lookForTransport(id, true))));
   const liveTransport = () => liveTransportOf(transportChat());
 
-  /** The single-session view's head, unchanged: the whole width of the main column. */
+  /** The single-session view's head, unchanged: the whole width of the main column. The labels extensions show on
+      sessions (lib/label-show) are its own last line, under the row and across the head's whole width: in the row,
+      beside chips that never shrink, they got only what the title block had left. None, no line, today's head. */
   const FullHead = () => (
+    <>
     <header class="session-head">
       {props.lead}
       <div class="session-head-main">
@@ -379,6 +386,9 @@ export function SessionView(props: {
         <Icon name="info" />
       </button>
     </header>
+    {/* Each label with its name, under the title, folder and chips; none, no line. */}
+    <HeadLabels items={shownLabels()} />
+    </>
   );
 
   return (

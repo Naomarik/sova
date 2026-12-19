@@ -168,10 +168,12 @@
   background: var(--color-surface);
   color: var(--color-ink-2);
   font-family: var(--font-body);
-  font-size: var(--fs-micro);
+  /* The chip's size (1.5px under micro): two wide letters ("OM", "MW") fit inside the 20px circle,
+     yours with its thicker edge too; the slightly tight spacing keeps the widest ("MW", "WW") off the edge. */
+  font-size: calc(var(--fs-micro) - 1.5px);
   line-height: 1;
   font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
+  letter-spacing: -0.04em;
 }
 .owner-mark-self {
   border: var(--stroke-icon) solid var(--color-border-strong);
@@ -192,3 +194,35 @@
 @media (min-width: 768px) {
   .model-menu.action-menu.person-menu-panel { max-width: min(320px, calc(100vw - var(--space-6))); }
 }
+
+/* ---- LABELS ON SESSIONS (src/components/ShownLabels.tsx). The labels an extension asks Sova to show: one line
+   under a row's other lines, one under the open session's folder. The facts' muted voice, never the accent: plain
+   text, one line, each value its own item cut with an ellipsis, so a long value can't push the others off. ---- */
+.shown-labels { margin: 0; min-width: 0; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; }
+.shown-labels-values { display: flex; align-items: baseline; gap: var(--space-1); min-width: 0; overflow: hidden; }
+.shown-labels-sep { flex: none; }
+/* Each value its own item, cut with an ellipsis; a later one gives way first (ShownLabels' giveWay), down to a few
+   characters, so every one keeps a mark on the line. */
+.shown-labels-values > .shown-labels-value { flex: 0 1 auto; min-width: 2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shown-labels-values > .shown-labels-item { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The sessions pane's row: the facts line's micro size and whole-pixel line box, its 2px top margin (.list-line). */
+.shown-labels-row { margin-top: 2px; }
+.session-row .shown-labels-row { font-size: var(--fs-micro); line-height: var(--session-micro-line); }
+.session-row .shown-labels-row > .shown-labels-values { flex: 1; }
+/* The Agents board's and a project's rows: their muted caption line (.psess-by). */
+.psess-row .shown-labels-row { display: flex; margin-top: 1px; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+/* The open session's head: its own last line, under the title, folder and chips, across the head's whole width (a
+   sibling of .session-head, outside its one-row flex), at the folder line's size; the names muted, the values one
+   step stronger. The head's ground and side padding, so the two read as one head; the head's bottom edge moves to
+   the line, and the row gives up its bottom padding and its least height (its 44px buttons still hold it), so the
+   line sits about where it sat inside the row and the head keeps about its height. */
+.shown-labels-head {
+  flex: none;
+  padding: 2px var(--space-3) var(--space-2) var(--space-4);
+  border-bottom: var(--stroke-thin) solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+.session-head:has(+ .shown-labels-head) { min-height: 0; padding-bottom: 0; border-bottom: 0; }
+.shown-labels-head .shown-labels-value { color: var(--color-ink-2); }

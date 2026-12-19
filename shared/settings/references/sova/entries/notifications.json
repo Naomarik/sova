@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 21,
+      "id": "notifications",
+      "index": "- notifications: Phone notifications.",
+      "reference": "Phone notifications (notifications): Whether Sova notifies at all, its contact address, one switch per kind, and quiet hours. Each device still turns them on in its own browser.\nWhere: ~s/push.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Notifications.\nPropose: {setting: \"sova\", id: \"notifications\", value: {enabled, contact, kinds: {<kind>: true|false}, quietHours}, as Settings → Notifications shows it}\nNeeds the person's approval: never\nShows: next notification.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Phone notifications",
+        "file": "~s/push.json",
+        "summary": "Whether Sova notifies at all, its contact address, one switch per kind, and quiet hours. Each device still turns them on in its own browser.",
+        "value": "{enabled, contact, kinds: {<kind>: true|false}, quietHours}, as Settings → Notifications shows it",
+        "grant": null,
+        "sync": null,
+        "live": "next notification",
+        "screen": "Settings → Notifications"
+      }
+    }
+  ]
+}

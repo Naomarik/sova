@@ -17,6 +17,12 @@ const RUNS: Followers = [
     by: ["server/chat-manager.ts", "server/sessions-configure.ts", "server/default-start.ts", "server/session-profile-routes.ts", "pi-config/extensions/model-policy/index.ts", "pi-config/extensions/command-palette/index.ts"],
   },
   { context: "workers", when: "next-worker", note: "a worker's model", by: ["pi-config/extensions/subagents/index.ts", "server/playbook-runs/env.ts", "server/harness/pi/modes.ts"] },
+  // A team's roles and members are checked against the policy at each team action (tupleCheck, policyOutcome).
+  { context: "teams", when: "next-worker", note: "a team's coordinator, monitor and members: one whose model is off runs on its fallback, or is refused", by: ["pi-config/extensions/subagents/index.ts"] },
+  // Two gates: the start sites (default-start.ts startOnDefault, session-profile-routes.ts applyProfile) put a new chat on
+  // the default profile only when its model may run (modelDenial), and the chat's own model switch refuses it again
+  // (server/chat-manager.ts setModelRef, and its profile pick check). Else the chat starts on none.
+  { context: "new-chats", when: "next-new-chat", note: "a new chat on a default profile whose model is off starts on no profile instead", by: ["server/default-start.ts", "server/session-profile-routes.ts", "server/chat-manager.ts"] },
   { context: "accounts", when: "at-once", note: "a key's row: the models it opens that are on", by: ["server/provider-keys.ts"] },
   { context: "decisions", when: "next-check", note: "the fallback model", by: ["server/decide-runtime.ts"] },
   { context: "summaries", when: "next-message", note: "the memory summarizer and the summary line's chain", by: ["server/memory/chat.ts", "pi-config/extensions/topic-outline/summarizers/policy-gate.ts"] },
@@ -36,6 +42,7 @@ const RUNS_BUT_ROWS: Followers = [RUNS_FIRST, ...RUNS_REST.filter((f) => f.conte
 /** What subagents may be given: every place that starts a worker. */
 const WORKERS: Followers = [
   { context: "workers", when: "next-worker", note: "a worker's model, discovery and spawn", by: ["pi-config/extensions/subagents/index.ts", "server/playbook-runs/env.ts", "server/overseer.ts", "server/harness/pi/modes.ts"] },
+  { context: "teams", when: "next-worker", note: "a team's coordinator, monitor and members: one whose model is off for subagents runs on its fallback, or is refused", by: ["pi-config/extensions/subagents/index.ts"] },
 ];
 
 /**
@@ -44,11 +51,12 @@ const WORKERS: Followers = [
  * bare lists meaning "not for workers": its value is inherited.
  */
 const LEGACY = "the older helper settings file (subagents/settings.json), read while model-policy.json is missing";
-const list = (id: string, label: string, key: string, words: readonly string[], followers: Followers, oldKeys?: { key: string; while: { key: string; equals: undefined } }[]) =>
+const list = (id: string, label: string, searchLabel: string, key: string, words: readonly string[], followers: Followers, oldKeys?: { key: string; while: { key: string; equals: undefined } }[]) =>
   setting<string[]>({
     id,
     kind: "list",
     label,
+    searchLabel,
     words: ["model policy", ...words],
     default: [],
     ownerParse: true,
@@ -64,11 +72,12 @@ const list = (id: string, label: string, key: string, words: readonly string[], 
 const oldShape = (bare: string, other: string) => [{ key: bare, while: { key: other, equals: undefined } }];
 
 export const MODELS = screen("models", {
-  "models.providers-off": list("models.providers-off", "Enable <provider>", "disabledProviders", ["provider", "turn off"], RUNS),
-  "models.models-off": list("models.models-off", "Enable <model>", "disabledModels", ["model", "turn off"], RUNS_BUT_ROWS),
+  "models.providers-off": list("models.providers-off", "Enable <provider>", "Turn providers on or off", "disabledProviders", ["provider", "turn off"], RUNS),
+  "models.models-off": list("models.models-off", "Enable <model>", "Turn models on or off", "disabledModels", ["model", "turn off"], RUNS_BUT_ROWS),
   "models.subagent-providers-off": list(
     "models.subagent-providers-off",
     "Allow subagents to use <provider>",
+    "Providers subagents may use",
     "subagentDisabledProviders",
     ["subagents", "workers"],
     WORKERS,
@@ -77,6 +86,7 @@ export const MODELS = screen("models", {
   "models.subagent-models-off": list(
     "models.subagent-models-off",
     "Allow subagents to use <model>",
+    "Models subagents may use",
     "subagentDisabledModels",
     ["subagents", "workers"],
     WORKERS,
@@ -106,12 +116,14 @@ export const MODELS = screen("models", {
   "models.check-ollama": action({
     id: "models.check-ollama",
     label: "Check Now",
+    searchLabel: "Check Ollama Cloud's list",
     words: ["Ollama Cloud", "model list", "new models"],
     effects: [{ context: "models", when: "at-once", note: "Ollama Cloud's list checked now, and the model list reloaded everywhere", by: ["server/app.ts"] }],
   }),
   "models.check-fireworks": action({
     id: "models.check-fireworks",
     label: "Check Now",
+    searchLabel: "Check Fireworks' models",
     words: ["Fireworks", "key", "models this key can use"],
     effects: [{ context: "models", when: "at-once", note: "which Fireworks models this key can use, checked now", by: ["server/fireworks/routes.ts"] }],
   }),

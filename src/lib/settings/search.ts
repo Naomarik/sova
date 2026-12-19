@@ -11,7 +11,7 @@
  * address id and name) when placed in one, and the declaration; a section is a destination of its own.
  * Pure and DOM-free.
  */
-import { SCREENS, isSetting, type Decl, type DeclKind, type Screen } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, searchLabelOf, type Decl, type DeclKind, type Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES, PAGES_BY_ID, type PageGroupId, type SettingsPage } from "./pages";
 
@@ -87,24 +87,17 @@ const tokensOf = (parts: readonly (string | undefined)[]): string => normalizeWo
 const namesOf = (parts: readonly (string | undefined)[]): readonly string[] =>
   parts.filter((p): p is string => !!p && !!normalizeWords(p)).map((p) => normalizeWords(p));
 
-/**
- * A declaration's search label: `searchLabel` when declared (the words a hit shows and is found by), else
- * its `label`. The plain `label` stays findable beside it.
- * TODO: drop the cast once the foundation merge adds `searchLabel` to declare.ts.
- */
-const searchLabelOf = (d: Decl): string => (d as { searchLabel?: string }).searchLabel ?? d.label;
-
 /** The labels a declaration is found by: its plain label and its search label, once each. */
 const declaredLabelsOf = (d: Decl): readonly string[] => [...new Set([d.label, searchLabelOf(d)])];
 
-/** A declaration's static search words, normalized once (declarations never change). */
-const staticWords = new Map<string, { text: string; names: readonly string[] }>();
+/** A declaration's static search words, normalized once per declaration object (an injected declaration reusing a real id gets its own). */
+const staticWords = new WeakMap<Decl, { text: string; names: readonly string[] }>();
 function wordsOfDecl(d: Decl): { text: string; names: readonly string[] } {
-  const cached = staticWords.get(d.id);
+  const cached = staticWords.get(d);
   if (cached) return cached;
   const labels = declaredLabelsOf(d);
   const words = { text: tokensOf([...labels, ...(d.words ?? []), ...(d.aliases ?? [])]), names: namesOf([...labels, ...(d.aliases ?? [])]) };
-  staticWords.set(d.id, words);
+  staticWords.set(d, words);
   return words;
 }
 

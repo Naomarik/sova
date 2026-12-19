@@ -64,6 +64,7 @@ export const MERGE_QUEUE = screen("merge-queue", {
     id: "merge-queue.land-here",
     kind: "choice",
     label: "This computer only",
+    searchLabel: "How it lands on this computer only",
     words: ["how it lands", "clear override"],
     choices: MERGE_LAND_HOWS,
     // None: the project's choice.
@@ -132,6 +133,7 @@ export const MERGE_QUEUE = screen("merge-queue", {
     id: "merge-queue.scan-here",
     kind: "choice",
     label: "This computer only",
+    searchLabel: "Scan for private names on this computer only",
     words: ["scan for private names and secrets", "clear override"],
     choices: SCAN_LEVELS,
     default: null,
@@ -186,6 +188,7 @@ export const MERGE_QUEUE = screen("merge-queue", {
     id: "merge-queue.review-model",
     kind: "model",
     label: "Model",
+    searchLabel: "Review model",
     words: ["review model", "thinking", "same as new chats"],
     default: null,
     ownerParse: true,
@@ -198,6 +201,7 @@ export const MERGE_QUEUE = screen("merge-queue", {
     id: "merge-queue.thread-model",
     kind: "model",
     label: "Model",
+    searchLabel: "Merge thread model",
     words: ["merge thread model", "thinking", "same as new chats"],
     default: null,
     ownerParse: true,
@@ -209,6 +213,7 @@ export const MERGE_QUEUE = screen("merge-queue", {
   "merge-queue.save-project": action({
     id: "merge-queue.save-project",
     label: "Save to <target>",
+    searchLabel: "Save Merge Queue settings",
     words: ["Open a PR", "Open an MR", "Push a Branch", "Save When It Finishes", "Discard Changes"],
     store: "merge-def",
     // The confirm group asks what is saved to .sova/project.json and how: one commit on the target, or the request or
@@ -224,7 +229,7 @@ export const MERGE_QUEUE = screen("merge-queue", {
     effects: [{ context: "new-chats", when: "at-once", note: "opens the project's setup chat, or starts one", by: ["server/projects/setup-chat.ts"] }],
   }),
   "merge-queue.setup": fact({ id: "merge-queue.setup", label: "Project setup", words: ["not set up", "how to land from origin"], source: "probe" }),
-  "merge-queue.source": fact({ id: "merge-queue.source", label: "From <target> at <commit>", words: ["project file", "this computer", "set by Sova"], source: "merge-def" }),
+  "merge-queue.source": fact({ id: "merge-queue.source", label: "From <target> at <commit>", searchLabel: "Where Merge Queue settings come from", words: ["project file", "this computer", "set by Sova"], source: "merge-def" }),
   "merge-queue.target": fact({ id: "merge-queue.target", label: "Lands into", words: ["target branch"], source: "merge-def" }),
   "merge-queue.names": fact({ id: "merge-queue.names", label: "Private names", words: ["not set up"], source: "probe" }),
   "merge-queue.fixed": fact({ id: "merge-queue.fixed", label: "Set by Sova", words: ["longest a check runs", "a failed setup", "time limit", "fresh chat"], source: "probe" }),

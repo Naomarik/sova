@@ -1,0 +1,18 @@
+{
+  "pending": [
+    "mesh.sync-logins × accounts × opened",
+    "mesh.subscriptions × accounts × opened",
+    "mesh.front-door × page × opened",
+    "mesh.subscriptions × page × opened",
+    "mesh.host-name × accounts × opened",
+    "mesh.host-name × server × server/transport/routes.ts",
+    "mesh.host-name × page × src/lib/mesh.ts",
+    "mesh.host-name × page × src/components/MeshView.tsx",
+    "mesh.host-name × page × src/components/MeshHostMenu.tsx",
+    "mesh.host-name × page × src/App.tsx",
+    "mesh.host-name × page × src/lib/links.ts",
+    "mesh.front-door × page × src/lib/mesh-details.ts",
+    "mesh.host-name × page × opened",
+    "mesh.host-name × mesh × server/sync/docs.ts"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 7,
+      "id": "sandbox.policy",
+      "index": "- sandbox.policy: Sandbox policy. Grant: It changes what every sandboxed chat may touch.",
+      "reference": "Sandbox policy (sandbox.policy): What a sandboxed chat may read, write and reach on this computer.\nWhere: ~a/sandbox-policy/<platform>/policy.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"sandbox.policy\", value: the whole file}\nNeeds the person's approval: It changes what every sandboxed chat may touch.\nShows: next tool call of every chat.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Sandbox policy",
+        "file": "~a/sandbox-policy/<platform>/policy.json",
+        "summary": "What a sandboxed chat may read, write and reach on this computer.",
+        "value": "the whole file",
+        "grant": "It changes what every sandboxed chat may touch.",
+        "sync": null,
+        "live": "next tool call of every chat",
+        "screen": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 23,
+      "id": "modes.default",
+      "index": "- modes.default: What new chats start in. Spreads by sync.",
+      "reference": "What new chats start in (modes.default): The mode, strict flag and minor modes new chats start with. Normal or Delegate: Create is chosen in each chat, so no default holds it.\nWhere: ~a/mode.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: a chat's mode menu (Make {name} the Default).\nPropose: {setting: \"sova\", id: \"modes.default\", value: {mode: \"normal\"|\"delegate\", strict, minorModes: [...]}, all three}\nNeeds the person's approval: never\nShows: next new chat.\nSpreads: to the person's other computers, when sync is on.",
+      "entry": {
+        "label": "What new chats start in",
+        "file": "~a/mode.json",
+        "summary": "The mode, strict flag and minor modes new chats start with. Normal or Delegate: Create is chosen in each chat, so no default holds it.",
+        "value": "{mode: \"normal\"|\"delegate\", strict, minorModes: [...]}, all three",
+        "grant": null,
+        "sync": "settings:mode.json",
+        "live": "next new chat",
+        "screen": "a chat's mode menu (Make {name} the Default)"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // §mesh.lan/proposals end to end in one process: this server, an extension's key (a stand-in key check) proposing
 // through the real gate, the person's page confirming, and a stand-in dial-out host built from Sova's own transport
-// connecting to the pairing that confirm made. The page hears each change on the session feed, and a page that
+// connecting to the pairing that confirm made, which keeps its name when that host renames itself. The page hears each change on the session feed, and a page that
 // connects is sent the waiting proposals only while any wait. The store's rules and the doors: proposals.test.ts.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,6 +26,8 @@ const { stopMesh } = await import("./index");
 const { AUTH_COOKIE, sovaToken, setExtensionKeyCheck } = await import("../auth");
 const { mintLanIdentity, parsePin } = await import("./lan-cert");
 const { RelayDialer } = await import("./lan-dialer");
+const { agentFetch } = await import("./lan-fetch");
+type AskClient = NonNullable<Parameters<NonNullable<ConstructorParameters<typeof RelayDialer>[0]["onClient"]>>[0]>;
 
 setExtensionKeyCheck({ isKey: (v: string) => v === "ext-key", idOf: (v: string) => (v === "ext-key" ? "company" : null), socket() {} } as never);
 
@@ -125,14 +127,25 @@ test("an extension proposes, the person confirms, a computer links, and the exte
   await until("the relay listens", async () => (await api<LanStatus>("GET", "/api/mesh/lan", KEY))[1].relay?.listening === true);
   const target = { id: "relay", label: "Relay", host: "127.0.0.1", port, pin: ownPin };
   const answer = new RelayDialer({ identity: other, relay: target, channel: "answer", onStream: (d) => d.destroy() });
-  const ask = new RelayDialer({ identity: other, relay: target, channel: "ask", onClient: () => {} });
+  let asking: AskClient | null = null;
+  const ask = new RelayDialer({ identity: other, relay: target, channel: "ask", onClient: (c) => (asking = c) });
   answer.start();
   ask.start();
   try {
     await until("both channels", async () => {
       const x = (await api<LanStatus>("GET", "/api/mesh/lan", KEY))[1].pairings.find((y) => y.id === "co-laptop");
-      return x?.channels.answer.state === "connected" && x.channels.ask.state === "connected";
+      return x?.channels.answer.state === "connected" && x.channels.ask.state === "connected" && asking !== null;
     });
+
+    // The other computer renames itself, with a stamp newer than anything here: the link the extension made keeps
+    // the name it was made with (a pairing's name is changed only on this computer).
+    const named = async () => (await api<LanStatus>("GET", "/api/mesh/lan", KEY))[1].pairings.find((y) => y.id === "co-laptop")?.label;
+    const before = await named();
+    assert.ok(before, "the link has a name");
+    const renamed = await agentFetch(asking!.agent, "/api/peer/label", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Renamed by itself", labelAt: Date.now() + 60_000 }) });
+    assert.equal(renamed.status, 200, "answered as taken");
+    await renamed.body?.cancel();
+    assert.equal(await named(), before, "the extension's link keeps its name");
 
     // Narrowing applies at once; removing too: the pairing, its grant and its connections go.
     const [, narrowed] = await api<{ proposal: MeshProposal }>("POST", "/api/mesh/proposals", KEY, { kind: "grant", peer: "co-laptop", grant: "presence" });

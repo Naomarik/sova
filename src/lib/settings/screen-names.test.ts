@@ -50,7 +50,7 @@ const PHRASES: readonly Phrase[] = [
 
 /** Shrink-only: "Settings → Organizations" lines left in files owned elsewhere (the screen is Hand-off defaults now). */
 const BASELINE: readonly { file: string; text: string }[] = [
-  { file: "server/settings-readers.test.ts", text: `"server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },` },
+  { file: "server/settings-readers/not-places/organizations.test.helper.ts", text: `"server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },` },
   { file: "server/settings-proof/organizations.test.ts", text: "// Settings → Organizations, proven in every place that must follow it (al_1 a3; the rule is" },
   { file: "server/settings-proof/self-test.test.ts", text: "// history did, on real bindings (Settings → Organizations), and the proof must turn red for it:" },
   { file: "server/settings-proof/bindings/models.test.helper.ts", text: "/** The Project Assistant's default reply model set to PROOF_PI_MODEL, as Settings → Organizations saves it. */" },

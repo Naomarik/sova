@@ -1,8 +1,8 @@
 // The list Sova writes and what you approve: adding, approving, Turn On, Turn Off,
 // Remove and Choose Folder, each on your own page only (server/extension-routes.ts), and the background pass,
 // about every 3 s while anything is listed, that notices changed code, a folder gone, an entry taken off the list
-// by hand and a program that stopped. With nothing listed and nothing kept it stops, and only the list's own
-// change wakes it: no folder is read, no program started.
+// by hand, a program that stopped and one running with anything else than Sova's note of its start
+// says. With nothing listed and nothing kept it stops, and only the list's own change wakes it: no folder is read, no program started.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { approvalOf, approvedIds, codeReadingOf, entryHash, forgetApproval, forgetCodeReading, migrateTrust, recordApproval, setCodeReading, versionOf, type ExtensionApproval } from "./extension-gate";
@@ -12,7 +12,7 @@ import { asksOf, readDescription } from "./extension-description";
 import { extensionKeys, realClock, SYNC_MS, wakeExtensionKeys } from "./extension-keys";
 import { clearHealthOf, contractWords, extensionsFile, listedExtension, listedExtensions, tellPeersOfExtensions, validExtensionId, type ListedExtension } from "./extensions";
 import { chatsDirForExtensions, removeExtensionFolders } from "./extension-chats";
-import { extensionDataDir, freePort, ProgramNotFound, programStatus, programUnits, startProgram, stopProgram } from "./extension-program";
+import { extensionDataDir, forgetStartNotesForTest, freePort, ProgramNotFound, programStatus, programUnits, runsAsStarted, startProgram, startStamp, stopProgram, type ProgramSpec } from "./extension-program";
 import { releaseViewWaiters } from "./card-views";
 import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
@@ -153,14 +153,20 @@ async function startNow(raw: Record<string, unknown>, restart: boolean, you: boo
     recentStarts.delete(id);
   }
   noteStart(id);
+  const spec = specOf(raw);
   try {
-    const chatsDir = readsChats(raw) ? chatsDirForExtensions() : null;
-    await startProgram({ id, run: raw.run as string[], folder: raw.folder as string, api: raw.api as string, ...(chatsDir ? { chatsDir } : {}) });
+    await startProgram(spec);
     notFound.delete(id);
   } catch (err) {
     if (!(err instanceof ProgramNotFound)) throw err;
-    notFound.set(id, err.message);
+    notFound.set(id, { message: err.message, stamp: stampOrNull(spec) });
   }
+}
+
+/** What a start of this entry's program is handed now: the same form for a start and for the watch's comparison. */
+function specOf(raw: Record<string, unknown>): ProgramSpec {
+  const chatsDir = readsChats(raw) ? chatsDirForExtensions() : null;
+  return { id: raw.id as string, run: raw.run as string[], folder: raw.folder as string, api: raw.api as string, ...(chatsDir ? { chatsDir } : {}) };
 }
 
 /**
@@ -391,8 +397,23 @@ export async function removeExtension(key: string, deleteData: boolean): Promise
 
 /** Stopped with Stop: not started again until Start or the next server start. */
 const stopped = new Set<string>();
-/** What a start couldn't find, for the row. */
-const notFound = new Map<string, string>();
+/** What a start couldn't find, for the row, and the start it was for: an entry changed since is tried again. */
+const notFound = new Map<string, { message: string; stamp: string | null }>();
+const stampOrNull = (spec: ProgramSpec): string | null => {
+  try {
+    return startStamp(spec);
+  } catch {
+    return null;
+  }
+};
+/** Not found for the entry as it stands now. */
+const stillNotFound = (id: string, raw: Record<string, unknown>): boolean => {
+  const was = notFound.get(id);
+  if (!was) return false;
+  if (was.stamp !== null && was.stamp === stampOrNull(specOf(raw))) return true;
+  notFound.delete(id);
+  return false;
+};
 const startedAt = new Map<string, number>();
 const recentStarts = new Map<string, number[]>();
 const START_BURST = 5;
@@ -403,7 +424,7 @@ const noteStart = (id: string) => {
   recentStarts.set(id, [...(recentStarts.get(id) ?? []).filter((t) => now - t < START_WINDOW_MS), now]);
 };
 export const programStartedAt = (id: string): number | undefined => startedAt.get(id);
-export const programNotFound = (id: string): string | undefined => notFound.get(id);
+export const programNotFound = (id: string): string | undefined => notFound.get(id)?.message;
 
 /** Programs that read chats, stopped for a Chats folder move (§app.chat-homes/chats-folder): none starts until released. */
 const heldForMove = new Set<string>();
@@ -431,13 +452,27 @@ export async function releaseChatReaders(): Promise<void> {
   for (const id of ids) await watchProgram(id);
 }
 
-/** One failed program, while what it runs is what you approved. Read again in its turn: a stop may have come first. */
+/** A running unit as Sova started it; an entry it can't even compare (a hand-written address) is treated as not. */
+const asStarted = (raw: Record<string, unknown>, st: Awaited<ReturnType<typeof programStatus>>): boolean => {
+  try {
+    return runsAsStarted(specOf(raw), st);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * One program that should run, while what it runs is what you approved: started when it isn't running, and started
+ * again when it runs with anything else than Sova's note of its start says (another folder, command, address or
+ * folders handed to it; or no note, once). Read again in its turn: a stop may have come first. A restart is a start:
+ * it counts toward the limit, and only approved code starts.
+ */
 const watchProgram = (id: string): Promise<void> =>
   oneAtATime(id, async () => {
     const l = listedExtension(id);
-    if (!l || l.state !== "on" || !hasRun(l.raw) || typeof l.raw.api !== "string" || stopped.has(id) || notFound.has(id) || heldForMove.has(id)) return;
+    if (!l || l.state !== "on" || !hasRun(l.raw) || typeof l.raw.api !== "string" || stopped.has(id) || heldForMove.has(id) || stillNotFound(id, l.raw)) return;
     const st = await programStatus(id);
-    if (st.state === "active" || st.state === "activating") return;
+    if ((st.state === "active" || st.state === "activating") && asStarted(l.raw, st)) return;
     const recent = (recentStarts.get(id) ?? []).filter((t) => Date.now() - t < START_WINDOW_MS);
     if (recent.length >= START_BURST) return;
     // Only a start checks the version.
@@ -616,8 +651,9 @@ export function startExtensionLoader(): () => void {
   };
 }
 
-/** Units back to the list at a server start: an active, approved one not running is started; a Changed one is
-    not; a unit whose id isn't active, or whose entry names no program, is stopped. Only a start checks the version. */
+/** Units back to the list at a server start: an active, approved one not running is started, and one running with
+    anything else than its start note says is started again (watchProgram); a Changed one is neither; a unit whose id
+    isn't active, or whose entry names no program, is stopped. Only a start checks the version. */
 async function reconcileUnits(): Promise<void> {
   try {
     const list = listedExtensions();
@@ -640,4 +676,5 @@ export function resetLoaderForTest(): void {
   known = new Set();
   lastActive = "";
   passing = false;
+  forgetStartNotesForTest();
 }

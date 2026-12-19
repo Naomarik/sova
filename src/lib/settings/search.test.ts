@@ -2,7 +2,7 @@
 // written out as literals here (independent of the module's rule), so a wrong rule cannot pass itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SCREENS, isSetting, setting } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, searchLabelOf, setting } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES } from "./pages";
 import { FIND_LABEL, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry, type SearchSection } from "./search";
@@ -176,7 +176,7 @@ test("a section is a destination only while it has a heading and is shown and av
 });
 
 test("a declaration with a searchLabel shows it as the hit label, and its plain label is still findable", () => {
-  // A fixture declaration with the optional searchLabel (cast: the field reaches declare.ts after the foundation merge).
+  // A fixture declaration with the optional searchLabel.
   const fixture = setting<boolean>({
     id: "decisions.fixture-label",
     kind: "switch",
@@ -188,7 +188,7 @@ test("a declaration with a searchLabel shows it as the hit label, and its plain 
     key: "x",
     save: "staged",
     followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
-  } as never);
+  });
   const opts = { declarations: [fixture] };
   const entry = entryOf(fixture.id, opts);
   assert.ok(entry, "the fixture declaration is listed");
@@ -222,41 +222,28 @@ test("\"Organizations\" finds the organizations screen, titled Hand-off defaults
   assert.ok(searchSettings("Hand-off sessions").some((h) => h.id === "organizations.messages-max"));
 });
 
-test("labels that need a search label stay the listed open exceptions: placeholders and twice-on-one-screen labels", () => {
+test("every real declaration's hit label is free of placeholders and unique on its screen (search labels in place)", () => {
   const entries = buildIndex(PAGES).filter((e) => e.id);
   const placeholders = entries.filter((e) => /<[^>]+>/.test(e.label)).map((e) => e.id!).sort();
-  assert.deepEqual(placeholders, [
-    "merge-queue.save-project",
-    "merge-queue.source",
-    "models.models-off",
-    "models.providers-off",
-    "models.subagent-models-off",
-    "models.subagent-providers-off",
-  ]);
-  // Each still reads its declared placeholder label until a search label is declared for it.
-  assert.deepEqual(
-    Object.fromEntries(placeholders.map((id) => [id, declOf(id)!.label])),
-    {
-      "merge-queue.save-project": "Save to <target>",
-      "merge-queue.source": "From <target> at <commit>",
-      "models.models-off": "Enable <model>",
-      "models.providers-off": "Enable <provider>",
-      "models.subagent-models-off": "Allow subagents to use <model>",
-      "models.subagent-providers-off": "Allow subagents to use <provider>",
-    },
-  );
+  assert.deepEqual(placeholders, [], "no hit label shows a placeholder");
   const twice = new Map<string, string[]>();
   for (const e of entries) {
-    if (/<[^>]+>/.test(e.label)) continue;
     const key = `${e.screen} :: ${e.label}`;
     twice.set(key, [...(twice.get(key) ?? []), e.id!]);
   }
   const groups = [...twice.entries()].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, ids.sort()] as const).sort();
-  assert.deepEqual(groups, [
-    ["merge-queue :: Model", ["merge-queue.review-model", "merge-queue.thread-model"]],
-    ["merge-queue :: This computer only", ["merge-queue.land-here", "merge-queue.scan-here"]],
-    ["models :: Check Now", ["models.check-fireworks", "models.check-ollama"]],
-  ]);
+  assert.deepEqual(groups, [], "no two hits on one screen share a label");
+  // The search label is what the hit shows, wherever one is declared.
+  for (const e of entries) assert.equal(e.label, searchLabelOf(declOf(e.id!)!));
+});
+
+test("an injected declaration reusing a real id is found by its own words, never the real one's", () => {
+  searchSettings("Eagerness"); // the real declaration's words are read first
+  const real = declOf("alignment.eagerness")!;
+  const twin = { ...real, label: "Twin label", words: ["twin words"], aliases: [] } as typeof real;
+  const opts = { declarations: [twin] };
+  assert.ok(searchSettings("twin words", opts).some((h) => h.id === twin.id), "found by its own words");
+  assert.ok(!searchSettings("align mode", opts).some((h) => h.id === twin.id), "not by the real declaration's");
 });
 
 test("the find box's count reads all 22, from the page list, and an empty query matches nothing", () => {
@@ -278,8 +265,9 @@ test("no runtime or stray text enters an entry: its words are its own static fie
       assert.equal(e.text, normalizeWords([e.label, e.section!.replace(/-/g, " ")].join(" ")));
     } else {
       const d = declOf(e.id!)!;
-      assert.equal(e.text, normalizeWords([d.label, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
-      assert.deepEqual(e.names, [d.label, ...(d.aliases ?? [])].map(normalizeWords));
+      const labels = [...new Set([d.label, searchLabelOf(d)])];
+      assert.equal(e.text, normalizeWords([...labels, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
+      assert.deepEqual(e.names, [...labels, ...(d.aliases ?? [])].map(normalizeWords));
     }
   }
 });

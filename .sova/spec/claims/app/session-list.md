@@ -611,6 +611,11 @@ label a person reads says "sessions pane".
   the line truncates from its end, so the chips give way first, then the badge, then the words of
   what became of it, then the profile, then the branch marks, the worktree count last. The
   time, like the whose-and-where marks, never shrinks and is never cut.
+- **The labels line.** A row whose session carries a label an extension shows on rows
+  (§app.extensions/shown-labels) gets one more line after its facts line, in the facts line's muted
+  voice: the values joined by ` · `, one line, never wrapped. It is in every list of session rows (the
+  sessions pane, the Agents board, a project's Sessions tab), local and linked computers' rows alike. A
+  row with none is exactly the row it was.
 - **The profile on the facts line.** A row names its chat's profile only when it isn't this
   computer's default (§chat.profiles/default), so the many chats on the default show nothing for it
   and the few elsewhere stand out.
@@ -745,11 +750,11 @@ label a person reads says "sessions pane".
   and 326px measured at 89085b05d, less the nudge's 5px). Lines 2 and 3 run under the same title column. Nothing
   wraps (`white-space: nowrap`, text truncating with an ellipsis), nothing clips, and the document
   never gains a horizontal scroll (checked at 300 and 320px panes and on 375 and 390px phones).
-- **Row height.** Every row is two or three lines and its height follows from them alone: the lead
+- **Row height.** Every row is two or three lines, one more with a labels line, and its height follows from them alone: the lead
   mark sits in the title's line box, the time, the branch marks and the profile in the facts
   line's, and the activity column's dot and number (about 21px together) and the 18px sigil are
   centred in the row's height, so none of them grows a row. A row with a summary, draft or reason
-  line is three lines; any other row two. Each line's box is rounded to a whole pixel (the title's
+  line is three lines; any other row two; a labels line adds one more. Each line's box is rounded to a whole pixel (the title's
   21px and the micro lines' 14px at the default size) and a row's text is at least 40px tall, so a
   row is a whole number of pixels at every text size and a row arriving above the view moves the
   list by exactly its height. Measured at 89085b05d with the narrowest sidebar (300px, and a 375px
@@ -831,7 +836,8 @@ rows are exactly as §app.session-list/content-rules describes them, and nothing
      §app.session-list/content-rules "The profile on the facts line"; "your default" shows only
      once the window knows the default, and a connected host's row is compared with that host's),
      **Folder** (as its folder's label reads, a remote chat's on its target), **Computer** (the
-     connected host it runs on, only when it isn't this one), and **Last active** ("2h ago · {the
+     connected host it runs on, only when it isn't this one), each label the row's labels line shows,
+     under its own name (§app.extensions/shown-labels), and **Last active** ("2h ago · {the
      exact date and time}").
 
   What the list doesn't know, the card doesn't say: open questions are a count, never their

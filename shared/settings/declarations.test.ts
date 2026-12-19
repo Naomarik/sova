@@ -21,6 +21,7 @@ import {
   oldKeyPath,
   placesOf,
   screen,
+  searchLabelOf,
   setting,
   settingsList,
   storedValue,
@@ -279,4 +280,21 @@ test("a value that fails closed holds only while its store is there with nothing
   assert.deepEqual(inForce(d, { doc: {} }), { value: false, why: "fails-closed", stored: undefined });
   assert.deepEqual(inForce(d, { doc: { allowWithoutAsking: "yes" } }), { value: false, why: "fails-closed", stored: undefined });
   assert.equal(inForce(d, { doc: { allowWithoutAsking: true } }).value, true);
+});
+
+test("search lists each entry of a screen under a label of its own, with no placeholder in it", () => {
+  // What search lists (searchLabelOf: the search label, or else the label) for every entry it may list: all but secrets.
+  const listed = settingsList().filter((d) => !(d as { secret?: true }).secret);
+  const byScreen = new Map<string, Map<string, string[]>>();
+  for (const d of listed) {
+    const screenOf = d.id.slice(0, d.id.indexOf("."));
+    const labels = byScreen.get(screenOf) ?? new Map<string, string[]>();
+    byScreen.set(screenOf, labels);
+    const words = searchLabelOf(d);
+    labels.set(words, [...(labels.get(words) ?? []), d.id]);
+  }
+  const shared = [...byScreen].flatMap(([s, labels]) => [...labels].filter(([, ids]) => ids.length > 1).map(([words, ids]) => `${s}: "${words}" (${ids.join(", ")})`));
+  assert.deepEqual(shared, [], "two entries of one screen are listed under the same words: give one a searchLabel");
+  const placeholders = listed.filter((d) => searchLabelOf(d).includes("<")).map((d) => `${d.id}: "${searchLabelOf(d)}"`);
+  assert.deepEqual(placeholders, [], "listed with a placeholder in its words: give it a searchLabel");
 });

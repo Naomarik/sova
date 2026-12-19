@@ -201,6 +201,7 @@ async function ownScreen() {
     `export { organizationsForm } from ${rel("./baton-settings-draft.ts")};`,
     `export { loadModels } from ${rel("./models.ts")};`,
     `export { cacheModelPolicy, EMPTY_POLICY } from ${rel("./model-policy.ts")};`,
+    `export { chooseProvider } from ${rel("../components/form/model-row.tsx")};`,
     "",
   ].join("\n");
   const entry = join(dir, `entry-organizations-own-${createHash("sha1").update(text).digest("hex").slice(0, 8)}.tsx`);
@@ -212,6 +213,7 @@ async function ownScreen() {
     loadModels: typeof loadModels;
     cacheModelPolicy: typeof cacheModelPolicy;
     EMPTY_POLICY: typeof EMPTY_POLICY;
+    chooseProvider: (field: unknown, provider: string) => string | null;
   };
 }
 
@@ -259,5 +261,29 @@ test("the screen's own warning and price say each state's words inside their mar
   } finally {
     globalThis.fetch = realFetch;
     own.cacheModelPolicy(own.EMPTY_POLICY);
+  }
+});
+
+test("changing only the Provider stages nothing: Save Changes keeps the saved default (desk 2 B5)", async () => {
+  const own = await ownScreen();
+  const { s, t } = server({ assistant: { model: "anthropic/claude-opus-5-5", thinking: "high", price: { input: 5, output: 25 } } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: unknown, init?: RequestInit) => t(String(input), init)) as typeof fetch;
+  try {
+    const model = (ref: string): ModelInfo => ({ ref, provider: ref.split("/")[0]!, id: ref.split("/")[1]!, favorite: false, thinkingLevels: ["off", "high"], input: ["text", "image"] }) as ModelInfo;
+    await own.loadModels(async () => [model("anthropic/claude-opus-5-5"), model("zai/glm-5.3")]);
+    const form = own.organizationsForm;
+    await form.load();
+    const field = form.field("organizations.assistant-model");
+    assert.equal(own.chooseProvider(field, "zai"), "zai", "the row browses the other provider's models");
+    assert.deepEqual(field.value(), { model: "anthropic/claude-opus-5-5", thinking: "high" }, "the value stays as saved");
+    assert.ok(!field.dirty() && !form.dirty(), "a provider alone is no edit");
+    form.field("organizations.messages-max").input("70");
+    assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+    assert.ok(!s.puts.some((p) => p.startsWith("assistant ")), `the default's route isn't written: ${JSON.stringify(s.puts)}`);
+    assert.equal(s.assistant?.model, "anthropic/claude-opus-5-5", "the saved default is kept");
+    assert.equal(own.chooseProvider(field, "anthropic"), null, "the saved model's own provider: nothing to browse");
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });

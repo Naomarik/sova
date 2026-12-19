@@ -139,8 +139,11 @@ export interface R1Words {
 /** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
 export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
 
-/** A page's words (page.tsx PageWords): the screen's, or each form's own. */
-export type R1PageWords = R1Words | ((form: FormStatus) => R1Words);
+/** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
+export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
+
+/** The page's own failed-read title, when its words name one (page.tsx readFailedPageOf). */
+const r1ReadFailedPage = (words: R1PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
 
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
@@ -1284,8 +1287,8 @@ export interface FormState {
 /** The page in each state whose banners R1 reads. */
 export interface BannerRenders {
   ready: string;
-  /** Every form's read failed: each form's own words. */
-  readFailed: { out: string; sentences: readonly R1Sentences[] };
+  /** Every form's read failed: each form's own words; a page with several forms names its one banner title. */
+  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string };
   /** One state per form whose save can fail, each with only that form's save failed. */
   saveFailed: readonly FormState[];
   partial: FormState;
@@ -1311,8 +1314,10 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     need(marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`)), `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
   };
   const read = banner(r.readFailed.out, "load-error");
+  need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);
+  if (r.readFailed.pageTitle !== undefined) need(says(read, r.readFailed.pageTitle), `the read-failed banner doesn't say "${r.readFailed.pageTitle}"`);
   for (const w of r.readFailed.sentences) {
-    need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
+    if (r.readFailed.pageTitle === undefined) need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
     need(says(read, w.readUnchanged), `the read-failed banner doesn't say "${w.readUnchanged}"`);
   }
   const notes = banner(r.savedWithNotes.out, "save-notes");
@@ -1492,11 +1497,13 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     };
     for (const [mark, set] of Object.entries(stateMarks)) check(set.has(mark), `${screen}: no ${mark} mark in its state`);
     check(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
-    // A failed read offers Try Again on its banner (PageView's tryAgain reads the form again).
-    check(
-      /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/.test(elementsOf(readFailed, `frame:${screen}#load-error`).join(" ")),
-      `${screen}: the read-failed banner has no Try Again`,
-    );
+    // One failed-read banner for the page, with one Try Again that reads every failed form again (item 85).
+    const readBanners = elementsOf(readFailed, `frame:${screen}#load-error`);
+    check(readBanners.length === 1, `${screen}: the read-failed state draws ${readBanners.length} load-error banners, not one`);
+    const tryAgains = (readBanners.join(" ").match(/<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/g) ?? []).length;
+    check(tryAgains === 1, `${screen}: the read-failed banner has ${tryAgains} Try Again buttons, not one`);
+    const pageTitle = badForms.length > 1 ? r1ReadFailedPage(words) : undefined;
+    if (badForms.length > 1 && pageTitle === undefined) check(false, `${screen}: the page has ${badForms.length} forms but its words name no readFailedPage`);
     // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
     const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions }));
     fail(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), `${screen}: the read-failed state draws the server's text outside its banner`);
@@ -1508,7 +1515,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       bannerProblems(screen, {
         ready,
-        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf) },
+        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
         saveFailed: failedStates,
         partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited },
         savedWithNotes: { out: savedWithNotes, sentences: sentencesOf(noted), immediate: noted.saves === "immediate" },

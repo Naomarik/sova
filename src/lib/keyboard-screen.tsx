@@ -31,7 +31,7 @@ import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPi
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { KeyRecorderRow } from "../components/form/key-recorder";
 import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
-import { SearchField, TextField } from "../components/form";
+import { SearchField, Select, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
 import { formatChord } from "./key-bindings";
 import {
@@ -598,13 +598,44 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     return `Couldn't save that. ${err.message} Nothing changed.`;
   };
   const noticeMark = (text: string): string | undefined => (text === DAMAGED_LINE ? "keyboard.sets#damaged" : text === STALE_LINE ? "keyboard.sets#stale" : undefined);
-  const renderPick = (field: FieldBinding<KeyboardSetPick | null>): JSX.Element => (
-    <fieldset class="field row-group kb-set" data-item="keyboard.set" aria-busy={rowBusy(field)}>
-      <legend class="legend">Keyboard set</legend>
-      <p class="kb-pick-name">{set().name}</p>
-      <p class="field-hint">Sets are shared by every device; the one you pick is in force in this browser.</p>
-    </fieldset>
-  );
+  const renderPick = (field: FieldBinding<KeyboardSetPick | null>): JSX.Element => {
+    // Interim until Kit 142's runtime-choice select row (KEY-003): the kit's Select primitive over the keyboard.set
+    // field binding, options per set from keyboard.sets, saved in this browser with no request, off while naming.
+    const pickBox = {
+      get id() {
+        return "kb-set";
+      },
+      get label() {
+        return "Keyboard set";
+      },
+      get hint() {
+        return "Sets are shared by every device; the one you pick is in force in this browser.";
+      },
+      get value() {
+        return set().id;
+      },
+      get disabled() {
+        return field.disabled() !== null || naming() !== null;
+      },
+      get describedBy() {
+        return reading() ? line() : undefined;
+      },
+      get options() {
+        return doc().sets.map((x) => ({ value: x.id, label: x.name }));
+      },
+      onChange: (id: string) => {
+        const chosen = doc().sets.find((x) => x.id === id);
+        if (!chosen) return;
+        pickField().pick({ id: chosen.id, name: chosen.name });
+        announce(`${chosen.name} is in force in this browser now.`);
+      },
+    };
+    return (
+      <div class="kb-set" data-item="keyboard.set" aria-busy={rowBusy(field)}>
+        <Select {...pickBox} />
+      </div>
+    );
+  };
 
   const renderNotices = (): JSX.Element => (
     <>

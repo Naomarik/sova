@@ -262,6 +262,18 @@ test("a failed read says the screen's own words, never the server's text, and Tr
   assert.equal(elementsOf(render(form), "frame:keyboard#load-error").length, 0);
 });
 
+test("KEY-003: the keyboard set pick is a working kit select over the sets (options per set, off while naming), not read-only", async () => {
+  const { form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
+  const out = render(form);
+  const pick = elementsOf(out, "keyboard.set")[0] ?? "";
+  assert.match(pick, /<select\b[^>]*class="select[^"]*"/, "a kit Select, not read-only text");
+  assert.ok(pick.includes('value="default"') && pick.includes('value="laptop"'), "one option per set");
+  assert.ok(textOf(pick).includes("Keyboard set"));
+  assert.ok(textOf(pick).includes("Sets are shared by every device; the one you pick is in force in this browser."));
+  sc.startNew();
+  assert.match(elementsOf(render(form), "keyboard.set")[0] ?? "", /<select\b[^>]*\sdisabled(?:=""|\s|>)/, "the pick is off while naming (KEY-003)");
+});
+
 test("KEY-020: Enter submits the set's name and Escape cancels without saving", async () => {
   const { s, form, sc } = await setup();
   render(form);

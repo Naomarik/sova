@@ -383,6 +383,14 @@ export interface R2World {
    */
   seedRow?(decl: Setting<any>, rowKey: string, value: unknown): void | Promise<void>;
   /**
+   * Seeds a setting's stored value before the form's next read (item 155): its store's document with the setting's key
+   * path (`decl.key`; the whole document when the key is "") set to `value`. For a composite neighbour, the owner's
+   * sample (`samplesOf`), seeded before the dependent setting's edges so a dependent value may name a value inside it
+   * (Profiles: profiles.default's "mine" needs profiles.yours and profiles.helpers to hold the profile "mine").
+   * Required when a form has a composite neighbour with a sample; left out, the generated suite fails naming the need.
+   */
+  seedStored?(decl: Setting<any>, value: unknown): void | Promise<void>;
+  /**
    * For an own-confirm save the route took as waiting for a commit it makes later (a branch's check): finish that
    * commit in the world so the owner can be re-read. A world without it makes the wait a named exception.
    */
@@ -610,6 +618,51 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
       await quiesce(form);
     }
   };
+  // Item 155: a composite neighbour has no generated edges of its own, so its owner's declared samples are seeded into
+  // its store before any other neighbour or the dependent edge: a dependent value may name a value inside it
+  // (Profiles: profiles.default's "mine" needs profiles.yours and profiles.helpers to hold the profile "mine"). The
+  // first owner sample that keeps the form's own cross-field check valid is kept (samples can collide: two profiles
+  // named "Mine"); each seed reloads the form, quiescing an immediate form first as item 152, and the dependent's
+  // conditions are prepared again because a reload resets the draft.
+  let seededComposite = false;
+  const before = form.problem();
+  for (const nid of ids) {
+    if (nid === decl.id || conditions.has(nid)) continue;
+    const nd = form.field(nid).decl as Setting<any>;
+    if (nd.secret || nd.kind !== "composite") continue;
+    if (!form.field(nid).shown()) continue;
+    const samples = world.samplesOf?.(nid) ?? [];
+    if (samples.length === 0) continue;
+    assert.ok(world.seedStored, `${decl.id}: its composite neighbour ${nid} needs its owner's sample seeded before the dependent edge; this R2 world has no seedStored`);
+    let picked = false;
+    let problem: string | null = null;
+    for (const sample of samples) {
+      await quiesce(form);
+      await world.seedStored(nd, sample);
+      await form.load();
+      if (form.loadError() !== null) {
+        problem = form.loadError();
+        continue;
+      }
+      problem = form.problem();
+      if (problem === null) {
+        picked = true;
+        break;
+      }
+    }
+    if (!picked && before !== null) {
+      // The form's check already refused before seeding: seed the owner's first sample and let the dependent's own
+      // check report the form's sentence, never blame the composite neighbour for it.
+      await quiesce(form);
+      await world.seedStored(nd, samples[0]);
+      await form.load();
+      picked = true;
+    }
+    assert.ok(picked, `${decl.id}: no owner sample of its composite neighbour ${nid} keeps the form's own check valid (${problem})`);
+    seeded.set(nid, { value: await world.readOwner(nid) });
+    seededComposite = true;
+  }
+  if (seededComposite) await prepareConditions(decl, form, world);
   for (const nid of [...ids.filter((id) => keeps.has(id)), ...ids.filter((id) => !keeps.has(id))]) {
     if (nid === decl.id || conditions.has(nid)) continue;
     const nd = form.field(nid).decl as Setting<any>;
@@ -888,6 +941,8 @@ export const R2_CHECKS: readonly R2Check[] = [
             let moved = false;
             for (const [nid, n] of [...neighbours]) {
               const nd = form.field(nid).decl as Setting<any>;
+              // Item 155: a seeded composite neighbour has no generated edges to move to; it stays at its sample.
+              if (nd.kind === "composite") continue;
               const nf = bindingOf(nd, form, n.rowKey);
               if (!nf.shown() || nf.disabled() !== null) continue;
               const candidates = (await edgesIn(nd, world, form)).filter(
@@ -1240,7 +1295,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
   const ownersP = import("../../../server/settings-owners.test.helper");
   const updatesP = import("../../../server/updates/routes");
   const authP = import("../../../server/auth");
-  const [app, { STORE_OWNERS, OWNERS }, updates, auth] = await Promise.all([appP, ownersP, updatesP, authP]);
+  const [app, { STORE_OWNERS, OWNERS, setAt }, updates, auth] = await Promise.all([appP, ownersP, updatesP, authP]);
   // A check-only install, as src/lib/settings-forms-roundtrip.test.ts: Updates' read needs no `systemctl` probe.
   updates.setInstallForTest({ kind: "check-only", whyNot: "test", checkout: null, unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false });
   const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = auth;
@@ -1321,6 +1376,53 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
     },
     // A per-row store's row file (`~s/mcp/<row key>.json`): each of the store's declared settings at its key, this
     // setting's at `value` (or its default) and the others' at theirs.
+    // A setting's stored value (its store's document, the setting's key path set to `value`), for a composite
+    // neighbour's owner sample (item 155) before the form's next read.
+    seedStored: (decl, value) => {
+      const store = STORES[decl.store];
+      if (store.file.startsWith("browser:")) {
+        const storage = (globalThis as { localStorage?: Storage }).localStorage;
+        assert.ok(storage, `r2: ${decl.id}: browser store ${decl.store} has no localStorage`);
+        const item = store.file.slice(8);
+        const raw = storage.getItem(item);
+        if (store.single) {
+          storage.setItem(item, typeof value === "string" ? value : JSON.stringify(value));
+          return;
+        }
+        let doc: Record<string, unknown> = {};
+        if (raw !== null) {
+          try {
+            const parsed = JSON.parse(raw) as unknown;
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) doc = parsed as Record<string, unknown>;
+          } catch {
+            doc = {};
+          }
+        }
+        storage.setItem(item, JSON.stringify(decl.key === "" ? value : setAt(doc, decl.key, value)));
+        return;
+      }
+      const file = r2StoreFile(agentDir, store.file);
+      assert.ok(file, `r2: ${decl.id}: store ${decl.store} (${store.file}) has no file under the scratch agent dir`);
+      if (store.single) {
+        writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value));
+        return;
+      }
+      let doc: Record<string, unknown> = {};
+      if (existsSync(file)) {
+        try {
+          const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) doc = parsed as Record<string, unknown>;
+        } catch {
+          doc = {};
+        }
+      } else {
+        const base = STORE_OWNERS[decl.store]?.base;
+        doc = base ? (structuredClone(base) as Record<string, unknown>) : {};
+      }
+      const next = decl.key === "" ? (value as Record<string, unknown>) : setAt(doc, decl.key, value);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(next));
+    },
     seedRow: (decl, rowKey, value) => {
       const file = r2StoreFile(agentDir, STORES[decl.store].file, rowKey);
       assert.ok(file, `r2: per-row store ${decl.store} has no file under the scratch agent dir`);

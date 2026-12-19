@@ -491,6 +491,12 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const view = props as unknown as PageViewProps<S>;
   const screen = view.page.screen;
   const loading = pageReading(view.forms);
+  // Item 132: the page's one "Not read yet." line goes to the first section that isn't hidden by its condition (a
+  // hidden first section must not take the line with it).
+  const firstShown = (): number => {
+    const world = pageSectionWorld(view);
+    return view.page.sections.findIndex((s) => sectionState(s, world).hidden === undefined);
+  };
   // One rule inside the kit (item 92): a visit starts and ends with no stale save error or warning derived from one;
   // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.
   // Client visits only (item 111): a server render's deferred cleanup (cleanNode) runs during the next render (R1's
@@ -510,9 +516,9 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
         )}
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
-      {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
+      {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
-        <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === 0 ? loading : undefined} />}</For>
+        <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === firstShown() ? loading : undefined} />}</For>
       </ReadingScope>
       <For each={view.forms}>{(form) => <SaveLines form={form} words={formWordsFor(view.words, form)} screen={screen} page={view.page} forms={view.forms} />}</For>
     </div>

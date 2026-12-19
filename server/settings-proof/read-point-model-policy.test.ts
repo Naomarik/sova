@@ -20,6 +20,7 @@ import { isAction, isSetting, placesOf, settingsList, STORES, type Setting, type
 import type { ModelPolicy } from "../../shared/protocol";
 import { EMPTY_POLICY, modelAllowed, modelDenial, modelPolicyInForce, readModelPolicy, writeModelPolicy, type ModelPolicyInForce } from "../model-policy";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
+import { reachableBody } from "./function-body.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond, setAt } from "./read-point.test.helper";
 
 type Id = keyof ModelPolicyInForce;
@@ -253,26 +254,13 @@ describe("the model policy's read point says what is stored and why", () => {
 });
 
 describe("one reader in the owner: readModelPolicy goes through the read point (desk S1)", () => {
-  test("readModelPolicy opens no file itself; it answers through modelPolicyInForce", () => {
+  test("readModelPolicy opens no file itself or through a helper; it answers through modelPolicyInForce", () => {
     const source = readFileSync(join(import.meta.dirname, "..", "..", "server", "model-policy.ts"), "utf8");
-    const body = functionBody(source, "readModelPolicy");
+    const body = reachableBody(source, "readModelPolicy", ["modelPolicyInForce"]);
     assert.match(body, /modelPolicyInForce\(/, "readModelPolicy calls the read point");
-    assert.ok(!/readFileSync|JSON\.parse|\bread\(|\breadDoc\(/.test(body), `readModelPolicy opens no file itself:\n${body}`);
+    assert.ok(!/readFileSync|JSON\.parse|\bread\(|\breadDoc\(/.test(body), `readModelPolicy opens no file itself or through a helper:\n${body}`);
   });
 });
-
-/** The source of one function declaration, braces matched. */
-function functionBody(source: string, name: string): string {
-  const at = source.search(new RegExp(`\\bfunction\\s+${name}\\s*\\(`));
-  assert.ok(at >= 0, `function ${name} is in the source`);
-  const open = source.indexOf("{", at);
-  let depth = 0;
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === "{") depth++;
-    else if (source[i] === "}" && --depth === 0) return source.slice(open, i + 1);
-  }
-  assert.fail(`function ${name} has no end`);
-}
 
 // ── The scan ────────────────────────────────────────────────────────────────
 

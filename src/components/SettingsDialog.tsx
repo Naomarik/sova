@@ -5,15 +5,15 @@ import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/setti
 import { screenScope } from "../lib/settings/screen-scope";
 import { chunkState } from "../lib/settings/chunk-state";
 import {
-  dirtyForms,
-  failedForms,
+  dirtyForms as dirtyFormsNow,
+  failedForms as failedFormsNow,
   footerStatus,
   formNames,
-  heldEdits,
-  invalidForms,
+  heldEdits as heldEditsNow,
+  invalidForms as invalidFormsNow,
   resetAllDrafts,
   saveAllDrafts,
-  savingAny,
+  savingAny as savingAnyNow,
   type GatedForm,
 } from "../lib/settings-draft";
 import { announce } from "../lib/ui-state";
@@ -21,6 +21,21 @@ import { Banner, trapFocus } from "./ui";
 import { SettingsFind } from "./SettingsFind";
 import { screenChunks, type ScreenContext } from "./settings/screens";
 import "./SettingsDialog.css";
+
+/**
+ * A count of the screens whose chunk has come. A screen's forms join the unsaved-forms registry (lib/settings-draft)
+ * as its chunk loads, and that registry is a plain list: each read below reads this first, so the footer, the dots
+ * and the close-hold read the registry again once a screen's forms are in it.
+ */
+const [screensLoaded, setScreensLoaded] = createSignal(0);
+const afterLoads =
+  <T,>(read: () => T) =>
+  (): T => (screensLoaded(), read());
+const dirtyForms = afterLoads(dirtyFormsNow);
+const heldEdits = afterLoads(heldEditsNow);
+const invalidForms = afterLoads(invalidFormsNow);
+const failedForms = afterLoads(failedFormsNow);
+const savingAny = afterLoads(savingAnyNow);
 
 /** The rail's order, top to bottom: design J's five groups (lib/settings/pages), which arrow keys step through. */
 const RAIL: readonly SettingsTab[] = PAGES.map((p) => p.id);
@@ -323,7 +338,7 @@ export function SettingsDialog(props: {
 function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   let panel!: HTMLDivElement;
   const id = props.page.id;
-  const chunk = chunkState(() => screenChunks.load(id));
+  const chunk = chunkState(() => screenChunks.load(id).finally(() => setScreensLoaded((n) => n + 1)));
   const ready = () => {
     const s = chunk.state();
     return s.kind === "ready" ? s.value : null;

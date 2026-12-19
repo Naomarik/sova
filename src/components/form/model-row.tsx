@@ -35,10 +35,12 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, problem, copy lines, why. */
 function RowFrame(props: {
+  /** The row's own save, on an immediate form (AtOnceLines). */
+  atOnce?: JSX.Element;
   id: string;
   fid: string;
   label: string;
@@ -56,11 +58,12 @@ function RowFrame(props: {
         <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
       </legend>
       <div class="picker-grid">{props.children}</div>
-      <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`}>{p()}</span>}</Show>
+      <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
         <RowLines id={props.id} copy={props.copy} />
       </span>
       <Show when={props.why}>{(w) => <span class="field-hint row-why" id={`${props.fid}-why`}>{w()}</span>}</Show>
+      {props.atOnce}
     </fieldset>
   );
 }
@@ -299,6 +302,7 @@ export function ModelRow<T>(props: RowProps<T>) {
         problem={problem()}
         why={why()}
         copy={props.copy as LinesCopy | undefined}
+        atOnce={<AtOnceLines field={field} fid={fid} />}
       >
         {picker === "worker" ? (
           <WorkerPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />

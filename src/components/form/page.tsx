@@ -262,16 +262,37 @@ function ReadFailed(props: { form: FormBinding<any>; words: ResolvedFormWords; s
 }
 
 /**
- * A form's failed save, and what a landed save's server said, after the sections. A save that landed in part never
- * says the saved setting is unchanged (as Experimental's banner already says it).
+ * Whether a drawn row of this page says a failed save's reason itself: the failure names a setting (`SaveFailure.setting`)
+ * and that setting's page row is drawn (shown) with the row's own `refused` words. The page's banner then keeps its
+ * title alone; one no drawn row says stays in the banner with its reason and the unchanged sentence.
  */
-function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; screen: Screen }): JSX.Element {
+export function rowSaysRefusal<S extends Screen>(page: Page<S>, forms: readonly FormBinding<any>[], failure: SaveFailure): boolean {
+  const id = failure.setting;
+  if (id === undefined) return false;
+  const items = <T extends PageItem<S>>(list: readonly T[]): T[] => list.flatMap((it) => ("group" in it ? [it, ...items((it as unknown as { items: readonly T[] }).items)] : [it]));
+  const item = items(page.sections.flatMap((s) => s.items)).find((it) => "row" in it && it.row === id);
+  if (!item || !("row" in item)) return false;
+  if (!(item.copy as { refused?: string } | undefined)?.refused) return false;
+  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+  return form ? form.field(id as never).shown() : false;
+}
+
+/**
+ * A form's failed save, and what a landed save's server said, after the sections. A save that landed in part never
+ * says the saved setting is unchanged (as Experimental's banner already says it). A refusal a drawn row says itself
+ * (`rowSaysRefusal`) keeps the banner's title alone.
+ */
+function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; screen: Screen; page: Page<any>; forms: readonly FormBinding<any>[] }): JSX.Element {
   return (
     <>
       <Show when={pageSaysSaveError(props.form) && props.form.error()}>
         {(err) => (
           <div data-item={`frame:${props.screen}#save-error`}>
-            <Banner tone="error" title={props.words.saveFailed} body={saveFailedBody(err(), props.words)} />
+            <Banner
+              tone="error"
+              title={props.words.saveFailed}
+              body={rowSaysRefusal(props.page, props.forms, err()) ? undefined : saveFailedBody(err(), props.words)}
+            />
           </div>
         )}
       </Show>
@@ -319,7 +340,7 @@ export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element
       <ReadingScope screen={screen} reading={loading} failed={() => props.forms.some((f) => f.loadError() !== null)}>
         <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
       </ReadingScope>
-      <For each={props.forms}>{(form) => <SaveLines form={form} words={formWordsFor(props.words, form)} screen={screen} />}</For>
+      <For each={props.forms}>{(form) => <SaveLines form={form} words={formWordsFor(props.words, form)} screen={screen} page={props.page} forms={props.forms} />}</For>
     </div>
   );
 }

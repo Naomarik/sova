@@ -165,3 +165,39 @@ test("no answer at all (a fetch TypeError): the banners say Sova's own sentence,
   }, "/api/x");
   assert.deepEqual(r, { ok: false, outcome: "failed", message: "the app threw" });
 });
+
+test("a refused save a drawn row says: the row carries the reason and its words (role alert, #refused), and the page banner keeps its title alone", async () => {
+  const { t } = fakeServer({});
+  const saved = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" } as const;
+  const reason = "Fallback model: that model is off for subagents";
+  const spec: FormSpec<"decisions.fallback"> = {
+    screen: "decisions",
+    label: "Decisions",
+    save: "staged",
+    settings: ["decisions.fallback"],
+    read: async () => ({ values: { "decisions.fallback": saved } }),
+    write: async () => ({ ok: false, outcome: "refused", message: reason, partial: false, setting: "decisions.fallback" }),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("decisions.fallback").pick(null);
+  await form.save();
+  assert.equal(form.error()?.setting, "decisions.fallback");
+  const pageWith = (copy: object): Page<"decisions"> => ({ screen: "decisions", sections: [{ id: "fallback", title: "Fallback", items: [{ row: "decisions.fallback", copy: copy as never }] }] });
+  const words = { readFailed: "Couldn't read the decision settings.", saveFailed: "Couldn't save the decision settings.", saveUnchanged: "Your saved settings are unchanged." };
+  // The row says it: "<reason sentence> <refused>" under <id>#refused with role alert; the banner keeps its title alone.
+  const withRefused = render(pageWith({ picker: "worker", refused: "Your saved fallback model is unchanged." }), form, words);
+  assert.match(
+    withRefused,
+    /<span class="field-error row-refused" role="alert" data-item="decisions\.fallback#refused">Fallback model: that model is off for subagents\. Your saved fallback model is unchanged\.<\/span>/,
+  );
+  const b = banner(withRefused, "frame:decisions#save-error");
+  assert.equal(b?.title, "Couldn't save the decision settings.");
+  assert.equal(b?.body, undefined, "the banner keeps its title alone: no reason, no unchanged sentence");
+  assert.ok(!withRefused.includes("Your saved settings are unchanged."));
+  // The same refusal on a row without the words: the row draws no refused line and the banner says the reason and the unchanged sentence.
+  const plainPage = render(pageWith({ picker: "worker" }), form, words);
+  assert.doesNotMatch(plainPage, /#refused/);
+  const full = banner(plainPage, "frame:decisions#save-error");
+  assert.equal(full?.body, "Fallback model: that model is off for subagents. Your saved settings are unchanged.");
+});

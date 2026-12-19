@@ -2,7 +2,7 @@
  * Settings kit G2: the model row ("one model picker everywhere", design J), over a declared model
  * setting and its field binding. `copy.picker` says which shape the declaration's value has:
  * - `worker`: WorkerChoice { backend, model, effort }, Backend + Model + Effort over Delegate's
- *   options, using delegate-form.ts's own helpers (withBackend, withModel, modelSelectOptions,
+ *   options, using delegate-form.ts's own helpers (withModel, modelSelectOptions,
  *   effortSelectOptions) as WorkerSlotRow does;
  * - `pick`: ModelPick { model, thinking? } over the model list: Provider + Model + Thinking, the
  *   model's thinking ladder from models.ts thinkingLevelsFor, keeping an unsupported thinking level
@@ -15,6 +15,14 @@
  * existing app code (model-catalog.ts wraps models.ts, model-policy.ts and delegate-form.ts); loading
  * starts on mount, so a string render reads whatever the catalogue holds. The picker is the
  * contract's RowCopy.picker ("worker" | "pick" | "ref").
+ *
+ * RowCopy's other model-row keys (item 14): `none` (a setting that may hold null) draws the two cards
+ * None `<id>#none` / A model `<id>#model` before the picker; "A model" opens the picker as the row's
+ * own state and nothing is picked until a whole choice is (`startChoosing` opens it from outside);
+ * `unchecked` is the warn banner under `<id>#options-unchecked` while the options list couldn't be
+ * read and the value isn't none; `refused` is the row's line under `<id>#refused` (role alert) when
+ * a refused save names this setting (`SaveFailure.setting`). While a drawn row says the refusal, the
+ * page's save-failed banner keeps its title alone (page.tsx `rowSaysRefusal`).
  */
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
@@ -22,10 +30,12 @@ import { liveDelegateOptions } from "../../lib/claude-catalog";
 import { sharedRead } from "./shared-read";
 import type { DelegateBackendId } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
-import type { RowProps } from "../../../shared/settings-kit";
-import { effortSelectOptions, modelSelectOptions, withBackend, withModel, type DraftChoice } from "../../lib/delegate-form";
-import { thinkingLevelsFor } from "../../lib/models";
+import type { OptionCopy, RowCopy, RowProps } from "../../../shared/settings-kit";
+import { effortSelectOptions, modelSelectOptions, withModel, type DraftChoice } from "../../lib/delegate-form";
+import { loadModels, thinkingLevelsFor } from "../../lib/models";
+import { loadModelPolicy } from "../../lib/model-policy";
 import { pickWithModel } from "../../lib/model-pick";
+import { Banner } from "../ui";
 import { Select } from "./index";
 import {
   delegateBackends,
@@ -35,9 +45,36 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
-/** The row's shared frame: legend with the declared label and Changed word, problem, copy lines, why. */
+/** A reason as one sentence: closed with a period unless it already ends in one (or "?"). */
+const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** The live list of Delegate's options, one read for every worker row on screen (src/components/form/shared-read.ts). */
+const liveOptions = sharedRead(() => liveDelegateOptions());
+type LiveOptions = ReturnType<typeof liveDelegateOptions>;
+
+/**
+ * A model row's own props over its field and copy: the page draws it with `{ field, copy }`; a screen's own
+ * editor drawing ModelRow directly may pass these too.
+ */
+export interface ModelRowProps<T> extends RowProps<T> {
+  /**
+   * "Start choosing": the row's own state under `copy.none` — the picker is drawn though the value is none, with
+   * nothing picked until a whole choice is. True opens it on the first draw; the "A model" card opens it in the row.
+   */
+  startChoosing?: boolean;
+  /**
+   * The options list couldn't be read (the screen's own read failed): with `copy.unchecked`, the row draws the warn
+   * banner under `<id>#options-unchecked`, only while the value isn't none. Left out, the worker picker's live read
+   * error counts (the page's own read).
+   */
+  optionsFailed?: boolean;
+  /** The `unchecked` banner's retry button: reads the options list again; left out, the row re-reads its catalogue. */
+  retryOptions?: () => void;
+}
+
+/** The row's shared frame: legend with the declared label and Changed word, the None/A model cards, the picker grid, problem, banner, refusal, copy lines, why. */
 function RowFrame(props: {
   /** The row's own save, on an immediate form (AtOnceLines). */
   atOnce?: JSX.Element;
@@ -49,7 +86,12 @@ function RowFrame(props: {
   problem: string | null;
   why: string | null;
   copy?: LinesCopy;
-  children: JSX.Element;
+  /** The two cards before the picker (copy.none). */
+  before?: JSX.Element;
+  /** The picker itself, inside `.picker-grid`; not drawn when its value is none and nothing is being chosen. */
+  picker?: JSX.Element;
+  /** The options-unchecked banner and the refused line, after the problem. */
+  after?: JSX.Element;
 }) {
   return (
     <fieldset class="field picker row-model" data-item={props.id} aria-busy={props.busy}>
@@ -57,8 +99,12 @@ function RowFrame(props: {
         {props.label}
         <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
       </legend>
-      <div class="picker-grid">{props.children}</div>
+      {props.before}
+      <Show when={props.picker}>
+        <div class="picker-grid">{props.picker}</div>
+      </Show>
       <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
+      {props.after}
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
         <RowLines id={props.id} copy={props.copy} />
       </span>
@@ -68,22 +114,76 @@ function RowFrame(props: {
   );
 }
 
-/** The live list of Delegate's options, one read for every worker row on screen (src/components/form/shared-read.ts). */
-const liveOptions = sharedRead(() => liveDelegateOptions()[0]);
+/** One of the two None/A model cards (copy.none): a round radio card named by its title, described by its hint. */
+function NoneCard(props: {
+  id: string;
+  fid: string;
+  which: "none" | "some";
+  copy: OptionCopy;
+  checked: boolean;
+  disabled: boolean;
+  problem: string | null;
+  reading: string | false;
+  onPick: () => void;
+}) {
+  const part = props.copy.part ?? (props.which === "none" ? "none" : "model");
+  const oid = `${props.fid}-${props.which}`;
+  const describedBy = [props.reading, props.copy.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined;
+  return (
+    <label class="choice" data-item={`${props.id}#${part}`} data-disabled={props.disabled ? "true" : undefined}>
+      <input
+        type="radio"
+        name={`${props.fid}-none`}
+        value={props.which}
+        checked={props.checked}
+        disabled={props.disabled}
+        aria-invalid={props.problem ? "true" : undefined}
+        aria-labelledby={`${oid}-title`}
+        aria-describedby={describedBy}
+        onChange={props.onPick}
+      />
+      <span class="toggle-box" aria-hidden="true" />
+      <span class="choice-text">
+        <span class="choice-title" id={`${oid}-title`}>
+          {props.copy.label}
+        </span>
+        <Show when={props.copy.hint}>{(hint) => <span class="choice-desc" id={`${oid}-desc`}>{hint()}</span>}</Show>
+      </span>
+    </label>
+  );
+}
 
 /** Backend + Model + Effort over Delegate's options (WorkerChoice, or null = none chosen yet). */
-function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined }) {
+function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined; live: LiveOptions | null }) {
   const value = () => (props.field.value() as DraftChoice | null | undefined) ?? null;
-  // In the page: the live list (src/lib/claude-catalog.ts), read again when the Claude list changes, so a new model
-  // shows without reopening the tab. A string render reads the seeded catalogue instead, and fetches nothing.
-  const live = isServer ? null : liveOptions.acquire();
-  if (!isServer) onCleanup(() => liveOptions.release());
-  const options = () => (live ? (live.error ? undefined : live()) : undefined) ?? delegateOptions();
+  const live = props.live;
+  const options = () => (live ? (live[0].error ? undefined : live[0]()) : undefined) ?? delegateOptions();
   const info = () => ({ backends: delegateBackends() ?? [] });
-  const choice = (): DraftChoice => value() ?? { backend: (info().backends[0]?.id ?? "claude-code") as DelegateBackendId, model: "", effort: "" };
-  const pick = (next: DraftChoice) => props.field.pick(next);
-  const off = () => props.field.disabled() !== null;
+  // Browsing stays local until a whole choice is picked: a backend or an effort alone stages nothing.
+  const [browsingBackend, setBrowsingBackend] = createSignal<string | null>(null);
+  const [browsingEffort, setBrowsingEffort] = createSignal<string | null>(null);
+  const backend = () => browsingBackend() ?? value()?.backend ?? (info().backends[0]?.id ?? "claude-code");
+  const model = () => value()?.model ?? "";
+  const effort = () => browsingEffort() ?? value()?.effort ?? "";
+  const choice = (): DraftChoice => ({ backend: backend() as DelegateBackendId, model: model(), effort: effort() });
   const levels = () => effortSelectOptions(info(), options(), choice());
+  const off = () => props.field.disabled() !== null;
+  const settle = () => {
+    setBrowsingBackend(null);
+    setBrowsingEffort(null);
+  };
+  const pickModel = (next: string) => {
+    props.field.pick(withModel({ backend: backend() as DelegateBackendId, model: "", effort: effort() }, next, options()) as never);
+    settle();
+  };
+  const pickEffort = (next: string) => {
+    if (!model()) {
+      setBrowsingEffort(next);
+      return;
+    }
+    props.field.pick({ backend: backend() as DelegateBackendId, model: model(), effort: next } as never);
+    settle();
+  };
   return (
     <>
       <Select
@@ -94,7 +194,10 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         value={choice().backend}
         options={info().backends.map((b) => ({ value: b.id, label: b.label }))}
         disabled={off()}
-        onChange={(v) => pick(withBackend(choice(), v as DelegateBackendId))}
+        onChange={(v) => {
+          setBrowsingBackend(v);
+          setBrowsingEffort(null);
+        }}
       />
       <Select
         id={`${props.fid}-model`}
@@ -103,18 +206,18 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         label="Model"
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
-        value={choice().model}
+        value={model()}
         disabled={off()}
-        onChange={(v) => pick(withModel(choice(), v, options()))}
+        onChange={pickModel}
       >
-        <Show when={!choice().model}>
+        <Show when={!model()}>
           <option value="" selected disabled>
             {options() ? "Choose a model" : "Checking…"}
           </option>
         </Show>
         <For each={modelSelectOptions(options(), choice())}>
           {(o) => (
-            <option value={o.value} selected={o.value === choice().model} title={o.title}>
+            <option value={o.value} selected={o.value === model()} title={o.title}>
               {o.label}
             </option>
           )}
@@ -126,15 +229,15 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         describedBy={props.describedBy}
         label="Effort"
         value={choice().effort}
-        disabled={off() || !choice().model}
-        onChange={(v) => pick({ ...choice(), effort: v })}
+        disabled={off() || !model()}
+        onChange={pickEffort}
       >
         <Show when={!choice().effort}>
           <option value="" selected disabled>
             Choose
           </option>
         </Show>
-        <For each={levels()}>{(effort) => <option value={effort} selected={effort === choice().effort}>{effort}</option>}</For>
+        <For each={levels()}>{(effortLevel) => <option value={effortLevel} selected={effortLevel === choice().effort}>{effortLevel}</option>}</For>
       </Select>
     </>
   );
@@ -289,7 +392,7 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
 }
 
 /** The model row: switch on `copy.picker` (worker | pick | ref); throws when a model row names none. */
-export function ModelRow<T>(props: RowProps<T>) {
+export function ModelRow<T>(props: ModelRowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -299,9 +402,43 @@ export function ModelRow<T>(props: RowProps<T>) {
     if (picker === "worker") ensureDelegateCatalog();
     else ensureModelCatalogue();
   });
+  // The live worker list (the page's own read): one shared read, only for a worker row in the browser.
+  const live = !isServer && picker === "worker" ? liveOptions.acquire() : null;
+  if (!isServer && picker === "worker") onCleanup(() => liveOptions.release());
   const problem = () => field.problem();
   const why = rowWhy(field);
+  const off = () => field.disabled() !== null;
   const describedBy = rowDescribedBy(field, fid, why);
+  const copy = () => props.copy as RowCopy<T> | undefined;
+  // copy.none: the two cards, and the row's own "start choosing" state ("A model" opens the picker; nothing picked).
+  const none = () => copy()?.none;
+  const [choosing, setChoosing] = createSignal(props.startChoosing === true);
+  const isNone = () => none() !== undefined && (field.value() === null || field.value() === undefined);
+  const open = () => none() === undefined || !isNone() || choosing();
+  const pickNone = () => {
+    field.pick(null as never);
+    setChoosing(false);
+  };
+  // copy.unchecked: the warn banner while the options list couldn't be read and the value isn't none.
+  const unchecked = () => copy()?.unchecked;
+  const optionsFailed = () => props.optionsFailed === true || (live !== null && live[0].error === true);
+  const uncheckedNow = () => (optionsFailed() && !isNone() ? unchecked() : undefined);
+  const retryOptions = () => {
+    if (props.retryOptions) return props.retryOptions();
+    if (picker === "worker") {
+      if (live) void live[1].refetch();
+      else ensureDelegateCatalog();
+    } else {
+      void loadModels().catch(() => undefined);
+      void loadModelPolicy().catch(() => undefined);
+    }
+  };
+  // copy.refused: the server's reason and the row's words while a refused save names this setting.
+  const refusal = () => {
+    const refused = copy()?.refused;
+    const err = field.form.error();
+    return refused && err && err.setting === id ? `${sentence(err.message)} ${refused}` : null;
+  };
   return (
     <Show when={field.shown()}>
       <RowFrame
@@ -314,15 +451,55 @@ export function ModelRow<T>(props: RowProps<T>) {
         why={why()}
         copy={props.copy as LinesCopy | undefined}
         atOnce={<AtOnceLines field={field} fid={fid} />}
-      >
-        {picker === "worker" ? (
-          <WorkerPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
-        ) : picker === "pick" ? (
-          <PickPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
-        ) : (
-          <RefPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
-        )}
-      </RowFrame>
+        before={
+          <Show when={none()}>
+            {(n) => (
+              <div class="choices">
+                <NoneCard id={id} fid={fid} which="none" copy={n().none} checked={isNone() && !choosing()} disabled={off()} problem={problem()} reading={readingId(field)} onPick={pickNone} />
+                <NoneCard id={id} fid={fid} which="some" copy={n().some} checked={!isNone() || choosing()} disabled={off()} problem={problem()} reading={readingId(field)} onPick={() => setChoosing(true)} />
+              </div>
+            )}
+          </Show>
+        }
+        picker={
+          <Show when={open()}>
+            {picker === "worker" ? (
+              <WorkerPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} live={live} />
+            ) : picker === "pick" ? (
+              <PickPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
+            ) : (
+              <RefPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
+            )}
+          </Show>
+        }
+        after={
+          <>
+            <Show when={uncheckedNow()}>
+              {(u) => (
+                <div data-item={`${id}#options-unchecked`}>
+                  <Banner
+                    tone="warn"
+                    title={u().title}
+                    body={u().body}
+                    action={
+                      <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} disabled={off()} onClick={retryOptions}>
+                        {u().retry}
+                      </button>
+                    }
+                  />
+                </div>
+              )}
+            </Show>
+            <Show when={refusal()}>
+              {(text) => (
+                <span class="field-error row-refused" role="alert" data-item={`${id}#refused`}>
+                  {text()}
+                </span>
+              )}
+            </Show>
+          </>
+        }
+      />
     </Show>
   );
 }

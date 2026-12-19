@@ -46,6 +46,26 @@ export const queueChanged = (): void => {
 const lastViews = new WeakMap<Transport, MergeQueueView>();
 export const lastViewOf = (t: Transport): MergeQueueView | undefined => lastViews.get(t);
 
+/**
+ * The form's own write reads afresh before sending (Kit writeOnce); a screen action that already holds the screen's
+ * last read lets that one read come from it, so an ordinary save sends the write and the one re-read after it
+ * (today's two requests), not a second queue read in front. Consumed once, immediately.
+ */
+let cachedPreRead = false;
+export function withCachedPreRead<T>(fn: () => T): T {
+  cachedPreRead = true;
+  try {
+    return fn();
+  } finally {
+    cachedPreRead = false;
+  }
+}
+const takeCached = (t: Transport): MergeQueueView | undefined => {
+  if (!cachedPreRead) return undefined;
+  cachedPreRead = false;
+  return lastViews.get(t);
+};
+
 /** One read of the queue view shared by the screen's forms (POST /api/project-services/merge.status), as today. */
 const sharedRead = new WeakMap<Transport, Promise<MergeQueueView>>();
 export function readQueueView(t: Transport): Promise<MergeQueueView> {
@@ -98,15 +118,15 @@ const COMPUTER_DEFAULTS: Values<ComputerIds> = {
 };
 
 async function readProjectForm(t: Transport): Promise<FormRead<ProjectIds>> {
-  const v = await readQueueView(t);
+  const v = takeCached(t) ?? (await readQueueView(t));
   return { values: v.settings ? projectValuesOf(v.settings, hasOriginOf(v)) : PROJECT_DEFAULTS };
 }
 async function readComputerForm(t: Transport): Promise<FormRead<ComputerIds>> {
-  const v = await readQueueView(t);
+  const v = takeCached(t) ?? (await readQueueView(t));
   return { values: v.settings ? computerValuesOf(v.settings) : COMPUTER_DEFAULTS };
 }
 async function readSwitchForm(t: Transport): Promise<FormRead<"merge-queue.on">> {
-  return { values: { "merge-queue.on": !(await readQueueView(t)).off } };
+  return { values: { "merge-queue.on": !(takeCached(t) ?? (await readQueueView(t))).off } };
 }
 
 /** The own-confirm form's write, typed by its eight project-file settings. */

@@ -3,7 +3,7 @@
 // the page drawn by the kit's PageView over the screen's three forms in each state, every parity item found by its
 // mark and quoted words. Named states live in src/lib/merge-queue-r1.test.helper.tsx (never in the screen's chunk).
 // First run in a fresh checkout compiles the kit's TSX for Solid's SSR build (2-5 s, shared with Alignment); later runs
-// reuse .cache/settings-kit-ssr. Time (R6): 1.2-2.2 s fresh warm over 57 named states, under the 5 s ceiling.
+// reuse .cache/settings-kit-ssr. Time (R6): 1.2-2.2 s fresh warm over 56 named states, under the 5 s ceiling.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("merge-queue", {
@@ -15,8 +15,8 @@ await r1Render("merge-queue", {
   options: "MERGE_QUEUE_FORM_OPTIONS",
   states: "MERGE_QUEUE_STATES",
   provenBy: {
-    "MQ-020": { file: "src/lib/settings-kit-merge-queue.test.ts", test: "the queue switch's turn-off confirm: Escape cancels it without closing Settings" },
+    "MQ-020": { file: "server/forms-merge-queue-browser.integration.test.ts", test: "the turn-off confirm takes focus and Escape closes only the confirm, leaving Settings open" },
     "MQ-091": { file: "src/lib/settings-kit-merge-queue.test.ts", test: "the project-file edit is one held edit: it stays across tabs, holds the close, and Save Changes never writes it" },
-    "MQ-108": { file: "src/lib/settings-kit-merge-queue.test.ts", test: "a newer read of the target keeps the staged edits and moves every field left alone; a save writes only the changes" },
+    "MQ-108": { file: "src/lib/settings-kit-merge-queue.test.ts", test: "a queue change re-reads the open screen and rebases staged edits; leaving and closing stop it" },
   },
 });

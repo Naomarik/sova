@@ -143,13 +143,10 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
       }
     >
       <fieldset class="field row-group mq-checks" data-item="merge-queue.checks" aria-busy={rowBusy(field)} aria-describedby={rdNow()}>
-        <legend class="field-label">
-          Checks
-          <Show when={field.dirty()}>
-            {" "}
-            <ChangedMark fid="setting-merge-queue.checks" />
-          </Show>
-        </legend>
+        <legend class="field-label">Checks</legend>
+        <Show when={field.dirty()}>
+          <ChangedMark fid="setting-merge-queue.checks" />
+        </Show>
         <p class="text-caption text-muted" data-item="merge-queue.checks#caption">
           {checksCaptionOf(value() ?? null)}
         </p>
@@ -171,13 +168,10 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
                 </div>
                 {((badCheck()?.id === row.id) ? <div data-item="merge-queue.checks#time-limit-problem" hidden /> : null)}
                 <fieldset class="field row-choice mq-when" data-item={whenPart().decl.id} aria-busy={rowBusy(whenPart())} aria-describedby={described()}>
-                  <legend class="field-label">
-                    {whenPart().decl.label}
-                    <Show when={whenPart().dirty()}>
-                      {" "}
-                      <ChangedMark fid={whenId()} />
-                    </Show>
-                  </legend>
+                  <legend class="field-label">{whenPart().decl.label}</legend>
+                  <Show when={whenPart().dirty()}>
+                    <ChangedMark fid={whenId()} />
+                  </Show>
                   <MergeQueueChoice
                     label={whenPart().decl.label}
                     cards
@@ -232,6 +226,11 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
   const choosing = () => S.modelChoosingNow() === which;
   createEffect(() => {
     if (choosing() && field.atOnce()?.state === "saved") S.setModelChoosing(null);
+  });
+  createEffect(() => {
+    const a = field.atOnce();
+    const me = S.modelErrorNow();
+    if ((a?.state === "saving" || a?.state === "saved") && me?.which === which) S.setModelError(null);
   });
   return (
     <fieldset class="field row-model mq-model-row" data-item={id} aria-busy={rowBusy(field)}>

@@ -107,6 +107,7 @@ const setK = <K extends keyof LiveState>(k: K, v: LiveState[K]): void => void se
 export const setStarted = (v: boolean): void => setK("started", v);
 /** A visit's or a switch's temporary state back to its start (desk 3): statuses, pending choices, folders, models. */
 const VISIT = {
+  confirmBusy: false,
   askSwitch: null, asking: null, switchBusy: false, switchOutcome: null, switchRefused: null,
   landPicked: null, landWhere: "computer", landStatus: null, landError: null,
   scanPicked: null, scanWhere: "computer", scanStatus: null, scanError: null,
@@ -143,6 +144,7 @@ export const viewNow = (): MergeQueueView | null => now("view");
 export const queueLoadingNow = (): boolean => now("queueLoading");
 export const queueErrorNow = (): string | null => now("queueError");
 export const busyNow = (): boolean => now("busy");
+export const confirmBusyNow = (): boolean => now("confirmBusy");
 export const askSwitchNow = (): string | null => now("askSwitch");
 export const askingNow = (): InLine | null => now("asking");
 export const switchOutcomeNow = (): string | null => now("switchOutcome");

@@ -8,7 +8,7 @@ import { mqPath } from "./merge-queue-route";
 import { projectChangesOf, type ProjectIds } from "./merge-queue-diff";
 import { saveResultWords } from "./merge-queue-settings";
 import { switchedWords, switchRefusal, type SwitchResult } from "./queue-switch";
-import { mergeQueueLiveState, setAsking, setLastSave } from "./merge-queue-state";
+import { mergeQueueLiveState, setAsking, setLastSave, setModelError } from "./merge-queue-state";
 import { setSaveError, setSwitchOutcome, setSwitchRefused } from "./merge-queue-state-lazy";
 import { endReadSharing, lastViewOf, queueChanged, readQueueView, scopeOf } from "./settings-forms/merge-queue";
 
@@ -25,6 +25,7 @@ export async function writeProject(t: Transport, next: Values<ProjectIds>, fresh
   endReadSharing(t);
   const changes = projectChangesOf(next, fresh.values);
   if (!changes) return { ok: true, read: { values: fresh.values } };
+  setSaveError(null);
   const a = await mqRoute<MergeSettingsSaveResult>(t, mqPath(scopeOf(t).id, "settings"), { method: "POST", body: { changes, confirm: true } });
   if (!a.ok) {
     setSaveError(a.message);
@@ -47,6 +48,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 export async function writeComputer(t: Transport, next: Values<ComputerIds>, fresh: FormRead<ComputerIds>): Promise<WriteAnswer<ComputerIds>> {
   endReadSharing(t);
   const id = scopeOf(t).id;
+  if (!same(next["merge-queue.review-model"], fresh.values["merge-queue.review-model"]) || !same(next["merge-queue.thread-model"], fresh.values["merge-queue.thread-model"])) setModelError(null);
   const steps: { id: ComputerIds; path: string; method: "PUT" | "DELETE"; body?: unknown }[] = [];
   const add = (key: ComputerIds, path: string, method: "PUT" | "DELETE", body?: unknown) => {
     if (!same(next[key], fresh.values[key])) steps.push({ id: key, path: mqPath(id, path), method, ...(body === undefined ? {} : { body }) });

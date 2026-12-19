@@ -241,7 +241,6 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
     override: { projects: [], picked: null, view: null, queueLoading: false },
     shows: ["frame:merge-queue#empty"],
   }),
-  "queue-error": named({ override: { queueError: "The queue gave no answer." }, shows: ["frame:merge-queue#load-error"] }),
   "not-set-up": named({
     view: { served: false, checks: "test-command" },
     settings: { how: { effective: "local", from: "default", suggested: { how: "github-pr", why: "github.com" } } },
@@ -249,7 +248,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
   }),
   "setup-unavailable": named({
     view: { served: false, checks: "unset", invalid: "unexpected token at line 2" },
-    shows: ["merge-queue.setup#unavailable"],
+    shows: ["merge-queue.setup#unavailable", "frame:merge-queue#load-error"],
   }),
   "setup-running": named({ override: { setupRunning: true }, actions: { "merge-queue.setup-chat": runningSetup }, shows: ["merge-queue.setup-chat#opening"] }),
   "setup-opened": named({ override: { setupOpened: "Opened the setup chat." }, shows: ["merge-queue.setup-chat#opened"] }),
@@ -419,11 +418,6 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
     edit: openConfirm,
     shows: ["merge-queue.save-project#confirm", "merge-queue.save-project#cancel", "merge-queue.save-project#commit"],
   }),
-  "proposed-saving": named({
-    override: { confirmBusy: true },
-    edit: openConfirm,
-    shows: ["merge-queue.save-project#commit"],
-  }),
   "proposed-when-it-finishes": named({
     view: { current: { id: "mr_1", startedAt: SHA } as never },
     edit: openConfirm,
@@ -443,6 +437,11 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
     settings: { how: { effective: "push-branch", from: "project", project: "push-branch" } },
     edit: openConfirm,
     shows: ["merge-queue.save-project#push-branch"],
+  }),
+  "proposed-saving": named({
+    override: { confirmBusy: true },
+    edit: openConfirm,
+    shows: ["merge-queue.save-project#commit"],
   }),
   "proposed-outcome-link": named({
     override: {

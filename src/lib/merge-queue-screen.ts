@@ -29,6 +29,8 @@ import { closeSettings } from "./settings-nav";
 import { sortProjects } from "./projects";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { announce as appAnnounce } from "./ui-state";
+import { onMergeChanged } from "./merge-queue-change";
+import { setSaveError } from "./merge-queue-state-lazy";
 
 /** One project the Project picker lists. */
 export interface MqProjectRow {
@@ -61,6 +63,8 @@ export interface MergeQueueLive extends MergeQueueForms {
   setupAction: ActionBinding;
   saveTrigger: ActionBinding;
   open(projectId?: string | null): Promise<void>;
+  /** Stop watching the queue's change feed and clear the visit's temporary state; staged edits stay. */
+  leave(): void;
   reload(): Promise<void>;
   pickProject(next: string): Promise<void>;
   keepEditing(): void;
@@ -106,7 +110,16 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
   const announce = deps.announce ?? appAnnounce;
   const leaveSettings = deps.closeSettings ?? closeSettings;
   const navigate = deps.navigate ?? ((hash: string) => void (typeof location !== "undefined" && (location.hash = hash)));
-  const notify = deps.notify ?? (() => {});
+  const rawNotify = deps.notify ?? (() => {});
+  let ownBump = 0;
+  const notify = (): void => {
+    ownBump++;
+    try {
+      rawNotify();
+    } finally {
+      ownBump--;
+    }
+  };
   setQueueChangedNotifier(notify);
   let generation = 0;
   let leaveHold: () => void = () => {};
@@ -136,8 +149,41 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
 
   const clearVisit = (): void => S.resetVisit();
 
-  const loadForms = async (f: MergeQueueForms = currentForms()): Promise<void> => {
+  /** Loads the three forms; a re-read keeps a failed save's or model pick's reason (the Kit clears the form's own). */
+  const loadForms = async (f: MergeQueueForms = currentForms(), keepFailures = true): Promise<void> => {
+    if (keepFailures) {
+      const priorSave = S.saveErrorNow() ?? f.projectForm.error()?.message ?? null;
+      if (priorSave !== null) setSaveError(priorSave);
+      const priorModel = S.modelErrorNow();
+      if (!priorModel) {
+        for (const which of ["review", "thread"] as const) {
+          const a = f.computerForm.field(`merge-queue.${which}-model` as never).atOnce();
+          if (a?.state === "failed") {
+            S.setModelError({ which, message: a.failure.message });
+            break;
+          }
+        }
+      }
+    }
     await Promise.all([f.switchForm.load(), f.computerForm.load(), f.projectForm.load()]);
+  };
+
+  // Today's subscription: the old screen re-read the queue view on every mergeChanged bump
+  // (bffc7920f:src/components/settings/MergeQueueSettings.tsx:148). The factory subscribes while a screen is open
+  // and unsubscribes on leaving or disposing; the re-read rebases staged edits through the forms' own load.
+  let stopWatch: (() => void) | null = null;
+  const watch = (): void => {
+    if (stopWatch) return;
+    stopWatch = onMergeChanged(() => {
+      if (ownBump > 0) return;
+      if (S.projectsNow() === null || !S.currentProjectNow()) return;
+      void loadForms(currentForms(), true);
+    });
+  };
+  const unwatch = (): void => {
+    if (!stopWatch) return;
+    stopWatch();
+    stopWatch = null;
   };
 
   const readProjects = async (): Promise<MqProjectRow[]> => {
@@ -156,13 +202,14 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
     S.setQueueView(null);
     S.setQueueLoading(true);
     S.setQueueError(null);
-    await loadForms();
+    await loadForms(currentForms(), false);
   };
 
   const open = async (projectId?: string | null): Promise<void> => {
     const gen = ++generation;
     S.setStarted(true);
     clearVisit();
+    watch();
     S.setQueueView(null);
     S.setProjects(null);
     S.setProjectsError(null);
@@ -191,11 +238,16 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
       currentForms().held.discard();
       swapForms({ id: current.id, root: current.root });
     }
-    await loadForms();
+    await loadForms(currentForms(), false);
   };
 
   const reload = async (): Promise<void> => {
-    await loadForms();
+    await loadForms(currentForms(), true);
+  };
+
+  const leave = (): void => {
+    unwatch();
+    S.resetVisit();
   };
 
   const keepEditing = (): void => S.setAskSwitch(null);
@@ -207,7 +259,6 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
   const switchCtx = () => ({
     currentId: S.currentProjectNow()?.id ?? null,
     dirty: currentForms().projectForm.dirty(),
-    readProjects,
     openProject,
     discardDraft: () => currentForms().held.discard(),
   });
@@ -280,10 +331,11 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
     S.setScanStatus(null);
     S.setScanError(null);
     S.setLastSave(null);
+    setSaveError(null);
   };
   const openConfirm = (): void => void currentForms().held.begin();
   const cancelConfirm = (): void => currentForms().held.cancel();
-  const confirmProjectSave = (): Promise<void> => act().then((m) => m.confirmProjectSave(currentForms(), notify, S.busyNow()));
+  const confirmProjectSave = (): Promise<void> => act().then((m) => m.confirmProjectSave(currentForms(), notify));
   const cancelPendingSave = (): Promise<void> =>
     act().then((m) => m.cancelPendingSave({ id: S.currentProjectNow()?.id ?? "", transport, notify, reload, pendingBusy: S.pendingBusyNow() }));
 
@@ -297,6 +349,7 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
     setupAction,
     saveTrigger,
     open,
+    leave,
     reload,
     pickProject: (next) => act().then((m) => m.pickProject(next, switchCtx())),
     keepEditing,
@@ -326,13 +379,13 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
     confirmProjectSave,
     cancelPendingSave,
     dispose(): void {
+      unwatch();
       leaveHold();
       const f = currentForms();
       f.switchForm.reset();
       f.computerForm.reset();
       f.projectForm.reset();
-      S.setAsking(null);
-      S.setLastSave(null);
+      S.resetVisit();
     },
   };
 }

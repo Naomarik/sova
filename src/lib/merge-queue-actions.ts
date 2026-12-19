@@ -11,8 +11,9 @@ import { scanClearedWords, scanSavedWords } from "./merge-queue-scan";
 import { switchedWords, type SwitchResult } from "./queue-switch";
 import { projectSessionHref } from "./projects-route";
 import * as S from "./merge-queue-state";
-import { setBusy, setSwitchBusy, setSwitchOutcome, setSwitchRefused, setSetupRunning, setSetupOpened, setSetupError, setPendingBusy, setPendingError } from "./merge-queue-state-lazy";
+import { setConfirmBusy, setSwitchBusy, setSwitchOutcome, setSwitchRefused, setSetupRunning, setSetupOpened, setSetupError, setSaveError, setPendingBusy, setPendingError } from "./merge-queue-state-lazy";
 import type { MergeQueueForms } from "./merge-queue-screen";
+import { withCachedPreRead } from "./settings-forms/merge-queue";
 
 export interface SwitchCtx {
   id: string;
@@ -59,7 +60,7 @@ export async function saveComputer(which: "land" | "scan", forms: MergeQueueForm
   if (!value) return;
   f.setError(null);
   f.setStatus(null);
-  forms.computerForm.field(f.field).pick(value as never);
+  withCachedPreRead(() => forms.computerForm.field(f.field).pick(value as never));
   const out = await forms.computerForm.save();
   if (out.status === "saved" || (out.status === "skipped" && out.why === "clean")) {
     f.setStatus(which === "land" ? `${HOW_SHORT[value as never]} on this computer, from the next Land.` : scanSavedWords(value as ScanLevel, { where: "computer" }));
@@ -125,7 +126,7 @@ export async function runSetup(
 
 export async function useNewChatModel(which: "review" | "thread", forms: MergeQueueForms, announce: (text: string) => void): Promise<void> {
   S.setModelError(null);
-  forms.computerForm.field(which === "review" ? "merge-queue.review-model" : "merge-queue.thread-model").pick(null);
+  withCachedPreRead(() => forms.computerForm.field(which === "review" ? "merge-queue.review-model" : "merge-queue.thread-model").pick(null));
   const out = await forms.computerForm.save();
   if (out.status === "refused" || out.status === "failed") S.setModelError({ which, message: out.message });
   else if (out.status === "saved" || out.status === "skipped") {
@@ -134,14 +135,23 @@ export async function useNewChatModel(which: "review" | "thread", forms: MergeQu
   }
 }
 
-export async function confirmProjectSave(forms: MergeQueueForms, notify: () => void, busy: boolean): Promise<void> {
-  if (busy || S.pendingBusyNow()) return;
-  setBusy(true);
+export async function confirmProjectSave(forms: MergeQueueForms, notify: () => void): Promise<void> {
+  if (S.pendingBusyNow() || S.confirmBusyNow()) return;
+  setConfirmBusy(true);
   try {
-    const out = await forms.held.confirm();
-    if (out.status === "saved") notify();
+    let pending: ReturnType<typeof forms.held.confirm>;
+    withCachedPreRead(() => {
+      pending = forms.held.confirm();
+    });
+    const out = await pending!;
+    if (out.status === "saved") {
+      setSaveError(null);
+      notify();
+    } else if ((out.status === "refused" || out.status === "failed") && out.message) {
+      setSaveError(out.message);
+    }
   } finally {
-    setBusy(false);
+    setConfirmBusy(false);
   }
 }
 
@@ -163,7 +173,6 @@ export async function cancelPendingSave(c: { id: string; transport: Transport; n
 export interface SwitchProjectCtx {
   currentId: string | null;
   dirty: boolean;
-  readProjects(): Promise<import("./merge-queue-screen").MqProjectRow[]>;
   openProject(p: import("./merge-queue-screen").MqProjectRow): Promise<void>;
   discardDraft(): void;
 }
@@ -174,12 +183,7 @@ export async function pickProject(next: string, c: SwitchProjectCtx): Promise<vo
     S.setAskSwitch(next);
     return;
   }
-  let proj: import("./merge-queue-screen").MqProjectRow | undefined;
-  try {
-    proj = (await c.readProjects()).find((p) => p.id === next);
-  } catch {
-    proj = undefined;
-  }
+  const proj = (S.projectsNow() ?? []).find((p) => p.id === next);
   if (proj) await c.openProject(proj);
 }
 
@@ -187,11 +191,6 @@ export async function discardAndSwitch(c: SwitchProjectCtx & { next: string | nu
   S.setAskSwitch(null);
   c.discardDraft();
   if (!c.next) return;
-  let proj: import("./merge-queue-screen").MqProjectRow | undefined;
-  try {
-    proj = (await c.readProjects()).find((p) => p.id === c.next);
-  } catch {
-    proj = undefined;
-  }
+  const proj = (S.projectsNow() ?? []).find((p) => p.id === c.next);
   if (proj) await c.openProject(proj);
 }

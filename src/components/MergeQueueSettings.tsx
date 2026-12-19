@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createSignal, lazy, onCleanup, onMount, type JSX } from "solid-js";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
+import { CONTRACT_FILE } from "../../shared/project-contract";
 import { PLACES } from "../../shared/settings/stores";
 import type { FormStatus, EditorProps, RowCopy, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { suggestionWords } from "../lib/merge-queue-requests";
@@ -104,19 +105,13 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
             Reading the projects.
           </p> : null)}
         {((S.projectsErrorNow()) ? <p class="text-caption text-muted" role="alert" data-item="frame:merge-queue#load-error">
-              Couldn't read the projects. {(S.projectsErrorNow())!}
+              Couldn't read the projects.
             </p> : null)}
         {((S.startedNow() && !S.projectsErrorNow() && projects() !== null && (projects() ?? []).length === 0) ? <p class="text-caption text-muted" data-item="frame:merge-queue#empty">
             No projects yet. Add one on the Projects page and its queue shows here.
           </p> : null)}
         {((current() && S.queueLoadingNow()) ? <p class="text-caption text-muted" data-item="frame:merge-queue#loading">
             Reading the merge queue.
-          </p> : null)}
-        {((current() && S.queueErrorNow() !== null && ctx.forms.every((f) => f.loaded())) ? <p class="text-caption text-muted" role="alert" data-item="frame:merge-queue#load-error">
-            Couldn't read this project's merge queue. {S.queueErrorNow()}{" "}
-            <a href={projectTabHref(current()!.id, "merge-queue")} onClick={() => closeSettings()}>
-              Open Its Merge Queue
-            </a>
           </p> : null)}
         {((view()) ? <div class="spread mqs-from-row">
             <div data-item="merge-queue.source#from">
@@ -135,7 +130,7 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
               </span> : <span class="mqs-note mqs-off-line" data-item="merge-queue.on#off-note">{offParts(target() || "master").title} {offParts(target() || "master").body} <span class="text-caption text-muted">{OFF_SETUP_LINE}</span></span>)}
           </div> : null)}
         {((settings()?.projectFileDiffers) ? <p class="mqs-note" role="note" data-item="merge-queue.source#differs">
-            The project folder's <span class="text-mono">.sova/project.json</span> differs from {target()}'s. These are {target()}'s values, which the queue uses.
+            The project folder's <span class="text-mono">{CONTRACT_FILE}</span> differs from {target()}'s. These are {target()}'s values, which the queue uses.
           </p> : null)}
         {((blocked()) ? <p class="mqs-note mqs-blocked" data-item="merge-queue.save-project#blocked">
               {(blocked())!}
@@ -162,6 +157,7 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
 }
 
 const CANCELLED_WAITING = "Cancelled the waiting save. Nothing changed.";
+const NO_FORMS: readonly FormBinding<any>[] = [];
 
 // ---- Project setup ----
 
@@ -176,7 +172,12 @@ function ProjectSetup(): JSX.Element {
   return ((bare()) ? <div class="stack-2 mqs-setup">
         {((view()?.invalid) ? <p class="mqs-note" data-item="merge-queue.setup#unavailable">
             <span data-item="merge-queue.setup" hidden />
-            This project's <span class="text-mono">.sova/project.json</span> can't be read, so its queue settings are unavailable.
+            This project's <span class="text-mono">{CONTRACT_FILE}</span> can't be read, so its queue settings are unavailable.{" "}
+            <span data-item="frame:merge-queue#load-error">
+              <a href={projectTabHref(S.currentProjectNow()?.id ?? "", "merge-queue")} onClick={() => closeSettings()}>
+                Open Its Merge Queue
+              </a>
+            </span>
           </p> : null)}
         {((!view()?.invalid) ? <div class="mqs-setup-empty" data-item="merge-queue.setup#not-set-up">
             <span data-item="merge-queue.setup" hidden />
@@ -498,15 +499,26 @@ export function MergeQueueSettingsSection(props: { project?: string | null }) {
     void mergeQueueLive.open(seenProject);
     setOpened(true);
   });
-  onCleanup(() => setOpened(false));
+  onCleanup(() => {
+    setOpened(false);
+    mergeQueueLive.leave();
+  });
   const live = mergeQueueLive;
   const forms = () => {
     const f = live.forms();
     return [f.switchForm, f.computerForm, f.projectForm] as const;
   };
   const bare = () => bareOf(S.viewNow());
-  const page = () => (bare() ? { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame" || s.id === "setup") } : PAGE);
-  const hasProposed = () => proposedQuick(forms() as unknown as FormBinding<any>[]);
+  // No project yet (or the projects read failed): only the project bar, with no forms left unread behind it.
+  const onlyFrame = () => S.startedNow() && !S.currentProjectNow();
+  const frameOnlyPage = { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame") };
+  const page = () =>
+    onlyFrame()
+      ? frameOnlyPage
+      : bare()
+        ? { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame" || s.id === "setup") }
+        : PAGE;
+  const hasProposed = () => !onlyFrame() && proposedQuick(forms() as unknown as FormBinding<any>[]);
   createEffect(() => {
     const p = props.project ?? null;
     if (!opened() || !p || p === seenProject) return;
@@ -516,10 +528,14 @@ export function MergeQueueSettingsSection(props: { project?: string | null }) {
   });
   return (
     <div class={`mq-page${hasProposed() ? " mq-has-proposed" : ""}${bare() ? " mq-bare" : ""}`}>
-      <Show keyed when={live.forms()}>
-        {(f) => (
-          <PageView page={page()} forms={[f.switchForm, f.computerForm, f.projectForm] as const} words={MERGE_QUEUE_WORDS} views={MERGE_QUEUE_VIEWS} editors={MERGE_QUEUE_EDITORS} />
-        )}
+      <Show keyed when={onlyFrame() ? "frame-only" : live.forms()}>
+        {(v) =>
+          typeof v === "string" ? (
+            <PageView page={frameOnlyPage} forms={NO_FORMS} words={MERGE_QUEUE_WORDS} views={MERGE_QUEUE_VIEWS} editors={MERGE_QUEUE_EDITORS} />
+          ) : (
+            <PageView page={page()} forms={[v.switchForm, v.computerForm, v.projectForm] as const} words={MERGE_QUEUE_WORDS} views={MERGE_QUEUE_VIEWS} editors={MERGE_QUEUE_EDITORS} />
+          )
+        }
       </Show>
     </div>
   );

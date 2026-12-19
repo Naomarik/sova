@@ -9,7 +9,7 @@ import { changeLines, saveConfirmWords } from "../lib/merge-queue-settings";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
 import { ButtonRow, readLineId } from "./form/rows";
 import * as S from "../lib/merge-queue-state";
-import { confirmBusyNow } from "../lib/merge-queue-state-lazy";
+import { setSaveError } from "../lib/merge-queue-state-lazy";
 import { mergeQueueLive } from "../lib/merge-queue-live";
 import { mergeQueueHeldOf } from "../lib/merge-queue-screen";
 
@@ -21,7 +21,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   const held = () => (form() ? mergeQueueHeldOf(form()!) : null);
   const fld = (id: ProjectIds) => form()?.field(id as never) as FieldBinding<any> | undefined;
   const readLine = readLineId("merge-queue");
-  const busy = () => form()?.saving() === true || S.busyNow() || confirmBusyNow();
+  const busy = () => form()?.saving() === true || S.busyNow() || S.confirmBusyNow();
   const confirming = () => held()?.confirming() === true;
   const view = () => S.viewNow();
   const settings = () => S.settingsNow();
@@ -90,6 +90,16 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   createEffect(() => {
     if (form()?.dirty()) S.setLastSave(null);
   });
+  // A new edit clears a failed save's reason; a re-read (which changes no field) keeps it.
+  let lastValues = "";
+  createEffect(() => {
+    const key = JSON.stringify(values("value"));
+    if (lastValues === "") lastValues = key;
+    else if (key !== lastValues) {
+      lastValues = key;
+      if (S.saveErrorNow() !== null) setSaveError(null);
+    }
+  });
   const show = () =>
     confirming() || changes() !== null || problem() !== null || outcome() !== null || form()?.error() !== null || S.saveErrorNow() !== null;
   // On a phone the panel is one folded bar above the sections (design J); on a desk it is the open right column.
@@ -106,7 +116,9 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
     <details class="mq-proposed" open={open()}>
       <summary class="mq-proposed-summary">Proposed changes · {count()} change{count() === 1 ? "" : "s"}</summary>
     <div class="mqs-save" role="region" aria-label="Save to the project file">
-      <SaveErrorOverride />
+      <Show when={form()?.error() === null ? S.saveErrorNow() : null}>
+        {(message) => <SaveErrorOverride message={message()} />}
+      </Show>
       <Show when={confirming() && changes() && !problem()}>
         <div class="mqs-confirm" role="group" aria-label="Confirm the save" data-item="merge-queue.save-project#confirm">
           <p class="field-label">Confirm the save</p>
@@ -170,14 +182,12 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   );
 }
 
-/** The save-error line R1's named state draws for MQ-107 (the live page's own banner is the kit's SaveLines). */
-function SaveErrorOverride(): JSX.Element | null {
-  const message = S.saveErrorNow();
-  if (!message || !S.mergeQueueOverride() || !Object.hasOwn(S.mergeQueueOverride()!, "saveError")) return null;
+/** The screen's save-error line: shown once the form's own banner has been cleared by a re-read (one banner at a time). */
+function SaveErrorOverride(props: { message: string }): JSX.Element {
   return (
     <div data-item="frame:merge-queue#save-error" role="alert">
       <p class="text-body">Couldn't save the queue settings.</p>
-      <p class="text-caption">{sentence(message)} Nothing changed on {S.viewNow()?.target ?? "the target"}.</p>
+      <p class="text-caption">{sentence(props.message)} Nothing changed on {S.viewNow()?.target ?? "the target"}.</p>
     </div>
   );
 }

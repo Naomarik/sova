@@ -9,6 +9,11 @@ import { after, test } from "node:test";
 
 // A chat this file starts (the project's setup chat) gets no answer from outside the process.
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+// Time (R6): over the 5 s ceiling under load; its cause is the proof's own work, not a cached read: eleven settings
+// each saved three times through the screen's own form write onto a scratch Git target (plus each refused write),
+// four real queue chats (review/merge thread model), one setup chat and one real landing, on the server's own queue.
+// Fresh alone: 5.7 s at load 28 (desk 5), 7-12 s at load 22-52. The redundant push/pause/resume and unchanged switch
+// per prepare were cut; the remaining commits and chats are what this screen's promises ask the proof to do.
 
 const { mergeQueueWorld, stopMergeQueueWorld, realLanding } = await import("./bindings/merge-queue.test.helper");
 // Before the screen's own `after` drops the scratch dir.

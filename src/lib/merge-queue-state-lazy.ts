@@ -3,6 +3,7 @@
 import { stateNow, setStateKey } from "./merge-queue-state";
 
 export const setBusy = (v: boolean): void => setStateKey("busy", v);
+export const setConfirmBusy = (v: boolean): void => setStateKey("confirmBusy", v);
 export const setSwitchBusy = (v: boolean): void => setStateKey("switchBusy", v);
 export const setSwitchOutcome = (v: string | null): void => setStateKey("switchOutcome", v);
 export const setSwitchRefused = (v: string | null): void => setStateKey("switchRefused", v);
@@ -12,5 +13,4 @@ export const setSetupError = (v: string | null): void => setStateKey("setupError
 export const setSaveError = (v: string | null): void => setStateKey("saveError", v);
 export const setPendingBusy = (v: boolean): void => setStateKey("pendingBusy", v);
 export const setPendingError = (v: string | null): void => setStateKey("pendingError", v);
-export const confirmBusyNow = (): boolean => stateNow("confirmBusy");
 export const switchBusyNow = (): boolean => stateNow("switchBusy");

@@ -13,6 +13,7 @@ import { MergeQueueChoice } from "./MergeQueueControls";
 import * as S from "../lib/merge-queue-state";
 import { switchBusyNow } from "../lib/merge-queue-state-lazy";
 import { mergeQueueLive } from "../lib/merge-queue-live";
+import { withCachedPreRead } from "../lib/settings-forms/merge-queue";
 
 export interface MergeQueueOverrideSaveProps {
   kind: "land" | "scan";
@@ -81,7 +82,7 @@ export function MergeQueueQueueNote(ctx: { forms: readonly FormBinding<any>[]; r
               role="group"
               aria-label="Confirm turning off the merge queue"
               data-item="merge-queue.on#confirm"
-              onKeyDown={(e: KeyboardEvent) => confirmKeyDown(e, () => mergeQueueLive.cancelSwitchOff())}
+              on:keydown={(e: KeyboardEvent) => confirmKeyDown(e, () => mergeQueueLive.cancelSwitchOff())}
             >
               <p class="text-body">{w().title}</p>
               <p class="text-caption">{w().line}</p>
@@ -92,7 +93,7 @@ export function MergeQueueQueueNote(ctx: { forms: readonly FormBinding<any>[]; r
                 </ul>
               </Show>
               <div class="button-row">
-                <button type="button" data-local="cancel-turn-off" class="button button-sm button-ghost" data-item="merge-queue.on#cancel-off" disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelSwitchOff()}>
+                <button type="button" data-local="cancel-turn-off" class="button button-sm button-ghost" data-item="merge-queue.on#cancel-off" ref={(el) => queueMicrotask(() => el.isConnected && el.focus())} disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelSwitchOff()}>
                   Cancel
                 </button>
                 <button type="button" data-local="turn-off-queue" class="button button-sm button-destructive" data-item="merge-queue.on#turn-off" disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => void mergeQueueLive.confirmSwitchOff()}>
@@ -146,9 +147,10 @@ export interface MergeQueueModelPickerProps {
 }
 
 export function MergeQueueModelPicker(p: MergeQueueModelPickerProps): JSX.Element {
+  const field = { ...p.field, pick: (v: unknown) => withCachedPreRead(() => p.field.pick(v as never)) };
   return (
     <ModelRow
-      field={p.field as never}
+      field={field as never}
       copy={
         {
           picker: "pick",

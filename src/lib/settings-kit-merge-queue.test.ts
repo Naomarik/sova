@@ -19,6 +19,9 @@ import { PLACES } from "../../shared/settings/stores";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { MERGE_QUEUE_COMPUTER_FORM, MERGE_QUEUE_PROJECT_FORM, MERGE_QUEUE_SWITCH_FORM, scopedTransport } from "./settings-forms/merge-queue";
 import { createMergeQueueLive } from "./merge-queue-screen";
+import { noteMergeChanged } from "./merge-queue-client";
+import * as St from "./merge-queue-state";
+import * as StL from "./merge-queue-state-lazy";
 import {
   askingNow,
   landErrorNow,
@@ -82,6 +85,8 @@ interface WorldOpts {
   readFails?: string;
   projectsRefusal?: string;
   saveRefusal?: string;
+  saveWaiting?: boolean;
+  modelsRefusal?: string;
   landRefusal?: string;
   switchRefusal?: string;
   setupRefusal?: string;
@@ -93,6 +98,7 @@ function makeWorld(opts: WorldOpts = {}) {
   const byRoot = new Map<string, MergeQueueSettings>();
   for (const p of projects) byRoot.set(p.root, settingsOf(p.id === projects[0]?.id ? opts.settings : { ...opts.settings, at: SHA, landing: { ...settingsOf(opts.settings).landing, target: "main" } }));
   let off = false;
+  let readFailure = opts.readFails ?? null;
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const applied: MergeSettingsChange[] = [];
   const applyChanges = (root: string, ch: MergeSettingsChange): void => {
@@ -121,7 +127,7 @@ function makeWorld(opts: WorldOpts = {}) {
       return Response.json({ projects });
     }
     if (path === "/api/project-services/merge.status" && method === "POST") {
-      if (opts.readFails) return Response.json({ error: opts.readFails }, { status: 500 });
+      if (readFailure) return Response.json({ error: readFailure }, { status: 500 });
       const root = String(body?.project ?? "");
       const project = projects.find((p) => p.root === root) ?? projects[0]!;
       const settings = byRoot.get(project.root) ?? settingsOf(opts.settings);
@@ -154,6 +160,7 @@ function makeWorld(opts: WorldOpts = {}) {
       if (tail === "settings" && method === "POST") {
         if (opts.saveRefusal) return Response.json({ error: { code: "invalid-request", message: opts.saveRefusal } }, { status: 400 });
         if (body?.confirm !== true) return Response.json({ error: { code: "needs-confirm", message: "a settings save lands one commit on the target: confirm it (confirm: true)" } }, { status: 409 });
+        if (opts.saveWaiting) return Response.json({ state: "waiting" });
         applyChanges(root, body.changes as MergeSettingsChange);
         return Response.json({ state: "saved", commit: "0123456789abcdef", pushed: false });
       }
@@ -181,6 +188,7 @@ function makeWorld(opts: WorldOpts = {}) {
         return Response.json({ ok: true });
       }
       if (tail === "models" && method === "PUT") {
+        if (opts.modelsRefusal) return Response.json({ error: { code: "invalid-request", message: opts.modelsRefusal } }, { status: 400 });
         const pick = (v: unknown): ModelChoice | null => (v && typeof v === "object" ? (v as ModelChoice) : null);
         if ("review" in (body ?? {})) {
           const p = pick(body!.review);
@@ -209,7 +217,7 @@ function makeWorld(opts: WorldOpts = {}) {
     }
     return Response.json({ error: "no route" }, { status: 404 });
   };
-  return { t, calls, applied, settings: (root = projects[0]!.root) => byRoot.get(root)!, off: () => off, projects };
+  return { t, calls, applied, settings: (root = projects[0]!.root) => byRoot.get(root)!, off: () => off, projects, setReadFails: (v: string | null) => void (readFailure = v) };
 }
 
 function fromComputer(setting: MergeQueueSettings["how"], how: string): MergeQueueSettings["how"] {
@@ -608,6 +616,253 @@ test("the discard button drops the project edits and closes the confirm", async 
   assert.equal(f.projectForm.dirty(), false);
   assert.equal(held.confirming(), false);
   assert.equal(lastSaveNow(), null);
+  l.dispose();
+});
+
+
+const waitFor = async (what: string, cond: () => boolean, ms = 1500): Promise<void> => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (cond()) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.fail(`${what}: never happened`);
+};
+
+test("the live own-confirm save sends one POST with today's body through its confirm", async () => {
+  const w = makeWorld();
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  await l.saveTrigger.press(() => Promise.resolve(true));
+  assert.equal(createHeld(f.projectForm).confirming(), true, "the trigger opens the screen's own confirm");
+  await l.confirmProjectSave();
+  const posts = w.calls.filter((c) => c.method === "POST" && c.path === "/api/merge-queue/projects/prj_1/settings");
+  assert.equal(posts.length, 1, "confirming sends one settings save");
+  assert.deepEqual(posts[0]?.body, { changes: { squash: true }, confirm: true }, "today's body: only the changed values, confirmed");
+  assert.equal(f.projectForm.dirty(), false, "the edit committed");
+  assert.equal(lastSaveNow()?.text, "Saved to master as 0123456.");
+  assert.equal(St.saveErrorNow(), null);
+  l.dispose();
+});
+
+test("the live own-confirm save: a refusal shows its reason in Sova's words, keeps the edits and the confirm", async () => {
+  const refusal = "Commit or discard the edit in the project folder first. Nothing was saved.";
+  const w = makeWorld({ saveRefusal: refusal });
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  await l.saveTrigger.press(() => Promise.resolve(true));
+  await l.confirmProjectSave();
+  assert.equal(f.projectForm.error()?.message, refusal, "the form carries the server's words");
+  assert.equal(St.saveErrorNow(), refusal, "the screen keeps the reason");
+  assert.equal(f.projectForm.dirty(), true, "nothing committed");
+  assert.equal(createHeld(f.projectForm).confirming(), true, "the confirm stays open over the refused edit");
+  l.dispose();
+});
+
+test("the live own-confirm save: a save waiting behind a checking branch reports the waiting words", async () => {
+  const w = makeWorld({ saveWaiting: true });
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  await l.saveTrigger.press(() => Promise.resolve(true));
+  await l.confirmProjectSave();
+  assert.equal(lastSaveNow()?.text, "Saves when the current branch finishes.");
+  assert.equal(f.projectForm.dirty(), false);
+  l.dispose();
+});
+
+test("a queue change re-reads the open screen and rebases staged edits; leaving and closing stop it", async () => {
+  const w = makeWorld();
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  const s = w.settings();
+  s.review = { ...s.review, on: false };
+  s.checks = { mode: "declared", list: [{ ...s.checks.list[0]!, timeoutSec: 1500 }, s.checks.list[1]!] };
+  const reads = () => w.calls.filter((c) => c.method === "POST" && c.path === "/api/project-services/merge.status").length;
+  const before = reads();
+  noteMergeChanged();
+  await waitFor("a queue change re-reads merge.status", () => reads() > before && f.projectForm.field("merge-queue.review").value() === false);
+  assert.equal(f.projectForm.field("merge-queue.squash").value(), true, "the staged edit stays");
+  assert.equal((f.projectForm.field("merge-queue.checks").value() as { timeoutSec: number }[])[0]!.timeoutSec, 1500);
+  l.leave();
+  const afterLeave = reads();
+  noteMergeChanged();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(reads(), afterLeave, "leaving the screen unsubscribes");
+  await l.open("prj_1");
+  l.dispose();
+  const afterDispose = reads();
+  noteMergeChanged();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(reads(), afterDispose, "disposing unsubscribes");
+});
+
+test("a failed project-file save's reason survives a re-read in Sova's words; discarding clears it", async () => {
+  const refusal = "Commit or discard the edit in the project folder first. Nothing was saved.";
+  const w = makeWorld({ saveRefusal: refusal });
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  await l.saveTrigger.press(() => Promise.resolve(true));
+  await l.confirmProjectSave();
+  assert.equal(St.saveErrorNow(), refusal);
+  await l.reload();
+  assert.equal(f.projectForm.error(), null, "the form's own error clears on a successful re-read");
+  assert.equal(St.saveErrorNow(), refusal, "the reason survives the re-read");
+  l.discardProject();
+  assert.equal(St.saveErrorNow(), null, "discarding clears it");
+  l.dispose();
+});
+
+test("a failed model pick's reason survives a re-read; opening the picker clears it", async () => {
+  const refusal = "The model is turned off in Settings → Models.";
+  const w = makeWorld({ modelsRefusal: refusal });
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.computerForm.field("merge-queue.review-model").pick({ model: "zai/glm-5.3", thinking: "high" });
+  const out = await f.computerForm.save();
+  assert.equal(out.status, "refused");
+  await l.reload();
+  assert.deepEqual(St.modelErrorNow(), { which: "review", message: refusal }, "the reason survives the re-read");
+  l.toggleModelPicker("review");
+  assert.equal(St.modelErrorNow(), null, "a new action clears it");
+  l.dispose();
+});
+
+test("every temporary state resets on reopening, leaving and switching projects; staged edits stay across tabs", async () => {
+  const w = makeWorld();
+  const { l } = await openLive(w);
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  const dirty = (): void => {
+    St.setAskSwitch("prj_2");
+    St.setAsking({ waiting: 1, checking: 0, branches: ["feat/x"] });
+    St.setLandWhere("project");
+    St.setLandPicked("push-branch");
+    St.setLandStatus("land status");
+    St.setLandError("land error");
+    St.setScanWhere("project");
+    St.setScanPicked("off");
+    St.setScanStatus("scan status");
+    St.setScanError("scan error");
+    St.setShowAllChecks(true);
+    St.setFolder("review");
+    St.setModelChoosing("review");
+    St.setModelError({ which: "review", message: "model error" });
+    St.setLastSave({ text: "last save" });
+    StL.setBusy(true);
+    StL.setConfirmBusy(true);
+    StL.setSwitchBusy(true);
+    StL.setSwitchOutcome("switch outcome");
+    StL.setSwitchRefused("switch refused");
+    StL.setSetupRunning(true);
+    StL.setSetupOpened("setup opened");
+    StL.setSetupError("setup error");
+    StL.setSaveError("save error");
+    StL.setPendingBusy(true);
+    StL.setPendingError("pending error");
+  };
+  const clean = (): void => {
+    assert.equal(St.askSwitchNow(), null, "askSwitch");
+    assert.equal(St.askingNow(), null, "asking");
+    assert.equal(St.landWhereNow(), "computer", "landWhere");
+    assert.equal(St.landPickedNow(), null, "landPicked");
+    assert.equal(St.landStatusNow(), null, "landStatus");
+    assert.equal(St.landErrorNow(), null, "landError");
+    assert.equal(St.scanWhereNow(), "computer", "scanWhere");
+    assert.equal(St.scanPickedNow(), null, "scanPicked");
+    assert.equal(St.scanStatusNow(), null, "scanStatus");
+    assert.equal(St.scanErrorNow(), null, "scanError");
+    assert.equal(St.showAllChecksNow(), false, "showAllChecks");
+    assert.equal(St.folderNow(), null, "folder");
+    assert.equal(St.modelChoosingNow(), null, "modelChoosing");
+    assert.equal(St.modelErrorNow(), null, "modelError");
+    assert.equal(St.lastSaveNow(), null, "lastSave");
+    assert.equal(St.busyNow(), false, "busy");
+    assert.equal(St.confirmBusyNow(), false, "confirmBusy");
+    assert.equal(StL.switchBusyNow(), false, "switchBusy");
+    assert.equal(St.switchOutcomeNow(), null, "switchOutcome");
+    assert.equal(St.switchRefusedNow(), null, "switchRefused");
+    assert.equal(St.setupRunningNow(), false, "setupRunning");
+    assert.equal(St.setupOpenedNow(), null, "setupOpened");
+    assert.equal(St.setupErrorNow(), null, "setupError");
+    assert.equal(St.saveErrorNow(), null, "saveError");
+    assert.equal(St.pendingBusyNow(), false, "pendingBusy");
+    assert.equal(St.pendingErrorNow(), null, "pendingError");
+  };
+  dirty();
+  await l.open("prj_1");
+  clean();
+  assert.equal(l.forms().projectForm.field("merge-queue.squash").value(), true, "reopening keeps the staged edit");
+  dirty();
+  l.leave();
+  clean();
+  assert.equal(l.forms().projectForm.field("merge-queue.squash").value(), true, "leaving keeps the staged edit");
+  dirty();
+  l.keepEditing();
+  await l.open("prj_1");
+  dirty();
+  await l.pickProject("prj_2");
+  await l.discardAndSwitch();
+  clean();
+  assert.equal(l.forms().projectForm.field("merge-queue.squash").value(), false, "the other project starts clean");
+  l.dispose();
+});
+
+test("request counts match today's: one write and one re-read, and a project switch reads only the queue", async () => {
+  const w = makeWorld();
+  const { l } = await openLive(w);
+  const since = (n: number) => w.calls.slice(n).map((c) => `${c.method} ${c.path}`);
+  // Save on This Computer: the write + the one re-read (no second queue read in front).
+  let at = w.calls.length;
+  l.pickLand("push-branch");
+  l.setLandWhere("computer");
+  await l.saveLandComputer();
+  assert.deepEqual(since(at), ["PUT /api/merge-queue/projects/prj_1/land-how", "POST /api/project-services/merge.status"], "Save on This Computer: 2 requests");
+  // Clear Override: the delete + the one re-read.
+  at = w.calls.length;
+  await l.clearLandOverride();
+  assert.deepEqual(since(at), ["DELETE /api/merge-queue/projects/prj_1/land-how/override", "POST /api/project-services/merge.status"], "Clear Override: 2 requests");
+  // The own-confirm project save: the confirmed write + the one re-read.
+  const f = l.forms();
+  f.projectForm.field("merge-queue.squash").pick(true);
+  await l.saveTrigger.press(() => Promise.resolve(true));
+  at = w.calls.length;
+  await l.confirmProjectSave();
+  assert.deepEqual(since(at), ["POST /api/merge-queue/projects/prj_1/settings", "POST /api/project-services/merge.status"], "Confirm the save: 2 requests");
+  // Switching projects with nothing staged reads only the other project's queue (the list is already loaded).
+  at = w.calls.length;
+  await l.pickProject("prj_2");
+  assert.deepEqual(since(at), ["POST /api/project-services/merge.status"], "project switch: 1 request");
+  l.dispose();
+});
+
+test("no projects and a projects read failure read no queue and leave no forms waiting", async () => {
+  const w = makeWorld({ projects: [] });
+  const { l } = live(w);
+  await l.open("prj_1");
+  assert.equal(w.calls.some((c) => c.path === "/api/project-services/merge.status"), false, "no project: no queue read");
+  assert.equal(St.currentProjectNow(), null);
+  l.dispose();
+  const w2 = makeWorld({ projectsRefusal: "The Sova server isn't reachable." });
+  const second = live(w2);
+  await second.l.open("prj_1");
+  assert.equal(w2.calls.some((c) => c.path === "/api/project-services/merge.status"), false, "projects failed: no queue read");
+  assert.equal(St.projectsErrorNow(), "The Sova server isn't reachable.");
+  second.l.dispose();
+});
+
+test("a failed reload read marks the forms failed without throwing", async () => {
+  const w = makeWorld();
+  const { l } = await openLive(w);
+  w.setReadFails("boom-reload-raw");
+  await l.reload();
+  assert.equal(l.forms().projectForm.loaded(), true, "the forms keep their last read");
+  assert.equal(l.forms().projectForm.loadError(), "boom-reload-raw");
+  assert.equal(St.queueErrorNow(), "boom-reload-raw");
   l.dispose();
 });
 

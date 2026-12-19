@@ -176,11 +176,6 @@ async function saveWorkerKey(key: string): Promise<Response> {
     body: JSON.stringify({ key }),
   });
 }
-/** A new worker the chat starts, at its first model request: the Authorization header the stand-in received. */
-async function newWorkerAuthorization(c: Chat): Promise<string> {
-  const w = await aWorker(c);
-  return (await until(`${w.id}'s first request`, () => requestsOf(w)[0])).authorization ?? "";
-}
 /** A worker started before the save, given more work after it (agent_ops steer): the Authorization header its next request carries. */
 async function steeredAuthorization(c: Chat, w: Worker): Promise<string> {
   const word = `Auth steer ${++steers}: say done again.`;
@@ -217,18 +212,22 @@ const API_KEY_BINDING: SettingBinding = {
   values: [{ mock: "proof-worker-key-1" }, { mock: "proof-worker-key-2" }],
   places: {},
 };
-/** accounts.api-keys × workers (R5 layer 3): a worker's own pi process reads the agent dir's auth.json at each request; the Authorization header is its effect. */
+/** The one worker the accounts.api-keys proof steers at each request: the plan proof's last worker (already running before the first save), else one started now. */
+let keyWorker: Promise<Worker> | undefined;
+const theKeyWorker = () =>
+  (keyWorker ??= (async () => {
+    const w = startedWorkers.at(-1) ?? (await aWorker(await theChat()));
+    await until(`${w.id}'s first request`, () => requestsOf(w)[0]);
+    return w;
+  })());
+/** accounts.api-keys × workers (R5 layer 3): a worker's own pi process reads the agent dir's auth.json at each request; the Authorization header is its effect (the follower's next-request moment). */
 const API_KEY_PLACE: PlaceProof<Record<string, string>, string> = {
   seam: "pi-config/extensions/subagents/index.ts agent_spawn → a worker's own pi process on the same agent dir reads auth.json at each request: the Authorization header its request to the stand-in carries (Bearer mock from models.json with no key saved)",
-  observe: async () => newWorkerAuthorization(await theChat()),
+  observe: async () => steeredAuthorization(await theChat(), await theKeyWorker()),
   expect: (v) => (v.mock ? `Bearer ${v.mock}` : "Bearer mock"),
-  // A worker started before the save reads the key saved after at its next request (the follower's next-request moment).
+  // The same worker, started before each save, reads the key saved after at its next request.
   opened: {
-    take: async () => {
-      const w = await aWorker(await theChat());
-      await until(`${w.id}'s first request`, () => requestsOf(w)[0]);
-      return w;
-    },
+    take: async () => await theKeyWorker(),
     observe: async (h) => steeredAuthorization(await theChat(), h as Worker),
   },
 };

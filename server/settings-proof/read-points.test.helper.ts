@@ -3,43 +3,87 @@
  * that has moved to one read point, the owner's function (`by`, "path#export") and how the registry calls it. Every
  * other store that keeps a setting waits with a reason, and so does each setting of a registered store that its read
  * point doesn't answer yet. server/settings-proof/read-points.test.ts is the rule: each registered read point answers
- * exactly its store's declared settings but the pending ones, and every store is registered or pending.
+ * exactly its store's declared settings but the pending ones, and every store is registered or pending. A secret counts
+ * as a setting here: a store that keeps only a secret needs its read point, or a reason to wait, like any other. Each
+ * registered store's read-point test (server/settings-proof/read-point-*.test.ts) rewrites its file by hand through
+ * read-point.test.helper.ts handEdit, keeping its size and time, so a cache keyed on them is caught.
  *
  * Test-side only: nothing in the product reads this list. `read` calls the owner's export itself, never a copy.
  */
-import type { ReadPoints } from "../../shared/settings-kit/read-point";
+import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { authInForce } from "../harness/pi/sign-in";
 import { decisionsInForce } from "../decide-settings";
-import { reviewInForce } from "../web-settings";
+import { jevKeyInForce } from "../decide-secret";
+import { linkTrustInForce } from "../extension-link-trust";
+import { extensionsInForce } from "../extensions";
+import { mcpSignInInForce } from "../mcp/forget-sign-in";
+import { mcpSecretInForce } from "../mcp/saved-values";
+import { overseerInForce, overseerNotesInForce } from "../overseer-store";
+import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
+import { pushInForce } from "../push-store";
+import { sessionTitleInForce } from "../session-titles-settings";
+import { webInForce } from "../web-settings";
+import { searchInForce } from "../web/local-service";
+import { agentRoot } from "../state-root";
+import { teamBriefingInForce } from "../../pi-config/extensions/subagents/briefing.ts";
+import { alignWorkerCardInForce } from "../../pi-config/extensions/mode/align-worker-card.ts";
 
 export const READ_POINTS: ReadPoints = {
   // Every field of the file, with no profile (a chat's profile is the read point's own argument).
   align: { by: "server/align-settings.ts#alignInForce", read: () => alignInForce(null) },
-  // Adversarial review's entry, by its id: the file's one setting with a read point so far.
+  // Every setting of Sova's settings.json.
+  web: { by: "server/web-settings.ts#webInForce", read: () => webInForce() },
+  // Settings → Search's search-settings.json.
+  "search-settings": { by: "server/web/local-service.ts#searchInForce", read: () => searchInForce() },
+  // The two files Settings → Experimental keeps beside the agent dir's root, each owned by the extension that reads it.
+  "team-briefing": { by: "pi-config/extensions/subagents/briefing.ts#teamBriefingInForce", read: (): InForceOf<"experimental.team-briefing" | "experimental.briefing-mode"> => teamBriefingInForce(agentRoot()) },
+  "align-worker-card": { by: "pi-config/extensions/mode/align-worker-card.ts#alignWorkerCardInForce", read: (): InForceOf<"experimental.plan-to-workers"> => alignWorkerCardInForce(agentRoot()) },
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
-  web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
+  // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
+  auth: { by: "server/harness/pi/sign-in.ts#authInForce", read: () => authInForce() },
+  // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
+  "decisions-key": { by: "server/decide-secret.ts#jevKeyInForce", read: () => jevKeyInForce() },
+  // The installed extensions list: the manifest's entries as written (a missing or malformed manifest holds none).
+  extensions: { by: "server/extensions.ts#extensionsInForce", read: () => extensionsInForce() },
+  // Link trust: the trusts record as written (a missing or malformed file trusts none).
+  "extension-link-trust": { by: "server/extension-link-trust.ts#linkTrustInForce", read: () => linkTrustInForce() },
+  // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
+  "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
+  // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
+  "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
+  // The Overseer's settings: each of overseer.json's eighteen settings (a missing or malformed file holds every default).
+  overseer: { by: "server/overseer-store.ts#overseerInForce", read: () => overseerInForce() },
+  // The Overseer's standing notes: the whole file's text (a missing file is none).
+  "overseer-notes": { by: "server/overseer-store.ts#overseerNotesInForce", read: () => overseerNotesInForce() },
+  // Phone notifications' settings: each of push.json's settings (a missing or malformed file holds every default).
+  push: { by: "server/push-store.ts#pushInForce", read: () => pushInForce() },
+  // The Summary line: the topic-outline extension's own read point over its file (a missing or malformed file holds the defaults).
+  "topic-outline": { by: "pi-config/extensions/topic-outline/config.ts#lineModelsInForce", read: () => lineModelsInForce() },
+  // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
+  "session-titles": { by: "server/session-titles-settings.ts#sessionTitleInForce", read: () => sessionTitleInForce() },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
-export const PENDING_SETTINGS: Partial<Record<SettingId, string>> = {
-  "general.chat-homes": "read as readWebSettings().storage.chatHomes (server/web-settings.ts chatHomesOn); its read point comes with the web store's move",
-  "experimental.antigravity": "read as readWebSettings().experimental.antigravity (server/web-settings.ts antigravityOn); its read point comes with the web store's move",
-};
+export const PENDING_SETTINGS: Partial<Record<SettingId, string>> = {};
 
 /** Why a store that keeps settings has no read point yet: the stores move to one in turn (the settings rebuild's plan). */
 const NOT_MOVED = "not moved to one read point yet: its rows still read through settings-readers.test.ts's READERS";
-export const PENDING_STORES: Partial<Record<StoreId, string>> = Object.fromEntries(
+export const PENDING_STORES: Partial<Record<StoreId, string>> = {
+  ...Object.fromEntries(
   (
     [
-      "baton", "overseer", "overseer-notes", "topic-outline", "session-titles", "team-briefing", "align-worker-card", "push",
+      "baton",
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
-      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings", "extensions",
-      "extension-link-trust", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
-);
+  ),
+  // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
+  "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
+};

@@ -18,7 +18,22 @@ const ROOT = join(import.meta.dirname, "..");
  */
 const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
+  auth: "server/settings-proof/read-point-auth.test.ts",
+  web: "server/settings-proof/read-point-web.test.ts",
+  "team-briefing": "server/settings-proof/read-point-team-briefing.test.ts",
+  "align-worker-card": "server/settings-proof/read-point-align-worker-card.test.ts",
+  "search-settings": "server/settings-proof/read-point-search.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
+  "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
+  extensions: "server/settings-proof/read-point-extensions.test.ts",
+  "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
+  "mcp-auth": "server/settings-proof/read-point-mcp-auth.test.ts",
+  overseer: "server/settings-proof/read-point-overseer.test.ts",
+  "overseer-notes": "server/settings-proof/read-point-overseer-notes.test.ts",
+  push: "server/settings-proof/read-point-push.test.ts",
+  "session-titles": "server/settings-proof/read-point-session-titles.test.ts",
+  "topic-outline": "server/settings-proof/read-point-topic-outline.test.ts",
+  "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
 };
 
 function files(dir: string): string[] {
@@ -142,16 +157,16 @@ for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
   });
 
 test("the scan itself finds the readers it should", () => {
-  assert.ok(readersOf("session-titles").includes("server/app.ts"), "a composition root reads before its exemptions are taken out");
+  assert.ok(readersOf("memory").includes("server/app.ts"), "a composition root reads before its exemptions are taken out");
   assert.ok(readersOf("baton").includes("server/baton.ts"));
   assert.ok(readersOf("baton").includes("server/owner-page.ts"), "a dynamic import counts");
   assert.ok(readersOf("default-profile").includes("server/projects/runtime-routes.ts"), "a dynamic import inside a function body counts");
   const probe = "server/settings-readers-probe.ts";
-  withSource(probe, 'const m = await import("./session-titles-settings");\nm.readSessionTitleSettings();', () => assert.ok(readersOf("session-titles").includes(probe), "a namespace's member counts"));
-  withSource(probe, 'import { readSessionTitleSettings } from "./session-titles-settings";\nexport const deps = { settings: readSessionTitleSettings };', () =>
-    assert.ok(readersOf("session-titles").includes(probe), "a reader handed on, not called, counts"),
+  withSource(probe, 'const m = await import("./memory/settings");\nm.loadMemorySettings();', () => assert.ok(readersOf("memory").includes(probe), "a namespace's member counts"));
+  withSource(probe, 'import { loadMemorySettings } from "./memory/settings";\nexport const deps = { settings: loadMemorySettings };', () =>
+    assert.ok(readersOf("memory").includes(probe), "a reader handed on, not called, counts"),
   );
-  withSource(probe, "function readSessionTitleSettings() {}\nreadSessionTitleSettings();", () => assert.ok(!readersOf("session-titles").includes(probe), "its own function of the same name isn't the store's"));
+  withSource(probe, "function loadMemorySettings() {}\nloadMemorySettings();", () => assert.ok(!readersOf("memory").includes(probe), "its own function of the same name isn't the store's"));
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
   assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
@@ -163,8 +178,8 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
-  assert.ok(!readersOf("session-titles", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
-  assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
+  assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
+  assert.ok(readersOf("subagent-profiles").includes("pi-config/extensions/subagents/index.ts"), "a pi-config module's own reader counts");
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 
@@ -180,5 +195,5 @@ test("an exempt use is one the module still has, so an exemption can't outlive t
 test("the scan itself: another use of a reader in an exempt composition root still counts", () => {
   const path = "server/app.ts";
   const f = sources.find((s) => s.path === path)!;
-  withSource(path, `${f.text}\nconst x = readSessionTitleSettings();\n`, () => assert.ok(readersOf("session-titles", true).includes(path)));
+  withSource(path, `${f.text}\nconst x = defaultMemoryChoice();\n`, () => assert.ok(readersOf("memory", true).includes(path)));
 });

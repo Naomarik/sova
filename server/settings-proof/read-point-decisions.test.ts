@@ -12,13 +12,14 @@
 // there. This replaces the store's rows in server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, valueAt, type Setting, type Store } from "../../shared/settings";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
 import type { DecisionSettings } from "../../shared/protocol";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, pairs, setAt, type HandEdited } from "./read-point.test.helper";
 import { decisionsFile, decisionsInForce, parseDecisionSettings, readDecisionSettings, writeDecisionSettings, type DecisionsInForce } from "../decide-settings";
 import { createDecisionRuntime } from "../decide-runtime";
 import { decisionsInfo } from "../decide-routes";
@@ -43,17 +44,6 @@ const SAMPLES: Partial<Record<Id, unknown[]>> = {
   "decisions.exclusions": [[], ["/a"], ["~/b", "/c"]],
 };
 const valuesOf = (d: Setting): unknown[] => (d.kind === "switch" ? [false, true] : (SAMPLES[d.id as Id] ?? []));
-const pairs = (vs: unknown[]) => vs.flatMap((a) => vs.filter((b) => JSON.stringify(a) !== JSON.stringify(b)).map((b) => [a, b] as const));
-
-/** A dotted path set in a copy of a document. */
-function setAt(doc: Record<string, unknown>, key: string, v: unknown): Record<string, unknown> {
-  const out = structuredClone(doc);
-  const parts = key.split(".");
-  let at = out;
-  for (const p of parts.slice(0, -1)) at = (at[p] ??= {}) as Record<string, unknown>;
-  at[parts.at(-1)!] = v;
-  return out;
-}
 
 /** The owner's writer, after its strict parse, with one setting changed from what the row reads now. */
 function save(id: Id, v: unknown): void {
@@ -74,29 +64,21 @@ function reads(id: Id): Record<string, unknown> {
 }
 const all = (v: unknown) => ({ decisionsInForce: v, readDecisionSettings: v, "GET /api/settings/decisions": v, "the checks' runtime": v });
 
-/** A whole second, so a time set on the file reads back exactly. */
-const STILL = 1_700_000_000;
-const stamp = (file: string) => {
-  const s = statSync(file);
-  return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
-};
 /**
- * By hand: the same file rewritten in place, so that nothing a stat shows changes: the same inode, the same byte
- * length (compact JSON padded with spaces; the owner's indentation and a long field the step doesn't read free the
- * room) and the same time, set back. A
- * reader that caches on the file's time, size or inode misses it.
+ * By hand (the shared handEdit: it reads, rewrites in place keeping the inode, byte length and time, and reads again; the owner's indentation and a long
+ * field the step doesn't read free the room). Too long: the room field gives its room back, at its shortest.
  */
-function handEdit(key: string, v: unknown): void {
+function handEditKey<R>(key: string, v: unknown, read: () => R): HandEdited<R> {
   const file = decisionsFile();
-  const before = stamp(file);
-  const doc = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  let text = JSON.stringify(setAt(doc, key, v));
-  // Too long: the room field (the one this step doesn't read) gives its room back, at its shortest.
-  if (text.length > before.size) text = JSON.stringify(setAt(setAt(doc, key === "exclusions" ? "fallback" : "exclusions", key === "exclusions" ? null : []), key, v));
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
-  writeFileSync(file, text.padEnd(before.size, " "));
-  utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
+  const size = statSync(file).size;
+  return handEdit(
+    file,
+    (doc) => {
+      const next = setAt(doc, key, v);
+      return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "exclusions" ? "fallback" : "exclusions", key === "exclusions" ? null : []), key, v);
+    },
+    read,
+  );
 }
 
 describe("decisions' read point follows every write", () => {
@@ -116,10 +98,9 @@ describe("decisions' read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(a), "after the first save");
         save(id, b);
-        utimesSync(decisionsFile(), STILL, STILL);
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        handEdit(KEY[id], a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = handEditKey(KEY[id], a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         assert.equal(decisionsInForce()[id].why, "stored");
       });
 });

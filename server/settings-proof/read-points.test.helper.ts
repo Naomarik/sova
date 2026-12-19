@@ -14,6 +14,7 @@ import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point
 import { join } from "node:path";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { accountsTabInForce } from "../../src/lib/provider-keys";
 import { meshInForce } from "../mesh/peers";
 import { authInForce } from "../harness/pi/sign-in";
 import { decisionsInForce } from "../decide-settings";
@@ -75,6 +76,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-rows": { by: "server/mcp/store.ts#mcpRowInForce", read: () => mcpRowInForce({ kind: "computer" }, "read-point-row") },
   // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
+  // Settings → Accounts' browser tab preference: this browser's stored part, read from localStorage.
+  "browser-accounts-tab": { by: "src/lib/provider-keys.ts#accountsTabInForce", read: () => accountsTabInForce() },
   // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
   "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
   // Settings → Merge Queue's landing override: this computer's choice in the project's queue folder (strategy.json).
@@ -126,8 +129,8 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     [
       "baton",
       "memory",
-      "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "browser-recent-count",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

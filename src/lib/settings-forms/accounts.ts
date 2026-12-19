@@ -26,6 +26,7 @@ import type { Cell, Cells } from "../settings-kit/cells";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { createForm, same } from "../settings-kit/form";
 import { readRoute, route } from "../settings-kit/http";
+import { accountsTabInForce } from "../provider-keys";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(ACCOUNTS);
@@ -39,13 +40,9 @@ export const ACCOUNT_PARTS: readonly AccountPart[] = ["claude", "openai", "antig
 /** Where the provider tab last open is kept, in this browser (src/lib/provider-keys.ts ACCOUNT_TAB_STORAGE). */
 export const ACCOUNT_TAB_KEY = "sova.settings.accountsTab";
 
-/** What this browser remembers as the open part, or null. */
+/** What this browser remembers as the open part, or null: the browser store's one read point (provider-keys.ts). */
 export function storedTab(): string | null {
-  try {
-    return localStorage.getItem(ACCOUNT_TAB_KEY);
-  } catch {
-    return null;
-  }
+  return accountsTabInForce()["accounts.tab"].stored ?? null;
 }
 
 function storeTab(tab: string): void {

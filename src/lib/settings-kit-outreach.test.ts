@@ -436,3 +436,12 @@ test("the screen component draws both forms, the staged page and the paused swit
   assert.ok(out.includes('data-section="defaults"'));
   assert.ok(out.includes('data-item="outreach.paused"'), "the page is given both forms: the paused switch is drawn");
 });
+
+test("a part row's error (Kit item 91): the Label box is aria-invalid and described by its sentence", async () => {
+  const out = await drawn("label invalid");
+  const row = elementsOf(out, "outreach.labels#label-local")[0]!;
+  const input = /<input\b[^>]*>/.exec(row)?.[0] ?? "";
+  assert.match(input, /aria-invalid="true"/, "the invalid Label box is marked invalid");
+  assert.match(input, /aria-describedby="[^"]*setting-outreach\.labels#label-local-error/, "the box names its problem line");
+  assert.match(out, /id="setting-outreach\.labels#label-local-error"[^>]*>A label can't hold a phone number: use a name, like Office\.</);
+});

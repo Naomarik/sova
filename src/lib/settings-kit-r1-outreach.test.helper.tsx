@@ -201,6 +201,14 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
     },
   }),
 
+  "label invalid": state(["outreach.labels"], {
+    info: { selected: "local", sender: { state: "open", me: "…400" } },
+    senders: { list: [LOCAL()] },
+    setup: (forms) => {
+      partOf(forms, "outreach.labels", labelPart("local")).input("Call 5550001234");
+    },
+  }),
+
   "default removed": state(["outreach.sender#default-removed"], {
     info: { sender: { state: "off" } },
     senders: { list: [] },

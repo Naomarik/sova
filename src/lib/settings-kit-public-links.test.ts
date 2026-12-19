@@ -14,6 +14,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import { FORMS } from "./settings-forms/index";
+import { findSettings } from "./settings/find-index";
 import { TURN_ON_QUESTION } from "./opens-at";
 import { PAGE } from "./settings-pages/public-links";
 import "./settings-kit/all-declarations.test.helper";
@@ -371,6 +372,45 @@ test("the route chooser draws its four option groups, the Through gateway's note
   const labelIds = twoCards.map((c) => /aria-labelledby="([^"]+)"/.exec(c)?.[1] ?? "");
   assert.equal(new Set(labelIds).size, 2, "the two Through options have distinct DOM ids");
   for (const id of labelIds) assert.ok(id && two.includes(`id="${id}"`), `the radio's label id ${id} is in the page`);
+});
+
+test("item 115: the four route headings show only on their route (Cloudflare Free on quick or account)", async () => {
+  const sections = (out: string) => [...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]!);
+  const free = sections(await drawn("free, not turned on"));
+  const account = sections(await drawn("a new Cloudflare Account"));
+  const gateway = sections(await drawn("this host as the gateway, edited, pinned"));
+  const via = sections(await drawn("through another computer, its gateway asleep"));
+  assert.ok(free.includes("free"), "Free route: Cloudflare Free shows");
+  for (const id of ["account", "hosts-sending", "through"]) assert.equal(free.includes(id), false, `Free route hides ${id}`);
+  assert.ok(account.includes("free"), "Account route: Cloudflare Free shows");
+  assert.ok(account.includes("account"), "Account route: Cloudflare Account shows");
+  for (const id of ["hosts-sending", "through"]) assert.equal(account.includes(id), false, `Account route hides ${id}`);
+  assert.ok(gateway.includes("hosts-sending"), "gateway route: Hosts sending links here shows");
+  for (const id of ["free", "account", "through"]) assert.equal(gateway.includes(id), false, `gateway route hides ${id}`);
+  assert.ok(via.includes("through"), "via route: Through another computer shows");
+  for (const id of ["free", "account", "hosts-sending"]) assert.equal(via.includes(id), false, `via route hides ${id}`);
+});
+
+test("item 115: the find box follows the route conditions — each heading and its rows only on its route", () => {
+  const found = (route: unknown, q: string) => findSettings(q, { values: { "public-links.route": route }, holds: {} });
+  const hasSection = (hits: ReturnType<typeof findSettings>, id: string) => hits.some((h) => h.kind === "section" && h.section === id);
+  const hasItem = (hits: ReturnType<typeof findSettings>, id: string) => hits.some((h) => h.id === id || h.item === id);
+  const via = { via: { nodeId: "n1" } };
+  assert.ok(hasSection(found("quick", "Cloudflare Free"), "free"), "quick: Cloudflare Free is found");
+  assert.ok(hasSection(found("account", "Cloudflare Free"), "free"), "account: Cloudflare Free is found");
+  assert.equal(hasSection(found("self", "Cloudflare Free"), "free"), false, "self: Cloudflare Free is not found");
+  assert.equal(hasSection(found(via, "Cloudflare Free"), "free"), false, "via: Cloudflare Free is not found");
+  assert.ok(hasSection(found("account", "Cloudflare Account"), "account"), "account: Cloudflare Account is found");
+  assert.equal(hasSection(found("quick", "Cloudflare Account"), "account"), false, "quick: Cloudflare Account is not found");
+  assert.ok(hasSection(found("self", "Hosts sending links here"), "hosts-sending"), "self: Hosts sending links here is found");
+  assert.equal(hasSection(found("quick", "Hosts sending links here"), "hosts-sending"), false, "quick: Hosts sending links here is not found");
+  assert.ok(hasSection(found(via, "Through another computer"), "through"), "via: Through another computer is found");
+  assert.equal(hasSection(found("quick", "Through another computer"), "through"), false, "quick: Through another computer is not found");
+  // Rows placed only in a hidden section leave Find too: Free's Turn On on the gateway route; Through's ingress port on quick.
+  assert.ok(hasItem(found("quick", "Turn On"), "public-links.turn-on"), "quick: Turn On is found");
+  assert.equal(hasItem(found("self", "Turn On"), "public-links.turn-on"), false, "self: Turn On is not found");
+  assert.ok(hasItem(found(via, "Ingress port"), "public-links.ingress-port"), "via: Ingress port is found");
+  assert.equal(hasItem(found("quick", "Ingress port"), "public-links.ingress-port"), false, "quick: Ingress port is not found");
 });
 
 // ---- The route chooser on the kit's composite choice (item 47): choosing each route through the real binding ----

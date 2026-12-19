@@ -77,6 +77,8 @@ export const PAGE = {
     {
       id: "free",
       title: "Cloudflare Free",
+      // The tunnel shows for draft quick or account (the view hides its body until the saved route matches).
+      when: { setting: "public-links.route", in: ["quick", "account"] },
       items: [
         {
           view: "tunnel",
@@ -96,6 +98,7 @@ export const PAGE = {
     {
       id: "account",
       title: "Cloudflare Account",
+      when: { setting: "public-links.route", equals: "account" },
       items: [
         { editor: "account", settings: ["public-links.account"] },
         { row: "public-links.account-token", copy: { placeholder: "Paste the token from the Cloudflare dashboard" } },
@@ -113,11 +116,14 @@ export const PAGE = {
     {
       id: "hosts-sending",
       title: "Hosts sending links here",
+      when: { setting: "public-links.route", equals: "self" },
       items: [{ view: "hosts-sending", parts: ["public-links.gateway#hosts-sending", "public-links.gateway#hosts-sending-empty", "public-links.gateway#host-links", "public-links.gateway#host-state"] }],
     },
     {
       id: "through",
       title: "Through another computer",
+      // Through another computer ({ via: { nodeId } } is the "via" variant), as the ingress port's declaration.
+      when: { setting: "public-links.route", equals: "via", variant: true },
       items: [
         { view: "through", parts: ["public-links.route#gateway-must-be-on", "public-links.route#pick-gateway"] },
         { row: "public-links.ingress-port" },

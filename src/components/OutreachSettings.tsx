@@ -365,6 +365,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                             class="button button-ghost"
                             data-local="Remove Unsaved Number"
                             data-item="outreach.numbers#remove-unsaved"
+                            aria-label="Remove Unsaved Number"
                             disabled={sc.removeUnsavedButton(e.id).disabled() !== null && !sc.removeUnsavedButton(e.id).saving()}
                             aria-disabled={sc.removeUnsavedButton(e.id).disabled() !== null && sc.removeUnsavedButton(e.id).saving() ? "true" : undefined}
                             onClick={() => {

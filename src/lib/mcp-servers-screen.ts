@@ -27,7 +27,7 @@ import {
   signInAddressPart,
   type AddDraft,
 } from "./mcp-servers-parts";
-import { createAction } from "./settings-kit/actions";
+import { createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
 import type { Cell, Cells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import {
@@ -177,10 +177,16 @@ const done: SaveOutcome = { status: "saved", notes: [] };
 const failed = (message: string): SaveOutcome => ({ status: "failed", message, partial: false });
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
-/** A local action button over a declared action: same id and mark, its own label and no kit confirm UI (the screen
- * draws the confirm's own line and buttons where today's screen has them). */
-const localAction = (decl: (typeof MCP_SERVERS)[keyof typeof MCP_SERVERS], label?: string): Action =>
-  ({ ...decl, ...(label ? { label } : {}), confirm: undefined, confirmBy: undefined }) as Action;
+/**
+ * A declared action whose confirm this screen draws itself beside the button (the waiting row's line above Approve;
+ * Remove's own inline confirm group): the binding is createAction over the declared action from shared/settings, and
+ * pressing answers the kit's ask at once so ButtonRow draws no second confirm. No copied Action and no cast (Kit item
+ * 88's cast rule).
+ */
+function screenConfirmAction(decl: Action, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionBinding {
+  const base = createAction(decl, run, transport, cells, { ...opts, ...(decl.confirmBy ? { question: () => null } : {}) });
+  return { ...base, press: () => base.press(() => Promise.resolve(true)) };
+}
 
 /** What a sign-in title is: "Sign in to {name}". */
 export { signInTitle };
@@ -533,8 +539,8 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     let b = approveBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
-      b = createAction(
-        localAction(MCP_SERVERS["mcp-servers.approve"]),
+      b = screenConfirmAction(
+        MCP_SERVERS["mcp-servers.approve"],
         async (t): Promise<SaveOutcome> => {
           const current = rowById(rowId) ?? row;
           patchRow(rowId, { busy: true, error: null });
@@ -609,8 +615,8 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     let b = removeBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
-      b = createAction(
-        localAction(MCP_SERVERS["mcp-servers.remove-server"]),
+      b = screenConfirmAction(
+        MCP_SERVERS["mcp-servers.remove-server"],
         async (t): Promise<SaveOutcome> => {
           const yes = await new Promise<boolean>((resolve) => {
             openConfirm(rowId, (ok) => {
@@ -651,7 +657,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
       const rowId = row.id;
       const secretName = name;
       b = createAction(
-        localAction(MCP_SERVERS["mcp-servers.remove-secret"], "Remove"),
+        MCP_SERVERS["mcp-servers.remove-secret"],
         async (t): Promise<SaveOutcome> => {
           patchRow(rowId, { busy: true, error: null });
           const a = await mcpApi.removeSecret(t, rowId, secretName);

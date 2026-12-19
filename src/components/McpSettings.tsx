@@ -176,6 +176,7 @@ function SecretField(props: {
               <button
                 type="button"
                 class="button button-sm"
+                data-local="Replace"
                 data-item="mcp-servers.secrets#replace"
                 disabled={props.busy}
                 aria-label={`Replace ${s().name}`}
@@ -183,7 +184,7 @@ function SecretField(props: {
               >
                 Replace
               </button>
-              <ButtonRow action={props.source.removeSecretAction(props.row, s().name)} />
+              <ButtonRow action={props.source.removeSecretAction(props.row, s().name)} label="Remove" name={`Remove ${s().name}`} />
             </span>
           </>
         }
@@ -208,6 +209,7 @@ function SecretField(props: {
             <button
               type="button"
               class="button button-sm button-ghost"
+              data-local="Cancel replacement"
               data-item="mcp-servers.secrets#cancel"
               disabled={props.busy}
               onClick={() => props.source.pressCancelReplaceSecret(props.row, s().name)}
@@ -250,12 +252,12 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
         <ButtonRow action={props.source.checkAction(r())} />
       </Show>
       <Show when={r().state === "needs-sign-in" && r().signsIn}>
-        <button type="button" class="button button-sm" data-item="mcp-servers.sign-ins#sign-in" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openSignIn(r())}>
+        <button type="button" class="button button-sm" data-local="Sign In (closed)" data-item="mcp-servers.sign-ins#sign-in" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openSignIn(r())}>
           Sign In
         </button>
       </Show>
       <Show when={waiting()}>
-        <button type="button" class="button button-sm" data-item="mcp-servers.approve#open" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openRow(r().id)}>
+        <button type="button" class="button button-sm" data-local="Review" data-item="mcp-servers.approve#open" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openRow(r().id)}>
           Review
         </button>
       </Show>
@@ -268,6 +270,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
         <button
           type="button"
           class="mcps-row-open"
+          data-local="Open server"
           data-item="mcp-servers.servers#row"
           aria-expanded={opened()}
           disabled={reading()}
@@ -294,6 +297,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
         <button
           type="button"
           class="button button-sm button-ghost mcps-details-toggle"
+          data-local="Details"
           aria-expanded={opened()}
           disabled={reading()}
           aria-describedby={readDesc()}
@@ -455,18 +459,18 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
             <Show when={!waiting() && !refused()}>
               <ButtonRow action={props.source.checkAction(r())} />
               <Show when={r().signsIn}>
-                <button type="button" class="button button-sm" data-item="mcp-servers.sign-ins#sign-in" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openSignIn(r())}>
+                <button type="button" class="button button-sm" data-local="Sign In (open)" data-item="mcp-servers.sign-ins#sign-in" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openSignIn(r())}>
                   Sign In
                 </button>
               </Show>
             </Show>
             <Show when={r().source === "computer"}>
               <Show when={refused()?.why !== "reserved"}>
-                <button type="button" class="button button-sm" data-item="mcp-servers.servers#edit" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.pressEdit(r())}>
+                <button type="button" class="button button-sm" data-local="Edit" data-item="mcp-servers.servers#edit" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.pressEdit(r())}>
                   Edit
                 </button>
               </Show>
-              <ButtonRow action={props.source.removeAction(r())} />
+              <ButtonRow action={props.source.removeAction(r())} name={`Remove ${r().name}`} />
             </Show>
           </div>
           <Show when={ui().confirm}>
@@ -541,9 +545,8 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
           <button
             type="button"
             class="button button-primary"
+            data-local="Add Server"
             data-item="mcp-servers.servers#add"
-            disabled={props.source.answer() === null}
-            aria-describedby={readingId(field()) || undefined}
             onClick={() => props.source.pressAddServer()}
           >
             Add Server
@@ -566,6 +569,7 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
                     type="button"
                     role="tab"
                     class={st().way === w.id ? "mcps-tab mcps-tab-on" : "mcps-tab"}
+                    data-local="How to add it tab"
                     aria-selected={st().way === w.id ? "true" : "false"}
                     data-item={`mcp-servers.servers#by-${w.id}`}
                     disabled={reading()}
@@ -619,6 +623,7 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
               <button
                 type="button"
                 class="button button-ghost"
+                data-local="Cancel form"
                 data-item="mcp-servers.servers#cancel"
                 disabled={reading() || busy()}
                 aria-describedby={readDesc()}
@@ -644,7 +649,7 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
               <StateChip state={row().state} />
             </div>
             <div class="button-row">
-              <button type="button" class="button button-primary" data-item="mcp-servers.servers#close" onClick={() => props.source.pressCloseResult()}>
+              <button type="button" class="button button-primary" data-local="Close result" data-item="mcp-servers.servers#close" onClick={() => props.source.pressCloseResult()}>
                 Close
               </button>
             </div>

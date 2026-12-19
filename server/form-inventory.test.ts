@@ -240,7 +240,21 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+const MCP = "src/components/McpSettings.tsx";
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
+  { file: MCP, name: "Add Server", why: "opens the inline Add Server form (today's button, always on)" },
+  { file: MCP, name: "How to add it tab", why: "switches the inline form between Address, Command and Paste from Another Tool" },
+  { file: MCP, name: "Cancel form", why: "closes the inline Add/Edit form without saving" },
+  { file: MCP, name: "Close result", why: "closes the Add and Check result row" },
+  { file: MCP, name: "Open server", why: "opens or closes a server card from its name row" },
+  { file: MCP, name: "Details", why: "opens or closes a server card's details fold" },
+  { file: MCP, name: "Review", why: "opens a waiting server's card to read what it runs (never one-click Approve)" },
+  { file: MCP, name: "Edit", why: "opens the inline Edit form for this server" },
+  { file: MCP, name: "Sign In (closed)", why: "opens the sign-in dialog from a closed card that needs a sign-in" },
+  { file: MCP, name: "Sign In (open)", why: "opens the sign-in dialog from an open card" },
+  { file: MCP, name: "Replace", why: "opens the masked box to type a replacement secret" },
+  { file: MCP, name: "Cancel replacement", why: "closes the replacement box without saving" },
+];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,
@@ -249,6 +263,10 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = []
  */
 const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
+  "src/components/McpSettings.tsx": {
+    count: 18,
+    why: "6 raw buttons waiting on Kit 52 (Cancel sign-in, Open Sign-in Page, Finish Sign-In, Save Secret) and Kit 65 (Remove confirm, Keep); the 12 view-only local buttons are named in LOCAL_BUTTONS",
+  },
 };
 
 /** Native `<button>` elements in a comment-stripped source text. */

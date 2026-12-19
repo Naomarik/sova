@@ -38,7 +38,7 @@ export const FORM_SENTENCES = {
 
 /** The words a form's banners are said in, on this screen. Each left out is the kit's (FORM_SENTENCES). */
 export interface FormWords {
-  /** The read-failed title: "Couldn't read the alignment settings." */
+  /** The read-failed title: "Couldn't read the alignment settings.". */
   readFailed: string;
   /** After the reason, on a failed read (Profiles: "Your profiles are unchanged."). */
   readUnchanged?: string;
@@ -56,6 +56,31 @@ export type ResolvedFormWords = Required<FormWords> & { readonly savedWithNotes:
  * different things says a different save-failed title for each: Public links and Visitor logging).
  */
 export type PageWords = FormWords | ((form: FormStatus) => FormWords);
+
+/**
+ * A page's words when the page has more than one form: it also names `readFailedPage`, the one failed-read banner's
+ * title, in its own words (item 85). Required by type on PageView when `forms` has more than one form.
+ */
+export type MultiFormWords = PageWords & { readFailedPage: string };
+
+/** The words PageView takes for these forms: a single form's words, or with more than one form a `readFailedPage` line. */
+export type PageViewWords<F extends readonly FormBinding<any>[]> = F extends readonly [FormBinding<any>] ? PageWords : MultiFormWords;
+
+/** The page's own failed-read title, when its words name one (a multi-form page's `readFailedPage`). */
+export const readFailedPageOf = (words: PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
+
+/**
+ * The one failed-read banner's title: the page's `readFailedPage` on a page with more than one form, else the first
+ * failed form's own `readFailed`.
+ */
+export const readFailedTitle = (words: PageWords, forms: readonly FormBinding<any>[]): string => {
+  if (forms.length > 1) return readFailedPageOf(words) ?? formWordsFor(words, forms[0]!).readFailed;
+  return formWordsFor(words, forms[0]!).readFailed;
+};
+
+/** The failed-read banner's body: each failed form's reason and its unchanged words, once each (a shared reason once). */
+export const readFailedBodies = (words: PageWords, failed: readonly FormBinding<any>[]): string =>
+  [...new Set(failed.map((f) => readFailedBody(f.loadError() ?? "", formWordsFor(words, f))))].join(" ");
 
 /** The words one form's banners say on this page, resolved. */
 export const formWordsFor = (words: PageWords, form: FormStatus): ResolvedFormWords => formWordsOf(typeof words === "function" ? words(form) : words);
@@ -82,14 +107,23 @@ export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): stri
 export const pageSaysSaveError = (form: FormBinding<any>): boolean =>
   form.error() !== null && !(form.saves === "immediate" && (form.spec.settings as readonly string[]).some((id) => form.field(id as never).atOnce()?.state === "failed"));
 
+/** What a page hands its own views: its forms, and whether it is reading them now (item 22). */
+export interface ViewContext {
+  forms: readonly FormBinding<any>[];
+  /** True while any form is being read (not read yet and no read error): a view's own control waits then. */
+  reading: () => boolean;
+}
+/** A screen's own part that saves nothing, drawn from the page's context. `() => JSX.Element` still fits. */
+export type View = (ctx: ViewContext) => JSX.Element;
+
 export interface PageViewProps<S extends Screen> {
   page: Page<S>;
   /** The screen's forms, made by createForm from its FormSpecs. Every drawn setting is in one. */
   forms: readonly FormBinding<any>[];
-  /** The banners' words: the screen's, or each form's own (PageWords). */
+  /** The banners' words: the screen's, or each form's own (PageWords); a page with several forms adds `readFailedPage`. */
   words: PageWords;
-  /** The screen's own parts that save nothing, by the page's `view` name. */
-  views?: Readonly<Record<string, () => JSX.Element>>;
+  /** The screen's own parts that save nothing, by the page's `view` name; each gets the page's context. */
+  views?: Readonly<Record<string, View>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
   editors?: Readonly<Record<string, EditorDraw<any>>>;
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
@@ -164,7 +198,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   if ("view" in item) {
     const draw = props.view.views?.[item.view];
     if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
-    return addressed(draw());
+    return addressed(draw({ forms, reading: pageReading(forms) }));
   }
   if ("editor" in item) {
     // One editor saves with one form: the form that holds all its settings.
@@ -239,24 +273,31 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
 /** Try Again on a read that failed: reads the form again (what its button runs). */
 export const tryAgain = (form: Pick<FormBinding<any>, "load">) => (): void => void form.load();
 
-/** A form's failed read, at the top of the page, in the screen's words and the server's, with Try Again. */
-function ReadFailed(props: { form: FormBinding<any>; words: ResolvedFormWords; screen: Screen }): JSX.Element {
+/** Try Again on the page's failed read: reads every form whose read failed, again (one button for the page). */
+export const tryAgainFailed = (forms: readonly FormBinding<any>[]) => (): void => {
+  for (const f of forms) if (f.loadError() !== null) void f.load();
+};
+
+/**
+ * The page's one failed read, at the top of the page, in the screen's words and the server's, with one Try Again that
+ * reads every failed form again (item 85: one banner for the page, never one per form).
+ */
+function ReadFailed(props: { forms: readonly FormBinding<any>[]; words: PageWords; screen: Screen }): JSX.Element {
+  const failed = () => props.forms.filter((f) => f.loadError() !== null);
   return (
-    <Show when={props.form.loadError()}>
-      {(reason) => (
-        <div data-item={`frame:${props.screen}#load-error`}>
-          <Banner
-            tone="error"
-            title={props.words.readFailed}
-            body={readFailedBody(reason(), props.words)}
-            action={
-              <button type="button" class="button button-sm" onClick={tryAgain(props.form)}>
-                Try Again
-              </button>
-            }
-          />
-        </div>
-      )}
+    <Show when={failed().length > 0}>
+      <div data-item={`frame:${props.screen}#load-error`}>
+        <Banner
+          tone="error"
+          title={readFailedTitle(props.words, props.forms)}
+          body={readFailedBodies(props.words, failed())}
+          action={
+            <button type="button" class="button button-sm" onClick={tryAgainFailed(props.forms)}>
+              Try Again
+            </button>
+          }
+        />
+      </div>
     </Show>
   );
 }
@@ -323,24 +364,34 @@ function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; sc
   );
 }
 
-export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element {
-  const screen = props.page.screen;
-  const loading = () => props.forms.some((f) => !f.loaded() && !f.loadError());
+/** Whether the page is reading its forms now: a form not read yet and with no read error. */
+const pageReading = (forms: readonly FormBinding<any>[]) => () => forms.some((f) => !f.loaded() && f.loadError() === null);
+
+/**
+ * Draws a screen's page. `F` keeps the forms' tuple type, so a page with more than one form must name
+ * `readFailedPage` in its words (`PageViewWords`): the one failed-read banner's title.
+ */
+export function PageView<S extends Screen, const F extends readonly FormBinding<any>[]>(
+  props: Omit<PageViewProps<S>, "forms" | "words"> & { forms: F; words: PageViewWords<F> },
+): JSX.Element {
+  const view = props as unknown as PageViewProps<S>;
+  const screen = view.page.screen;
+  const loading = pageReading(view.forms);
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
-      <Show when={props.page.intro}>
+      <Show when={view.page.intro}>
         {(intro) => (
           <p class="settings-intro" data-item={`frame:${screen}#intro`}>
             {intro()}
           </p>
         )}
       </Show>
-      <For each={props.forms}>{(form) => <ReadFailed form={form} words={formWordsFor(props.words, form)} screen={screen} />}</For>
+      <ReadFailed forms={view.forms} words={view.words} screen={screen} />
       {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
-      <ReadingScope screen={screen} reading={loading} failed={() => props.forms.some((f) => f.loadError() !== null)}>
-        <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
+      <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
+        <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === 0 ? loading : undefined} />}</For>
       </ReadingScope>
-      <For each={props.forms}>{(form) => <SaveLines form={form} words={formWordsFor(props.words, form)} screen={screen} page={props.page} forms={props.forms} />}</For>
+      <For each={view.forms}>{(form) => <SaveLines form={form} words={formWordsFor(view.words, form)} screen={screen} page={view.page} forms={view.forms} />}</For>
     </div>
   );
 }

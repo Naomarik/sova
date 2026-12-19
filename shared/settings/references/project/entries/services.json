@@ -1,0 +1,62 @@
+{
+  "entries": [
+    {
+      "order": 20,
+      "id": "services",
+      "index": {
+        "placed": "- services: Services (.sova/project.json). Grant: Any change: it decides what runs on this computer.",
+        "standalone": "- services: Services (.sova/project.json). Grant: Any change: it decides what runs on this computer."
+      },
+      "reference": "Services (services): The project's software: its services, running copies, tests, sharing and deploy (the services contract).\nWhere: the file .sova/project.json (lands as a commit when the operator applies the card). Changed at: the Running Copies tab.\nPropose: {setting: \"services\", file: {…the whole .sova/project.json…} | null}\nNeeds the operator's approval: Any change: it decides what runs on this computer.\nKeys:\n- version: the contract's version (1)\n- slots: the project's default for how many copies may run at once ({cap}, 1–16); this machine's copy limit (the copies setting) overrides it\n- host: where it runs\n- setup: steps that set a copy up\n- data: each copy's data (a file copied or a provisioned store)\n- services: the services by name: each a command or static folder, its ports, readiness, scope and isolation\n- open: the endpoint the Running Copies tab opens\n- hooks: the probe\n- test: the test verb\n- share: which endpoints may be shared, for how long\n- deploy: the deploy targets and their recipe\n- sources: other checkouts it builds from\n- merge: the merge queue's section: see merge-queue\n- release: how the project releases: its playbook, tag, channels and gating checks (absent: releases aren't set up)\n- services.<name>.cmd: a service's cmd\n- services.<name>.static: a service's static\n- services.<name>.cwd: a service's cwd\n- services.<name>.env: a service's env\n- services.<name>.ports: a service's ports\n- services.<name>.requires: a service's requires\n- services.<name>.ready: a service's ready\n- services.<name>.reload: a service's reload\n- services.<name>.build: a service's build\n- services.<name>.scope: a service's scope\n- services.<name>.container: a service's container\n- services.<name>.start: a service's start\n- services.<name>.about: a service's about\n- services.<name>.isolation: a service's isolation\n- services.<name>.adopt: a service's adopt\n- services.<name>.onMerge: a service's onMerge\n- release.playbook: the release playbook's folder, which holds release.json\n- release.tag: the tag pattern, holding ${version} once (absent: \"v${version}\")\n- release.scheme: how versions read: semver, calver or none\n- release.channels: the moving tags it updates, at most 3\n- release.commit: false: tag-only, no release commit through the queue\n- release.checks: the release-only checks: a merge check's id, or one declared here\n- release.quietMin: minutes without a report from the release chat before Sova says so",
+      "create": "Services (services): The project's software: its services, running copies, tests, sharing and deploy (the services contract).\nWhere: the file .sova/project.json (lands as a commit when the operator applies the card). Changed at: the Running Copies tab.\nPropose: {setting: \"services\", file: {…the whole .sova/project.json…} | null}\nNeeds the operator's approval: Any change: it decides what runs on this computer.\nKeys:\n- version: the contract's version (1)\n- slots: the project's default for how many copies may run at once ({cap}, 1–16); this machine's copy limit (the copies setting) overrides it\n- host: where it runs\n- setup: steps that set a copy up\n- data: each copy's data (a file copied or a provisioned store)\n- services: the services by name: each a command or static folder, its ports, readiness, scope and isolation\n- open: the endpoint the Running Copies tab opens\n- hooks: the probe\n- test: the test verb\n- share: which endpoints may be shared, for how long\n- deploy: the deploy targets and their recipe\n- sources: other checkouts it builds from\n- merge: the merge queue's section: see merge-queue\n- release: how the project releases: its playbook, tag, channels and gating checks (absent: releases aren't set up)\n- services.<name>.cmd: a service's cmd\n- services.<name>.static: a service's static\n- services.<name>.cwd: a service's cwd\n- services.<name>.env: a service's env\n- services.<name>.ports: a service's ports\n- services.<name>.requires: a service's requires\n- services.<name>.ready: a service's ready\n- services.<name>.reload: a service's reload\n- services.<name>.build: a service's build\n- services.<name>.scope: a service's scope\n- services.<name>.container: a service's container\n- services.<name>.start: a service's start\n- services.<name>.about: a service's about\n- services.<name>.isolation: a service's isolation\n- services.<name>.adopt: a service's adopt\n- services.<name>.onMerge: a service's onMerge\n- release.playbook: the release playbook's folder, which holds release.json\n- release.tag: the tag pattern, holding ${version} once (absent: \"v${version}\")\n- release.scheme: how versions read: semver, calver or none\n- release.channels: the moving tags it updates, at most 3\n- release.commit: false: tag-only, no release commit through the queue\n- release.checks: the release-only checks: a merge check's id, or one declared here\n- release.quietMin: minutes without a report from the release chat before Sova says so",
+      "entry": {
+        "label": "Services",
+        "where": "file",
+        "file": ".sova/project.json",
+        "summary": "The project's software: its services, running copies, tests, sharing and deploy (the services contract).",
+        "edit": "{setting: \"services\", file: {…the whole .sova/project.json…} | null}",
+        "grant": "Any change: it decides what runs on this computer.",
+        "keys": {
+          "version": "the contract's version (1)",
+          "slots": "the project's default for how many copies may run at once ({cap}, 1–16); this machine's copy limit (the copies setting) overrides it",
+          "host": "where it runs",
+          "setup": "steps that set a copy up",
+          "data": "each copy's data (a file copied or a provisioned store)",
+          "services": "the services by name: each a command or static folder, its ports, readiness, scope and isolation",
+          "open": "the endpoint the Running Copies tab opens",
+          "hooks": "the probe",
+          "test": "the test verb",
+          "share": "which endpoints may be shared, for how long",
+          "deploy": "the deploy targets and their recipe",
+          "sources": "other checkouts it builds from",
+          "merge": "the merge queue's section: see merge-queue",
+          "release": "how the project releases: its playbook, tag, channels and gating checks (absent: releases aren't set up)",
+          "services.<name>.cmd": "a service's cmd",
+          "services.<name>.static": "a service's static",
+          "services.<name>.cwd": "a service's cwd",
+          "services.<name>.env": "a service's env",
+          "services.<name>.ports": "a service's ports",
+          "services.<name>.requires": "a service's requires",
+          "services.<name>.ready": "a service's ready",
+          "services.<name>.reload": "a service's reload",
+          "services.<name>.build": "a service's build",
+          "services.<name>.scope": "a service's scope",
+          "services.<name>.container": "a service's container",
+          "services.<name>.start": "a service's start",
+          "services.<name>.about": "a service's about",
+          "services.<name>.isolation": "a service's isolation",
+          "services.<name>.adopt": "a service's adopt",
+          "services.<name>.onMerge": "a service's onMerge",
+          "release.playbook": "the release playbook's folder, which holds release.json",
+          "release.tag": "the tag pattern, holding ${version} once (absent: \"v${version}\")",
+          "release.scheme": "how versions read: semver, calver or none",
+          "release.channels": "the moving tags it updates, at most 3",
+          "release.commit": "false: tag-only, no release commit through the queue",
+          "release.checks": "the release-only checks: a merge check's id, or one declared here",
+          "release.quietMin": "minutes without a report from the release chat before Sova says so"
+        },
+        "changedAt": "the Running Copies tab"
+      }
+    }
+  ]
+}

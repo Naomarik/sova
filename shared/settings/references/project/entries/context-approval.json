@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "order": 19,
+      "id": "context-approval",
+      "index": {
+        "placed": "- context-approval: Context files and skills (Sova-kept). Grant: Turning it back on, so new ones start on.",
+        "standalone": "- context-approval: Context files and skills (Sova-kept). Grant: Turning it back on, so new ones start on."
+      },
+      "reference": "Context files and skills (context-approval): Sova-wide, on this computer: whether a context file or skill nobody has set starts on in new chats (the default), or starts off, marked New, until it is turned on. Nothing waits for it either way. Not a project setting and never proposed here: the operator turns it in Settings → General.\nWhere: kept by Sova. Changed at: Settings → General.\nPropose: none: changed only in Settings → General\nNeeds the operator's approval: Turning it back on, so new ones start on.\nKeys:",
+      "create": "Context files and skills (context-approval): Sova-wide, on this computer: whether a context file or skill nobody has set starts on in new chats (the default), or starts off, marked New, until it is turned on. Nothing waits for it either way. Not a project setting and never proposed here: the operator turns it in Settings → General.\nWhere: kept by Sova. Changed at: Settings → General.\nPropose: none: changed only in Settings → General\nNeeds the operator's approval: Turning it back on, so new ones start on.\nKeys:",
+      "entry": {
+        "label": "Context files and skills",
+        "where": "sova",
+        "summary": "Sova-wide, on this computer: whether a context file or skill nobody has set starts on in new chats (the default), or starts off, marked New, until it is turned on. Nothing waits for it either way. Not a project setting and never proposed here: the operator turns it in Settings → General.",
+        "edit": "none: changed only in Settings → General",
+        "grant": "Turning it back on, so new ones start on.",
+        "keys": {},
+        "changedAt": "Settings → General"
+      }
+    }
+  ]
+}

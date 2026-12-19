@@ -24,6 +24,8 @@ id_ed25519*
 *credential*
 *secret*
 !server/decide-secret.ts
+!server/settings-owners/stores/mcp-secrets.test.helper.ts
+!server/settings-readers/readers/mcp-secrets.test.helper.ts
 
 # local, per-machine overrides and runtime state
 *.local

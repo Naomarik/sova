@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "order": 25,
+      "id": "mode",
+      "index": {
+        "placed": "- mode: Project modes (.sova/minor-modes/<id>/MODE.md). Grant: A mode with tools, commands or hooks: its version's approval (yours, so its hooks run too).",
+        "standalone": "- mode: Project modes (.sova/minor-modes/<id>/MODE.md). Grant: A mode with tools, commands or hooks: its version's approval (yours, so its hooks run too)."
+      },
+      "reference": "Project modes (mode): A minor mode of the project's: its instructions, and the tools, commands and hooks it adds.\nWhere: the file .sova/minor-modes/<id>/MODE.md (lands as a commit when the operator applies the card). Changed at: a chat's mode menu (Approve).\nPropose: {setting: \"mode\", id: \"<id>\", text: \"---\\ndescription: …\\n---\\n…\" | null}\nNeeds the operator's approval: A mode with tools, commands or hooks: its version's approval (yours, so its hooks run too).\nKeys:\n- description: one line for the mode menu\n- workers: which workers get it\n- tools: tools it adds (JSON): each a program of the mode's folder\n- commands: commands it adds (JSON)\n- hooks: programs that run after turn.started or turn.ended (JSON)",
+      "create": "Project modes (mode): A minor mode of the project's: its instructions, and the tools, commands and hooks it adds.\nWhere: the file .sova/minor-modes/<id>/MODE.md (lands as a commit when the operator applies the card). Changed at: a chat's mode menu (Approve).\nPropose: {setting: \"mode\", id: \"<id>\", text: \"---\\ndescription: …\\n---\\n…\" | null}\nNeeds the operator's approval: A mode with tools, commands or hooks: its version's approval (yours, so its hooks run too).\nKeys:\n- description: one line for the mode menu\n- workers: which workers get it\n- tools: tools it adds (JSON): each a program of the mode's folder\n- commands: commands it adds (JSON)\n- hooks: programs that run after turn.started or turn.ended (JSON)",
+      "entry": {
+        "label": "Project modes",
+        "where": "file",
+        "file": ".sova/minor-modes/<id>/MODE.md",
+        "summary": "A minor mode of the project's: its instructions, and the tools, commands and hooks it adds.",
+        "edit": "{setting: \"mode\", id: \"<id>\", text: \"---\\ndescription: …\\n---\\n…\" | null}",
+        "grant": "A mode with tools, commands or hooks: its version's approval (yours, so its hooks run too).",
+        "keys": {
+          "description": "one line for the mode menu",
+          "workers": "which workers get it",
+          "tools": "tools it adds (JSON): each a program of the mode's folder",
+          "commands": "commands it adds (JSON)",
+          "hooks": "programs that run after turn.started or turn.ended (JSON)"
+        },
+        "changedAt": "a chat's mode menu (Approve)"
+      }
+    }
+  ]
+}

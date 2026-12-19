@@ -1,0 +1,15 @@
+{
+  "none": [
+    "models.providers-off × accounts: the row is read from the policy file at each request; nothing holds it",
+    "models.providers-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.models-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.subagent-providers-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.subagent-models-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.providers-off × titles: the title models are judged at each sweep and each read of the section; nothing holds a judgement",
+    "models.providers-off × project-assistant: the predicate is asked at each message, upload and view; nothing holds its answer",
+    "models.models-off × titles: the title models are judged at each sweep and each read of the section; nothing holds a judgement",
+    "models.models-off × project-assistant: the predicate is asked at each message, upload and view; nothing holds its answer",
+    "models.providers-off × summaries: each summary asks the policy as it runs; nothing holds a judgement",
+    "models.models-off × summaries: each summary asks the policy as it runs; nothing holds a judgement"
+  ]
+}

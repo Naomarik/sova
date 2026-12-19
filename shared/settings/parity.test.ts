@@ -1,5 +1,5 @@
 // The parity gate of the Settings rebuild (a15): every item of today's Settings inventory
-// (shared/settings/parity.json, brought in by scripts/settings-parity-import.mjs) maps to something
+// (shared/settings/parity/<screen>.json, brought in by scripts/settings-parity-import.mjs) maps to something
 // declared, on every screen that has its declarations, and every declaration is something an item shows.
 // An item leaves only by the user's decision, written in `dropped`; numbering has no gaps otherwise.
 import assert from "node:assert/strict";
@@ -9,6 +9,7 @@ import { describe, test } from "node:test";
 import { DECLARED_SCREENS, RETIRED, SCREENS, declOf, isAction, isSetting, settingsList, type Screen } from "./index";
 import { WAYS, wayOf } from "./ways";
 import { ACTION_PARTS, LOCAL_PARTS, PARTS_OF_ACTIONS, isActionPart, isPartOfAction } from "./action-parts.test.helper";
+import { readParity } from "./parity-files.test.helper";
 
 interface Item {
   kind: string;
@@ -16,11 +17,7 @@ interface Item {
   text: string;
   to: string | null;
 }
-const parity = JSON.parse(readFileSync(join(import.meta.dirname, "parity.json"), "utf8")) as {
-  screens: Record<string, string>;
-  dropped: Record<string, string>;
-  items: Record<string, Item>;
-};
+const parity = readParity();
 const left = JSON.parse(readFileSync(join(import.meta.dirname, "undeclared.json"), "utf8")) as { screens: string[]; frames: string[] };
 /** Screens and frames whose items may still be unmapped. */
 const undeclared = new Set([...left.screens, ...left.frames]);

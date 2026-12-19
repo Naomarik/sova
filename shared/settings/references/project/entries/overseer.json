@@ -1,0 +1,276 @@
+{
+  "entries": [
+    {
+      "order": 0,
+      "id": "overseer.watch",
+      "index": {
+        "placed": "- overseer.watch: Watch (Sova-kept). Grant: Turning it on.",
+        "standalone": "- overseer.watch: Watch (Sova-kept). Grant: Turning it on."
+      },
+      "reference": "Watch (overseer.watch): Whether the overseer looks at the project on its own.\nWhere: kept by Sova. Changed at: Settings → Overseer.\nPropose: {setting: \"overseer\", patch: {watch: true|false}}\nNeeds the operator's approval: Turning it on.\nKeys:\n- watch: true: it looks on its own (within the pace and the looks limit); false: only when asked.",
+      "create": "Watch (overseer.watch): Whether the overseer looks at the project on its own.\nWhere: kept by Sova. Changed at: Settings → Overseer.\nPropose: {setting: \"overseer\", patch: {watch: true|false}}\nNeeds the operator's approval: Turning it on.\nKeys:\n- watch: true: it looks on its own (within the pace and the looks limit); false: only when asked.",
+      "entry": {
+        "label": "Watch",
+        "where": "sova",
+        "summary": "Whether the overseer looks at the project on its own.",
+        "edit": "{setting: \"overseer\", patch: {watch: true|false}}",
+        "grant": "Turning it on.",
+        "keys": {
+          "watch": "true: it looks on its own (within the pace and the looks limit); false: only when asked."
+        },
+        "changedAt": "Settings → Overseer"
+      }
+    },
+    {
+      "order": 1,
+      "id": "overseer.powers",
+      "index": {
+        "placed": "- overseer.powers: What may happen without you (Sova-kept). Grant: Any switch turned On, in either column.",
+        "standalone": "- overseer.powers: What may happen without you (Sova-kept). Grant: Any switch turned On, in either column."
+      },
+      "reference": "What may happen without you (overseer.powers): One On/Off switch per power, for the overseer on its own and for the Project Assistant from a client.\nWhere: kept by Sova. Changed at: Settings → What may happen without you.\nPropose: {setting: \"overseer\", patch: {powers: {overseer: {<power>: true|false}, assistant: {<power>: true|false}}}}\nNeeds the operator's approval: Any switch turned On, in either column.\nKeys:\n- powers: the switches, by column (overseer, assistant) and power id\n- powersNoteSeen: hides the one-time note about levels becoming switches (the page's own)\n- autonomy: older wording, one release: a level L0–L3 sets the overseer column by the carry-over; use powers\n- confirmKinds: gone: accepted and ignored\n- powers.overseer.gather: Start, offer and close gatherings (the overseer on its own); only while an organization places the project\n- powers.assistant.gather: Open feature request chats with the owner (the Project Assistant from a client)\n- powers.overseer.whatsapp: Message people on WhatsApp (the overseer on its own); only while an organization places the project\n- powers.overseer.ownerUpdates: Post owner updates (the overseer on its own); only while an organization places the project\n- powers.overseer.roster: Approve or decline proposed people (the overseer on its own); only while an organization places the project\n- powers.overseer.promote: Promote decisions into the spec (the overseer on its own)\n- powers.overseer.bookkeeping: Fix the pipeline's bookkeeping (the overseer on its own)\n- powers.overseer.codingStart: Start coding sessions (the overseer on its own)\n- powers.assistant.codingStart: Start coding sessions (the Project Assistant from a client)\n- powers.overseer.codingPrompt: Send coding sessions prompts (the overseer on its own)\n- powers.assistant.codingPrompt: Send coding sessions prompts (the Project Assistant from a client)\n- powers.overseer.onboard: Set up the project's verbs (the overseer on its own)\n- powers.overseer.markMerged: Mark a build merged (the overseer on its own)\n- powers.overseer.copiesRun: Create, start and update running copies (the overseer on its own)\n- powers.assistant.copiesRun: Create, start and update running copies (the Project Assistant from a client)\n- powers.overseer.copiesReset: Reset or tear down running copies (the overseer on its own)\n- powers.overseer.share: Share a version to try (the overseer on its own)\n- powers.overseer.deploy: Deploy (the project's own recipe) (the overseer on its own)\n- powers.assistant.deploy: Deploy (the project's own recipe) (the Project Assistant from a client)\n- powers.overseer.release: Release (the project's release playbook; may publish after its waiting period) (the overseer on its own)",
+      "create": "What may happen without you (overseer.powers): One On/Off switch per power, for the overseer on its own and for the Project Assistant from a client.\nWhere: kept by Sova. Changed at: Settings → What may happen without you.\nPropose: {setting: \"overseer\", patch: {powers: {overseer: {<power>: true|false}, assistant: {<power>: true|false}}}}\nNeeds the operator's approval: Any switch turned On, in either column.\nKeys:\n- powers: the switches, by column (overseer, assistant) and power id\n- powersNoteSeen: hides the one-time note about levels becoming switches (the page's own)\n- autonomy: older wording, one release: a level L0–L3 sets the overseer column by the carry-over; use powers\n- confirmKinds: gone: accepted and ignored\n- powers.overseer.gather: Start, offer and close gatherings (the overseer on its own); only while an organization places the project\n- powers.assistant.gather: Open feature request chats with the owner (the Project Assistant from a client)\n- powers.overseer.whatsapp: Message people on WhatsApp (the overseer on its own); only while an organization places the project\n- powers.overseer.ownerUpdates: Post owner updates (the overseer on its own); only while an organization places the project\n- powers.overseer.roster: Approve or decline proposed people (the overseer on its own); only while an organization places the project\n- powers.overseer.promote: Promote decisions into the spec (the overseer on its own)\n- powers.overseer.bookkeeping: Fix the pipeline's bookkeeping (the overseer on its own)\n- powers.overseer.codingStart: Start coding sessions (the overseer on its own)\n- powers.assistant.codingStart: Start coding sessions (the Project Assistant from a client)\n- powers.overseer.codingPrompt: Send coding sessions prompts (the overseer on its own)\n- powers.assistant.codingPrompt: Send coding sessions prompts (the Project Assistant from a client)\n- powers.overseer.onboard: Set up the project's verbs (the overseer on its own)\n- powers.overseer.markMerged: Mark a build merged (the overseer on its own)\n- powers.overseer.copiesRun: Create, start and update running copies (the overseer on its own)\n- powers.assistant.copiesRun: Create, start and update running copies (the Project Assistant from a client)\n- powers.overseer.copiesReset: Reset or tear down running copies (the overseer on its own)\n- powers.overseer.share: Share a version to try (the overseer on its own)\n- powers.overseer.deploy: Deploy (the project's own recipe) (the overseer on its own)\n- powers.assistant.deploy: Deploy (the project's own recipe) (the Project Assistant from a client)\n- powers.overseer.release: Release (the project's release playbook; may publish after its waiting period) (the overseer on its own)",
+      "entry": {
+        "label": "What may happen without you",
+        "where": "sova",
+        "summary": "One On/Off switch per power, for the overseer on its own and for the Project Assistant from a client.",
+        "edit": "{setting: \"overseer\", patch: {powers: {overseer: {<power>: true|false}, assistant: {<power>: true|false}}}}",
+        "grant": "Any switch turned On, in either column.",
+        "keys": {
+          "powers": "the switches, by column (overseer, assistant) and power id",
+          "powersNoteSeen": "hides the one-time note about levels becoming switches (the page's own)",
+          "autonomy": "older wording, one release: a level L0–L3 sets the overseer column by the carry-over; use powers",
+          "confirmKinds": "gone: accepted and ignored",
+          "powers.overseer.gather": "Start, offer and close gatherings (the overseer on its own); only while an organization places the project",
+          "powers.assistant.gather": "Open feature request chats with the owner (the Project Assistant from a client)",
+          "powers.overseer.whatsapp": "Message people on WhatsApp (the overseer on its own); only while an organization places the project",
+          "powers.overseer.ownerUpdates": "Post owner updates (the overseer on its own); only while an organization places the project",
+          "powers.overseer.roster": "Approve or decline proposed people (the overseer on its own); only while an organization places the project",
+          "powers.overseer.promote": "Promote decisions into the spec (the overseer on its own)",
+          "powers.overseer.bookkeeping": "Fix the pipeline's bookkeeping (the overseer on its own)",
+          "powers.overseer.codingStart": "Start coding sessions (the overseer on its own)",
+          "powers.assistant.codingStart": "Start coding sessions (the Project Assistant from a client)",
+          "powers.overseer.codingPrompt": "Send coding sessions prompts (the overseer on its own)",
+          "powers.assistant.codingPrompt": "Send coding sessions prompts (the Project Assistant from a client)",
+          "powers.overseer.onboard": "Set up the project's verbs (the overseer on its own)",
+          "powers.overseer.markMerged": "Mark a build merged (the overseer on its own)",
+          "powers.overseer.copiesRun": "Create, start and update running copies (the overseer on its own)",
+          "powers.assistant.copiesRun": "Create, start and update running copies (the Project Assistant from a client)",
+          "powers.overseer.copiesReset": "Reset or tear down running copies (the overseer on its own)",
+          "powers.overseer.share": "Share a version to try (the overseer on its own)",
+          "powers.overseer.deploy": "Deploy (the project's own recipe) (the overseer on its own)",
+          "powers.assistant.deploy": "Deploy (the project's own recipe) (the Project Assistant from a client)",
+          "powers.overseer.release": "Release (the project's release playbook; may publish after its waiting period) (the overseer on its own)"
+        },
+        "changedAt": "Settings → What may happen without you"
+      }
+    },
+    {
+      "order": 2,
+      "id": "overseer.brake",
+      "index": {
+        "placed": "- overseer.brake: Resume (the brake) (Sova-kept). Grant: Always: it lets the switches act again.",
+        "standalone": "- overseer.brake: Resume (the brake) (Sova-kept). Grant: Always: it lets the switches act again."
+      },
+      "reference": "Resume (the brake) (overseer.brake): Lifts the brake that holds every switch Off (paused by an attach, or an empty roster).\nWhere: kept by Sova. Changed at: Settings → What may happen without you (Resume).\nPropose: {setting: \"overseer\", patch: {resume: true}}\nNeeds the operator's approval: Always: it lets the switches act again.\nKeys:\n- resume: true lifts the brake",
+      "create": "Resume (the brake) (overseer.brake): Lifts the brake that holds every switch Off (paused by an attach, or an empty roster).\nWhere: kept by Sova. Changed at: Settings → What may happen without you (Resume).\nPropose: {setting: \"overseer\", patch: {resume: true}}\nNeeds the operator's approval: Always: it lets the switches act again.\nKeys:\n- resume: true lifts the brake",
+      "entry": {
+        "label": "Resume (the brake)",
+        "where": "sova",
+        "summary": "Lifts the brake that holds every switch Off (paused by an attach, or an empty roster).",
+        "edit": "{setting: \"overseer\", patch: {resume: true}}",
+        "grant": "Always: it lets the switches act again.",
+        "keys": {
+          "resume": "true lifts the brake"
+        },
+        "changedAt": "Settings → What may happen without you (Resume)"
+      }
+    },
+    {
+      "order": 3,
+      "id": "overseer.models",
+      "index": {
+        "placed": "- overseer.models: Models (Sova-kept).",
+        "standalone": "- overseer.models: Models (Sova-kept)."
+      },
+      "reference": "Models (overseer.models): The models and thinking levels of the overseer and of the sessions it starts.\nWhere: kept by Sova. Changed at: Settings → Sessions it starts.\nPropose: {setting: \"overseer\", patch: {model, thinking, codingModel, codingThinking, gatheringModel, gatheringThinking}}\nNeeds the operator's approval: never\nKeys:\n- model: \"provider/model\" of the overseer itself, or null for the default\n- thinking: its thinking level, or null\n- codingModel: coding sessions' model, or null for its own\n- codingThinking: coding sessions' thinking, or null\n- gatheringModel: gathering sessions' model (the one people talk to), or null for its own\n- gatheringThinking: gathering sessions' thinking, or null",
+      "create": "Models (overseer.models): The models and thinking levels of the overseer and of the sessions it starts.\nWhere: kept by Sova. Changed at: Settings → Sessions it starts.\nPropose: {setting: \"overseer\", patch: {model, thinking, codingModel, codingThinking, gatheringModel, gatheringThinking}}\nNeeds the operator's approval: never\nKeys:\n- model: \"provider/model\" of the overseer itself, or null for the default\n- thinking: its thinking level, or null\n- codingModel: coding sessions' model, or null for its own\n- codingThinking: coding sessions' thinking, or null\n- gatheringModel: gathering sessions' model (the one people talk to), or null for its own\n- gatheringThinking: gathering sessions' thinking, or null",
+      "entry": {
+        "label": "Models",
+        "where": "sova",
+        "summary": "The models and thinking levels of the overseer and of the sessions it starts.",
+        "edit": "{setting: \"overseer\", patch: {model, thinking, codingModel, codingThinking, gatheringModel, gatheringThinking}}",
+        "grant": null,
+        "keys": {
+          "model": "\"provider/model\" of the overseer itself, or null for the default",
+          "thinking": "its thinking level, or null",
+          "codingModel": "coding sessions' model, or null for its own",
+          "codingThinking": "coding sessions' thinking, or null",
+          "gatheringModel": "gathering sessions' model (the one people talk to), or null for its own",
+          "gatheringThinking": "gathering sessions' thinking, or null"
+        },
+        "changedAt": "Settings → Sessions it starts"
+      }
+    },
+    {
+      "order": 4,
+      "id": "overseer.assistant-models",
+      "index": {
+        "placed": "- overseer.assistant-models: The Project Assistant's models (Sova-kept).",
+        "standalone": "- overseer.assistant-models: The Project Assistant's models (Sova-kept)."
+      },
+      "reference": "The Project Assistant's models (overseer.assistant-models): This project's override of the models the Project Assistant's coding and gathering sessions use.\nWhere: kept by Sova. Changed at: Settings → What may happen without you (the Project Assistant column).\nPropose: {setting: \"overseer\", patch: {assistantModels: {coding?: {model, thinking?} | null, gathering?: … } | null}}\nNeeds the operator's approval: never\nKeys:\n- assistantModels: per kind of work (coding, gathering): {model, thinking?}, or null to inherit the organization's",
+      "create": "The Project Assistant's models (overseer.assistant-models): This project's override of the models the Project Assistant's coding and gathering sessions use.\nWhere: kept by Sova. Changed at: Settings → What may happen without you (the Project Assistant column).\nPropose: {setting: \"overseer\", patch: {assistantModels: {coding?: {model, thinking?} | null, gathering?: … } | null}}\nNeeds the operator's approval: never\nKeys:\n- assistantModels: per kind of work (coding, gathering): {model, thinking?}, or null to inherit the organization's",
+      "entry": {
+        "label": "The Project Assistant's models",
+        "where": "sova",
+        "summary": "This project's override of the models the Project Assistant's coding and gathering sessions use.",
+        "edit": "{setting: \"overseer\", patch: {assistantModels: {coding?: {model, thinking?} | null, gathering?: … } | null}}",
+        "grant": null,
+        "keys": {
+          "assistantModels": "per kind of work (coding, gathering): {model, thinking?}, or null to inherit the organization's"
+        },
+        "changedAt": "Settings → What may happen without you (the Project Assistant column)"
+      }
+    },
+    {
+      "order": 5,
+      "id": "overseer.abilities",
+      "index": {
+        "placed": "- overseer.abilities: Gathering sessions' abilities (Sova-kept). Grant: Any change.",
+        "standalone": null
+      },
+      "reference": "Gathering sessions' abilities (overseer.abilities): What the gathering sessions it starts can do; null is Automatic.\nWhere: kept by Sova. Changed at: Settings → Sessions it starts.\nPropose: {setting: \"overseer\", patch: {gatheringAbilities: {…} | null}}\nNeeds the operator's approval: Any change.\nKeys:\n- gatheringAbilities: the abilities object (draw, read links, …), or null for Automatic",
+      "create": "Gathering sessions' abilities (overseer.abilities): What the gathering sessions it starts can do; null is Automatic.\nWhere: kept by Sova. Changed at: Settings → Sessions it starts.\nPropose: {setting: \"overseer\", patch: {gatheringAbilities: {…} | null}}\nNeeds the operator's approval: Any change.\nKeys:\n- gatheringAbilities: the abilities object (draw, read links, …), or null for Automatic",
+      "entry": {
+        "label": "Gathering sessions' abilities",
+        "where": "sova",
+        "summary": "What the gathering sessions it starts can do; null is Automatic.",
+        "edit": "{setting: \"overseer\", patch: {gatheringAbilities: {…} | null}}",
+        "grant": "Any change.",
+        "keys": {
+          "gatheringAbilities": "the abilities object (draw, read links, …), or null for Automatic"
+        },
+        "changedAt": "Settings → Sessions it starts"
+      }
+    },
+    {
+      "order": 6,
+      "id": "overseer.extra",
+      "index": {
+        "placed": "- overseer.extra: Extra instructions (Sova-kept). Grant: Any change: it changes what the overseer is told.",
+        "standalone": "- overseer.extra: Extra instructions (Sova-kept). Grant: Any change: it changes what the overseer is told."
+      },
+      "reference": "Extra instructions (overseer.extra): Text added last to the overseer's prompt.\nWhere: kept by Sova. Changed at: Settings → Extra instructions.\nPropose: {setting: \"overseer\", patch: {extraSystemPrompt: \"…\"}}\nNeeds the operator's approval: Any change: it changes what the overseer is told.\nKeys:\n- extraSystemPrompt: at most 8,000 characters; blank removes them",
+      "create": "Extra instructions (overseer.extra): Text added last to the overseer's prompt.\nWhere: kept by Sova. Changed at: Settings → Extra instructions.\nPropose: {setting: \"overseer\", patch: {extraSystemPrompt: \"…\"}}\nNeeds the operator's approval: Any change: it changes what the overseer is told.\nKeys:\n- extraSystemPrompt: at most 8,000 characters; blank removes them",
+      "entry": {
+        "label": "Extra instructions",
+        "where": "sova",
+        "summary": "Text added last to the overseer's prompt.",
+        "edit": "{setting: \"overseer\", patch: {extraSystemPrompt: \"…\"}}",
+        "grant": "Any change: it changes what the overseer is told.",
+        "keys": {
+          "extraSystemPrompt": "at most 8,000 characters; blank removes them"
+        },
+        "changedAt": "Settings → Extra instructions"
+      }
+    },
+    {
+      "order": 7,
+      "id": "overseer.limits",
+      "index": {
+        "placed": "- overseer.limits: Limits (Sova-kept). Grant: A limit raised (null, Unlimited, is the highest).",
+        "standalone": "- overseer.limits: Limits (Sova-kept). Grant: A limit raised (null, Unlimited, is the highest)."
+      },
+      "reference": "Limits (overseer.limits): What it may start or send per message the operator sends, per day on its own, and at once.\nWhere: kept by Sova. Changed at: Settings → Limits.\nPropose: {setting: \"overseer\", patch: {caps: {<limit>: <whole number> | null}}}\nNeeds the operator's approval: A limit raised (null, Unlimited, is the highest).\nKeys:\n- caps: the limits by name; null is Unlimited (never for the at-once ones)\n- caps.gatherPerTurn: Gathering sessions started (each message you send)\n- caps.promotePerTurn: Decisions promoted (each message you send)\n- caps.createPerTurn: Coding sessions started (each message you send)\n- caps.promptsPerTurn: Prompts to coding sessions (each message you send)\n- caps.gatherPerDay: Gathering sessions started (on its own, each day)\n- caps.promotePerDay: Decisions promoted (on its own, each day)\n- caps.createPerDay: Coding sessions started (on its own, each day)\n- caps.promptsPerDay: Prompts to coding sessions (on its own, each day)\n- caps.unattendedPerDay: Looks (on its own, each day)\n- caps.gatheringsOpen: Gathering sessions open\n- caps.codingRunning: Coding sessions running",
+      "create": "Limits (overseer.limits): What it may start or send per message the operator sends, per day on its own, and at once.\nWhere: kept by Sova. Changed at: Settings → Limits.\nPropose: {setting: \"overseer\", patch: {caps: {<limit>: <whole number> | null}}}\nNeeds the operator's approval: A limit raised (null, Unlimited, is the highest).\nKeys:\n- caps: the limits by name; null is Unlimited (never for the at-once ones)\n- caps.gatherPerTurn: Gathering sessions started (each message you send)\n- caps.promotePerTurn: Decisions promoted (each message you send)\n- caps.createPerTurn: Coding sessions started (each message you send)\n- caps.promptsPerTurn: Prompts to coding sessions (each message you send)\n- caps.gatherPerDay: Gathering sessions started (on its own, each day)\n- caps.promotePerDay: Decisions promoted (on its own, each day)\n- caps.createPerDay: Coding sessions started (on its own, each day)\n- caps.promptsPerDay: Prompts to coding sessions (on its own, each day)\n- caps.unattendedPerDay: Looks (on its own, each day)\n- caps.gatheringsOpen: Gathering sessions open\n- caps.codingRunning: Coding sessions running",
+      "entry": {
+        "label": "Limits",
+        "where": "sova",
+        "summary": "What it may start or send per message the operator sends, per day on its own, and at once.",
+        "edit": "{setting: \"overseer\", patch: {caps: {<limit>: <whole number> | null}}}",
+        "grant": "A limit raised (null, Unlimited, is the highest).",
+        "keys": {
+          "caps": "the limits by name; null is Unlimited (never for the at-once ones)",
+          "caps.gatherPerTurn": "Gathering sessions started (each message you send)",
+          "caps.promotePerTurn": "Decisions promoted (each message you send)",
+          "caps.createPerTurn": "Coding sessions started (each message you send)",
+          "caps.promptsPerTurn": "Prompts to coding sessions (each message you send)",
+          "caps.gatherPerDay": "Gathering sessions started (on its own, each day)",
+          "caps.promotePerDay": "Decisions promoted (on its own, each day)",
+          "caps.createPerDay": "Coding sessions started (on its own, each day)",
+          "caps.promptsPerDay": "Prompts to coding sessions (on its own, each day)",
+          "caps.unattendedPerDay": "Looks (on its own, each day)",
+          "caps.gatheringsOpen": "Gathering sessions open",
+          "caps.codingRunning": "Coding sessions running"
+        },
+        "changedAt": "Settings → Limits"
+      }
+    },
+    {
+      "order": 8,
+      "id": "overseer.pace",
+      "index": {
+        "placed": "- overseer.pace: Pace (Sova-kept). Grant: Looking more often: watchGapMin lowered, soonLookSec turned on or lowered.",
+        "standalone": "- overseer.pace: Pace (Sova-kept). Grant: Looking more often: watchGapMin lowered, soonLookSec turned on or lowered."
+      },
+      "reference": "Pace (overseer.pace): How often it looks on its own.\nWhere: kept by Sova. Changed at: Settings → Limits.\nPropose: {setting: \"overseer\", patch: {watchGapMin, soonLookSec}}\nNeeds the operator's approval: Looking more often: watchGapMin lowered, soonLookSec turned on or lowered.\nKeys:\n- watchGapMin: at most one look every this many minutes (1–1440)\n- soonLookSec: a look this many seconds after something to see soon (30–3600), or null for Off",
+      "create": "Pace (overseer.pace): How often it looks on its own.\nWhere: kept by Sova. Changed at: Settings → Limits.\nPropose: {setting: \"overseer\", patch: {watchGapMin, soonLookSec}}\nNeeds the operator's approval: Looking more often: watchGapMin lowered, soonLookSec turned on or lowered.\nKeys:\n- watchGapMin: at most one look every this many minutes (1–1440)\n- soonLookSec: a look this many seconds after something to see soon (30–3600), or null for Off",
+      "entry": {
+        "label": "Pace",
+        "where": "sova",
+        "summary": "How often it looks on its own.",
+        "edit": "{setting: \"overseer\", patch: {watchGapMin, soonLookSec}}",
+        "grant": "Looking more often: watchGapMin lowered, soonLookSec turned on or lowered.",
+        "keys": {
+          "watchGapMin": "at most one look every this many minutes (1–1440)",
+          "soonLookSec": "a look this many seconds after something to see soon (30–3600), or null for Off"
+        },
+        "changedAt": "Settings → Limits"
+      }
+    },
+    {
+      "order": 9,
+      "id": "overseer.hold",
+      "index": {
+        "placed": "- overseer.hold: The hold (Sova-kept). Grant: Shortened (0 is no hold).",
+        "standalone": "- overseer.hold: The hold (Sova-kept). Grant: Shortened (0 is no hold)."
+      },
+      "reference": "The hold (overseer.hold): How long an act that reaches a person or the code waits, cancellable, before it goes ahead.\nWhere: kept by Sova. Changed at: Settings → Limits.\nPropose: {setting: \"overseer\", patch: {holdMin: <minutes>}}\nNeeds the operator's approval: Shortened (0 is no hold).\nKeys:\n- holdMin: minutes, 0–1440 (0: no hold)",
+      "create": "The hold (overseer.hold): How long an act that reaches a person or the code waits, cancellable, before it goes ahead.\nWhere: kept by Sova. Changed at: Settings → Limits.\nPropose: {setting: \"overseer\", patch: {holdMin: <minutes>}}\nNeeds the operator's approval: Shortened (0 is no hold).\nKeys:\n- holdMin: minutes, 0–1440 (0: no hold)",
+      "entry": {
+        "label": "The hold",
+        "where": "sova",
+        "summary": "How long an act that reaches a person or the code waits, cancellable, before it goes ahead.",
+        "edit": "{setting: \"overseer\", patch: {holdMin: <minutes>}}",
+        "grant": "Shortened (0 is no hold).",
+        "keys": {
+          "holdMin": "minutes, 0–1440 (0: no hold)"
+        },
+        "changedAt": "Settings → Limits"
+      }
+    },
+    {
+      "order": 10,
+      "id": "overseer.memory",
+      "index": {
+        "placed": "- overseer.memory: Its memory (Sova-kept).",
+        "standalone": "- overseer.memory: Its memory (Sova-kept)."
+      },
+      "reference": "Its memory (overseer.memory): Whether the overseer keeps a memory across conversations, and its type (its size is Settings → Memory's, for every chat).\nWhere: kept by Sova. Changed at: its chat page's memory switch.\nPropose: {setting: \"memory\", on: true|false, type?: \"uniichat\"|\"zoomable\"}\nNeeds the operator's approval: never\nKeys:\n- on: memory on or off\n- type: \"uniichat\" or \"zoomable\"",
+      "create": "Its memory (overseer.memory): Whether the overseer keeps a memory across conversations, and its type (its size is Settings → Memory's, for every chat).\nWhere: kept by Sova. Changed at: its chat page's memory switch.\nPropose: {setting: \"memory\", on: true|false, type?: \"uniichat\"|\"zoomable\"}\nNeeds the operator's approval: never\nKeys:\n- on: memory on or off\n- type: \"uniichat\" or \"zoomable\"",
+      "entry": {
+        "label": "Its memory",
+        "where": "sova",
+        "summary": "Whether the overseer keeps a memory across conversations, and its type (its size is Settings → Memory's, for every chat).",
+        "edit": "{setting: \"memory\", on: true|false, type?: \"uniichat\"|\"zoomable\"}",
+        "grant": null,
+        "keys": {
+          "on": "memory on or off",
+          "type": "\"uniichat\" or \"zoomable\""
+        },
+        "changedAt": "its chat page's memory switch"
+      }
+    }
+  ]
+}

@@ -39,6 +39,7 @@ import { isAction, isSetting } from "../../shared/settings/declare";
 import { check, type Rule } from "../../shared/form-rules";
 import { STORES, type StoreId } from "../../shared/settings/stores";
 import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
+import { readRegistry } from "./registry.test.helper";
 
 /** What the proof hands a binding: the scratch agent dir and the app, reached in-process. */
 export interface ProofEnv {
@@ -69,8 +70,8 @@ export interface PlaceProof<T, O = unknown> {
    * long-lived runtime), and what that handle does after the save: proven to keep the earlier value where
    * the moment names a new thing, and to follow the new one everywhere else (a value cached at start
    * fails). Required: a place with no thing that outlives a save says so, `{none: why}` (each listed in
-   * settings-proof/none.json, reviewed); one whose thing does outlive it but isn't driven yet waits as
-   * `{pending: why}`, counted in settings-proof/pending.json as "<id> × <context> × opened".
+   * settings-proof/none/<screen>.json, reviewed); one whose thing does outlive it but isn't driven yet waits as
+   * `{pending: why}`, counted in settings-proof/pending/<screen>.json as "<id> × <context> × opened".
    */
   opened: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> } | { none: string } | { pending: string };
   /**
@@ -178,7 +179,7 @@ export const provenElsewhere = (id: string, b: SettingBinding | ActionBinding): 
   Object.entries(b.places).flatMap(([c, p]) => provenInOf(p as PlaceEntry<unknown>).map((q) => ({ id, context: c, by: q.by, file: q.provenIn })));
 const pendsOf = (p: PlaceEntry<unknown> | undefined): readonly Pending[] => entriesOf(p).filter(isPendingEntry);
 /**
- * The followers of a binding still waiting for their proof, counted by settings-proof/pending.json: a whole
+ * The followers of a binding still waiting for their proof, counted by settings-proof/pending/<screen>.json: a whole
  * context as "<id> × <context>", one follower of it as "<id> × <context> × <module>".
  */
 export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
@@ -188,7 +189,7 @@ export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): st
   ]).concat(b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : [], partsOf(b).filter(([, p]) => isPendingEntry(p)).map(([part]) => `${id}#${part}`));
 /** A binding's parts (a setting's buttons, or an action's steps), as [part, its proof]. */
 export const partsOf = (b: SettingBinding | ActionBinding): [string, PartProof | StepProof | Pending][] => Object.entries(b.parts ?? {});
-/** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
+/** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none/<screen>.json). */
 export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
 
@@ -226,7 +227,7 @@ export interface ActionBinding {
   refusals?: readonly { what: string; send(env: ProofEnv): Promise<Response>; error: string | RegExp }[];
   /**
    * Its confirmation, required exactly when the declaration says it asks first (`confirm`): proven where the screen
-   * asks (a step of src/lib its page uses), or pending, counted as "<id> × confirm" in settings-proof/pending.json.
+   * asks (a step of src/lib its page uses), or pending, counted as "<id> × confirm" in settings-proof/pending/<screen>.json.
    */
   confirm?: ConfirmProof | Pending;
   /**
@@ -824,15 +825,15 @@ async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): 
 
 /**
  * The reviewed reasons a place may be restarted before it is looked at with nothing stored (PlaceProof.restart), each
- * "<id> × <context> (<module>): <why>" (settings-proof/restart.json). A binding's restart names its module as its seam's
+ * "<id> × <context> (<module>): <why>" (settings-proof/restart/<screen>.json). A binding's restart names its module as its seam's
  * first word; one proven in a test file of its own, the module that file proves (proveOnePlace refuses one not listed).
  * settings-proof/bindings.test.ts checks the list both ways.
  */
-const REVIEWED_RESTARTS: readonly string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
-/** The reviewed places with nothing that outlives a save (settings-proof/none.json): proveOnePlace refuses one not listed. */
-const REVIEWED_NONE: readonly string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
+const REVIEWED_RESTARTS: readonly string[] = readRegistry("restart", "restart");
+/** The reviewed places with nothing that outlives a save (settings-proof/none/<screen>.json): proveOnePlace refuses one not listed. */
+const REVIEWED_NONE: readonly string[] = readRegistry("none", "none");
 export const restartEntry = (id: string, context: string, by: string, why: string): string => `${id} × ${context} (${by}): ${why}`;
-/** The restarts a binding's places use, as restart.json lists them. */
+/** The restarts a binding's places use, as settings-proof/restart/<screen>.json lists them. */
 export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => (q.restart ? [restartEntry(id, c, q.seam.split(/\s+/)[0]!, q.restart.why)] : [])));
 
@@ -842,10 +843,10 @@ export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): st
  */
 export function proveOnePlace(decl: Setting<any>, context: Context, by: string, binding: SettingBinding, proof: PlaceProof<any, any>, env: ProofEnv): Promise<string[]> {
   if (proof.restart && !REVIEWED_RESTARTS.includes(restartEntry(decl.id, context, by, proof.restart.why)))
-    return Promise.resolve([`${restartEntry(decl.id, context, by, proof.restart.why)}: a restart not reviewed: list it in settings-proof/restart.json, word for word`]);
-  // A {none} here is reviewed as a binding's is (settings-proof/none.json, "<id> × <context>: <why>"), word for word.
+    return Promise.resolve([`${restartEntry(decl.id, context, by, proof.restart.why)}: a restart not reviewed: list it in settings-proof/restart/<screen>.json, word for word`]);
+  // A {none} here is reviewed as a binding's is (settings-proof/none/<screen>.json, "<id> × <context>: <why>"), word for word.
   const none = proof.opened && "none" in proof.opened ? `${decl.id} × ${context}: ${proof.opened.none}` : null;
-  if (none && !REVIEWED_NONE.includes(none)) return Promise.resolve([`${none}: a {none} not reviewed: list it in settings-proof/none.json, word for word, or drive its handle`]);
+  if (none && !REVIEWED_NONE.includes(none)) return Promise.resolve([`${none}: a {none} not reviewed: list it in settings-proof/none/<screen>.json, word for word, or drive its handle`]);
   const followers = decl.followers.filter((f) => f.context === context && f.by?.includes(by));
   if (followers.length !== 1) return Promise.resolve([`${decl.id} × ${context}: no one follower there names ${by}`]);
   const one = { ...decl, followers } as unknown as Setting<any>;

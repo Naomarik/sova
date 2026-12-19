@@ -145,6 +145,7 @@
   .search-screen .search-local-state,
   .search-screen .search-engine,
   .search-screen .search-summary-foot { grid-column: 1 / -1; grid-row: auto; max-width: none; }
+  .search-screen .search-engine { grid-template-columns: minmax(0, 1fr); }
   .search-screen .search-engine .fact-value { text-align: left; }
   .search-screen .search-stored-in .button { min-height: var(--tap-min); }
 }

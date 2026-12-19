@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createEffect, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { SearchSettingsInfo } from "../../shared/protocol";
 import type { ActionBinding, SaveOutcome } from "../../shared/settings-kit";
 import { SEARCH } from "../../shared/settings/search";
@@ -208,24 +208,11 @@ function Helpers(props: { source: SearchViewSource }) {
   );
 }
 
-/** Copy Path: copies the settings file path and turns its word for a moment (J-150). */
+/** Copy Path: copies the settings file path (J-150); the screen's toast says it was copied. */
 function CopyPath(props: { path: string; copy: (text: string) => Promise<boolean> }) {
-  const [copied, setCopied] = createSignal(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
   return (
-    <button
-      type="button"
-      class="button button-sm button-ghost search-copy-path"
-      onClick={async () => {
-        if (await props.copy(props.path)) {
-          setCopied(true);
-          clearTimeout(timer);
-          timer = setTimeout(() => setCopied(false), 1500);
-        }
-      }}
-    >
-      {copied() ? "Copied" : "Copy Path"}
+    <button type="button" class="button button-sm button-ghost search-copy-path" onClick={() => void props.copy(props.path)}>
+      Copy Path
     </button>
   );
 }

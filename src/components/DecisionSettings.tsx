@@ -202,7 +202,7 @@ const StoredIn = (ctx?: ViewContext) => {
   const form = () => stagedOf(ctx);
   const el = (
     <p class="decisions-backfill" data-item="frame:decisions#stored-in">
-      Stored in <code>{path()}</code>. The key is stored separately, readable by you only.
+      <span>Stored in <code>{path()}</code>. The key is stored separately, readable by you only.</span>
       <Show when={form().loaded() && !form().saving()}>
         <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} />
       </Show>

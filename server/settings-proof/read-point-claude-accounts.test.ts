@@ -259,10 +259,13 @@ describe("the Claude logins registry has one read point", () => {
     assert.ok(importersOf(sources, EXT_MODULE, EXT_READS).includes("server/account-setup.ts"), "the scan follows readAccountsAt's callers beside the owner's");
   });
 
-  test("the extension's connected-accounts reader answers the registry through claudeAccountsInForce", () => {
+  test("the extension's connected-accounts reader answers the registry through claudeAccountsInForce, with no private parse beside it", () => {
     const file = sources.find((f) => f.path === "pi-config/extensions/subagents/builtin-profiles.ts")!;
-    const body = reachableBody(file.text, "readAccountsAt", ["claudeAccountsInForce"]);
+    const body = reachableBody(file.text, "readAccountsAt", ["claudeAccountsInForce", "claudeFableKnown"]);
     assert.match(body, /claudeAccountsInForce\(/, "readAccountsAt reads the registry through claudeAccountsInForce, never parsing the file itself");
+    assert.ok(!/\bp\.claudeAccounts\b/.test(body), `readAccountsAt opens no private registry path (AccountPaths.claudeAccounts) beside the read point:\n${body}`);
+    assert.ok(!/claude-accounts\.json/.test(body), `readAccountsAt opens no private registry file beside the read point:\n${body}`);
+    assert.ok(!/\breadAccounts\s*\(/.test(body), `readAccountsAt takes added logins through claudeAccountsInForce, not a second readAccounts call:\n${body}`);
   });
 
   test("each setting a caller reads through the read point is one it is a place of", () => {

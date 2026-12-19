@@ -320,6 +320,11 @@ const NAMED_READERS: Record<string, string> = {
   "server/merge-queue/setup-map.ts":
     "the Setup chat's proposal view reads the chat's worktree file merged onto the target's newest file (what Confirm would land), and needs merge.review as the kit's folder path; mergeDefInForce reads the unmerged worktree file and answers review only as on or off",
 };
+/** Modules that read a merge value off a parsed definition outside the owner's read point, and why. */
+const NAMED_ACCESS: Record<string, string> = {
+  "server/merge-queue/settings.ts": "Settings → Merge Queue's view: builds the values the screen shows from the target head's definition (git show), and where each comes from",
+  "server/project-settings.ts": "the Project Settings tab's scanOfFile: reads merge.scan from a proposed edit's text (never a file) to refuse a card that changes it",
+};
 
 const sources = productSources();
 const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT);
@@ -350,6 +355,18 @@ describe("the merge definition has one read point", () => {
     );
     assert.ok(found.includes("server/project-settings.ts"), "the Project Settings tab's merge-queue row calls mergeDefInForce");
     for (const m of Object.keys(SHOW_ONLY)) assert.ok(found.includes(m), `${m} calls the read point`);
+  });
+
+  test("every module that reads a merge value off a parsed definition is a declared place, or a named reader", () => {
+    const ACCESS = /\.merge\??\.(?:push|review|land|reuse|deleteBranches|squash|scan|checks)(?![\w"'-])/;
+    const readers = sources.filter((f) => f.path !== OWNER && ACCESS.test(f.text)).map((f) => f.path);
+    assert.deepEqual(
+      readers.filter((m) => !named.has(m) && !NAMED_ACCESS[m]),
+      [],
+      "a module that reads a merge setting off a parsed definition is a place a declaration names, or a named reader: add it to the follower's by or NAMED_ACCESS with why",
+    );
+    for (const m of Object.keys(NAMED_ACCESS)) assert.ok(readers.includes(m), `${m} still reads a merge value off a parsed definition`);
+    assert.ok(ACCESS.test(sources.find((f) => f.path === OWNER)!.text), "the access scan finds the owner's own merge reads");
   });
 
   test("every declared place of the project values exists and is served by the read point or a named reader", () => {

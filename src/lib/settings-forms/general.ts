@@ -216,8 +216,13 @@ export const GENERAL_FORM_OPTIONS: ScreenFormOptions = (spec) =>
       }
     : {};
 
-/** The words each form's banners say (GEN-009, GEN-030, GEN-036, GEN-046, GEN-076): today's own sentences. */
-export const GENERAL_WORDS = (form: FormStatus): { readFailed: string; readUnchanged?: string; saveFailed?: string; saveUnchanged?: string } => {
+/**
+ * The words each form's banners say (GEN-009, GEN-030, GEN-036, GEN-046, GEN-076): today's own sentences. When two or
+ * more forms fail to read at once the kit draws the page's one banner (item 85), titled with today's common sentence
+ * "Couldn't read these settings."; one failed form keeps its own title.
+ */
+export const GENERAL_WORDS = Object.assign(
+  (form: FormStatus): { readFailed: string; readUnchanged?: string; saveFailed?: string; saveUnchanged?: string } => {
   switch (form.label) {
     case "Updates":
       return {
@@ -235,7 +240,9 @@ export const GENERAL_WORDS = (form: FormStatus): { readFailed: string; readUncha
     default:
       return { readFailed: "Couldn't read this browser's settings.", readUnchanged: "" };
   }
-};
+  },
+  { readFailedPage: "Couldn't read these settings." },
+);
 
 
 /** Settings → General's forms (shared/settings-kit/field.ts `ScreenForm`): browser prefs, host switches, CPU, Updates. */

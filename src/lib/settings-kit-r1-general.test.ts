@@ -15,4 +15,12 @@ await r1Render("general", {
   options: "GENERAL_FORM_OPTIONS",
   states: "GENERAL_STATES",
   primeFrom: "release list",
+  unquoted: {
+    // Each server-backed form keeps its own read-failed title when its read alone fails (proven by
+    // settings-kit-general "each server-backed form's failed read draws its own read-failed words in its own banner");
+    // the generated all-forms-failed render draws the page's one banner, titled "Couldn't read these settings.".
+    "GEN-030": { "Couldn't read this setting.": "drawn when Context files and skills alone fails to read; the all-failed render shows the page's one banner" },
+    "GEN-036": { "Couldn't read this setting.": "drawn when Agents' CPU alone fails to read; the all-failed render shows the page's one banner" },
+    "GEN-046": { "Couldn't read this machine's update settings.": "drawn when Updates alone fails to read; the all-failed render shows the page's one banner" },
+  },
 });

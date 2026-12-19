@@ -168,6 +168,14 @@ test("DEC-036: while a feature switch is on and nobody can answer, its hint is t
   assert.ok(textOf(elementsOf(answerable, "decisions.reconcile")[0] ?? "").includes(reconcileHint), "the normal hint didn't come back when Jev can answer");
 });
 
+test("DEC-026: None is a kit control over the fallback field, not a static box", async () => {
+  const { out } = await renderState("fallback-chain");
+  const none = elementsOf(out, "decisions.fallback#none")[0] ?? "";
+  assert.ok(none.length > 0, "the None option is drawn");
+  assert.match(none, /<input\b[^>]*role="switch"/, "None is a control that can be picked, not a static div");
+  assert.match(textOf(none), /None/);
+});
+
 test("every named state draws all the parity targets it says it shows", async () => {
   for (const [name, state] of Object.entries(screen.DECISIONS_STATES)) {
     const { out } = await renderState(name);

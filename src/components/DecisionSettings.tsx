@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onMount, Show, type JSX } from "solid-js";
+import { createSignal, For, onMount, Show, type JSX } from "solid-js";
 import type { DecisionKeyInfo } from "../../shared/protocol";
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
@@ -13,20 +13,17 @@ import {
   type PlacedWarnings,
 } from "../lib/decision-form";
 import {
-  clearDecisionProbe,
-  clearDecisionWarnings,
   DECISIONS_FORM_OPTIONS,
   decisionsForm,
   decisionsKeyForm,
+  liveDecisionActions,
   liveDecisionSource,
-  readDecisionInfo,
-  readDecisionOptions,
-  testDecisionAction,
+  openDecisionsLive,
 } from "../lib/decisions-draft";
-import { sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
+import { fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
-import { announce, copyText, home } from "../lib/ui-state";
+import { copyText, home } from "../lib/ui-state";
 import { ModelRow } from "./form/model-row";
 import { PageView, type FormWords } from "./form/page";
 import { readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
@@ -422,12 +419,10 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
           Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
         </p>
-        {/* WAITING ON KIT: the None / A model choice cards over this model field (Kit's model row states). */}
+        {/* WAITING ON KIT 47: None as a kit switch over the same field for now so None can still be picked and saved. */}
         <div class="choices" role="group" aria-label="Fallback model">
-          <div class="choice" data-item="decisions.fallback#none">
-            <span class="choice-text">
-              <span class="choice-title">None</span>
-            </span>
+          <div class="choice">
+            <SwitchRow field={fallbackNoneField(field)} />
           </div>
           <div class="choice" data-item="decisions.fallback#model">
             <span class="choice-text">
@@ -443,7 +438,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
               title="Couldn't check which models are offered."
               body="Your saved choice stays, marked not verified."
               action={
-                <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} onClick={() => void readDecisionOptions()}>
+                <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} onClick={() => void source().readOptions?.()}>
                   Check Again
                 </button>
               }
@@ -457,7 +452,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
           </div>
         </Show>
         <Show when={suggestions().length > 0}>
-          <div class="settings-delegate-actions" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
+          <div class="settings-delegate-actions decisions-suggested" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
             <span class="field-hint">Suggested:</span>
             <For each={suggestions()}>
               {(s) => (
@@ -495,7 +490,7 @@ export const DECISIONS_VIEWS = makeDecisionsViews(liveDecisionSource);
 export const DECISIONS_EDITORS = makeDecisionsEditors(liveDecisionSource);
 
 /** The declared action the page places as a button row: Test Decisions (DEC-022). */
-export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = { "decisions.test": testDecisionAction };
+export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = { "decisions.test": liveDecisionActions.test };
 
 /** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
 export { DECISIONS_FORM_OPTIONS };
@@ -507,28 +502,7 @@ export { DECISIONS_FORM_OPTIONS };
  * area and fallback model are its G3 editors over kit rows, and the read-only lines are its views.
  */
 export function DecisionSettingsSection() {
-  onMount(() => {
-    clearDecisionWarnings();
-    void decisionsForm.load();
-    void decisionsKeyForm.load();
-    clearDecisionProbe();
-    void readDecisionInfo();
-    void readDecisionOptions();
-  });
-  // Whatever the staged form last read or saved is what the status lines beside it say.
-  createEffect(() => {
-    for (const id of ["decisions.jev", "decisions.fallback", "decisions.attention", "decisions.reconcile", "decisions.message-labels", "decisions.never-send-tui", "decisions.exclusions"] as const)
-      decisionsForm.field(id).saved();
-    void readDecisionInfo();
-  });
-  // After the key form's own save lands (Enter in the box or Save Key): the server's key state is what the lines
-  // beside it say, and a stored key is announced (DEC-015).
-  createEffect(() => {
-    const state = decisionsKeyForm.field("decisions.jev-key").atOnce()?.state;
-    void decisionsKeyForm.saving();
-    void readDecisionInfo();
-    if (state === "saved") announce("Jev key saved.");
-  });
+  onMount(() => void openDecisionsLive());
   return (
     <PageView
       page={PAGE}

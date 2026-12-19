@@ -1,5 +1,5 @@
 import type { DecisionProbeResult, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
-import type { ActionBinding, FormBinding, SaveFailure } from "../../shared/settings-kit";
+import type { ActionBinding, FieldBinding, FormBinding, SaveFailure } from "../../shared/settings-kit";
 import type { PlacedWarnings } from "./decision-form";
 
 /**
@@ -23,6 +23,8 @@ export interface DecisionSource {
   /** The key editor's own state when it opens: typing a replacement, or the inline remove confirm's question. */
   keyEditing: () => boolean;
   keyConfirm: () => string | null;
+  /** Read the model list again (the fallback's Check Again). */
+  readOptions?: () => Promise<void>;
 }
 
 /** A form's own source, when it is drawn over a named state's stand-in; the live page binds none. */
@@ -36,4 +38,26 @@ export function setFormSource(form: object, source: DecisionSource): void {
 /** The source an editor draws from: the one its form was bound to, else the live source. */
 export function sourceOfForm(form: object | undefined, live: DecisionSource): DecisionSource {
   return (form && formSources.get(form)) || live;
+}
+
+/**
+ * The fallback model's None option as a switch over the same field binding (the interim control until Kit 47's choice
+ * cards): on while the value is none; turning it on picks none (null). Turning it off while already none is a no-op —
+ * a model is picked through the model row below it.
+ */
+export function fallbackNoneField(field: FieldBinding<any>): FieldBinding<boolean> {
+  const f = field as unknown as { decl: FieldBinding<boolean>["decl"]; value(): unknown; saved(): unknown; pick(v: unknown): void };
+  const isNone = () => {
+    const v = f.value();
+    return (v === undefined ? f.saved() : v) === null;
+  };
+  return {
+    ...(field as unknown as FieldBinding<boolean>),
+    decl: { ...(f.decl as unknown as Record<string, unknown>), id: "decisions.fallback#none", label: "None" } as never,
+    value: () => isNone(),
+    saved: () => (f.saved() === undefined ? undefined : f.saved() === null) as never,
+    pick: (on: boolean) => {
+      if (on) f.pick(null);
+    },
+  } as unknown as FieldBinding<boolean>;
 }

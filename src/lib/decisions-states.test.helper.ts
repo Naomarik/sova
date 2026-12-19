@@ -10,7 +10,7 @@ import type {
 } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { noWarnings, REMOVE_KEY_QUESTION, type PlacedWarnings } from "./decision-form";
-import { removeKeyAction, saveKeyAction, testDecisionAction } from "./decisions-draft";
+import { liveDecisionActions } from "./decisions-draft";
 import type { DecisionSource } from "./decisions-screen";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
@@ -66,17 +66,17 @@ function runningAction(base: ActionBinding, busy: string): ActionBinding {
  */
 export function snapshotSource(snap: DecisionSnapshot, forms: readonly FormBinding<any>[]): DecisionSource {
   const staged = () => forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
-  const test = snap.testBusy ? runningAction(testDecisionAction, "Asking…") : testDecisionAction;
+  const test = snap.testBusy ? runningAction(liveDecisionActions.test, "Asking…") : liveDecisionActions.test;
   const saveKey = snap.keyBusy === "save"
-    ? runningAction(saveKeyAction, "Checking…")
+    ? runningAction(liveDecisionActions.saveKey, "Checking…")
     : snap.keyRefusal
-      ? snapshotAction(saveKeyAction, { error: { message: snap.keyRefusal, partial: false }, disabled: () => snap.keyRefusal! })
-      : saveKeyAction;
+      ? snapshotAction(liveDecisionActions.saveKey, { error: { message: snap.keyRefusal, partial: false }, disabled: () => snap.keyRefusal! })
+      : liveDecisionActions.saveKey;
   const removeKey = snap.keyBusy === "remove"
-    ? runningAction(removeKeyAction, "Removing…")
+    ? runningAction(liveDecisionActions.removeKey, "Removing…")
     : snap.keyRemoveError
-      ? snapshotAction(removeKeyAction, { error: { message: snap.keyRemoveError, partial: false }, disabled: () => snap.keyRemoveError! })
-      : removeKeyAction;
+      ? snapshotAction(liveDecisionActions.removeKey, { error: { message: snap.keyRemoveError, partial: false }, disabled: () => snap.keyRemoveError! })
+      : liveDecisionActions.removeKey;
   return {
     forms: () => forms,
     info: () => snap.info ?? null,
@@ -154,8 +154,6 @@ export interface DecisionStateData {
   edit?: (forms: readonly FormBinding<any>[]) => void;
   /** Puts the forms through a save before drawing (the saved-with-notes banner, DEC-006): the server's notes. */
   save?: readonly string[];
-  /** What the screen says out loud through its live region in this state (DEC-015, DEC-021). */
-  announce?: string;
 }
 
 /** One section's notes: `placeWarnings`' own shape. */
@@ -268,12 +266,10 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
   "key-saved": {
     shows: ["decisions.jev-key#replace", "decisions.remove-key"],
     snapshot: { info: info({ key: KEY_OK, chain: READY_CHAIN() }), options: OPTIONS, optionsFailed: false },
-    announce: "Jev key saved.",
   },
   "key-removed": {
     shows: ["decisions.jev-key#enter", "decisions.save-key"],
     snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
-    announce: "Jev key removed.",
   },
   "key-stored": {
     shows: ["decisions.jev-key#replace", "decisions.remove-key"],

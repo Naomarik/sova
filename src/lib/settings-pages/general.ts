@@ -66,7 +66,6 @@ export const PAGE = {
             "general.chats-folder#missing",
             "general.chats-folder#unknown",
             "general.chats-folder#moved-from",
-            "general.move-chats",
             "general.move-chats#change",
             "general.move-chats#progress",
             "general.move-chats#stopped",
@@ -104,7 +103,6 @@ export const PAGE = {
         {
           view: "server",
           parts: [
-            "general.restart",
             "general.restart#confirm",
             "general.restart#now",
             "general.restart#cancel",
@@ -130,7 +128,6 @@ export const PAGE = {
             "general.version#last-upgrade",
             "general.auto-upgrade#refused",
             "general.version#release-notes",
-            "general.upgrade",
             "general.upgrade#confirm",
             "general.upgrade#now",
             "general.upgrade#confirm-back",
@@ -138,7 +135,6 @@ export const PAGE = {
             "general.version#read-notes",
             "general.upgrade#progress",
             "general.upgrade#failed",
-            "general.check-now",
             "general.version#built-in-notes",
             "general.check-now#error",
             "general.version#upgrade-notice",

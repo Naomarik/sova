@@ -2,7 +2,7 @@
 // (src/lib/settings-forms/alignment.ts) driven through createForm over a fake server of the two routes, and its page
 // (src/lib/settings-pages/alignment.ts) string-rendered by the kit's PageView (src/components/form/page.tsx) for its
 // sections and hints. Every parity item of the screen is checked by the generated R1 render test
-// (src/lib/settings-kit-r1-alignment.test.ts, src/lib/settings-kit/r1.ts). First run in a fresh checkout compiles the
+// (src/lib/settings-kit-r1-alignment.test.ts, src/lib/settings-kit/r1.test.helper.ts). First run in a fresh checkout compiles the
 // kit's TSX for SSR (2-5 s); later runs reuse .cache/settings-kit-ssr (0.2-0.3 s).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -12,7 +12,7 @@ import { ALIGNMENT_FORM } from "./settings-forms/alignment";
 import { PAGE } from "./settings-pages/alignment";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
-import { loadR1Screen } from "./settings-kit/r1";
+import { loadR1Screen } from "./settings-kit/r1.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).

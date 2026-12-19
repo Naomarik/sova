@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2";
+import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 

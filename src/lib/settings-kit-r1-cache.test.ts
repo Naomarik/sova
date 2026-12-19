@@ -1,5 +1,5 @@
 // Run: pnpm test -- src/lib/settings-kit-r1-cache.test.ts
-// The SSR compile cache's invalidation (src/lib/settings-kit/r1.ts): a changed row file recompiles on the next load,
+// The SSR compile cache's invalidation (src/lib/settings-kit/r1.test.helper.ts): a changed row file recompiles on the next load,
 // and a stale compiled copy is never used. Compiles two small scratch TSX files (not the kit), so it stays fast;
 // first run in a fresh .cache compiles them once.
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { compileSsr } from "./settings-kit/r1";
+import { compileSsr } from "./settings-kit/r1.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 

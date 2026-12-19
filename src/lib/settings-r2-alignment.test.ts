@@ -4,7 +4,7 @@
 // over the in-process app, with the owner re-read from the scratch stores, not the GET route. No socket, no process.
 // Time (R6): 1.7 s fresh on a quiet machine, about 2.5 s under load; about 85% of it is importing server/app.ts for
 // the in-process app (testApp). A lighter app is the proof engine owner's, not the kit's.
-import { r2Suite } from "./settings-kit/r2";
+import { r2Suite } from "./settings-kit/r2.test.helper";
 import { FORMS } from "./settings-forms/index";
 
 await r2Suite("alignment", FORMS.alignment);

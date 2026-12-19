@@ -741,6 +741,15 @@ export function busyInState(out: string, running: ReadonlySet<string>): string[]
     });
 }
 
+/**
+ * What a page whose forms aren't read (reading, or the read failed) draws as a problem, and may not: a form not read
+ * has no problem, so no row draws a problem line (`.field-error`) and no control is `aria-invalid`. A box empty only
+ * because nothing was read is never red with its rule. Each offending element, as drawn.
+ */
+export function unreadProblems(out: string): string[] {
+  return [...elementsByClass(out, "field-error"), ...[...out.matchAll(/<[a-zA-Z][^>]*\saria-invalid="true"[^>]*>/g)].map((m) => m[0])];
+}
+
 /** One form's state, drawn: the page, the words that form's banners say (page.tsx formWordsFor), and whether it saves at once. */
 export interface FormState {
   out: string;
@@ -961,6 +970,11 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(undescribed, [], `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     assert.deepEqual(elementsByClass(readingOut, "row-why"), [], `${screen}: rows draw their own why line while reading`);
+    // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is
+    // marked invalid (a box empty only because nothing was read is never red with its rule).
+    for (const [state, out] of [["reading", readingOut], ["read failed", readFailed]] as const) {
+      assert.deepEqual(unreadProblems(out), [], `${screen}: a row draws a problem, or a control is aria-invalid, when ${state}`);
+    }
     // Busy only while the read runs: never once read, never after a failed read (the banner says why), on any row.
     for (const [state, out] of [["read", ready], ["read failed", readFailed]] as const) {
       assert.deepEqual(rowsOf(out).filter(([, el]) => busy(el)).map(([id]) => id), [], `${screen}: rows still aria-busy when ${state}`);

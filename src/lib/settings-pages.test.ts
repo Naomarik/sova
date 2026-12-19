@@ -12,6 +12,7 @@ import { declOf } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
 import { FORMS, FORM_TO_COME } from "./settings-forms/index";
 import { PAGES } from "./settings-pages/index";
+import { rebuiltScreens, screenComponent } from "./settings-kit/rebuilt.test.helper";
 
 type Equal<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
 const holds = <T extends true>(_: T): void => {};
@@ -212,7 +213,7 @@ test(`each page reset's typed label is its declaration's, matched by its mark (w
   assert.deepEqual(bad, []);
 });
 
-/** The kit's product files (pages, forms, rows, the model, the contracts) and the pilot screen. */
+/** The kit's product files (pages, forms, rows, the model, the contracts) and every rebuilt screen's component. */
 function kitProductFiles(): string[] {
   const root = join(import.meta.dirname, "..", "..");
   const inDir = (dir: string) =>
@@ -225,8 +226,12 @@ function kitProductFiles(): string[] {
     ...inDir("src/components/form"),
     ...inDir("src/lib/settings-kit"),
     ...inDir("shared/settings-kit"),
-    join(root, "src/components/AlignmentSettings.tsx"),
-    join(root, "src/lib/alignment-draft.ts"),
+    // Each rebuilt screen's component, as its R1 render test names it (what the screen imports follows from it).
+    ...rebuiltScreens().map((s) => {
+      const c = screenComponent(s);
+      assert.ok(c, `${s} is rebuilt but its R1 render test names no component (src/lib/settings-kit-r1-${s}.test.ts)`);
+      return c;
+    }),
   ];
 }
 

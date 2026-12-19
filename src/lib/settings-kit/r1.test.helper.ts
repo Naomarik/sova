@@ -26,7 +26,6 @@ import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
 import { createForm, createHeld } from "./form";
-import "./all-declarations.test.helper";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CACHE_DIR = join(ROOT, ".cache", "settings-kit-ssr");

@@ -38,7 +38,7 @@ export const PAGE = {
           ],
         },
         { view: "engine", parts: ["search.engine#not-checked", "search.engine#none", "search.engine#found"] },
-        { view: "foot", parts: ["search.start", "search.start#failed"] },
+        { view: "foot", parts: ["search.start#failed"] },
       ],
     },
     { id: "sources", items: [{ view: "sources", parts: ["search.sources#list"] }] },

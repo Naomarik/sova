@@ -10,7 +10,7 @@ import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import type { ConfirmAnswer, FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
-import { createAction } from "./settings-kit/actions";
+import { createAction, createActionPart } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 
@@ -1004,6 +1004,108 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.equal((field as never as { value(): unknown }).value(), false, "a second press works after the write lands");
   });
 
+  test("item 133: while its own write runs, a text, number, secret or part box is readOnly and aria-disabled (no native disabled), and keeps its DOM value", async () => {
+    let release!: () => void;
+    let wait = new Promise<void>((r) => (release = r));
+    // Text, number, secret: each in a staged form whose write hangs while another setting saves.
+    const cases: { id: "mesh.host-name" | "general.worker-priority" | "public-links.account-token"; label: string; draw: (field: unknown) => unknown; initial: unknown; next: unknown }[] = [
+      { id: "mesh.host-name", label: "text", draw: (field) => rows.TextRow({ field }), initial: "atlas", next: "borealis" },
+      { id: "general.worker-priority", label: "number", draw: (field) => rows.NumberRow({ field }), initial: 10, next: 12 },
+      { id: "public-links.account-token", label: "secret", draw: (field) => rows.TextRow({ field }), initial: "", next: "tok_0123456789abcdef" },
+    ];
+    for (const c of cases) {
+      wait = new Promise<void>((r) => (release = r));
+      const spec: FormSpec<any> = {
+        screen: c.id.slice(0, c.id.indexOf(".")) as never,
+        label: "Test",
+        save: "staged",
+        settings: [c.id],
+        read: async () => ({ values: { [c.id]: c.initial } }),
+        write: async () => {
+          await wait;
+          return { ok: true, read: { values: { [c.id]: c.next } } };
+        },
+      };
+      const form = createForm(spec, async () => new Response("{}"), plainCells, { available: () => true, outside: () => "account" });
+      await form.load();
+      const field = form.field(c.id);
+      if (c.label === "number") field.input("12");
+      else field.input(String(c.next));
+      const save = form.save();
+      await new Promise((r) => setTimeout(r, 0));
+      assert.equal(form.saving(), true, `${c.label}: write in flight`);
+      const out = html(() => c.draw(field));
+      const tag = /<(?:input|textarea)\b[^>]*>/.exec(out)?.[0] ?? "";
+      assert.match(tag, /\saria-disabled="true"/, `${c.label}: aria-disabled while its own write runs`);
+      assert.match(tag, /\sreadonly\b/i, `${c.label}: readOnly while held (blocks typing)`);
+      assert.ok(!/\sdisabled(?:=""|\s|>)/.test(tag), `${c.label}: no native disabled`);
+      release();
+      await save;
+      const after = html(() => c.draw(field));
+      assert.doesNotMatch(after, /\saria-disabled="true"|\sreadonly\b/i, `${c.label}: editable again once settled`);
+    }
+    // Part input: a TextRow over a part of a composite while the form saves.
+    const { elementsOf } = await import("./settings-kit/r1.test.helper");
+    void elementsOf;
+    wait = new Promise<void>((r) => (release = r));
+    const pform = createForm(
+      {
+        screen: "public-links",
+        label: "Public links",
+        save: "staged",
+        settings: ["public-links.gateway"],
+        read: async () => ({ values: { "public-links.gateway": { publicUrl: "https://a.example.com", port: 4802 } } } as never),
+        write: async () => {
+          await wait;
+          return { ok: true, read: { values: { "public-links.gateway": { publicUrl: "https://b.example.com", port: 4802 } } } as never };
+        },
+      },
+      async () => new Response("{}"),
+      plainCells,
+      { outside: () => "self" },
+    );
+    await pform.load();
+    const part = pform.part("public-links.gateway", { key: "publicUrl", label: "Public address", kind: "text", read: (w: unknown) => (w as { publicUrl?: string } | null)?.publicUrl, toValue: (w: unknown, v: unknown) => ({ ...((w as Record<string, unknown> | null) ?? {}), publicUrl: v }) } as never);
+    (part as unknown as { input(raw: string): void }).input("https://b.example.com");
+    const psave = pform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(pform.saving(), true);
+    const partOut = html(() => rows.TextRow({ field: part as never }));
+    const partTag = /<input\b[^>]*>/.exec(partOut)?.[0] ?? "";
+    assert.match(partTag, /\sreadonly\b/i, "part input readOnly while held");
+    assert.match(partTag, /\saria-disabled="true"/);
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(partTag));
+    release();
+    await psave;
+    // The onInput guard restores the DOM value while held, and applies nothing.
+    const kitForm = await importSsr(new URL("../components/form/index.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+    let applied = 0;
+    const el = { value: "57" };
+    assert.equal(kitForm.boxInput(el, true, "5", () => applied++), false, "held: not applied");
+    assert.equal(el.value, "5", "held: the DOM value is put back to what the box showed");
+    assert.equal(applied, 0, "held: nothing reaches the field");
+    const el2 = { value: "12" };
+    assert.equal(kitForm.boxInput(el2, false, "5", () => applied++), true, "not held: applied");
+    assert.equal(applied, 1);
+    // The confirm gate box is readOnly while the action runs.
+    const { action: declareAction } = await import("../../shared/settings/declare");
+    const gateDecl = declareAction({ id: "general.probe-gate-133", label: "Unlink Number", confirm: "Unlink it.", confirmGate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" }, effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }] } as never);
+    const runningGate = {
+      decl: gateDecl,
+      press: async () => ({ status: "saved" as const, notes: [] }),
+      running: () => true,
+      error: () => null,
+      disabled: () => null,
+      asking: () => ({ question: "Unlink it.", options: [], gate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" } }),
+      typed: () => "",
+      input: () => {},
+    };
+    const gateOut = html(() => rows.ButtonRow({ action: runningGate as never }));
+    const gateInput = /<input[^>]*id="general\.probe-gate-133-gate"[^>]*>/.exec(gateOut)?.[0] ?? "";
+    assert.match(gateInput, /\sreadonly\b/i, "the gate box is readOnly while the action runs");
+    assert.match(gateInput, /\saria-disabled="true"/, "the gate box is aria-disabled while the action runs");
+  });
+
   test("item 125: ButtonRow's root carries the action's mark around the opener and its inline confirm; the opener keeps a part mark or none", async () => {
     const { elementsOf, textOf } = await import("./settings-kit/r1.test.helper");
     const action = createAction(SETTINGS["outreach.unlink"], async () => ({ status: "saved", notes: [] }), (async () => new Response("{}")) as Transport, plainCells);
@@ -1165,5 +1267,52 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     const declared = html(() => rows.ButtonRow({ action: a({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(declared, "button"));
     assert.equal(attr(declared, "button", "aria-disabled"), undefined);
+  });
+});
+
+describe("part action row (item 52)", () => {
+  const withParts = declareAction({
+    id: "general.check-now",
+    label: "Check Now",
+    effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }],
+    parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again", confirm: "Try again?" }],
+  });
+  const noTransport: Transport = async () => Response.json({});
+
+  test("ButtonRow over an ActionPartBinding: the part's mark <action id>#<key>, its declared label, busy word, disabled why and refusal", async () => {
+    const part = createActionPart(withParts, "cancel", async () => ({ status: "refused", message: "Nothing was canceled.", partial: false }), noTransport, plainCells, { busy: "Canceling…" });
+    const out = html(() => rows.ButtonRow({ action: part } as never));
+    assert.match(out, /<div class="field row-button" data-row="general\.check-now#cancel" data-item="general\.check-now#cancel"[^>]*>/);
+    assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*>Cancel<\/button>/);
+    assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
+    // A refused press draws the reason on the part's row, as for a declared action.
+    await part.press(async () => true);
+    assert.match(html(() => rows.ButtonRow({ action: part } as never)), /<span class="field-error" role="alert">Nothing was canceled\.<\/span>/);
+    // Disabled says why for screen readers only.
+    const off = createActionPart(withParts, "cancel", async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { disabled: () => "Already canceled." });
+    const offOut = html(() => rows.ButtonRow({ action: off } as never));
+    assert.ok(hasDisabled(offOut, "button"));
+    assert.match(offOut, /<span class="visually-hidden row-why" id="action-general\.check-now#cancel-why">Already canceled\.<\/span>/);
+    // Running: its busy word, aria-busy and aria-disabled without native disabled (item 119).
+    let release!: () => void;
+    const hung = new Promise<void>((r) => (release = r));
+    const running = createActionPart(withParts, "cancel", async () => {
+      await hung;
+      return { status: "saved", notes: [] };
+    }, noTransport, plainCells, { busy: "Canceling…" });
+    const p = running.press(async () => true);
+    const busyOut = html(() => rows.ButtonRow({ action: running } as never));
+    assert.match(busyOut, /<button[^>]*aria-disabled="true"[^>]*aria-busy="true"[^>]*>Canceling…<\/button>/);
+    assert.ok(!hasDisabled(busyOut, "button"), "no native disabled while its own press runs");
+    release();
+    await p;
+    // A part with its own question draws its inline confirm with the part's marks (<base>#<key>#confirm/#now/#cancel).
+    const retry = createActionPart(withParts, "retry", async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    void retry.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const confirmOut = html(() => rows.ButtonRow({ action: retry } as never));
+    assert.match(confirmOut, /<div class="confirm" role="group" aria-label="Try Again\?" data-item="general\.check-now#retry#confirm">/);
+    assert.match(confirmOut, /<p>Try again\?<\/p>/);
+    assert.match(confirmOut, /data-item="general\.check-now#retry#now"[^>]*>Try Again<\/button>/);
+    assert.match(confirmOut, /data-item="general\.check-now#retry#cancel"[^>]*>Cancel<\/button>/);
   });
 });

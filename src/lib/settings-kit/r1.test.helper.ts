@@ -1282,6 +1282,14 @@ export interface FormState {
    * form's failure is then said under that one's `#failed` (a part's, or its composite's on the editor root).
    */
   edited?: string;
+  /** The server's reason for the failed save (the write's own message), when there was one. */
+  reason?: string;
+  /**
+   * The setting a refusal named (`SaveFailure.setting`) whose drawn row says it itself under `<setting>#refused` (role
+   * alert): the page's save-failed banner keeps its title alone. Left out, the banner says the reason and the
+   * unchanged sentence, and no row draws a refused line.
+   */
+  refused?: { setting: string };
 }
 
 /** The page in each state whose banners R1 reads. */
@@ -1305,6 +1313,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   const banner = (html: string, part: string) => elementsOf(html, `frame:${screen}#${part}`).map(textOf);
   const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
   const need = (ok: boolean, why: string) => void (ok || out.push(why));
+  const asSentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
   const failedRow = (html: string) => [...marksOf(html)].some((m) => m.endsWith("#failed"));
   // The edited one's own line: `<id>#failed`, a part's `<id>#<key>#failed`, or its composite's on the editor root.
   const editedRow = (f: FormState, what: string) => {
@@ -1314,7 +1323,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     need(marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`)), `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
   };
   const read = banner(r.readFailed.out, "load-error");
-  need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);
+  if (r.readFailed.sentences.length > 0) need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);
   if (r.readFailed.pageTitle !== undefined) need(says(read, r.readFailed.pageTitle), `the read-failed banner doesn't say "${r.readFailed.pageTitle}"`);
   for (const w of r.readFailed.sentences) {
     if (r.readFailed.pageTitle === undefined) need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
@@ -1330,8 +1339,20 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(failedRow(f.out), "an immediate form's failed save shows no <id>#failed on its row");
       editedRow(f, "failed save");
       need(failed.length === 0, "an immediate form's failed save is said again in a page banner");
+    } else if (f.refused) {
+      // A drawn row says the refusal itself (under <setting>#refused, role alert): the banner keeps its title alone.
+      const line = elementsOf(f.out, `${f.refused.setting}#refused`);
+      need(line.length === 1, `the refused save's row line is drawn ${line.length} times, not once under ${f.refused.setting}#refused`);
+      need(line.some((el) => /\srole="alert"/.test(el)), `${f.refused.setting}#refused isn't role="alert"`);
+      if (f.reason) need(line.some((el) => textOf(el).includes(asSentence(f.reason!))), `the refused row doesn't say the server's reason "${f.reason}"`);
+      need(says(failed, f.sentences.saveFailed), `the refused save's banner doesn't say its title "${f.sentences.saveFailed}"`);
+      if (f.reason) need(!says(failed, asSentence(f.reason)), `the refused save's banner says the server's reason again: "${asSentence(f.reason)}"`);
+      need(!says(failed, f.sentences.saveUnchanged), `the refused save's banner says "${f.sentences.saveUnchanged}" again`);
     } else {
+      const refusedMarks = [...marksOf(f.out)].filter((m) => m.endsWith("#refused"));
+      need(refusedMarks.length === 0, `a failed save no row says draws a refused line: ${refusedMarks.join(", ")}`);
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
+      if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
     }
   }
@@ -1341,6 +1362,11 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     need(failedRow(r.partial.out), "an immediate form's partial save shows no <id>#failed on its row");
     editedRow(r.partial, "partial save");
     need(part.length === 0, "an immediate form's partial save is said again in a page banner");
+  } else if (r.partial.refused) {
+    const line = elementsOf(r.partial.out, `${r.partial.refused.setting}#refused`);
+    need(line.some((el) => /\srole="alert"/.test(el)), `the partial save's refused row line isn't role="alert"`);
+    need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
+    need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
   } else {
     need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
     need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
@@ -1415,7 +1441,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       const outcome = await sendOf(form);
       assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
       assert.ok(form.error() !== null, `r1: ${screen}: the failed save set no form error`);
-      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms });
+      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms, reason: form.error()!.message });
     }
     assert.ok(failedStates.length > 0, noEdit("the save-failed state", lastBare));
     const failing = failedStates[0]!.form;
@@ -1517,7 +1543,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
         ready,
         readFailed: { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
         saveFailed: failedStates,
-        partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited },
+        partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited, ...(partForm.error()?.message ? { reason: partForm.error()!.message } : {}) },
         savedWithNotes: { out: savedWithNotes, sentences: sentencesOf(noted), immediate: noted.saves === "immediate" },
       }),
       `${screen}: banners that don't say what this screen says`,
@@ -1610,11 +1636,19 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
       if (!("row" in it)) continue;
       const d = declOf(it.row as string);
-      if (!d || !isSetting(d) || d.kind !== "choice") continue;
-      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined> } }).copy;
-      for (const value of d.choices ?? []) {
-        const key = value === null ? "null" : String(value);
-        const words = copy?.choices?.[key];
+      if (!d || !isSetting(d)) continue;
+      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined>; none?: { none: { label?: string; hint?: string; part?: string }; some: { label?: string; hint?: string; part?: string } } } }).copy;
+      // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
+      const expected: [string, { label?: string; hint?: string; part?: string } | undefined][] =
+        d.kind === "choice"
+          ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
+          : d.kind === "model" && copy?.none
+            ? [
+                ["none", copy.none.none],
+                ["model", copy.none.some],
+              ]
+            : [];
+      for (const [key, words] of expected) {
         const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
         if (!card) continue;
         cards.push(card);

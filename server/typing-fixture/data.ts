@@ -1,14 +1,15 @@
 /**
  * The typing fixture page the one Chrome file uses (`server/forms-dialog-frame-browser.integration.test.ts`): a
  * kit-drawn page over real declarations with one row for every control kind the declarations use (ROW_KINDS) and
- * both text shapes (one line and long with its count). It is never drawn by the app unless the test sets
- * `window.__settingsTypingFixture`: the Chrome file opens General, sets that flag, then opens the Alignment tab,
- * whose chunk draws this fixture instead of the real screen. Its form reads and writes an in-memory document; the
- * page exposes `window.__typingFixture.push(patch)`, which changes the document and reads the form again (a fresh
- * server read landing while someone is typing). Nothing here rides on the app's first load or its Settings frame.
+ * both text shapes (one line and long with its count). It is test-only: the Chrome file builds it as its own bundle
+ * (`server/typing-fixture/entry.tsx`, server/typing-fixture-build.test.helper.ts) and injects it over the open
+ * Settings dialog; the app's import graph never reaches this folder, and scripts/bundle-size.ts fails a build that
+ * holds it. Its form reads and writes an in-memory document; the page exposes `window.__typingFixture.push(patch)`,
+ * which changes the document and reads the form again (a fresh server read landing while someone is typing).
  */
-import type { Page } from "../../../shared/settings-kit/page";
-import type { FormRead, FormSpec, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { Page } from "../../shared/settings-kit/page";
+import { action } from "../../shared/settings/declare";
+import type { FormRead, FormSpec, Values, WriteAnswer } from "../../shared/settings-kit";
 
 /** The fixture's declarations: real ones, already declared for screens the app has. */
 export const TYPING_FIXTURE_IDS = [
@@ -104,5 +105,45 @@ export function typingFixtureSpec(server: TypingFixtureServer): FormSpec<TypingF
     settings: TYPING_FIXTURE_IDS,
     read: async () => server.read(),
     write: async (_t, next) => server.write(next),
+  };
+}
+
+/** Kit 119's Chrome check: a real immediate switch and a ButtonRow, over two test-only routes the file holds. */
+export const TYPING_FIXTURE_KIT119_ID = "general.context-approval" as const;
+export const TYPING_FIXTURE_ACTION_ID = "general.fixture-press" as const;
+export const TYPING_FIXTURE_ACTION = action({
+  id: TYPING_FIXTURE_ACTION_ID,
+  label: "Press fixture",
+  effects: [{ context: "page", when: "at-once", note: "the test-only typing fixture's button row", by: ["server/typing-fixture/Fixture.tsx"] }],
+});
+export const TYPING_FIXTURE_KIT119_PAGE = {
+  screen: "general",
+  intro: "The kit 119 fixture: one immediate switch and one button row.",
+  sections: [
+    {
+      id: "kit119",
+      title: "Kit 119 fixture",
+      items: [{ row: TYPING_FIXTURE_KIT119_ID }, { button: TYPING_FIXTURE_ACTION_ID }],
+    },
+  ],
+} as unknown as Page<"general">;
+
+/** The immediate switch's form: its write goes to /__kit119/switch, which the Chrome file holds with page.route. */
+export function typingFixtureKit119Spec(): FormSpec<typeof TYPING_FIXTURE_KIT119_ID> {
+  let saved = false;
+  return {
+    screen: "general",
+    label: "Kit 119 fixture",
+    save: "immediate",
+    settings: [TYPING_FIXTURE_KIT119_ID],
+    read: async () => ({ values: { [TYPING_FIXTURE_KIT119_ID]: saved } }),
+    write: async (t, next) => {
+      const value = next[TYPING_FIXTURE_KIT119_ID];
+      const r = await t("/__kit119/switch", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ value }) });
+      if (!r.ok) return { ok: false, outcome: "failed", message: "The kit 119 fixture save failed.", partial: false };
+      const body = (await r.json().catch(() => ({}))) as { value?: unknown };
+      saved = typeof body.value === "boolean" ? body.value : value;
+      return { ok: true, read: { values: { [TYPING_FIXTURE_KIT119_ID]: saved } } };
+    },
   };
 }

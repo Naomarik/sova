@@ -15,6 +15,7 @@ import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
 import { findTable, placedFacts, renderFindTable } from "./find-table-source";
+import { hitDesc } from "./find-label";
 import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
 import { kitDraws } from "./kit-drawn";
 import { drawsNothing, searchSectionsOfPages } from "./page-sections";
@@ -232,6 +233,18 @@ test("an item hit in an untitled section carries that section's id, and the tabl
   });
   assert.deepEqual(entries.filter((e) => e.kind === "section" && e.section === "untitled-block"), []);
   assert.deepEqual(find("untitled block", { values: {}, holds: {} }).filter((e) => e.screen === "alignment"), []);
+});
+
+test("a folded hit found by its section's heading shows the setting's name and the section's name on its line", () => {
+  const sections = (screen: string) => (screen === "public-links" ? [{ id: "through", title: "Through another computer", items: ["public-links.ingress-port"] }] : []);
+  const hit = searchSettings("Through another computer", { sections, visibility: () => ({ shown: true, available: true }) }).find((e) => e.section === "through")!;
+  assert.equal(hit.label, "Ingress port", "the one hit reads the setting's own name");
+  assert.equal(hit.sectionTitle, "Through another computer");
+  assert.equal(hitDesc(hit, "Public links", "Projects and sharing"), "In Public links · Through another computer", "the line names the heading too, so why it matched is on the row");
+  // A section hit already named by its label doesn't repeat the heading; a normal item hit still names its section.
+  assert.equal(hitDesc({ kind: "section", label: "Plan choices", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment");
+  assert.equal(hitDesc({ kind: "choice", label: "Eagerness", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment · Plan choices");
+  assert.equal(hitDesc({ kind: "screen", label: "Alignment" }, "Alignment", "Agent behavior"), "Agent behavior");
 });
 
 test("item 121: voice.device-settings declares its Apply and Revert buttons as parts with today's words, each with a find row", () => {

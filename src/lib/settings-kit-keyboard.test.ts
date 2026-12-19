@@ -187,7 +187,7 @@ test("KEY-008: a failed save says Couldn't save that., the reason and Nothing ch
   await form.save();
   assert.equal(form.error()?.message, "Expected { revision, document: { sets: [...] } }.");
   assert.deepEqual(field(form, "keyboard.sets").value(), defaultKeyboardSets().sets, "a failed save puts the confirmed keys back");
-  assert.equal(keys.effectiveChord("session.new"), null ?? keys.effectiveChord("session.new"));
+  assert.equal(keys.effectiveChord("session.new"), keys.defaultChordOf(keys.keyRow("session.new")), "the key table is back on the confirmed keys");
   const out = render(form);
   const lines = elementsOf(out, "keyboard.sets#failed");
   assert.ok(lines.length > 0, "the failure is drawn under keyboard.sets#failed");
@@ -256,7 +256,7 @@ test("the set actions: a new set copies the set in force and picks it here, rena
   assert.deepEqual(made.overrides, { "session.new": "Alt+Y" }, "a new set is a copy of the set in force");
   assert.equal(sc.naming(), null);
   assert.equal(ks.currentPick()?.id, "desk", "the new set is this browser's pick");
-  assert.equal(field(form, "keyboard.set").value()?.id, "desk");
+  assert.equal((field(form, "keyboard.set").value() as { id?: string } | null)?.id, "desk");
   assert.equal(keys.effectiveChord("session.new"), "Alt+Y");
   assert.equal(await said(), "Made the set Desk; it's in force in this browser now.");
 
@@ -432,7 +432,7 @@ test("a key taken by another action asks first: one question, Swap Keys exchange
   await clash.sc.keepKeyWith("session.new", [{ ...keys.keyRow("session.archive") }]);
   assert.equal(clash.s.puts.length, 1);
   assert.deepEqual(clash.s.puts[0]!.sets[0]!.overrides, { "session.new": "Alt+J" }, "the other row loses its key (its own default is no key)");
-  assert.equal(ks.chordIn(clash.s.puts[0]!.sets[0]!, ks.rowOf("session.archive")!), null);
+  assert.equal(ks.chordIn(clash.s.puts[0]!.sets[0]! as unknown as import("../../shared/keyboard-sets").KeyboardSet, ks.rowOf("session.archive")!), null);
 });
 
 test("a key the browser uses asks before it's saved: Use It Anyway saves it, Cancel leaves it; Reset warns the same way", async () => {

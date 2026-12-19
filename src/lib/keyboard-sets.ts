@@ -74,9 +74,21 @@ function writePick(p: Pick | null): void {
 
 const [pick, setPick] = createSignal<Pick | null>(readPick());
 
+/** This browser's pick right now (reactive), or null: the first set. The client source's read of `keyboard.set`. */
+export const currentPick = (): Pick | null => pick();
+
+/** Write this browser's pick as `keyboard.set` saves it: stored here alone (never on the server), in force at once.
+    A pick that is gone from the sets falls back to the first set through `activeSet`. */
+export function writePickChoice(p: Pick | null): void {
+  writePick(p);
+  setNotice(null);
+  dropUndo();
+  const d = doc();
+  if (d) putInForce(activeSet(d));
+}
+
 /** Forget this browser's pick: the first set is in force (a set deleted here that was the pick). */
 export const forgetPick = (): void => writePick(null);
-
 /** The set in force in this browser: its pick (`picked`, reactive by default), else the first set. The pick is never
     in the shared document, so each browser keeps its own. */
 export const activeSet = (doc: KeyboardSets, picked: string | null = pick()?.id ?? null): KeyboardSet => doc.sets.find((s) => s.id === picked) ?? doc.sets[0]!;
@@ -206,6 +218,42 @@ let undoTurn = 0;
 function dropUndo(): void {
   undoTurn++;
   setUndo(null);
+}
+
+/** What the last accepted answer holds: the revision and document the server last confirmed (a read or a save's
+    answer), or null before the first read. The form's read and write read this (the client source's confirmed read). */
+export const confirmedSets = (): { revision: number; document: KeyboardSets } | null => confirmed;
+
+/** Take a read or a save's answer through the module (as loadKeyboardSets and saveKeyboardSets do): confirmed,
+    read-only, damaged notice, the sets shown with this browser's pick fallback, and the keys put in force. The form's
+    read and write hand it every answer, so the page's own save is the only path. */
+export function applyKeyboardSetsAnswer(a: KeyboardSetsAnswer): void {
+  accept(a);
+}
+
+/** Show the last confirmed document again: the keys in force go back to it (a failed save). */
+export function restoreConfirmed(): void {
+  if (confirmed) show(confirmed.document);
+}
+
+/** A line in Settings → Keyboard's notice slot (the saved file changed elsewhere while this save ran). */
+export const setKeyboardNotice = (line: string | null): void => void setNotice(line);
+
+/** A save through the page's form starts: any Undo offer goes, an old notice clears, and a background read that runs
+    meanwhile is dropped (it would put an older answer over this save's). Call the answer when the save is over. */
+export function noteSetsSaveStarted(): () => void {
+  dropUndo();
+  setNotice(null);
+  pending++;
+  savesStarted++;
+  return () => {
+    pending--;
+  };
+}
+
+/** Offer Undo of Reset All Keys (the one set as it was), at the revision the landed save was at. */
+export function offerResetUndo(before: KeyboardSet): void {
+  if (confirmed) setUndo({ before, revision: confirmed.revision });
 }
 
 /** Take a read or a refusal's answer as the server's state. */

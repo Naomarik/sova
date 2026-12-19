@@ -57,7 +57,8 @@ export function DisclosureRow(props: DisclosureRowProps) {
             class="button button-sm"
             data-item={id}
             title={props.title}
-            disabled={loading() || why() !== null}
+            disabled={why() !== null}
+            aria-disabled={loading() || why() !== null ? "true" : undefined}
             aria-busy={loading() ? "true" : undefined}
             aria-describedby={why() !== null ? whyId : undefined}
             onClick={(e) => void press(e)}

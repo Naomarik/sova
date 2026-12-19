@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, Fact, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -251,12 +251,16 @@ export interface PartDecl<P> {
 
 /**
  * A part of a composite's field, made only by its form (`FormBinding.part`). Every accessor means what the field's
- * does, over the part: `saved()` is the part of the read value, `dirty()` the part changed, `shown()` and `atOnce()`
- * the composite's. No `toDefault`: a composite goes back to its default whole.
+ * does, over the part: `saved()` is the part of the read value, `dirty()` the part changed, `shown()` the composite's.
+ * Its save result belongs to the part the save wrote (item 94): `atOnce()` is the composite's result only when the
+ * last save wrote this part, else null, and `written()` says whether the last save wrote it. No `toDefault`: a
+ * composite goes back to its default whole.
  */
 export interface PartBinding<P> extends Omit<FieldBinding<P>, typeof madeByForm | "decl" | "toDefault"> {
   readonly [madeByForm]: "part";
   readonly decl: PartDecl<P>;
+  /** Whether the form's last save wrote this part (it was changed in the value that save sent); false before any. */
+  written(): boolean;
 }
 
 /** What a row is drawn over: a declared setting's field, or a part of a composite's. */
@@ -314,8 +318,21 @@ export interface DisclosureRowProps {
   title?: string;
 }
 
-/** A confirm's answer: go ahead or not, and each option's value by key. A plain boolean is yes/no with the defaults. */
-export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>> };
+/** A confirm's question (item 65): one line, or several paragraphs (General's restart/upgrade/go-back confirms). */
+export type ConfirmQuestion = string | readonly string[];
+
+/** What an action's confirm is asking now (item 65): its question (one string or lines), its offered options and its gate. */
+export interface ConfirmAsk {
+  question: ConfirmQuestion;
+  options: readonly ConfirmOptionAsk[];
+  gate?: ConfirmGate;
+}
+
+/**
+ * A confirm's answer: go ahead or not, each option's value by key, and (item 110) a typed-word gate's text. A plain
+ * boolean is yes/no with the defaults and no typed text.
+ */
+export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>>; typed?: string };
 
 /**
  * A button's row: its declaration (label, confirm question, options, effects) and its press. `press` asks first
@@ -324,14 +341,26 @@ export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<s
 export interface ActionBinding {
   readonly decl: Action;
   /**
-   * Asks first, through `ask(question, options)`: the declaration's confirm words (or the screen's built ones) and its
-   * `confirmOptions` (empty when none). `ask` answers the yes/no and each option's value; a plain boolean leaves each
-   * option at its `default`. While it runs, `running()` is true and a second press is skipped as busy.
+   * Asks first, through `ask(question, options, gate?)`: the declaration's confirm words (or the screen's built ones,
+   * one string or lines: item 65), its `confirmOptions` (empty when none) and its `confirmGate` (item 110). `ask`
+   * answers the yes/no, each option's value and any typed gate text; a plain boolean leaves each option at its
+   * `default`. While it runs, `running()` is true and a second press is skipped as busy; while an ask is open, a second
+   * press is skipped too.
    */
-  press(ask: (question: string, options: readonly ConfirmOptionAsk[]) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
+  press(ask: (question: ConfirmQuestion, options: readonly ConfirmOptionAsk[], gate?: ConfirmGate) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
   running(): boolean;
   error(): SaveFailure | null;
   disabled(): string | null;
+  /**
+   * The confirm asking now (item 65): its question, offered options and gate; null when no confirm is open. Set when
+   * the press asks and cleared by the answer, a cancel and the visit's end; a screen's named state opens a confirm by
+   * calling the binding's press with an ask that doesn't answer yet.
+   */
+  asking(): ConfirmAsk | null;
+  /** The typed-word gate's text now (item 110); empty until typed, reset on open, cancel, answer and the visit's end. */
+  typed(): string;
+  /** Type into the gate (item 110). */
+  input(raw: string): void;
 }
 
 /** One option's words, for a choice row. `part`: its parity part, when it isn't the value ("technical" for "default"). */
@@ -394,6 +423,12 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
+   * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
+   * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
+   * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.
+   */
+  byState?: { readonly [K in string]?: string };
+  /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */
@@ -445,6 +480,23 @@ export interface FactRowProps {
 export interface ButtonRowProps {
   action: ActionBinding;
   hint?: string;
+  /**
+   * Words and part names for the inline confirm (item 65): each button's words left out is the action's label /
+   * "Cancel"; `parts` names the marks' parts after the action's id — `question` (default "confirm", the group with
+   * question, gate and options), `yes` (default "now") and `cancel` (default "cancel"). Plain data, never functions.
+   */
+  confirmCopy?: {
+    confirm?: string;
+    cancel?: string;
+    parts?: { question?: string; yes?: string; cancel?: string };
+  };
+  /**
+   * One more declared action drawn inside the confirm beside the confirm and cancel buttons (General's "Read Their
+   * Notes", general.version#read-notes): its own ButtonRow with its own mark and label from its declaration, disabled
+   * while it or the confirm's action runs; not drawn outside the confirm. Its own ask is skipped: it runs where the
+   * confirm already is.
+   */
+  confirmAction?: ActionBinding;
   /**
    * Its visible words in this place, instead of the declaration's label (item 82: "Manage office", "Retry", a view's
    * live "Shortening 37 titles…"), and its accessible name unless `name` is given. Plain data, read on each render.

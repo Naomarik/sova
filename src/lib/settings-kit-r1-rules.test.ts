@@ -349,6 +349,43 @@ test("R1 reads every banner sentence as the screen says it (formWordsOf): its ow
   );
 });
 
+test("item 72: R1 reads a form's savePartial sentence on a save that landed in part, and only there", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS, OWN_WORDS, PARTIAL_WORDS } = await import("./settings-kit/r1-options.test.helper");
+  const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "PARTIAL_WORDS" });
+  const specs = [OPTIONS_SPECS[1]!];
+  assert.equal(screen.sentencesOf({} as never).savePartial, PARTIAL_WORDS.savePartial, "R1's sentences carry the screen's savePartial sentence");
+  assert.deepEqual(await bannerCheck(screen, specs, PARTIAL_WORDS), [], "a partial save says the form's savePartial sentence after the reason");
+  // The sentence missing from the partial save's banner: red.
+  const stripped = (out: string) => out.split(PARTIAL_WORDS.savePartial).join("");
+  assert.deepEqual(await bannerCheck(screen, specs, PARTIAL_WORDS, stripped), [`the partial save doesn't say "${PARTIAL_WORDS.savePartial}"`], "a partial save that drops its savePartial sentence is red");
+  // A page showing the kit's default words where the screen set savePartial: the partial save says no sentence, so red.
+  assert.deepEqual(
+    await bannerCheck(screen, specs, { readFailed: PARTIAL_WORDS.readFailed, readUnchanged: PARTIAL_WORDS.readUnchanged, saveFailed: PARTIAL_WORDS.saveFailed, saveUnchanged: PARTIAL_WORDS.saveUnchanged }),
+    [`the partial save doesn't say "${PARTIAL_WORDS.savePartial}"`],
+    "savePartial is the screen's own words: the kit sets none",
+  );
+  // Left out (a screen with no savePartial words): the partial save says the reason alone and passes.
+  const own = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
+  assert.equal(own.sentencesOf({} as never).savePartial, undefined, "no savePartial sentence unless the screen sets one");
+  assert.deepEqual(await bannerCheck(own, specs, OWN_WORDS), [], "without savePartial the reason-only partial banner passes");
+  // A save that landed nothing says no savePartial sentence: red if its banner carries it.
+  const { bannerProblems } = await import("./settings-kit/r1.test.helper");
+  const sentences = { ...PARTIAL_WORDS, readUnchanged: PARTIAL_WORDS.readUnchanged, savedWithNotes: "Saved, with notes." };
+  const empty = "<div></div>";
+  const base = {
+    ready: empty,
+    readFailed: { out: empty, sentences: [] },
+    partial: { out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} one part. ${sentences.savePartial}</div>`, sentences, immediate: false },
+    savedWithNotes: { out: empty, sentences, immediate: false },
+  };
+  const failedSays = bannerProblems("alignment", {
+    ...base,
+    saveFailed: [{ out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} boom. ${sentences.savePartial}</div>`, sentences, immediate: false }],
+  });
+  assert.ok(failedSays.some((p) => p.includes(`a save that landed nothing says "${sentences.savePartial}"`)), `a failed save saying savePartial is red: ${failedSays.join(" | ")}`);
+});
+
 test("R1 reads each form's banners against that form's own words (PageWords per form): two forms, two save-failed titles", async () => {
   const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS, PER_FORM_WORDS } = await import("./settings-kit/r1-options.test.helper");
@@ -686,6 +723,10 @@ test("R1 over an immediate composite: its failed change is said on the edited pa
       ],
       variant,
     );
+    // Item 94: the same failure also drawn on another part row of the composite is red (only the part the save wrote).
+    const dup = banners({ ...state, out: `${out}<span data-item="${fx.TRUST}#other#failed"></span>` });
+    assert.ok(dup.every((p) => p.includes(`is also drawn on another row: ${fx.TRUST}#other#failed`)), `${variant}: another part's failed mark is red: ${dup.join(" | ")}`);
+    assert.equal(dup.length, 2, variant);
   }
 });
 
@@ -698,11 +739,20 @@ test("R1 over composites while their form saves: each part row's controls are of
   const leftOn = (forms: Forms) => {
     const out = draw(forms);
     const row = r1.elementsOf(out, port)[0]!;
-    return out.replace(row, row.replace(/(<input\b[^>]*?)\sdisabled(?:="")?/, "$1"));
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\saria-disabled="true"/, "$1"));
   };
   const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
   assert.equal(on.problems.length, 1);
   assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
+  // Item 119: a box drawn with the native disabled attribute while its own form saves is red too (focus would drop).
+  const nativeOff = (forms: Forms) => {
+    const out = draw(forms);
+    const row = r1.elementsOf(out, port)[0]!;
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\saria-disabled="true"/, '$1 disabled=""'));
+  };
+  const nat = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), nativeOff);
+  assert.equal(nat.problems.length, 1);
+  assert.match(nat.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) uses native disabled while its own form saves`));
 });
 
 test("R1 primes a list composite's parts from the named state R1Parts.primeFrom names: with none, its empty list binds nothing and the message says where to name it", async () => {
@@ -940,6 +990,34 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
   assert.doesNotMatch(working.out, /#options-unchecked/, "a working offer read draws no couldn't-check banner");
 });
 
+test("item 115: R1 passes the screen's probe answers to PageView, and a named state's override drives a section's page condition", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const fixture = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await r1.loadR1Screen("voice", { component: fixture, words: "PROBE_WORDS", probe: "PROBE", states: "PROBE_STATES" });
+  assert.equal(typeof screen.probe, "function", "R1 reads the screen's probe export");
+  await assert.rejects(
+    () => r1.loadR1Screen("voice", { component: fixture, words: "PROBE_WORDS", probe: "NO_SUCH_PROBE" }),
+    /exports no probe "NO_SUCH_PROBE"/,
+  );
+  const specs = [{ screen: "voice", label: "Voice", save: "immediate", settings: ["voice.device-settings"] }] as never;
+  const page = {
+    screen: "voice",
+    sections: [
+      { id: "setup", title: "Setup", when: { setting: "voice.status", in: ["not-installed", "installing"] }, items: [] },
+      { id: "engine", title: "Engine", when: { setting: "voice.status", equals: "ready" }, items: [] },
+    ],
+  } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const ready = named.find((n) => n.name === "probe-ready")!;
+  const setup = named.find((n) => n.name === "probe-not-installed")!;
+  assert.match(ready.out, /data-section="engine"/);
+  assert.doesNotMatch(ready.out, /data-section="setup"/);
+  assert.match(setup.out, /data-section="setup"/);
+  assert.doesNotMatch(setup.out, /data-section="engine"/);
+});
+
 test("item 111: an R1 named state holding an action error, rendered after another state, keeps its error (the SSR visit end doesn't clear it); endVisit still clears it on leaving", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   // @ts-expect-error untyped .mjs import
@@ -979,4 +1057,33 @@ test("desk 2 (c): R1's named states tick once before each state's enter, so the 
   const held = named.find((n) => n.name === "cleanup-held")!;
   assert.ok(held.out.includes(">disposed,prepared<"), `the previous state's cleanup ran after the next state's enter: ${held.out}`);
   assert.ok(!held.out.includes("prepared,disposed"), "the prepared value was wiped by the previous state's deferred cleanup");
+});
+
+test("item 65: R1 confirms an open confirm draws every question line, its own yes and cancel buttons, and a confirmAction labelled from its declaration", async () => {
+  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
+  const { createAction } = await import("./settings-kit/actions");
+  const { plainCells } = await import("./settings-kit/cells");
+  const { action: declareAction } = await import("../../shared/settings/declare");
+  const decl = declareAction({
+    id: "general.probe-confirm-r1",
+    label: "Restart Sova",
+    confirm: "ignored",
+    confirmBy: { module: "src/lib/restart.ts", name: "restartConfirmText" },
+    effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }],
+  });
+  const action = createAction(decl, async () => ({ status: "saved", notes: [] }), (async () => Response.json({})) as never, plainCells, { question: () => ["First line.", "Second line."] });
+  void action.press(() => new Promise(() => {}));
+  const good =
+    '<div class="confirm" role="group" aria-label="Restart Sova?" data-item="general.probe-confirm-r1#confirm"><p>First line.</p><p>Second line.</p><div class="confirm-actions"><button type="button" class="button" data-item="general.probe-confirm-r1#now">Restart Sova</button><button type="button" class="button button-ghost" data-item="general.probe-confirm-r1#cancel">Cancel</button></div><div class="field row-button"><button type="button" class="button" data-item="general.check-now">Check Now</button></div></div>';
+  assert.deepEqual(confirmProblems("general", good, [action]), [], "all lines, both buttons and the confirmAction labelled from its declaration pass");
+  assert.deepEqual(confirmProblems("general", good.replace("<p>Second line.</p>", ""), [action]), ['confirm general.probe-confirm-r1: its question line "Second line." isn\'t drawn inside the confirm group']);
+  assert.deepEqual(confirmProblems("general", good.replace(/data-item="general\.probe-confirm-r1#cancel"/, 'data-item="other"'), [action]), [
+    "confirm general.probe-confirm-r1: draws 1 of its own buttons inside the confirm group (a yes button and a cancel button are expected)",
+  ]);
+  assert.deepEqual(confirmProblems("general", good.replace(">Check Now<", ">Check<"), [action]), [
+    'confirm general.probe-confirm-r1: the action general.check-now inside the confirm isn\'t labelled from its declaration ("Check Now"): "Check"',
+  ]);
+  assert.deepEqual(confirmProblems("general", "<p>nothing</p>", [action]), ['confirm general.probe-confirm-r1: its confirm group (role="group" marked general.probe-confirm-r1#<part>) isn\'t drawn']);
+  // No open confirm (nothing asking): no checks.
+  assert.deepEqual(confirmProblems("general", "<p>nothing</p>", []), []);
 });

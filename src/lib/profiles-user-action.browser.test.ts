@@ -1,16 +1,20 @@
 // Run: pnpm test -- src/lib/profiles-user-action.browser.test.ts
 // Settings → Profiles' user-action imports (scripts/user-action-imports.json): the Starts tab body
-// (./profiles-starts-body) and the open-row worker details (./profiles-worker-details) load only after their clicks.
+// (./profiles-starts-body) and the open-row worker details (./profiles-worker-details) load only after their clicks,
+// or on mount at the way-in addresses that open them directly (the Starts section address
+// #/settings/profiles/section/starts, and the Spec writer address #/settings/profiles/section/spec).
 // Mounts the real screen (ProfilesSettingsSection) through Solid's universal renderer over the shared unit DOM shim
 // (src/lib/test-dom-shim.test.helper.ts): opening Profiles loads neither module; clicking the When a Chat Starts tab
 // loads its body with focus staying on the tab; clicking back to Models and toggling the Planning row loads the worker
-// details with aria-expanded true and focus staying on the toggle. Frame's Kit 119 case covers browser focus.
-// Time (R6): 2-4 s fresh: babel-preset-solid compiles the screen/kit .tsx graph once per run (no browser, no socket).
+// details with aria-expanded true and focus staying on the toggle; mounting at the Spec address loads the details on
+// open. Frame's Kit 119 case covers browser focus.
+// Time (R6): ~3–5 s fresh: babel-preset-solid compiles the screen/kit .tsx graph for the universal renderer once per
+// run (no browser, no socket); the tests themselves are milliseconds.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { listingFixture } from "./profiles-test-fixture.test.helper";
 import { createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, mouseClick, textOf, type DomNode } from "./test-dom-shim.test.helper";
 
@@ -24,12 +28,18 @@ const until = async (what: string, check: () => boolean, tries = 300): Promise<v
   assert.fail(`${what}: never happened`);
 };
 
+// Way-in addresses (scripts/user-action-imports.json): the Starts tab body opens on mount at the Starts section
+// address; the worker details open on mount at the Spec writer address (PRF-061).
+const STARTS_ADDRESS = "#/settings/profiles/section/starts";
+const SPEC_ADDRESS = "#/settings/profiles/section/spec";
+
 const realFetch = globalThis.fetch;
 after(() => {
   globalThis.fetch = realFetch;
 });
 
-test("opening Profiles loads neither lazy chunk; each loads only after its click, keeping focus and aria-expanded", async () => {
+test("opening Profiles loads neither lazy chunk; each loads only after its click, or on mount at the Spec address, keeping focus and aria-expanded", async () => {
+  assert.ok(STARTS_ADDRESS.includes("/section/starts") && SPEC_ADDRESS.includes("/section/spec"));
   const world = listingFixture();
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -42,6 +52,8 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
   const compiler = createUniversalCompiler(ROOT);
   const root = makeNode(doc, "root");
   doc.setRoot(root);
+  let dispose: (() => void) | null = null;
+  let dispose2: (() => void) | null = null;
   try {
     const shim = (await import(compiler.shimUrl)) as { render(fn: () => unknown, parent: DomNode): () => void };
     const solid = await import("solid-js");
@@ -55,38 +67,51 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     const lazy = (await import(compiler.compile(fileURLToPath(new URL("./profiles-lazy.tsx", import.meta.url))))) as {
       startsBodyNow: () => unknown;
       workerDetailsNow: () => unknown;
+      resetProfilesLazy: () => void;
     };
-    const dispose = shim.render(() => solid.createComponent(screen.ProfilesSettingsSection as never, { cwd: "/work" } as never), root);
-    try {
-      await until("Profiles loaded its listing and editor", () => doc.getElementById("profile-editor-tab-start") !== null);
-      assert.equal(lazy.startsBodyNow(), null, "./profiles-starts-body is not loaded on open");
-      assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded on open");
-      assert.ok(!textOf(root).includes("Mode and add-ons are where a chat begins"), "the Starts body is not drawn on open");
+    const nav = (await import(fileURLToPath(new URL("./settings-nav.ts", import.meta.url)))) as { openProfiles(opts: { section?: "spec" }): void };
 
-      // The When a Chat Starts tab click loads ./profiles-starts-body; focus stays on the tab.
-      const startTab = doc.getElementById("profile-editor-tab-start")!;
-      mouseClick(doc, startTab);
-      await until("./profiles-starts-body loads after the When a Chat Starts tab click", () => lazy.startsBodyNow() !== null);
-      await until("the Starts body is drawn", () => textOf(root).includes("Mode and add-ons are where a chat begins"));
-      assert.equal(doc.activeElement, startTab, "focus stays on the Starts tab after the chunk arrives");
+    dispose = shim.render(() => solid.createComponent(screen.ProfilesSettingsSection as never, { cwd: "/work" } as never), root);
+    await until("Profiles loaded its listing and editor", () => doc.getElementById("profile-editor-tab-start") !== null);
+    assert.equal(lazy.startsBodyNow(), null, "./profiles-starts-body is not loaded on open");
+    assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded on open");
+    assert.ok(!textOf(root).includes("Mode and add-ons are where a chat begins"), "the Starts body is not drawn on open");
 
-      // Back to Models, then a role row toggle loads ./profiles-worker-details; aria-expanded and focus hold.
-      const modelsTab = doc.getElementById("profile-editor-tab-models")!;
-      mouseClick(doc, modelsTab);
-      await tick(10);
-      const planning = findAll(root, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-local"] === "Role Row" && textOf(n).trim() === "Planning")[0];
-      assert.ok(planning, "the Planning row toggle is drawn");
-      assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded before the toggle");
-      assert.equal(planning!.props?.["aria-expanded"], false);
-      mouseClick(doc, planning!);
-      await until("./profiles-worker-details loads after the Planning row toggle", () => lazy.workerDetailsNow() !== null);
-      await until("the worker row is drawn", () => findAll(root, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#delegate-planning-primary:")).length > 0);
-      assert.equal(planning!.props?.["aria-expanded"], true, "the row toggle keeps today's aria-expanded");
-      assert.equal(doc.activeElement, planning, "focus stays on the row toggle after the chunk arrives");
-    } finally {
-      dispose();
-    }
+    // The When a Chat Starts tab click loads ./profiles-starts-body; focus stays on the tab.
+    const startTab = doc.getElementById("profile-editor-tab-start")!;
+    mouseClick(doc, startTab);
+    await until("./profiles-starts-body loads after the When a Chat Starts tab click", () => lazy.startsBodyNow() !== null);
+    await until("the Starts body is drawn", () => textOf(root).includes("Mode and add-ons are where a chat begins"));
+    assert.equal(doc.activeElement, startTab, "focus stays on the Starts tab after the chunk arrives");
+
+    // Back to Models, then a role row toggle loads ./profiles-worker-details; aria-expanded and focus hold.
+    const modelsTab = doc.getElementById("profile-editor-tab-models")!;
+    mouseClick(doc, modelsTab);
+    await tick(10);
+    const planning = findAll(root, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-local"] === "Role Row" && textOf(n).trim() === "Planning")[0];
+    assert.ok(planning, "the Planning row toggle is drawn");
+    assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded before the toggle");
+    assert.equal(planning!.props?.["aria-expanded"], false);
+    mouseClick(doc, planning!);
+    await until("./profiles-worker-details loads after the Planning row toggle", () => lazy.workerDetailsNow() !== null);
+    await until("the worker row is drawn", () => findAll(root, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#delegate-planning-primary:")).length > 0);
+    assert.equal(planning!.props?.["aria-expanded"], true, "the row toggle keeps today's aria-expanded");
+    assert.equal(doc.activeElement, planning, "focus stays on the row toggle after the chunk arrives");
+    dispose();
+    dispose = null;
+
+    // The Spec writer address opens its row on mount, so the worker details load as an open there.
+    lazy.resetProfilesLazy();
+    nav.openProfiles({ section: "spec" });
+    const root2 = makeNode(doc, "root");
+    doc.setRoot(root2);
+    dispose2 = shim.render(() => solid.createComponent(screen.ProfilesSettingsSection as never, { cwd: "/work" } as never), root2);
+    await until("the Spec address opens the Spec writer row", () => findAll(root2, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#spec-on:")).length > 0);
+    assert.notEqual(lazy.workerDetailsNow(), null, "the Spec address loads ./profiles-worker-details on mount");
+    assert.equal(lazy.startsBodyNow(), null, "the Spec address does not load ./profiles-starts-body");
   } finally {
+    dispose2?.();
+    dispose?.();
     restore();
     compiler.dispose();
   }

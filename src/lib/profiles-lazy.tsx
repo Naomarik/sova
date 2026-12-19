@@ -17,6 +17,11 @@ export const workerDetailsNow = workerDetails;
 export const registerStartsBody = (component: unknown): void => void setStartsBody(() => component);
 /** Registers loaded worker details (the loader's own, or the render check's precompiled one). */
 export const registerWorkerDetails = (component: unknown): void => void setWorkerDetails(() => component);
+/** Forgets both loaded bodies (the unit DOM test mounts a fresh screen for its second address). */
+export const resetProfilesLazy = (): void => {
+  setStartsBody(() => null);
+  setWorkerDetails(() => null);
+};
 
 export const loadStartsBody = async () => {
   const m = await import(/* user-action */ "./profiles-starts-body");

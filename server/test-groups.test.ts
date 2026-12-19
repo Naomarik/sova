@@ -126,6 +126,30 @@ describe("what a landing runs", () => {
     }
   });
 
+  test("the one Chrome file's own frame stylesheet, trap, find and kit folders run Forms in a browser", () => {
+    const chrome = "server/forms-dialog-frame-browser.integration.test.ts";
+    for (const f of [
+      "src/components/SettingsDialog.css",
+      "src/lib/trap-focus.ts",
+      "src/lib/settings/find-core.ts",
+      "src/lib/settings/find-keys.ts",
+      "src/lib/settings/find-label.ts",
+      "src/lib/settings/pages/alignment.ts",
+      "src/lib/settings-kit/form.ts",
+      "src/lib/settings-pages/alignment.ts",
+      "src/lib/settings-forms/alignment.ts",
+      "shared/settings/alignment.ts",
+      "shared/settings-kit/field.ts",
+    ]) {
+      assert.deepEqual(triggersHit([f]).forms, [f], `${f} triggers forms`);
+      for (const mode of ["landing", "changed"] as const) {
+        const r = selectFiles([chrome, everyday], [f], { mode });
+        assert.ok(r.ran.includes("forms"), `${f} (${mode}) runs forms`);
+        assert.ok(r.files.includes(chrome), `${f} (${mode}) selects the Chrome file`);
+      }
+    }
+  });
+
   test("Forms in a browser keeps the Chrome files left on disk: they fire on form code and kept screen parts, and not on server/updates/routes.ts", () => {
     // The files the group still runs, read from disk: settings-browser and each area's forms-<area>-browser file.
     const chrome = ["server/settings-browser.integration.test.ts", ...globSync("server/forms-*browser.integration.test.ts", { cwd: REPO })].sort();

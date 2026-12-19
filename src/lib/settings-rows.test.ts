@@ -997,6 +997,18 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.equal((field as never as { value(): unknown }).value(), false, "a second press works after the write lands");
   });
 
+  test("item 128: a change on an ignored (aria-disabled) checkbox/switch snaps the box back to what it showed and applies nothing", async () => {
+    let applied = 0;
+    const box = { checked: true };
+    assert.equal(rows.checkboxChange(box, false, true, () => applied++), false, "the ignored change reports not applied");
+    assert.equal(box.checked, false, "the box is put back to its pre-event state so nothing visibly flips");
+    assert.equal(applied, 0, "nothing is picked");
+    const box2 = { checked: true };
+    assert.equal(rows.checkboxChange(box2, false, false, () => applied++), true, "a change while on is applied");
+    assert.equal(applied, 1);
+    assert.equal(box2.checked, true, "the box keeps the change it made");
+  });
+
   test("item 124: a secret box over a part keeps what was typed after an unrelated switch saves (the box draws the typed text, never the read)", async () => {
     const HOST = "decisions.jev-key" as const;
     const B = "general.summary-line" as const;

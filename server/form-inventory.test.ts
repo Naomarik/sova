@@ -10,14 +10,15 @@
 // It also holds rule R1 (settings methodology, section 3): on a rebuilt settings screen every control
 // is a kit row over a field binding. A bypass is structural, not read for meaning: a hand-drawn
 // control, or any component tag written with a raw `value`, `checked`, `onInput` or `onChange` (the
-// screen's own copy of a value or its own handler, instead of the field model's). Today's settings
-// screens are listed below in the shrinking baseline; each screen that moves to kit rows comes off it,
-// and a new screen file (one that imports the declarations or lives in src/components/settings/) must
-// have no bypass at all.
+// screen's own copy of a value or its own handler, instead of the field model's). A screen is rebuilt
+// when its page (src/lib/settings-pages/<screen>.ts) has sections; its drawing files must have no
+// bypass. Today's settings screens are listed below in the shrinking baseline; each screen that moves
+// to kit rows comes off it.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+import { PAGES } from "../src/lib/settings-pages/index";
 
 const ROOT = join(import.meta.dirname, "..");
 const KIT = "src/components/form/";
@@ -195,20 +196,37 @@ function r1Bypasses(file: string, text: string): string[] {
   return hits;
 }
 
+/** Screens rebuilt so far: their page (src/lib/settings-pages/<screen>.ts) has sections. */
+function rebuiltScreens(): Set<string> {
+  return new Set(Object.values(PAGES).filter((p) => p.sections.length > 0).map((p) => p.screen));
+}
+
 /**
- * Files of rebuilt settings screens: a .tsx outside the kit that imports the declarations, or lives
- * under src/components/settings/, and is not one of today's screens still in the baseline.
+ * Files that draw a rebuilt screen: a .tsx outside the kit, not one of today's baseline files, that
+ * imports the kit contracts (shared/settings-kit), a rebuilt screen's page module
+ * (settings-pages/<screen>), its declarations (shared/settings/<screen>), or is named for it
+ * (<screen>.tsx, <screen>Settings.tsx): the screen's own component, never the kit's rows.
  */
-function rebuiltScreenFiles(): string[] {
+function rebuiltScreenFiles(rebuilt: Set<string>): string[] {
+  const linked = (f: string, text: string): boolean => {
+    if (/from\s+["'][^"']*shared\/settings-kit(?:\/index)?["']/.test(text)) return true;
+    for (const s of rebuilt) {
+      const names = [s, s.replace(/-/g, "")];
+      if (names.some((n) => new RegExp(`from\\s+["'][^"']*settings-pages/${n}(?:\\.ts)?["']`).test(text))) return true;
+      if (names.some((n) => new RegExp(`from\\s+["'][^"']*shared/settings/${n}(?:\\.ts)?["']`).test(text))) return true;
+      const base = f.slice(f.lastIndexOf("/") + 1).toLowerCase();
+      if (names.some((n) => base === `${n}.tsx` || base === `${n}settings.tsx` || base === `${n}page.tsx`)) return true;
+    }
+    return false;
+  };
   return files("src").filter((f) => {
     if (f.startsWith(KIT) || !f.endsWith(".tsx") || Object.hasOwn(R1_BASELINE, f)) return false;
-    if (f.startsWith("src/components/settings/")) return true;
-    return /from\s+["'][^"']*shared\/settings\//.test(readFileSync(join(ROOT, f), "utf8"));
+    return linked(f, readFileSync(join(ROOT, f), "utf8"));
   });
 }
 
 test("R1: a rebuilt settings screen draws only kit rows over field bindings", () => {
-  const bad = rebuiltScreenFiles().flatMap((file) =>
+  const bad = rebuiltScreenFiles(rebuiltScreens()).flatMap((file) =>
     r1Bypasses(file, readFileSync(join(ROOT, file), "utf8")).map((hit) => `${file}: ${hit}`),
   );
   assert.deepEqual(bad, [], "a rebuilt settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");

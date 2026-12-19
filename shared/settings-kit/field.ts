@@ -311,7 +311,7 @@ export type RowCopy<T> = {
   unit?: string;
   placeholder?: string;
   /**
-   * A switch row's control style (change 14): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
+   * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */
   form?: "checkbox";

@@ -3,7 +3,7 @@ import { THEMES } from "../../../shared/settings/themes";
 import { MONO_FONT_IDS, TEXT_FONT_IDS } from "../../../shared/settings/themes";
 import { same } from "../settings-kit/form";
 import { knowDeclarations } from "../settings-kit/declarations";
-import { readStoredTextSize, readStoredTypography, readThemeRecord, setTextSize, setThemeMode, setThemePick, setTypography } from "../theme";
+import { setTextSize, setThemeMode, setThemePick, setTypography, textSizeInForce, themeInForce, typographyInForce } from "../theme";
 import type { StoredTheme } from "../theme";
 import type { ThemeBase } from "../../../shared/theme";
 
@@ -12,21 +12,22 @@ knowDeclarations(THEMES);
 
 type Ids = SettingIdsOf<"themes">;
 type Mode = Values<Ids>["themes.mode"];
-type Face<T> = T | null;
 const MODES: readonly Mode[] = ["light", "dark", "auto"];
 const SIZES: readonly Values<Ids>["themes.text-size"][] = ["small", "medium", "large"];
 
-/** The six stored values of this browser, read fresh from storage (never the signals, so a proof and the page agree). */
+/** The six stored values of this browser, read fresh from storage through each browser store's one read point
+ * (never the signals, so a proof and the page agree). */
 function valuesNow(): Values<Ids> {
-  const record = readThemeRecord();
-  const typed = readStoredTypography();
+  const theme = themeInForce();
+  const fonts = typographyInForce();
+  const size = textSizeInForce();
   return {
-    "themes.mode": record.mode,
-    "themes.light": record.light,
-    "themes.dark": record.dark,
-    "themes.text-font": (typed.text ?? null) as Face<Values<Ids>["themes.text-font"]>,
-    "themes.code-font": (typed.mono ?? null) as Face<Values<Ids>["themes.code-font"]>,
-    "themes.text-size": readStoredTextSize(),
+    "themes.mode": theme["themes.mode"].value,
+    "themes.light": theme["themes.light"].value,
+    "themes.dark": theme["themes.dark"].value,
+    "themes.text-font": fonts["themes.text-font"].value,
+    "themes.code-font": fonts["themes.code-font"].value,
+    "themes.text-size": size["themes.text-size"].value,
   };
 }
 

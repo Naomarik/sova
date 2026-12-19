@@ -31,6 +31,9 @@ import {
   typographyProperties,
 } from "./typography";
 import type { Transport } from "../../shared/settings-kit";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
+import { inForce } from "../../shared/settings/in-force";
+import { THEMES } from "../../shared/settings/themes";
 import { route } from "./settings-kit/http";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { THEME_KEY } from "./theme-prepaint";
@@ -394,6 +397,93 @@ export function setThemePick(slot: ThemeBase, theme: StoredTheme | null): void {
 export function readThemeRecord(): { mode: ThemeMode; light: StoredTheme | null; dark: StoredTheme | null } {
   const { record } = readStoredThemes();
   return { mode: record.mode, light: record.light, dark: record.dark };
+}
+
+// ---- The three browser stores' one read points (rule R3): each reads localStorage afresh through its declaration.
+
+/** The parsed JSON document a key holds (undefined when nothing, or not a JSON object, is stored). */
+function storedJson(key: string): unknown {
+  try {
+    const raw = readKey(localStorage, key);
+    if (!raw) return undefined;
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One stored pick as read: null for an explicit null pick, a StoredTheme for a valid object on `slot`, else undefined. */
+function storedPick(value: unknown, slot: ThemeBase): StoredTheme | null | undefined {
+  if (value === null) return null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const p = value as Partial<StoredTheme>;
+  if (typeof p.id !== "string" || !p.id) return undefined;
+  const base: ThemeBase = p.base === "light" ? "light" : "dark";
+  if (base !== slot) return undefined;
+  const tokens = p.tokens && typeof p.tokens === "object" && !Array.isArray(p.tokens) ? (p.tokens as ThemeTokens) : {};
+  return { id: p.id, base, tokens };
+}
+
+/** The owner's parse of themes.mode over the stored document: its `mode`, or an older single theme's `base`. */
+function parseStoredMode(_raw: unknown, doc: unknown): ThemeMode | undefined {
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return undefined;
+  const d = doc as Record<string, unknown>;
+  if (d.v === undefined && "id" in d) {
+    const base: ThemeBase = d.base === "light" ? "light" : "dark";
+    return storedPick(d, base) ? base : undefined;
+  }
+  if (d.v !== 2) return undefined;
+  return d.mode === "light" || d.mode === "dark" || d.mode === "auto" ? d.mode : undefined;
+}
+
+/** The owner's parse of one pick over the stored document: its own key in a v2 record, the record itself before v2. */
+function parseStoredPick(slot: ThemeBase) {
+  return (raw: unknown, doc: unknown): StoredTheme | null | undefined => {
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return undefined;
+    const d = doc as Record<string, unknown>;
+    if (d.v === undefined && "id" in d) {
+      if (raw !== d.id) return undefined;
+      const pick = storedPick(d, slot);
+      return pick && pick.base === slot ? pick : undefined;
+    }
+    if (d.v !== 2) return undefined;
+    return storedPick(raw, slot);
+  };
+}
+
+/**
+ * The browser-theme store's one read point: themes.mode, themes.light and themes.dark, read fresh from localStorage
+ * through their declarations (older single-theme records keep their base's pick and mode). The form's row read
+ * (src/lib/settings-forms/themes.ts valuesNow) reads through it.
+ */
+export function themeInForce(): InForceOf<"themes.mode" | "themes.light" | "themes.dark"> {
+  const doc = storedJson(THEME_KEY);
+  return {
+    "themes.mode": inForce(THEMES["themes.mode"], { doc, parse: parseStoredMode }),
+    "themes.light": inForce(THEMES["themes.light"], { doc, parse: parseStoredPick("light") }),
+    "themes.dark": inForce(THEMES["themes.dark"], { doc, parse: parseStoredPick("dark") }),
+  };
+}
+
+/** The browser-typography store's one read point: themes.text-font and themes.code-font read afresh from localStorage. */
+export function typographyInForce(): InForceOf<"themes.text-font" | "themes.code-font"> {
+  const doc = storedJson(TYPOGRAPHY_KEY);
+  return {
+    "themes.text-font": inForce(THEMES["themes.text-font"], { doc }),
+    "themes.code-font": inForce(THEMES["themes.code-font"], { doc }),
+  };
+}
+
+/** The browser-text-size store's one read point: themes.text-size, one plain value, read afresh from localStorage. */
+export function textSizeInForce(): InForceOf<"themes.text-size"> {
+  let doc: unknown;
+  try {
+    doc = readKey(localStorage, TEXT_SIZE_KEY) ?? undefined;
+  } catch {
+    doc = undefined;
+  }
+  return { "themes.text-size": inForce(THEMES["themes.text-size"], { doc }) };
 }
 
 /** Whether the system asks for light, as the painted store last read it (the list note under Auto). */

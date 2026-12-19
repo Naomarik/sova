@@ -175,6 +175,11 @@ function QuietHoursEditor(p: EditorProps<"notifications.quiet-hours">) {
   const start = form.part("notifications.quiet-hours", QUIET_START);
   const end = form.part("notifications.quiet-hours", QUIET_END);
   const problem = () => quietHoursProblem(field.value());
+  // EditorCopy's hint is the editor's own words (a string), beside the model list's `unchecked` banner object.
+  const hint = () => {
+    const words = p.copy?.hint;
+    return typeof words === "string" ? words : undefined;
+  };
   return (
     <div class="field stack-2 notifications-quiet" data-item="notifications.quiet-hours" aria-busy={rowBusy(field)}>
       <SwitchRow field={enabled} />
@@ -189,7 +194,7 @@ function QuietHoursEditor(p: EditorProps<"notifications.quiet-hours">) {
           </span>
         )}
       </Show>
-      <Show when={p.copy?.hint}>{(hint) => <p class="field-hint">{hint()}</p>}</Show>
+      <Show when={hint()}>{(text) => <p class="field-hint">{text()}</p>}</Show>
     </div>
   );
 }

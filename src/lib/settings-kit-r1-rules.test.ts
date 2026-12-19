@@ -1469,3 +1469,19 @@ test("item 75: R1 checks a hideLabel text row draws its label visually hidden an
   assert.deepEqual(hideLabelProblems(visible, page({})), []);
   assert.deepEqual(hideLabelProblems(hidden, page({})), ["overseer.notes: a text row without hideLabel draws its label visually hidden"]);
 });
+
+test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", async () => {
+  const { sectionResetProblems } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;
+  const good =
+    '<section class="sec" data-section="q"><div class="sec-head"><div class="cluster"><h3 class="sec-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="sec-scope scope"></span></div></section>';
+  assert.deepEqual(sectionResetProblems("overseer", page, good), []);
+  const body =
+    '<section class="sec" data-section="q"><div class="sec-head"><h3 class="sec-title">Quick actions</h3></div><div class="sec-body"><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button">Reset to Defaults</button></div></div></section>';
+  assert.deepEqual(sectionResetProblems("overseer", page, body), [
+    "q: its head reset (overseer.quick-actions#reset) isn't drawn inside the section head",
+    'q: its head reset doesn\'t say "Reset to Defaults" in the section head',
+  ]);
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
+});

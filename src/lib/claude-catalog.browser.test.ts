@@ -129,6 +129,42 @@ test("a re-read that fails leaves the rows as they are", async () => {
   assert.equal(tab.states.at(-1), "ready");
 });
 
+test("readers on one screen share one delegate-options request; the last reader disposing lets the next screen read afresh", async () => {
+  const s = server();
+  let first: ReturnType<typeof liveDelegateOptions> | undefined;
+  let second: ReturnType<typeof liveDelegateOptions> | undefined;
+  let disposeFirst: (() => void) | undefined;
+  let disposeSecond: (() => void) | undefined;
+  createRoot((d) => {
+    disposeFirst = d;
+    first = liveDelegateOptions();
+  });
+  createRoot((d) => {
+    disposeSecond = d;
+    second = liveDelegateOptions();
+  });
+  assert.equal(first, second, "both readers take the same resource");
+  const deadline = Date.now() + 1000;
+  while (s.optionReads < 1 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 1));
+  assert.equal(s.optionReads, 1, "one GET for both readers");
+  assert.equal(typeof first![1].refetch, "function", "Check Again refetches the same resource");
+  disposeFirst!();
+  disposeSecond!();
+  await new Promise((r) => setTimeout(r, 0));
+  let third: ReturnType<typeof liveDelegateOptions> | undefined;
+  let disposeThird: (() => void) | undefined;
+  createRoot((d) => {
+    disposeThird = d;
+    third = liveDelegateOptions();
+  });
+  assert.notEqual(third, first, "the next screen takes a fresh resource");
+  const again = Date.now() + 1000;
+  while (s.optionReads < 2 && Date.now() < again) await new Promise((r) => setTimeout(r, 1));
+  assert.equal(s.optionReads, 2, "the next screen reads afresh");
+  disposeThird!();
+  await new Promise((r) => setTimeout(r, 0));
+});
+
 test("every screen with model rows reads them through the live list", () => {
   const src = join(import.meta.dirname, "..");
   const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
@@ -137,6 +173,6 @@ test("every screen with model rows reads them through the live list", () => {
   });
   const direct = files(src).filter((f) => /\bgetDelegateOptions\b/.test(readFileSync(f, "utf8"))).map((f) => f.slice(src.length + 1)).sort();
   assert.deepEqual(direct, ["lib/api.ts", "lib/claude-catalog.ts"], "a screen that calls getDelegateOptions itself needs its tab reopened to see a new model");
-  for (const screen of ["ProfilesSettings", "OverseerSettings", "SummarizerSettings", "SessionTitleSettings"])
+  for (const screen of ["ProfilesSettings", "OverseerSettings", "SummariesSettings"])
     assert.match(readFileSync(join(src, "components", `${screen}.tsx`), "utf8"), /= liveDelegateOptions\(\);/, screen);
 });

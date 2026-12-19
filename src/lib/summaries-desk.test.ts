@@ -20,7 +20,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AutoTitleOutcome, DelegateOptions, SessionTitleSettings, SessionTitleSettingsInfo, SummarizerSettings, SummarizerSettingsInfo } from "../../shared/protocol";
 import type { SummariesModelList } from "./summaries-state";
-import { EMPTY_POLICY } from "./model-policy";
+import { cacheModelPolicy, EMPTY_POLICY } from "./model-policy";
+import { loadDelegateCatalog } from "../components/form/model-catalog";
 import "./settings-kit/all-declarations.test.helper";
 
 const DEEPSEEK = { backend: "pi" as const, model: "ollama-cloud/deepseek-v4.1-flash" };
@@ -435,5 +436,51 @@ test("SUM-019: the neither-title-model warning follows today's condition and wor
     assert.match(out, /data-item="summaries\.titles-primary#unusable"/);
   } finally {
     state.setSummariesOverride(null);
+  }
+});
+
+test("the summary line's two rows draw Backend and Model on the kit picker without Effort, with today's background option words (SUM-010, item 61)", async () => {
+  const policy = { ...EMPTY_POLICY, disabledModels: ["claude-haiku-5-5"], subagentDisabledModels: ["claude-sonnet-5-5"], subagentDisabledProviders: ["claude-code"] };
+  const backends = [
+    { id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] },
+    { id: "pi" as const, label: "pi", efforts: ["off", "low", "high"] },
+  ];
+  const options: DelegateOptions = {
+    backends: [
+      {
+        id: "claude-code",
+        label: "Claude Code",
+        models: [
+          { id: "claude-haiku-5-5", name: "Haiku 5.5", efforts: ["low"], denied: "claude-haiku-5-5 is off for subagents" },
+          { id: "claude-sonnet-5-5", name: "Sonnet 5.5", efforts: ["low"] },
+        ],
+      },
+      { id: "pi", label: "pi", models: [{ id: "zai/glm-5.3", name: "zai/glm-5.3", efforts: ["off", "low", "high"] }] },
+    ],
+  };
+  try {
+    await loadDelegateCatalog(async () => options, async () => ({ backends }));
+    cacheModelPolicy(policy);
+    state.setSummariesModelList(modelList().port);
+    await draft.openSummaries();
+    draft.summariesForm.field("summaries.line-models").pick({
+      primary: { backend: "claude-code", model: "claude-haiku-5-5" },
+      fallback: { backend: "claude-code", model: "claude-sonnet-5-5" },
+    } as never);
+    state.setSummariesOverride({ options, policy, optionsLoading: false });
+    const out = render();
+    assert.match(out, /id="setting-summaries\.line-models#primary-backend"/, "the primary row's Backend select");
+    assert.match(out, /id="setting-summaries\.line-models#primary-model"/, "the primary row's Model select");
+    assert.match(out, /id="setting-summaries\.line-models#fallback-backend"/, "the fallback row's Backend select");
+    assert.match(out, /id="setting-summaries\.line-models#fallback-model"/, "the fallback row's Model select");
+    assert.doesNotMatch(out, /summaries\.line-models#(?:primary|fallback)-effort/, "no Effort select on either summary line row");
+    assert.ok(out.includes("Haiku 5.5 — turned off"), "a model the global policy turned off is marked in today's words");
+    assert.ok(out.includes("Sonnet 5.5"), "a model only off for subagents is listed as itself");
+    assert.doesNotMatch(out, /off for subagents/, "a subagent switch never marks a summary or title model");
+    assert.ok(out.includes("is turned off in Settings → Models, so summaries skip it."), "the row's own problem line (SUM-012) from the same policy and options");
+  } finally {
+    state.setSummariesOverride(null);
+    cacheModelPolicy(EMPTY_POLICY);
+    await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends }));
   }
 });

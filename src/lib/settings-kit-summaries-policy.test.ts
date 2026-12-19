@@ -3,6 +3,8 @@
 // subagent switches. A model merely off for subagents is still a title/summary model, so neither picker marks it
 // "off for subagents". The summary-line words (summarizer-form.ts) already do; the titles rows use Kit's
 // background-job offer mode (item 61, copy.offer: "background" with the screen's words on the page).
+// Time (R6): compiles the kit's model-row TSX for Solid's SSR on each fresh run (importSsr, no shared SSR cache):
+// about 1.5 s fresh at load 48; no server app and no transport here.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DelegateOptions } from "../../shared/protocol";

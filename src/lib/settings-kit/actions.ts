@@ -107,7 +107,7 @@ export const actionLook = (binding: ButtonBinding): ActionLook => looks.get(bind
  * Fill a declared confirm's (or its name's) `{…}` placeholders from plain data (item 101). A placeholder with no value
  * throws naming the action and the placeholder; values with no placeholder are ignored.
  */
-function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined, what = "confirm"): string {
+export function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined, what = "confirm"): string {
   const missing: string[] = [];
   const filled = words.replace(/\{([^{}]+)\}/g, (whole, key: string) => {
     const value = values?.[key];

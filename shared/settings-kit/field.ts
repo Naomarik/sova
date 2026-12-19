@@ -472,6 +472,25 @@ export type RowCopy<T> = {
    */
   form?: "checkbox";
   /**
+   * A choice row drawn as a native dropdown `<select>` instead of its choice cards (item 24): each option is labelled
+   * by its choice's `OptionCopy.label` (the choice's `hint` is plain data); under the box the row draws the chosen
+   * option's `hint`, falling back to this row's `hint`. Plain data; refused on any row but a choice (rule test).
+   */
+  as?: "select";
+  /**
+   * A select row's label template for a stored value outside the declared choices (item 24: Memory's stored size
+   * outside the list stays listed, "48–96 KB"): plain data, its `{…}` placeholders filled at render from PageView's
+   * `values[id](value)`; a key the screen's function doesn't return throws naming the setting and placeholder. Required
+   * when a select row's value can fall outside its choices (the outside option is labelled by it).
+   */
+  outside?: string;
+  /**
+   * A select row's hint template for a stored value outside the declared choices (item 24: MEM-015's sentence for an
+   * outside size, "… ({range} is about {tokens} tokens) …"): plain data, filled like `outside`; left out, the row's
+   * static `hint` is drawn.
+   */
+  outsideHint?: string;
+  /**
    * A model setting's picker, required on a model row (a rule test holds it; the kind isn't in the type):
    * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
    */
@@ -510,6 +529,13 @@ export interface RowProps<T> {
   /** A declared setting's field, or a part of a composite's (inside its editor). */
   field: RowBinding<T>;
   copy?: RowCopy<T>;
+  /**
+   * The screen's template values for this row (item 24, PageView's `values[id]`): a function from the stored or
+   * drafted value to the `{…}` placeholder values of `copy.outside` / `copy.outsideHint` (Memory's computed range and
+   * token count). Called at render and re-evaluated when the value changes. Functions in props are allowed; wording
+   * stays data.
+   */
+  values?: (value: T) => Readonly<Record<string, string>>;
 }
 /**
  * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and

@@ -5,11 +5,14 @@
 // load and the price's read, with the price following saves through src/lib/organizations-assistant.ts
 // reloadPriceOnSave), a fake server behind fetch that counts the route's reads, no DOM. Each open reads the route once,
 // as today's screen does; the price is read again only after a save that changes the default, and an open page shows
-// the new default's price. The last test holds src/components/BatonSettings.tsx to these very reads.
+// the new default's price. After a failed open, Try Again reads the price again and its row shows it; closing Settings
+// (the form's reset) reads nothing. The last test holds src/components/BatonSettings.tsx to these very reads.
 // Time (R6): well under a second.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import type { PricedPick } from "../../shared/project-assistant";
+import { priceLine } from "./assistant-price";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const MB = 1024 * 1024;
@@ -18,16 +21,24 @@ const server = {
   assistant: { model: "zai/glm-5.3", price: { input: 1, output: 2 } } as { model: string; thinking?: string; price?: { input: number; output: number } } | null,
   /** GET /api/baton/settings, counted. */
   reads: 0,
+  /** While set, GET /api/baton/settings answers 500 in these words (a failed open). */
+  failReads: false,
 };
 const PRICES: Record<string, { input: number; output: number }> = { "zai/glm-5.3": { input: 1, output: 2 }, "anthropic/claude-opus-5-5": { input: 5, output: 25 } };
 
 globalThis.fetch = (async (input: unknown, init?: { method?: string; body?: unknown }) => {
   const path = String(typeof input === "string" ? input : (input as { url: string }).url).split("?")[0]!;
   if (path === "/api/baton/settings") {
-    if (init?.method === "PUT") server.file = JSON.parse(String(init.body));
-    else server.reads++;
+    if (init?.method === "PUT") {
+      server.file = JSON.parse(String(init.body));
+      // An answer takes a moment, as a real one does: reads asked meanwhile overlap it.
+      await new Promise((r) => setTimeout(r, 5));
+      return Response.json({ ...server.file, assistant: server.assistant });
+    }
+    server.reads++;
     // An answer takes a moment, as a real one does: reads asked meanwhile overlap it.
     await new Promise((r) => setTimeout(r, 5));
+    if (server.failReads) return Response.json({ error: "disk full" }, { status: 500 });
     return Response.json({ ...server.file, assistant: server.assistant });
   }
   if (path === "/api/settings/project-assistant" && init?.method === "PUT") {
@@ -105,6 +116,42 @@ test("an open page's price follows a save that changes the default, read again o
     assert.equal(page.seen.at(-1), "$5 in / $25 out per million tokens", "a limits-only save keeps the default and its price");
     // Whatever a save itself reads, the save that changed the default reads the price once more, and only it.
     assert.equal(changed, limitsOnly + 1, `the default's save read the route ${changed} times, a limits-only save ${limitsOnly}`);
+  } finally {
+    page.close();
+  }
+});
+
+test("after a failed open, Try Again reads the price again and shows it in its row", async () => {
+  // The saved default is the same before and after the failed open: only the failed price read calls for a re-read.
+  if (!organizationsForm.loaded()) await organizationsForm.load();
+  const expected = priceLine(server.assistant as PricedPick | null);
+  server.failReads = true;
+  const page = open();
+  try {
+    await settle();
+    assert.equal(price.error(), PRICE_READ_FAILED, "a failed open says in the screen's words that the price couldn't be read");
+    server.failReads = false;
+    // What the read-failed banner's Try Again runs (PageView's tryAgain: the form's own load).
+    await organizationsForm.load();
+    await settle();
+    assert.equal(price.error(), null, "after Try Again lands, the price row's failed word is gone");
+    assert.equal(price.text(), expected, "the price row shows the saved default's price again");
+    assert.equal(page.seen.at(-1), expected, "the page shows the price, never \"Couldn't read the price.\"");
+  } finally {
+    server.failReads = false;
+    page.close();
+  }
+});
+
+test("closing Settings (the form's reset) reads the price not again", async () => {
+  const page = open();
+  try {
+    await settle();
+    const before = server.reads;
+    // SettingsDialog's Close runs resetAllDrafts, which resets every form (src/lib/settings-draft.ts).
+    organizationsForm.reset();
+    await settle();
+    assert.equal(server.reads, before, "a reset asks the route for nothing");
   } finally {
     page.close();
   }

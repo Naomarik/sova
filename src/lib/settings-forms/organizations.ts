@@ -36,8 +36,9 @@ const valuesOf = (s: BatonSettings): Values<Ids> => ({
 const inFlight = new WeakMap<Transport, Promise<BatonSettings>>();
 /**
  * The hand-off settings' GET, one at a time: a read asked while another is on its way shares its answer, so the form's
- * read and the price row's as the screen opens are one request, as today. A write ends the sharing first: no read asked
- * after a save takes an answer from before it.
+ * read and the price row's as the screen opens are one request, as today. A write ends the sharing when it starts and
+ * when it finishes: no read asked around a save takes an answer from before it, even a read asked while the write was
+ * on its way and still unanswered when it landed.
  */
 export function readBaton(t: Transport): Promise<BatonSettings> {
   let p = inFlight.get(t);
@@ -71,35 +72,40 @@ const BATON_IDS = [
  */
 async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
   inFlight.delete(t);
-  const was = fresh.values;
-  const batonChanged = BATON_IDS.some((id) => next[id] !== was[id]);
-  const assistantChanged = !samePick(next["organizations.assistant-model"], was["organizations.assistant-model"]);
-  let now: BatonSettings | null = null;
-  if (batonChanged) {
-    const a = await route<BatonSettings>(t, BATON, {
-      method: "PUT",
-      body: {
-        messagesMax: next["organizations.messages-max"],
-        photos: {
-          enabled: next["organizations.photos"],
-          perMessage: next["organizations.photos-per-message"],
-          maxBytes: next["organizations.photo-mb"],
-          perConversation: next["organizations.photos-per-conversation"],
+  try {
+    const was = fresh.values;
+    const batonChanged = BATON_IDS.some((id) => next[id] !== was[id]);
+    const assistantChanged = !samePick(next["organizations.assistant-model"], was["organizations.assistant-model"]);
+    let now: BatonSettings | null = null;
+    if (batonChanged) {
+      const a = await route<BatonSettings>(t, BATON, {
+        method: "PUT",
+        body: {
+          messagesMax: next["organizations.messages-max"],
+          photos: {
+            enabled: next["organizations.photos"],
+            perMessage: next["organizations.photos-per-message"],
+            maxBytes: next["organizations.photo-mb"],
+            perConversation: next["organizations.photos-per-conversation"],
+          },
+          files: { maxBytes: next["organizations.file-mb"] },
         },
-        files: { maxBytes: next["organizations.file-mb"] },
-      },
-    });
-    if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
-    now = a.body;
+      });
+      if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
+      now = a.body;
+    }
+    let assistant: ModelPick | null = now ? plainPick(now.assistant) : was["organizations.assistant-model"];
+    if (assistantChanged) {
+      const a = await route<{ assistant: PricedPick | null }>(t, ASSISTANT, { method: "PUT", body: { assistant: plainPick(next["organizations.assistant-model"]) } });
+      if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, setting: "organizations.assistant-model", partial: batonChanged, ...(a.status ? { status: a.status } : {}) };
+      assistant = plainPick(a.body.assistant);
+    }
+    const values: Values<Ids> = now ? { ...valuesOf(now), "organizations.assistant-model": assistant } : { ...was, "organizations.assistant-model": assistant };
+    return { ok: true, read: { values } };
+  } finally {
+    // The write has landed (or failed): a read asked during it, still on its way, is no answer for a read asked after it.
+    inFlight.delete(t);
   }
-  let assistant: ModelPick | null = now ? plainPick(now.assistant) : was["organizations.assistant-model"];
-  if (assistantChanged) {
-    const a = await route<{ assistant: PricedPick | null }>(t, ASSISTANT, { method: "PUT", body: { assistant: plainPick(next["organizations.assistant-model"]) } });
-    if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, setting: "organizations.assistant-model", partial: batonChanged, ...(a.status ? { status: a.status } : {}) };
-    assistant = plainPick(a.body.assistant);
-  }
-  const values: Values<Ids> = now ? { ...valuesOf(now), "organizations.assistant-model": assistant } : { ...was, "organizations.assistant-model": assistant };
-  return { ok: true, read: { values } };
 }
 
 /** Hand-off defaults' one staged form, typed by its settings (the screen makes it from this). */

@@ -44,15 +44,30 @@ export const priceDraft = (field: { dirty(): boolean }) => (): string | undefine
  * The price read again when a save changes the saved default, and only then: never at the form's first read (the
  * page's mount reads the price with it), nor when a read or a limits-only save hands back the same pick. The price fact
  * keeps the line it read, so an open page would otherwise show the old default's price.
+ *
+ * Also read again when the form's read lands after a failed one (Try Again): the price's own read failed with it, and
+ * nothing else would read it again, so its row would keep saying it couldn't be read. A reset (Settings closed)
+ * forgets the read without changing the default: reading not again there.
  */
-export function reloadPriceOnSave(field: { saved(): unknown }, price: { reload(): Promise<void> }): void {
+export function reloadPriceOnSave(
+  field: { saved(): unknown; form: { loadError(): string | null } },
+  price: { reload(): Promise<void>; reason(): string | null },
+): void {
   createEffect(
     on(
-      () => field.saved() as ModelPick | null | undefined,
-      (now, before) => {
-        if (before !== undefined && !samePick(now, before)) void price.reload();
+      () => [field.saved() as ModelPick | null | undefined, field.form.loadError()] as const,
+      ([now, error], prev) => {
+        if (!prev) return; // the open's starting state: its mount reads the price with the form
+        const was = prev[0];
+        // A read that failed is nothing to follow; the price's own read failed with it (or did not run).
+        if (error !== null) return;
+        // The form was reset (Settings closed): saved is nothing until the next read, never a change of the default.
+        if (now === undefined) return;
+        // The run that clears a failure is not the form's read landing yet (a reset clears it too): wait for the read
+        // to set the saved value (or, with no default, the form's read to land) — that run answers the failed price.
+        if (prev[1] !== null) return;
+        if (price.reason() !== null || (was !== undefined && !samePick(now, was))) void price.reload();
       },
-      { defer: true },
     ),
   );
 }

@@ -29,7 +29,8 @@ export const ORGANIZATIONS_VIEWS = {
  * The default's price (ORG-018), the declared fact: the saved pick's price line, read from the hand-off settings' own
  * route; while the pick on screen differs from the saved one, that its price shows once saved (a draft has none yet);
  * a failed read says so in the screen's words, never the server's text.
- * Read again whenever the tab opens and whenever a save changes the default.
+ * Read again whenever the tab opens, whenever a save changes the default, and when the form's read lands after a
+ * failed one (Try Again).
  */
 const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, {
   draft: priceDraft(pick()),

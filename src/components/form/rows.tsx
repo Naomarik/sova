@@ -70,11 +70,14 @@ export const readLineId = (screen: string): string => `settings-${screen}-not-re
  * The page's reading state for rows that have no form of their own (a button row): its screen, for the line's id,
  * and whether any of its forms reads now. PageView provides it; a row drawn alone reads as never reading.
  */
-const PageReading = createContext<{ screen: string; reading: () => boolean } | null>(null);
+const PageReading = createContext<{ screen: string; reading: () => boolean; failed?: () => boolean } | null>(null);
 
-/** Draws its children inside a page's reading state (PageView; a test draws a button row in it). */
-export function ReadingScope(props: { screen: string; reading: () => boolean; children: JSX.Element }): JSX.Element {
-  return <PageReading.Provider value={{ screen: props.screen, reading: props.reading }}>{props.children}</PageReading.Provider>;
+/**
+ * Draws its children inside a page's reading state (PageView; a test draws a button row in it). `failed`: a form's
+ * read failed, which the page's banner says; a fact then says nothing of its own.
+ */
+export function ReadingScope(props: { screen: string; reading: () => boolean; failed?: () => boolean; children: JSX.Element }): JSX.Element {
+  return <PageReading.Provider value={{ screen: props.screen, reading: props.reading, failed: props.failed }}>{props.children}</PageReading.Provider>;
 }
 
 /** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
@@ -419,15 +422,17 @@ export function FactRow(props: FactRowProps) {
   const id = fact.decl.id;
   const page = useContext(PageReading);
   const waiting = () => fact.loading() && fact.text() === null && page !== null && page.reading();
+  // The page's read failed: its banner says so, and the fact adds nothing (no line, no error of its own).
+  const quiet = () => page?.failed?.() === true;
   return (
-    <div class="field row-fact" data-row={id} data-item={id} aria-busy={fact.loading() ? "true" : undefined}>
+    <div class="field row-fact" data-row={id} data-item={id} aria-busy={fact.loading() && !quiet() ? "true" : undefined}>
       <span class="field-label">{fact.decl.label}</span>
       <Show when={props.hint}>
         <span class="field-hint row-hint">{props.hint}</span>
       </Show>
       <span class="fact-value">
         <Switch fallback={fact.text() ?? "\u00a0"}>
-          <Match when={waiting()}>{"\u00a0"}</Match>
+          <Match when={waiting() || quiet()}>{"\u00a0"}</Match>
           <Match when={fact.loading()}>
             <span class="field-hint row-loading">Reading…</span>
           </Match>

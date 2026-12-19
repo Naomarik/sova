@@ -28,7 +28,7 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets } from "../../shared/keyboard-sets";
-import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, ButtonBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { KeyRecorderRow } from "../components/form/key-recorder";
 import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
 import { SearchField, TextField } from "../components/form";
@@ -111,6 +111,29 @@ const titleCase = (s: string) => s.replace(/\b([a-z])([a-z']*)/g, (w, c: string,
 const keysWord = (n: number) => `${n} ${n === 1 ? "key" : "keys"}`;
 /** "A", "A and B", "A, B, and C". */
 const listOf = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
+/** A binding whose question is today's filled template, read when the confirm opens (Kit 101 fills values at creation). */
+function withLiveConfirm<B extends ButtonBinding>(inner: B, live: () => string): B {
+  return {
+    ...inner,
+    press: (ask) => inner.press((_q, options, gate) => ask(live(), options, gate)),
+    asking: () => {
+      const a = inner.asking();
+      if (!a) return null;
+      return {
+        ...a,
+        get question() {
+          return live();
+        },
+      };
+    },
+  };
+}
+
+/** The part of Delete Set's declared confirm template this set fills: "... go" or "... goes". */
+const deletePhrase = (s: KeyboardSet): string => deleteQuestion(s).replace(/ away\. Your other sets stay\.$/, "");
+/** The part of Reset All Keys' declared confirm template this set fills (without the shared ending). */
+const resetPhrase = (s: KeyboardSet, mac: boolean): string => resetAllQuestion(s, mac).replace(/ Your other sets stay\. To keep a copy of these keys, use New Set first\.$/, "");
+
 const done: SaveOutcome = { status: "saved", notes: [] };
 const skipped: SaveOutcome = { status: "skipped", why: "clean" };
 
@@ -351,12 +374,17 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   };
 
   // ---- the declared actions, run through the form ----
-  const act = (id: keyof typeof KEYBOARD, run: ActionRun, opts: { hidden?: () => boolean } = {}): ActionBinding =>
-    o.actions?.[id] ??
-    createAction(KEYBOARD[id] as never, run, transport, cells, {
+  const act = (id: keyof typeof KEYBOARD, run: ActionRun, opts: { hidden?: () => boolean } = {}): ActionBinding => {
+    if (o.actions?.[id]) return o.actions[id]!;
+    const values = id === "keyboard.delete-set" ? { "the set and the keys you chose in it": "" } : id === "keyboard.reset-all" ? { "what goes to Sova's defaults": "" } : undefined;
+    const inner = createAction(KEYBOARD[id] as never, run, transport, cells, {
       disabled: () => (!form.loaded() ? (form.loadError() ?? "Not read yet.") : keysReadOnly() ? NEWER_LINE : null),
+      ...(values ? { values } : {}),
       ...(opts.hidden ? { hidden: opts.hidden } : {}),
     });
+    const live = id === "keyboard.delete-set" ? () => deleteQuestion(set()) : id === "keyboard.reset-all" ? () => resetAllQuestion(set(), mac) : null;
+    return live ? withLiveConfirm(inner, live) : inner;
+  };
 
   const actions: Record<string, ActionBinding> = {};
   const newSetRun: ActionRun = async () => {

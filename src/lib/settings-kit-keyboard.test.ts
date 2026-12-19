@@ -204,6 +204,41 @@ test("KEY-008: a failed save says Couldn't save that., the reason and Nothing ch
   assert.equal(elementsOf(out, "frame:keyboard#save-error").length, 0, "an immediate form's failed save is not said again in a page banner");
 });
 
+test("KEY-008: an edit made while a failed save is in flight is dropped with it, as today (Kit 112 dropLaterEditsOnFailure)", async () => {
+  const base = defaultKeyboardSets().sets as KSet[];
+  let puts = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const t = async (path: string, req?: RequestInit) => {
+    if (path !== "/api/settings/keybindings") return new Response("no route", { status: 404 });
+    if (!req?.method || req.method === "GET") return Response.json({ state: "ok", revision: 0, document: { sets: base } });
+    if (req.method === "PUT") {
+      puts++;
+      await gate;
+      return Response.json({ error: "disk full" }, { status: 500 });
+    }
+    return new Response("no route", { status: 404 });
+  };
+  stored.clear();
+  ks.forgetPick();
+  ks.setKeyboardNotice(null);
+  const form = makeKeyboardForm(t as never, plainCells);
+  await form.load();
+  const first = base.map((x) => ({ ...x, overrides: { ...x.overrides, "session.new": "Alt+J" } }));
+  const second = first.map((x) => ({ ...x, overrides: { ...x.overrides, "session.archive": "Alt+K" } }));
+  field(form, "keyboard.sets").pick(first);
+  for (let i = 0; i < 200 && puts === 0; i++) await new Promise((r) => setTimeout(r, 1));
+  assert.equal(puts, 1, "the first save is in flight");
+  field(form, "keyboard.sets").pick(second);
+  release();
+  const out = await form.save();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(out.status, "failed");
+  assert.equal(puts, 1, "no follow-up PUT after the failed write: the later edit is dropped");
+  assert.deepEqual(field(form, "keyboard.sets").value(), base, "the draft goes back to what is saved");
+  assert.equal(keys.effectiveChord("session.new"), keys.defaultChordOf(keys.keyRow("session.new")), "the key table stays on the confirmed keys");
+});
+
 test("a failed read says the screen's own words, never the server's text, and Try Again reads again", async () => {
   let failing = true;
   const t = async () => {
@@ -217,8 +252,7 @@ test("a failed read says the screen's own words, never the server's text, and Tr
   const out = render(form);
   const banner = elementsOf(out, "frame:keyboard#load-error")[0] ?? "";
   assert.ok(textOf(banner).includes("Your keyboard sets couldn't be read."));
-  assert.ok(textOf(banner).includes("Sova couldn't read the keyboard sets file right now."));
-  assert.ok(textOf(banner).includes("Sova's default keys are in force."));
+  assert.ok(textOf(banner).includes("Sova's default keys are in force."), "the failed-read banner says what is still in force (Kit 118: its own unchanged words, not the reason)");
   assert.ok(!out.includes("EACCES"), "the server's own text isn't drawn anywhere");
   failing = false;
   screen.tryAgain(form)();

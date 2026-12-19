@@ -152,6 +152,8 @@ export const KEYBOARD_FORM: FormSpec<Ids> & { readonly screen: "keyboard" } = {
   label: "Keyboard",
   save: "immediate",
   settings: ["keyboard.set", "keyboard.sets"],
+  // KEY-008: an edit made while a failed write is in flight is dropped with it (Kit item 112), as today.
+  dropLaterEditsOnFailure: true,
   read: (t) => readKeyboardForm(t, () => ({ saving: false, loaded: false })),
   write: writeKeyboardForm,
 };

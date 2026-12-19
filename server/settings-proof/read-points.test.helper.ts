@@ -26,6 +26,7 @@ import { mcpSecretInForce } from "../mcp/saved-values";
 import { claudeAccountsInForce } from "../../pi-config/extensions/claude-code/accounts.ts";
 import { claudePoolInForce } from "../claude-pool/agent";
 import { sessionProfilesInForce } from "../profiles-store";
+import { defaultProfileInForce } from "../default-profile";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
@@ -66,6 +67,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
   "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
+  // Settings → Profiles' default: the chosen profile id of <state root>/default-profile.json.
+  "default-profile": { by: "server/default-profile.ts#defaultProfileInForce", read: () => defaultProfileInForce() as unknown as InForceOf<"profiles.default"> },
   // Settings → Profiles' helper library: the profiles list of <agent dir>/subagent-profiles.json.
   "subagent-profiles": { by: "pi-config/extensions/subagents/subagent-profiles.ts#subagentProfilesInForce", read: () => subagentProfilesInForce() as unknown as InForceOf<"profiles.helpers"> },
   // Settings → Profiles' own profiles: the profiles list of <state root>/session-profiles.json.
@@ -100,7 +103,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "baton",
-      "memory", "default-profile", "merge-def",
+      "memory", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",

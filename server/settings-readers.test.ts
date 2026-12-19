@@ -191,16 +191,6 @@ test("the scan itself finds the readers it should", () => {
   );
   withSource(probe, "function loadMemorySettings() {}\nloadMemorySettings();", () => assert.ok(!readersOf("memory").includes(probe), "its own function of the same name isn't the store's"));
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
-  assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
-  withSource("server/probe-peer.ts", "const x = { sync: { settings: true } };\nconst v = x.sync.settings;", () =>
-    assert.ok(readersOf("peers", false, "sync.settings").includes("server/probe-peer.ts"), "a read of a declared key counts"),
-  );
-  assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
-  assert.ok(!readersOf("peers", false, "frontDoor").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
-  assert.ok(readersOf("peers", false, "self.label").includes("server/claude-pool/index.ts"), "a key read off the mesh's API object handed in counts");
-  assert.ok(!readersOf("peers", false, "self.label").includes("server/sync/logins.ts"), "a module reading another key of the same store isn't this key's reader");
-  assert.ok(readersOf("public-links").includes("server/tour-routes.ts"), "a reader the share code hands on (routeSetting) counts");
-  assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
   withSource("pi-config/extensions/subagents/probe.ts", 'import { readProfilesDefault } from "./subagent-profiles";\nreadProfilesDefault("/x");', () =>

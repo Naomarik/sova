@@ -21,7 +21,7 @@ import type {
   VoiceModelScore,
 } from "../../shared/protocol";
 import { RuntimeError, type TranscribeRequest } from "./runtime";
-import { decodeFields, decodeFor, decodeKey, DEFAULT_DECODE, readSettings, updateSettings, validDeviceId, type DeviceModelRecord, type VoiceSettingsFile } from "./settings";
+import { decodeFields, decodeForDevices, decodeKey, DEFAULT_DECODE, devicesOf, updateSettings, validDeviceId, type DeviceModelRecord, type VoiceSettingsFile } from "./settings";
 import { cleanTranscript, clipProblem, inspectWav } from "./wav";
 
 // ---- the sentences -----------------------------------------------------------------------------
@@ -306,7 +306,7 @@ export class Calibrator {
 
   /** Mark the row the device dictates with now. */
   private withApplied(run: VoiceCalibrationRun, device: string): VoiceCalibrationRun {
-    const now = decodeKey(decodeFor(readSettings(this.o.settingsFile()), device, run.model).settings);
+    const now = decodeKey(decodeForDevices(devicesOf(this.o.settingsFile()), device, run.model).settings);
     return { ...run, rows: run.rows.map((r) => ({ ...r, applied: run.engine === "whisper" && r.key === now })) };
   }
 
@@ -371,7 +371,7 @@ export class Calibrator {
     if (clips.length < MIN_CLIPS) throw new CalibrationError(409, `Calibration needs at least ${MIN_CLIPS} clips; this device has ${clips.length}.`);
     this.touchDevice(info);
     const active = this.o.active();
-    const current = decodeFor(readSettings(this.o.settingsFile()), device, active.id).settings;
+    const current = decodeForDevices(devicesOf(this.o.settingsFile()), device, active.id).settings;
     const grid: VoiceCalibrationRun["grid"] = active.engine !== "whisper" ? "score" : this.o.cpu() ? "quick" : "full";
     const settings = grid === "score" ? [{ ...DEFAULT_DECODE }] : buildGrid(grid, current);
     const rows: VoiceCalibrationRow[] = settings.map((s, i) => ({

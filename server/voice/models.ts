@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { VoiceModelJob, VoiceModelState } from "../../shared/protocol";
 import { acquireLock, activeModel, ensureFile, ensureTranscribeEngine, modelFileOf, modelPresent, releaseLock, runtimeConfigFor, selfTest, transcribeSupported, type SelftestResult, type VoicePaths } from "./install";
 import { CATALOG, catalogModel, TRANSCRIBE_CPP, type CatalogModel } from "./pins";
-import { readSettings, updateSettings } from "./settings";
+import { modelRecords, updateSettings } from "./settings";
 
 export interface VoiceModelsOptions {
   paths: () => VoicePaths;
@@ -67,7 +67,7 @@ export class VoiceModels {
   states(): VoiceModelState[] {
     const paths = this.o.paths();
     const active = activeModel(paths).id;
-    const records = readSettings(paths.settingsFile).models;
+    const records = modelRecords(paths.settingsFile);
     const job = this.running() ? this.job : null;
     return CATALOG.filter((m) => m.engine !== "transcribe" || transcribeSupported()).map((m) => {
       const st: VoiceModelState = {

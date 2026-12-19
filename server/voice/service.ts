@@ -12,7 +12,7 @@ import { VoiceModels } from "./models";
 import { HOTWORDS, VAD_MODEL } from "./pins";
 import { packageCommand, systemProbe, voicePath, type Probe } from "./platform";
 import { RuntimeError, WhisperRuntime, type RuntimeConfig, type RuntimeDeps } from "./runtime";
-import { decodeFields, decodeFor, readSettings, updateSettings, validDeviceId } from "./settings";
+import { decodeFields, decodeForDevices, updateSettings, validDeviceId, voiceSettingsInForce, type VoiceSettingsFile } from "./settings";
 import { cleanTranscript, hintWord, inspectWav } from "./wav";
 import { readJsonObject } from "../json-body";
 
@@ -173,7 +173,8 @@ export class VoiceService {
     else if (job?.outcome === "needs-packages") state = "needs-packages";
     else if (job?.outcome === "failed") state = "failed";
     else state = "not-installed";
-    const settings = readSettings(paths.settingsFile);
+    const current = voiceSettingsInForce(paths.settingsFile);
+    const devices = current["voice.device-settings"].value as VoiceSettingsFile["devices"];
     const status: VoiceStatus = {
       state,
       platform: { os: det.os, arch: det.arch },
@@ -184,7 +185,7 @@ export class VoiceService {
       log: this.installer.logSince(since),
       models: this.models.states(),
       activeModel: active.id,
-      devices: Object.entries(settings.devices).map(
+      devices: Object.entries(devices).map(
         ([id, d]): VoiceDeviceState => ({ id, label: d.label, app: d.app, lastSeenAt: d.lastSeenAt, calibrated: Object.keys(d.perModel) }),
       ),
     };
@@ -209,10 +210,10 @@ export class VoiceService {
       status.installed = { backend: "cpu", whisper: "stand-in", model: active.id, selftestMs: 0, selftestText: "", installedAt: 0 };
     }
     const sweep = this.calibrator.running();
-    if (sweep) status.sweep = { device: sweep.device, deviceLabel: settings.devices[sweep.device]?.label ?? "", model: sweep.model };
+    if (sweep) status.sweep = { device: sweep.device, deviceLabel: devices[sweep.device]?.label ?? "", model: sweep.model };
     if (device?.id && validDeviceId(device.id)) {
-      const d = settings.devices[device.id];
-      const { settings: decode, record } = decodeFor(settings, device.id, active.id);
+      const d = devices[device.id];
+      const { settings: decode, record } = decodeForDevices(devices, device.id, active.id);
       const me: VoiceThisDevice = {
         id: device.id,
         label: d?.label || device.label || "",
@@ -257,17 +258,18 @@ export class VoiceService {
     await this.models.switching();
     const cfg = this.runtimeConfig();
     const paths = this.paths();
-    const settings = readSettings(paths.settingsFile);
+    const current = voiceSettingsInForce(paths.settingsFile);
+    const devices = current["voice.device-settings"].value as VoiceSettingsFile["devices"];
     const id = device && validDeviceId(device) ? device : null;
     if (id) this.hints.set(id, hint);
-    const d = id ? settings.devices[id] : undefined;
+    const d = id ? devices[id] : undefined;
     if (id && d && Date.now() - d.lastSeenAt > SEEN_EVERY_MS) {
       updateSettings(paths.settingsFile, (s) => {
         const cur = s.devices[id];
         if (cur) cur.lastSeenAt = Date.now();
       });
     }
-    const fields = cfg?.engine === "transcribe" ? {} : decodeFields(decodeFor(settings, id, activeModel(paths).id).settings, { hint, vadModel: !!cfg?.vadModel });
+    const fields = cfg?.engine === "transcribe" ? {} : decodeFields(decodeForDevices(devices, id, activeModel(paths).id).settings, { hint, vadModel: !!cfg?.vadModel });
     const out = await this.runtime.transcribe(wav, { fields, lane: "dictation" });
     return { text: cleanTranscript(out.text), ms: out.ms, audioSec: Math.round(info.audioSec * 100) / 100 };
   }

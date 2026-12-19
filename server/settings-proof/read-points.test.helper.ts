@@ -30,6 +30,7 @@ import { overseerInForce, overseerNotesInForce } from "../overseer-store";
 import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
 import { pushInForce } from "../push-store";
 import { sessionTitleInForce } from "../session-titles-settings";
+import { voiceSettingsInForce } from "../voice/settings";
 import { webInForce } from "../web-settings";
 import { searchInForce } from "../web/local-service";
 import { agentRoot } from "../state-root";
@@ -82,6 +83,8 @@ export const READ_POINTS: ReadPoints = {
   "topic-outline": { by: "pi-config/extensions/topic-outline/config.ts#lineModelsInForce", read: () => lineModelsInForce() },
   // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
   "session-titles": { by: "server/session-titles-settings.ts#sessionTitleInForce", read: () => sessionTitleInForce() },
+  // Settings → Voice: the model the host dictates with and each device's decoding settings per model (<state root>/voice/settings.json).
+  "voice-settings": { by: "server/voice/settings.ts#voiceSettingsInForce", read: () => voiceSettingsInForce() as unknown as InForceOf<"voice.model" | "voice.device-settings"> },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
@@ -98,7 +101,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
-      "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
+      "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),

@@ -7,7 +7,7 @@
 //   node --import tsx scripts/bundle-size.ts [dist]
 //
 // pnpm run build runs it after the app build; a first load over the limit fails the build.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -124,6 +124,27 @@ export function measureSettings(dist: string): SettingsLoad | null {
   return { frame: cost(SETTINGS_FRAME_MODULE, frameFiles), later };
 }
 
+
+/** The typing fixture (server/typing-fixture/) is test-only: it must never ride in the app's build, behind a flag
+    or not. Answers the production build's chunk modules and asset files that hold it, by its module name or its
+    mount marker. */
+export function fixtureInBuild(dist: string): string[] {
+  const found = new Set<string>();
+  const manifest = join(dist, "assets", "sova-chunks.json");
+  if (existsSync(manifest)) {
+    const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
+    for (const node of Object.values(graph ?? {})) if (node?.module && /typing[-_]?fixture/i.test(node.module)) found.add(node.module);
+  }
+  const assets = join(dist, "assets");
+  if (existsSync(assets)) {
+    for (const file of readdirSync(assets)) {
+      if (!file.endsWith(".js")) continue;
+      if (/__typingFixture/.test(readFileSync(join(assets, file), "utf8"))) found.add(`/assets/${file}`);
+    }
+  }
+  return [...found].sort();
+}
+
 const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -155,6 +176,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         over = true;
       }
     }
+  }
+  const fixtures = fixtureInBuild(dist);
+  if (fixtures.length) {
+    console.error(`bundle-size: the typing fixture is test-only, but the production build holds it (${fixtures.join(", ")}): keep server/typing-fixture/ out of the app's import graph.`);
+    over = true;
   }
   if (over) process.exit(1);
 }

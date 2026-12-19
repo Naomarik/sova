@@ -28,6 +28,10 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   extensions: "server/settings-proof/read-point-extensions.test.ts",
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
   "claude-accounts": "server/settings-proof/read-point-claude-accounts.test.ts",
+  "session-profiles": "server/settings-proof/read-point-session-profiles.test.ts",
+  "subagent-profiles": "server/settings-proof/read-point-subagent-profiles.test.ts",
+  "default-profile": "server/settings-proof/read-point-default-profile.test.ts",
+  "voice-settings": "server/settings-proof/read-point-voice-settings.test.ts",
   "claude-pool": "server/settings-proof/read-point-claude-pool.test.ts",
   "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
   "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",
@@ -166,7 +170,9 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("memory").includes("server/app.ts"), "a composition root reads before its exemptions are taken out");
   assert.ok(readersOf("baton").includes("server/baton.ts"));
   assert.ok(readersOf("baton").includes("server/owner-page.ts"), "a dynamic import counts");
-  assert.ok(readersOf("default-profile").includes("server/projects/runtime-routes.ts"), "a dynamic import inside a function body counts");
+  withSource("server/probe-dyn.ts", 'async function f() { const m = await import("./memory/settings"); m.loadMemorySettings(); }', () =>
+    assert.ok(readersOf("memory").includes("server/probe-dyn.ts"), "a dynamic import inside a function body counts"),
+  );
   const probe = "server/settings-readers-probe.ts";
   withSource(probe, 'const m = await import("./memory/settings");\nm.loadMemorySettings();', () => assert.ok(readersOf("memory").includes(probe), "a namespace's member counts"));
   withSource(probe, 'import { loadMemorySettings } from "./memory/settings";\nexport const deps = { settings: loadMemorySettings };', () =>
@@ -185,7 +191,9 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
-  assert.ok(readersOf("subagent-profiles").includes("pi-config/extensions/subagents/index.ts"), "a pi-config module's own reader counts");
+  withSource("pi-config/extensions/subagents/probe.ts", 'import { readProfilesDefault } from "./subagent-profiles";\nreadProfilesDefault("/x");', () =>
+    assert.ok(readersOf("subagent-profiles-default").includes("pi-config/extensions/subagents/probe.ts"), "a pi-config module's own reader counts"),
+  );
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 

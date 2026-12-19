@@ -25,6 +25,10 @@ import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
 import { claudeAccountsInForce } from "../../pi-config/extensions/claude-code/accounts.ts";
 import { claudePoolInForce } from "../claude-pool/agent";
+import { sessionProfilesInForce } from "../profiles-store";
+import { defaultProfileInForce } from "../default-profile";
+import { voiceSettingsInForce } from "../voice/settings";
+import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
 import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
@@ -64,6 +68,14 @@ export const READ_POINTS: ReadPoints = {
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
   "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
+  // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
+  "voice-settings": { by: "server/voice/settings.ts#voiceSettingsInForce", read: () => voiceSettingsInForce() },
+  // Settings → Profiles' default: the chosen profile id of <state root>/default-profile.json.
+  "default-profile": { by: "server/default-profile.ts#defaultProfileInForce", read: () => defaultProfileInForce() as unknown as InForceOf<"profiles.default"> },
+  // Settings → Profiles' helper library: the profiles list of <agent dir>/subagent-profiles.json.
+  "subagent-profiles": { by: "pi-config/extensions/subagents/subagent-profiles.ts#subagentProfilesInForce", read: () => subagentProfilesInForce() as unknown as InForceOf<"profiles.helpers"> },
+  // Settings → Profiles' own profiles: the profiles list of <state root>/session-profiles.json.
+  "session-profiles": { by: "server/profiles-store.ts#sessionProfilesInForce", read: () => sessionProfilesInForce() as unknown as InForceOf<"profiles.yours"> },
   // Settings → Accounts' Claude login pool: the keeper, lending order and pooled logins of <state root>/claude-pool.json.
   "claude-pool": { by: "server/claude-pool/agent.ts#claudePoolInForce", read: () => claudePoolInForce() as unknown as InForceOf<"accounts.pool-keeper" | "accounts.pool-order" | "accounts.pool-logins"> },
   // The Models policy: model-policy.json's four lists (model-policy.json's legacy fallback while it is missing).
@@ -94,10 +106,10 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "baton",
-      "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
+      "memory", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
-      "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
+      "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),

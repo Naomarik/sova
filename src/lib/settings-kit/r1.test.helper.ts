@@ -988,6 +988,10 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     for (const f of readyForms) await f.load();
     showConditionalRows(readyForms);
     const drawn = marksOf(render(readyForms));
+    // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
+    // to it. An untitled section has no heading and needs none.
+    const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawn.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
+    assert.deepEqual(unmarkedSections, [], `${screen}: titled sections whose heading doesn't draw its mark`);
 
     // Reading: the forms created but never read.
     const reading = marksOf(render(makeForms(screen, {}, options)));

@@ -3,6 +3,7 @@
 // settings-proof/bindings/experimental.test.helper.ts): each value saved through the screen's own route, then the place
 // made to act, compared exactly with the promise. Antigravity's places ask agy, a program, and a team or worker runs the
 // subagents extension in a chat's own process: both are proven in integration files of their own.
+// Time (R6): about 3-4 s fresh: it opens chats and runs their turns through the in-process app and chat runtime.
 import "../testing/scratch-agent-dir";
 
 // A chat's turn is sent to the stand-in provider's address: no model request leaves this process.

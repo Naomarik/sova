@@ -1,7 +1,8 @@
 /**
  * Settings → Experimental, proven (shared/settings/experimental.ts). Each setting is saved as the screen's Save Changes
- * saves the whole form (src/lib/experimental-draft.ts: the form read from GET /api/settings, the field changed, sent as
- * experimentalBody makes it, PUT /api/settings). The places proven here, in this process:
+ * saves the whole form: the page's own form spec (src/lib/settings-forms/experimental.ts EXPERIMENTAL_FORM) reads
+ * GET /api/settings and writes the whole form as one PUT /api/settings, with only the transport replaced by the
+ * in-process app. The places proven here, in this process:
  * - open-chats × pi-config/extensions/mode/prompt.ts: what a Delegate chat's turn tells it about team members' prompts
  *   (Team briefing), read at each composition, so a chat open across the save is told the new one at its next turn;
  * - open-chats × server/modes/engine.ts: whether a chat's turn tells it its workers are handed the plan (Hand a chat's
@@ -21,12 +22,23 @@ async function quietTurns(env: ProofEnv): Promise<void> {
   writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: PROOF_PI_BASE.split("/")[0], defaultModel: PROOF_PI_BASE.split("/")[1], defaultThinkingLevel: "off", retry: { enabled: false } }));
 }
 
-type Form = import("../../../src/lib/experimental-draft").ExperimentalForm;
-/** Save Changes as the screen sends it: the whole form as the server answers it, `change` applied. */
-async function saveForm(env: ProofEnv, change: Partial<Form>): Promise<Response> {
-  const { experimentalFormOf, experimentalBody } = await import("../../../src/lib/experimental-draft");
-  const now = experimentalFormOf(await (await env.request("/api/settings")).json());
-  return env.request("/api/settings", json("PUT", experimentalBody({ ...now, ...change })));
+type Change = { antigravity?: boolean; teamBriefing?: boolean; briefingMode?: "all" | "one"; alignWorkerCard?: boolean };
+const CHANGE_IDS = {
+  antigravity: "experimental.antigravity",
+  teamBriefing: "experimental.team-briefing",
+  briefingMode: "experimental.briefing-mode",
+  alignWorkerCard: "experimental.plan-to-workers",
+} as const;
+/** Save Changes as the screen sends it: the page's own form read and write over the in-process app, `change` applied. */
+async function saveForm(env: ProofEnv, change: Change): Promise<Response> {
+  const { EXPERIMENTAL_FORM } = await import("../../../src/lib/settings-forms/experimental");
+  const t = (path: string, init?: RequestInit) => env.request(path, init);
+  const fresh = await EXPERIMENTAL_FORM.read(t);
+  const next = { ...fresh.values } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(change)) if (v !== undefined) next[CHANGE_IDS[k as keyof typeof CHANGE_IDS]] = v;
+  const out = await EXPERIMENTAL_FORM.write(t, next as typeof fresh.values, fresh);
+  if (out.ok) return Response.json({ experimental: { antigravity: out.read.values["experimental.antigravity"], alignWorkerCard: out.read.values["experimental.plan-to-workers"] }, teamBriefing: { on: out.read.values["experimental.team-briefing"], mode: out.read.values["experimental.briefing-mode"] } });
+  return Response.json({ error: out.message, ...(out.partial ? { partial: true } : {}) }, { status: out.status ?? 400 });
 }
 
 /** The text a turn's model request carries: its system prompt and every message, in order. */
@@ -114,11 +126,30 @@ export const ANTIGRAVITY_ACCOUNTS_PLACE: PlaceProof<boolean, string> = {
   opened: { none: "the tab's answer is made at each request from the switch as saved and agy's last answer; nothing keeps it" },
 };
 
+const KEPT_ANTIGRAVITY_MODEL = "gemini-4-neon";
+/**
+ * The pi provider's own list refresh (server/harness/pi/antigravity.ts antigravityProviderConfig refreshModels), which
+ * pi calls when it refreshes the provider's models: on, it lists agy's catalog; off, only a model a chat here is
+ * recorded on stays registered (so the chat reopens on its own model), and nothing else is offered.
+ */
+export const ANTIGRAVITY_REFRESH_PLACE: PlaceProof<boolean, string[]> = {
+  seam: "server/harness/pi/antigravity.ts antigravityProviderConfig refreshModels (antigravityOn, read at each refresh) → pi's runtime model list after a refresh",
+  observe: async () => {
+    const { refreshedAntigravityModels } = await import("../tests/antigravity-refresh.test.helper");
+    return refreshedAntigravityModels(KEPT_ANTIGRAVITY_MODEL);
+  },
+  expect: (v) => (v ? AGY_MODELS : [KEPT_ANTIGRAVITY_MODEL]),
+  opened: { none: "the provider's own list refresh reads the switch at each refresh; nothing keeps it" },
+};
+
 export const EXPERIMENTAL_BINDINGS = {
   "experimental.antigravity": {
     save: (v: boolean, env) => saveForm(env, { antigravity: v }),
     places: {
-      models: { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/models.ts" },
+      models: [
+        { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/models.ts" },
+        { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/harness/pi/antigravity.ts" },
+      ],
       accounts: { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/antigravity/status.ts" },
     },
   },

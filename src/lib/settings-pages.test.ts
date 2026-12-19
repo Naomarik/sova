@@ -185,6 +185,32 @@ test("item 21: a { switch } group names a declared switch of its screen and neve
   assert.deepEqual(bad, []);
 });
 
+test("item 21: a page draws each setting once, and a plain string group's legend never repeats a label drawn inside it", () => {
+  const bad: string[] = [];
+  const idsIn = (items: readonly PageItem<Screen>[]): string[] =>
+    items.flatMap((i) =>
+      "row" in i ? [i.row as string] : "group" in i ? [...(typeof i.group === "object" && i.group !== null ? [i.group.switch as string] : []), ...idsIn(i.items)] : [],
+    );
+  for (const s of SCREENS) {
+    const page = pageOf(s);
+    // A setting is drawn once: a row, or a { switch } group's head in its legend — never both, never twice.
+    const seen = new Set<string>();
+    for (const id of idsIn(page.sections.flatMap((sec) => sec.items))) {
+      if (seen.has(id)) bad.push(`${s}: ${id} is drawn more than once`);
+      seen.add(id);
+    }
+    // A plain string group's legend is its own words: it must not repeat the label of a switch or row it holds (the duplicate label item 21 removes).
+    for (const i of itemsOf(page)) {
+      if (!("group" in i) || typeof i.group !== "string") continue;
+      for (const id of idsIn(i.items)) {
+        const d = declOf(id);
+        if (d && d.label === i.group) bad.push(`${s}: the plain group legend "${i.group}" repeats the label of ${id}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("a choice row's words name exactly its declared choices", () => {
   const bad: string[] = [];
   for (const s of SCREENS) {

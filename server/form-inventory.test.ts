@@ -92,7 +92,6 @@ test("every exemption still matches a control (one that matches none comes off t
 const R1_BASELINE: Record<string, number> = {
   "src/components/AccountsSettings.tsx": 7,
   "src/components/DecisionSettings.tsx": 6,
-  "src/components/ExperimentalSettings.tsx": 4,
   "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpServerRow.tsx": 4,
   "src/components/MemorySettings.tsx": 4,
@@ -255,7 +254,7 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: MCP, name: "Sign In (open)", why: "opens the sign-in dialog from an open card" },
   { file: MCP, name: "Replace", why: "opens the masked box to type a replacement secret" },
   { file: MCP, name: "Cancel replacement", why: "closes the replacement box without saving" },
-
+  { file: "src/components/ExperimentalSettings.tsx", name: "Antigravity Account", why: "the J-153 view-only link to Accounts → Antigravity, shown by the saved Antigravity switch" },
 ];
 
 /**

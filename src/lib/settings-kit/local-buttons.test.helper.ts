@@ -38,4 +38,9 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     name: "Memory help tab Zoomable compaction",
     why: "the help card's Zoomable compaction tab switches which type's sentences and drawings show (MEM-003/MEM-004); a view-only control with no declared action",
   },
+  {
+    file: "src/components/ui.tsx",
+    name: "Copy",
+    why: "copies to the clipboard; changes no setting, sends no write",
+  },
 ];

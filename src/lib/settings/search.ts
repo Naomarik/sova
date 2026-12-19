@@ -1,34 +1,72 @@
 /**
- * "Find a setting": the search index, built only from the page list (screen titles, screen aliases and
- * the sections a brief fills) and the declarations' static words (`label`, `words`, `aliases`; settings,
- * buttons and facts). Left out: anything `secret`, anything hidden by `visibleWhen`, and anything that
- * depends on this computer (`available`). No runtime value is ever indexed, so no named server, login,
- * model, profile or project can appear in a hit; and a hit names its screen, its section when the page
- * list places the declaration in one, and the declaration itself. Pure and DOM-free.
+ * "Find a setting": the search index, built only from the page list (screen titles and screen aliases),
+ * the declarations' static words (`label`, `searchLabel`, `words`, `aliases`; settings, buttons and facts) and the
+ * screens' sections (from Kit's screen pages, injected). No runtime value is ever indexed, so no named
+ * server, login, model, profile or project can appear in a hit.
+ *
+ * What is left out: a `secret` declaration always; a declaration set outside Settings (`setElsewhere`)
+ * until a screen's section places it; and any conditional declaration (`visibleWhen` or `available`) unless
+ * the caller's injected live lookup says it is shown and available now — with no lookup, every
+ * conditional declaration is left out, because only the screen knows the current values and this computer. A hit names its screen, its section (the section's
+ * address id and name) when placed in one, and the declaration; a section is a destination of its own.
+ * Pure and DOM-free.
  */
-import { SCREENS, type Decl, type DeclKind, type Screen } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, type Decl, type DeclKind, type Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES, PAGES_BY_ID, type PageGroupId, type SettingsPage } from "./pages";
 
 /** The find box's trigger label: "Find a setting · all 22", counted from the page list. */
 export const FIND_LABEL = `Find a setting · all ${PAGES.length}`;
 
-/** One row the find box can show: a screen, or one of its declarations. */
+/** One section of a screen, as its screen page declares it (Kit's pages, injected). */
+export interface SearchSection {
+  /** The section's address id: `#/settings/<screen>/section/<id>`. */
+  readonly id: string;
+  /** Its heading on the screen. */
+  readonly title: string;
+  /** The declaration ids it shows, in order. */
+  readonly items: readonly string[];
+}
+
+/** One screen's sections, in page order: the screen pages' lookup, injected. Default: none. */
+export type SectionsOf = (screen: Screen) => readonly SearchSection[];
+
+/** One declaration's live state on its screen: shown (`visibleWhen` holds) and available on this computer (`available`). */
+export interface DeclVisibility {
+  readonly shown: boolean;
+  readonly available: boolean;
+}
+
+/** Each declaration's live shown/available state, injected. Without it, a conditional declaration (visibleWhen or available) is left out. */
+export type VisibilityOf = (id: string) => DeclVisibility;
+
+export interface SearchOptions {
+  readonly sections?: SectionsOf;
+  readonly visibility?: VisibilityOf;
+  /** The declarations to index; default `settingsList()`. Only a rule test passes a fixture here. */
+  readonly declarations?: readonly Decl[];
+}
+
+const noSections: SectionsOf = () => [];
+
+/** One row the find box can show: a screen, a section, or one of a screen's declarations. */
 export interface SearchEntry {
-  /** "screen" for a destination, else the declaration's kind (switch, choice, …, action, fact). */
-  readonly kind: "screen" | DeclKind;
+  /** "screen" for a screen destination, "section" for a section, else the declaration's kind (switch, choice, …, action, fact). */
+  readonly kind: "screen" | "section" | DeclKind;
   readonly screen: Screen;
   readonly screenTitle: string;
   readonly group: PageGroupId;
-  /** The declaration's id; absent on a screen destination. */
+  /** The declaration's id; absent on a screen or section destination. */
   readonly id?: string;
-  /** What the row reads: the screen's title, or the declaration's label. */
+  /** What the row reads: the screen's title, the section's title, or the declaration's search label (`searchLabel`, else its `label`). */
   readonly label: string;
-  /** The section's address id inside the screen, when the page list places the declaration in one. */
+  /** The section's address id, when the hit is a section or a declaration a section places. */
   readonly section?: string;
-  /** Lowercase words, punctuation as spaces: the declaration's label, words and aliases, or the screen's title and aliases. */
+  /** The section's heading, so a hit can show which part of the screen it opens. */
+  readonly sectionTitle?: string;
+  /** Lowercase words, punctuation as spaces: the declaration's label and searchLabel, words and aliases; the screen's title and aliases; the section's title and id. */
   readonly text: string;
-  /** The entry's own names, normalized: the screen's title and old names, or the declaration's label and old names. */
+  /** The entry's own names, normalized: the screen's title and old names, the section's title, or the declaration's label, searchLabel and old names. */
   readonly names: readonly string[];
 }
 
@@ -43,22 +81,40 @@ export function normalizeWords(s: string): string {
 }
 
 const tokensOf = (parts: readonly (string | undefined)[]): string => normalizeWords(parts.filter((p): p is string => !!p && !!p.trim()).join(" "));
-const namesOf = (parts: readonly (string | undefined)[]): readonly string[] => parts.filter((p): p is string => !!p && !!normalizeWords(p)).map((p) => normalizeWords(p));
-
-/** A declaration is listed by search only when nothing hides it and nothing on this computer can take it away. */
-export const listedBySearch = (d: Decl): boolean => !d.secret && !d.visibleWhen && !d.available;
-
-/** The page list carries no sections now (they come from Kit's pages); a page a caller passes with sections still places its declarations. */
-const sectionOf = (page: SettingsPage, id: string): string | undefined =>
-  (page as { sections?: readonly { id: string; items: readonly string[] }[] }).sections?.find((s) => s.items.includes(id))?.id;
+const namesOf = (parts: readonly (string | undefined)[]): readonly string[] =>
+  parts.filter((p): p is string => !!p && !!normalizeWords(p)).map((p) => normalizeWords(p));
 
 /**
- * The whole index over a page list, in page order: each screen's destination, then its listed declarations
- * in the order the screen declares them. `buildIndex` takes the pages so a caller (and the rule tests) can
- * build one over a page list with sections filled.
+ * A declaration's search label: `searchLabel` when declared (the words a hit shows and is found by), else
+ * its `label`. The plain `label` stays findable beside it.
+ * TODO: drop the cast once the foundation merge adds `searchLabel` to declare.ts.
  */
-export function buildIndex(pages: readonly SettingsPage[]): readonly SearchEntry[] {
+const searchLabelOf = (d: Decl): string => (d as { searchLabel?: string }).searchLabel ?? d.label;
+
+/** The labels a declaration is found by: its plain label and its search label, once each. */
+const declaredLabelsOf = (d: Decl): readonly string[] => [...new Set([d.label, searchLabelOf(d)])];
+
+/** A declaration's static search words, normalized once (declarations never change). */
+const staticWords = new Map<string, { text: string; names: readonly string[] }>();
+function wordsOfDecl(d: Decl): { text: string; names: readonly string[] } {
+  const cached = staticWords.get(d.id);
+  if (cached) return cached;
+  const labels = declaredLabelsOf(d);
+  const words = { text: tokensOf([...labels, ...(d.words ?? []), ...(d.aliases ?? [])]), names: namesOf([...labels, ...(d.aliases ?? [])]) };
+  staticWords.set(d.id, words);
+  return words;
+}
+
+/**
+ * The whole index over a page list, in page order: each screen's destination, its sections (from the
+ * injected lookup), then its listed declarations in the order the screen declares them.
+ */
+export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions = {}): readonly SearchEntry[] {
+  const sectionsOf = opts.sections ?? noSections;
+  const visibilityOf = opts.visibility;
+  const all = opts.declarations ?? settingsList();
   return pages.flatMap((page) => {
+    const sections = sectionsOf(page.id);
     const screenEntry: SearchEntry = {
       kind: "screen",
       screen: page.id,
@@ -68,35 +124,62 @@ export function buildIndex(pages: readonly SettingsPage[]): readonly SearchEntry
       text: tokensOf([page.title, ...(page.aliases ?? [])]),
       names: namesOf([page.title, ...(page.aliases ?? [])]),
     };
-    const own = settingsList().filter((d) => d.id.startsWith(`${page.id}.`) && listedBySearch(d));
-    return [
-      screenEntry,
-      ...own.map((d): SearchEntry => {
-        const section = sectionOf(page, d.id);
-        return {
+    const sectionEntries: SearchEntry[] = sections.map((section) => ({
+      kind: "section",
+      screen: page.id,
+      screenTitle: page.title,
+      group: page.group,
+      label: section.title,
+      section: section.id,
+      sectionTitle: section.title,
+      text: tokensOf([section.title, section.id.replace(/-/g, " ")]),
+      names: namesOf([section.title]),
+    }));
+    const own = all.filter((d) => d.id.startsWith(`${page.id}.`)).flatMap((d): SearchEntry[] => {
+      if (d.secret) return [];
+      // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
+      // unavailable (available) one waits for the caller to say it is shown and available now.
+      const state = visibilityOf ? visibilityOf(d.id) : { shown: !d.visibleWhen, available: !d.available };
+      if (!state.shown || !state.available) return [];
+      const section = sections.find((s) => s.items.includes(d.id));
+      // Set elsewhere (a chat's menu): no control of the screen holds it until a section places it.
+      if (isSetting(d) && d.setElsewhere && !section) return [];
+      const words = wordsOfDecl(d);
+      return [
+        {
           kind: d.kind,
           screen: page.id,
           screenTitle: page.title,
           group: page.group,
           id: d.id,
-          label: d.label,
-          ...(section ? { section } : {}),
-          text: tokensOf([d.label, ...(d.words ?? []), ...(d.aliases ?? [])]),
-          names: namesOf([d.label, ...(d.aliases ?? [])]),
-        };
-      }),
-    ];
+          label: searchLabelOf(d),
+          ...(section ? { section: section.id, sectionTitle: section.title } : {}),
+          text: words.text,
+          names: words.names,
+        },
+      ];
+    });
+    return [screenEntry, ...sectionEntries, ...own];
   });
 }
 
-/** The whole index over the page list. */
-export const SEARCH_ENTRIES: readonly SearchEntry[] = buildIndex(PAGES);
+/** Screen entry for a page id (the same with any lookup: a destination names no declaration). */
+export const screenEntry = (screen: Screen): SearchEntry | undefined => {
+  const page = PAGES_BY_ID[screen];
+  if (!page) return undefined;
+  return {
+    kind: "screen",
+    screen: page.id,
+    screenTitle: page.title,
+    group: page.group,
+    label: page.title,
+    text: tokensOf([page.title, ...(page.aliases ?? [])]),
+    names: namesOf([page.title, ...(page.aliases ?? [])]),
+  };
+};
 
-/** Screen entry for a page id. */
-export const screenEntry = (screen: Screen): SearchEntry | undefined => SEARCH_ENTRIES.find((e) => e.kind === "screen" && e.screen === screen);
-
-/** A listed declaration's entry, by id; undefined when search leaves it out. */
-export const entryOf = (id: string): SearchEntry | undefined => SEARCH_ENTRIES.find((e) => e.id === id);
+/** A listed declaration's entry, by id; undefined when search leaves it out under these options. */
+export const entryOf = (id: string, opts: SearchOptions = {}): SearchEntry | undefined => buildIndex(PAGES, opts).find((e) => e.id === id);
 
 /** Where a query sits against an entry: exact name first, then starts-with, then in the label, then in the words. */
 function rank(entry: SearchEntry, q: string): number {
@@ -112,11 +195,11 @@ function rank(entry: SearchEntry, q: string): number {
  * Every entry matching all of the query's words, best first (ties keep the page list's order). An empty
  * or wordless query matches nothing: the find box lists the 22 destinations itself when it is empty.
  */
-export function searchSettings(query: string): SearchEntry[] {
+export function searchSettings(query: string, opts: SearchOptions = {}): SearchEntry[] {
   const words = normalizeWords(query).split(" ").filter(Boolean);
   if (words.length === 0) return [];
   const q = words.join(" ");
-  const hits = SEARCH_ENTRIES.filter((e) => words.every((w) => e.text.includes(w)));
+  const hits = buildIndex(PAGES, opts).filter((e) => words.every((w) => e.text.includes(w)));
   return hits
     .map((entry, i) => ({ entry, i }))
     .sort((a, b) => rank(a.entry, q) - rank(b.entry, q) || a.i - b.i)
@@ -125,9 +208,6 @@ export function searchSettings(query: string): SearchEntry[] {
 
 /** The page a hit opens (a screen id is its own page). */
 export const pageForHit = (hit: SearchEntry): SettingsPage => PAGES_BY_ID[hit.screen];
-
-/** The screens `SCREENS` names, in the page list's order (for callers holding raw screen ids). */
-export const screenIds = (): readonly Screen[] => PAGES.map((p) => p.id);
 
 /** Whether a string is one of Settings' screens. */
 export const isScreen = (s: string): s is Screen => (SCREENS as readonly string[]).includes(s);

@@ -1,20 +1,36 @@
-// "Find a setting": what search lists, what it leaves out, and what a hit names.
+// "Find a setting": what search lists, what it leaves out, what a hit names. Expected results are
+// written out as literals here (independent of the module's rule), so a wrong rule cannot pass itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SCREENS, type Decl } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, setting } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
-import { SETTINGS_TAB_LABEL } from "../settings-nav";
 import { PAGES } from "./pages";
-import { FIND_LABEL, SEARCH_ENTRIES, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry } from "./search";
+import { FIND_LABEL, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry, type SearchSection } from "./search";
 
 const all = settingsList();
-const isListed = (d: Decl): boolean => !d.secret && !d.visibleWhen && !d.available;
+
+/** Keys and tokens are never listed, whatever a lookup says. */
+const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secrets", "mcp-servers.sign-ins", "public-links.account-token"];
+/** Set elsewhere (a chat's menu): not listed until a screen's section places them. */
+const SET_ELSEWHERE_IDS = ["memory.new-chats-type", "outreach.org-senders", "overseer.memory"];
+/** Conditional declarations: listed while their live state says shown and available. */
+const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu"];
+/** A live lookup that says every declaration is shown and available on this computer now. */
+const ALL_SHOWN = () => ({ shown: true, available: true });
+const LISTED_IDS = all
+  .map((d) => d.id)
+  .filter((id) => !SECRET_IDS.includes(id) && !SET_ELSEWHERE_IDS.includes(id))
+  .sort();
+const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(id));
+const NO_SECTIONS = () => [];
+const sectionsOn = (screen: string, sections: readonly SearchSection[]) => (s: string) => (s === screen ? sections : []);
 
 test("every listed id exists in the declarations, and every screen has its one destination", () => {
-  const ids = SEARCH_ENTRIES.flatMap((e) => (e.id ? [e.id] : []));
+  const entries = buildIndex(PAGES);
+  const ids = entries.flatMap((e) => (e.id ? [e.id] : []));
   assert.equal(new Set(ids).size, ids.length, "a declaration is listed twice");
   for (const id of ids) assert.ok(declOf(id), `${id} is not a declared setting, button or fact`);
-  assert.equal(SEARCH_ENTRIES.filter((e) => e.kind === "screen").length, 22, "one destination per screen");
+  assert.equal(entries.filter((e) => e.kind === "screen").length, 22, "one destination per screen");
   for (const p of PAGES) {
     const e = screenEntry(p.id);
     assert.ok(e, `${p.id} has a destination`);
@@ -24,89 +40,234 @@ test("every listed id exists in the declarations, and every screen has its one d
     assert.equal(e.id, undefined, "a destination is not a declaration");
     assert.equal(pageForHit(e), p);
   }
-  assert.ok(SEARCH_ENTRIES.every((e) => (SCREENS as readonly string[]).includes(e.screen)), "every entry names a screen");
+  assert.ok(entries.every((e) => (SCREENS as readonly string[]).includes(e.screen)), "every entry names a screen");
 });
 
-test("every visible, non-secret declaration is findable by its label, and by each of its words and aliases", () => {
-  const listed = all.filter(isListed);
-  assert.ok(listed.length > 200, `${listed.length} listed declarations`);
-  for (const d of listed) {
+test("with no lookup and no screen placing them, only the unconditional declarations are listed", () => {
+  // The literal exception lists match the declarations they stand for (a changed list fails here).
+  for (const id of SECRET_IDS) assert.equal(declOf(id)?.secret, true, `${id} is a secret`);
+  for (const id of SET_ELSEWHERE_IDS) { const d = declOf(id)!; assert.ok(isSetting(d) && d.setElsewhere, `${id} is set elsewhere`); }
+  assert.deepEqual(all.filter((d) => d.secret).map((d) => d.id).sort(), SECRET_IDS);
+  assert.deepEqual(all.filter((d) => isSetting(d) && d.setElsewhere).map((d) => d.id).sort(), SET_ELSEWHERE_IDS);
+  // No lookup: conditional declarations are left out; every unconditional one is listed.
+  assert.deepEqual(CONDITIONAL_IDS, ["experimental.briefing-mode", "general.agent-cpu"]);
+  assert.deepEqual(buildIndex(PAGES).flatMap((e) => (e.id ? [e.id] : [])).sort(), UNCONDITIONAL_IDS);
+  // A lookup saying shown and available includes them; then every non-secret, non-set-elsewhere declaration is listed.
+  assert.deepEqual(buildIndex(PAGES, { visibility: ALL_SHOWN }).flatMap((e) => (e.id ? [e.id] : [])).sort(), LISTED_IDS);
+});
+
+test("every listed declaration is findable by its label, and by each of its words and aliases", () => {
+  assert.ok(LISTED_IDS.length > 230, `${LISTED_IDS.length} listed declarations`);
+  for (const id of LISTED_IDS) {
+    const d = declOf(id)!;
     assert.ok(
-      searchSettings(d.label).some((h) => h.id === d.id),
-      `${d.id} is found by its label ${JSON.stringify(d.label)}`,
+      searchSettings(d.label, { visibility: ALL_SHOWN }).some((h) => h.id === id),
+      `${id} is found by its label ${JSON.stringify(d.label)}`,
     );
-    assert.ok(entryOf(d.id), `${d.id} is listed`);
     for (const word of [...(d.words ?? []), ...(d.aliases ?? [])]) {
       assert.ok(
-        searchSettings(word).some((h) => h.id === d.id),
-        `${d.id} is found by ${JSON.stringify(word)}`,
+        searchSettings(word, { visibility: ALL_SHOWN }).some((h) => h.id === id),
+        `${id} is found by ${JSON.stringify(word)}`,
       );
     }
   }
-  // The rule isn't vacuous: there is a listed declaration with words and one without.
-  assert.ok(listed.some((d) => d.words?.length));
-  assert.ok(listed.some((d) => !d.words?.length));
-});
-
-test("a secret entry is never listed, nor a hidden or unavailable one, and nothing runtime enters search", () => {
-  const secret = all.filter((d) => d.secret);
-  const hidden = all.filter((d) => d.visibleWhen);
-  const unavailable = all.filter((d) => d.available);
-  assert.ok(secret.length > 0 && hidden.length > 0 && unavailable.length > 0, "each exclusion class is exercised");
-  for (const d of [...secret, ...hidden, ...unavailable]) {
-    assert.equal(entryOf(d.id), undefined, `${d.id} is left out`);
-    const shared = all.some((o) => o.id !== d.id && isListed(o) && o.label === d.label);
-    if (!shared) assert.ok(!searchSettings(d.label).some((h) => h.id === d.id), `${d.id} is not found by its label`);
-  }
-  for (const d of all.filter(isListed)) assert.ok(entryOf(d.id), `${d.id} is listed`);
-  // Every entry's searchable text is exactly its own static declaration words (or screen title/alias), never
-  // a runtime name: no server, login, model or project value can leak in.
-  for (const e of SEARCH_ENTRIES) {
-    if (e.kind === "screen") {
-      const p = PAGES.find((x) => x.id === e.screen)!;
-      assert.equal(e.text, normalizeWords([p.title, ...(p.aliases ?? [])].join(" ")), `${e.screen} destination text`);
-      assert.deepEqual(e.names, [p.title, ...(p.aliases ?? [])].map(normalizeWords), `${e.screen} destination names`);
-    } else {
-      const d = declOf(e.id!)!;
-      assert.equal(e.text, normalizeWords([d.label, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")), `${d.id} text`);
-      assert.deepEqual(e.names, [d.label, ...(d.aliases ?? [])].map(normalizeWords), `${d.id} names`);
-      assert.equal(e.screen, d.id.slice(0, d.id.indexOf(".")), `${d.id} names its own screen`);
+  for (const p of PAGES) {
+    assert.ok(searchSettings(p.title).some((h) => h.kind === "screen" && h.screen === p.id), `${p.id} is found by its title`);
+    for (const alias of p.aliases ?? []) {
+      assert.ok(searchSettings(alias).some((h) => h.kind === "screen" && h.screen === p.id), `${p.id} is found by its old name ${alias}`);
     }
   }
 });
 
-test("a hit names its screen, its section when the page list places it, and the declaration", () => {
-  const hit = searchSettings("Compress thinking").find((h) => h.id === "general.compress-work")!;
-  assert.equal(hit.screen, "general");
-  assert.equal(hit.screenTitle, SETTINGS_TAB_LABEL.general);
-  assert.equal(hit.label, "Compress thinking & tool calls");
-  assert.equal(hit.section, undefined, "not placed in a section today");
-  // Once a page list places a declaration in a section, its hit names that section's address id.
-  const placed = PAGES.map((p) => (p.id === "profiles" ? { ...p, sections: [{ id: "spec", title: "Spec writer", items: ["profiles.helpers"] }] } : p));
-  const hitPlaced = buildIndex(placed).find((e) => e.id === "profiles.helpers")!;
-  assert.equal(hitPlaced.section, "spec");
-  assert.equal(hitPlaced.screen, "profiles");
-  assert.equal(hitPlaced.label, "Models");
-  assert.ok(searchSettings("Models").every((h) => h.section === undefined), "today's page list places nothing yet");
+test("a secret entry is never listed, whatever the lookup or sections say", () => {
+  const sections = () => [{ id: "keys", title: "Keys", items: SECRET_IDS }];
+  for (const id of SECRET_IDS) {
+    assert.equal(entryOf(id), undefined, `${id} is not listed`);
+    assert.equal(entryOf(id, { visibility: () => ({ shown: true, available: true }), sections }), undefined, `${id} stays out however shown`);
+    assert.ok(!searchSettings(declOf(id)!.label).some((h) => h.id === id), `${id} is not found by its label`);
+  }
+  // The section entry itself still exists; only the secret declarations stay out.
+  const entries = buildIndex(PAGES, { sections });
+  assert.ok(entries.some((e) => e.kind === "section" && e.section === "keys"));
+  assert.deepEqual(entries.filter((e) => e.section === "keys" && e.id).map((e) => e.id), []);
 });
 
-test("\"Organizations\" finds the organizations screen, titled by the name table (Hand-off defaults)", () => {
+test("a conditional declaration is left out with no lookup, and listed only while a lookup says shown and available", () => {
+  // With no lookup at all, every conditional declaration is absent: Agents' CPU and How the coordinator briefs.
+  for (const id of CONDITIONAL_IDS) {
+    const d = declOf(id)!;
+    assert.ok(d.visibleWhen || d.available, `${id} carries a condition`);
+    assert.equal(entryOf(id), undefined, `${id} is absent with no visibility lookup`);
+    assert.ok(!searchSettings(d.label).some((h) => h.id === id), `${id} is not found by its label with no lookup`);
+    assert.ok(!buildIndex(PAGES).some((e) => e.id === id), `${id} is not in the default index`);
+  }
+  const hidden = (id: string, state: { shown: boolean; available: boolean }) => ({ visibility: (other: string) => (other === id ? state : { shown: true, available: true }) });
+  for (const id of CONDITIONAL_IDS) {
+    const d = declOf(id)!;
+    const visible = { shown: true, available: true };
+    assert.ok(entryOf(id, hidden(id, visible)), `${id} is listed while shown and available`);
+    assert.ok(entryOf(id, { visibility: ALL_SHOWN }), `${id} is listed under a lookup that says all shown and available`);
+    assert.ok(searchSettings(d.label, hidden(id, visible)).some((h) => h.id === id), `${id} is found by its label while shown`);
+    assert.equal(entryOf(id, hidden(id, { shown: false, available: true })), undefined, `${id} is left out while hidden`);
+    assert.equal(entryOf(id, hidden(id, { shown: true, available: false })), undefined, `${id} is left out while unavailable`);
+    assert.equal(entryOf(id, hidden(id, { shown: false, available: false })), undefined, `${id} is left out while hidden and unavailable`);
+  }
+  // The lookup decides each declaration: showing only Agents' CPU leaves only that declaration listed.
+  const onlyAgentCpu = buildIndex(PAGES, { visibility: (id) => ({ shown: id === "general.agent-cpu", available: true }) });
+  assert.deepEqual(onlyAgentCpu.filter((e) => e.id).map((e) => e.id), ["general.agent-cpu"]);
+});
+
+test("a declaration set elsewhere is listed only when a screen's section places it", () => {
+  const placement: readonly SearchSection[] = [{ id: "memory", title: "Memory", items: ["overseer.memory"] }];
+  const sections = sectionsOn("overseer", placement);
+  for (const id of SET_ELSEWHERE_IDS) assert.equal(entryOf(id), undefined, `${id} is not listed before a section places it`);
+  const listed = entryOf("overseer.memory", { sections });
+  assert.ok(listed, "overseer.memory is listed once a section places it");
+  assert.equal(listed.section, "memory");
+  assert.equal(listed.sectionTitle, "Memory");
+  const hit = searchSettings("Overseer memory", { sections }).find((h) => h.id === "overseer.memory");
+  assert.ok(hit, "placed declaration is found");
+  assert.equal(hit.sectionTitle, "Memory");
+  // Still out while hidden or unavailable, even when placed.
+  assert.equal(entryOf("overseer.memory", { sections, visibility: () => ({ shown: false, available: true }) }), undefined);
+  assert.equal(entryOf("overseer.memory", { sections, visibility: () => ({ shown: true, available: false }) }), undefined);
+  // The other two stay out: only what a section places is listed.
+  for (const id of ["memory.new-chats-type", "outreach.org-senders"]) assert.equal(entryOf(id, { sections }), undefined, id);
+});
+
+test("a hit names its screen, its section's name and the declaration; sections are destinations of their own", () => {
+  const alignment: readonly SearchSection[] = [
+    { id: "plan", title: "Plan choices", items: ["alignment.eagerness", "alignment.style"] },
+    { id: "review", title: "Review", items: ["alignment.review"] },
+  ];
+  const opts = { sections: sectionsOn("alignment", alignment) };
+  const sectionHit = searchSettings("Plan choices", opts)[0]!;
+  assert.equal(sectionHit.kind, "section");
+  assert.equal(sectionHit.screen, "alignment");
+  assert.equal(sectionHit.screenTitle, "Alignment");
+  assert.equal(sectionHit.label, "Plan choices");
+  assert.equal(sectionHit.section, "plan");
+  assert.equal(sectionHit.sectionTitle, "Plan choices");
+  assert.equal(sectionHit.id, undefined, "a section destination names no declaration");
+  const hit = searchSettings("Eagerness", opts).find((h) => h.id === "alignment.eagerness")!;
+  assert.equal(hit.screen, "alignment");
+  assert.equal(hit.screenTitle, "Alignment");
+  assert.equal(hit.label, "Eagerness");
+  assert.equal(hit.section, "plan");
+  assert.equal(hit.sectionTitle, "Plan choices", "the hit shows its section's name");
+  // A section id is searchable too ("overseer-limits" → Overseer limits).
+  const byId = sectionsOn("overseer", [{ id: "overseer-limits", title: "Limits", items: [] }]);
+  assert.ok(searchSettings("overseer limits", { sections: byId }).some((h) => h.kind === "section" && h.section === "overseer-limits"));
+  // Unwired (no sections lookup): declarations carry no section.
+  assert.equal(searchSettings("Eagerness").find((h) => h.id === "alignment.eagerness")!.section, undefined);
+  assert.equal(searchSettings("Eagerness").find((h) => h.id === "alignment.eagerness")!.sectionTitle, undefined);
+});
+
+test("a declaration with a searchLabel shows it as the hit label, and its plain label is still findable", () => {
+  // A fixture declaration with the optional searchLabel (cast: the field reaches declare.ts after the foundation merge).
+  const fixture = setting<boolean>({
+    id: "decisions.fixture-label",
+    kind: "switch",
+    label: "Plain fixture label",
+    searchLabel: "Fixture search label",
+    words: ["fixture words"],
+    default: false,
+    store: "decisions",
+    key: "x",
+    save: "staged",
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  } as never);
+  const opts = { declarations: [fixture] };
+  const entry = entryOf(fixture.id, opts);
+  assert.ok(entry, "the fixture declaration is listed");
+  assert.equal(entry.label, "Fixture search label", "the hit shows the search label");
+  assert.equal(searchSettings("Fixture search label", opts)[0]?.id, fixture.id, "found by its search label");
+  assert.ok(searchSettings("Plain fixture label", opts).some((h) => h.id === fixture.id), "and by its plain label too");
+  assert.ok(searchSettings("fixture words", opts).some((h) => h.id === fixture.id), "and by its words");
+  // Without a searchLabel the hit shows the plain label.
+  const plain = setting<boolean>({
+    id: "decisions.plain-label",
+    kind: "switch",
+    label: "A plain label",
+    default: false,
+    store: "decisions",
+    key: "y",
+    save: "staged",
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  });
+  assert.equal(entryOf(plain.id, { declarations: [plain] })?.label, "A plain label");
+});
+
+test("\"Organizations\" finds the organizations screen, titled Hand-off defaults", () => {
   const hits = searchSettings("Organizations");
   const screen = hits.find((h) => h.kind === "screen" && h.screen === "organizations");
   assert.ok(screen, "the screen is found by its old name");
-  assert.equal(screen.label, SETTINGS_TAB_LABEL.organizations);
-  assert.equal(screen.screenTitle, SETTINGS_TAB_LABEL.organizations);
+  assert.equal(screen.label, "Hand-off defaults");
+  assert.equal(screen.screenTitle, "Hand-off defaults");
   assert.equal(hits[0], screen, "the old name names the screen first");
-  // And the screen is found by its current title too, whatever the name table says.
-  assert.ok(searchSettings(SETTINGS_TAB_LABEL.organizations).some((h) => h.kind === "screen" && h.screen === "organizations"));
+  assert.equal(searchSettings("Hand-off defaults")[0]?.screen, "organizations");
+  // A declaration's old name still finds it: "Hand-off sessions" → organizations.messages-max.
+  assert.ok(searchSettings("Hand-off sessions").some((h) => h.id === "organizations.messages-max"));
+});
+
+test("labels that need a search label stay the listed open exceptions: placeholders and twice-on-one-screen labels", () => {
+  const entries = buildIndex(PAGES).filter((e) => e.id);
+  const placeholders = entries.filter((e) => /<[^>]+>/.test(e.label)).map((e) => e.id!).sort();
+  assert.deepEqual(placeholders, [
+    "merge-queue.save-project",
+    "merge-queue.source",
+    "models.models-off",
+    "models.providers-off",
+    "models.subagent-models-off",
+    "models.subagent-providers-off",
+  ]);
+  // Each still reads its declared placeholder label until a search label is declared for it.
+  assert.deepEqual(
+    Object.fromEntries(placeholders.map((id) => [id, declOf(id)!.label])),
+    {
+      "merge-queue.save-project": "Save to <target>",
+      "merge-queue.source": "From <target> at <commit>",
+      "models.models-off": "Enable <model>",
+      "models.providers-off": "Enable <provider>",
+      "models.subagent-models-off": "Allow subagents to use <model>",
+      "models.subagent-providers-off": "Allow subagents to use <provider>",
+    },
+  );
+  const twice = new Map<string, string[]>();
+  for (const e of entries) {
+    if (/<[^>]+>/.test(e.label)) continue;
+    const key = `${e.screen} :: ${e.label}`;
+    twice.set(key, [...(twice.get(key) ?? []), e.id!]);
+  }
+  const groups = [...twice.entries()].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, ids.sort()] as const).sort();
+  assert.deepEqual(groups, [
+    ["merge-queue :: Model", ["merge-queue.review-model", "merge-queue.thread-model"]],
+    ["merge-queue :: This computer only", ["merge-queue.land-here", "merge-queue.scan-here"]],
+    ["models :: Check Now", ["models.check-fireworks", "models.check-ollama"]],
+  ]);
 });
 
 test("the find box's count reads all 22, from the page list, and an empty query matches nothing", () => {
   assert.equal(FIND_LABEL, "Find a setting · all 22");
-  assert.equal(FIND_LABEL, `Find a setting · all ${PAGES.length}`);
   assert.deepEqual(searchSettings(""), []);
   assert.deepEqual(searchSettings("   "), []);
   assert.deepEqual(searchSettings("!?"), []);
   // Matching folds case and punctuation: "HAND-OFF" finds the Hand-off sessions declaration.
   assert.ok(searchSettings("HAND-OFF").some((h) => h.id === "organizations.messages-max"));
+});
+
+test("no runtime or stray text enters an entry: its words are its own static fields", () => {
+  const opts = { sections: sectionsOn("alignment", [{ id: "plan", title: "Plan choices", items: ["alignment.eagerness"] }]) };
+  for (const e of buildIndex(PAGES, opts)) {
+    if (e.kind === "screen") {
+      const p = PAGES.find((x) => x.id === e.screen)!;
+      assert.equal(e.text, normalizeWords([p.title, ...(p.aliases ?? [])].join(" ")));
+    } else if (e.kind === "section") {
+      assert.equal(e.text, normalizeWords([e.label, e.section!.replace(/-/g, " ")].join(" ")));
+    } else {
+      const d = declOf(e.id!)!;
+      assert.equal(e.text, normalizeWords([d.label, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
+      assert.deepEqual(e.names, [d.label, ...(d.aliases ?? [])].map(normalizeWords));
+    }
+  }
 });

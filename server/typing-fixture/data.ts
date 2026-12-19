@@ -1,14 +1,14 @@
 /**
  * The typing fixture page the one Chrome file uses (`server/forms-dialog-frame-browser.integration.test.ts`): a
  * kit-drawn page over real declarations with one row for every control kind the declarations use (ROW_KINDS) and
- * both text shapes (one line and long with its count). It is never drawn by the app unless the test sets
- * `window.__settingsTypingFixture`: the Chrome file opens General, sets that flag, then opens the Alignment tab,
- * whose chunk draws this fixture instead of the real screen. Its form reads and writes an in-memory document; the
- * page exposes `window.__typingFixture.push(patch)`, which changes the document and reads the form again (a fresh
- * server read landing while someone is typing). Nothing here rides on the app's first load or its Settings frame.
+ * both text shapes (one line and long with its count). It is test-only: the Chrome file builds it as its own bundle
+ * (`server/typing-fixture/entry.tsx`, server/typing-fixture-build.test.helper.ts) and injects it over the open
+ * Settings dialog; the app's import graph never reaches this folder, and scripts/bundle-size.ts fails a build that
+ * holds it. Its form reads and writes an in-memory document; the page exposes `window.__typingFixture.push(patch)`,
+ * which changes the document and reads the form again (a fresh server read landing while someone is typing).
  */
-import type { Page } from "../../../shared/settings-kit/page";
-import type { FormRead, FormSpec, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { Page } from "../../shared/settings-kit/page";
+import type { FormRead, FormSpec, Values, WriteAnswer } from "../../shared/settings-kit";
 
 /** The fixture's declarations: real ones, already declared for screens the app has. */
 export const TYPING_FIXTURE_IDS = [

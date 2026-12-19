@@ -3,12 +3,12 @@ import { backgroundJobRefusal } from "../shared/antigravity";
 import { agentRoot } from "./state-root";
 import { canonicalClaudeId } from "../pi-config/extensions/claude-code/catalog.ts";
 import {
+  topicOutlinePath,
   defaultLineModels,
   lineModelsInForce,
   readOutlineSummarizers,
   saveSummarizerChain,
   summarizerChain,
-  topicOutlinePath,
 } from "../pi-config/extensions/topic-outline/config.ts";
 import type { SummarizerBackend, SummarizerChoice, SummarizerSettings, SummarizerSettingsInfo } from "../shared/protocol";
 

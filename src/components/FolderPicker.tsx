@@ -47,6 +47,11 @@ export function FolderPicker(props: {
   home?: string | null;
   /** What a folder with no subfolders can still be used for, after "No subfolders in <folder>." (default: a new session's). */
   emptyHint?: string;
+  /**
+   * The folder list's parity mark (`data-item`), for a screen whose R1 loading state declares the busy list's mark
+   * (Settings → Extensions' add flow: `extensions.add#folder-loading`). No behaviour: the list is the same list.
+   */
+  mark?: string;
   onPick(path: string): void;
   onClose(): void;
 }) {
@@ -322,6 +327,7 @@ export function FolderPicker(props: {
         class="list folder-list folder-picker-list"
         id={LIST_ID}
         role="listbox"
+        data-item={props.mark}
         aria-label={view().kind === "recent" ? "Recent folders" : `Subfolders of ${hereName()}`}
         aria-busy={view().kind === "folder" && load().state === "loading" ? "true" : undefined}
       >

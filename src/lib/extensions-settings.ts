@@ -1,6 +1,6 @@
 // Settings → Extensions' words and small rules, apart from the
 // component so a test can read them.
-import type { ExtensionAsks, ExtensionRowState } from "../../shared/extension-loader";
+import type { ExtensionAsks, ExtensionRow, ExtensionRowState } from "../../shared/extension-loader";
 import type { ScreenPlace } from "../../shared/protocol";
 import { SCREEN_PLACES } from "../../shared/extension-offers";
 
@@ -60,6 +60,19 @@ export const onToast = (title: string, cards: boolean): string => (cards ? `${ti
 export { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 export const throughWords = (computer: string): string => `These extensions are on ${computer}. To change them, open Sova on that computer.`;
 export const asksCards = (a: ExtensionAsks): boolean => !!a.cards?.length;
+
+/**
+ * The count line above the installed cards (addition J-121): every one of the nine states is in exactly one bucket, so
+ * running + need attention + off always adds up to the number installed. Starting counts as running; Stopped and the
+ * states that need a look count as need attention.
+ */
+export function countLine(rows: readonly ExtensionRow[]): string {
+  const n = rows.length;
+  const running = rows.filter((r) => r.state === "running" || r.state === "starting").length;
+  const off = rows.filter((r) => r.state === "off").length;
+  const attention = n - running - off;
+  return `${n} installed: ${running} running, ${attention} need${attention === 1 ? "s" : ""} attention, ${off} off.`;
+}
 
 /** What the row offers beside its switch, in its order. */
 export type RowAction = "review" | "start" | "restart" | "log" | "choose-folder" | "updates" | "remove";

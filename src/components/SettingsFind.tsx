@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { SearchEntry } from "../lib/settings/search";
-import { FIND_LABEL } from "../lib/settings/find-label";
+import { FIND_LABEL, hitDesc } from "../lib/settings/find-label";
 import { chunkCache } from "../lib/settings/chunk-cache";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
 import { readSettingsFacts } from "../lib/settings/find-facts";
@@ -34,12 +34,11 @@ const screenDesc = (screen: SettingsTab) => PAGE_GROUPS.find((g) => g.id === PAG
 /** A search hit as a row: a screen reads its group; a section or a setting, the screen (and section) it is on. */
 function hitOption(hit: SearchEntry, i: number): FindOption {
   const page = PAGES_BY_ID[hit.screen];
-  const section = hit.kind === "section" ? undefined : hit.sectionTitle;
   const item = hit.item ?? hit.id;
   return {
     key: `settings-find-hit-${i}`,
     label: hit.label,
-    desc: hit.kind === "screen" ? screenDesc(hit.screen) : `In ${page.title}${section ? ` · ${section}` : ""}`,
+    desc: hitDesc(hit, page.title, screenDesc(hit.screen)),
     screen: hit.screen,
     ...(hit.section ? { section: hit.section } : {}),
     ...(item ? { item } : {}),

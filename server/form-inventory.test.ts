@@ -96,7 +96,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/ContextApprovalSetting.tsx": 1,
   "src/components/DecisionSettings.tsx": 6,
   "src/components/ExperimentalSettings.tsx": 4,
-  "src/components/ExtensionsSettings.tsx": 4,
   "src/components/GeneralSettings.tsx": 4,
   "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpAddServer.tsx": 7,
@@ -124,6 +123,9 @@ const R1_BASELINE: Record<string, number> = {
 
 /** The attribute names a rebuilt screen never writes on a component: a raw value or its own handler. */
 const RAW_PROPS = new Set(["value", "checked", "onInput", "onChange"]);
+
+/** Kit's own controls whose API takes the screen's values and handler (item 62's confirm-option boxes). */
+const KIT_PROPS_OK = new Set(["ConfirmOptions"]);
 
 /**
  * Opening tags in a source text, with the attributes written on the tag itself. A component nested
@@ -190,6 +192,7 @@ function r1Bypasses(file: string, text: string): string[] {
   }
   for (const tag of jsxTags(text)) {
     if (!/^[A-Z]/.test(tag.name)) continue; // native elements are counted above; <option value> is no input
+    if (KIT_PROPS_OK.has(tag.name)) continue;
     const raw = tag.attrs.filter((a) => RAW_PROPS.has(a));
     if (raw.length) hits.push(`<${tag.name}> given ${raw.join(", ")}`);
   }
@@ -245,6 +248,9 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
     name: "Copy Path",
     why: "Search's Copy Path beside the Stored in path copies the settings file path to the clipboard (J-150, addition #14); view-only, saves nothing",
   },
+  { file: "src/components/ExtensionsSettings.tsx", name: "Keep", why: "cancels Remove's inline confirmation, changing only the view (no declaration, no effects, no find entry)" },
+  { file: "src/components/ExtensionsSettings.tsx", name: "Choose Another Folder", why: "reopens the folder picker after a selection, changing only the view (no declaration, no effects, no find entry)" },
+  { file: "src/components/ExtensionsSettings.tsx", name: "Cancel", why: "closes the add flow or drops the review, changing only the view (both Cancels; no declaration, no effects, no find entry)" },
 ];
 
 /**

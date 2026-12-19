@@ -4,11 +4,11 @@
 // FactRow and ButtonRow (src/components/form/page.tsx, rendered with Solid's SSR build).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { SETTINGS } from "../../shared/settings/index";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
-import { createFact } from "./settings-kit/facts";
+import { createFact, FACT_READ_FAILED } from "./settings-kit/facts";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -52,7 +52,8 @@ test("createFact: reads through the transport at once, loading until the answer,
   fail = new Error("The server isn't reachable.");
   await fact.reload();
   assert.equal(fact.loading(), false);
-  assert.equal(fact.error(), "The server isn't reachable.");
+  assert.equal(fact.error(), FACT_READ_FAILED, "the kit's words, never the server's");
+  assert.equal(fact.reason(), "The server isn't reachable.");
   fail = null;
   answer = "v0.43.0 · def5678";
   await fact.reload();
@@ -203,7 +204,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
   assert.doesNotMatch(out, /Reading…|field-error/);
 });
 
-test("PageView: a fact still reading says Reading…, a failed one says why, and an unbound fact or button throws", async () => {
+test("PageView: a fact still reading says Reading…, a failed one says its screen's words (never the server's), and an unbound fact or button throws", async () => {
   let release!: (s: string | null) => void;
   let pending = new Promise<string | null>((resolve) => (release = resolve));
   const fact = createFact(SETTINGS["general.chats-folder"], () => pending, okTransport, plainCells);
@@ -220,14 +221,20 @@ test("PageView: a fact still reading says Reading…, a failed one says why, and
   );
   assert.match(loaded, /<span class="fact-value">~\/sova\/chats<\/span>/);
 
-  const broken = createFact(SETTINGS["general.chats-folder"], async () => {
-    throw new Error("Couldn't read the chats folder.");
-  }, okTransport, plainCells);
-  await broken.reload();
-  const failedOut = html(() =>
-    PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": broken }, actions: { "general.check-now": action } }),
-  );
-  assert.match(failedOut, /<span class="field-error" role="alert">Couldn't read the chats folder\.<\/span>/);
+  const SERVER = "ENOENT: /srv/state/chats-folder.json";
+  const throws = async (): Promise<string | null> => {
+    throw new Error(SERVER);
+  };
+  const drawn = (f: ReturnType<typeof createFact>) =>
+    html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": f }, actions: { "general.check-now": action } }));
+  const own = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells, { failed: "Couldn't read the chats folder." });
+  await own.reload();
+  assert.match(drawn(own), /<span class="field-error" role="alert">Couldn't read the chats folder\.<\/span>/);
+  assert.equal(own.reason(), SERVER, "the server's text is kept for a log");
+  const plain = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells);
+  await plain.reload();
+  assert.match(drawn(plain), new RegExp(`<span class="field-error" role="alert">${FACT_READ_FAILED}</span>`));
+  for (const f of [own, plain]) assert.doesNotMatch(drawn(f), /ENOENT/, "the server's text is never drawn");
   assert.throws(
     () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, actions: { "general.check-now": action } })),
     /general's page draws the fact general\.chats-folder, which the screen doesn't bind/,
@@ -284,4 +291,23 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
   const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
   assert.match(out, /<button[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+});
+
+test("a fact says nothing of its own while its page's read failed: the banner alone says the server's text (item 58)", async () => {
+  const { elementsOf, failingFacts, rawOutsideBanner, R1_FACT_RAW, R1_READ_FAILED, formsOver } = await import("./settings-kit/r1.test.helper");
+  const { FORMS } = await import("./settings-forms/index");
+  const forms = formsOver(FORMS.alignment, { read: "fail" });
+  for (const f of forms) await f.load();
+  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Kept per chat, in layers.", okTransport, plainCells);
+  await fact.reload();
+  const factPage: Page<"memory"> = { screen: "memory", sections: [{ id: "how", title: "How memory works", items: [{ fact: "memory.how-it-works" }] }] };
+  const draw = (facts: Record<string, FactBinding>) => html(() => PageView({ page: factPage, forms, words: { readFailed: "Couldn't read the memory settings." }, facts }));
+  const ok = draw({ "memory.how-it-works": fact });
+  const failing = draw(failingFacts({ "memory.how-it-works": fact }));
+  assert.match(failing, /data-item="frame:memory#load-error"/, "the page's read failed");
+  assert.deepEqual(rawOutsideBanner(failing, "memory", [R1_FACT_RAW, R1_READ_FAILED]), []);
+  for (const out of [ok, failing]) {
+    const row = elementsOf(out, "memory.how-it-works")[0]!;
+    assert.doesNotMatch(row, /field-error|Kept per chat|aria-busy/, "the fact row is quiet");
+  }
 });

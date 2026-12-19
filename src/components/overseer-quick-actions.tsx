@@ -14,12 +14,14 @@ import type { EditorProps, FormBinding } from "../../shared/settings-kit";
 import { QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../../shared/overseer-limits";
 import { canAddQuickAction, moveQuickAction, newQuickAction } from "../lib/overseer-form";
 import { bindQuickActionPart, removeQuickAction } from "../lib/overseer-quick-actions-form";
-import { overseerQuickActionsOpenNow, toggleQuickActionOpen } from "../lib/overseer-state";
+import { overseerSource } from "../lib/overseer-draft";
+import { overseerSourceOfForm } from "../lib/overseer-screen";
 import { ChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
 
 export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">): JSX.Element {
   const field = props.fields["overseer.quick-actions"];
   const form = field.form as unknown as FormBinding<"overseer.quick-actions">;
+  const source = () => overseerSourceOfForm(form, overseerSource);
   const list = () => field.value() ?? [];
   const off = () => field.disabled() !== null;
   const loaded = () => field.form.loaded();
@@ -29,7 +31,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
     if (off() || !canAddQuickAction(list())) return;
     const added = newQuickAction(list());
     field.pick([...list(), added]);
-    toggleQuickActionOpen(added.id, true);
+    source().toggleQuickActionOpen(added.id, true);
     queueMicrotask(() => {
       if (typeof document === "undefined") return;
       document.getElementById(`setting-overseer.quick-actions#label-${added.id}`)?.focus();
@@ -56,13 +58,13 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
             }));
             // Eagerly, so even a closed row's boxes are bound (they take edits the render check makes).
             const p = parts();
-            const open = () => overseerQuickActionsOpenNow().has(a.id);
+            const open = () => source().quickActionsOpen().has(a.id);
             const name = () => a.label.trim() || "Untitled action";
             const description = () => a.description.trim() || "No description";
             const editId = `overseer-qa-edit-${a.id}`;
             const remove = () => {
               removeQuickAction(form, a.id);
-              toggleQuickActionOpen(a.id, false);
+              source().toggleQuickActionOpen(a.id, false);
             };
             return (
               <li class="overseer-action-row" classList={{ "overseer-action-row-open": open() }}>
@@ -79,7 +81,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                     aria-controls={editId}
                     disabled={off()}
                     aria-describedby={described()}
-                    onClick={() => toggleQuickActionOpen(a.id, !open())}
+                    onClick={() => source().toggleQuickActionOpen(a.id, !open())}
                   >
                     {open() ? "Done" : "Edit"}
                   </button>

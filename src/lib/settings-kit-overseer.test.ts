@@ -352,47 +352,52 @@ test("the explorer's option lists: Claude Opus 5 is never offered, the shipped d
 
 // ---- The page, its views, resets and G3 editor (String-rendered over the screen's live words, views and editors) ----
 
-const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+const { compileSsr, loadR1Screen } = await import("./settings-kit/r1.test.helper");
 const { renderToString } = await import("solid-js/web");
-const { PageView, words: pageWords, views: pageViews, editors: pageEditors, facts: pageFacts } = await loadR1Screen("overseer", {
-  component: new URL("./overseer-screen.test.helper.tsx", import.meta.url),
+const { pathToFileURL } = await import("node:url");
+const componentUrl = new URL("./overseer-screen.test.helper.tsx", import.meta.url);
+const { PageView, words: pageWords, views: pageViews, editors: pageEditors } = await loadR1Screen("overseer", {
+  component: componentUrl,
   words: "OVERSEER_WORDS",
   views: "OVERSEER_VIEWS",
   editors: "OVERSEER_EDITORS",
   facts: "OVERSEER_FACTS",
   states: "OVERSEER_STATES",
 });
+type ScreenModule = {
+  makeOverseerViews(source: import("./overseer-screen").OverseerSource): Readonly<Record<string, () => unknown>>;
+  makeOverseerFacts(source: import("./overseer-screen").OverseerSource): Readonly<Record<string, import("../../shared/settings-kit").FactBinding>>;
+};
+const screenModule = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 const { PAGE } = await import("./settings-pages/overseer");
 const { setHome } = await import("./ui-state");
-const { setOverseerOverride } = await import("./overseer-state");
+const { setOverseerSource } = await import("./overseer-screen");
+const { snapshotSource } = await import("./overseer-snapshot.test.helper");
 const { bindQuickActionPart, removeQuickAction } = await import("./overseer-quick-actions-form");
 
 const html = (f: () => unknown): string =>
   renderToString(f as never)
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
-const NO_OVERRIDE = {
-  info: null,
-  autonomy: null,
-  notesIssue: null,
-  explorerLoading: null,
-  explorerUnchecked: false,
-  explorerNeeds: false,
-  quickActionsOpen: null,
-  delegateLoading: false,
-  delegateFailed: false,
-  delegateOptionsFailed: false,
-} as const;
-const renderPage = (form: Parameters<typeof createForm>[0] extends never ? never : any) =>
-  html(() => PageView({ page: PAGE, forms: [form], words: pageWords, views: pageViews, editors: pageEditors, facts: pageFacts }));
+type Snapshot = Parameters<typeof snapshotSource>[0];
+/** The page drawn over one form and a stand-in source (the live wiring is driven in overseer-live.test.ts). */
+const renderPage = (form: unknown, spec: Snapshot = { shows: [] }) => {
+  const source = snapshotSource(spec, [form as never]);
+  setOverseerSource(form as object, source);
+  return html(() =>
+    PageView({
+      page: PAGE,
+      forms: [form as never],
+      words: pageWords,
+      views: screenModule.makeOverseerViews(source),
+      editors: pageEditors,
+      facts: screenModule.makeOverseerFacts(source),
+    }),
+  );
+};
 
 test("the page draws the brief's sections in order, with today's hints, about lines and stored-in path", async () => {
   setHome("/home/proof");
-  setOverseerOverride({
-    ...NO_OVERRIDE,
-    info: { settings: freshSettings(), defaults: defaults(), file: "/home/proof/.pi/agent/sova/overseer.json" },
-    autonomy: { running: 2, cap: 10, permits: [] },
-  });
   const { form } = await loaded();
   const out = renderPage(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["proactivity", "model", "overseer-limits", "quick-actions", "standing-notes", "advanced", "stored-in"]);
@@ -417,7 +422,6 @@ test("the page draws the brief's sections in order, with today's hints, about li
   assert.match(out, /data-item="frame:overseer#stored-in"/);
   assert.equal((out.match(/>Reset to Defaults</g) ?? []).length, 3, "one Reset to Defaults in Limits, Quick actions and Idea explorer");
   assert.ok(!/Paused|Suggests|Acts|Turns per chat|Paired chats per session/.test(out), "none of J's sample content");
-  setOverseerOverride(null);
 });
 
 test("each Reset to Defaults stages its own group's defaults only, is off at defaults and on once edited, and writes nothing", async () => {
@@ -453,13 +457,12 @@ test("each Reset to Defaults stages its own group's defaults only, is off at def
 });
 
 test("the Quick actions editor draws the open row's boxes and part errors; a removed row's typed error stops blocking Save", async () => {
-  setOverseerOverride({ ...NO_OVERRIDE, quickActionsOpen: ["get-moving"] });
   const { s, form } = await loaded();
   const qform = form as unknown as Parameters<typeof bindQuickActionPart>[0];
   const label = bindQuickActionPart(qform, "get-moving", "label", 0);
   label.input("");
   assert.equal(form.problem(), "Overseer: Quick action 1's label can't be empty.");
-  const out = renderPage(form);
+  const out = renderPage(form, { shows: [], quickActionsOpen: ["get-moving"] });
   for (const mark of ["overseer.quick-actions", "overseer.quick-actions#row", "overseer.quick-actions#edit", "overseer.quick-actions#move"]) assert.ok(out.includes(`data-item="${mark}"`), mark);
   assert.ok(out.includes("Quick action 1's label can't be empty."));
   for (const labelText of [">Label", ">Description", ">Prompt", ">Move Up<", ">Move Down<", ">Remove<", ">Done<", ">Add Quick Action<", "2 of at most 12."]) assert.ok(out.includes(labelText), labelText);
@@ -469,31 +472,23 @@ test("the Quick actions editor draws the open row's boxes and part errors; a rem
   assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["tidy"]);
   assert.equal((await form.save()).status, "saved");
   assert.deepEqual(s.puts.at(-1)!.quickActions.map((a) => a.id), ["tidy"]);
-  setOverseerOverride(null);
 });
 
 test("the notes clash/over-limit warnings and the explorer's loading/failed/unchecked/needs lines are drawn in their own marks with today's words", async () => {
   const { form } = await loaded();
-  setOverseerOverride({ ...NO_OVERRIDE, notesIssue: "clash" });
-  let out = renderPage(form);
+  let out = renderPage(form, { shows: [], notesIssue: "clash" });
   assert.match(out, /data-item="overseer.notes#clash"[^>]*>The Overseer rewrote its standing notes while you were editing them/);
-  setOverseerOverride({ ...NO_OVERRIDE, notesIssue: "over-limit" });
-  out = renderPage(form);
+  out = renderPage(form, { shows: [], notesIssue: "over-limit" });
   assert.match(out, /data-item="overseer.notes#over-limit"[^>]*>The Overseer added to its standing notes while you were editing them, and together they're over 8,000 characters, so nothing was saved\. Shorten the notes, then Save Changes again\./);
-  setOverseerOverride({ ...NO_OVERRIDE, explorerLoading: "loading" });
-  out = renderPage(form);
+  out = renderPage(form, { shows: [], explorerLoading: "loading" });
   assert.match(out, /data-item="overseer.explorer#loading"[^>]*>Loading the backends…/);
-  setOverseerOverride({ ...NO_OVERRIDE, explorerLoading: "failed", explorerSaved: { backend: "claude-code", model: "claude-opus-5-5", effort: "medium" } });
-  out = renderPage(form);
+  out = renderPage(form, { shows: [], explorerLoading: "failed" });
   assert.match(out, /Couldn't load the backends\. Saved: <code>claude-code<\/code> · <code>claude-opus-5-5<\/code> · medium\./);
-  setOverseerOverride({ ...NO_OVERRIDE, explorerUnchecked: true });
-  out = renderPage(form);
+  out = renderPage(form, { shows: [], explorerUnchecked: true });
   assert.ok(out.includes('data-item="overseer.explorer#options-unchecked"'));
   for (const words of ["Couldn't check which models are offered.", "Your saved choice stays, marked not verified.", "Check Again"]) assert.ok(out.includes(words), words);
-  setOverseerOverride({ ...NO_OVERRIDE, explorerNeeds: true });
-  out = renderPage(form);
+  out = renderPage(form, { shows: [], explorerNeeds: true });
   assert.match(out, /data-item="overseer.explorer#needs-model"[^>]*>The idea explorer needs a model and an effort\./);
-  setOverseerOverride(null);
 });
 
 test("the lead line appends the Overseer's key only while one is bound", async () => {

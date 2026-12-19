@@ -49,7 +49,7 @@ test("the browser keys are named or opened only through their client sources acr
   const edits = readFileSync(join(ROOT, EDITS), "utf8");
   // The sources read and write every key they own (`readPick`/`pickSet` for the pick, `putInForce` for the remembered
   // keys, `readDismissed`/`dismissMoved`/`forgetDismissed` for the dismissal), so the form and the proof call them.
-  for (const name of ["pickSet", "forgetPick", "loadKeyboardSets", "saveKeyboardSets", "activeSet", "keyboardSets"]) assert.match(sets, new RegExp(`export (?:async )?(?:function|const) ${name}\\b`), `${SETS} exports ${name}`);
+  for (const name of ["pickSet", "forgetPick", "loadKeyboardSets", "applyKeyboardSetsAnswer", "restoreConfirmed", "activeSet", "keyboardSets"]) assert.match(sets, new RegExp(`export (?:async )?(?:function|const) ${name}\\b`), `${SETS} exports ${name}`);
   for (const name of ["dismissMoved", "forgetDismissed", "tellsMoved"]) assert.match(edits, new RegExp(`export (?:async )?(?:function|const) ${name}\\b`), `${EDITS} exports ${name}`);
   const offenders: string[] = [];
   for (const file of productFiles()) {

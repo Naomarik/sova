@@ -201,10 +201,8 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(draw({ forms, reading: pageReading(forms) }));
   }
   if ("editor" in item) {
-    // One editor saves with one form: the form that holds all its settings.
-    const form = forms.find((f) => item.settings.every((id) => (f.spec.settings as readonly string[]).includes(id)));
-    if (!form) throw new Error(`settings kit: the editor ${item.editor}'s settings aren't all in one of the screen's forms`);
-    return addressed(<Editor item={item} form={form} editors={props.view.editors ?? {}} />);
+    // An editor's settings may span several forms (item 98): each field is its form's, and each form saves on its own.
+    return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} />);
   }
   if ("reset" in item) {
     // Stages each named setting's default, as any edit: Save Changes writes them.

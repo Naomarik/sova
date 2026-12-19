@@ -161,7 +161,7 @@ test("a failed read is one failure for the two forms; after Try Again lands no b
   assert.equal(staged.loadError(), null);
   assert.equal(paused.loadError(), null, "after Try Again no banner stays");
   assert.equal(paused.loaded(), true);
-  assert.equal(paused.field("outreach.paused" as never).disabled(), null, "the paused switch is usable after one Try Again");
+  assert.equal(paused.field("outreach.paused").disabled(), null, "the paused switch is usable after one Try Again");
   dispose();
 });
 
@@ -172,7 +172,7 @@ test("a write reads afresh, never the answer the open shared", async () => {
   // Change the file behind the screen, then save the paused switch: its pre-save read is a fresh GET and the PUT lands.
   w.setFile({ ...w.file(), paused: false });
   const before = w.calls.length;
-  paused.field("outreach.paused" as never).pick(true);
+  paused.field("outreach.paused").pick(true);
   await paused.save();
   await tick();
   const added = w.calls.slice(before);

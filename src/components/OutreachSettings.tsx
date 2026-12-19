@@ -2,7 +2,7 @@ import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX }
 import { problemOf } from "../../shared/form-rules";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
-import type { ButtonBinding, EditorProps, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, EditorProps, FormBinding, Transport } from "../../shared/settings-kit";
 import { encodeQr } from "../lib/qr";
 import { stampTime } from "../lib/format";
 import { outreachInfo } from "../lib/outreach";
@@ -51,7 +51,6 @@ const isLocalRoute = (s: SenderRoute): boolean => !!s && typeof s === "object" &
 export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pageTransport) {
   const sc: OutreachScreen = createOutreachScreen(forms, t, solidCells);
   const staged = sc.staged;
-  const partOf = <P,>(id: string, spec: PartSpec<any, P>): PartBinding<P> => staged.part(id as never, spec as never) as unknown as PartBinding<P>;
   const now = () => Date.now();
 
   // ---- the link flow (QR / pairing code / unlink) ----
@@ -164,7 +163,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     }}
                   >
                     <div data-item="outreach.link-phone#input">
-                      <TextRow field={partOf("outreach.sender", SENDER_PHONE)} copy={{ placeholder: "15550001234", hint: "Country code first, digits only: 7 to 15." }} />
+                      <TextRow field={staged.part("outreach.sender", SENDER_PHONE)} copy={{ placeholder: "15550001234", hint: "Country code first, digits only: 7 to 15." }} />
                     </div>
                     <Show when={phoneError()}>{(err) => <span class="field-error" role="alert" data-item="outreach.link-phone#problems">{err()}</span>}</Show>
                     <div class="outreach-actions">
@@ -289,8 +288,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
             });
             return rows;
           };
-          const nameIssue = () => (partOf("outreach.numbers", NEW_NAME).text() ? problemOf(NUMBER_NAME_RULE, partOf("outreach.numbers", NEW_NAME).text()) : null);
-          const socketIssue = () => problemOf(SOCKET_RULE, partOf("outreach.numbers", NEW_SOCKET).text());
+          const nameIssue = () => (staged.part("outreach.numbers", NEW_NAME).text() ? problemOf(NUMBER_NAME_RULE, staged.part("outreach.numbers", NEW_NAME).text()) : null);
+          const socketIssue = () => problemOf(SOCKET_RULE, staged.part("outreach.numbers", NEW_SOCKET).text());
           return (
             <fieldset class="field row-group stack-2" data-item="outreach.sender">
               <legend class="visually-hidden">Sender</legend>
@@ -365,7 +364,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                           </button>
                         </Show>
                         <Show when={e.id === "local" && isLocalRoute(sc.draftSender())}>
-                          <TextRow field={partOf("outreach.sender", SENDER_SOCKET)} copy={{ placeholder: "Default: the sender's own (sova/whatsapp/sender.sock)" }} />
+                          <TextRow field={staged.part("outreach.sender", SENDER_SOCKET)} copy={{ placeholder: "Default: the sender's own (sova/whatsapp/sender.sock)" }} />
                         </Show>
                       </li>
                     );
@@ -409,9 +408,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   <p class="field-hint" data-item="outreach.numbers#about">
                     Another sender on this host, one number each: its own SOVA_WA_HOME and socket. The guide to running a second number: <code>docs/outreach/whatsapp.md</code>.
                   </p>
-                  <TextRow field={partOf("outreach.numbers", NEW_NAME)} copy={{ placeholder: "sales" }} />
+                  <TextRow field={staged.part("outreach.numbers", NEW_NAME)} copy={{ placeholder: "sales" }} />
                   <Show when={nameIssue()}>{(why) => <span class="field-error">{why()}</span>}</Show>
-                  <TextRow field={partOf("outreach.numbers", NEW_SOCKET)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />
+                  <TextRow field={staged.part("outreach.numbers", NEW_SOCKET)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />
                   <Show when={socketIssue()}>{(why) => <span class="field-error">{why()}</span>}</Show>
                   <div class="button-row">
                     <button
@@ -465,7 +464,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   <div class="sender-manage" data-item="outreach.labels">
                     <h4 class="sender-manage-head">{headingOf(sc.labelFor(id), i().sender.me)}</h4>
                     <TextRow
-                      field={partOf("outreach.labels", labelPart(id))}
+                      field={staged.part("outreach.labels", labelPart(id))}
                       copy={{
                         hint: "A short name for this number, like Office. Never the number itself.",
                         placeholder: baseLabel(id, i().peers),
@@ -563,7 +562,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           return (
             <Show when={localDefault()}>
               <div class="stack-2" data-item="outreach.accept-from">
-                <ChoiceRow field={modePart} copy={{ choices: { none: { label: "No other host" }, all: { label: "All peers" } } } as never} />
+                <ChoiceRow field={modePart} copy={{ choices: { none: { label: "No other host" }, all: { label: "All peers" } } }} />
                 <ul class="public-links-accept-list" data-item="outreach.accept-from#peer">
                   <For each={i().peers}>
                     {(peer) => (

@@ -6,9 +6,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OutreachFile, OutreachInfo, SenderEntry, SenderLinkView, SenderStatus } from "../../shared/outreach";
-import type { ButtonBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import { BLOCKED_RECONNECT_QUESTION, UNLINK_QUESTION } from "./outreach";
-import { OUTREACH_FORM, OUTREACH_PAUSED_FORM } from "./settings-forms/outreach";
+import { OUTREACH_FORM, OUTREACH_PAUSED_FORM, type OutreachStagedIds } from "./settings-forms/outreach";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
 import { gatedForms } from "./settings-draft";
@@ -150,8 +150,8 @@ const asker = () => {
   return { ask, asked };
 };
 const press = (a: ButtonBinding, ask: Ask = asker().ask) => a.press(ask);
-const partOf = <P,>(form: { part(id: never, spec: never): unknown }, id: string, spec: unknown) => form.part(id as never, spec as never) as unknown as { input(v: string): void; pick(v: unknown): void; text(): string; value(): P };
-const pick = (form: { field(id: never): unknown }, id: string, v: unknown) => (form.field(id as never) as { pick(x: unknown): void }).pick(v);
+const partOf = <P,>(form: FormBinding<OutreachStagedIds>, id: OutreachStagedIds, spec: PartSpec<unknown, P>): PartBinding<P> => form.part(id, spec);
+const pick = (form: FormBinding<OutreachStagedIds>, id: OutreachStagedIds, v: unknown) => form.field(id).pick(v);
 
 test("Reconnect Now on a blocked sender asks once in today's fixed lines: Cancel sends nothing; Reconnect Anyway sends one request; other states ask nothing", async () => {
   const { w, sc } = await opened({ selected: "local", sender: { state: "blocked", why: "WhatsApp refused this account (403).", paused: true }, senders: [LOCAL] });
@@ -420,13 +420,13 @@ test("the local draft buttons: Add a Number, Add Number (both fields valid), Can
   socket.input("relative.sock");
   assert.notEqual(sc.stageAddButton.disabled(), null, "invalid fields keep Add Number off");
   await sc.stageAddButton.press();
-  assert.deepEqual(staged.field("outreach.numbers" as never).value(), [], "nothing staged while invalid");
+  assert.deepEqual(staged.field("outreach.numbers").value(), [], "nothing staged while invalid");
   name.input("sales");
   socket.input("/srv/wa/sales.sock");
   assert.equal(sc.stageAddButton.disabled(), null);
   await sc.stageAddButton.press();
   assert.equal(adding(), false);
-  assert.deepEqual(staged.field("outreach.numbers" as never).value(), [{ id: "sales", socket: "/srv/wa/sales.sock" }]);
+  assert.deepEqual(staged.field("outreach.numbers").value(), [{ id: "sales", socket: "/srv/wa/sales.sock" }]);
   assert.equal(name.text(), "");
   assert.equal(socket.text(), "");
   // Cancel leaves the form and stages nothing.
@@ -435,10 +435,10 @@ test("the local draft buttons: Add a Number, Add Number (both fields valid), Can
   socket.input("/srv/wa/temp.sock");
   await sc.cancelAddButton.press();
   assert.equal(adding(), false);
-  assert.deepEqual(staged.field("outreach.numbers" as never).value(), [{ id: "sales", socket: "/srv/wa/sales.sock" }]);
+  assert.deepEqual(staged.field("outreach.numbers").value(), [{ id: "sales", socket: "/srv/wa/sales.sock" }]);
   // Remove Number drops the unsaved number from the draft.
   await sc.removeUnsavedButton("local:sales").press();
-  assert.deepEqual(staged.field("outreach.numbers" as never).value(), []);
+  assert.deepEqual(staged.field("outreach.numbers").value(), []);
 });
 
 test("Remove Number on an added number is off while it is the default and stages the removal otherwise", async () => {
@@ -449,7 +449,7 @@ test("Remove Number on an added number is off while it is the default and stages
   assert.equal(sc.removeStagedButton("local:office").disabled(), null);
   const before = w.calls.length;
   await sc.removeStagedButton("local:office").press();
-  assert.deepEqual(staged.field("outreach.numbers" as never).value(), []);
+  assert.deepEqual(staged.field("outreach.numbers").value(), []);
   assert.ok(w.calls.length > before, "the screen reads the next number's state after removing the managed one");
 });
 
@@ -457,15 +457,15 @@ test("a peer switched off and on again is not an unsaved change: the list compar
   const w = world({ file: { acceptFrom: ["nB", "nA"] }, peers: [{ nodeId: "nB", label: "B" }, { nodeId: "nA", label: "A" }] });
   const form = createForm(OUTREACH_FORM, w.t, plainCells);
   await form.load();
-  const part = form.part("outreach.accept-from" as never, peerPart("nB", "B") as never) as unknown as { pick(v: boolean): void };
+  const part = form.part("outreach.accept-from", peerPart("nB", "B"));
   part.pick(false);
   part.pick(true);
   assert.equal(form.dirty(), false, "back to the same peers (in another order) is no change");
-  const first = form.part("outreach.accept-from" as never, peerPart("nA", "A") as never) as unknown as { pick(v: boolean): void };
+  const first = form.part("outreach.accept-from", peerPart("nA", "A"));
   first.pick(false);
   first.pick(true);
   assert.equal(form.dirty(), false, "the first peer switched off and on again is no change either");
-  const p = form.part("outreach.accept-from" as never, ACCEPT_MODE as never) as unknown as { value(): unknown };
+  const p = form.part("outreach.accept-from", ACCEPT_MODE);
   assert.equal(p.value(), undefined, "some peers check neither named mode");
 });
 
@@ -473,14 +473,14 @@ test("a cleared label typed again, and a label saved with spacing, are not chang
   const w = world({ file: { labels: { local: "", "local:office": " Sales " }, numbers: [{ id: "office", socket: "/srv/wa/office/sender.sock" }] } });
   const form = createForm(OUTREACH_FORM, w.t, plainCells);
   await form.load();
-  assert.deepEqual(form.field("outreach.labels" as never).value(), { "local:office": "Sales" }, "labels read trimmed, the empty one dropped");
-  const label = form.part("outreach.labels" as never, labelPart("local:office") as never) as unknown as { input(v: string): void };
+  assert.deepEqual(form.field("outreach.labels").value(), { "local:office": "Sales" }, "labels read trimmed, the empty one dropped");
+  const label = form.part("outreach.labels", labelPart("local:office"));
   label.input("");
   label.input("Sales");
   assert.equal(form.dirty(), false, "cleared and typed again is not a change");
   const fresh = createForm(OUTREACH_FORM, w.t, plainCells);
   await fresh.load();
-  const saved = fresh.part("outreach.labels" as never, labelPart("local:office") as never) as unknown as { input(v: string): void };
+  const saved = fresh.part("outreach.labels", labelPart("local:office"));
   saved.input("Sales");
   assert.equal(fresh.dirty(), false, "typing the saved label's own words is not a change");
 });

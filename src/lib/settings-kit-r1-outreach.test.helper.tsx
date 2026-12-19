@@ -14,6 +14,7 @@ import {
 } from "./outreach";
 import { labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE } from "./outreach-parts";
 import { openOutreach } from "./outreach-screen";
+import type { OutreachPausedIds, OutreachStagedIds } from "./settings-forms/outreach";
 import { pageTransport } from "./settings-kit/solid";
 import { OUTREACH_ACTIONS, OUTREACH_EDITORS, OUTREACH_VIEWS, OUTREACH_WORDS, screenOver } from "../components/OutreachSettings";
 
@@ -90,12 +91,12 @@ function state(shows: readonly string[], p: StateParts = {}): R1State {
   };
 }
 
-const stagedOf = (forms: readonly FormBinding<any>[]): FormBinding<any> => forms.find((f) => f.label === "Outreach")!;
-const pausedOf = (forms: readonly FormBinding<any>[]): FormBinding<any> => forms.find((f) => f.label === "Pause all sending")!;
-const pick = (forms: readonly FormBinding<any>[], id: string, value: unknown): void =>
-  (stagedOf(forms).field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
-const partOf = <P,>(forms: readonly FormBinding<any>[], id: string, spec: PartSpec<any, P>): PartBinding<P> =>
-  stagedOf(forms).part(id as never, spec as never) as unknown as PartBinding<P>;
+const isStaged = (f: FormBinding<any>): f is FormBinding<OutreachStagedIds> => f.label === "Outreach";
+const isPaused = (f: FormBinding<any>): f is FormBinding<OutreachPausedIds> => f.label === "Pause all sending";
+const stagedOf = (forms: readonly FormBinding<any>[]): FormBinding<OutreachStagedIds> => forms.find(isStaged)!;
+const pausedOf = (forms: readonly FormBinding<any>[]): FormBinding<OutreachPausedIds> => forms.find(isPaused)!;
+const pick = (forms: readonly FormBinding<any>[], id: OutreachStagedIds, value: unknown): void => stagedOf(forms).field(id).pick(value);
+const partOf = <P,>(forms: readonly FormBinding<any>[], id: OutreachStagedIds, spec: PartSpec<unknown, P>): PartBinding<P> => stagedOf(forms).part(id, spec);
 
 const OPEN_LOCAL: Partial<OutreachInfo> = { selected: "local", sender: { state: "open", me: "…400" } };
 const UNPAIRED_LOCAL: Partial<OutreachInfo> = { selected: "local", sender: { state: "unpaired" } };
@@ -513,7 +514,7 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
     setup: async (forms) => {
       const paused = pausedOf(forms);
       (paused.spec as { write: unknown }).write = async () => ({ ok: false, outcome: "failed", message: "The pause didn't save.", partial: false });
-      (paused.field("outreach.paused" as never) as unknown as { pick(v: unknown): void }).pick(true);
+      paused.field("outreach.paused").pick(true);
       await paused.save();
     },
   }),

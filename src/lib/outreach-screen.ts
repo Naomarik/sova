@@ -1,6 +1,6 @@
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import type { Action, Setting } from "../../shared/settings/declare";
-import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, PartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { OUTREACH } from "../../shared/settings/outreach";
 import {
   PHONE_DIGITS,
@@ -24,7 +24,7 @@ import {
   linkView,
 } from "./outreach";
 import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE } from "./outreach-parts";
-import { followOutreachAnswers } from "./settings-forms/outreach";
+import { followOutreachAnswers, type OutreachPausedIds, type OutreachStagedIds } from "./settings-forms/outreach";
 import { clearActionConfirms, createAction, createActionPart, type ActionRun } from "./settings-kit/actions";
 import { route, type RouteAnswer } from "./settings-kit/http";
 import { solidCells } from "./settings-kit/solid";
@@ -94,8 +94,8 @@ export interface LocalButton {
 }
 
 export interface OutreachScreen {
-  staged: FormBinding<any>;
-  paused?: FormBinding<any>;
+  staged: FormBinding<OutreachStagedIds>;
+  paused?: FormBinding<OutreachPausedIds>;
   transport: Transport;
   info(): OutreachInfo | null;
   selected(): string | null;
@@ -104,7 +104,6 @@ export interface OutreachScreen {
   draftNumbers(): LocalNumber[];
   draftLabels(): Record<string, string>;
   labelFor(id: string): string;
-  field(id: string): unknown;
   entries(): (SenderEntry & { unsaved?: true })[];
   waits(): string | null;
   problemText(): string | null;
@@ -137,9 +136,11 @@ const pageFetch: Transport = (path, init) => fetch(path, { ...(init ?? {}), cred
 
 /** Build the screen's actions and helpers over its forms and transport (the one factory the screen and tests share). */
 export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Transport = pageFetch, cells: Cells = solidCells, withFollow = true): OutreachScreen {
-  const staged = forms.find((f) => f.label === "Outreach") ?? forms[0]!;
-  const paused = forms.find((f) => f.label === "Pause all sending");
-  const sf = staged as FormBinding<any>;
+  const isStaged = (f: FormBinding<any>): f is FormBinding<OutreachStagedIds> => f.label === "Outreach";
+  const isPaused = (f: FormBinding<any>): f is FormBinding<OutreachPausedIds> => f.label === "Pause all sending";
+  const staged = forms.find(isStaged);
+  if (!staged) throw new Error("createOutreachScreen needs the staged Outreach form");
+  const paused = forms.find(isPaused);
   const info = (): OutreachInfo | null => (staged.loaded() && staged.loadError() === null ? outreachInfo() : null);
   if (withFollow) {
     followOutreachAnswers((next) => {
@@ -148,17 +149,9 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     });
   }
 
-  const field = (id: string) => (sf.field(id as never) as unknown as { value(): unknown }).value();
-  const pickField = (id: string, v: unknown) => (sf.field(id as never) as unknown as { pick(x: unknown): void }).pick(v);
-  const part = <P,>(id: string, spec: PartSpec<any, P>): PartBinding<P> => sf.part(id as never, spec as never) as unknown as PartBinding<P>;
-
-  const phonePart = () => part("outreach.sender", SENDER_PHONE);
-  const newNamePart = () => part("outreach.numbers", NEW_NAME);
-  const newSocketPart = () => part("outreach.numbers", NEW_SOCKET);
-
-  const draftSender = (): SenderRoute => (field("outreach.sender") as SenderRoute | undefined) ?? "off";
-  const draftNumbers = (): LocalNumber[] => (field("outreach.numbers") as LocalNumber[] | undefined) ?? [];
-  const draftLabels = (): Record<string, string> => (field("outreach.labels") as Record<string, string> | undefined) ?? {};
+  const draftSender = (): SenderRoute => (staged.field("outreach.sender").value() as SenderRoute | undefined) ?? "off";
+  const draftNumbers = (): LocalNumber[] => (staged.field("outreach.numbers").value() as LocalNumber[] | undefined) ?? [];
+  const draftLabels = (): Record<string, string> => (staged.field("outreach.labels").value() as Record<string, string> | undefined) ?? {};
   const selected = (): string | null => info()?.selected ?? null;
   const here = (): boolean => {
     const id = selected() ?? "";
@@ -249,10 +242,10 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   const removeUnsavedButton = (id: string): LocalButton =>
     local(() => {
       const name = id.slice("local:".length);
-      pickField("outreach.numbers", draftNumbers().filter((n) => n.id !== name));
+      staged.field("outreach.numbers").pick(draftNumbers().filter((n) => n.id !== name));
       const labels = { ...draftLabels() };
       delete labels[id];
-      pickField("outreach.labels", labels);
+      staged.field("outreach.labels").pick(labels);
       if (managed() === id) setManaged(draftSender() === "off" ? "local" : routeEntryId(draftSender()) ?? "local");
     });
 
@@ -264,27 +257,27 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   });
   const stageAddButton: LocalButton = local(
     () => {
-      const rawName = newNamePart().text();
-      const rawSocket = newSocketPart().text();
+      const rawName = staged.part("outreach.numbers", NEW_NAME).text();
+      const rawSocket = staged.part("outreach.numbers", NEW_SOCKET).text();
       if (newNumberProblem(rawName, rawSocket) !== null) return;
       const name = rawName.trim();
       const socket = rawSocket.trim();
-      pickField("outreach.numbers", [...draftNumbers(), { id: name, socket }]);
+      staged.field("outreach.numbers").pick([...draftNumbers(), { id: name, socket }]);
       setAdding(false);
-      newNamePart().input("");
-      newSocketPart().input("");
+      staged.part("outreach.numbers", NEW_NAME).input("");
+      staged.part("outreach.numbers", NEW_SOCKET).input("");
     },
-    () => (newNumberProblem(newNamePart().text(), newSocketPart().text()) !== null ? "" : null),
+    () => (newNumberProblem(staged.part("outreach.numbers", NEW_NAME).text(), staged.part("outreach.numbers", NEW_SOCKET).text()) !== null ? "" : null),
   );
 
   const removeStagedButton = (id: string): LocalButton =>
     local(
       async () => {
         const name = id.slice("local:".length);
-        pickField("outreach.numbers", draftNumbers().filter((n) => n.id !== name));
+        staged.field("outreach.numbers").pick(draftNumbers().filter((n) => n.id !== name));
         const labels = { ...draftLabels() };
         delete labels[id];
-        pickField("outreach.labels", labels);
+        staged.field("outreach.labels").pick(labels);
         if (managed() === id) {
           const next = routeEntryId(draftSender()) ?? "local";
           setManaged(next);
@@ -397,7 +390,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     OUTREACH["outreach.link-phone"],
     "get-code",
     async (tr) => {
-      const p = phonePart().text().trim();
+      const p = staged.part("outreach.sender", SENDER_PHONE).text().trim();
       if (!PHONE_DIGITS.test(p)) {
         setPhoneError("Country code first, digits only: 7 to 15.");
         return { status: "skipped", why: "invalid" };
@@ -497,9 +490,9 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   const clearVisit = (): void => {
     clearNumberVisit();
     clearActionConfirms(Object.values(all));
-    phonePart().input("");
-    newNamePart().input("");
-    newSocketPart().input("");
+    staged.part("outreach.sender", SENDER_PHONE).input("");
+    staged.part("outreach.numbers", NEW_NAME).input("");
+    staged.part("outreach.numbers", NEW_SOCKET).input("");
   };
   const open = (): void => {
     openOutreach();
@@ -521,7 +514,6 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     draftNumbers,
     draftLabels,
     labelFor,
-    field,
     entries,
     waits,
     problemText,

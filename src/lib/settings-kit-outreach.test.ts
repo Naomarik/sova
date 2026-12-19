@@ -248,7 +248,7 @@ test("pause all sending is its own immediate form: it writes only paused, and a 
 });
 
 test("the screen's failures say today's words, never the kit's", () => {
-  const words = screen.words as unknown as Record<string, string>;
+  const words: Record<string, unknown> = Object.fromEntries(Object.entries(screen.words));
   assert.equal(words.readFailed, "Outreach settings can't be read.");
   assert.equal(words.readFailedPage, "Outreach settings can't be read.");
   assert.equal(words.saveFailed, "Outreach wasn't saved:");
@@ -272,10 +272,10 @@ test("the page has J's three sections in order: Sender numbers, the manage card 
 const { renderToString } = await import("solid-js/web");
 /** The page in one of the screen's named states, as R1 draws it. */
 async function drawn(state: string): Promise<string> {
-  const forms = formsOver(FORMS.outreach as never);
+  const forms = formsOver(FORMS.outreach);
   for (const f of forms) await f.load();
   const b = await screen.states![state]!.enter({ forms });
-  return renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: b.views ?? screen.views, editors: screen.editors, actions: b.actions ?? screen.actions })) as never)
+  return renderToString(() => screen.PageView({ page: PAGE, forms, words: screen.words, views: b.views ?? screen.views, editors: screen.editors, actions: b.actions ?? screen.actions }))
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 }
@@ -339,7 +339,7 @@ test("a failed read draws one banner for the two forms, and after Try Again none
   assert.equal(calls.filter((c) => c === "GET /api/outreach").length, 1, "the two forms share one read");
   const forms = [staged, paused];
   const render = () =>
-    renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: screen.views, editors: screen.editors, actions: screen.actions })) as never)
+    renderToString(() => screen.PageView({ page: PAGE, forms, words: screen.words, views: screen.views, editors: screen.editors, actions: screen.actions }))
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
   const bad = render();
@@ -349,7 +349,7 @@ test("a failed read draws one banner for the two forms, and after Try Again none
   await Promise.all([staged.load(), paused.load()]);
   const good = render();
   assert.equal((good.match(/data-item="frame:outreach#load-error"/g) ?? []).length, 0, "after Try Again no banner stays");
-  assert.equal(paused.field("outreach.paused" as never).disabled(), null, "the paused switch is usable after one Try Again");
+  assert.equal(paused.field("outreach.paused").disabled(), null, "the paused switch is usable after one Try Again");
 });
 
 test("the roster: today's hint, the Default chip on the chosen row, Manage absent on the selected sender, the refresh line", async () => {
@@ -484,7 +484,7 @@ test("the screen component draws both forms, the staged page and the paused swit
   // @ts-expect-error untyped .mjs import
   const { importSsr } = await import("./align-card-ssr.mjs");
   const mod = (await importSsr(new URL("../components/OutreachSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as { OutreachSettingsSection: () => unknown };
-  const out = renderToString((() => mod.OutreachSettingsSection()) as never)
+  const out = renderToString(() => mod.OutreachSettingsSection())
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
   assert.ok(out.includes('data-section="sender-numbers"'));

@@ -18,6 +18,7 @@ const ROOT = join(import.meta.dirname, "..");
  */
 const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
+  memory: "server/settings-proof/read-point-memory.test.ts",
   baton: "server/settings-proof/read-point-baton.test.ts",
   peers: "server/settings-proof/read-point-peers.test.ts",
   auth: "server/settings-proof/read-point-auth.test.ts",
@@ -180,19 +181,23 @@ for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
   });
 
 test("the scan itself finds the readers it should", () => {
-  assert.ok(readersOf("memory").includes("server/app.ts"), "a composition root reads before its exemptions are taken out");
-  withSource("server/probe-dyn.ts", 'async function f() { const m = await import("./memory/settings"); m.loadMemorySettings(); }', () =>
-    assert.ok(readersOf("memory").includes("server/probe-dyn.ts"), "a dynamic import inside a function body counts"),
+  assert.ok(readersOf("mode-default").includes("server/app.ts"), "a composition root reads before its exemptions are taken out");
+  withSource("server/probe-dyn.ts", 'async function f() { const m = await import("./push-store"); m.readDevices(); }', () =>
+    assert.ok(readersOf("push-devices").includes("server/probe-dyn.ts"), "a dynamic import inside a function body counts"),
   );
   const probe = "server/settings-readers-probe.ts";
-  withSource(probe, 'const m = await import("./memory/settings");\nm.loadMemorySettings();', () => assert.ok(readersOf("memory").includes(probe), "a namespace's member counts"));
-  withSource(probe, 'import { loadMemorySettings } from "./memory/settings";\nexport const deps = { settings: loadMemorySettings };', () =>
-    assert.ok(readersOf("memory").includes(probe), "a reader handed on, not called, counts"),
+  withSource(probe, 'const m = await import("./push-store");\nm.readDevices();', () => assert.ok(readersOf("push-devices").includes(probe), "a namespace's member counts"));
+  withSource(probe, 'import { readDevices } from "./push-store";\nexport const deps = { settings: readDevices };', () =>
+    assert.ok(readersOf("push-devices").includes(probe), "a reader handed on, not called, counts"),
   );
-  withSource(probe, "function loadMemorySettings() {}\nloadMemorySettings();", () => assert.ok(!readersOf("memory").includes(probe), "its own function of the same name isn't the store's"));
-  assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
-  assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
-  assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
+  withSource(probe, "function readDevices() {}\nreadDevices();", () => assert.ok(!readersOf("push-devices").includes(probe), "its own function of the same name isn't the store's"));
+  withSource("server/outreach/probe.ts", 'import { readOutreach } from "./settings";\nexport const x = readOutreach();', () =>
+    assert.ok(readersOf("outreach").includes("server/outreach/probe.ts"), "an import beside its module (./settings) counts"),
+  );
+  withSource("server/other/probe.ts", 'import { readOutreach } from "./settings";\nexport const x = readOutreach();', () =>
+    assert.ok(!readersOf("outreach").includes("server/other/probe.ts"), "another folder's ./settings isn't Outreach's"),
+  );
+  assert.ok(!readersOf("mode-default", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
   withSource("pi-config/extensions/subagents/probe.ts", 'import { readProfilesDefault } from "./subagent-profiles";\nreadProfilesDefault("/x");', () =>
     assert.ok(readersOf("subagent-profiles-default").includes("pi-config/extensions/subagents/probe.ts"), "a pi-config module's own reader counts"),
   );
@@ -211,5 +216,5 @@ test("an exempt use is one the module still has, so an exemption can't outlive t
 test("the scan itself: another use of a reader in an exempt composition root still counts", () => {
   const path = "server/app.ts";
   const f = sources.find((s) => s.path === path)!;
-  withSource(path, `${f.text}\nconst x = defaultMemoryChoice();\n`, () => assert.ok(readersOf("memory", true).includes(path)));
+  withSource(path, `${f.text}\nconst x = readMode();\n`, () => assert.ok(readersOf("mode-default", true).includes(path)));
 });

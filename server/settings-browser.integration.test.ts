@@ -211,19 +211,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await resetIn("Session titles").isDisabled(), true, "Session titles' Reset to Defaults is enabled at the defaults");
   });
 
-  test("Memory: a summary size saves, and Reset to Defaults puts it back", async () => {
-    const size = () => box("#memory-size-zoomable");
-    await open("memory", size);
-    await size().selectOption("64");
-    await save("Memory");
-    await open("memory", size);
-    assert.equal(await size().inputValue(), "64");
-    await resetIn("Summary size").click();
-    await save("Memory");
-    await open("memory", size);
-    assert.equal(await size().inputValue(), "32");
-  });
-
   test("every box this file drives keeps its element and focus while typed key by key (a rebuilt box loses every key after the first: W1-D1)", async () => {
     const boxes: [string, string, () => ReturnType<Page["locator"]>][] = [
       ["overseer", "Running at once", () => box("#overseer-cap-concurrentSessions")],

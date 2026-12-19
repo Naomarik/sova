@@ -99,7 +99,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/AccountsSettings.tsx": 7,
   "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpServerRow.tsx": 4,
-  "src/components/MemorySettings.tsx": 4,
   "src/components/OutreachSettings.tsx": 9,
   "src/components/OverseerSettings.tsx": 12,
   "src/components/ProfilesSettings.tsx": 10,

@@ -4,13 +4,13 @@
   "items": {
     "MEM-001": {
       "kind": "fact",
-      "text": "Heading \"Summarizer\"; intro \"With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it, and a fallback for when it can't run. A change applies from each chat's next summary.\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:58-81",
+      "text": "Intro: \"With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it, and a fallback for when it can't run. A change applies from each chat's next summary.\" — saves: n/a; kept: n/a; src/lib/settings-pages/memory.ts",
       "to": "frame:memory#intro"
     },
     "MEM-002": {
       "kind": "state",
       "text": "One form for the summarizer and the sizes, footer name \"Memory\" — saves: footer; kept: computer, ~a/mode-memory.json; takes effect at the next summary; src/lib/memory-settings-draft.ts:63, shared/sova-settings-reference.ts:83",
-      "to": "frame:memory#form"
+      "to": "frame:memory#heading"
     },
     "MEM-003": {
       "kind": "button",
@@ -91,6 +91,11 @@
       "kind": "way-in",
       "text": "The composer's memory status line opens this screen (\"… Opens Settings → Memory.\") — saves: n/a; kept: n/a; src/components/Composer.tsx:1058",
       "to": "frame:memory#way-in"
+    },
+    "MEM-019": {
+      "kind": "fact",
+      "text": "Heading \"Summarizer\" — saves: n/a; kept: n/a; src/lib/settings-pages/memory.ts (the Summarizer section's heading)",
+      "to": "frame:memory#section-summarizer"
     }
   },
   "dropped": {}

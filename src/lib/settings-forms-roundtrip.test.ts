@@ -84,7 +84,7 @@ const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
 await import("./baton-settings-draft");
 await import("./decisions-draft");
-const memory = await import("./memory-settings-draft");
+await import("./memory-draft");
 const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
 const titles = await import("./session-title-settings-draft");
@@ -269,25 +269,6 @@ const ROWS: Row[] = [
     resets: [{ name: "Summaries", apply: (_d, def) => summarizerForm.cloneSummarizer(def), spoil: { primary: { backend: "pi", model: "" } } }],
   },
   {
-    label: "Memory",
-    load: async () => memory.setMemorySaved((await api.getMemorySettings()).settings),
-    draft: () => memory.memoryDraft(),
-    setDraft: memory.setMemoryDraft,
-    expand: ["sizes"],
-    fields: {
-      primary: { valid: pick("claude-code", "claude-sonnet-5-5", "low"), invalid: [pick("claude-code", "", "low"), pick("claude-code", "claude-sonnet-5-5", "")] },
-      // The primary is Sonnet by now (the row above): a fallback the same as it is a problem.
-      fallback: { valid: pick("claude-code", "claude-haiku-5-5", "low"), invalid: [pick("claude-code", "claude-sonnet-5-5", "low")] },
-      "sizes.uniichat": { valid: 64 },
-      "sizes.zoomable": { valid: 256 },
-    },
-    defaults: async () => (await api.getMemorySettings()).defaults,
-    resets: [
-      { name: "Summarizer", apply: memory.resetMemorySummarizer, spoil: { primary: pick("claude-code", "", "low") } },
-      { name: "Summary size", apply: memory.resetMemorySizes },
-    ],
-  },
-  {
     label: "Outreach",
     load: async () => outreach.acceptOutreachInfo(await outreach.getOutreach()),
     draft: () => outreach.outreachDraft(),
@@ -310,6 +291,7 @@ describe("the table covers every Save-gated form and every field of each", () =>
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Hand-off defaults"), "Hand-off defaults is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Decisions"), "Decisions is the kit's");
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Memory"), "Memory is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {

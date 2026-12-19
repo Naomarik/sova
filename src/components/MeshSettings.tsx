@@ -4,8 +4,12 @@ import { PAGE } from "../lib/settings-pages/mesh";
 import type { R1States } from "../lib/settings-kit/r1.test.helper";
 import { PageView, type FormWords } from "./form/page";
 
-/** The words Mesh's form failures are said in. */
-export const MESH_WORDS: FormWords = { readFailed: "Couldn't read the mesh settings." };
+/** The words Mesh's form failures are said in: its own words for the title and body (MSH-005, MSH-020). */
+export const MESH_WORDS: FormWords = {
+  readFailed: "Couldn't read the mesh settings.",
+  saveFailed: "Couldn't save the mesh settings.",
+  saveUnchanged: "Your saved settings are unchanged.",
+};
 
 /** "Sync subscriptions to this host" pinned by SOVA_SYNC_LOGIN_KINDS: the why line, drawn by the page's pinned view. */
 const PinnedNote = (props: { pinned: boolean }) => (

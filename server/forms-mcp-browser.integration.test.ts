@@ -5,9 +5,9 @@
 //   write runs (Kit 119: aria-disabled, not native disabled): Space on a switch leaves focus on it, Enter on Check
 //   Again leaves focus on it. A secret box being typed in keeps its element, its focus, its keys and its text across
 //   the 30 s read. The closed card's Check Again runs the check route, never the Remove action.
-// - P7 (Kit item 124, named known red): typing in a secret box then flipping another server's switch must leave the
-//   typed text VISIBLE in the input, and Save Secret must send that same text. Today Kit's settle drops the typed
-//   entry of a part whose draft equals the base, so the input empties while Save Secret still sends the hidden text.
+// - P7 / Kit 124: typing in a secret box then flipping another server's switch must leave the typed text VISIBLE in
+//   the input, and Save Secret must send that same text (Kit's settle keeps a part's typed text for fields the save
+//   did not carry).
 // In the "forms" group.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -96,7 +96,7 @@ test("a switch save, Check Again and the 30 s read keep each card's element; the
 
   // 2) Focus on "notes"' Check Again and press Enter: it checks, the button and both cards are the same elements,
   //    focus stays on the button (Kit 119), and the closed card's Check Again ran the check route (no Remove confirm).
-  const check = card("notes").locator('button[data-item="mcp-servers.check"]');
+  const check = card("notes").locator('[data-item="mcp-servers.check"] button');
   await check.focus();
   await remember(check, "check");
   const checked = page.waitForResponse((r) => r.url().endsWith("/check") && r.request().method() === "POST", { timeout: 15_000 });
@@ -127,10 +127,9 @@ test("a switch save, Check Again and the 30 s read keep each card's element; the
   assert.equal(await sameNode("notesCard"), true, "the card is the same element after the 30 s read");
 });
 
-// Named known red waiting on Kit item 124: a save clears the typed text of fields it didn't carry (Kit's settle drops
-// the secret part's typed entry, so the rendered input empties while the screen's write-only fallback still holds the
-// text Save Secret sends). Not worked around in the screen; this test goes green when Kit 124 reaches the kit tip.
-test("Kit 124 (known red): typed secret text stays visible in its box after another server's switch save, and Save Secret sends that same text", { skip, timeout: 120_000 }, async () => {
+// P7 / Kit 124: a save keeps the typed text of fields it didn't carry, so the rendered input still shows it while the
+// screen's write-only fallback holds the text Save Secret sends.
+test("Kit 124: typed secret text stays visible in its box after another server's switch save, and Save Secret sends that same text", { skip, timeout: 120_000 }, async () => {
   await openPage();
   await card("notes").locator('button[data-local="Details"]').click();
   await card("notes").locator('button[data-item="mcp-servers.secrets#replace"]').click();

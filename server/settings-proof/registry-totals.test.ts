@@ -10,6 +10,9 @@ import { localPartsFiles } from "../../shared/settings/action-parts.test.helper"
 import { partsFiles } from "./parts.test.helper";
 import { ownerFiles, storeOwnerFiles } from "../settings-owners.test.helper";
 import { NOT_PLACES_SCREENS, notPlacesFiles, readerFiles } from "../settings-readers/registry.test.helper";
+import { projectEntryFiles, readReferencesSnapshot, screenOnlyFiles, sovaEntryFiles } from "../../shared/settings/references-files.test.helper";
+import { SOVA_SETTING_IDS, SCREEN_ONLY_SETTINGS } from "../../shared/sova-settings-reference";
+import { SETTING_IDS } from "../../shared/settings-reference";
 import { readRegistry, registryFiles } from "./registry.test.helper";
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as T;
@@ -34,6 +37,19 @@ test("server/settings-owners has one owner file per screen and one store file pe
 test("server/settings-readers has one reader file per store and one not-places file per screen plus shared", () => {
   assert.deepEqual(readerFiles(), [...STORE_IDS].map((s) => `${s}.test.helper.ts`).sort());
   assert.deepEqual(notPlacesFiles(), [...NOT_PLACES_SCREENS].map((s) => `${s}.test.helper.ts`).sort());
+});
+
+test("shared/settings/references has one file per reference section", () => {
+  const prefixes = (ids: readonly string[]) => [...new Set(ids.map((id) => id.split(".")[0]))].map((p) => `${p}.json`).sort();
+  assert.deepEqual(sovaEntryFiles(), prefixes(SOVA_SETTING_IDS));
+  assert.deepEqual(projectEntryFiles(), prefixes(SETTING_IDS));
+  assert.deepEqual(screenOnlyFiles(), Object.keys(SCREEN_ONLY_SETTINGS).map((k) => `${k}.json`).sort());
+});
+
+test("shared/settings/references snapshots hold every reference entry", () => {
+  const snapshot = readReferencesSnapshot() as { sova: { entries: Record<string, unknown> }; project: { entries: Record<string, unknown> } };
+  assert.equal(Object.keys(snapshot.sova.entries).length, 34, "Sova reference entries");
+  assert.equal(Object.keys(snapshot.project.entries).length, 27, "project reference entries");
 });
 
 for (const name of ["pending", "none", "restart"] as const)

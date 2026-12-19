@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "order": 8,
+      "id": "workers.priority",
+      "index": "- workers.priority: Worker priority. Spreads by sync.",
+      "reference": "Worker priority (workers.priority): How far workers are lowered so they don't starve the machine: 0 is not at all, 19 the lowest. SOVA_WORKER_NICE wins when it is set.\nWhere: ~s/settings.json (workerNice) (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"workers.priority\", value: a whole number, 0–19}\nNeeds the person's approval: never\nShows: next worker.\nSpreads: to the person's other computers, when sync is on.",
+      "entry": {
+        "label": "Worker priority",
+        "file": "~s/settings.json (workerNice)",
+        "summary": "How far workers are lowered so they don't starve the machine: 0 is not at all, 19 the lowest. SOVA_WORKER_NICE wins when it is set.",
+        "value": "a whole number, 0–19",
+        "grant": null,
+        "sync": "settings:sova/settings.json",
+        "live": "next worker",
+        "screen": null
+      }
+    },
+    {
+      "order": 10,
+      "id": "workers.profiles",
+      "index": "- workers.profiles: Subagent profiles. Spreads by sync.",
+      "reference": "Subagent profiles (workers.profiles): The named sets of worker models, and their routing, team and reviewer sections.\nWhere: ~a/subagent-profiles.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Profiles (a profile's Models part).\nPropose: {setting: \"sova\", id: \"workers.profiles\", value: the whole library, as settings.subagents.get shows it}\nNeeds the person's approval: never\nShows: each chat on that profile, from its next turn.\nSpreads: to the person's other computers, when sync is on.",
+      "entry": {
+        "label": "Subagent profiles",
+        "file": "~a/subagent-profiles.json",
+        "summary": "The named sets of worker models, and their routing, team and reviewer sections.",
+        "value": "the whole library, as settings.subagents.get shows it",
+        "grant": null,
+        "sync": "settings:subagent-profiles.json",
+        "live": "each chat on that profile, from its next turn",
+        "screen": "Settings → Profiles (a profile's Models part)"
+      }
+    },
+    {
+      "order": 11,
+      "id": "workers.default-profile",
+      "index": "- workers.default-profile: Default subagent profile.",
+      "reference": "Default subagent profile (workers.default-profile): Which subagent profile new chats on this device start with.\nWhere: ~a/subagent-profiles-default.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Profiles (Make Default).\nPropose: {setting: \"sova\", id: \"workers.default-profile\", value: a profile's id}\nNeeds the person's approval: never\nShows: next new chat.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Default subagent profile",
+        "file": "~a/subagent-profiles-default.json",
+        "summary": "Which subagent profile new chats on this device start with.",
+        "value": "a profile's id",
+        "grant": null,
+        "sync": null,
+        "live": "next new chat",
+        "screen": "Settings → Profiles (Make Default)"
+      }
+    }
+  ]
+}

@@ -10,7 +10,6 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["general.summary-line","switch","Summary line","summary line sidebar session row",["summary line"],0,0,0],
   ["general.hover-details","switch","Session details on hover","session details on hover hover card sidebar",["session details on hover"],0,0,0],
   ["general.chat-homes","switch","Chat homes","chat homes folder records helpers",["chat homes"],0,0,0],
-  ["general.worker-priority","number","Worker priority","worker priority workers niceness nice priority",["worker priority"],1,0,0],
   ["general.context-approval","switch","New context files and skills start on","new context files and skills start on allow without asking approvals skills context files",["new context files and skills start on"],0,0,0],
   ["general.agent-cpu","number","Limit agents' CPU","limit agents cpu agents may use at most cores cpu",["limit agents cpu"],0,0,1],
   ["general.update-source","composite","Update from","update from stable releases latest changes master branch a specific release release",["update from"],0,0,0],

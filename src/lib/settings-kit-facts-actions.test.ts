@@ -198,6 +198,41 @@ test("createAction: a confirmBy declaration needs the screen's question builder;
   assert.deepEqual(declined, { status: "skipped", why: "clean" });
 });
 
+test("item 122: outreach.reconnect's confirmBy builder asks only a blocked sender, and null acts without asking; outreach.unlink carries its typed-word gate", async () => {
+  const decl = SETTINGS["outreach.reconnect"];
+  assert.deepEqual((decl as { confirmBy?: unknown }).confirmBy, { module: "src/lib/outreach.ts", name: "blockedReconnectQuestion" });
+  assert.deepEqual((SETTINGS["outreach.unlink"] as { confirmGate?: unknown }).confirmGate, { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" });
+  const mod = (await import("./outreach")) as unknown as {
+    blockedReconnectQuestion?: (info: unknown) => readonly string[] | null;
+    BLOCKED_RECONNECT_QUESTION: { title: string; body: string };
+  };
+  const { blockedReconnectQuestion, BLOCKED_RECONNECT_QUESTION } = mod;
+  assert.equal(typeof blockedReconnectQuestion, "function", "src/lib/outreach.ts exports blockedReconnectQuestion");
+  const info = (state: string) => ({ selected: "local", sender: { state }, unit: undefined });
+  const lines = [BLOCKED_RECONNECT_QUESTION.title, BLOCKED_RECONNECT_QUESTION.body];
+  assert.deepEqual(blockedReconnectQuestion!(info("blocked")), lines, "a blocked sender asks the warning lines");
+  for (const state of ["down", "replaced", "open", "off", "unpaired"]) assert.equal(blockedReconnectQuestion!(info(state)), null, `${state}: no question`);
+  // A blocked sender asks the builder's lines; null runs straight through with no confirm opened and nothing asked.
+  const ran: string[] = [];
+  const run = async () => (ran.push("run"), { status: "saved" as const, notes: [] });
+  const blocked = createAction(decl, run, okTransport, plainCells, { question: () => blockedReconnectQuestion!(info("blocked")) });
+  const asked: string[] = [];
+  const declined = await blocked.press(async (q) => (asked.push(qs(q)), false));
+  assert.deepEqual(asked, [`${BLOCKED_RECONNECT_QUESTION.title}\n${BLOCKED_RECONNECT_QUESTION.body}`]);
+  assert.deepEqual(declined, { status: "skipped", why: "clean" });
+  assert.deepEqual(ran, []);
+  const plain = createAction(decl, run, okTransport, plainCells, { question: () => blockedReconnectQuestion!(info("down")) });
+  let asks = 0;
+  const out = await plain.press(async () => {
+    asks++;
+    return false;
+  });
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.equal(asks, 0, "null: the builder asks nothing");
+  assert.equal(plain.asking(), null, "no confirm opened");
+  assert.deepEqual(ran, ["run"], "the press ran straight through");
+});
+
 test("Extensions' four confirmBy declarations ask the shared builders' own words (item 55)", async () => {
   const { reviewTitle, removeQuestion } = await import("../../shared/extension-questions");
   const TITLE = "Stand-in";

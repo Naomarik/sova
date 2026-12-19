@@ -59,6 +59,10 @@ test("a named first-load file that is missing fails rather than measuring less",
     already loaded through another way and adds nothing. */
 function settingsFixture() {
   const dist = fixture();
+  // Every fixture carries its own sourceRoot and empty registries: tests must never read the repo's real registry files.
+  mkdirSync(join(dist, "scripts"), { recursive: true });
+  writeFileSync(join(dist, "scripts", "on-open-groups.json"), "{}\n");
+  writeFileSync(join(dist, "scripts", "user-action-imports.json"), "{}\n");
   const node = (module: string | null, imports: string[] = [], dynamic: string[] = [], css: string[] = []) => ({ module, imports, dynamic, css });
   const graph = {
     "/assets/entry.js": node("src/main.tsx", ["/assets/vendor.js"], ["/assets/frame.js"]),
@@ -74,13 +78,15 @@ function settingsFixture() {
 }
 
 test("the Settings frame is its chunk, what that imports and its CSS, less the first load", () => {
-  const load = measureSettings(settingsFixture())!;
+  const dist = settingsFixture();
+  const load = measureSettings(dist, dist)!;
   assert.deepEqual(load.frame.files, ["/assets/frame.css", "/assets/frame.js", "/assets/helper.js"]);
   assert.ok(load.frame.gzip > 0);
 });
 
 test("each chunk the frame loads later counts only what neither the first load nor the frame holds", () => {
-  const load = measureSettings(settingsFixture())!;
+  const dist = settingsFixture();
+  const load = measureSettings(dist, dist)!;
   assert.deepEqual(
     load.later.map((c) => [c.name, c.files]),
     [["src/components/GeneralSettings.tsx", ["/assets/part.js", "/assets/screen.js"]]],
@@ -89,10 +95,11 @@ test("each chunk the frame loads later counts only what neither the first load n
 });
 
 test("no chunk graph, or no frame in it, is no answer rather than a frame of nothing", () => {
-  assert.equal(measureSettings(fixture()), null);
+  const empty = fixture();
+  assert.equal(measureSettings(empty, empty), null);
   const dist = settingsFixture();
   writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify({ first: [], graph: { "/assets/entry.js": { module: "src/main.tsx", imports: [], dynamic: [], css: [] } } }));
-  assert.equal(measureSettings(dist), null);
+  assert.equal(measureSettings(dist, dist), null);
 });
 
 test("the Settings limits: the frame's is under each later chunk's", () => {

@@ -130,14 +130,9 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
   return (
     <fieldset class="field row-group" data-item={id} aria-busy={rowBusy(field)} aria-labelledby={props.labelledBy} aria-describedby={describedBy()}>
       <Show when={!props.labelledBy}>
-        <legend class="field-label">
-          {props.legend ?? field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </legend>
+        <legend class="field-label">{props.legend ?? field.decl.label}</legend>
       </Show>
-      <Show when={props.labelledBy && field.dirty()}>
-        <ChangedMark fid={fid} />
-      </Show>
+      <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
       <div class="choices">
         <For each={optionRuns(props.options)}>
           {(run, gi) =>

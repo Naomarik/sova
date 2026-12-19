@@ -147,6 +147,14 @@ export interface PageViewProps<S extends Screen> {
    */
   probe?: (id: string) => unknown;
   /**
+   * The screen's template values for page-row plain-data templates (item 24: RowCopy.outside / outsideHint), by
+   * setting id: a function from the stored or drafted value to the `{…}` placeholder values (Memory supplies
+   * `{ range: sizeLabel(...), tokens: uniichatTokens(...) }`). Called at render and re-evaluated as the value
+   * changes; a placeholder key the function doesn't return throws naming the setting and placeholder. Functions in
+   * props are allowed; wording stays data.
+   */
+  values?: Readonly<Record<string, (value: unknown) => Readonly<Record<string, string>>>>;
+  /**
    * The live sync switch Frame's head reads (`SyncCategory` -> synced now), for a section's or group's derived where
    * tag (item 21). Absent, every store reads not synced. The tag is omitted when it is the head's own place.
    */
@@ -189,7 +197,13 @@ export function atDefaults(fields: readonly FieldBinding<unknown>[]): boolean {
  * row's code sits in that screen's chunk, never the shared page chunk; with no drawer PageView throws, naming the
  * prop and the setting, never drawing a silent blank row.
  */
-function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown>; offer?: OfferRead; drawers?: PageViewProps<Screen>["rowDrawers"] }): JSX.Element {
+function Row(props: {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+  drawers?: PageViewProps<Screen>["rowDrawers"];
+  values?: (value: unknown) => Readonly<Record<string, string>>;
+}): JSX.Element {
   const kind = props.field.decl.kind;
   if (kind === "model" || kind === "list") {
     const drawer = props.drawers?.[kind];
@@ -218,7 +232,13 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
   if ("row" in item)
     return addressed(
-      <Row field={fieldOf(forms, item.row)} copy={item.copy as RowCopy<unknown> | undefined} offer={props.view.offer} drawers={props.view.rowDrawers} />,
+      <Row
+        field={fieldOf(forms, item.row)}
+        copy={item.copy as RowCopy<unknown> | undefined}
+        offer={props.view.offer}
+        drawers={props.view.rowDrawers}
+        values={props.view.values?.[item.row]}
+      />,
     );
   if ("fact" in item) {
     const fact = props.view.facts?.[item.fact];

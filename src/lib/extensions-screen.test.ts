@@ -396,7 +396,7 @@ test("the kit's action-button bindings carry their parity marks and press the sa
   assert.equal(live.source.chooseFolderButton(pg).decl.id, "extensions.choose-folder");
   assert.equal(live.source.removeButton(notes).decl.id, "extensions.remove");
   assert.equal(live.source.updatesButton(old).decl.id, "extensions.installed#restart-sova");
-  assert.equal(live.source.confirmRemoveButton(notes).decl.id, "extensions.remove#confirm-button");
+  assert.equal(live.source.confirmRemoveButton(notes.key).decl.id, "extensions.remove#confirm-button");
   assert.equal(live.source.folderReviewButton.decl.id, "extensions.add#review");
   assert.equal(live.source.installButton.decl.id, "extensions.add");
   assert.equal(live.source.approveButton.decl.id, "extensions.approve");
@@ -424,8 +424,9 @@ test("the kit's action-button bindings carry their parity marks and press the sa
   assert.equal(servers.length, 1, "the updates button calls the frame's General at Server link");
 
   await live.source.chooseFolderButton({ ...pg, state: "folder-not-found" }).press(press);
-  assert.equal(live.source.add().step, "folder");
-  assert.equal(live.source.add().step === "folder" ? live.source.add().forId : null, "pg");
+  const choosing = live.source.add();
+  assert.equal(choosing.step, "folder");
+  assert.equal(choosing.step === "folder" ? choosing.forId : null, "pg");
   live.source.closeAdd();
 
   await live.source.addStart.press(press);

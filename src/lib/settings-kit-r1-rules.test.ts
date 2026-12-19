@@ -901,3 +901,27 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
   assert.match(failed.out, />Check Again<\/button>/);
   assert.doesNotMatch(working.out, /#options-unchecked/, "a working offer read draws no couldn't-check banner");
 });
+
+test("item 111: an R1 named state holding an action error, rendered after another state, keeps its error (the SSR visit end doesn't clear it); endVisit still clears it on leaving", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { endVisit } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const screen = await r1.loadR1Screen("general", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "VISIT_WORDS",
+    actions: "VISIT_ACTIONS",
+    states: "VISIT_STATES",
+  });
+  const specs = [{ screen: "general", label: "General", save: "immediate", settings: ["general.summary-line"] }] as never;
+  const page = { screen: "general", sections: [{ id: "all", title: "All", items: [{ button: "general.check-now" }] }] } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const held = named.find((n) => n.name === "visit-held")!;
+  assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
+  assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
+  // Leaving the screen still clears it (item 92 stays green).
+  endVisit([]);
+  assert.equal(screen.actions?.["general.check-now"]!.error(), null);
+});

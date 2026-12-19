@@ -12,6 +12,7 @@
  * (`span.sec-scope[data-when]`, empty until its words function lands).
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
+import { isServer } from "solid-js/web";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
@@ -416,8 +417,12 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const loading = pageReading(view.forms);
   // One rule inside the kit (item 92): a visit starts and ends with no stale save error or warning derived from one;
   // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.
-  onMount(() => endVisit(view.forms));
-  onCleanup(() => endVisit(view.forms));
+  // Client visits only (item 111): a server render's deferred cleanup (cleanNode) runs during the next render (R1's
+  // named states) and would clear the next state's action error before its HTML is built.
+  if (!isServer) {
+    onMount(() => endVisit(view.forms));
+    onCleanup(() => endVisit(view.forms));
+  }
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={view.page.intro}>

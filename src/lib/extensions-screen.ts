@@ -3,7 +3,7 @@ import type { ExtensionReview, ExtensionsInstalled } from "../../shared/extensio
 
 /**
  * Settings → Extensions' standing and its screen-local state, outside the component so the R1 render check's named
- * states (src/components/ExtensionsSettings.states.ts) can put the screen in a state and draw the same views and
+ * states (src/lib/extensions-r1.test.helper.tsx) can put the screen in a state and draw the same views and
  * editors. Solid signals: views and editors read them reactively; the named states set them.
  */
 

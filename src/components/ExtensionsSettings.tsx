@@ -924,5 +924,3 @@ export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } =
   return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={EXTENSIONS_VIEWS} editors={EXTENSIONS_EDITORS} />;
 }
 
-/** The page's own extension list's refresh (its own module, so the app sets it without loading these words). */
-export { EXTENSIONS_STATES } from "./ExtensionsSettings.states";

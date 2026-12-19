@@ -1,20 +1,16 @@
-import {
-  noteExtensionsAnswer,
-  patchRowUi,
-  resetExtensionsScreen,
-  setExtensionsAdd,
-  setExtensionsFlowError,
-  setExtensionsRestartAvailable,
-  setExtensionsRowError,
-  type AddState,
-} from "../lib/extensions-screen";
-import { EXTENSIONS_SNAPSHOTS, SAMPLE_REVIEW, installedInfo } from "../lib/extensions-states";
+// Settings → Extensions' R1 module, test-side only (Kit item 60's rule, the pattern of src/lib/search-r1.test.helper.tsx):
+// it re-exports the screen and its words, views and editors and holds the R1 named states (EXTENSIONS_STATES) and the
+// snapshots they draw (src/lib/extensions-states.test.helper.ts) — so no fixture string ships in the app chunk.
+// src/lib/settings-kit-r1-extensions.test.ts points R1 at this module.
+import { noteExtensionsAnswer, patchRowUi, resetExtensionsScreen, setExtensionsAdd, setExtensionsFlowError, setExtensionsRestartAvailable, setExtensionsRowError, type AddState } from "./extensions-screen";
+import { EXTENSIONS_SNAPSHOTS, SAMPLE_REVIEW, installedInfo } from "./extensions-states.test.helper";
+
+export { ExtensionsSettingsSection, EXTENSIONS_EDITORS, EXTENSIONS_VIEWS, EXTENSIONS_WORDS } from "../components/ExtensionsSettings";
 
 /**
- * Settings → Extensions' named states (rule R1's render check, src/lib/settings-kit-r1-extensions.test.ts): every
- * part the kit's own states don't reach, each set on the screen's standing before the page is drawn — the installed
- * list's states, the peers' list, the add flow's folder step and review panel, the removal confirmation, the log and
- * a row's failed action.
+ * Settings → Extensions' named states (rule R1's render check): every part the kit's own states don't reach, each
+ * set on the screen's standing before the page is drawn — the installed list's states, the peers' list, the add
+ * flow's folder step and review panel, the removal confirmation, the log and a row's failed action.
  */
 interface R1State {
   shows: readonly string[];

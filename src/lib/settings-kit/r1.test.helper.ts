@@ -23,11 +23,11 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { conditionValue, type Screen } from "../../../shared/settings/declare";
+import { conditionValue, type Decl, type Screen } from "../../../shared/settings/declare";
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
@@ -61,6 +61,13 @@ export interface R1Parts {
   views?: string;
   /** The export name of its editors by page editor name (PageView's `editors`), when its page names an editor. */
   editors?: string;
+  /**
+   * The export name of its row drawers (item 138: PageView's `rowDrawers`), when its page draws a `model` or `list`
+   * row: `{ model: MODEL_ROW_DRAWER }` (src/components/form/model-row.tsx) and/or `{ list: LIST_ROW_DRAWER }
+   * (src/components/form/list-row.tsx). A page drawing such a row with no drawer fails R1 with PageView's own
+   * message ("PageView needs rowDrawers.model for <id>").
+   */
+  rowDrawers?: string;
   /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
   facts?: string;
   /** The export name of its buttons by declaration id (PageView's `actions`), when its page draws a button. */
@@ -119,7 +126,7 @@ export interface ProvenBy {
 /** The bindings a named state draws with, over the screen's own fake transport: each replaces the screen's own. */
 export interface R1Bindings {
   facts?: Record<string, FactBinding>;
-  actions?: Record<string, ActionBinding>;
+  actions?: Record<string, ButtonBinding>;
   views?: Record<string, (ctx?: unknown) => unknown>;
   /** Probe fact answers for page-level conditions (item 115), replacing the screen's `probe` export in this state. */
   probe?: (id: string) => unknown;
@@ -171,8 +178,9 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
+    rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
     facts?: Record<string, FactBinding>;
-    actions?: Record<string, ActionBinding>;
+    actions?: Record<string, ButtonBinding>;
     offer?: OfferRead;
     probe?: (id: string) => unknown;
   }) => unknown;
@@ -186,8 +194,9 @@ export interface R1Screen {
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
   facts?: Record<string, FactBinding>;
-  actions?: Record<string, ActionBinding>;
+  actions?: Record<string, ButtonBinding>;
   options?: ScreenFormOptions;
   offer?: OfferRead;
   probe?: (id: string) => unknown;
@@ -463,6 +472,9 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   const editorsRead = parts.editors ? from(parts.editors) : null;
   const editors = editorsRead?.value as R1Screen["editors"] | undefined;
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
+  const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
+  const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list })`);
   const factsRead = parts.facts ? from(parts.facts) : null;
   const facts = factsRead?.value as R1Screen["facts"] | undefined;
   if (parts.facts) assert.ok(facts, `r1: ${screen}: ${factsRead!.where} exports no facts "${parts.facts}"`);
@@ -494,6 +506,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     words,
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
+    ...(rowDrawers ? { rowDrawers } : {}),
     ...(facts ? { facts } : {}),
     ...(actions ? { actions } : {}),
     ...(options ? { options } : {}),
@@ -702,7 +715,7 @@ export const primerOver =
  * page drawn with that state's bindings; without one, the forms as read.
  */
 export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unknown) => string, primeFrom?: string): Primer {
-  const { PageView, words, views, editors, facts, actions, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, facts, actions, offer, probe, states } = loaded;
   const state = primeFrom === undefined ? undefined : states?.[primeFrom];
   if (primeFrom !== undefined) assert.ok(state, `r1: R1Parts.primeFrom names "${primeFrom}", which isn't one of the screen's named states (R1Parts.states)`);
   return async (forms) => {
@@ -715,6 +728,7 @@ export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unkn
           words,
           views: b.views ?? views,
           editors,
+          ...(rowDrawers ? { rowDrawers } : {}),
           facts: { ...facts, ...b.facts },
           actions: { ...actions, ...b.actions },
           ...(offer ? { offer } : {}),
@@ -1117,16 +1131,16 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[]> {
-  const { PageView, words, views, editors, facts, actions, options, offer, probe, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[] = [];
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ButtonBinding[] }[]> {
+  const { PageView, words, views, editors, rowDrawers, facts, actions, options, offer, probe, states } = loaded;
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ButtonBinding[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
   };
   // A named state opens a confirm by calling its binding's press with an ask that waits (item 65): each state starts
   // with no confirm open on the actions seen so far, as a fresh visit does.
-  const seenActions: ActionBinding[] = Object.values(actions ?? {});
+  const seenActions: ButtonBinding[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
@@ -1151,6 +1165,7 @@ export async function drawNamedStates(
         words,
         views: b.views ?? views,
         editors,
+        ...(rowDrawers ? { rowDrawers } : {}),
         facts: { ...facts, ...b.facts },
         actions: all,
         ...(offer ? { offer } : {}),
@@ -1350,12 +1365,35 @@ type ChoiceCopy = {
  * A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
  * description; every radio the page draws is one of these cards. A model row whose none is a switch (contract change
  * 9: `copy.none { form: "switch" }`) draws no cards: its `<id>#none` toggle's own accessible name is its label, and it
- * is no choice card for the radio count. Each problem is one line.
+ * is no choice card for the radio count. A row drawn inside an editor (item 97) is not a page row: its cards are the
+ * `label.choice` elements inside that editor's drawn region (`data-editor="<name>"`) marked `<id>#<part>` for a
+ * setting the editor declares (a choice row's cards, a model row's copy.none cards, a composite's CompositeChoice
+ * option labels); a radio of a setting the editor doesn't declare, or outside its region, is still outside. Each
+ * problem is one line.
  */
 export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: string): string[] {
   const problems: string[] = [];
   const cards: string[] = [];
+  const cardOf = (el: string) => {
+    const mark = /\sdata-item="([^"]*)"/.exec(el)?.[1];
+    if (!mark || !mark.includes("#")) return null;
+    return { mark, id: mark.slice(0, mark.indexOf("#")) };
+  };
   for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if ("editor" in it) {
+      // A row drawn inside an editor: its cards are found from the editor's declared settings, inside its region.
+      const declared = new Set<string>(it.settings as readonly string[]);
+      for (const region of elementsByAttribute(ready, "data-editor", it.editor)) {
+        for (const el of elementsByClass(region, "choice")) {
+          const card = cardOf(el);
+          if (!card || !declared.has(card.id) || !/<input\b[^>]*type="radio"/.test(el)) continue;
+          const d = declOf(card.id);
+          if (!d || !isSetting(d)) continue;
+          if (d.kind === "choice" || d.kind === "model" || d.kind === "composite") cards.push(el);
+        }
+      }
+      continue;
+    }
     if (!("row" in it)) continue;
     const d = declOf(it.row as string);
     if (!d || !isSetting(d)) continue;
@@ -1396,6 +1434,43 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
   }
   if (cards.length !== (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length) problems.push(`${screen}: a radio drawn outside a choice card the page names`);
   return problems;
+}
+
+/**
+ * Item 120: a part-pick button (`data-part-pick`, PartPickButton) — a `<button>` carrying data-part-pick and marked
+ * `<setting id>#<part>` inside an editor's drawn region for a setting the editor item declares — is named by the
+ * plain-data words the page gives for that part: the editor item's `copy[part]` (a string). Checked in every render
+ * state (the read state and the named states), so a button a state draws only is checked there; its accessible name
+ * must equal those words, never a screen literal. Each problem is one line.
+ */
+export function partPickProblems(screen: Screen, page: Page<Screen>, states: readonly string[]): string[] {
+  const problems = new Set<string>();
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("editor" in it)) continue;
+    const declared = new Set<string>(it.settings as readonly string[]);
+    const copy = (it as { copy?: Readonly<Record<string, unknown>> }).copy;
+    for (const out of states) {
+      for (const region of elementsByAttribute(out, "data-editor", it.editor)) {
+        for (const m of region.matchAll(/<button\b[^>]*>/g)) {
+          const tag = m[0];
+          if (!/\sdata-part-pick=/.test(tag)) continue;
+          const mark = /\sdata-item="([^"]*)"/.exec(tag)?.[1];
+          if (!mark || !mark.includes("#") || !mark.startsWith(`${screen}.`)) continue;
+          const hash = mark.indexOf("#");
+          if (!declared.has(mark.slice(0, hash))) continue;
+          const part = mark.slice(hash + 1);
+          const expected = copy?.[part];
+          if (typeof expected !== "string") {
+            problems.add(`${mark} has no plain-data label in the copy of the editor ${it.editor} (${part})`);
+            continue;
+          }
+          const name = accessibleOf(region, tag, elementAt(region, m.index!) ?? tag).name;
+          if (name !== expected) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
+        }
+      }
+    }
+  }
+  return [...problems];
 }
 
 /** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's, a composite's editor root the composite's. */
@@ -1451,6 +1526,10 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
       else if (nativeOff) problems.push(`${owner.id} (${inFlight.label}) uses native disabled while its own form saves (aria-disabled keeps focus): ${m[0]}`);
       continue;
     }
+    // A part-pick button (item 120) or a part-save button (item 126) carries its own reason to be off (its value,
+    // the screen's `disabled`), which does not change because another form saves: only its own write's rule above
+    // applies to it.
+    if (/\sdata-part-(?:pick|save)=/.test(m[0])) continue;
     const lockedNow = owner.binding.disabled();
     if (off && lockedNow === null) problems.push(`${owner.id} (${owner.form.label}) is off while another form, ${inFlight.label}, saves: ${m[0]}`);
   }
@@ -1602,7 +1681,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
  * its yes button and its cancel button (marks `<id>#<part>` inside the group), and every declared action drawn inside
  * the group (a confirmAction) must be labelled from its declaration. Each problem is one line.
  */
-export function confirmProblems(screen: Screen, out: string, actions: readonly ActionBinding[]): string[] {
+export function confirmProblems(screen: Screen, out: string, actions: readonly ButtonBinding[]): string[] {
   const problems: string[] = [];
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const action of actions) {
@@ -1644,13 +1723,48 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly A
 }
 
 /**
+ * Item 52: a button that is a part of a declared action or composite setting (the declaration's `parts`) draws its
+ * mark `<base id>#<key>` and its words from the declaration's part label: every element marked so in a render state
+ * carries a button whose accessible name is that label (a running button, aria-busy, may show its busy word). A mark
+ * with no button, or named otherwise, is red. Each problem is one line.
+ */
+export function partLabelProblems(screen: Screen, states: readonly string[], decls: readonly Decl[] = settingsList()): string[] {
+  const problems = new Set<string>();
+  const parts = new Map<string, string>();
+  for (const d of decls) {
+    if (!d.id.startsWith(`${screen}.`)) continue;
+    const list = (d as { parts?: readonly { key: string; label: string }[] }).parts;
+    if (!list) continue;
+    for (const p of list) parts.set(`${d.id}#${p.key}`, p.label);
+  }
+  if (parts.size === 0) return [];
+  for (const out of states) {
+    for (const [mark, label] of parts) {
+      for (const el of elementsOf(out, mark)) {
+        const btnTag = /<button\b[^>]*>/.exec(el)?.[0];
+        if (!btnTag) {
+          problems.add(`${mark}: draws no button for the declared part (${label})`);
+          continue;
+        }
+        if (/\saria-busy="true"/.test(btnTag)) continue;
+        const at = el.indexOf(btnTag);
+        const btn = at >= 0 ? (elementAt(el, at) ?? btnTag) : btnTag;
+        const name = accessibleOf(el, btnTag, btn).name;
+        if (name !== label) problems.add(`${mark}: named "${name}", not the declared part label "${label}"`);
+      }
+    }
+  }
+  return [...problems];
+}
+
+/**
  * Runs R1's checks for one screen and answers every failure it found, one line each. A run never stops at its first
  * failure: a missing mark must not hide a quote, a state or the reading line. Setup a screen needs to be checked at
  * all (a screen with no form, or no editable row for a state) still throws at once.
  */
 export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): Promise<string[]> {
   const loaded = await loadR1Screen(screen, parts);
-  const { PageView, words, views, editors, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
@@ -1658,7 +1772,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
   const render = (forms: readonly FormBinding<any>[]): string =>
-    html(() => PageView({ page, forms, words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
+    html(() => PageView({ page, forms, words, views, editors, ...(rowDrawers ? { rowDrawers } : {}), facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
   // Every state R1 edits in is drawn in the screen's priming state, when it names one (its editors draw the rows).
   const prime = primerOf(loaded, page, html, parts.primeFrom);
   const noEdit = (what: string, forms: readonly FormBinding<any>[]) => noEditMessage(screen, what, forms, parts.primeFrom);
@@ -1811,7 +1925,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const pageTitle = badForms.length > 1 ? r1ReadFailedPage(words) : undefined;
     if (badForms.length > 1 && pageTitle === undefined) check(false, `${screen}: the page has ${badForms.length} forms but its words name no readFailedPage`);
     // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
-    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
+    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, ...(rowDrawers ? { rowDrawers } : {}), facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
     fail(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), `${screen}: the read-failed state draws the server's text outside its banner`);
     // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
     const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
@@ -1831,7 +1945,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
+    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, ...(rowDrawers ? { rowDrawers } : {}), facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
     // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
     // unless its own binding has them off (the screen's form options lock it).
     const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render, prime);
@@ -1919,6 +2033,11 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     // description; every radio the page draws is one of these cards. A model row's switch-form none checks its #none
     // toggle's name instead.
     fail(choiceCardProblems(screen, page, ready), `${screen}: choice cards and the radios drawn outside them`);
+    // Item 120: a part-pick button's accessible name is the plain-data label in the page editor's copy, in every state
+    // that draws it (never a screen literal).
+    fail(partPickProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose accessible name isn't the plain-data label from the page copy`);
+    // Item 52: a declared part button's words are its declaration's part label.
+    fail(partLabelProblems(screen, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose words aren't their declaration's part label`);
 
     // Each item's quoted words are inside its marked element, in the state it shows in or any named state drawing it.
     const renders: Record<string, string> = {

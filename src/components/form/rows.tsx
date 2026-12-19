@@ -21,6 +21,7 @@
 import { createContext, createSignal, For, Match, Show, Switch, useContext, type JSX } from "solid-js";
 import type {
   ActionBinding,
+  ButtonBinding,
   ButtonRowProps,
   ConfirmAnswer,
   ConfirmOptionAsk,
@@ -455,6 +456,11 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     get "aria-disabled"() {
       return off().ariaDisabled;
     },
+    // Item 133: a box held while its own write runs is readOnly too, so typing is blocked (and keeps focus).
+    // Undefined when not held: a false boolean attribute renders readOnly="false", which still makes the box read-only.
+    get readOnly() {
+      return off().ariaDisabled === "true" ? true : undefined;
+    },
     get describedBy() {
       return [readingId(field), why() && `${fid}-why`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
@@ -653,7 +659,7 @@ export function UncheckedBanner(props: { id: string; copy: UncheckedCopy; failed
  * own ButtonRow with its own mark and label from its declaration; its own ask is skipped (it runs where the confirm
  * already is), and it is off while it or the confirm's action runs.
  */
-function confirmActionOf(binding: ActionBinding, parent: ActionBinding): ActionBinding {
+function confirmActionOf(binding: ActionBinding, parent: ButtonBinding): ActionBinding {
   return {
     decl: binding.decl,
     press: () => binding.press(async () => true),
@@ -667,7 +673,7 @@ function confirmActionOf(binding: ActionBinding, parent: ActionBinding): ActionB
 }
 
 export function ButtonRow(props: ButtonRowProps) {
-  const action: ActionBinding = props.action;
+  const action: ButtonBinding = props.action;
   const id = action.decl.id;
   const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
   let answer: ((reply: ConfirmAnswer) => void) | null = null;
@@ -748,6 +754,7 @@ export function ButtonRow(props: ButtonRowProps) {
                           if (!action.running()) action.input(v);
                         }}
                         aria-disabled={action.running() ? "true" : undefined}
+                        readOnly={action.running() ? true : undefined}
                       />
                     </div>
                   )}

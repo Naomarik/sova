@@ -2,7 +2,7 @@
 // written out as literals here (independent of the module's rule), so a wrong rule cannot pass itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SCREENS, isSetting, searchLabelOf, setting } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, searchLabelOf, setting, type Decl } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES } from "./pages";
 import { FIND_LABEL, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry, type SearchSection } from "./search";
@@ -15,21 +15,48 @@ const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secre
 const SET_ELSEWHERE_IDS = ["general.worker-priority", "memory.new-chats-type", "outreach.org-senders", "overseer.memory", "summaries.line-models"];
 /** Conditional declarations: listed while their live state says shown and available. */
 const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu", "mesh.subscriptions", "mesh.sync-logins", "public-links.account", "public-links.gateway", "public-links.ingress-port"];
+/** Condition-only facts (item 134): named by a visibleWhen, with no drawn row; never listed. */
+const CONDITION_FACT_IDS = ["mesh.on"];
 /** A live lookup that says every declaration is shown and available on this computer now. */
 const ALL_SHOWN = () => ({ shown: true, available: true });
+/** A declaration's declared parts (item 52: find lists one row per part, id `<base id>#<key>`, under the base's screen). */
+const partsOf = (d: Decl): readonly { key: string; label: string }[] => (d as { parts?: readonly { key: string; label: string }[] }).parts ?? [];
+const partIdsOf = (d: Decl): string[] => partsOf(d).map((p) => `${d.id}#${p.key}`);
+/** Strictly a listed id: a real declaration, or a declared part `<base>#<key>` whose base declares that key. */
+const declaredPartOf = (id: string): { base: Decl; part: { key: string; label: string } } | undefined => {
+  const at = id.indexOf("#");
+  if (at <= 0) return undefined;
+  const base = declOf(id.slice(0, at));
+  const part = base && partsOf(base).find((p) => p.key === id.slice(at + 1));
+  return base && part ? { base, part } : undefined;
+};
+const baseId = (id: string): string => (id.includes("#") ? id.slice(0, id.indexOf("#")) : id);
 const LISTED_IDS = all
-  .map((d) => d.id)
-  .filter((id) => !SECRET_IDS.includes(id) && !SET_ELSEWHERE_IDS.includes(id))
+  .filter((d) => !SECRET_IDS.includes(d.id) && !SET_ELSEWHERE_IDS.includes(d.id) && !CONDITION_FACT_IDS.includes(d.id))
+  .flatMap((d) => [d.id, ...partIdsOf(d)])
   .sort();
-const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(id));
+const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(baseId(id)));
 const NO_SECTIONS = () => [];
 const sectionsOn = (screen: string, sections: readonly SearchSection[]) => (s: string) => (s === screen ? sections : []);
+
+test("item 134: a condition-only fact (mesh.on) has no find entry even with a lookup saying everything shows", () => {
+  for (const id of CONDITION_FACT_IDS) {
+    const d = declOf(id)!;
+    assert.ok(all.some((x) => x.visibleWhen?.setting === id), `${id} is named by some visibleWhen`);
+    assert.equal(d.kind, "fact", `${id} is a fact`);
+  }
+  assert.ok(!buildIndex(PAGES, { visibility: ALL_SHOWN }).some((e) => e.id !== undefined && CONDITION_FACT_IDS.includes(e.id)), "a condition-only fact is never listed");
+});
 
 test("every listed id exists in the declarations, and every screen has its one destination", () => {
   const entries = buildIndex(PAGES);
   const ids = entries.flatMap((e) => (e.id ? [e.id] : []));
   assert.equal(new Set(ids).size, ids.length, "a declaration is listed twice");
-  for (const id of ids) assert.ok(declOf(id), `${id} is not a declared setting, button or fact`);
+  for (const id of ids) {
+    if (declOf(id)) continue;
+    const part = declaredPartOf(id);
+    assert.ok(part, `${id} is not a declared setting, button, fact or a part its base declaration declares`);
+  }
   assert.equal(entries.filter((e) => e.kind === "screen").length, 22, "one destination per screen");
   for (const p of PAGES) {
     const e = screenEntry(p.id);
@@ -59,12 +86,17 @@ test("with no lookup and no screen placing them, only the unconditional declarat
 test("every listed declaration is findable by its label, and by each of its words and aliases", () => {
   assert.ok(LISTED_IDS.length > 230, `${LISTED_IDS.length} listed declarations`);
   for (const id of LISTED_IDS) {
-    const d = declOf(id)!;
+    // A declared part's row carries only its own declared label (item 52); a declaration carries its own words and aliases.
+    const part = declaredPartOf(id);
+    const d = declOf(id);
+    assert.ok(d || part, `${id} is listed`);
+    const label = d ? d.label : part!.part.label;
+    const words = d ? [...(d.words ?? []), ...(d.aliases ?? [])] : [];
     assert.ok(
-      searchSettings(d.label, { visibility: ALL_SHOWN }).some((h) => h.id === id),
-      `${id} is found by its label ${JSON.stringify(d.label)}`,
+      searchSettings(label, { visibility: ALL_SHOWN }).some((h) => h.id === id),
+      `${id} is found by its label ${JSON.stringify(label)}`,
     );
-    for (const word of [...(d.words ?? []), ...(d.aliases ?? [])]) {
+    for (const word of words) {
       assert.ok(
         searchSettings(word, { visibility: ALL_SHOWN }).some((h) => h.id === id),
         `${id} is found by ${JSON.stringify(word)}`,
@@ -234,8 +266,13 @@ test("every real declaration's hit label is free of placeholders and unique on i
   }
   const groups = [...twice.entries()].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, ids.sort()] as const).sort();
   assert.deepEqual(groups, [], "no two hits on one screen share a label");
-  // The search label is what the hit shows, wherever one is declared.
-  for (const e of entries) assert.equal(e.label, searchLabelOf(declOf(e.id!)!));
+  // The search label is what the hit shows, wherever one is declared; a part row shows its own declared label.
+  for (const e of entries) {
+    const d = declOf(e.id!);
+    const part = d ? undefined : declaredPartOf(e.id!);
+    assert.ok(d || part, `${e.id} is a declaration or declared part`);
+    assert.equal(e.label, d ? searchLabelOf(d) : part!.part.label);
+  }
 });
 
 test("an injected declaration reusing a real id is found by its own words, never the real one's", () => {
@@ -269,10 +306,17 @@ test("no runtime or stray text enters an entry: its words are its own static fie
       const folded = row ? [...new Set([row.label, searchLabelOf(row)]), ...(row.words ?? []), ...(row.aliases ?? [])] : [];
       assert.equal(e.text, normalizeWords([e.sectionTitle ?? e.label, e.section!.replace(/-/g, " "), ...folded].join(" ")));
     } else {
-      const d = declOf(e.id!)!;
-      const labels = [...new Set([d.label, searchLabelOf(d)])];
-      assert.equal(e.text, normalizeWords([...labels, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
-      assert.deepEqual(e.names, [...labels, ...(d.aliases ?? [])].map(normalizeWords));
+      const d = declOf(e.id!);
+      if (d) {
+        const labels = [...new Set([d.label, searchLabelOf(d)])];
+        assert.equal(e.text, normalizeWords([...labels, ...(d.words ?? []), ...(d.aliases ?? [])].join(" ")));
+        assert.deepEqual(e.names, [...labels, ...(d.aliases ?? [])].map(normalizeWords));
+      } else {
+        // Item 52: a declared part's row holds its own declared label and nothing from its base.
+        const part = declaredPartOf(e.id!)!;
+        assert.equal(e.text, normalizeWords(part.part.label));
+        assert.deepEqual(e.names, [normalizeWords(part.part.label)]);
+      }
     }
   }
 });

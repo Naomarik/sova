@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { check } from "../../../shared/form-rules";
-import { conditionValue, oldKeyPath, variantOf, type Screen, type Setting } from "../../../shared/settings/declare";
+import { conditionValue, isFact, oldKeyPath, variantOf, type Screen, type Setting } from "../../../shared/settings/declare";
 import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, PartBinding, PartSpec, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
@@ -378,6 +378,11 @@ export interface R2World {
    * the owner's samples whose variant is `equals` ({ via: { nodeId } }), when the world knows the owner's samples.
    */
   variantValue?(settingId: string, equals: unknown): unknown;
+  /**
+   * The outside answer a declared fact condition reads (item 134: mesh.on, item 11): R2 sets it to the value the
+   * condition asks for (`equals`) before driving the setting's edges. The world's forms answer `outside(id)` with it.
+   */
+  setFact?(id: string, value: unknown): void | Promise<void>;
 }
 
 /** A store's older file, read while the store's own file is missing (model-policy's subagents/settings.json). */
@@ -453,10 +458,19 @@ async function loadedForm(decl: Setting<any>, spec: FormSpec<any>, world: R2Worl
 }
 
 /** Sets the declaration's visibleWhen/enabledWhen conditions through the same form before typing it. */
-async function prepareConditions(decl: Setting<any>, form: FormBinding<any>, world: R2World): Promise<void> {
+async function prepareConditions(decl: Setting<any>, form: FormBinding<any>, world: R2World, seen: Set<string> = new Set()): Promise<void> {
+  if (seen.has(decl.id)) return;
+  seen.add(decl.id);
   for (const c of [decl.visibleWhen, decl.enabledWhen]) {
     if (!c) continue;
     const condition = declOf(c.setting);
+    if (condition && isFact(condition)) {
+      // A condition naming a declared fact (item 11's mesh.on, item 134): the screen answers it through the form's
+      // outside answer; set that answer to the value the condition asks for before driving the edges.
+      assert.ok(world.setFact, `${decl.id}: its condition names the fact ${c.setting}; this R2 world has no setFact to prepare it`);
+      await world.setFact(c.setting, c.equals);
+      continue;
+    }
     assert.ok(condition && isSetting(condition), `${decl.id}: its condition names no declared setting (${c.setting})`);
     const ids = form.spec.settings as readonly string[];
     assert.ok(ids.includes(c.setting), `${decl.id}: needs ${c.setting} set to ${shown(c.equals)} first, and ${c.setting} is not in its form (hand-written edges)`);
@@ -464,11 +478,17 @@ async function prepareConditions(decl: Setting<any>, form: FormBinding<any>, wor
     if (c.variant) {
       // A variant condition compares the value's kind ({ via: { nodeId } } is "via"): pick a value of that kind (the
       // owner's sample through the world, else { <kind>: {} }), unless the field already holds one.
-      if (isDeepStrictEqual(conditionValue(c, f.value()), c.equals)) continue;
+      if (isDeepStrictEqual(conditionValue(c, f.value()), c.equals)) {
+        await prepareConditions(condition, form, world, seen);
+        continue;
+      }
       f.pick((world.variantValue?.(c.setting, c.equals) ?? { [String(c.equals)]: {} }) as never);
     } else if (condition.kind === "text" || condition.kind === "number") f.input(String(c.equals));
     // A switch, choice, list, model or composite condition (public-links.route: "account", "self"): picked.
     else f.pick(c.equals as never);
+    // Transitive (item 11): the condition setting may itself depend on a fact (mesh.subscriptions -> sync-logins ->
+    // mesh.on), so its own conditions are prepared too.
+    await prepareConditions(condition, form, world, seen);
   }
 }
 
@@ -836,13 +856,16 @@ export const R2_CHECKS: readonly R2Check[] = [
   },
 ];
 
-/** The settings a page draws as rows (inside groups too). */
+/** The settings a page draws as rows (inside groups too; a { switch } group's head draws its switch in the legend). */
 export function drawnRows(page: Page<Screen>): Set<SettingOnlyId> {
   const out = new Set<SettingOnlyId>();
   const walk = (items: readonly PageItem<Screen>[]): void => {
     for (const item of items) {
       if ("row" in item) out.add(item.row as SettingOnlyId);
-      else if ("group" in item) walk(item.items);
+      else if ("group" in item) {
+        if (typeof item.group === "object" && item.group !== null) out.add(item.group.switch as SettingOnlyId);
+        walk(item.items);
+      }
     }
   };
   for (const section of page.sections) walk(section.items);
@@ -946,13 +969,24 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
     updates.setInstallForTest(null);
     rmSync(agentDir, { recursive: true, force: true });
   });
+  const factAnswers = new Map<string, unknown>();
   const settingOf = (id: SettingOnlyId): Setting<any> => {
     const d = declOf(id);
     assert.ok(d && isSetting(d), `r2: ${id} is no declared setting`);
     return d;
   };
   return {
-    makeForm: (spec) => createForm(spec, transport, plainCells, formOptions?.(spec) ?? {}),
+    makeForm: (spec) => {
+      const own = formOptions?.(spec) ?? {};
+      // Item 134: a condition fact's answer (set by prepareConditions through setFact) is the form's outside answer.
+      return createForm(spec, transport, plainCells, {
+        ...own,
+        outside: (id: string) => (factAnswers.has(id) ? factAnswers.get(id) : own.outside?.(id)),
+      });
+    },
+    setFact: (id, value) => {
+      factAnswers.set(id, value);
+    },
     transport,
     readOwner: (id, rowKey) => {
       const d = settingOf(id);

@@ -16,10 +16,24 @@ export const FACT_READERS: {
   holds: { "agent-cpu": async () => (await getAgentCpu()).available },
 };
 
-/** Every fact, read at once; the ones that fail are left out. */
-export async function readSettingsFacts(readers = FACT_READERS): Promise<SettingsFacts> {
+/** How long one fact's read may take before it counts as unknown (a hung route must not hold a section link). */
+export const FACT_READ_MS = 2000;
+
+/**
+ * Every fact, read at once; the ones that fail, or don't answer within `timeoutMs` each, are left out (unknown), so
+ * a link to a section and the find box never wait on a read that hangs.
+ */
+export async function readSettingsFacts(readers = FACT_READERS, timeoutMs = FACT_READ_MS): Promise<SettingsFacts> {
+  const inTime = <T,>(read: () => Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
+      read().then(
+        (v) => (clearTimeout(timer), resolve(v)),
+        (e) => (clearTimeout(timer), reject(e)),
+      );
+    });
   const settle = async <T,>(entries: [string, () => Promise<T>][]): Promise<Record<string, T>> => {
-    const got = await Promise.allSettled(entries.map(async ([id, read]) => [id, await read()] as const));
+    const got = await Promise.allSettled(entries.map(async ([id, read]) => [id, await inTime(read)] as const));
     return Object.fromEntries(got.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
   };
   const [values, holds] = await Promise.all([settle(Object.entries(readers.values)), settle(Object.entries(readers.holds))]);

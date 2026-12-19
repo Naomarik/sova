@@ -74,12 +74,18 @@ test("each card's Remove and the confirm's Remove are named Remove <title>, with
     const open = out.indexOf(">", at);
     return out.slice(open + 1, out.indexOf("</button>", open)).replace(/<[^>]*>/g, "").trim();
   };
-  const cardRemove = [...out.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).filter((tag) => tag.includes('data-item="extensions.remove"'));
+  const cardRemove = [...out.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)]
+    .map((m) => m[0])
+    .filter((html) => html.slice(0, html.indexOf(">") + 1).includes('data-item="extensions.remove"'))
+    .map((html) => {
+      const open = html.indexOf(">");
+      return { tag: html.slice(0, open + 1), label: html.slice(open + 1, html.lastIndexOf("</button>")).replace(/<[^>]*>/g, "").trim() };
+    });
   assert.equal(cardRemove.length, 2, "one Remove per card");
   for (const [i, title] of ["Notes", "Tasks"].entries()) {
-    const tag = cardRemove[i]!;
+    const { tag, label } = cardRemove[i]!;
     assert.match(tag, new RegExp(`\\saria-label="Remove ${title}"`), `card ${title}'s Remove is named Remove ${title}`);
-    assert.equal(textAfter("extensions.remove"), "Remove", "the visible label stays Remove");
+    assert.equal(label, "Remove", `card ${title}'s visible label stays Remove`);
   }
   const confirm = button("extensions.remove#confirm-button");
   assert.match(confirm, /\saria-label="Remove Notes"/, "the confirm's Remove is named Remove Notes");

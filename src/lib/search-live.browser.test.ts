@@ -156,6 +156,7 @@ test("a saved switch change announces once with the right word and its PUT answe
     assert.equal(w.poll.data()?.settings.localService, true, "the PUT's answer is the standing the views draw");
     assert.equal(w.poll.data()?.local.on, true);
     assert.equal(w.calls.put, 1);
+    assert.equal(w.calls.get, 2, "one initial read and the write's own fresh read; no extra read after the save");
     assert.equal(w.calls.poll, 1, "no extra poll read for the saved change");
 
     w.field().pick(false);

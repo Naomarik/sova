@@ -212,12 +212,32 @@ export class LocalService implements LocalWebService {
    * switch does: off stops every use and removes Sova's container, on is ready to start at the next call.
    */
   on(): boolean {
-    const on = searchInForce(this.settingsFile())["search.local-service"].value;
-    if (on !== this.seen) {
-      const first = this.seen === null;
+    const file = this.settingsFile();
+    if (this.seen === null) {
+      // The first read sets the standing with no effects (a damaged file is set aside, as the store does).
+      const on = searchInForce(file)["search.local-service"].value;
       this.seen = on;
-      if (first) this.setPhase(on ? "ready" : "off");
-      else void this.switched(on, !on).catch(() => {});
+      this.setPhase(on ? "ready" : "off");
+      return on;
+    }
+    // After the first read, only a file that says on or off, or one that is gone (off), moves the switch. A file the
+    // store can't use (not JSON or half-saved during a hand edit, unreadable, or saved by a newer Sova) changes
+    // nothing: the service keeps its standing and the file is left where it is, never set aside. A newer file is
+    // still refused for writes until it can be read.
+    const read = readStore(
+      file,
+      (raw): StoreParse<unknown> => {
+        const judged = parseStored(raw);
+        return judged.ok ? { ok: true, value: raw } : judged;
+      },
+      { label: "search settings", quarantine: false },
+    );
+    if (read.state !== "ok" && read.state !== "missing") return this.seen;
+    const judged = read.state === "ok" ? parseStored(read.value) : null;
+    const on = judged?.ok ? judged.value.localService : false;
+    if (on !== this.seen) {
+      this.seen = on;
+      void this.switched(on, !on).catch(() => {});
     }
     return on;
   }

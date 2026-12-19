@@ -13,6 +13,7 @@
 // Time (R6): 0.5-1.3 s fresh on a quiet machine, 2.0-2.3 s under load 85: the screen's TSX compiled for Solid's SSR
 // build (cached by content in .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import type { VoiceStatus } from "../../shared/protocol";
@@ -393,18 +394,18 @@ test("temporary per-item state resets when the active model changes, when the sc
   assert.ok(uninstall.asking() !== null, "an unchanged status keeps the open confirm");
   status = baseStatus({ activeModel: OTHER_MODEL });
   sc.sync();
-  assert.equal(sc.logOpen(), false, "a model change resets the log's fold");
-  assert.equal(uninstall.asking(), null, "a model change closes an open confirm");
-  assert.equal(sc.micResult(), null, "a model change clears the mic result");
-  assert.equal(sc.compareOpen(), null, "a model change closes a compare row");
-  assert.equal(sc.reverted(), false, "a model change clears the reverted line");
-  assert.equal(sc.calOpen(), null, "a model change leaves the recording flow");
+  assert.equal(sc.logOpen(), false, "a model change clears setLogOpen (resets the log's fold)");
+  assert.equal(uninstall.asking(), null, "a model change calls clearActionConfirms (closes an open confirm)");
+  assert.equal(sc.micResult(), null, "a model change clears micResult (setMicResult)");
+  assert.equal(sc.compareOpen(), null, "a model change clears compareOpen (closes a compare row)");
+  assert.equal(sc.reverted(), false, "a model change clears reverted (setReverted)");
+  assert.equal(sc.calOpen(), null, "a model change clears calOpen (leaves the recording flow)");
   dirty();
   sc.reset();
-  assert.equal(sc.logOpen(), false, "leaving resets the log's fold");
-  assert.equal(uninstall.asking(), null, "leaving closes an open confirm");
-  assert.equal(sc.micResult(), null, "leaving clears the mic result");
-  assert.equal(sc.calOpen(), null, "leaving leaves the recording flow");
+  assert.equal(sc.logOpen(), false, "leaving clears setLogOpen (resets the log's fold)");
+  assert.equal(uninstall.asking(), null, "leaving calls clearActionConfirms (closes an open confirm)");
+  assert.equal(sc.micResult(), null, "leaving clears micResult (setMicResult)");
+  assert.equal(sc.calOpen(), null, "leaving clears calOpen (leaves the recording flow)");
   assert.equal(sc.compareOpen(), null);
   assert.equal(sc.reverted(), false);
 });
@@ -442,14 +443,208 @@ test("W3/W4: reset() clears action errors, the copied state and setupMode", asyn
   await sc.copySetupCommand("sudo apt-get install -y cmake");
   assert.equal(sc.copyFailed(), "setup", "a failed copy is marked");
   sc.reset();
-  assert.equal(sc.copied(), null, "reset clears the copied mark");
-  assert.equal(sc.copyFailed(), null, "reset clears the copy failure");
+  assert.equal(sc.copied(), null, "reset clears copied (the copied mark)");
+  assert.equal(sc.copyFailed(), null, "reset clears copyFailed (the copy failure)");
   await sc.setup("cpu");
   assert.deepEqual(installs.at(-1), JSON.stringify({ backend: "cpu" }), "setup(\"cpu\") chose the CPU mode");
   sc.reset();
   installs.length = 0;
   await sc.actions["voice.setup"]!.press(() => Promise.resolve(true));
-  assert.deepEqual(installs, [JSON.stringify({ backend: "gpu" })], "reset restores the default GPU setup mode");
+  assert.deepEqual(installs, [JSON.stringify({ backend: "gpu" })], "reset clears setupMode (restores the default GPU setup mode)");
+});
+
+test("W4: reset() clears every other per-item field (targetModel, targetLabel, modelOp, findOp, transcript, mic, calibration, captures)", async () => {
+  const status = baseStatus();
+  const installs: string[] = [];
+  const calls: string[] = [];
+  const { t } = standIn((path, init) => {
+    const method = init?.method ?? "GET";
+    calls.push(`${method} ${path}`);
+    if (path === "/api/voice" && method === "GET") return json(status);
+    if (path === "/api/voice/models/cancel" && method === "POST") return json(status);
+    if (path.startsWith("/api/voice/models/") && method === "DELETE") return json({ freed: 1 });
+    if (path.startsWith("/api/voice/models/") && method === "POST") return json(status, 202);
+    if (path === "/api/voice/install" && method === "POST") {
+      installs.push(String(init!.body));
+      return json(status);
+    }
+    if (path === "/api/voice/repair" && method === "POST") return json({ error: "Repair refused." }, 409);
+    if (path.startsWith("/api/voice/calibration/stop") && method === "POST") return json(status);
+    if (path.startsWith("/api/voice/calibration/run") && method === "POST") return json(status, 202);
+    if (path.startsWith("/api/voice/devices/") && method === "DELETE") return json(status);
+    if (path.startsWith("/api/voice/transcribe") && method === "POST") return json({ text: "Sova worktree", ms: 420 });
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  let failCopy = false;
+
+  // A stand-in microphone/AudioContext: resolves capture at once and lets the test drive a level batch and count stops.
+  const g = globalThis as Record<string, unknown>;
+  const saved = {
+    window: Object.getOwnPropertyDescriptor(g, "window"),
+    document: Object.getOwnPropertyDescriptor(g, "document"),
+    navigator: Object.getOwnPropertyDescriptor(g, "navigator"),
+  };
+  const streams: { stops: number }[] = [];
+  const processors: { onaudioprocess: ((e: unknown) => void) | null }[] = [];
+  class FakeCtx {
+    state = "running";
+    sampleRate = 16000;
+    destination = {};
+    audioWorklet = undefined;
+    resume() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+    createMediaStreamSource() {
+      return { connect() {} };
+    }
+    createGain() {
+      return { gain: { value: 0 }, connect() {} };
+    }
+    createScriptProcessor() {
+      const sp = { connect() {}, onaudioprocess: null as ((e: unknown) => void) | null };
+      processors.push(sp);
+      return sp;
+    }
+    addEventListener() {}
+    removeEventListener() {}
+  }
+  g.window = { isSecureContext: true, AudioContext: FakeCtx, addEventListener() {}, removeEventListener() {} };
+  g.document = { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" };
+  Object.defineProperty(g, "navigator", {
+    configurable: true,
+    writable: true,
+    enumerable: true,
+    value: {
+      mediaDevices: {
+        getUserMedia: async () => {
+          const rec = { stops: 0 };
+          streams.push(rec);
+          const track = { addEventListener() {}, removeEventListener() {}, stop: () => void rec.stops++ };
+          return { getTracks: () => [track], getAudioTracks: () => [track] };
+        },
+      },
+    },
+  });
+  const settle = async (cond: () => boolean): Promise<void> => {
+    for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 2));
+    assert.ok(cond(), "the stand-in capture started");
+  };
+  try {
+    const sc = graph.voiceScreen([form], t, plainCells, {
+      status: () => status,
+      device: () => DEVICE,
+      copy: async () => {
+        if (failCopy) throw new Error("no clipboard");
+      },
+    });
+    sc.sync();
+    sc.toggleLog();
+    await sc.copySetupCommand("sudo apt-get install -y cmake");
+    failCopy = true;
+    await sc.copySetupCommand("sudo apt-get install -y cmake");
+    sc.setCompareOpen("k");
+    sc.setReverted(true);
+    sc.openCalibration();
+    sc.calGo(3);
+    await sc.stopFindBest();
+    await sc.cancelDownload();
+    await sc.setup("cpu");
+    await sc.forgetDevice("dev-other-0001", "My Phone");
+    await sc.deleteModel(OTHER_MODEL);
+    await sc.transcribe(new Uint8Array([1, 2]));
+    // Calibration capture: a level batch sets calLevel, then a line/second/phase are set; the mic capture starts after.
+    sc.calPress();
+    await settle(() => streams.length === 1 && processors.length === 1);
+    processors[0]!.onaudioprocess!({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.5) } });
+    sc.calSet("recording", "Didn't catch any speech. Record it again.", 5);
+    sc.micPress();
+    await settle(() => streams.length === 2 && processors.length === 2);
+    sc.micSet("recording", 1);
+    sc.micSay("heard", "Heard: “x” (0.4 s)");
+    // The action error last: starting any action (the captures above) clears earlier action failures.
+    await sc.repair();
+    assert.equal(sc.logOpen(), true);
+    assert.equal(sc.copied(), "setup");
+    assert.equal(sc.copyFailed(), "setup");
+    assert.equal(sc.compareOpen(), "k");
+    assert.equal(sc.reverted(), true);
+    assert.equal(sc.calOpen(), 0);
+    assert.equal(sc.calIndex(), 3);
+    assert.equal(sc.calPhase(), "recording");
+    assert.equal(sc.calSec(), 5);
+    assert.ok(sc.calLevel() > 0, "the level batch set calLevel");
+    assert.equal(sc.calLine(), "Didn't catch any speech. Record it again.");
+    assert.equal(sc.micPhase(), "recording");
+    assert.equal(sc.micLeft(), 1);
+    assert.ok(sc.micResult() !== null);
+    assert.equal(sc.transcript()?.text, "Sova worktree");
+    assert.equal(sc.actions["voice.repair"]!.error()?.message, "Repair refused.");
+    sc.reset();
+    // The state getters first (each assertion names its setter).
+    assert.equal(sc.logOpen(), false, "reset clears logOpen");
+    assert.equal(sc.copied(), null, "reset clears copied");
+    assert.equal(sc.copyFailed(), null, "reset clears copyFailed");
+    assert.equal(sc.actions["voice.repair"]!.error(), null, "reset clears the action error");
+    assert.equal(sc.transcript(), null, "reset clears lastTranscript");
+    assert.equal(sc.micPhase(), "idle", "reset clears micPhase (setMicPhase)");
+    assert.equal(sc.micLeft(), 3, "reset clears micLeft (setMicLeft)");
+    assert.equal(sc.micResult(), null, "reset clears micResult");
+    assert.equal(sc.calOpen(), null, "reset clears calOpen");
+    assert.equal(sc.calIndex(), 0, "reset clears calIndex");
+    assert.equal(sc.calPhase(), "idle", "reset clears calPhase (setCalPhase)");
+    assert.equal(sc.calSec(), 0, "reset clears calSec");
+    assert.equal(sc.calLevel(), 0, "reset clears calLevel");
+    assert.equal(sc.calLine(), null, "reset clears calLine");
+    assert.equal(sc.compareOpen(), null, "reset clears compareOpen");
+    assert.equal(sc.reverted(), false, "reset clears reverted");
+    assert.equal(streams[0]?.stops, 1, "reset drops the calibration capture (dropCal)");
+    assert.equal(streams[1]?.stops, 1, "reset drops the microphone capture (dropMic)");
+    // targetModel: the Delete Model confirm names no model, falling back to "the model" with an empty size.
+    let deleteAsked: string | null = null;
+    const deleted = await sc.actions["voice.delete-model"]!.press((q) => {
+      deleteAsked = typeof q === "string" ? q : q.join(" ");
+      return Promise.resolve(false);
+    });
+    assert.equal(deleted.status, "skipped");
+    assert.equal(deleteAsked, "Delete the model? Its 0 MB file goes away. Its calibration results stay, in case you download it again.", "reset clears targetModel");
+    // targetLabel: the Forget confirm falls back to the empty label, naming no device.
+    let asked: string | null = null;
+    const forgotten = await sc.actions["voice.forget-device"]!.press((q) => {
+      asked = typeof q === "string" ? q : q.join(" ");
+      return Promise.resolve(false);
+    });
+    assert.equal(forgotten.status, "skipped");
+    assert.equal(asked, "Forget ? Its settings and calibration clips go. It dictates with the defaults until it's calibrated again.", "reset clears targetLabel");
+    // modelOp: after choosing a model again, the default download op runs (not the cancelled op).
+    await sc.deleteModel(OTHER_MODEL);
+    const dl = await sc.actions["voice.download-model"]!.press(() => Promise.resolve(true));
+    assert.equal(dl.status, "saved");
+    assert.equal(calls.at(-1), `POST /api/voice/models/${OTHER_MODEL}/download`, "reset clears modelOp: the default download op runs, not cancel");
+    // findOp: the default run op posts to the run route, not stop.
+    const fb = await sc.actions["voice.find-best"]!.press(() => Promise.resolve(true));
+    assert.equal(fb.status, "saved");
+    assert.equal(calls.at(-1), `POST /api/voice/calibration/run?device=${DEVICE.id}`, "reset clears findOp: the run op posts to run, not stop");
+    // setupMode: the next default Setup press sends the GPU mode, not the CPU mode chosen before.
+    await sc.actions["voice.setup"]!.press(() => Promise.resolve(true));
+    assert.equal(installs.at(-1), JSON.stringify({ backend: "gpu" }), "reset clears setupMode: the default GPU mode is used");
+    // clipUpload and pendingClip are cleared by their own action's finally; their reset lines are checked from source.
+    const src = readFileSync(new URL("./voice-screen.tsx", import.meta.url), "utf8");
+    const body = /const resetItemState = \(\): void => \{([\s\S]*?)\n  \};/.exec(src)?.[1] ?? "";
+    assert.ok(body, "voice-screen's resetItemState is found");
+    for (const line of ["setClipUpload(null)", "setPendingClip(null)"]) {
+      assert.ok(body.includes(line), `resetItemState clears ${line} (its run's finally clears it too)`);
+    }
+  } finally {
+    for (const [k, d] of Object.entries(saved)) {
+      if (d) Object.defineProperty(g, k, d);
+      else delete g[k];
+    }
+  }
 });
 
 test("a failed action says That didn't work. and its reason, survives a re-read, and a visit's end clears it", async () => {

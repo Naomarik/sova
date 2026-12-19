@@ -1,9 +1,10 @@
 // Run: pnpm test -- src/lib/voice-screen.browser.test.ts (Solid's reactive build).
 // Settings → Voice: a status update (a poll, or a failed action's re-read) updates the views in place. The running
-// ButtonRow keeps the same element — and so its keyboard focus — instead of the view being rebuilt (Desk 5 B3: the
-// views read the live status reactively inside their elements, not while they are constructed). DOM-free: the screen
-// and the kit rows it draws are compiled for Solid's universal renderer over plain elements, mounted inside the same
-// reactive child expression PageView draws a view in (a status change replaces a rebuilt element, keeps a stable one).
+// ButtonRow keeps the same element instead of the view being rebuilt (Desk 5 B3: the views read the live status
+// reactively inside their elements, not while they are constructed). This test proves the button element's identity
+// across a status update; keyboard focus itself is proven in Chrome (Frame's Kit 119 case), not here. DOM-free: the
+// screen and the kit rows it draws are compiled for Solid's universal renderer over plain elements, mounted inside the
+// same reactive child expression PageView draws a view in (a status change replaces a rebuilt element, keeps a stable one).
 // Time (R6): about 2.4 s fresh, under the 5 s ceiling: babel-preset-solid compiles the five screen/kit .tsx modules
 // for the universal renderer once per run (no browser, no DOM, no socket; the test body itself is milliseconds).
 import assert from "node:assert/strict";
@@ -15,7 +16,7 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
-import type { VoiceStatus } from "../../shared/protocol";
+import type { VoiceCalibrationRun, VoiceStatus } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import type { VoiceState } from "./voice-screen";
 
@@ -146,6 +147,14 @@ const buttonNamed = (root: Node, label: string): Node | undefined => {
   return found;
 };
 
+const markOf = (root: Node, mark: string): Node | undefined => {
+  let found: Node | undefined;
+  walk(root, (n) => {
+    if (!found && n.kind === "el" && n.props!["data-item"] === mark) found = n;
+  });
+  return found;
+};
+
 const DEVICE = { id: "dev-00000001", label: "Linux · Chrome", app: false };
 const MODEL = "ggml-large-v3-turbo-q5_0";
 const DECODE = { beamSize: 1, temperatureInc: 0.2, prompt: "list" as const, vad: false, vadThreshold: 0.5, vadSpeechPadMs: 30 };
@@ -221,6 +230,61 @@ test("B3: a running ButtonRow keeps the same element across a status update; the
   } finally {
     release();
     await running;
+    dispose();
+  }
+});
+
+test("W4: reset() clears calHidden — Done hides the calibration results, and reset shows them again", async () => {
+  const run: VoiceCalibrationRun = {
+    id: "run-1",
+    model: MODEL,
+    engine: "whisper",
+    grid: "full",
+    phase: "done",
+    progress: { setting: 12, settings: 12, clip: 4, clips: 4, done: 48, total: 48, pausedForDictation: false },
+    rows: [{ key: "p=list b=1 t=0.2 v=0", settings: DECODE, wer: 0.05, errors: 2, words: 40, jargonHits: 1, jargonTotal: 1, medianMs: 430, scored: 4, current: true, applied: true, clips: [] }],
+    best: "p=list b=1 t=0.2 v=0",
+    applied: "p=list b=1 t=0.2 v=0",
+    startedAt: 1,
+    finishedAt: 2,
+  };
+  const status = baseStatus({
+    device: { ...DEVICE, known: true, settings: DECODE, source: "calibrated", canRevert: true },
+    calibration: {
+      sentences: [{ n: 1, text: "Read this." }],
+      clips: [{ n: 1, sec: 1, at: 1 }, { n: 2, sec: 1, at: 2 }, { n: 3, sec: 1, at: 3 }, { n: 4, sec: 1, at: 4 }],
+      minClips: 4,
+      scores: [],
+      run,
+    },
+  });
+  const transport: Transport = async (path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return Response.json(status);
+    return new Response("no route", { status: 404 });
+  };
+  const form = makeVoiceForm(transport, solidCells);
+  await form.load();
+  const [st] = solid.createSignal(status);
+  const sc = screenMod.voiceScreen([form], transport, solidCells, { status: () => st(), device: () => DEVICE });
+  const container: Node = { kind: "el", tag: "root", props: {}, children: [], parent: null };
+  const dispose = solid.createRoot((d) => {
+    const field = form.field("voice.device-settings" as never) as never;
+    shimMod.insert(container as never, () => sc.renderThisDevice(field));
+    return d;
+  });
+  try {
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(markOf(container, "voice.device-settings#results"), "the calibration results are drawn");
+    const done = markOf(container, "voice.device-settings#done");
+    assert.ok(done, "the Done button is drawn");
+    (done!.props!.onClick as () => void)();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(markOf(container, "voice.device-settings#results"), undefined, "Done hides the calibration results (calHidden set)");
+    sc.reset();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(markOf(container, "voice.device-settings#results"), "reset clears calHidden: the results show again");
+    assert.ok(markOf(container, "voice.device-settings#done"), "reset clears calHidden: Done is drawn again");
+  } finally {
     dispose();
   }
 });

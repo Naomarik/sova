@@ -6,10 +6,11 @@ import { branchMismatch, checkForUpdate, describeRunning, lsRemoteArgs, offersUp
 import { checkHeldRelease, DEVELOPER_BACK, fetchReleases, installerRefusal, listReleases, markRelease, upgradeFlags } from "./releases";
 import { firstLine, type Git } from "./git";
 import type { DiskAhead } from "./disk-ahead";
+import type { UpdateSource } from "../../shared/protocol";
 import type { InstallInfo, ServiceUnit } from "./install-kind";
 import { binDirOf } from "./install-kind";
 import type { UpgradePlan } from "./runner";
-import { nextCheckDue, parseSource, readUpdatesFile, sameSource, sourceLabel, writeUpdatesFile, type UpdatesFile } from "./state";
+import { nextCheckDue, parseSource, readUpdatesFile, sameSource, sourceLabel, updatesInForce, writeUpdatesFile, type UpdatesFile } from "./state";
 import { BRANCH_RULE } from "../../shared/branch-name";
 import { problemOf } from "../../shared/form-rules";
 
@@ -101,8 +102,11 @@ export class UpdatesManager {
 
   constructor(private readonly deps: UpdatesDeps) {}
 
+  /** The whole file, its three settings overlaid from the store's read point (rule R3: the one place their values come from). */
   private read(): UpdatesFile {
-    return readUpdatesFile(this.deps.file);
+    const f = readUpdatesFile(this.deps.file);
+    const s = updatesInForce(this.deps.file);
+    return { ...f, source: s["general.update-source"].value as UpdateSource, autoCheck: s["general.auto-check"].value, autoUpgrade: s["general.auto-upgrade"].value };
   }
 
   private write(f: UpdatesFile): void {
@@ -110,8 +114,8 @@ export class UpdatesManager {
   }
 
   settings(): UpdatesSettings {
-    const f = this.read();
-    return { source: f.source, autoCheck: f.autoCheck, autoUpgrade: f.autoUpgrade };
+    const s = updatesInForce(this.deps.file);
+    return { source: s["general.update-source"].value as UpdateSource, autoCheck: s["general.auto-check"].value, autoUpgrade: s["general.auto-upgrade"].value };
   }
 
   async running(info?: InstallInfo): Promise<UpdatesRunning> {
@@ -196,7 +200,7 @@ export class UpdatesManager {
     const offered = f.source.kind === "release" ? current?.result?.state === "hold-withdrawn" : offersUpgrade(current?.result, info.kind);
     const releases = f.releases ? { ...f.releases, releases: f.releases.releases.map((r) => markRelease(r, running.head, running.baseVersion)) } : null;
     return {
-      settings: { source: f.source, autoCheck: f.autoCheck, autoUpgrade: f.autoUpgrade },
+      settings: this.settings(),
       running,
       lastCheck: f.lastCheck,
       checking: this.checking !== null,

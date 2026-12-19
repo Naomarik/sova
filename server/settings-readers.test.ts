@@ -22,6 +22,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   web: "server/settings-proof/read-point-web.test.ts",
   "context-approval": "server/settings-proof/read-point-context-approval.test.ts",
   "agent-cpu": "server/settings-proof/read-point-agent-cpu.test.ts",
+  updates: "server/settings-proof/read-point-updates.test.ts",
 };
 
 function files(dir: string): string[] {

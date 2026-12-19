@@ -110,7 +110,11 @@ export function newChatsPart(rowId: string): PartSpec<boolean, boolean> {
 }
 
 const toolSpecs = new Map<string, PartSpec<string[], boolean>>();
-/** One tool's Use {tool} switch: a part of `mcp-servers.tools` over the record keyed by row id and tool name. */
+/**
+ * One tool's Use {tool} switch: a part of `mcp-servers.tools` over the per-row record `Record<rowId, string[]>`
+ * (each row's switched-off tool names, the declaration's stored shape keyed by row id, as Kit item 84's per-row
+ * R2 reads it). On = the tool is not in that row's off list.
+ */
 export function toolPart(rowId: string, toolName: string): PartSpec<string[], boolean> {
   const key = rowPartKey(rowId, toolName);
   let spec = toolSpecs.get(key);
@@ -121,10 +125,16 @@ export function toolPart(rowId: string, toolName: string): PartSpec<string[], bo
       kind: "switch",
       read: (whole) => {
         const rec = recordOf(whole);
-        const v = rec[key];
-        return typeof v === "boolean" ? v : Array.isArray(whole) ? true : false;
+        const off = rec[rowId];
+        if (Array.isArray(off)) return !off.includes(toolName);
+        return true;
       },
-      toValue: (whole, on) => ({ ...recordOf(whole), [key]: on }) as unknown as string[],
+      toValue: (whole, on) => {
+        const rec = recordOf(whole);
+        const off = Array.isArray(rec[rowId]) ? [...(rec[rowId] as string[])] : [];
+        const next = on ? off.filter((n) => n !== toolName) : off.includes(toolName) ? off : [...off, toolName];
+        return { ...rec, [rowId]: next } as unknown as string[];
+      },
     };
     toolSpecs.set(key, spec);
   }

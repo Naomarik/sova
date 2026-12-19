@@ -87,10 +87,10 @@ export function putEditServer(t: Transport, id: string, way: Exclude<AddWay, "pa
 /** The rows form's values from GET /api/mcp/servers: per-row records of the switches, and empty secret boxes. */
 export function rowValuesOf(info: McpServers): Values<RowIds> {
   const newChats: Record<string, boolean> = {};
-  const tools: Record<string, boolean> = {};
+  const tools: Record<string, string[]> = {};
   for (const row of info.servers) {
     newChats[row.id] = row.newChats;
-    for (const tool of row.tools) tools[rowPartKey(row.id, tool.name)] = tool.on;
+    tools[row.id] = row.tools.filter((t) => !t.on).map((t) => t.name);
   }
   return {
     "mcp-servers.new-chats": newChats as unknown as boolean,
@@ -137,12 +137,18 @@ async function writeRows(t: Transport, next: Values<RowIds>, fresh: FormRead<Row
     if (typeof on !== "boolean" || wasChats[rowId] === on) continue;
     steps.push({ setting: "mcp-servers.new-chats", run: () => mcpApi.switchRow(t, rowId, { newChats: on }) });
   }
+  // Tools: each row's switched-off tool names, in the per-row record keyed by row id (the declaration's stored shape).
   const wasTools = recordOf(fresh.values["mcp-servers.tools"]);
-  for (const [key, on] of Object.entries(recordOf(next["mcp-servers.tools"]))) {
-    if (typeof on !== "boolean" || wasTools[key] === on) continue;
-    const { rowId, name } = splitRowPartKey(key);
-    if (!name) continue;
-    steps.push({ setting: "mcp-servers.tools", run: () => mcpApi.switchRow(t, rowId, { tool: name, on }) });
+  const nowTools = recordOf(next["mcp-servers.tools"]);
+  for (const rowId of new Set([...Object.keys(wasTools), ...Object.keys(nowTools)])) {
+    const wasOff = Array.isArray(wasTools[rowId]) ? (wasTools[rowId] as string[]) : [];
+    const nowOff = Array.isArray(nowTools[rowId]) ? (nowTools[rowId] as string[]) : [];
+    for (const tool of new Set([...wasOff, ...nowOff])) {
+      const was = wasOff.includes(tool);
+      const now = nowOff.includes(tool);
+      if (was === now) continue;
+      steps.push({ setting: "mcp-servers.tools", run: () => mcpApi.switchRow(t, rowId, { tool, on: !now }) });
+    }
   }
   for (const [key, value] of Object.entries(recordOf(next["mcp-servers.secrets"]))) {
     if (typeof value !== "string" || value === "") continue;

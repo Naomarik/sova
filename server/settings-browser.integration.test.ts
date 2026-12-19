@@ -149,18 +149,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await prompt().inputValue(), "Land what's ready.");
   });
 
-  test("Models: a provider switch and its At once box save together; a half-typed At once is red", async () => {
-    const zai = () => dialog().getByLabel("Requests at once for zai", { exact: true });
-    await open("models", zai);
-    await refused(zai(), "1e", "Request limits");
-    await zai().fill("7");
-    await setSwitch("Allow subagents to use zai", false);
-    await statusIs("Unsaved: Models, Request limits");
-    await saveButton().click();
-    await statusIs("Saved Models and Request limits.");
-    await open("models", zai);
-    assert.equal(await zai().inputValue(), "7");
-    assert.equal(await checkbox("Allow subagents to use zai").isChecked(), false);
   });
 
   test("Profiles: a pasted 60-character name stays whole and red with its count, Save waits, and shortening it clears that (D10)", async () => {

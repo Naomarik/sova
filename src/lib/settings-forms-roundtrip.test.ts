@@ -85,10 +85,8 @@ await import("./alignment-draft");
 await import("./baton-settings-draft");
 await import("./decisions-draft");
 const memory = await import("./memory-settings-draft");
-const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
-const limits = await import("./provider-limits-draft");
 const titles = await import("./session-title-settings-draft");
 const titleForm = await import("./session-title-settings-form");
 const { TITLE_RULES } = await import("../../shared/session-title-limits");
@@ -182,17 +180,6 @@ const overseerCaps = Object.fromEntries(
 );
 
 const ROWS: Row[] = [
-  {
-    label: "Request limits",
-    load: async () => limits.setLimitsSaved((await api.getProviderLimits()).limits),
-    draft: () => limits.limitsDraft(),
-    setDraft: limits.setLimitsDraft,
-    fields: {
-      // Empty is "no limit" (provider-limits.ts), so it isn't an invalid edge here.
-      zai: { valid: num(7), invalid: [typed("1e"), typed("0"), typed("1.5"), num(1000)] },
-      "ollama-cloud": { valid: num(999), invalid: [typed("a5"), num(1000)] },
-    },
-  },
   {
     label: "Profiles",
     load: async () => profiles.takeListing(await api.fetchProfiles(null), true),
@@ -311,19 +298,6 @@ const ROWS: Row[] = [
       numbers: { elsewhere: "probed", invalid: [[{ id: "Work!", socket: "/run/test/w.sock" }], [{ id: "work", socket: "relative.sock" }], [{ id: "a", socket: "/s" }, { id: "a", socket: "/t" }]] },
       labels: { elsewhere: "a label names a sender entry, and every entry is probed" },
       acceptFrom: { valid: "all" },
-    },
-  },
-  // Last: the providers it turns off would refuse the model picks of the forms above.
-  {
-    label: "Models",
-    load: async () => policy.setPolicySaved(await api.getModelPolicy()),
-    draft: () => policy.policyDraft(),
-    setDraft: policy.setPolicyDraft,
-    fields: {
-      disabledProviders: { valid: ["zai"] },
-      disabledModels: { valid: ["ollama-cloud/deepseek-v4.1-flash"] },
-      subagentDisabledProviders: { valid: ["zai"] },
-      subagentDisabledModels: { valid: ["ollama-cloud/deepseek-v4.1-flash"] },
     },
   },
 ];
@@ -449,8 +423,6 @@ interface NumberBox {
 const NUMBER_BOXES: NumberBox[] = [
   ...overseer.CAP_KEYS.map((k): NumberBox => ({ label: "Overseer", path: `settings.caps.${k}`, max: overseer.CAP_MAX, reset: "Limits" })),
   { label: "Overseer", path: "settings.pairNotesEachWay", max: PAIR_NOTES_MAX, reset: "Limits" },
-  { label: "Request limits", path: "zai", max: 999, blankOk: true },
-  { label: "Request limits", path: "ollama-cloud", max: 999, blankOk: true },
   { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
   { label: "Session titles", path: "quietMinutes", max: TITLE_RULES.quietMinutes.max, reset: "Session titles" },
 ];

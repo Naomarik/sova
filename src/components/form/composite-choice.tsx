@@ -36,6 +36,21 @@ export interface CompositeOption<C> {
   value?: C;
   /** Opens this option's setup instead of picking (never a pick). */
   opensSetup?(): void;
+  /**
+   * Item 146 (card grid, CompositeGrid): a declared sub-mark drawn inside this option's body wrapper (e.g.
+   * themes.files#built-in / themes.files#user-file); plain data, one of the grid copy's `subMarks`.
+   */
+  mark?: string;
+  /**
+   * Item 146: why this option is disabled — it stays listed, is never picked and is skipped by the grid's keyboard;
+   * its reason is the grid copy's `disabled.reason` template with `{error}` filled from this text (and other
+   * placeholders from `reasonValues`). A theme file that couldn't be read.
+   */
+  error?: string;
+  /** Other plain-data values for the grid's disabled reason template, beside `{error}`. */
+  reasonValues?: Readonly<Record<string, string>>;
+  /** A plain-data tooltip on the option card (e.g. a user theme file's path). */
+  title?: string;
 }
 
 export interface CompositeChoiceProps<C> {
@@ -54,7 +69,7 @@ export function chooseComposite<C>(field: FieldBinding<C>, option: CompositeOpti
 }
 
 /** Whether an option gives exactly one of `value` and `opensSetup` (checked at render). */
-function checkOption<C>(id: string, option: CompositeOption<C>): void {
+export function checkOption<C>(id: string, option: CompositeOption<C>): void {
   const picks = option.value !== undefined;
   const opens = option.opensSetup !== undefined;
   if (picks === opens) throw new Error(`settings kit: ${id}#${option.key} must give exactly one of value and opensSetup`);

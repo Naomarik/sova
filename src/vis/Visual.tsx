@@ -47,13 +47,14 @@ export function Visual(props: { kind: string; spec: VisBase; fence: string; body
           <Show when={chart && !source()}>
             <ChartControls state={chart!} />
           </Show>
-          <button class="button button-sm button-ghost vis-action" type="button" aria-pressed={source()} onClick={() => setSource(!source())}>
+          <button class="button button-sm button-ghost vis-action" type="button" data-local="Visual Source" aria-pressed={source()} onClick={() => setSource(!source())}>
             <span class="icon icon-sm" style={{ "--icon": `url(/icons/${source() ? "eye" : "terminal"}.svg)` }} aria-hidden="true" />
             {source() ? "Visual" : "Source"}
           </button>
           <button
             class="button button-sm button-ghost vis-action"
             type="button"
+            data-local="Copy Diagram"
             aria-label={COPY_LABEL[copy()]}
             onClick={(e) => copyCard(e.currentTarget, { what: copy(), fence: props.fence, label: props.spec.title ?? props.spec.caption ?? entry.label, svgSource: props.kind === "svg" ? (props.spec as FrameSpec).source : undefined })}
           >

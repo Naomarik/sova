@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -56,6 +56,20 @@ export type WriteAnswer<Ids extends SettingOnlyId> =
   | { ok: false; outcome: "refused" | "failed"; message: string; setting?: Ids; partial: boolean; status?: number };
 
 /**
+ * How a form reads a choice's `optionsFrom` (items 142, 147): the source setting's live value projected to the options
+ * a pick writes, and the field's sentence for a value outside them. Plain functions in a FormSpec (like read/write/
+ * check); the helpers live in src/lib/settings-kit/options-from.ts (`optionsFromField`) and are handed over by the
+ * screen whose form declares an `optionsFrom` setting (Keyboard), so the shared page chunk carries none of it.
+ * Required when any of the form's settings declares `optionsFrom`.
+ */
+export interface FormOptionsFrom {
+  /** The source's live array projected to the options (the written picks, in source order). */
+  options(of: OptionsFrom, source: unknown): readonly unknown[];
+  /** The field's sentence for a value outside `options`, or null when it is one of them (or none is allowed). */
+  problem(decl: Setting<unknown>, value: unknown, options: readonly unknown[]): string | null;
+}
+
+/**
  * One save unit of a page, as the screen writes it: the settings it holds, its route's read, and its write. Pure
  * over its transport: the same spec runs in the page and in the proof.
  */
@@ -72,6 +86,11 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    * follows the server). Never throws for a refusal: it answers one.
    */
   write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>>;
+  /**
+   * An `optionsFrom` choice's model (item 147): required when any of this form's settings declares `optionsFrom`
+   * (hand it `optionsFromField` from src/lib/settings-kit/options-from.ts).
+   */
+  optionsFrom?: FormOptionsFrom;
   /**
    * A problem across its fields, or null: one sentence the person can act on ("The fallback is the same as the
    * primary."). Checked over the draft after every field's own rule passes; the form's problem is then
@@ -227,7 +246,14 @@ export interface FieldBinding<T> {
 export interface PartSpec<C, P> {
   key: string;
   label: string;
-  kind: "text" | "number" | "switch" | "choice";
+  /**
+   * A list part (item 123) holds an array picked whole (never typed), like a list setting: its rows move entries
+   * through `pick` (ReorderButtons) or edit them; `kind: "list"` refuses typed input and a non-array pick. A model
+   * part (item 113) holds a model value (a ref string or null, a ModelRefPick pair, a ModelPick or a WorkerChoice)
+   * picked whole through ModelRow from a live choice list (the model catalogue or Delegate's options), never typed;
+   * `kind: "model"` refuses typed input and a pick that isn't a model value.
+   */
+  kind: "text" | "number" | "switch" | "choice" | "list" | "model";
   rule?: Rule;
   choices?: readonly P[];
   /** A secret's box (a password box, never filled in). */
@@ -477,6 +503,49 @@ export interface UncheckedCopy {
 }
 
 /**
+ * A model row's plain-data words (item 113), in the screen's own wording; each key left out keeps the kit's wording
+ * today (Delegate's "Choose a model" / "Checking…" / "Choose" / " — off for subagents" / " — not verified" /
+ * " — not offered", the ref picker's "pi's default" and "(not available)", "Model", "Effort", "Model default").
+ * Plain data, no functions.
+ */
+export interface ModelWords {
+  /** A worker row's empty model option while the list is ready ("Choose a model"). */
+  choose?: string;
+  /** A worker row's empty model option while the list still loads ("Checking…"). */
+  checking?: string;
+  /** An effort select's empty option when no effort is picked yet ("Choose"). */
+  chooseEffort?: string;
+  /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
+  offForSubagents?: string;
+  /** After a stored model the list doesn't hold and couldn't verify (" — not verified"). */
+  notVerified?: string;
+  /** After a stored model the backend no longer offers (" — not offered"). */
+  notOffered?: string;
+  /** The ref model select's first option, for keeping the screen's own model ("Keeps the chat's own model"; left out "pi's default"). */
+  keepOwn?: string;
+  /** A Claude Code model's label suffix in the ref list (" · Claude Code"): the model reads "<name> · Claude Code". */
+  claudeCode?: string;
+  /** The ref row's effort select's first option, for the model's own effort ("Its default"; left out "Model default"). */
+  effortDefault?: string;
+  /** The ref model select's label ("This chat model"; left out "Model"). */
+  modelLabel?: string;
+  /** The ref effort select's label ("This chat effort"; left out "Effort"). */
+  effortLabel?: string;
+}
+
+/**
+ * A ref-shaped model row's value when the row also edits the model's effort (item 113: Profiles' "This chat model"
+ * and "This chat effort"): `model` is the model ref, or null for the screen's own model ("Keeps the chat's own
+ * model"); `thinking` is the effort level, null for the model's own effort ("Its default"), or "" when a model
+ * change left the effort unset (the screen's form problem holds Save). A plain string (or null) stays the ref-only
+ * row (Overseer's Model, "pi's default").
+ */
+export interface ModelRefPick {
+  model: string | null;
+  thinking?: string | null;
+}
+
+/**
  * The screen's live offer read (item 107): whether the model list couldn't be read (`failed`), and the read again every
  * "couldn't check" Check Again button calls (`retry`). A screen hands it to PageView; PageView passes its `failed()`
  * and `retry` to each model row, and both to each editor (EditorProps.offer, contract change 13).
@@ -491,9 +560,80 @@ export interface OfferRead {
  * model row's RowCopy.unchecked takes): the kit's Editor host draws that banner for the editor (item 107, change 13).
  */
 export interface EditorCopy {
-  readonly [part: string]: string | UncheckedCopy | undefined;
+  /**
+   * A part's words by its key: a button's plain-data label (item 120, keyed by the part), a reorder control's words
+   * (item 123, keyed by its mark `<field id>#<part>`; a ReorderCopy), or a card grid's marks and disabled reason
+   * (item 146, keyed `grid`; a CompositeGridCopy), which R1 checks the drawn marks and words against. `unchecked` is
+   * the editor's own banner below.
+   */
+  readonly [part: string]: string | UncheckedCopy | ReorderCopy | CompositeGridCopy | undefined;
   /** The "Couldn't check" banner's words, drawn by the Editor host while the page's offer read failed. */
   readonly unchecked?: UncheckedCopy;
+}
+
+/**
+ * A card grid's declared copy (item 146, CompositeChoice's grid mode — CompositeGrid): the marks the placement adds
+ * around the kit's own option mark `<field id>#<key>`, the plain-data words for a disabled option's reason, and the
+ * sub-marks a usable option's body wrapper may carry. Plain data; the page editor item's copy names it under `grid`,
+ * and R1 checks the drawn grid against it.
+ */
+export interface CompositeGridCopy {
+  /** The placement's marks: `keys` on the options list (role="radiogroup"), `body` on each usable option's body
+   * wrapper (around the body slot), `broken` on a disabled option's content (e.g. themes.files#keys / #swatches / #broken). */
+  marks?: { keys?: string; body?: string; broken?: string };
+  /**
+   * A disabled option's words: `reason` is a plain-data template (`{error}` filled from the option's `error`, and any
+   * other `{key}` from its `reasonValues`, 101's rule; a missing key throws naming the option and placeholder);
+   * `spoken` is an optional visually hidden suffix drawn beside it (Themes: ", can't be used").
+   */
+  disabled?: { reason: string; spoken?: string };
+  /** Sub-marks a usable option's body wrapper may carry (e.g. themes.files#built-in / #user-file), each drawn inside
+   * it when the option names one as its `mark`. */
+  subMarks?: readonly string[];
+}
+
+/**
+ * A reorder control's plain-data words (item 123): its two buttons' visible labels and their accessible names.
+ * `{item}` in a name is filled with the item's name (Accounts' "Move Login 1 up"); the visible labels stay "Up" and
+ * "Down". Plain data, no functions.
+ */
+export interface ReorderCopy {
+  up: string;
+  down: string;
+  /** The Up button's accessible name; `{item}` is the item's name ("Move {item} up"). */
+  upName: string;
+  /** The Down button's accessible name; `{item}` is the item's name ("Move {item} down"). */
+  downName: string;
+}
+
+/**
+ * A reorder control's props (item 123): Up and Down buttons on one item of a list, saving the new order through the
+ * list's field binding — a list setting's field, or a list part of a composite (`PartSpec.kind: "list"`): a press
+ * moves the item one place and picks the new list with `field.pick`, so a staged form stages it and an immediate form
+ * saves it at once. Matching today's Accounts login order (src/components/AccountsSettings.tsx:108-122, :243-256):
+ * fewer than two items draws nothing; the first item's Up and the last item's Down stay drawn and are off (native
+ * disabled; while its own write runs the pair is aria-disabled and ignores presses, item 119). Its wrapper carries
+ * the parity mark `<field id>#<part>` when `part` is given (Accounts' accounts.claude-order#move,
+ * accounts.pool-order#order; the part is the parity mark's part, never a bound part's key), and the buttons are
+ * marked `data-reorder-by="up"|"down"` inside it, with `data-reorder-index` and `data-reorder-count` on the wrapper
+ * so R1 can check the ends. `copy` is plain data: R1 checks the buttons' accessible names against the page editor's
+ * copy entry for the mark (a ReorderCopy). Own module, not the shared page chunk.
+ */
+export interface ReorderProps<T> {
+  /** The list setting or list part whose order a press changes (`field.pick`). */
+  field: RowBinding<T[]>;
+  /** The item's place now, 0-based in the field's list. */
+  index: number;
+  /** How many items the list has now. */
+  count: number;
+  /** The item's name in the accessible names ("Move {item} up"): Accounts' login name. */
+  item: string;
+  /** Plain-data words: the visible labels and the accessible-name templates. */
+  copy: ReorderCopy;
+  /** The parity mark's part: the wrapper carries `data-item="<field id>#<part>"`. */
+  part?: string;
+  /** The screen's own reason it can't be moved now (busy), plain data, or null. */
+  disabled?: string | null;
 }
 
 /**
@@ -549,15 +689,39 @@ export type RowCopy<T> = {
    */
   outsideHint?: string;
   /**
+   * A select row's stored value outside its declared choices, placed among them (item 144, Memory MEM-015/016): left
+   * out, the outside option is drawn after the declared choices (item 24); `"numeric"`, the declared choices and the
+   * outside option are placed in numeric order by their value (a value that isn't a finite number sorts last, stably),
+   * keeping each option's mark and label. Only `"numeric"` is allowed, and only on a select choice row that gives
+   * `outside` (rule test holds it). Plain data.
+   */
+  outsideOrder?: "numeric";
+  /**
    * A model setting's picker, required on a model row (a rule test holds it; the kind isn't in the type):
    * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
    */
   picker?: "worker" | "pick" | "ref";
   /**
+   * A model row's plain-data words (item 113): the worker picker's empty options and option suffixes, and the ref
+   * picker's first option, Claude Code label suffix, effort select and labels. Left out, the kit's own wording stays
+   * (today's Delegate words and the model list's). Plain data; ignored on other rows.
+   */
+  words?: ModelWords;
+  /**
    * A model row: the options list couldn't be read. A warn banner under `<id>#options-unchecked` with `title`, `body`
    * and a `retry` button that reads the list again; drawn only while the value isn't none.
    */
   unchecked?: UncheckedCopy;
+  /**
+   * A model row's plain-data warning state (SUM-019: Summaries' "Neither title model can run right now." when neither
+   * configured title model can run — today's words and condition at src/components/SessionTitleSettings.tsx:50-55, :89):
+   * ModelRow draws a warning banner under the row, marked `<id>#unusable` (or `<of>#unusable` when `of` names the
+   * setting whose state it reports: Summaries draws it on the fallback row while its parity mark names the primary,
+   * `summaries.titles-primary#unusable`). Plain data, no functions: the screen decides when it holds (today: the primary
+   * can't run and the fallback is unset or can't run either) and gives `title` and `body` ("Primary: <why>. Fallback:
+   * <why>."); left out, no banner is drawn.
+   */
+  unusable?: { title: string; body: string; of?: string };
   /**
    * The words after the server's reason when a save is refused naming this setting (`SaveFailure.setting`): the row
    * says "<reason> <refused>" under `<id>#refused` until the next edit, and the form's banner keeps its title alone.
@@ -596,23 +760,36 @@ export interface RowProps<T> {
   values?: (value: T) => Readonly<Record<string, string>>;
 }
 /**
- * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and
- * the page's live offer read (model rows). The screen passes MODEL_ROW_DRAWER (src/components/form/model-row.tsx) or
- * LIST_ROW_DRAWER (src/components/form/list-row.tsx) as PageView's `rowDrawers`, imported in the screen's own module
- * so the row's code stays in that screen's chunk; PageView throws when a page draws a model or list row with no
- * matching drawer ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+ * What PageView hands a screen's row drawer for a page row it leaves to the screen's own module: the row's field, its
+ * copy, the page's live offer read (model rows) and the page's row template values (a select row's outside label and
+ * hint, item 24). The screen passes its drawers as PageView's `rowDrawers`, imported in the screen's own module so the
+ * row's code stays in that screen's chunk: MODEL_ROW_DRAWER (src/components/form/model-row.tsx) for a `model` row
+ * (item 138), LIST_ROW_DRAWER (src/components/form/list-row.tsx) for a `list` row (item 138),
+ * CHOICE_SELECT_DRAWER (src/components/form/choice-select.tsx) for a `choice` row drawn as a select (`copy.as:
+ * "select"`) or with options from another setting's live value (`optionsFrom`, items 24 and 142; item 147), and
+ * FACT_ROW_DRAWER (src/components/form/fact-row.tsx) for a `fact` row (item 151 trim; FactDrawer). PageView throws when
+ * a page draws such a row with no matching drawer ("PageView needs rowDrawers.<kind> for <id>"), never a silent blank
+ * row.
  */
 export interface RowDrawerProps {
   field: FieldBinding<unknown>;
   copy?: RowCopy<unknown>;
   offer?: OfferRead;
+  /** The page's template values for this row (PageView's `values[id]`, item 24). */
+  values?: (value: unknown) => Readonly<Record<string, string>>;
 }
-/** A component drawing a model or list row for PageView (item 138): MODEL_ROW_DRAWER or LIST_ROW_DRAWER. */
+/** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;
 }
+/**
+ * A component drawing a page fact row (item 151 trim, same drawer pattern as items 138/147): FACT_ROW_DRAWER from
+ * src/components/form/fact-row.tsx, passed as PageView's `rowDrawers.fact` by a screen whose page draws a `fact` row
+ * (Themes, Organizations, Summaries, Overseer); PageView throws `PageView needs rowDrawers.fact for <id>` without it.
+ */
+export type FactDrawer = (props: FactRowProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;

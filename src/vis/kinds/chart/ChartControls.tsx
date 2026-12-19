@@ -77,6 +77,7 @@ export function ChartControls(props: { state: ChartState }) {
                   class="vis-chart-view"
                   type="button"
                   role="radio"
+                  data-local="Chart View"
                   aria-checked={on()}
                   tabindex={on() ? 0 : -1}
                   title={v === model ? "As drawn by the reply" : undefined}
@@ -105,6 +106,7 @@ export function ChartControls(props: { state: ChartState }) {
                   <button
                     class="button button-sm button-ghost vis-chart-toggle"
                     type="button"
+                    data-local="Chart Toggle"
                     data-toggle={t}
                     aria-pressed={s().on}
                     aria-disabled={s().enabled ? undefined : "true"}
@@ -217,6 +219,7 @@ function OptionsMenu(props: { toggles: ToggleState[]; uid: string; flip: (t: Tog
         ref={trigger}
         class="button button-sm button-ghost vis-chart-options"
         type="button"
+        data-local="Chart Options"
         aria-haspopup="menu"
         aria-expanded={open() ? "true" : "false"}
         aria-controls={menuId}

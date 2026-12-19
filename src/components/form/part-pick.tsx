@@ -29,6 +29,8 @@ export function pickProblem<T>(field: RowBinding<T>, value: T): string | null {
   if (d.kind === "switch") return typeof value === "boolean" ? null : `${d.id} is a switch: pick true or false`;
   if (d.kind === "text" && typeof value !== "string") return `${d.id} is text: pick text`;
   if (d.kind === "number" && (typeof value !== "number" || !Number.isFinite(value))) return `${d.id} is a number: pick a number`;
+  if (d.kind === "list" && !Array.isArray(value)) return `${d.id} is a list: pick a list`;
+  if (d.kind === "model" && !(value === null || typeof value === "string" || (typeof value === "object" && !Array.isArray(value)))) return `${d.id} is a model: pick a model`;
   if (d.rule) {
     const r = check(d.rule, value);
     if (!r.ok) return r.message;

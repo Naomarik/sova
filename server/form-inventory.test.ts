@@ -7,22 +7,28 @@
 // fails here, and so does a file that now has fewer than its baseline says (lower it with
 // WRITE_FORM_INVENTORY_SNAPSHOT=1 pnpm test -- server/form-inventory.test.ts, which never raises a count).
 //
-// It also holds rule R1 (settings methodology, section 3): on a rebuilt settings screen every control
+// It also holds rule R1 (settings methodology, section 3): on a kit-drawn settings screen every control
 // is a kit row over a field binding. A bypass is structural, not read for meaning: a hand-drawn
 // control, or any component tag written with a raw `value`, `checked`, `onInput` or `onChange` (the
-// screen's own copy of a value or its own handler, instead of the field model's). A screen is rebuilt
-// when its page (src/lib/settings-pages/<screen>.ts) has sections; its drawing files must have no
-// bypass. Today's settings screens are listed below in the shrinking baseline; each screen that moves
-// to kit rows comes off it.
+// screen's own copy of a value or its own handler, instead of the field model's). A screen is kit-drawn
+// when its panel renders Kit's PageView over its own page (src/lib/settings/kit-drawn.ts); its files are
+// the real import graph of its panel — every module under src/ it imports, transitively (item 148), never
+// a hand list — and they must have no bypass. Today's hand-drawn settings screens are listed below in
+// the shrinking baseline; each screen that moves to kit rows comes off it.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { PAGES } from "../src/lib/settings-pages/index";
+import ts from "typescript";
+import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "../src/lib/settings-kit/local-buttons.test.helper";
 import { KIT_DRAWN } from "../src/lib/settings/kit-drawn";
 
 const ROOT = join(import.meta.dirname, "..");
 const KIT = "src/components/form/";
+/** The kit's own modules: never scanned as screen files, and the import graph stops at them. */
+const KIT_MODULES = [KIT, "src/lib/settings-kit/"];
+const isKitModule = (file: string): boolean => KIT_MODULES.some((k) => file.startsWith(k));
 const BASELINE = join(import.meta.dirname, "form-inventory-baseline.test.json");
 
 /** Controls the kit doesn't draw, on purpose. The list only shrinks. */
@@ -94,7 +100,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpServerRow.tsx": 4,
   "src/components/MemorySettings.tsx": 4,
-  "src/components/ModelsSettings.tsx": 6,
   "src/components/OutreachSettings.tsx": 9,
   "src/components/OverseerSettings.tsx": 12,
   "src/components/ProfilesSettings.tsx": 10,
@@ -117,8 +122,31 @@ const KIT_PROPS_OK = new Set(["ConfirmOptions"]);
  * Opening tags in a source text, with the attributes written on the tag itself. A component nested
  * in an attribute's value (a <Show fallback={…}>) is its own tag, never an attribute of the outer one.
  */
-function jsxTags(text: string): { name: string; attrs: string[] }[] {
-  const out: { name: string; attrs: string[] }[] = [];
+/** The opening tag starting at `lt`, to its matching `>` (quotes and braces respected). */
+function tagText(text: string, lt: number): string {
+  let i = lt + 1;
+  let quote: string | null = null;
+  let depth = 0;
+  for (; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") depth++;
+    else if (ch === "}") depth--;
+    else if (ch === ">" && depth === 0) break;
+  }
+  return text.slice(lt, i + 1);
+}
+
+function jsxTags(text: string): { name: string; attrs: string[]; raw: string }[] {
+  const out: { name: string; attrs: string[]; raw: string }[] = [];
   for (let lt = text.indexOf("<"); lt >= 0; lt = text.indexOf("<", lt + 1)) {
     const m = /^<([A-Za-z][\w.]*)/.exec(text.slice(lt, lt + 80));
     if (!m) continue;
@@ -161,19 +189,46 @@ function jsxTags(text: string): { name: string; attrs: string[] }[] {
         name = "";
       }
     }
-    out.push({ name: m[1]!, attrs });
+    out.push({ name: m[1]!, attrs, raw: text.slice(lt, i + 1) });
   }
   return out;
 }
 
-/** The R1 bypasses in one file's source: a hand-drawn control, or a raw value or handler on a tag. */
-function r1Bypasses(file: string, text: string): string[] {
+/** Native or kit input controls: a literal data-local on one of these is a local input control (item 150). */
+const INPUT_TAG_NAMES = new Set(["input", "textarea", "select", "SearchField", "TextField", "TextArea", "NumberField", "Select"]);
+/** The kit form components that draw an input: a local input drawn with one of them may carry raw value/handler props. */
+const INPUT_COMPONENTS = new Set(["SearchField", "TextField", "TextArea", "NumberField", "Select"]);
+
+/** The literal data-local name on a tag, or null. */
+function dataLocalOf(tag: string): string | null {
+  const d = /\sdata-local=(?:"([^"]+)"|'([^']+)'|\{\s*["']([^"']+)["']\s*\})/.exec(tag);
+  return d?.[1] ?? d?.[2] ?? d?.[3] ?? null;
+}
+
+/**
+ * Whether a source tag is a registered view-only local input (item 150): a literal data-local name with a kind "input"
+ * LOCAL_BUTTONS entry for this file and name with a non-empty why, the file drawing that literal, and the file not
+ * bound to a setting (no field binding, no form write, settingBoundReason).
+ */
+function registeredLocalInput(file: string, tag: string, fileText: string, registry: readonly LocalButtonEntry[]): boolean {
+  const name = dataLocalOf(tag);
+  if (!name) return false;
+  if (!registry.some((e) => e.file === file && e.name === name && e.kind === "input" && e.why.trim() !== "")) return false;
+  if (!fileText.includes(`data-local="${name}"`)) return false;
+  return settingBoundReason(fileText) === null;
+}
+
+/**
+ * The R1 bypasses in one file's source: a hand-drawn control, or a raw value or handler on a tag. A registered
+ * view-only local input (item 150: data-local plus a kind "input" entry, never bound to a setting) is no bypass.
+ */
+function r1Bypasses(file: string, text: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS): string[] {
   const hits: string[] = [];
   for (const m of text.matchAll(/<(input|textarea|select)\b|\scontent[eE]ditable\s*=\s*[{"]/g)) {
     const kind = m[1] ?? "contenteditable";
-    const end = text.indexOf("/>", m.index);
-    const tag = text.slice(m.index, end < 0 ? m.index + 600 : Math.min(end, m.index + 600));
+    const tag = m[1] ? tagText(text, m.index!) : text.slice(m.index, Math.min(text.length, m.index! + 600));
     if (EXEMPT.some((x) => x.is(file, kind, tag))) continue;
+    if (m[1] && registeredLocalInput(file, tag, text, registry)) continue;
     hits.push(`a hand-drawn <${kind}>`);
   }
   for (const tag of jsxTags(text)) {
@@ -182,102 +237,146 @@ function r1Bypasses(file: string, text: string): string[] {
     const raw = tag.attrs.filter((a) => RAW_PROPS.has(a));
     // Kit 120: PartPickButton's contract is the value it picks beside its field binding (`value`), never a screen's own copy.
     if (tag.name === "PartPickButton" && raw.length > 0 && raw.every((a) => a === "value")) continue;
+    // Item 150: a registered view-only local input drawn with a kit input component is no bypass (its file holds no
+    // field binding or form write; checked in registeredLocalInput).
+    if (raw.length && INPUT_COMPONENTS.has(tag.name) && registeredLocalInput(file, tag.raw, text, registry)) continue;
     if (raw.length) hits.push(`<${tag.name}> given ${raw.join(", ")}`);
   }
   return hits;
 }
 
-/** Screens rebuilt so far: their page (src/lib/settings-pages/<screen>.ts) has sections. */
-function rebuiltScreens(): Set<string> {
-  return new Set(Object.values(PAGES).filter((p) => p.sections.length > 0).map((p) => p.screen));
+/** The panel table: each screen's entry in src/components/settings/screens.tsx, the components it imports. */
+const SCREEN_TABLE = "src/components/settings/screens.tsx";
+
+/** Each screen's entry text in the panel table, by screen id (the same reading as src/lib/settings/kit-drawn.test.ts). */
+function panelEntries(root: string = ROOT): Map<string, string> {
+  const src = readFileSync(join(root, SCREEN_TABLE), "utf8");
+  const start = src.indexOf("export const SCREEN_CHUNKS");
+  assert.ok(start >= 0, `${SCREEN_TABLE} has its screen-chunk table`);
+  const body = src.slice(start, src.indexOf("\n};", start));
+  const out = new Map<string, string>();
+  const keys = [...body.matchAll(/^\s{2}(?:"([a-z-]+)"|([a-z]+)):\s/gm)];
+  keys.forEach((m, i) => out.set(m[1] ?? m[2]!, body.slice(m.index, keys[i + 1]?.index ?? body.length)));
+  return out;
+}
+
+/** TypeScript's own module resolution, as tsconfig reads it (no extra dependency). */
+const TS_RESOLVE: ts.CompilerOptions = {
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  module: ts.ModuleKind.ESNext,
+  target: ts.ScriptTarget.ES2022,
+  jsx: ts.JsxEmit.Preserve,
+  allowImportingTsExtensions: true,
+  noEmit: true,
+};
+const tsHost = ts.createCompilerHost(TS_RESOLVE);
+
+/** The file a relative import from `from` names under the repo's src/ (null when it doesn't resolve or isn't under src/). */
+function resolveSrcImport(root: string, from: string, spec: string): string | null {
+  if (!spec.startsWith(".")) return null;
+  const resolved = ts.resolveModuleName(spec, join(root, from), TS_RESOLVE, tsHost).resolvedModule;
+  if (!resolved) return null;
+  const rel = relative(root, resolved.resolvedFileName).replace(/\\/g, "/");
+  return rel.startsWith("src/") && /\.tsx?$/.test(rel) && !rel.endsWith(".d.ts") ? rel : null;
 }
 
 /**
- * Files that draw a rebuilt screen: a .tsx outside the kit, not one of today's baseline files, that
- * imports the kit contracts (shared/settings-kit), a rebuilt screen's page module
- * (settings-pages/<screen>), its declarations (shared/settings/<screen>), or is named for it
- * (<screen>.tsx, <screen>Settings.tsx): the screen's own component, never the kit's rows.
+ * Each named screen's real import graph (item 148): the component files its panel entry in screens.tsx imports, then
+ * every module under src/ those import, transitively (relative imports, resolved with TypeScript). It stops at the
+ * kit's own modules (src/components/form/, src/lib/settings-kit/), at everything outside src/ (shared/, pi-config/,
+ * packages), and reads no test file. A screen helper that imports no kit module directly (Models' ModelsSearch.tsx)
+ * is still in the graph: the scan is the screen's real reach, never a hand list of files.
  */
-function rebuiltScreenFiles(rebuilt: Set<string>): string[] {
-  const linked = (f: string, text: string): boolean => {
-    if (/from\s+["'][^"']*shared\/settings-kit(?:\/index)?["']/.test(text)) return true;
-    for (const s of rebuilt) {
-      const names = [s, s.replace(/-/g, "")];
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*settings-pages/${n}(?:\\.ts)?["']`).test(text))) return true;
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*shared/settings/${n}(?:\\.ts)?["']`).test(text))) return true;
-      const base = f.slice(f.lastIndexOf("/") + 1).toLowerCase();
-      if (names.some((n) => base === `${n}.tsx` || base === `${n}settings.tsx` || base === `${n}page.tsx`)) return true;
+function screenImportGraph(root: string, screens: ReadonlySet<string>): string[] {
+  const entries = panelEntries(root);
+  const queue: string[] = [];
+  for (const screen of screens) {
+    const entry = entries.get(screen);
+    if (entry === undefined) throw new Error(`form-inventory: ${screen} has no panel entry in ${SCREEN_TABLE}`);
+    for (const m of entry.matchAll(/import\("(\.[^"]+)"\)/g)) {
+      const file = resolveSrcImport(root, SCREEN_TABLE, m[1]!);
+      if (file) queue.push(file);
     }
-    return false;
-  };
-  return files("src").filter((f) => {
-    if (f.startsWith(KIT) || !f.endsWith(".tsx") || Object.hasOwn(R1_BASELINE, f)) return false;
-    return linked(f, readFileSync(join(ROOT, f), "utf8"));
-  });
+  }
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    if (seen.has(file) || !file.startsWith("src/") || isKitModule(file) || /\.test\.tsx?$/.test(file)) continue;
+    seen.add(file);
+    for (const imp of ts.preProcessFile(readFileSync(join(root, file), "utf8"), true, true).importedFiles) {
+      const next = resolveSrcImport(root, file, imp.fileName);
+      if (next && !seen.has(next)) queue.push(next);
+    }
+  }
+  return [...seen].sort();
 }
 
+/** Every module under src/ the kit-drawn screens' panels reach (item 148); read once per run. */
+let kitGraphCache: string[] | null = null;
+const kitDrawnScreenGraph = (): string[] => (kitGraphCache ??= screenImportGraph(ROOT, new Set<string>(KIT_DRAWN)));
+/** The .tsx modules of that graph: the files that draw controls. */
+const kitDrawnComponents = (): string[] => kitDrawnScreenGraph().filter((f) => f.endsWith(".tsx"));
+
 test("R1: a rebuilt settings screen draws only kit rows over field bindings", () => {
-  const bad = rebuiltScreenFiles(rebuiltScreens()).flatMap((file) =>
+  const bad = kitDrawnComponents().flatMap((file) =>
     r1Bypasses(file, readFileSync(join(ROOT, file), "utf8")).map((hit) => `${file}: ${hit}`),
   );
-  assert.deepEqual(bad, [], "a rebuilt settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");
+  assert.deepEqual(bad, [], "a kit-drawn settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");
+});
+
+test("item 148: the bypass scan's file set is each kit-drawn screen's real import graph — transitive src modules, never kit modules, never outside src/", () => {
+  // A synthetic panel: the screen component imports a helper that imports no kit module, plus the kit and an
+  // outside-src module. The helper is found through the import graph; the kit and outside modules stay out.
+  const root = mkdtempSync(join(tmpdir(), "form-inventory-148-"));
+  try {
+    mkdirSync(join(root, "src/components/settings"), { recursive: true });
+    mkdirSync(join(root, "src/components/form"), { recursive: true });
+    mkdirSync(join(root, "src/lib"), { recursive: true });
+    mkdirSync(join(root, "shared/settings"), { recursive: true });
+    writeFileSync(
+      join(root, SCREEN_TABLE),
+      'export const SCREEN_CHUNKS = {\n  demo: () => Promise.all([import("../DemoSettings"), import("../../../shared/settings/demo")]).then(([m]) => ({ view: () => <m.DemoPanel /> })),\n};\n',
+    );
+    writeFileSync(
+      join(root, "src/components/DemoSettings.tsx"),
+      'import { PageView } from "./form/page";\nimport { PAGE } from "../lib/demo-data";\nimport { DemoHelp } from "./DemoHelp";\nimport "./DemoSettings.css";\n',
+    );
+    writeFileSync(
+      join(root, "src/components/DemoHelp.tsx"),
+      'import { TextField } from "./form";\nexport const DemoHelp = (p: { v: string; set: (v: string) => void }) => <TextField label="Help" value={p.v} onInput={p.set} />;\n',
+    );
+    writeFileSync(join(root, "src/lib/demo-data.ts"), "export const demo = 1;\n");
+    writeFileSync(join(root, "src/components/form/index.tsx"), "export const TextField = () => null;\n");
+    writeFileSync(join(root, "shared/settings/demo.ts"), "export const DEMO = {};\n");
+    const graph = screenImportGraph(root, new Set(["demo"]));
+    assert.deepEqual(graph, ["src/components/DemoHelp.tsx", "src/components/DemoSettings.tsx", "src/lib/demo-data.ts"], "the graph follows the panel component's imports transitively under src/ and stops at the kit and outside src/");
+    const help = readFileSync(join(root, "src/components/DemoHelp.tsx"), "utf8");
+    assert.deepEqual(r1Bypasses("src/components/DemoHelp.tsx", help), ["<TextField> given value, onInput"], "a raw control planted in an imported helper is a bypass");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // The real tree on this branch: every kit-drawn screen's panel component and its transitive src modules are in
+  // the graph; no kit module, no test file and nothing outside src/ is.
+  const real = kitDrawnScreenGraph();
+  const entries = panelEntries();
+  for (const screen of KIT_DRAWN) {
+    const entry = entries.get(screen);
+    assert.ok(entry !== undefined, `${screen}: its panel entry exists`);
+    const starts = [...entry!.matchAll(/import\("(\.[^"]+)"\)/g)].map((m) => resolveSrcImport(ROOT, SCREEN_TABLE, m[1]!)).filter((f): f is string => f !== null);
+    assert.ok(starts.length > 0, `${screen}: its panel entry imports its component`);
+    for (const f of starts) assert.ok(real.includes(f), `${screen}: ${f} is in its real import graph`);
+  }
+  assert.ok(real.some((f) => f.endsWith(".ts")), "the graph follows imported modules, not only .tsx files");
+  assert.ok(real.every((f) => f.startsWith("src/") && !isKitModule(f)), "no kit module and nothing outside src/ is scanned");
+  assert.ok(!real.some((f) => /\.test\.tsx?$/.test(f)), "test files are never scanned");
 });
 
 /**
- * Screen-local buttons (item 88): a kit-drawn screen draws buttons through kit rows and declared actions (ButtonRow).
- * A raw `<button>` with no declaration is a real view-only local button (opens a card, cancels a local form, copies a
- * path), and belongs in this REGISTRY: it carries a literal `data-local="<name>"` and the entry below names its file,
- * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
- * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
+ * Screen-local buttons (item 88) live as shared plain data in src/lib/settings-kit/local-buttons.test.helper.ts:
+ * `{ file, name, why }` entries naming the screen source that draws a literal `data-local="<name>"` button, checked
+ * both ways here (every data-local button drawn in a kit-drawn screen has an entry with a non-empty why, and every
+ * entry is drawn somewhere) and read by R1 (item 145) from the same array, never a copy.
  */
-const MCP = "src/components/McpSettings.tsx";
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
-  {
-    file: "src/components/SearchSettings.tsx",
-    name: "Copy Path",
-    why: "Search's Copy Path beside the Stored in path copies the settings file path to the clipboard (J-150, addition #14); view-only, saves nothing",
-  },
-  { file: "src/components/ExtensionsSettings.tsx", name: "Keep", why: "cancels Remove's inline confirmation, changing only the view (no declaration, no effects, no find entry)" },
-  { file: "src/components/ExtensionsSettings.tsx", name: "Choose Another Folder", why: "reopens the folder picker after a selection, changing only the view (no declaration, no effects, no find entry)" },
-  { file: "src/components/ExtensionsSettings.tsx", name: "Cancel", why: "closes the add flow or drops the review, changing only the view (both Cancels; no declaration, no effects, no find entry)" },
-  { file: MCP, name: "Add Server", why: "opens the inline Add Server form (today's button, always on)" },
-  { file: MCP, name: "How to add it tab", why: "switches the inline form between Address, Command and Paste from Another Tool" },
-  { file: MCP, name: "Cancel form", why: "closes the inline Add/Edit form without saving" },
-  { file: MCP, name: "Close result", why: "closes the Add and Check result row" },
-  { file: MCP, name: "Open server", why: "opens or closes a server card from its name row" },
-  { file: MCP, name: "Details", why: "opens or closes a server card's details fold" },
-  { file: MCP, name: "Review", why: "opens a waiting server's card to read what it runs (never one-click Approve)" },
-  { file: MCP, name: "Edit", why: "opens the inline Edit form for this server" },
-  { file: MCP, name: "Sign In (closed)", why: "opens the sign-in dialog from a closed card that needs a sign-in" },
-  { file: MCP, name: "Sign In (open)", why: "opens the sign-in dialog from an open card" },
-  { file: MCP, name: "Replace", why: "opens the masked box to type a replacement secret" },
-  { file: MCP, name: "Cancel replacement", why: "closes the replacement box without saving" },
-  { file: "src/components/ExperimentalSettings.tsx", name: "Antigravity Account", why: "the J-153 view-only link to Accounts → Antigravity, shown by the saved Antigravity switch" },
-  { file: "src/components/DecisionSettings.tsx", name: "Cancel", why: "closes the key box and discards the typed key (DEC-018): a view-only local button, no declared action" },
-  { file: "src/components/DecisionSettings.tsx", name: "Replace Key", why: "opens the key box over a stored key (DEC-019): a view-only local button, no declared action" },
-  { file: "src/components/DecisionSettings.tsx", name: "Check Again", why: "re-reads the fallback model options after their read failed (DEC-028): a view-only local button, no declared action" },
-  { file: "src/components/DecisionSettings.tsx", name: "Suggested", why: "each suggestion button picks that whole fallback choice into the staged form (DEC-031): a view-only local button, no declared action" },
-  { file: "src/lib/voice-screen.tsx", name: "Show Log", why: "Show Log / Hide Log folds the setup log, changing only the view (VOI-011; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Copy Command", why: "Copy Command copies the setup packages' or Parakeet's install command to the clipboard and marks it Copied., changing only the view (VOI-015, VOI-046; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Copy Path", why: "Copy Path beside a copied model's path copies that path to the clipboard, changing only the view (addition #14; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Calibrate", why: "Calibrate This Device / Calibrate Again opens the recording flow, changing only the view; each recorded sentence uploads through the declared voice.calibrate binding (VOI-053)" },
-  { file: "src/lib/voice-screen.tsx", name: "Done", why: "Done dismisses an unchanged calibration result, changing only the view (VOI-075; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Compare Row", why: "a score row opens or closes its recorded clips' comparison, a read that changes only the view (VOI-077; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Cancel Calibration", why: "Cancel Calibration leaves the recording flow, changing only the view; clips already kept stay (VOI-065; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Next Sentence", why: "Next Sentence moves to the next sentence to read, changing only the view (VOI-062; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Skip Sentence", why: "Skip Sentence moves past a sentence with no clip, changing only the view (VOI-064; no declaration, no effects, no find entry)" },
-  { file: "src/components/MergeQueueClickParts.tsx", name: "keep-editing", why: "stays on the current project with its staged edits when switching projects asks" },
-  { file: "src/components/MergeQueueClickParts.tsx", name: "discard-and-switch", why: "drops the staged edits and switches to the picked project; a local navigation choice" },
-  { file: "src/components/MergeQueueClickParts.tsx", name: "cancel-turn-off", why: "dismisses the queue switch's turn-off confirm without turning it off" },
-  { file: "src/components/MergeQueueClickParts.tsx", name: "save-project", why: "stages the landing or scan choice for the project file's own confirm" },
-  { file: "src/components/MergeQueueClickParts.tsx", name: "cancel-override", why: "closes the landing or scan editor and drops its pending choice" },
-  { file: "src/components/MergeQueueFieldEditors.tsx", name: "show-more-checks", why: "reveals or folds the checks past the first shown rows" },
-  { file: "src/components/MergeQueueFieldEditors.tsx", name: "change-model", why: "opens the inline review or thread model picker" },
-  { file: "src/components/MergeQueueSettings.tsx", name: "open-review-folder", why: "opens or closes the review instructions folder viewer" },
-  { file: "src/components/MergeQueueSettings.tsx", name: "open-thread-folder", why: "opens or closes the merge-thread playbooks folder viewer" },
-  { file: "src/components/MergeQueueProposed.tsx", name: "cancel-confirm", why: "backs out of the project-file save's own confirm without committing" },
-  { file: "src/components/MergeQueueProposed.tsx", name: "discard-changes", why: "drops the staged project-file edits without saving" },
-];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,
@@ -303,10 +402,10 @@ function interimProblems(drawn: Record<string, number>, allowed: Readonly<Record
   return [...grown, ...stale];
 }
 
-/** The real tree: the raw button counts of the files of kit-drawn screens against BUTTON_INTERIMS. */
+/** The real tree: the raw button counts of the .tsx modules in the kit-drawn screens' import graph against BUTTON_INTERIMS. */
 function kitDrawnInterimProblems(): string[] {
   const drawn: Record<string, number> = {};
-  for (const file of rebuiltScreenFiles(new Set<string>(KIT_DRAWN))) {
+  for (const file of kitDrawnComponents()) {
     const n = rawButtons(stripComments(readFileSync(join(ROOT, file), "utf8")));
     if (n) drawn[file] = n;
   }
@@ -314,6 +413,44 @@ function kitDrawnInterimProblems(): string[] {
 }
 
 /** The 1-based line of a character offset in a source text. */
+test("item 150: the registry covers view-only local inputs; an unregistered input and a registered input bound to a setting are both red", () => {
+  const file = "src/components/XSearch.tsx";
+  const search = `<SearchField label="Search" data-local="Search models" value={source.query()} onInput={(v) => source.setQuery(v)} />`;
+  const raw = `<input type="search" class="input" data-local="Filter list" value={source.query()} onInput={(e) => source.setQuery(e.currentTarget.value)} />`;
+  const inputEntry = { file, name: "Search models", kind: "input" as const, why: "view-only: filters the list; changes no setting, sends no write" };
+  const filterEntry = { ...inputEntry, name: "Filter list" };
+  const here = (text: string) => (f: string) => (f === file ? text : null);
+  const scanned = (text: string) => [{ file, text }];
+  // A registered view-only search input passes the registry and the bypass scan (kit SearchField and raw input alike).
+  assert.deepEqual(localButtonProblems(scanned(search), [inputEntry], here(search)), []);
+  assert.deepEqual(r1Bypasses(file, search, [inputEntry]), []);
+  assert.deepEqual(localButtonProblems(scanned(raw), [filterEntry], here(raw)), []);
+  assert.deepEqual(r1Bypasses(file, raw, [filterEntry]), []);
+  // An unregistered one fails both ways: never data-local alone.
+  assert.deepEqual(localButtonProblems(scanned(search), [], here(search)), [`${file}: local input "Search models" is not in LOCAL_BUTTONS`]);
+  assert.deepEqual(r1Bypasses(file, search, []), ["<SearchField> given value, onInput"]);
+  assert.deepEqual(localButtonProblems(scanned(raw), [], here(raw)), [`${file}: local input "Filter list" is not in LOCAL_BUTTONS`]);
+  assert.deepEqual(r1Bypasses(file, raw, []), ["a hand-drawn <input>"]);
+  // A registered input bound to a setting is red: no field binding, no form write.
+  const bound = `<SearchField label="Search" data-local="Search models" value={field.text()} onInput={(v) => field.input(v)} />`;
+  assert.deepEqual(localButtonProblems(scanned(bound), [inputEntry], here(bound)), [
+    `${file}: local input "Search models" is bound to a setting (it reads or changes a field binding); a registered local input must be view-only: no field binding, no form write`,
+  ]);
+  assert.deepEqual(r1Bypasses(file, bound, [inputEntry]), ["<SearchField> given value, onInput"]);
+  const boundRaw = `<input type="search" class="input" data-local="Filter list" value={form.field("models.query").text()} onInput={(e) => form.field("models.query").input(e.currentTarget.value)} />`;
+  assert.ok(localButtonProblems(scanned(boundRaw), [filterEntry], here(boundRaw)).some((p) => p.includes("is bound to a setting")));
+  assert.deepEqual(r1Bypasses(file, boundRaw, [filterEntry]), ["a hand-drawn <input>"]);
+  // Kinds do not cross: a button entry does not cover a data-local input and an input entry does not cover a button.
+  const buttonEntry = { file, name: "Search models", why: "a button of the same name" };
+  assert.ok(localButtonProblems(scanned(search), [buttonEntry], here(search)).some((p) => p.includes('local input "Search models" is not in LOCAL_BUTTONS')));
+  const btn = `<button type="button" data-local="Search models">Go</button>`;
+  const cross = localButtonProblems(scanned(btn), [inputEntry], here(btn));
+  assert.ok(cross.includes(`${file}: local button "Search models" is not in LOCAL_BUTTONS`));
+  assert.ok(cross.includes(`${file}: LOCAL_BUTTONS names "Search models" but no local input data-local="Search models" is drawn (remove the entry)`));
+  // A stale input entry, in a scanned file or read through lookup, fails too.
+  assert.ok(localButtonProblems(scanned(`<div></div>`), [inputEntry], here(`<div></div>`)).some((p) => p.includes('no local input data-local="Search models" is drawn')));
+});
+
 const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
 
 /**
@@ -394,65 +531,78 @@ function rawButtonLocals(text: string): { name: string | null; line: number; wor
   return out;
 }
 
-/** What is wrong with a set of scanned screen files' raw buttons and the LOCAL_BUTTONS registry (empty when all is well). */
+/** Every input control tag in a comment-stripped source with a literal data-local attribute: its name and line (item 150). */
+function localInputLocals(text: string): { name: string; line: number }[] {
+  const out: { name: string; line: number }[] = [];
+  for (let lt = text.indexOf("<"); lt >= 0; lt = text.indexOf("<", lt + 1)) {
+    const m = /^<([A-Za-z][\w.]*)/.exec(text.slice(lt, lt + 80));
+    if (!m || !INPUT_TAG_NAMES.has(m[1]!)) continue;
+    const raw = tagText(text, lt);
+    const name = dataLocalOf(raw);
+    if (name) out.push({ name, line: lineOf(text, lt) });
+  }
+  return out;
+}
+
+/**
+ * What is wrong with scanned screen files' local controls against the LOCAL_BUTTONS registry (empty when all is well):
+ * items 88 + 150 — raw buttons are named data-local and registered as buttons (or unnamed, red); view-only inputs are
+ * data-local and registered with kind "input"; every entry's why is non-empty and its file draws the literal control;
+ * and a file drawing a local input must not be bound to a setting (no field binding, no form write).
+ */
 function localButtonProblems(
   scanned: readonly { file: string; text: string }[],
-  allowed: readonly { file: string; name: string; why: string }[],
+  allowed: readonly LocalButtonEntry[],
   lookup: (file: string) => string | null = () => null,
 ): string[] {
   const problems: string[] = [];
-  const drawn = new Map<string, { name: string | null; line: number; words: string }[]>();
+  const drawnButtons = new Map<string, { name: string | null; line: number; words: string }[]>();
+  const drawnInputs = new Map<string, { name: string; line: number }[]>();
   for (const { file, text } of scanned) {
-    const buttons = rawButtonLocals(stripComments(text));
-    drawn.set(file, buttons);
+    const clean = stripComments(text);
+    const buttons = rawButtonLocals(clean);
+    drawnButtons.set(file, buttons);
     for (const b of buttons) {
       if (b.name === null) {
         problems.push(`${file}:${b.line}: a raw <button>${b.words ? ` "${b.words}"` : ""} has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`);
-      } else if (!allowed.some((e) => e.file === file && e.name === b.name)) {
+      } else if (!allowed.some((e) => e.file === file && e.name === b.name && (e.kind ?? "button") === "button")) {
         problems.push(`${file}: local button "${b.name}" is not in LOCAL_BUTTONS`);
+      }
+    }
+    const inputs = localInputLocals(clean);
+    drawnInputs.set(file, inputs);
+    const bound = inputs.length > 0 ? settingBoundReason(clean) : null;
+    for (const input of inputs) {
+      if (!allowed.some((e) => e.file === file && e.name === input.name && e.kind === "input")) {
+        problems.push(`${file}: local input "${input.name}" is not in LOCAL_BUTTONS`);
+      }
+      if (bound !== null) {
+        problems.push(`${file}: local input "${input.name}" is bound to a setting (${bound}); a registered local input must be view-only: no field binding, no form write`);
       }
     }
   }
   for (const e of allowed) {
     if (!e.why.trim()) problems.push(`${e.file}: LOCAL_BUTTONS entry "${e.name}" has no why`);
-    const buttons = drawn.get(e.file) ?? rawButtonLocals(stripComments(lookup(e.file) ?? ""));
-    if (!buttons.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no raw <button data-local="${e.name}"> is drawn (remove the entry)`);
+    const scannedFile = drawnButtons.has(e.file);
+    const clean = scannedFile ? "" : stripComments(lookup(e.file) ?? "");
+    if ((e.kind ?? "button") === "input") {
+      const inputs = scannedFile ? (drawnInputs.get(e.file) ?? []) : localInputLocals(clean);
+      if (!inputs.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no local input data-local="${e.name}" is drawn (remove the entry)`);
+    } else {
+      const buttons = scannedFile ? (drawnButtons.get(e.file) ?? []) : rawButtonLocals(clean);
+      if (!buttons.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no raw <button data-local="${e.name}"> is drawn (remove the entry)`);
+    }
   }
   return problems;
 }
 
-/** The real tree: the LOCAL_BUTTONS registry matches every data-local button of kit-drawn screens both ways. */
+/** The real tree: the LOCAL_BUTTONS registry matches every data-local button of the kit-drawn screens' import graph both ways. */
 function kitDrawnLocalButtonProblems(): string[] {
-  const scanned = rebuiltScreenFiles(new Set<string>(KIT_DRAWN)).map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
+  const scanned = kitDrawnComponents().map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
   return localButtonProblems(scanned, LOCAL_BUTTONS, (file) => {
     const path = join(ROOT, file);
     return existsSync(path) ? readFileSync(path, "utf8") : null;
   });
-}
-
-/**
- * The files that draw or back each kit-drawn screen: its .tsx components (rebuiltScreenFiles) and its own modules under
- * src/lib (a <screen>-screen.ts / -source.ts helper, its page and forms modules, any module importing the kit contracts
- * or the screen's page or declarations). Kit files and tests are never screen files.
- */
-function kitDrawnScreenFiles(): string[] {
-  const rebuilt = new Set<string>(KIT_DRAWN);
-  const components = rebuiltScreenFiles(rebuilt);
-  const modules = files("src").filter((f) => {
-    if (f.startsWith(KIT) || f.startsWith("src/lib/settings-kit/") || /\.test\.tsx?$/.test(f) || Object.hasOwn(R1_BASELINE, f)) return false;
-    if (f.endsWith(".tsx") || components.includes(f)) return false;
-    const text = readFileSync(join(ROOT, f), "utf8");
-    if (/from\s+["'][^"']*shared\/settings-kit(?:\/index)?["']/.test(text)) return true;
-    for (const s of rebuilt) {
-      const names = [s, s.replace(/-/g, "")];
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*settings-pages/${n}(?:\\.ts)?["']`).test(text))) return true;
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*shared/settings/${n}(?:\\.ts)?["']`).test(text))) return true;
-      const base = f.slice(f.lastIndexOf("/") + 1).toLowerCase();
-      if (names.some((n) => base.startsWith(`${n}-`) || base === `${n}.ts`)) return true;
-    }
-    return false;
-  });
-  return [...new Set([...components, ...modules])].sort();
 }
 
 /** Identifiers a source imports from shared/settings (declared objects: OUTREACH, THEMES, SETTINGS and the like). */
@@ -544,9 +694,9 @@ function castProblems(file: string, source: string): string[] {
   return problems;
 }
 
-/** The real tree: no kit-drawn screen's files or screen modules cast a value to Action or ActionBinding. */
+/** The real tree: no module in a kit-drawn screen's import graph casts a value to Action or ActionBinding. */
 function castProblemsInScreens(): string[] {
-  return kitDrawnScreenFiles().flatMap((file) => castProblems(file, readFileSync(join(ROOT, file), "utf8")));
+  return kitDrawnScreenGraph().flatMap((file) => castProblems(file, readFileSync(join(ROOT, file), "utf8")));
 }
 
 

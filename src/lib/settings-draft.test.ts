@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SummarizerSettings } from "../../shared/protocol";
 import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEnabled, type ModelPolicy } from "./model-policy";
-import { policyDraft, setPolicyDraft, setPolicySaved } from "./model-policy-draft";
 import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
 import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
+import { setSummarizerDraft, setSummarizerSaved, summarizerDraft } from "./summarizer-draft";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
 import "./decisions-draft";
 import "./alignment-draft";
 import "./mesh-draft";
-import "./model-policy-draft";
+import "./models-draft";
 import "./overseer-draft";
 import "./profiles-draft";
 import "./summarizer-draft";
@@ -61,7 +61,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");
@@ -72,13 +72,13 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
 test("dirtyForms names what holds edits; resetAllDrafts forgets every form", () => {
   resetAllDrafts();
   assert.deepEqual(dirtyForms(), []);
-  const saved = { ...EMPTY_POLICY };
-  setPolicySaved(saved);
+  const saved: SummarizerSettings = { primary: { backend: "claude-code", model: "haiku" }, fallback: null };
+  setSummarizerSaved(saved);
   assert.deepEqual(dirtyForms(), [], "loaded, unedited: nothing held");
-  setPolicyDraft({ ...saved, disabledProviders: ["zai"] });
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Models"]);
+  setSummarizerDraft({ ...saved, primary: { backend: "pi", model: "zai/glm-5.3" } });
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Summaries"]);
   resetAllDrafts();
-  assert.equal(policyDraft(), null);
+  assert.equal(summarizerDraft(), null);
   assert.deepEqual(dirtyForms(), []);
 });
 

@@ -5,6 +5,7 @@
 // kit's page draws, and how a parity item's quoted words are matched (curly and straight quotes alike, <name>
 // placeholders, a leading "… "). No render: fast.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./settings-kit/all-declarations.test.helper";
 import { FRAME_DRAWS } from "./settings/frame-draws";
@@ -1079,6 +1080,59 @@ test("item 52: R1 confirms a part action's open confirm under its own <base>#<ke
   assert.equal(confirmProblems("general", confirm(`<p>Try again?</p><button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button>`), [part]).length, 1);
 });
 
+test("item 123: R1 checks a reorder control's parity mark, plain-data labels and accessible names, and the list's ends", async () => {
+  const { reorderProblems } = await import("./settings-kit/r1.test.helper");
+  const COPY = { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" };
+  const page = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.claude-order#move": COPY } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="accounts">${body}</div>`;
+  const control = (index: number, count: number, o: { mark?: string | false; upLabel?: string; downLabel?: string; upName?: string; downName?: string; upOff?: boolean; downOff?: boolean } = {}) => {
+    const mark = o.mark === false ? "" : ` data-item="${o.mark ?? "accounts.claude-order#move"}"`;
+    const upOff = o.upOff ?? index === 0;
+    const downOff = o.downOff ?? index === count - 1;
+    return (
+      `<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="${index}" data-reorder-count="${count}"${mark}>` +
+      `<button type="button" class="button button-sm button-ghost" data-reorder-by="up" aria-label="${o.upName ?? `Move Login ${index + 1} up`}"${upOff ? " disabled" : ""}>${o.upLabel ?? "Up"}</button>` +
+      `<button type="button" class="button button-sm button-ghost" data-reorder-by="down" aria-label="${o.downName ?? `Move Login ${index + 1} down`}"${downOff ? " disabled" : ""}>${o.downLabel ?? "Down"}</button>` +
+      `</span>`
+    );
+  };
+  // A middle item passes: names match the plain-data templates with any item name filled in, labels are the copy's.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), []);
+  // First item's Up and last item's Down are off; a middle item's buttons on.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3) + control(2, 3))]), []);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the first item's Up is on"]);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(2, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the last item's Down is on"]);
+  // Fewer than two items draws no reorder controls.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 1))]), ["accounts.claude-order#move: draws reorder controls for a list of 1 item(s) (fewer than two draws none)"]);
+  // A screen literal for the label or the name is red (the words must be the plain-data copy's).
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upLabel: "Earlier" }))]), [
+    'accounts.claude-order#move: its up button says "Earlier", not the plain-data label "Up"',
+  ]);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upName: "Move Login 2" }))]), [
+    'accounts.claude-order#move: its up button is named "Move Login 2", not the plain-data template "Move {item} up" filled with the item',
+  ]);
+  // No aria-label: the visible label names it, not the template — red.
+  assert.deepEqual(
+    reorderProblems("accounts", page as never, [editor(`<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="1" data-reorder-count="3" data-item="accounts.claude-order#move"><button type="button" data-reorder-by="up">Up</button><button type="button" data-reorder-by="down" aria-label="Move Login 2 down">Down</button></span>`)]),
+    ['accounts.claude-order#move: its up button is named "Up", not the plain-data template "Move {item} up" filled with the item'],
+  );
+  // The parity mark is required and must name a declared setting of the editor.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: false }))]), [
+    "accounts.claude-order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
+  ]);
+  const wrongMark = { ...page, sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.pool-order#order": COPY } }] }] };
+  assert.deepEqual(reorderProblems("accounts", wrongMark as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: "accounts.pool-order#order" }))]), [
+    "accounts.pool-order#order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
+  ]);
+  // No plain-data words in the page editor's copy for that mark: red (never a screen literal).
+  const noCopy = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"] }] }] };
+  assert.deepEqual(reorderProblems("accounts", noCopy as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), [
+    'accounts.claude-order#move: has no plain-data reorder words in the copy of the editor accounts (a ReorderCopy under "accounts.claude-order#move")',
+  ]);
+  // A control outside the editor's region is not judged here.
+  assert.deepEqual(reorderProblems("accounts", noCopy as never, [control(1, 3, { upOff: false, downOff: false })]), []);
+});
+
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const { renderToString } = await import("solid-js/web");
@@ -1306,4 +1360,78 @@ test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, name
   const items: [string, ParityItem][] = [["MOD-016", { to: "models.providers-off", text: 'Switch "Enable <provider>"' }]];
   assert.deepEqual(missingMarks("models", items, new Set(["models.providers-off#zai"]), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), []);
   assert.deepEqual(missingMarks("models", items, new Set(), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), ["MOD-016 → models.providers-off"]);
+});
+
+
+test("item 145: R1's off-before-read and reading-line rules skip view-only local buttons only when registered (file + name) and carrying data-local", async () => {
+  const { beforeReadProblems, readingLineProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+  const file = "src/components/HelpPopover.tsx";
+  const REG = [{ file, name: "How memory works", why: "the ? opener of Memory's help card" }];
+  const source = (f: string) => (f === file ? `<button type="button" data-local="How memory works">?</button>` : null);
+  const local = `<button type="button" data-local="How memory works">?</button>`;
+  const unregistered = `<button type="button" data-local="Close memory help">Close</button>`;
+  const plain = `<button type="button">Plain</button>`;
+  const offLocal = `<button type="button" data-local="How memory works" disabled>?</button>`;
+  const lineId = "settings-memory-not-read";
+  // A registered local button (its file + name in the registry, data-local on the tag, the file draws that literal
+  // button) stays on before the read and passes; it may be off while reading without naming the page's line.
+  assert.equal(isLocalButton(local, REG, source), true);
+  assert.deepEqual(beforeReadProblems(`<div>${local}</div>`, REG, source), []);
+  assert.deepEqual(readingLineProblems(`<div>${offLocal}</div>`, lineId, REG, source), []);
+  // A data-local button with no registry entry is still red: never skipped on data-local alone.
+  assert.equal(isLocalButton(unregistered, REG, source), false);
+  assert.deepEqual(beforeReadProblems(unregistered, REG, source), [`<button type="button" data-local="Close memory help">`]);
+  assert.deepEqual(readingLineProblems(`<button type="button" data-local="Close memory help" disabled>Close</button>`, lineId, REG, source), [
+    `<button type="button" data-local="Close memory help" disabled>`,
+  ]);
+  // A plain control on before the read is red; off while reading it must name the page's "Not read yet." line.
+  assert.deepEqual(beforeReadProblems(plain, REG, source), [`<button type="button">`]);
+  assert.deepEqual(readingLineProblems(plain, lineId, REG, source), []);
+  assert.deepEqual(readingLineProblems(`<button type="button" disabled>Plain</button>`, lineId, REG, source), [`<button type="button" disabled>`]);
+  assert.deepEqual(readingLineProblems(`<button type="button" disabled aria-describedby="${lineId}">Plain</button>`, lineId, REG, source), []);
+  // An entry whose file doesn't draw that literal data-local button, or whose why is blank, skips nothing.
+  assert.equal(isLocalButton(local, REG, () => `<button type="button" data-local="Other">x</button>`), false);
+  assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
+  assert.equal(isLocalButton(local, [], source), false);
+  // The registry is shared data: server/form-inventory.test.ts imports the same array from the DOM-free helper, never a copy.
+  const inv = readFileSync(new URL("../../server/form-inventory.test.ts", import.meta.url), "utf8");
+  assert.match(inv, /import \{[^}]*\bLOCAL_BUTTONS\b[^}]*\} from "\.\.\/src\/lib\/settings-kit\/local-buttons\.test\.helper"/);
+  const { LOCAL_BUTTONS } = await import("./settings-kit/local-buttons.test.helper");
+  assert.ok(Array.isArray(LOCAL_BUTTONS));
+});
+
+
+test("item 150: R1's reading rules skip registered view-only local inputs too, but never an unregistered or setting-bound one", async () => {
+  const { beforeReadProblems, readingLineProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+  const file = "src/components/ModelsSearch.tsx";
+  const REG = [{ file, name: "Search models and providers", kind: "input" as const, why: "view-only: filters the list; changes no setting, sends no write" }];
+  const searchSource = `<SearchField label="Search models and providers" data-local="Search models and providers" value={props.source.query()} onInput={(v) => props.source.setQuery(v)} />`;
+  const source = (f: string) => (f === file ? searchSource : null);
+  const local = `<input type="search" class="input" data-local="Search models and providers" value="q">`;
+  const offLocal = `<input type="search" class="input" data-local="Search models and providers" value="q" disabled>`;
+  const lineId = "settings-models-not-read";
+  // A registered view-only input is usable while reading: on before the read passes, and off while reading it may stay
+  // off without naming the page's line (as a registered local button does, item 145).
+  assert.equal(isLocalButton(local, REG, source), true);
+  assert.deepEqual(beforeReadProblems(`<div>${local}</div>`, REG, source), []);
+  assert.deepEqual(readingLineProblems(`<div>${offLocal}</div>`, lineId, REG, source), []);
+  // Never on data-local alone: an unregistered input, or a button entry of the same name, skips nothing.
+  const unregistered = `<input type="search" class="input" data-local="Filter models" value="q">`;
+  assert.equal(isLocalButton(unregistered, REG, source), false);
+  assert.deepEqual(beforeReadProblems(unregistered, REG, source), [unregistered]);
+  assert.deepEqual(readingLineProblems(`<input type="search" class="input" data-local="Filter models" value="q" disabled>`, lineId, REG, source), [
+    `<input type="search" class="input" data-local="Filter models" value="q" disabled>`,
+  ]);
+  const buttonEntry = [{ file, name: "Search models and providers", why: "a button of the same name" }];
+  assert.equal(isLocalButton(local, buttonEntry, source), false);
+  assert.deepEqual(beforeReadProblems(local, buttonEntry, source), [local]);
+  // A registered input whose file is bound to a setting (a field binding or a form write) is never skipped.
+  const boundSource = `<SearchField label="Search models and providers" data-local="Search models and providers" value={field.text()} onInput={(v) => field.input(v)} />`;
+  const bound = (f: string) => (f === file ? boundSource : null);
+  assert.equal(isLocalButton(local, REG, bound), false);
+  assert.deepEqual(beforeReadProblems(local, REG, bound), [local]);
+  assert.deepEqual(readingLineProblems(offLocal, lineId, REG, bound), [offLocal]);
+  // An entry whose file doesn't draw the literal input, or whose why is blank, skips nothing.
+  assert.equal(isLocalButton(local, REG, () => `<SearchField label="X" data-local="Other" />`), false);
+  assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
 });

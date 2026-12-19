@@ -272,7 +272,7 @@ export const FIND_CONDITIONS: Readonly<Record<string, { visibleWhen?: Condition;
 
 export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSectionRow[]>>> = {
   "general": [["sidebar-transcript","Sidebar and transcript",1,["general.recent-count","general.compress-work","general.summary-line","general.hover-details"]],["new-chats","New chats",1,["general.chat-homes","general.context-approval"]],["chats-folder","Chats folder",1,["general.chats-folder","general.move-chats"]],["agents-cpu","Agents' CPU",1,["general.agent-cpu"]],["server","Server",1,["general.server","general.version","general.restart"]],["updates","Updates",1,["general.check-now","general.upgrade","general.update-source","general.auto-check","general.auto-upgrade"]]],
-  "models": [],
+  "models": [["providers-and-models","",1,["models.providers-off","models.models-off","models.subagent-providers-off","models.subagent-models-off","models.request-limits","models.check-ollama","models.check-fireworks","models.list","models.ollama-check","models.fireworks-check"]]],
   "accounts": [],
   "mcp-servers": [["add-edit","",1,["mcp-servers.servers","mcp-servers.add-server","mcp-servers.edit-server"]],["server-details","",1,["mcp-servers.new-chats","mcp-servers.tools","mcp-servers.secrets","mcp-servers.sign-ins","mcp-servers.approve","mcp-servers.check","mcp-servers.remove-server","mcp-servers.remove-secret"]]],
   "search": [["overall","",1,["search.local-service","search.engine","search.start"]],["sources","Sources",1,["search.sources"]],["helpers","Helper programs",1,["search.helpers"]],["stored-in","Stored in",1,[]]],

@@ -28,8 +28,24 @@ export const PAGE = {
       title: "Summarizer",
       items: [
         { reset: ["memory.summarizer", "memory.fallback"], label: "Reset to Defaults", part: "memory.summarizer#reset" },
-        { row: "memory.summarizer", copy: { picker: "worker" } },
-        { row: "memory.fallback", copy: { picker: "worker" } },
+        {
+          row: "memory.summarizer",
+          copy: {
+            picker: "worker",
+            unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" },
+            refused: "Memory uses the fallback, or summaries wait until one can.",
+          },
+        },
+        {
+          row: "memory.fallback",
+          copy: {
+            picker: "worker",
+            none: {
+              none: { label: "Off", hint: "No fallback: when the primary can't run, summaries wait until it can." },
+              some: { label: "On" },
+            },
+          },
+        },
       ],
     },
     {

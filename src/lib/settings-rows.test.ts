@@ -6,6 +6,7 @@
 // Every field binding is made by a real form (src/lib/settings-kit/testing.ts bindForTest).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import type { FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
@@ -307,6 +308,34 @@ describe("text row", () => {
     assert.match(out, /<span class="field-error" id="setting-mesh\.host-name-error" data-item="mesh\.host-name#problems">This host needs a name\.<\/span>/);
   });
 
+  test("the Jev key's own rule draws its three sentences inside the key's row (decisions.jev-key); the valid JEV_KEY draws none", async () => {
+    // JEV_KEY_RULE (shared/decision-limits.ts), the same rule the server's PUT checks: trimmed, no spaces, 20 to 512.
+    const cases = [
+      ["   ", "Paste a key."],
+      ["jev live key", "A key has no spaces."],
+      ["jev_live_x", "That doesn't look like a Jev key."],
+    ] as const;
+    for (const [typed, sentence] of cases) {
+      const field = await bindForTest("decisions.jev-key", { typed });
+      assert.equal(field.problem(), sentence, `typed ${JSON.stringify(typed)}`);
+      const out = html(() => rows.TextRow({ field }));
+      assert.match(out, /<div class="row-text" data-item="decisions\.jev-key"/, "the key's own row mark");
+      assert.equal(attr(out, "input", "aria-invalid"), "true");
+      assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-decisions\.jev-key-error/);
+      assert.equal(count(out, /class="field-error"/g), 1, "one sentence under the box");
+      assert.ok(out.includes(`<span class="field-error" id="setting-decisions.jev-key-error" data-item="decisions.jev-key#problems">${sentence}</span>`), `the problem inside the key's row: ${sentence}`);
+      const rowAt = out.indexOf('data-item="decisions.jev-key"');
+      assert.ok(rowAt >= 0 && out.indexOf('data-item="decisions.jev-key#problems"') > rowAt, "the problem is drawn inside the row's mark, not elsewhere");
+    }
+    // A key the rule takes carries no problem and no invalid mark; the box never echoes a stored key.
+    const good = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    assert.equal(good.problem(), null);
+    const ok = html(() => rows.TextRow({ field: good }));
+    assert.doesNotMatch(ok, /data-item="decisions\.jev-key#problems"/);
+    assert.equal(attr(ok, "input", "aria-invalid"), undefined);
+    assert.equal(attr(ok, "input", "value"), JEV_KEY, "what was typed shows in the password box (hidden)");
+  });
+
   test("a box nobody typed in isn't red, though its rule needs a value once typed (a setting that holds none)", async () => {
     const field = await bindForTest("mesh.host-name", { stored: null });
     assert.equal(field.problem(), null);
@@ -591,6 +620,46 @@ describe("button row", () => {
   test("a button that is on while the page reads doesn't wait", async () => {
     const out = inPage(true, action());
     assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
+  });
+});
+
+describe("confirm options", () => {
+  const options = [
+    { key: "delete-data", label: "Also delete its data", default: false },
+    { key: "keep-copy", label: "Keep a copy", default: true },
+  ];
+
+  test("each option is a checkbox labelled with the declared words, inside label.confirm-option marked <id>#<key>, checked by default or the value given", async () => {
+    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
+    assert.equal(boxes.length, 2, `one label per option: ${out}`);
+    assert.match(boxes[0]!, /^<label class="confirm-option" data-item="extensions\.remove#delete-data">/);
+    assert.match(boxes[0]!, /<input[^>]*type="checkbox"/);
+    assert.doesNotMatch(boxes[0]!, /checked/, "off unless its default or value says on");
+    assert.match(boxes[0]!, /Also delete its data/);
+    assert.match(boxes[1]!, /^<label class="confirm-option" data-item="extensions\.remove#keep-copy">/);
+    assert.match(boxes[1]!, /checked/, "checked by its default");
+    assert.match(boxes[1]!, /Keep a copy/);
+    const changed = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: { "delete-data": true, "keep-copy": false }, onChange: () => {} }));
+    assert.match(changed, /data-item="extensions\.remove#delete-data"><input[^>]*checked/, "the value given wins over the default");
+    assert.doesNotMatch(changed.match(/<label class="confirm-option" data-item="extensions\.remove#keep-copy">[\s\S]*?<\/label>/)![0]!, /checked/, "and can turn a default off");
+    const waiting = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
+    assert.equal((waiting.match(/<input[^>]*type="checkbox"[^>]*disabled/g) ?? []).length, 2, "busy: every box waits");
+    assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
+  });
+
+  test("a button row draws no option before its confirm asks", async () => {
+    const probe = declareAction({
+      id: "extensions.probe-confirm",
+      label: "Remove",
+      confirm: "Remove it?",
+      confirmOptions: options,
+      effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
+    });
+    const made = createAction(probe, async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
+    const out = html(() => rows.ButtonRow({ action: made }));
+    assert.match(out, />Remove<\/button>/);
+    assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
   });
 });
 

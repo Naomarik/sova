@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ConfirmAnswer, type ConfirmOptionAsk, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -97,6 +97,19 @@ export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none:
 export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
 // @ts-expect-error None is words, never a function that makes a value
 export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
+
+// Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
+// widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.
+export const confirmAsk = (a: ActionBinding): Promise<SaveOutcome> => a.press(async (q, options): Promise<ConfirmAnswer> => (options.length ? { yes: true, options: { [options[0]!.key]: true } } : q.length > 0));
+export const confirmPlain = (a: ActionBinding): Promise<SaveOutcome> => a.press(async (q) => q.length > 0);
+// @ts-expect-error an answer object carries each option's value by key
+export const CONFIRM_NO_OPTIONS: ConfirmAnswer = { yes: true };
+// @ts-expect-error an answer object says yes or no
+export const CONFIRM_NO_YES: ConfirmAnswer = { options: {} };
+// @ts-expect-error an option's value is a boolean
+export const CONFIRM_BAD_VALUE: ConfirmAnswer = { yes: true, options: { "delete-data": "yes" } };
+// @ts-expect-error every offered option says its boolean default (never omitted)
+export const CONFIRM_ASK_NO_DEFAULT: ConfirmOptionAsk = { key: "delete-data", label: "Also delete its data" };
 
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [

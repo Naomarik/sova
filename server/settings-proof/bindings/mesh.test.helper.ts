@@ -85,18 +85,6 @@ async function meshPageDoor(env: ProofEnv): Promise<string | null> {
   const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
   return yourFrontDoor(await meshPageState(env));
 }
-/**
- * An already-open page (mesh.host-name and mesh.front-door × page × opened): the page took its mesh state as it opened.
- * After a save, it shows what Settings → Mesh's own form effect makes it show (src/lib/mesh-draft.ts: a save reads GET
- * /api/mesh again into the same meshState), read through the place's own client reader. Solid runs that effect in the
- * browser, where src/lib/mesh-page-open.browser.test.ts proves it on the page's own reads (a reactive read held before
- * the save, read again after it). This Node proof drives the same client source over the real server, so a GET
- * /api/mesh that keeps an old value fails, as does a page that keeps its first read.
- */
-const openPage = <O>(read: (env: ProofEnv) => Promise<O>) => ({
-  take: async (env: ProofEnv) => ({ opened: await read(env) }),
-  observe: async (_h: unknown, env: ProofEnv) => read(env),
-});
 /** The Claude pool's banner as Settings → Accounts draws it: keysOnlyNote over GET /api/claude/accounts's pool. */
 async function accountsBanner(env: ProofEnv): Promise<string | null> {
   const res = await env.request("/api/claude/accounts");
@@ -106,29 +94,17 @@ async function accountsBanner(env: ProofEnv): Promise<string | null> {
   const { keysOnlyNote } = await import("../../../src/lib/claude-pool");
   return keysOnlyNote(pool)?.title ?? null;
 }
-/** Whether the open page's mesh state, filled from GET /api/mesh as the page fills it, says this host syncs API keys only. */
-async function meshPageKeysOnly(env: ProofEnv): Promise<boolean> {
-  const res = await env.request("/api/mesh");
-  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
-  const { setMeshState, meshKeysOnly } = await import("../../../src/lib/mesh");
-  setMeshState((await res.json()) as never);
-  return meshKeysOnly();
-}
 /**
- * An Accounts page already open: the banner it drew as it opened, and what its mesh state said then. After a save it
- * shows what src/lib/mesh.ts followMeshSubscriptions makes it show: the mesh state read again from GET /api/mesh (the
- * Mesh form's effect after its save, or the app's next poll), and the accounts read again only when that says the
- * setting changed; otherwise the banner it already drew. Solid runs that follow in the browser, where
- * src/lib/accounts-banner-open.browser.test.ts proves it on the page's own reads; this Node proof drives the same rule
- * over the real server, so a GET /api/mesh that doesn't carry the setting, or a page that keeps its first read, fails.
+ * A place whose open page's follow is proven in a browser-conditions client test (Solid's reactive build, the page's
+ * own reads, a fake server): this Node proof reads GET /api/mesh afresh at each look, and the none reason points at
+ * the browser test that holds the already-open page itself (the form effect after a save, or the app's next poll).
  */
-const ACCOUNTS_BANNER_OPEN = {
-  take: async (env: ProofEnv) => ({ keysOnly: await meshPageKeysOnly(env), banner: await accountsBanner(env) }),
-  observe: async (h: unknown, env: ProofEnv) => {
-    const opened = h as { keysOnly: boolean; banner: string | null };
-    return (await meshPageKeysOnly(env)) === opened.keysOnly ? opened.banner : await accountsBanner(env);
-  },
-};
+const openPageNone = (seam: string, test: string) => ({
+  none: `the Node proof reads GET /api/mesh afresh at each look (${seam.split(" ")[0]}); the already-open page's follow is proven in ${test}`,
+});
+const MESH_PAGE_OPEN = 'src/lib/mesh-page-open.browser.test.ts ("an already-open page\'s host name takes the saved name without a reload")';
+const MESH_PAGE_DOOR_OPEN = 'src/lib/mesh-page-open.browser.test.ts ("an already-open Mesh page takes the saved front door without a reload")';
+const ACCOUNTS_BANNER_OPEN_NONE = 'src/lib/accounts-banner-open.browser.test.ts ("an already-open Accounts page takes the keys-only banner from a save in Settings → Mesh without a reload")';
 /**
  * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET
  * /api/settings/accounts/keys's meshSharesLogins): whether it asks to remove the key here and on the mesh computers.
@@ -406,25 +382,25 @@ export const MESH_BINDINGS = {
           seam: "src/lib/mesh.ts selfLabel/selfName over the mesh state (meshState, filled from GET /api/mesh): the name the page calls this host",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: openPage(meshPageName),
+          opened: openPageNone("src/lib/mesh.ts selfLabel/selfName over the mesh state (meshState, filled from GET /api/mesh): the name the page calls this host", MESH_PAGE_OPEN),
         },
         {
           seam: "src/components/MeshView.tsx the host name (selfName over the page's mesh state, src/lib/mesh.ts selfLabel): the Served by line and this host's row",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: openPage(meshPageName),
+          opened: openPageNone("src/components/MeshView.tsx the host name (selfName over the page's mesh state, src/lib/mesh.ts selfLabel): the Served by line and this host's row", MESH_PAGE_OPEN),
         },
         {
           seam: "src/components/MeshHostMenu.tsx selfName (selfLabel over meshState, GET /api/mesh's state): the host menu's name for this host",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: openPage(meshPageName),
+          opened: openPageNone("src/components/MeshHostMenu.tsx selfName (selfLabel over meshState, GET /api/mesh's state): the host menu's name for this host", MESH_PAGE_OPEN),
         },
         {
           seam: "src/App.tsx loadMesh's servedBy (selfName over the GET /api/mesh answer it sets as meshState): the host a page reached through the front door says served it",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: openPage(meshPageName),
+          opened: openPageNone("src/App.tsx loadMesh's servedBy (selfName over the GET /api/mesh answer it sets as meshState): the host a page reached through the front door says served it", MESH_PAGE_OPEN),
         },
         {
           seam: "src/lib/links.ts linkHostLabel over the mesh state (selfNameOf of GET /api/mesh's self.label): the name a linked agent on this host is shown under",
@@ -437,7 +413,7 @@ export const MESH_BINDINGS = {
           },
           expect: (v: string | null) => v ?? hostId,
           // The links list reads the page's mesh state (selfNameOf of meshState's self.label): the open page's name.
-          opened: openPage(meshPageName),
+          opened: openPageNone("src/lib/links.ts linkHostLabel over the mesh state (selfNameOf of meshState's self.label): the name a linked agent on this host is shown under", MESH_PAGE_OPEN),
         },
         {
           seam: "src/lib/mesh-resync.ts sheetText (over GET /api/mesh/resync, as the Update hosts sheet loads it): the host its job runs from",
@@ -602,7 +578,7 @@ export const MESH_BINDINGS = {
         seam: "src/components/AccountsSettings.tsx the Claude pool's banner (src/lib/claude-pool.ts keysOnlyNote over GET /api/claude/accounts's pool, as Settings → Accounts loads it): that this device syncs API keys only, so it never borrows or keeps a Claude login",
         observe: accountsBanner,
         expect: (v: string) => (v === "api-keys" ? "This device syncs API keys only, so it never borrows or keeps a Claude login." : null),
-        opened: ACCOUNTS_BANNER_OPEN,
+        opened: openPageNone("src/components/AccountsSettings.tsx the Claude pool's banner (src/lib/claude-pool.ts keysOnlyNote over GET /api/claude/accounts's pool, as Settings → Accounts loads it): that this device syncs API keys only, so it never borrows or keeps a Claude login", ACCOUNTS_BANNER_OPEN_NONE),
       },
     },
   },
@@ -634,7 +610,7 @@ export const MESH_BINDINGS = {
           seam: "src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours",
           observe: meshPageDoor,
           expect: (v: string | null) => v,
-          opened: openPage(meshPageDoor),
+          opened: openPageNone("src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours", MESH_PAGE_DOOR_OPEN),
         },
         { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads): closed by a client test over fetchMeshDetails/frontDoorLine in a browser-conditions pass, or when details move onto the client mesh source", by: "src/lib/mesh-details.ts" },
       ],

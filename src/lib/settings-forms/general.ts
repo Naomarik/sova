@@ -232,13 +232,13 @@ export const GENERAL_WORDS = Object.assign(
         saveUnchanged: "Your saved settings are unchanged.",
       };
     case "Chat homes":
-      return { readFailed: "Couldn't read these settings.", readUnchanged: "" };
+      return { readFailed: "Couldn't read these settings." };
     case "Context files and skills":
-      return { readFailed: "Couldn't read this setting.", readUnchanged: "" };
+      return { readFailed: "Couldn't read this setting." };
     case "Agents' CPU":
-      return { readFailed: "Couldn't read this setting.", readUnchanged: "" };
+      return { readFailed: "Couldn't read this setting." };
     default:
-      return { readFailed: "Couldn't read this browser's settings.", readUnchanged: "" };
+      return { readFailed: "Couldn't read this browser's settings." };
   }
   },
   { readFailedPage: "Couldn't read these settings." },

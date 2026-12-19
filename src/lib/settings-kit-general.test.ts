@@ -205,9 +205,9 @@ test("each server-backed form's failed read draws its own read-failed words in i
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
   const check = [
-    { label: "Chat homes", form: CHAT_HOMES_FORM, readFailed: "Couldn't read these settings.", readUnchanged: "" },
-    { label: "Context files and skills", form: CONTEXT_FORM, readFailed: "Couldn't read this setting.", readUnchanged: "" },
-    { label: "Agents' CPU", form: AGENT_CPU_FORM, readFailed: "Couldn't read this setting.", readUnchanged: "" },
+    { label: "Chat homes", form: CHAT_HOMES_FORM, readFailed: "Couldn't read these settings.", readUnchanged: "Nothing was changed." },
+    { label: "Context files and skills", form: CONTEXT_FORM, readFailed: "Couldn't read this setting.", readUnchanged: "Nothing was changed." },
+    { label: "Agents' CPU", form: AGENT_CPU_FORM, readFailed: "Couldn't read this setting.", readUnchanged: "Nothing was changed." },
     { label: "Updates", form: UPDATES_FORM, readFailed: "Couldn't read this machine's update settings.", readUnchanged: "Nothing was changed. Close and open Settings to try again." },
   ];
   for (const c of check) {
@@ -223,8 +223,30 @@ test("each server-backed form's failed read draws its own read-failed words in i
     assert.equal(banners.length, 1, `${c.label}: one failed form draws one read-failed banner`);
     const said = textOf(banners[0]!);
     assert.ok(said.includes(c.readFailed), `${c.label}: its banner says its own readFailed "${c.readFailed}" (got: ${said.slice(0, 160)})`);
-    if (c.readUnchanged) assert.ok(said.includes(c.readUnchanged), `${c.label}: its banner says "${c.readUnchanged}"`);
-    assert.ok(said.includes("boom"), `${c.label}: its banner carries the server's reason`);
+    assert.ok(said.includes(c.readUnchanged), `${c.label}: its banner says its own readUnchanged "${c.readUnchanged}" (got: ${said.slice(0, 160)})`);
+    assert.equal(said.includes("boom"), false, `${c.label}: its banner never carries the server's raw error text (got: ${said.slice(0, 160)})`);
     for (const other of check) if (other !== c && other.readFailed !== c.readFailed) assert.ok(!said.includes(other.readFailed), `${c.label}: its banner doesn't say another form's words "${other.readFailed}"`);
+  }
+  // Several failed forms draw the page's one banner, titled with the page's words and saying each unique unchanged sentence once,
+  // never the server's raw error text (Kit item 118).
+  {
+    const failed = new Set<unknown>([CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM, UPDATES_FORM]);
+    const forms: FormBinding<any>[] = [];
+    for (const spec of FORMS.general) {
+      const t: Transport = async (path) => (failed.has(spec) ? new Response(JSON.stringify({ error: "boom" }), { status: 500 }) : ok(path));
+      const form = createForm(spec, t, plainCells);
+      await form.load();
+      forms.push(form);
+    }
+    const out = html(() => loaded.PageView({ page: PAGES.general, forms, words: GENERAL_WORDS, views: loaded.views, editors: loaded.editors }));
+    const banners = elementsOf(out, "frame:general#load-error");
+    assert.equal(banners.length, 1, "several failed forms draw the page's one read-failed banner");
+    const said = textOf(banners[0]!);
+    assert.ok(said.includes("Couldn't read these settings."), `several failed: the banner title is the page's own words (got: ${said.slice(0, 160)})`);
+    assert.ok(said.includes("Nothing was changed. Close and open Settings to try again."), `several failed: Updates' unchanged sentence is said (got: ${said.slice(0, 200)})`);
+    assert.equal((said.match(/Nothing was changed\./g) ?? []).length, 2, `several failed: each unique unchanged sentence is said once (got: ${said.slice(0, 200)})`);
+    assert.equal(said.includes("boom"), false, `several failed: the banner never carries the server's raw error text (got: ${said.slice(0, 160)})`);
+    assert.equal(said.includes("Couldn't read this setting."), false, "several failed: no single form's own title is drawn");
+    assert.equal(said.includes("Couldn't read this machine's update settings."), false, "several failed: no single form's own title is drawn");
   }
 });

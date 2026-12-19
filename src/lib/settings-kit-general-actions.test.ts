@@ -231,6 +231,22 @@ function textAt(out: string, mark: string): string {
   return out.slice(start).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** The first input tag inside the element started by data-item="<mark>". */
+function inputAt(out: string, mark: string): string {
+  const at = out.indexOf(`data-item="${mark}"`);
+  assert.ok(at >= 0, `no element marked ${mark}`);
+  const m = /<input\b[^>]*>/.exec(out.slice(at));
+  assert.ok(m, `no input inside ${mark}`);
+  return m[0];
+}
+
+/** A row's own why line text, by its id (entities decoded). */
+function whyAt(out: string, id: string): string {
+  const m = new RegExp(`<span[^>]*id="${id}"[^>]*>([^<]*)</span>`).exec(out);
+  assert.ok(m, `no line #${id}`);
+  return m[1]!.replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
+}
+
 function reset(): void {
   const s = helper.generalUiSetters;
   s.stopRestartWait(false);
@@ -492,6 +508,42 @@ test("built-in Release Notes is a fact-part disclosure (Kit 87): offered only wh
   releaseNotes(json({ title: "Release notes", markdown: "# Notes", url: null }));
   await reading;
   assert.equal(readingScreen.disclosure.disabled(), null, "enabled again once the notes are read");
+});
+
+test("Auto-upgrade (GEN-075) is off and unchecked while holding a release, and off with the copy's reason on a check-only copy", async () => {
+  reset();
+  const normal = standIn(baseRoutes({ updates: () => updates({ settings: { source: { kind: "stable" }, autoCheck: true, autoUpgrade: true } }) }));
+  const forms = formsOver(normal.t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, normal.t);
+  const page = () => render(forms, screen);
+  let out = page();
+  let input = inputAt(out, "general.auto-upgrade");
+  assert.equal(/\sdisabled(?:=""|\s|>|\/)/.test(input), false, "normal copy: the switch is enabled");
+  assert.match(input, /\schecked(?:=""|\s|>|\/)/, "normal copy: checked reflects the saved on value");
+  assert.equal(out.includes("Off while you hold a release."), false, "normal copy: no hold note");
+
+  // Held release: off and disabled with today's note, drawn unchecked even though the draft held it on.
+  formOf(forms, "Updates").field("general.update-source").pick({ kind: "release", tag: "v0.18.2" } as never);
+  out = page();
+  input = inputAt(out, "general.auto-upgrade");
+  assert.match(input, /\sdisabled(?:=""|\s|>|\/)/, "held release: the switch is disabled");
+  assert.equal(/\schecked(?:=""|\s|>|\/)/.test(input), false, "held release: the switch is drawn unchecked");
+  assert.equal(whyAt(out, "setting-general.auto-upgrade-why"), "Off while you hold a release.", "held release: today's note under the switch");
+  assert.equal(out.includes("When a check finds an update"), false, "held release: today's hint is replaced by the note");
+
+  // Check-only copy: off and disabled with the copy's own reason.
+  reset();
+  const whyNot = "This copy runs from a worktree, so it updates with git, not from here.";
+  const checkOnly = standIn(baseRoutes({ updates: () => updates({ running: running({ canUpgrade: false, whyNot }) }) }));
+  const forms2 = formsOver(checkOnly.t);
+  await Promise.all(forms2.map((f) => f.load()));
+  const screen2 = helper.screenOver(forms2, checkOnly.t);
+  out = render(forms2, screen2);
+  input = inputAt(out, "general.auto-upgrade");
+  assert.match(input, /\sdisabled(?:=""|\s|>|\/)/, "check-only: the switch is disabled");
+  assert.equal(whyAt(out, "setting-general.auto-upgrade-why"), whyNot, "check-only: the copy's reason under the switch");
+  assert.equal(/\schecked(?:=""|\s|>|\/)/.test(input), false, "check-only: never checked");
 });
 
 test("Done is the per-placement label on the move dialog's cancel-preview ButtonRow (Kit 82), and closes the finished dialog", async () => {

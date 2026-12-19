@@ -345,23 +345,36 @@ export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX
 }
 
 /**
- * Upgrade automatically: the kit switch row, with today's hold note while the draft's source is a held release (the one
- * dynamic condition the row's words need; disabling it on a check-only copy or while holding a release waits on Kit).
+ * Upgrade automatically: the kit switch row, off with today's note while the draft's source is a held release, and off
+ * with the copy's own reason on a check-only copy (GEN-075, as today). The kit row has no screen-driven enabled
+ * condition: the field binding is wrapped so it is disabled with its reason and drawn unchecked while holding, and its
+ * pick is ignored while held or check-only.
  */
 export function AutoUpgradeEditor(p: EditorProps<"general.auto-upgrade">): JSX.Element {
   const field = p.fields["general.auto-upgrade"];
   const form = field.form as unknown as FormBinding<any>;
   const source = () => form.field("general.update-source" as never).value() as { kind?: string } | undefined;
   const holds = (): boolean => source()?.kind === "release";
+  const copyWhyNot = (): string | null => {
+    const r = updatesState()?.running;
+    return r && !r.canUpgrade ? (r.whyNot ?? "This copy can't upgrade itself.") : null;
+  };
+  const why = (): string | null => (holds() ? "Off while you hold a release." : copyWhyNot());
+  const shown: FieldBinding<boolean> = {
+    ...field,
+    disabled: () => field.disabled() ?? why(),
+    value: () => (holds() ? false : field.value()),
+    pick: (v) => {
+      if (holds() || updatesState()?.running.canUpgrade === false) return;
+      field.pick(v);
+    },
+  };
   return (
     <div data-item="general.auto-upgrade" aria-busy={!form.loaded() && form.loadError() === null ? "true" : undefined}>
       <SwitchRow
-        field={field}
-        copy={{ hint: "When a check finds an update, we install it and restart Sova. Chats keep running and move to the new code when they're idle." }}
+        field={shown}
+        copy={holds() ? {} : { hint: "When a check finds an update, we install it and restart Sova. Chats keep running and move to the new code when they're idle." }}
       />
-      <Show when={holds()}>
-        <p class="field-hint">Off while you hold a release.</p>
-      </Show>
     </div>
   );
 }

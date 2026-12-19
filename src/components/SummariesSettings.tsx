@@ -15,7 +15,6 @@ import { PageView, type FormWords, type PageWords } from "./form/page";
 import { readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { Banner, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
-import "./SummariesSettings.css";
 
 /** The words each form's failures are said in (SUM-005, SUM-013, SUM-018, SUM-027). */
 export const SUMMARIES_WORDS: PageWords = (form): FormWords =>
@@ -208,7 +207,7 @@ export function screenOver(forms: readonly FormBinding<any>[]) {
             <div>
               <button
                 type="button"
-                class="button button-sm summaries-shorten"
+                class="button button-sm"
                 data-item="summaries.shorten-titles"
                 disabled={running() || !count()}
                 aria-busy={running() ? "true" : undefined}

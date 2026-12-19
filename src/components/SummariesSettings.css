@@ -1,6 +1,0 @@
-/* ---- SETTINGS · SUMMARIES (SummariesSettings.tsx). The Long titles block's Shorten Long Titles button. On a phone
-   the brief lays it full width as a 44px target; on a wider panel it stays today's small button. ---- */
-
-@media (max-width: 767px) {
-  .settings-panel .summaries-shorten { width: 100%; min-height: var(--tap-min); }
-}

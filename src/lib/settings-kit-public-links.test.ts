@@ -19,6 +19,7 @@ import "./settings-kit/all-declarations.test.helper";
 
 const screen = await loadR1Screen("public-links", {
   component: new URL("../components/PublicLinksSettings.tsx", import.meta.url),
+  helper: new URL("../components/PublicLinksSettings.r1.test.helper.tsx", import.meta.url),
   words: "PUBLIC_LINKS_WORDS",
   views: "PUBLIC_LINKS_VIEWS",
   editors: "PUBLIC_LINKS_EDITORS",

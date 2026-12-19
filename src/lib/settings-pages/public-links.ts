@@ -39,7 +39,7 @@ export const PAGE = {
             "public-links.route#unreadable-save",
           ],
         },
-        { view: "candidate", parts: ["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"] },
+        { view: "candidate", parts: ["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"], actions: ["public-links.verify"] },
         {
           view: "verify",
           parts: [
@@ -58,7 +58,7 @@ export const PAGE = {
     {
       id: "where",
       title: "Where links open",
-      items: [{ editor: "route", settings: ["public-links.route"] }],
+      items: [{ editor: "route", settings: ["public-links.route"], actions: ["public-links.setup-chat"] }],
     },
     {
       id: "free",

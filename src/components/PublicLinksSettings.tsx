@@ -18,17 +18,20 @@ import { route } from "../lib/settings-kit/http";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { closeSettings } from "../lib/settings-nav";
 import { copyText } from "../lib/ui-state";
-import { PageView, type PageWords } from "./form/page";
+import { PageView, type MultiFormWords } from "./form/page";
 import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { Banner, Chip, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
 
 /** The words each form's banners say (PUB-007, PUB-110, PUB-054): the setting's, and the visitor switches' own. */
-export const PUBLIC_LINKS_WORDS: PageWords = (form: FormStatus) =>
-  form.label === "Visitor logging"
-    ? { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save visitor logging." }
-    : { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save the public links setting." };
+export const PUBLIC_LINKS_WORDS: MultiFormWords = Object.assign(
+  (form: FormStatus) =>
+    form.label === "Visitor logging"
+      ? { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save visitor logging." }
+      : { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save the public links setting." },
+  { readFailedPage: "Couldn't read the public links setting." },
+);
 
 type Tone = "success" | "warn" | "error" | "info";
 /** The Address state chip's part, by its word (PUB-010…PUB-019). */
@@ -789,4 +792,3 @@ export function PublicLinksSettingsSection() {
   return <PageView page={PAGE} forms={[publicLinksForm, visitorLoggingForm]} words={PUBLIC_LINKS_WORDS} views={PUBLIC_LINKS_VIEWS} editors={PUBLIC_LINKS_EDITORS} />;
 }
 
-export { PUBLIC_LINKS_STATES } from "./PublicLinksSettings.states";

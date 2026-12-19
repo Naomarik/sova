@@ -7,7 +7,7 @@ import { fetchMeshResync } from "../lib/api";
 import { agoTime, relativeTime } from "../lib/format";
 import { meshPeers, sessionHrefOn } from "../lib/mesh";
 import { type MeshResync, resyncView } from "../lib/mesh-resync";
-import { keyOf, needsCloudflared, needsTurnOn, opensAtOptions, opensAtSections, currentLine, STATE_WORDS, TURN_ON_QUESTION, type OpensAtKey, type OpensAtSetupKind } from "../lib/opens-at";
+import { keyOf, needsCloudflared, needsTurnOn, opensAtSections, currentLine, STATE_WORDS, TURN_ON_QUESTION, type OpensAtKey, type OpensAtSetupKind } from "../lib/opens-at";
 import { gatewayBehind, gatewayBehindText, gatewayResync, PIN_OF, publicLinksInfo, sourceLabel, stateChip, WEB_SERVER_FRONTS } from "../lib/public-links";
 import { publicLinksForm, visitorLoggingForm } from "../lib/public-links-draft";
 import { normalizeUrl } from "../lib/settings-forms/public-links";
@@ -134,6 +134,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
       running: base.running,
       error: () => err.get(),
       disabled: base.disabled,
+      asking: () => base.asking(),
+      typed: () => base.typed(),
+      input: (raw: string) => base.input(raw),
     };
   };
   const act = (id: keyof typeof PUBLIC_LINKS, run: (t: Transport) => Promise<SaveOutcome>, disabled: () => string | null = waits) =>
@@ -295,11 +298,14 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   const routeOptions = (): CompositeOption<unknown>[] => {
     const i = info();
     if (!i) return [];
-    return opensAtOptions(opensAtSections(i, { selected: selectedRoute(), withOff: true })).map((opt) => {
+    return opensAtSections(i, { selected: selectedRoute(), withOff: true }).flatMap((section) =>
+      section.options.map((opt) => {
       const common = {
         key: optionPart(opt.key),
         label: opt.label,
-        hint: opt.note ? `${opt.hint} ${opt.note}` : opt.hint,
+        hint: opt.hint,
+        ...(opt.note ? { note: opt.note } : {}),
+        group: section.title,
         ...(opt.badge ? { badge: opt.badge } : {}),
         chip: () => opt.stateWord ?? STATE_WORDS[opt.state],
         is: () => selectedRoute() === opt.key,
@@ -314,7 +320,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           },
         };
       return { ...common, value };
-    });
+      }),
+    );
   };
 
   /** Pressed through the row, which asks the declaration's question first (the row's own confirm). */
@@ -742,7 +749,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
       <Show when={info()}>
         {(_) => (
           <div class="stack-2 opens-at">
-            <CompositeChoice field={routeField(p.fields["public-links.route"])} options={routeOptions()} legend="Where links open" />
+            <CompositeChoice field={routeField(p.fields["public-links.route"])} options={routeOptions()} labelledBy="settings-public-links-where-title" />
             <p class="field-hint">Applies to every link from this computer.</p>
           </div>
         )}

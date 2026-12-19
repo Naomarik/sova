@@ -36,6 +36,9 @@ const failedAction = (id: keyof typeof PUBLIC_LINKS, message: string): ActionBin
   running: () => false,
   error: () => ({ message, partial: false }),
   disabled: () => null,
+  asking: () => null,
+  typed: () => "",
+  input: () => {},
 });
 /** A button the host menu offers (Resync): pressable. */
 const readyAction = (id: keyof typeof PUBLIC_LINKS): ActionBinding => ({ ...failedAction(id, ""), error: () => null });
@@ -220,6 +223,12 @@ export const PUBLIC_LINKS_STATES = {
     { file: { version: 1, route: { via: { nodeId: "nOld" } } }, gateways: [], share: { state: "configured", source: "gateway", via: "old-mini", publicUrl: null } },
     routeTo({ via: { nodeId: "nOld" } }),
   ),
+  "two gateways offered": state(["public-links.route#through-gateway"], {
+    gateways: [
+      { nodeId: "nVps", peer: "vps", publicUrl: "https://vps.example.com" },
+      { nodeId: "nHome", peer: "home", publicUrl: "https://home.example.com" },
+    ],
+  }),
   "through another computer, no gateway picked": state(["public-links.route#pick-gateway"], {}, routeTo({ via: { nodeId: "" } })),
   "a setup chat that failed": state(["public-links.setup-chat#failed"], {}, undefined, {
     actions: { "public-links.setup-chat": failedAction("public-links.setup-chat", "The chat couldn't start. Nothing was set up.") },

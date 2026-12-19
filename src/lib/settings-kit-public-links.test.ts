@@ -309,6 +309,7 @@ const sectionOf = (out: string, id: string): string => {
 
 test("an editor under a section of its own name is named by that heading, whose words show once", async () => {
   for (const [state, id, mark, heading] of [
+    ["free, not turned on", "where", "public-links.route", "Where links open"],
     ["this host as the gateway, unreachable", "gateway", "public-links.gateway", "Gateway on this host"],
     ["a new Cloudflare Account", "account", "public-links.account", "Cloudflare Account"],
   ] as const) {
@@ -348,6 +349,28 @@ test("item 40b: the ingress port row and the Gateway on this host section show o
   for (const [name, out] of [["Free", free], ["Account", account], ["Through", via]] as const)
     assert.equal(sections(out).includes("gateway"), false, `${name}: no Gateway on this host section`);
   assert.equal(gateway.includes('data-item="public-links.gateway"'), true, "the gateway editor draws on its route");
+});
+
+test("the route chooser draws its four option groups, the Through gateway's note under its hint, and unique ids for two gateways (Kit item 108)", async () => {
+  const free = sectionOf(await drawn("free, not turned on"), "where");
+  const titles = [...free.matchAll(/<p class="choice-group-title"[^>]*>([^<]*)<\/p>/g)].map((m) => textOf(m[1]!));
+  assert.deepEqual(titles, ["Cloudflare", "Tailscale", "Your own web server", "Off"], "the four visible option group titles, in order");
+  for (const m of free.matchAll(/<div class="choice-group" role="group" aria-labelledby="([^"]+)"><p class="choice-group-title" id="([^"]+)">/g))
+    assert.equal(m[1], m[2], "each group is named by its own title");
+  assert.equal((free.match(/class="choice-group"/g) ?? []).length, 4, "four titled groups");
+  // The Through option's note is its own line under the hint, not folded into the hint.
+  const via = sectionOf(await drawn("through another computer, its gateway asleep"), "where");
+  const viaCard = [...via.matchAll(/<label class="choice" data-item="public-links\.route#through-gateway"[\s\S]*?<\/label>/g)].map((m) => m[0]!);
+  assert.equal(viaCard.length, 1);
+  assert.match(viaCard[0]!, /<span class="choice-desc" id="[^"]+-desc">Links go over Tailscale to vps\. vps must be on for them to open\.<\/span>/);
+  assert.match(viaCard[0]!, /<span class="choice-desc choice-note" id="[^"]+-note">vps serves these with its own web server \(Your own domain\)\.<\/span>/);
+  // Two gateways offered: both options carry the one parity mark, with distinct DOM ids (Kit 108's id fix).
+  const two = sectionOf(await drawn("two gateways offered"), "where");
+  const twoCards = [...two.matchAll(/<label class="choice" data-item="public-links\.route#through-gateway"[\s\S]*?<\/label>/g)].map((m) => m[0]!);
+  assert.equal(twoCards.length, 2);
+  const labelIds = twoCards.map((c) => /aria-labelledby="([^"]+)"/.exec(c)?.[1] ?? "");
+  assert.equal(new Set(labelIds).size, 2, "the two Through options have distinct DOM ids");
+  for (const id of labelIds) assert.ok(id && two.includes(`id="${id}"`), `the radio's label id ${id} is in the page`);
 });
 
 // ---- The route chooser on the kit's composite choice (item 47): choosing each route through the real binding ----

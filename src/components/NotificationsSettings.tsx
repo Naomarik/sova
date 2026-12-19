@@ -74,7 +74,7 @@ function ThisDevice(props: { source: NotificationsViewSource }) {
             </p>
           }
         >
-          <div class="push-this-device notifications-this-device">
+          <div class="push-this-device notifications-this-device" data-item="notifications.this-device#block">
             <p class="push-status" data-item="notifications.this-device">
               <Chip tone={on() ? "success" : undefined}>{words().word}</Chip>
               <span>{words().line}</span>
@@ -101,6 +101,7 @@ function Devices(props: { source: NotificationsViewSource }) {
   const result = () => source.testResult();
   return (
     <Show when={info()}>
+      <div data-item="notifications.devices#block">
       <Show when={devices().length > 0} fallback={<p class="field-hint" data-item="frame:notifications#empty">No devices yet.</p>}>
         <ul class="push-devices notifications-devices" data-item="notifications.devices">
           <For each={devices()}>
@@ -138,6 +139,7 @@ function Devices(props: { source: NotificationsViewSource }) {
           </p>
         )}
       </Show>
+      </div>
     </Show>
   );
 }

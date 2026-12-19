@@ -276,7 +276,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "keyboard": [],
   "mesh": [],
   "public-links": [],
-  "outreach": [],
+  "outreach": [["sender-numbers","Sender numbers",1,["outreach.sender","outreach.numbers"]],["manage","",1,["outreach.labels","outreach.reconnect","outreach.pause-sender","outreach.start-sender","outreach.check","outreach.link-phone","outreach.unlink"]],["defaults","Defaults",1,["outreach.accept-from","outreach.paused"]]],
   "voice": [],
   "experimental": [],
 };

@@ -62,8 +62,8 @@ import { Banner, Chip } from "./ui";
 export const OUTREACH_WORDS: FormWords = {
   readFailed: "Outreach settings can't be read.",
   saveFailed: "Outreach wasn't saved:",
-  readUnchanged: "",
-  saveUnchanged: "",
+  readUnchanged: "Nothing was changed.",
+  saveUnchanged: "Nothing was changed.",
 };
 
 const isLocalRoute = (s: SenderRoute): boolean => !!s && typeof s === "object" && "local" in s;
@@ -896,6 +896,18 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   return screen;
 }
 
+/** The page's own rows for the six declared actions: hidden, because the manage card draws each button itself. */
+const hiddenAction = (id: keyof typeof OUTREACH): ActionBinding =>
+  createAction(OUTREACH[id] as Action, async () => done, pageTransport, solidCells, { hidden: () => true });
+export const OUTREACH_ACTIONS: Readonly<Record<string, ActionBinding>> = {
+  "outreach.reconnect": hiddenAction("outreach.reconnect"),
+  "outreach.pause-sender": hiddenAction("outreach.pause-sender"),
+  "outreach.start-sender": hiddenAction("outreach.start-sender"),
+  "outreach.check": hiddenAction("outreach.check"),
+  "outreach.link-phone": hiddenAction("outreach.link-phone"),
+  "outreach.unlink": hiddenAction("outreach.unlink"),
+};
+
 /** Each form's screen parts, by its form: an editor finds its form's parts here. */
 const SCREENS = new WeakMap<object, ReturnType<typeof screenOver>>();
 const screenOf = (f: { form: unknown }) => {
@@ -992,7 +1004,7 @@ export function OutreachSettingsSection() {
     ),
   );
 
-  return <PageView page={PAGE} forms={[outreachForm, outreachPausedForm]} words={OUTREACH_WORDS} views={OUTREACH_VIEWS} editors={OUTREACH_EDITORS} />;
+  return <PageView page={PAGE} forms={[outreachForm, outreachPausedForm]} words={OUTREACH_WORDS} views={OUTREACH_VIEWS} editors={OUTREACH_EDITORS} actions={OUTREACH_ACTIONS} />;
 }
 
 /** The link poll is the only timer that counts as busy for the live read: never while a link is being read every second. */
@@ -1001,5 +1013,3 @@ const outreachLinkRunning = (): boolean => {
   return p === "starting" || p === "waiting";
 };
 
-/** The screen's named states for rule R1's render check, re-exported by the component. */
-export { OUTREACH_STATES } from "./OutreachSettings.states";

@@ -1,6 +1,6 @@
 import type { OutreachInfo, SenderEntry, SenderStatus } from "../../shared/outreach";
 import type { ActionBinding, FormBinding, PartBinding, PartSpec, SaveOutcome } from "../../shared/settings-kit";
-import type { R1State } from "../lib/settings-kit/r1.test.helper";
+import type { R1State } from "./settings-kit/r1.test.helper";
 import {
   noteOutreachInfo,
   noteOutreachSenders,
@@ -14,11 +14,13 @@ import {
   setPhoneError,
   setUnlinked,
   setUnlinkConfirming,
-} from "../lib/outreach";
-import { labelPart, NEW_NAME, NEW_SOCKET, resetOutreachParts, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "../lib/outreach-parts";
-import { createAction } from "../lib/settings-kit/actions";
-import { pageTransport, solidCells } from "../lib/settings-kit/solid";
-import { screenOver } from "./OutreachSettings";
+} from "./outreach";
+import { labelPart, NEW_NAME, NEW_SOCKET, resetOutreachParts, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { createAction } from "./settings-kit/actions";
+import { pageTransport, solidCells } from "./settings-kit/solid";
+import { OUTREACH_ACTIONS, OUTREACH_EDITORS, OUTREACH_VIEWS, OUTREACH_WORDS, screenOver } from "../components/OutreachSettings";
+
+export { OUTREACH_ACTIONS, OUTREACH_EDITORS, OUTREACH_VIEWS, OUTREACH_WORDS };
 
 /**
  * Settings → Outreach's named states for rule R1's render check (src/lib/settings-kit-r1-outreach.test.ts): each

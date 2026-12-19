@@ -3,14 +3,17 @@
 // src/lib/settings-kit/r1.test.helper.ts: its page drawn by the kit's PageView over its two forms in every state,
 // and in the screen's own named states (src/components/OutreachSettings.states.ts: the roster, add form, sender
 // states, link/unlink flows, accept-from mode and the staged form's save failure), every parity item found by its
-// mark. First run in a fresh checkout compiles the kit's TSX for Solid's SSR build; later runs reuse
+// mark. The named states live in settings-kit-r1-outreach.test.helper.tsx (never in the app's own modules);
+// first run in a fresh checkout compiles the kit's TSX for Solid's SSR build; later runs reuse
 // .cache/settings-kit-ssr by content hash.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("outreach", {
-  component: new URL("../components/OutreachSettings.tsx", import.meta.url),
+  component: new URL("./settings-kit-r1-outreach.test.helper.tsx", import.meta.url),
   words: "OUTREACH_WORDS",
   views: "OUTREACH_VIEWS",
   editors: "OUTREACH_EDITORS",
+  actions: "OUTREACH_ACTIONS",
   states: "OUTREACH_STATES",
+  primeFrom: "default this host",
 });

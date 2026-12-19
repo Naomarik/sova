@@ -20,10 +20,11 @@ import { PAGE } from "./settings-pages/outreach";
 import "./settings-kit/all-declarations.test.helper";
 
 const screen = await loadR1Screen("outreach", {
-  component: new URL("../components/OutreachSettings.tsx", import.meta.url),
+  component: new URL("./settings-kit-r1-outreach.test.helper.tsx", import.meta.url),
   words: "OUTREACH_WORDS",
   views: "OUTREACH_VIEWS",
   editors: "OUTREACH_EDITORS",
+  actions: "OUTREACH_ACTIONS",
   states: "OUTREACH_STATES",
 });
 
@@ -101,6 +102,16 @@ test("the staged form reads the file and saves sender, acceptFrom, numbers and l
   });
   assert.ok(!form.dirty());
   assert.equal((form.field("outreach.labels").value() as Record<string, string>).local, "Lobby");
+});
+
+test("each staged composite with nothing stored reads its default (off, empty list, empty map, no other host)", async () => {
+  const { form } = await loaded({ sender: "off" });
+  assert.equal(form.field("outreach.sender").value(), "off");
+  assert.deepEqual(form.field("outreach.numbers").value(), []);
+  assert.deepEqual(form.field("outreach.labels").value(), {});
+  assert.deepEqual(form.field("outreach.accept-from").value(), []);
+  assert.equal(form.problem(), null);
+  assert.deepEqual(await form.save(), { status: "skipped", why: "clean" });
 });
 
 test("a refused save keeps the edits in the server's words and the saved values", async () => {
@@ -233,8 +244,8 @@ test("the screen's failures say today's words, never the kit's", () => {
   const words = screen.words as unknown as Record<string, string>;
   assert.equal(words.readFailed, "Outreach settings can't be read.");
   assert.equal(words.saveFailed, "Outreach wasn't saved:");
-  assert.equal(words.readUnchanged, "");
-  assert.equal(words.saveUnchanged, "");
+  assert.equal(words.readUnchanged, "Nothing was changed.");
+  assert.equal(words.saveUnchanged, "Nothing was changed.");
 });
 
 test("the page has J's three sections in order: Sender numbers, the manage card (unheaded) and Defaults", () => {
@@ -256,7 +267,7 @@ async function drawn(state: string): Promise<string> {
   const forms = formsOver(FORMS.outreach as never);
   for (const f of forms) await f.load();
   const b = await screen.states![state]!.enter({ forms });
-  return renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: b.views ?? screen.views, editors: screen.editors })) as never)
+  return renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: b.views ?? screen.views, editors: screen.editors, actions: b.actions ?? screen.actions })) as never)
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 }

@@ -23,7 +23,18 @@ export const PAGE = {
     },
     {
       id: "manage",
-      items: [{ editor: "manage", settings: ["outreach.labels"] }],
+      items: [
+        { editor: "manage", settings: ["outreach.labels"] },
+        // The manage card draws these buttons itself (its own control rows and the linking/unlinking flows); the page
+        // places their declared actions in this section so the find box opens a hit on one here. The page's own rows
+        // for them are hidden (OUTREACH_ACTIONS).
+        { button: "outreach.reconnect" },
+        { button: "outreach.pause-sender" },
+        { button: "outreach.start-sender" },
+        { button: "outreach.check" },
+        { button: "outreach.link-phone" },
+        { button: "outreach.unlink" },
+      ],
     },
     {
       id: "defaults",

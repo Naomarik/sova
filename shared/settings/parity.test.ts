@@ -22,10 +22,17 @@ const left = JSON.parse(readFileSync(join(import.meta.dirname, "undeclared.json"
 /** Screens and frames whose items may still be unmapped. */
 const undeclared = new Set([...left.screens, ...left.frames]);
 
-/** What the screen's frame (Stage 2's page list) holds, never a setting: an item mapped there names one of these. */
-const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty", "search", "scope"] as const;
-/** The dialog's own shell has a few parts no screen has: its size and folding, the rail of screens, the footer (Save Changes, Cancel, Close and the status), and what closing asks. */
-const SHELL_PARTS = ["layout", "rail", "footer", "close"] as const;
+/**
+ * What the screen's frame (Stage 2's page list) holds, never a setting: an item mapped there names one of these. `where`:
+ * the line beside a heading saying where it is kept, how it saves and when it applies (al_1 a8).
+ */
+const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty", "search", "scope", "where"] as const;
+/**
+ * The dialog's own shell has a few parts no screen has: its size and folding, the rail of screens, the note under the
+ * rail saying how many screens are below and in which group (`rail-more`, al_1 a6), the footer (Save Changes, Cancel,
+ * Close and the status), and what closing asks.
+ */
+const SHELL_PARTS = ["layout", "rail", "rail-more", "footer", "close"] as const;
 /** The frame's own controls: the screen's search box, and its scope (which project, account or link it shows). Each keeps nothing. */
 const FRAME_CONTROLS = ["search", "scope"] as const;
 /**
@@ -231,6 +238,12 @@ test("every way into Settings listed is one today's inventory shows", () => {
   assert.ok(targetProblem(wayIn("way:nowhere"), "way:nowhere"));
   assert.ok(targetProblem({ kind: "button", text: "x", to: "way:gear" }, "way:gear"));
   assert.equal(targetProblem({ kind: "state", text: "x", to: "frame:shell#footer" }, "frame:shell#footer"), null);
+  // Frame's parts: the shell's search box and its rail note; each screen's heading and its where line.
+  assert.equal(targetProblem({ kind: "control", text: "x", to: "frame:shell#search" }, "frame:shell#search"), null);
+  assert.equal(targetProblem({ kind: "state", text: "x", to: "frame:shell#rail-more" }, "frame:shell#rail-more"), null);
+  assert.ok(targetProblem({ kind: "state", text: "x", to: "frame:general#rail-more" }, "frame:general#rail-more"));
+  for (const screen of SCREENS)
+    for (const part of ["heading", "where"]) assert.equal(targetProblem({ kind: "state", text: "x", to: `frame:${screen}#${part}` }, `frame:${screen}#${part}`), null, `frame:${screen}#${part}`);
   assert.ok(targetProblem({ kind: "state", text: "x", to: "frame:general#footer" }, "frame:general#footer"));
 });
 

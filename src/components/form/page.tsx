@@ -7,9 +7,9 @@
  * Marks: the page root `frame:<screen>#form`, the intro `frame:<screen>#intro`, while a form is read a polite
  * status `frame:<screen>#loading` (each row says it waits, too), each form's failed read at the top
  * `frame:<screen>#load-error`, its failed save `#save-error` and a landed save's notes `#save-notes` after the
- * sections, a section `data-section="<id>"`, an item's address
- * `data-address`. The where-and-when line of a section heading is the frame's (`span.sec-scope[data-when]`, empty
- * until its words function lands).
+ * sections, a section `data-section="<id>"` and its heading `frame:<screen>#section-<id>` (a titled section only),
+ * an item's address `data-address`. The where-and-when line of a section heading is the frame's
+ * (`span.sec-scope[data-when]`, empty until its words function lands).
  */
 import { For, Match, Show, Switch, type JSX } from "solid-js";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
@@ -209,7 +209,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   const s = props.section;
   const screen = props.view.page.screen;
   const title = (t: string) => (
-    <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} tabindex="-1">
+    <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} data-item={`frame:${screen}#section-${s.id}`} tabindex="-1">
       {t}
     </h3>
   );

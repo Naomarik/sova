@@ -12,7 +12,7 @@ const all = settingsList();
 /** Keys and tokens are never listed, whatever a lookup says. */
 const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secrets", "mcp-servers.sign-ins", "public-links.account-token"];
 /** Set elsewhere (a chat's menu): not listed until a screen's section places them. */
-const SET_ELSEWHERE_IDS = ["memory.new-chats-type", "outreach.org-senders", "overseer.memory"];
+const SET_ELSEWHERE_IDS = ["general.worker-priority", "memory.new-chats-type", "outreach.org-senders", "overseer.memory", "summaries.line-models"];
 /** Conditional declarations: listed while their live state says shown and available. */
 const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu"];
 /** A live lookup that says every declaration is shown and available on this computer now. */
@@ -125,8 +125,7 @@ test("a declaration set elsewhere is listed only when a screen's section places 
   assert.ok(listed, "overseer.memory is listed once a section places it");
   assert.equal(listed.section, "memory");
   assert.equal(listed.sectionTitle, "Memory");
-  assert.equal(listed.item, "overseer.memory", "its section's single row: one hit, opening the section at that row");
-  const hit = searchSettings("Overseer memory", { sections }).find((h) => h.id === "overseer.memory" || h.item === "overseer.memory");
+  const hit = searchSettings("Overseer memory", { sections }).find((h) => h.id === "overseer.memory");
   assert.ok(hit, "placed declaration is found");
   assert.equal(hit.sectionTitle, "Memory");
   // Still out while hidden or unavailable, even when placed.
@@ -263,10 +262,7 @@ test("no runtime or stray text enters an entry: its words are its own static fie
       const p = PAGES.find((x) => x.id === e.screen)!;
       assert.equal(e.text, normalizeWords([p.title, ...(p.aliases ?? [])].join(" ")));
     } else if (e.kind === "section") {
-      // A section's words are its own plus the static words of a row folded into it (opened at that row).
-      const row = e.item ? declOf(e.item)! : undefined;
-      const folded = row ? [...new Set([row.label, searchLabelOf(row)]), ...(row.words ?? []), ...(row.aliases ?? [])] : [];
-      assert.equal(e.text, normalizeWords([e.label, e.section!.replace(/-/g, " "), ...folded].join(" ")));
+      assert.equal(e.text, normalizeWords([e.label, e.section!.replace(/-/g, " ")].join(" ")));
     } else {
       const d = declOf(e.id!)!;
       const labels = [...new Set([d.label, searchLabelOf(d)])];

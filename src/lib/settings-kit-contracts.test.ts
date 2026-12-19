@@ -103,6 +103,14 @@ export const editorFields = (p: EditorProps<"alignment.review" | "alignment.styl
   p.fields["alignment.review"].value(),
   p.fields["alignment.style"].value(),
 ];
+// Change 7 (item 56b): an editor also gets its form's `part`, so it binds a composite's parts through the same form
+// (their typed text, rule, dirty and save are the form's), never by reaching into a field's form.
+export const editorPartOf = (p: EditorProps<"public-links.gateway">): PartBinding<number> => p.part("public-links.gateway", { key: "port", label: "Local port", kind: "number" });
+// Hand-made props with fields alone are refused: they miss the form's part (copy is optional).
+// @ts-expect-error an editor's props carry its form's part
+export const EDITOR_NO_PART: EditorProps<"alignment.review"> = { fields: {} as never };
+// @ts-expect-error a part's spec reads its own composite's value, as form.part does
+export const editorPartWrongWhole = (p: EditorProps<"public-links.gateway">) => p.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

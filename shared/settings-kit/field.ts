@@ -347,5 +347,10 @@ export interface ButtonRowProps {
  */
 export interface EditorProps<Ids extends SettingOnlyId> {
   fields: { readonly [I in Ids]: FieldBinding<ValueOf<I>> };
+  /**
+   * One part of one of its settings, bound by its form (`FormBinding.part`): the Editor host passes its own form's
+   * `part`, so an editor's parts are the form's (their typed text, rule, dirty and save are the form's).
+   */
+  part<I extends Ids, P>(id: I, spec: PartSpec<ValueOf<I>, P>): PartBinding<P>;
   copy?: Readonly<Record<string, string>>;
 }

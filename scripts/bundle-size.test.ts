@@ -159,27 +159,95 @@ test("a screen's open cost adds every recursive on-mount import() chunk, each fi
   assert.equal(new Set(screen.files).size, screen.files.length, "no file counted twice");
 });
 
-test("a dynamic import marked user-action is left out of a screen's open cost; an unmarked one counts", () => {
-  const dist = settingsFixture();
-  const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {
+/** A screen with a user-action import and an unmarked on-mount import, plus optional user-action registry and test. */
+function userActionFixture(opts: { source?: string; registry?: Record<string, string> | null; test?: string | null } = {}) {
+  const root = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(root, "assets", "sova-chunks.json"), "utf8")) as {
     graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }>;
   };
   const node = (module: string | null, imports: string[] = [], dynamic: string[] = [], css: string[] = []) => ({ module, modules: module ? [module] : [], imports, dynamic, css });
-  manifest.graph["/assets/screen.js"] = { ...node("src/components/Screen.tsx", ["/assets/helper.js", "/assets/vendor.js", "/assets/part.js"], ["/assets/action.js", "/assets/mount.js"]), css: [] };
+  manifest.graph["/assets/screen.js"] = node("src/components/Screen.tsx", ["/assets/helper.js", "/assets/vendor.js", "/assets/part.js"], ["/assets/action.js", "/assets/mount.js"]);
   manifest.graph["/assets/action.js"] = node("src/components/Action.tsx");
   manifest.graph["/assets/mount.js"] = node("src/components/Mount.tsx");
-  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify(manifest));
-  for (const file of ["action.js", "mount.js"]) writeFileSync(join(dist, "assets", file), `/* ${file} */\n`.repeat(20));
-  mkdirSync(join(dist, "src", "components"), { recursive: true });
+  writeFileSync(join(root, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  for (const file of ["action.js", "mount.js"]) writeFileSync(join(root, "assets", file), `/* ${file} */\n`.repeat(20));
+  mkdirSync(join(root, "src", "components"), { recursive: true });
+  mkdirSync(join(root, "scripts"), { recursive: true });
   writeFileSync(
-    join(dist, "src", "components", "Screen.tsx"),
-    'const onAction = () => import(/* user-action */ "./Action");\nconst onMount = () => import("./Mount");\nexport { onAction, onMount };\n',
+    join(root, "src", "components", "Screen.tsx"),
+    opts.source ?? 'const onAction = () => import(/* user-action */ "./Action");\nconst onMount = () => import("./Mount");\nexport { onAction, onMount };\n',
   );
-  const load = measureSettings(dist, dist)!;
+  if (opts.registry !== null) writeFileSync(join(root, "scripts", "user-action-imports.json"), JSON.stringify(opts.registry ?? { "src/components/Screen.tsx:./Action": "src/user-action.test.ts" }));
+  if (opts.test !== null) writeFileSync(join(root, "src", "user-action.test.ts"), opts.test ?? 'test("user-action ./Action: not requested on open, requested after the click", () => {});\n');
+  return root;
+}
+
+test("a dynamic import marked user-action is left out of a screen's open cost; an unmarked one counts", () => {
+  const root = userActionFixture();
+  const load = measureSettings(root, root)!;
   const screen = load.later.find((c) => c.name === "src/components/Screen.tsx")!;
   assert.deepEqual(screen.entry.files, ["/assets/part.js", "/assets/screen.js"]);
   assert.deepEqual(screen.onMount.files, ["/assets/mount.js"], "only the unmarked dynamic import counts toward open; the user-action one is left out");
   assert.ok(!screen.files.includes("/assets/action.js"));
+});
+
+test("user-action marker is exact: near-miss spellings and a line comment are red", () => {
+  for (const source of [
+    'const onAction = () => import(/* user-actions */ "./Action");\nexport { onAction };\n',
+    'const onAction = () => import(/* useraction */ "./Action");\nexport { onAction };\n',
+    'const onAction = () => import(/* user-action please */ "./Action");\nexport { onAction };\n',
+    'const onAction = () => import(// user-action\n"./Action");\nexport { onAction };\n',
+  ]) {
+    const root = userActionFixture({ source, registry: null, test: null });
+    assert.throws(
+      () => measureSettings(root, root),
+      /near-miss user-action marker in src\/components\/Screen\.tsx for "\.\/Action": use the exact block comment \/\* user-action \*\/ between the import keyword and the specifier/,
+      source,
+    );
+  }
+});
+
+test("a user-action marker on a module-scope import is red", () => {
+  const root = userActionFixture({ source: 'const pending = import(/* user-action */ "./Action");\nexport { pending };\n' });
+  assert.throws(
+    () => measureSettings(root, root),
+    /user-action marker on a module-scope import "\.\/Action" in src\/components\/Screen\.tsx: move the import into a function, arrow or method body/,
+  );
+});
+
+test("a user-action import that is not registered is red and names what to do", () => {
+  const root = userActionFixture({ registry: null });
+  assert.throws(
+    () => measureSettings(root, root),
+    /user-action import "src\/components\/Screen\.tsx:\.\/Action" is not registered: add "src\/components\/Screen\.tsx:\.\/Action": "<repo-relative test file>" to scripts\/user-action-imports\.json/,
+  );
+});
+
+test("a registered user-action import whose test file is missing is red", () => {
+  const root = userActionFixture({ registry: { "src/components/Screen.tsx:./Action": "src/missing.test.ts" }, test: null });
+  assert.throws(
+    () => measureSettings(root, root),
+    /user-action import "src\/components\/Screen\.tsx:\.\/Action" test file "src\/missing\.test\.ts" does not exist/,
+  );
+});
+
+test("a registered user-action import whose test does not reference the specifier is red (stale test)", () => {
+  const root = userActionFixture({ test: 'test("clicks something", () => {});\n' });
+  assert.throws(
+    () => measureSettings(root, root),
+    /user-action import "src\/components\/Screen\.tsx:\.\/Action" test file "src\/user-action\.test\.ts" does not reference the specifier "\.\/Action"/,
+  );
+});
+
+test("a registered user-action entry whose import no longer exists is red", () => {
+  const root = userActionFixture({
+    source: 'const onMount = () => import("./Mount");\nexport { onMount };\n',
+    registry: { "src/components/Screen.tsx:./Action": "src/user-action.test.ts" },
+  });
+  assert.throws(
+    () => measureSettings(root, root),
+    /user-action registry entry "src\/components\/Screen\.tsx:\.\/Action" no longer matches an import marked user-action/,
+  );
 });
 
 /** A screen whose on-open imports PartA and PartB are both marked one-of group provider-parts, plus optional
@@ -221,6 +289,19 @@ test("an on-open one-of group counts its largest member and that member's own cl
   assert.deepEqual(screen.onMount.files, ["/assets/a-part.js", "/assets/a-sub.js", "/assets/part-a.js"], "the larger member plus its static and on-mount closure; the smaller group member and its part are not counted");
   assert.ok(!screen.files.includes("/assets/part-b.js") && !screen.files.includes("/assets/b-part.js"));
   assert.equal(screen.gzip, screen.entry.gzip + screen.onMount.gzip, "each counted file once, not the group's sum");
+});
+
+test("an on-open group member that statically imports the entry chunk counts only the largest member, once", () => {
+  const root = onOpenGroupFixture({ test: 'test("provider-parts: at most one provider editor mounts", () => {});\n' });
+  const manifestPath = join(root, "assets", "sova-chunks.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { graph: Record<string, { imports: string[] }> };
+  manifest.graph["/assets/part-a.js"]!.imports.push("/assets/screen.js");
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+  const load = measureSettings(root, root)!;
+  const screen = load.later.find((c) => c.name === "src/components/Screen.tsx")!;
+  assert.deepEqual(screen.onMount.files, ["/assets/a-part.js", "/assets/a-sub.js", "/assets/part-a.js"], "the member's static import back to the entry chunk must not walk the entry's group again");
+  assert.ok(!screen.files.includes("/assets/part-b.js") && !screen.files.includes("/assets/b-part.js"), "the smaller member and its closure are not counted");
+  assert.equal(screen.gzip, screen.entry.gzip + screen.onMount.gzip);
 });
 
 test("an on-open one-of group that is not registered is red and names what to do", () => {

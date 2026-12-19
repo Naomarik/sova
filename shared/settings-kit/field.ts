@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, Fact, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -277,8 +277,58 @@ export interface ConfirmOptionAsk {
   default: boolean;
 }
 
-/** A confirm's answer: go ahead or not, and each option's value by key. A plain boolean is yes/no with the defaults. */
-export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>> };
+/** What a fact part's disclosure opens in the reading window (item 87): its title, optional subtitle and markdown. */
+export interface DisclosureDoc {
+  title: string;
+  subtitle?: string;
+  markdown: string;
+}
+
+/**
+ * A fact part that opens a document (item 87; general.version#built-in-notes): the fact whose part it is, the part's
+ * name (the row's parity mark is `<decl.id>#<part>`), its plain-data words and its read. Made by createDisclosure
+ * (src/lib/settings-kit/disclosures.ts); like ActionBinding it carries no brand. It saves nothing.
+ */
+export interface DisclosureBinding {
+  readonly decl: Fact;
+  readonly part: string;
+  /** Its visible words ("Release Notes"). */
+  readonly label: string;
+  /**
+   * Its failed words as plain data ("Couldn't read the release notes."): a failed read says
+   * `"<failed> <reason sentence>"` through the app's toast, as today's Release Notes does; never drawn on the row.
+   */
+  readonly failed: string;
+  /** Whether it is offered now (the screen's read says so, notesAvailable); left out, offered. */
+  offered(): boolean;
+  /** Why it can't be pressed now (the screen's own reason), or null. */
+  disabled(): string | null;
+  /** Reads the document through the screen's transport (GET /api/updates/notes today); rejects with the reason. */
+  read(): Promise<DisclosureDoc>;
+}
+
+/** A disclosure row's props (item 87): the fact part's binding and an optional tooltip. */
+export interface DisclosureRowProps {
+  disclosure: DisclosureBinding;
+  /** A tooltip on the button (item 95): plain words, drawn as its title attribute. */
+  title?: string;
+}
+
+/** A confirm's question (item 65): one line, or several paragraphs (General's restart/upgrade/go-back confirms). */
+export type ConfirmQuestion = string | readonly string[];
+
+/** What an action's confirm is asking now (item 65): its question (one string or lines), its offered options and its gate. */
+export interface ConfirmAsk {
+  question: ConfirmQuestion;
+  options: readonly ConfirmOptionAsk[];
+  gate?: ConfirmGate;
+}
+
+/**
+ * A confirm's answer: go ahead or not, each option's value by key, and (item 110) a typed-word gate's text. A plain
+ * boolean is yes/no with the defaults and no typed text.
+ */
+export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>>; typed?: string };
 
 /**
  * A button's row: its declaration (label, confirm question, options, effects) and its press. `press` asks first
@@ -287,14 +337,26 @@ export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<s
 export interface ActionBinding {
   readonly decl: Action;
   /**
-   * Asks first, through `ask(question, options)`: the declaration's confirm words (or the screen's built ones) and its
-   * `confirmOptions` (empty when none). `ask` answers the yes/no and each option's value; a plain boolean leaves each
-   * option at its `default`. While it runs, `running()` is true and a second press is skipped as busy.
+   * Asks first, through `ask(question, options, gate?)`: the declaration's confirm words (or the screen's built ones,
+   * one string or lines: item 65), its `confirmOptions` (empty when none) and its `confirmGate` (item 110). `ask`
+   * answers the yes/no, each option's value and any typed gate text; a plain boolean leaves each option at its
+   * `default`. While it runs, `running()` is true and a second press is skipped as busy; while an ask is open, a second
+   * press is skipped too.
    */
-  press(ask: (question: string, options: readonly ConfirmOptionAsk[]) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
+  press(ask: (question: ConfirmQuestion, options: readonly ConfirmOptionAsk[], gate?: ConfirmGate) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
   running(): boolean;
   error(): SaveFailure | null;
   disabled(): string | null;
+  /**
+   * The confirm asking now (item 65): its question, offered options and gate; null when no confirm is open. Set when
+   * the press asks and cleared by the answer, a cancel and the visit's end; a screen's named state opens a confirm by
+   * calling the binding's press with an ask that doesn't answer yet.
+   */
+  asking(): ConfirmAsk | null;
+  /** The typed-word gate's text now (item 110); empty until typed, reset on open, cancel, answer and the visit's end. */
+  typed(): string;
+  /** Type into the gate (item 110). */
+  input(raw: string): void;
 }
 
 /** One option's words, for a choice row. `part`: its parity part, when it isn't the value ("technical" for "default"). */
@@ -345,6 +407,17 @@ export type RowCopy<T> = {
   /** A number's unit after the box ("MB", "minutes"). */
   unit?: string;
   placeholder?: string;
+  /**
+   * A tooltip on the row (item 95, change 16): plain words, drawn as the title attribute of the row's marked element.
+   * Never part of the row's accessible name. Plain data; ignored on a row with no marked element of its own.
+   */
+  title?: string;
+  /**
+   * A list row drawn as one textarea (item 17): `rows` lines tall, one item per line. The row keeps the raw text
+   * while the binding still holds what it picked; each change picks the lines trimmed with blanks dropped, so the
+   * declaration's rule's own sentence (at most 100 folders, each starting with / or ~/) is the row's. Plain data.
+   */
+  lines?: { rows: number };
   /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
@@ -397,6 +470,41 @@ export interface FactRowProps {
 export interface ButtonRowProps {
   action: ActionBinding;
   hint?: string;
+  /**
+   * Words and part names for the inline confirm (item 65): each button's words left out is the action's label /
+   * "Cancel"; `parts` names the marks' parts after the action's id — `question` (default "confirm", the group with
+   * question, gate and options), `yes` (default "now") and `cancel` (default "cancel"). Plain data, never functions.
+   */
+  confirmCopy?: {
+    confirm?: string;
+    cancel?: string;
+    parts?: { question?: string; yes?: string; cancel?: string };
+  };
+  /**
+   * One more declared action drawn inside the confirm beside the confirm and cancel buttons (General's "Read Their
+   * Notes", general.version#read-notes): its own ButtonRow with its own mark and label from its declaration, disabled
+   * while it or the confirm's action runs; not drawn outside the confirm. Its own ask is skipped: it runs where the
+   * confirm already is.
+   */
+  confirmAction?: ActionBinding;
+  /**
+   * Its visible words in this place, instead of the declaration's label (item 82: "Manage office", "Retry", a view's
+   * live "Shortening 37 titles…"), and its accessible name unless `name` is given. Plain data, read on each render.
+   */
+  label?: string;
+  /**
+   * Its accessible name when the visible label repeats across rows (item 78: "Remove Notes", "Manage office"):
+   * `aria-label`. Left out, its visible label names it. Plain data.
+   */
+  name?: string;
+  /**
+   * Its look beyond the plain `.button` (item 90): `"destructive"` draws base.css `button-destructive`, `"quiet"`
+   * draws `button-ghost`. Existing classes only; the inline confirm's own buttons stay the plain `.button` and Cancel
+   * `.button button-ghost`. Plain data.
+   */
+  look?: "destructive" | "quiet";
+  /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
+  title?: string;
 }
 
 /**

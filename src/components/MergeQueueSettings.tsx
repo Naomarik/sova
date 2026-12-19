@@ -492,8 +492,10 @@ export const MERGE_QUEUE_EDITORS = {
  * by its own confirm, held in the close-hold). */
 export function MergeQueueSettingsSection(props: { project?: string | null }) {
   const [opened, setOpened] = createSignal(false);
+  let seenProject: string | null = null;
   onMount(() => {
-    void mergeQueueLive.open(props.project ?? settingsProject());
+    seenProject = props.project ?? settingsProject();
+    void mergeQueueLive.open(seenProject);
     setOpened(true);
   });
   onCleanup(() => setOpened(false));
@@ -507,7 +509,9 @@ export function MergeQueueSettingsSection(props: { project?: string | null }) {
   const hasProposed = () => proposedQuick(forms() as unknown as FormBinding<any>[]);
   createEffect(() => {
     const p = props.project ?? null;
-    if (!opened() || !p || p === S.pickedNow()) return;
+    if (!opened() || !p || p === seenProject) return;
+    seenProject = p;
+    if (p === S.pickedNow()) return;
     void live.pickProject(p);
   });
   return (

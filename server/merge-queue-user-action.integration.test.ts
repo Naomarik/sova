@@ -43,7 +43,7 @@ before(async () => {
     body: JSON.stringify({ root, name: "QueueUA" }),
   });
   assert.equal(r.status, 201, "the scratch project registers");
-  projectId = ((await r.json()) as { id: string }).id;
+  projectId = ((await r.json()) as { project: { id: string } }).project.id;
   page = h.page;
 });
 
@@ -84,9 +84,9 @@ describe("Merge Queue's user-action chunks load only after their click", { timeo
     await until("./MergeQueueProposed after staging a project-file edit", async () => loaded(chunks.proposed));
 
     // Open the review instructions folder -> ./FolderViewer.
-    await dialog.locator('[data-item="merge-queue.review-kit#open-folder"]').click();
+    await dialog.locator('button[data-item="merge-queue.review-kit#open-folder"]').click();
     await until("./FolderViewer after Open Folder", async () => loaded(chunks.folder));
-    await dialog.locator('[data-item="merge-queue.review-kit#open-folder"]').click();
+    await dialog.locator('button[data-item="merge-queue.review-kit#open-folder"]').click();
 
     // Pick a landing choice: the Keep it panel opens -> ./MergeQueueClickParts.
     await dialog.locator('[data-item="merge-queue.land#github-pr"]').click();

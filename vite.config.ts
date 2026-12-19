@@ -35,9 +35,10 @@ function vendorChunk(id: string): string | undefined {
  * The app build's own asset list, unhashed beside the build: `chunks` is every client JS/CSS file
  * (the service worker seeds its cache from it at install, lazy screens included), and `first` is
  * the first-load set (the entry, every chunk it statically imports and their CSS). The size guard
- * measures `first`, so vendor splitting cannot hide bytes from it. `graph` is each JS chunk's source module (the
- * one it is named for, when it has one, repo-relative), the chunks it imports statically and by import(), and its CSS:
- * the size guard follows it to measure the Settings frame and each chunk the frame loads later.
+ * measures `first`, so vendor splitting cannot hide bytes from it. `graph` is each JS chunk's source modules (the one
+ * it is named for, when it has one, repo-relative, and every repo module it holds repo-relative in `modules`), the
+ * chunks it imports statically and by import(), and its CSS: the size guard follows it to measure the Settings frame
+ * and each chunk the frame loads later, and to see any module the build must not hold.
  */
 const CLIENT_ASSETS_FILE = "assets/sova-chunks.json";
 const clientAssets = (): Plugin => ({
@@ -65,18 +66,26 @@ const clientAssets = (): Plugin => ({
     // A chunk of CSS alone (a module that only imports a stylesheet) is dropped by Vite after this hook: the graph
     // leaves it out and gives its stylesheet to each chunk that imports it.
     const cssOf = (f: { viteMetadata?: { importedCss?: Set<string> } }) => [...(f.viteMetadata?.importedCss ?? [])];
+    const repoModule = (id: string): string | null => {
+      if (id.startsWith("\0")) return null;
+      const clean = id.split("?")[0]!;
+      const rel = relative(process.cwd(), clean).replace(/\\/g, "/");
+      if (!rel || rel.startsWith("../") || rel === ".." || rel.startsWith("node_modules/") || rel.includes("/node_modules/")) return null;
+      return rel;
+    };
     const pureCss = new Set(
       Object.values(bundle)
         .filter((f) => f.type === "chunk" && Object.keys(f.modules).length > 0 && Object.keys(f.modules).every((id) => /\.css($|\?)/.test(id)))
         .map((f) => f.fileName),
     );
-    const graph: Record<string, { module: string | null; imports: string[]; dynamic: string[]; css: string[] }> = {};
+    const graph: Record<string, { module: string | null; modules: string[]; imports: string[]; dynamic: string[]; css: string[] }> = {};
     for (const f of Object.values(bundle)) {
       if (f.type !== "chunk" || pureCss.has(f.fileName)) continue;
       const css = new Set(cssOf(f));
       for (const i of f.imports) if (pureCss.has(i)) for (const c of cssOf(bundle[i] as never)) css.add(c);
       graph[`/${f.fileName}`] = {
         module: f.facadeModuleId ? relative(process.cwd(), f.facadeModuleId).replace(/\\/g, "/") : null,
+        modules: [...new Set(Object.keys(f.modules).map(repoModule).filter((m): m is string => m !== null))].sort(),
         imports: f.imports.filter((i) => !pureCss.has(i)).map((i) => `/${i}`),
         dynamic: f.dynamicImports.filter((i) => !pureCss.has(i)).map((i) => `/${i}`),
         css: [...css].map((c) => `/${c}`),

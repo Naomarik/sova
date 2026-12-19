@@ -6,7 +6,6 @@ import { cleanKey, deleteJevKey, readJevKey, writeJevKey } from "./decide-secret
 import { decisionDefaults, decisionsFile, decisionSuggestions, parseDecisionSettings, readDecisionSettings, writeDecisionSettings } from "./decide-settings";
 import { delegateOptions, verifySlots, type DelegateSources } from "./delegate";
 import { noteLabelSwitch } from "./message-labels";
-import { attentionChanged } from "./attention-memo";
 import { backgroundJobRefusal, forBackgroundJobs } from "../shared/antigravity";
 
 // Route handlers for Settings → Decisions (shared/protocol.ts DECISIONS block). Framework-free:
@@ -45,8 +44,6 @@ export async function saveDecisions(body: unknown, sources: DelegateSources, rt:
     warnings = verdict.warnings;
   }
   writeDecisionSettings(parsed);
-  // The attention switch gates what the digest lists (its stalled teams; the list's signals): its next read is fresh.
-  attentionChanged();
   noteLabelSwitch(parsed.features.messageLabels === true);
   const info = decisionsInfo(rt);
   // A stored `tags` switch is retired (automatic tags are gone): kept in the file, it warns about nothing.

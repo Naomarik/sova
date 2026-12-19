@@ -7,8 +7,8 @@ import { declOf, settingsList } from "../../../shared/settings/index";
 import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 
-test("the conditions the declarations name: Team briefing's switch, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
-  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing"], holds: ["agent-cpu", "jev-key-not-from-env"] });
+test("the conditions the declarations name: Team briefing's switch, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
+  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "public-links.route"], holds: ["agent-cpu", "jev-key-not-from-env"] });
 });
 
 // The rule over every declaration, secret ones included, read here rather than through conditionsNamed: a condition no

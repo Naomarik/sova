@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
-import type { FormSpec, Transport } from "../../shared/settings-kit";
+import type { ConfirmAnswer, FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
@@ -145,6 +145,31 @@ describe("switch row", () => {
     const out = html(() => rows.SwitchRow({ field }));
     assert.doesNotMatch(out, /data-item|Draw when it helps/);
   });
+
+  test("item 114: form checkbox draws today's Profiles checkbox look and name (no switch track, no role=switch); the default stays a switch, and R1 still finds the row's mark and name", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false });
+    const out = html(() => rows.SwitchRow({ field, copy: { form: "checkbox", hint: "Draws a picture when it helps." } }));
+    // Today's Profiles checkbox (Toggle without switch): <label class="toggle"> input, box, label text beside it.
+    assert.match(out, /<label class="toggle"><input type="checkbox" id="setting-alignment\.visuals"[^>]*><span class="toggle-box" aria-hidden="true"><\/span><span>Draw when it helps<\/span><\/label>/);
+    assert.doesNotMatch(out, /toggle-switch|toggle-text|toggle-title|role="switch"/);
+    assert.equal(attr(out, "input", "id"), "setting-alignment.visuals");
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-hint");
+    assert.ok(!hasDisabled(out, "input"));
+    // Changed, problem and why work as on the switch: the Changed word describes the control, not its name.
+    const picked = await bindForTest("alignment.visuals", { stored: false, picked: true });
+    const changed = html(() => rows.SwitchRow({ field: picked, copy: { form: "checkbox" } }));
+    assert.match(changed, /<input type="checkbox" id="setting-alignment\.visuals"[^>]*\schecked/);
+    assert.match(attr(changed, "input", "aria-describedby") ?? "", /setting-alignment\.visuals-changed/);
+    assert.match(changed, /<span>Draw when it helps <span class="chip row-changed"/);
+    // R1 still finds the row's mark and its name is the declaration's label (the Changed chip and hidden word are hidden).
+    const { elementsOf, rowNameOf, marksOf } = await import("./settings-kit/r1.test.helper");
+    assert.ok(marksOf(changed).has("alignment.visuals"), "R1 finds the row's data-item mark");
+    assert.equal(rowNameOf(elementsOf(changed, "alignment.visuals")[0]!, changed), "Draw when it helps");
+    // Left out, the row is still a switch.
+    const plain = html(() => rows.SwitchRow({ field, copy: { hint: "Draws a picture when it helps." } }));
+    assert.match(plain, /<label class="toggle toggle-switch spread">/);
+    assert.match(plain, /<input type="checkbox" role="switch"/);
+  });
 });
 
 describe("choice row", () => {
@@ -207,6 +232,9 @@ describe("choice row", () => {
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.doesNotMatch(out, /checked/);
     assert.match(out, /aria-invalid="true"/);
+    // Every radio is invalid and described by the problem line (the fieldset too).
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-invalid="true"/g), 2);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-alignment\.eagerness-error"/g), 2, "each radio's description names the problem line");
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-alignment\.eagerness-error" data-item="alignment\.eagerness#problems">Pick one of the options\.<\/span>/);
   });
@@ -237,6 +265,45 @@ describe("choice row", () => {
     const ownOut = html(() => rows.ChoiceRow({ field: own, copy: eagerCopy }));
     assert.match(ownOut, /<input[^>]*value="eager"[^>]*checked/);
     assert.doesNotMatch(ownOut, /#pinned/);
+  });
+});
+
+describe("part rows' errors (item 91)", () => {
+  /** A form over one composite (public-links.gateway), whose parts are bound through the form as an editor does. */
+  async function gatewayForm() {
+    const GW = "public-links.gateway" as const;
+    const spec: FormSpec<typeof GW> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [GW],
+      read: async () => ({ values: { [GW]: null } }) as never,
+      write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
+    await form.load();
+    return { form, GW };
+  }
+
+  test("a text part's invalid text: aria-invalid on the box and aria-describedby pointing at its problem line", async () => {
+    const { form, GW } = await gatewayForm();
+    const part = form.part(GW, { key: "url", label: "Public address", kind: "text", rule: { kind: "text", label: "Public address", min: 1, max: 10, trim: true } });
+    part.input("x".repeat(11));
+    assert.equal(part.problem(), "Public address can be at most 10 characters.");
+    const out = html(() => rows.TextRow({ field: part as never }));
+    assert.equal(attr(out, "input", "aria-invalid"), "true");
+    assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-public-links\.gateway#url-error/, "the box's description names its problem line");
+    assert.ok(out.includes(`<span class="field-error" id="setting-public-links.gateway#url-error" data-item="public-links.gateway#url#problems">Public address can be at most 10 characters.</span>`), `the problem line exists under the part's mark: ${out}`);
+  });
+
+  test("a choice part's problem: every radio is aria-invalid and described by the part's problem line", async () => {
+    const { form, GW } = await gatewayForm();
+    const part = form.part(GW, { key: "accept", label: "Accept links from", kind: "choice", choices: ["all", "some"] });
+    const bad = { ...part, problem: () => "Pick who may send links." } as never;
+    const out = html(() => rows.ChoiceRow({ field: bad, copy: { choices: { all: { label: "All hosts" }, some: { label: "These hosts" } } } as never }));
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-invalid="true"/g), 2);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-public-links\.gateway#accept-error"/g), 2, "each radio's description names the part's problem line");
+    assert.ok(out.includes(`<span class="field-error" id="setting-public-links.gateway#accept-error" data-item="public-links.gateway#accept#problems">Pick who may send links.</span>`), `the problem line is marked under the part: ${out}`);
   });
 });
 
@@ -393,7 +460,7 @@ describe("text row", () => {
       read: async () => ({ values: { [GW]: null }, inForce: { [GW]: { value: { token: LEAK }, why: "overridden", stored: null, from: "Set by SOVA_X." } } }) as never,
       write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
     };
-    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
     await form.load();
     const part = form.part(GW, { key: "token", label: "Token", kind: "text", secret: true, inForce: (w) => (w ? { ...w, value: (w.value as { token: string }).token, stored: undefined } : undefined) });
     assert.equal(part.disabled(), "Set by SOVA_X.", "pinned");
@@ -535,6 +602,9 @@ describe("button row", () => {
     running: over.running ?? (() => false),
     error: over.error ?? (() => null),
     disabled: over.disabled ?? (() => null),
+    asking: over.asking ?? (() => null),
+    typed: over.typed ?? (() => ""),
+    input: () => {},
   });
 
   test("default: the declared label on a button with its parity mark, and its hint", async () => {
@@ -557,11 +627,18 @@ describe("button row", () => {
     assert.match(out, /<span class="field-error" role="alert">Couldn't check for updates\. Nothing changed\.<\/span>/);
   });
 
-  test("disabled with why: the button waits and the reason is written", async () => {
+  test("disabled with why: the button waits, its reason its accessible description only (no visible line, so no layout shift)", async () => {
     const out = html(() => rows.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(out, "button"));
-    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
     assert.equal(attr(out, "button", "aria-describedby"), "action-general.check-now-why");
+    assert.match(out, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/, "the reason is drawn for screen readers only");
+    assert.doesNotMatch(out, /class="field-hint row-why"/, "no visible line");
+    // A button held because another action runs: off, and its reason is the description alone.
+    const held = html(() => rows.ButtonRow({ action: action({ disabled: () => "Another action is running." }) }));
+    assert.ok(hasDisabled(held, "button"));
+    assert.equal(attr(held, "button", "aria-describedby"), "action-general.check-now-why");
+    assert.match(held, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Another action is running\.<\/span>/);
+    assert.doesNotMatch(held, /class="field-hint row-why"/);
   });
 
   // While its page reads, an off button waits as a field row does (ReadingScope stands in for PageView).
@@ -588,7 +665,7 @@ describe("button row", () => {
     const out = inPage(false, action({ disabled: () => "Updates are off on this computer." }));
     assert.doesNotMatch(out, /aria-busy/);
     assert.doesNotMatch(out, /not-read/);
-    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+    assert.match(out, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
   });
 
   test("a button made with its screen's look: its busy words while it runs, and nothing drawn while it doesn't apply", async () => {
@@ -620,6 +697,62 @@ describe("button row", () => {
   test("a button that is on while the page reads doesn't wait", async () => {
     const out = inPage(true, action());
     assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
+  });
+
+  test("item 82: a per-placement label is the button's visible words and its accessible name (Manage office, Retry, Shortening 37 titles…)", async () => {
+    const placed = html(() => rows.ButtonRow({ action: action(), label: "Manage office" }));
+    assert.match(placed, />Manage office<\/button>/);
+    assert.equal(attr(placed, "button", "aria-label"), undefined, "the visible label is the name already");
+    assert.doesNotMatch(placed, />Check Now<\/button>/);
+    assert.equal(attr(placed, "button", "data-item"), "general.check-now", "the declaration's mark stays");
+    // A later render reads the label again (a view hands it the current words, e.g. "Shortening <n> titles…").
+    assert.match(html(() => rows.ButtonRow({ action: action(), label: "Shortening 37 titles…" })), />Shortening 37 titles…<\/button>/);
+    // Label and busy words: the screen's busy word still wins while the action runs.
+    const t: Transport = async () => Response.json({});
+    let release!: () => void;
+    const made = createAction(
+      SETTINGS["decisions.test"],
+      () => new Promise((resolve) => (release = () => resolve({ status: "saved", notes: [] }))),
+      t,
+      plainCells,
+      { busy: "Asking…" },
+    );
+    const pressed = made.press(async () => true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(html(() => rows.ButtonRow({ action: made, label: "Manage office" })), />Asking…<\/button>/);
+    release();
+    await pressed;
+  });
+
+  test("item 78: a per-row accessible name sets aria-label while the visible label stays the declaration's", async () => {
+    const out = html(() => rows.ButtonRow({ action: action(), name: "Remove Notes" }));
+    assert.match(out, />Check Now<\/button>/);
+    assert.equal(attr(out, "button", "aria-label"), "Remove Notes");
+    // With a placement label too, the name still wins the accessible name.
+    const both = html(() => rows.ButtonRow({ action: action(), label: "Manage", name: "Manage office" }));
+    assert.match(both, />Manage<\/button>/);
+    assert.equal(attr(both, "button", "aria-label"), "Manage office");
+  });
+
+  test("item 90: look destructive and quiet draw only base.css's button-destructive and button-ghost classes", async () => {
+    const plain = html(() => rows.ButtonRow({ action: action() }));
+    assert.equal(attr(plain, "button", "class"), "button");
+    const destructive = html(() => rows.ButtonRow({ action: action(), look: "destructive" }));
+    assert.equal(attr(destructive, "button", "class"), "button button-destructive");
+    const quiet = html(() => rows.ButtonRow({ action: action(), look: "quiet" }));
+    assert.equal(attr(quiet, "button", "class"), "button button-ghost");
+    // The look leaves the mark, the label and the hint as they were.
+    assert.equal(attr(destructive, "button", "data-item"), "general.check-now");
+    assert.match(destructive, />Check Now<\/button>/);
+  });
+
+  test("item 95: a button's title is plain data, drawn as the button's title attribute", async () => {
+    const out = html(() => rows.ButtonRow({ action: action(), title: "Check which updates this source offers now" }));
+    assert.equal(attr(out, "button", "title"), "Check which updates this source offers now");
+    assert.equal(attr(out, "button", "data-item"), "general.check-now");
+    // Its name stays its label: a tooltip is not a name.
+    assert.equal(attr(out, "button", "aria-label"), undefined);
+    assert.match(out, />Check Now<\/button>/);
   });
 });
 
@@ -663,11 +796,93 @@ describe("confirm options", () => {
   });
 });
 
+describe("row tooltips (item 95)", () => {
+  test("a switch, choice, number and text row draw copy.title as the title attribute of their marked element", async () => {
+    const sw = await bindForTest("alignment.visuals", { stored: false });
+    const swOut = html(() => rows.SwitchRow({ field: sw, copy: { title: "Draws a picture when it helps." } }));
+    assert.match(swOut, /^<div class="field setrow row-switch" data-item="alignment\.visuals"[^>]*title="Draws a picture when it helps\."/);
+    const ch = await bindForTest("alignment.eagerness", { stored: "eager" });
+    const chOut = html(() => rows.ChoiceRow({ field: ch, copy: { ...eagerCopy, title: "When work begins." } }));
+    assert.match(chOut, /^<fieldset[^>]*data-item="alignment\.eagerness"[^>]*title="When work begins\."/);
+    const num = await bindForTest("general.recent-count", { stored: 10 });
+    const numOut = html(() => rows.NumberRow({ field: num, copy: { title: "How many sessions Recent shows." } }));
+    assert.match(numOut, /^<div class="row-number" data-item="general\.recent-count"[^>]*title="How many sessions Recent shows\."/);
+    const txt = await bindForTest("mesh.host-name", { stored: "atlas" });
+    const txtOut = html(() => rows.TextRow({ field: txt, copy: { title: "The name peers see." } }));
+    assert.match(txtOut, /^<div class="row-text" data-item="mesh\.host-name"[^>]*title="The name peers see\."/);
+    // Left out: no title attribute at all.
+    assert.doesNotMatch(html(() => rows.SwitchRow({ field: sw })), /\stitle=/);
+    assert.doesNotMatch(html(() => rows.TextRow({ field: txt, copy: {} })), /\stitle=/);
+  });
+});
+
 describe("rows draw no copy of their own", () => {
   test("a row's text follows the binding on every render (nothing kept between renders)", async () => {
     const a = await bindForTest("mesh.host-name", { stored: "atlas" });
     const b = await bindForTest("mesh.host-name", { stored: "nebula" });
     assert.equal(attr(html(() => rows.TextRow({ field: a })), "input", "value"), "atlas");
     assert.equal(attr(html(() => rows.TextRow({ field: b })), "input", "value"), "nebula");
+  });
+});
+
+describe("confirms (item 65, 101, 110)", () => {
+  const noTransport: Transport = async () => {
+    throw new Error("no transport");
+  };
+  const probe = (spec: {
+    id: string;
+    label: string;
+    confirm?: string;
+    confirmBy?: { module: string; name: string };
+    confirmGate?: { label: string; word: string; field: string };
+    confirmOptions?: { key: string; label: string; default?: boolean }[];
+  }) => declareAction({ ...spec, effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }] });
+
+  test("item 65: an open confirm draws every question line inside its group (default parts #confirm/#now/#cancel, or confirmCopy.parts), its own button words, and a confirmAction as its own ButtonRow labelled from its declaration", async () => {
+    const decl = probe({ id: "general.probe-confirm-lines", label: "Restart Sova", confirm: "ignored", confirmBy: { module: "src/lib/restart.ts", name: "restartConfirmText" } });
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { question: () => ["First line.", "Second line."] });
+    const confirmAction = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    // A named state opens the confirm on the binding: press with an ask that waits.
+    void action.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const plain = html(() => rows.ButtonRow({ action }));
+    assert.match(plain, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm">/);
+    assert.ok(plain.includes("<p>First line.</p><p>Second line.</p>"), "every line of the question is drawn inside the group");
+    assert.match(plain, /data-item="general\.probe-confirm-lines#now"[^>]*>Restart Sova<\/button>/);
+    assert.match(plain, /data-item="general\.probe-confirm-lines#cancel"[^>]*>Cancel<\/button>/);
+    assert.doesNotMatch(plain, /check-now/);
+    // confirmCopy: own button words and part names; confirmAction as its own ButtonRow inside the group.
+    const out = html(() =>
+      rows.ButtonRow({ action, confirmCopy: { confirm: "Restart Now", cancel: "Dismiss", parts: { question: "confirm-back", yes: "back-now" } }, confirmAction }),
+    );
+    assert.match(out, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm-back">/);
+    assert.match(out, /data-item="general\.probe-confirm-lines#back-now"[^>]*>Restart Now<\/button>/);
+    assert.match(out, /data-item="general\.probe-confirm-lines#cancel"[^>]*>Dismiss<\/button>/);
+    assert.match(out, /data-item="general\.check-now"[^>]*>Check Now<\/button>/, "the confirmAction is drawn as its own ButtonRow labelled from its declaration");
+    assert.equal([...out.matchAll(/<button\b/g)].length, 4, "trigger, yes, cancel and the confirmAction's own button");
+    // Closed before any press: no confirm is drawn.
+    const closed = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { question: () => ["First line."] });
+    assert.doesNotMatch(html(() => rows.ButtonRow({ action: closed })), /class="confirm"/);
+  });
+
+  test("item 110: a gated confirm draws one labelled input marked <id>#input; the confirm button is off until the box is exactly the word (case-sensitive, untrimmed)", async () => {
+    const decl = probe({ id: "general.probe-gate", label: "Unlink Number", confirm: "Unlinking logs this device out.", confirmGate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" } });
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    void action.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const yesOf = (out: string) => /<button\b[^>]*data-item="general\.probe-gate#now"[^>]*>/.exec(out)?.[0] ?? "";
+    let out = html(() => rows.ButtonRow({ action }));
+    assert.match(out, /<div data-item="general\.probe-gate#input">/);
+    assert.match(out, /<div data-item="general\.probe-gate#input">[\s\S]*?<label[^>]*>Type UNLINK to confirm<\/label>/);
+    assert.match(out, /<div data-item="general\.probe-gate#input">[\s\S]*?<input\b/);
+    assert.match(yesOf(out), /\sdisabled/, "empty: the confirm button is off");
+    for (const wrong of ["unlink", "UNLINK ", " UNLINK", "UNLINK!"]) {
+      action.input(wrong);
+      out = html(() => rows.ButtonRow({ action }));
+      assert.match(yesOf(out), /\sdisabled/, `"${wrong}" must keep the confirm button off`);
+      assert.ok(out.includes(`value="${wrong}"`), `the box keeps what was typed: ${wrong}`);
+    }
+    action.input("UNLINK");
+    out = html(() => rows.ButtonRow({ action }));
+    assert.doesNotMatch(yesOf(out), /\sdisabled/, "the exact word turns the confirm button on");
+    assert.match(out, /data-item="general\.probe-gate#cancel"[^>]*>Cancel<\/button>/);
   });
 });

@@ -12,12 +12,22 @@
 import { createSignal } from "solid-js";
 import { providerWord } from "../../../shared/fireworks";
 import type { DelegateBackendId, DelegateOptions, ModelInfo } from "../../../shared/protocol";
+import type { OfferRead } from "../../../shared/settings-kit";
+export type { OfferRead };
 import { getDelegateSettings } from "../../lib/api";
 import { ensureModelPolicy, usableModels } from "../../lib/model-policy";
 import { listNames } from "../../lib/model-names";
 import { ensureModels, modelList } from "../../lib/models";
 
 export type Backends = { id: DelegateBackendId; label: string; efforts: string[] }[];
+
+/**
+ * One press of a "couldn't check" Check Again (item 107): calls the screen's live offer read's `retry` exactly once.
+ * The banner follows `offer.failed()`: a successful re-read clears it, a failed one keeps it.
+ */
+export function checkAgain(retry: (() => void) | undefined): void {
+  retry?.();
+}
 
 const [options, setOptions] = createSignal<DelegateOptions | undefined>(undefined);
 const [backends, setBackends] = createSignal<Backends | undefined>(undefined);

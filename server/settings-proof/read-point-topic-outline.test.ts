@@ -179,7 +179,7 @@ describe("the Summary line's read point says what is stored and why", () => {
 const OWNER = "pi-config/extensions/topic-outline/config.ts";
 const OWNER_MODULE = "pi-config/extensions/topic-outline/config";
 /** The read point and the owner's readers and writer the screen uses. */
-const READ_POINT = ["lineModelsInForce", "readOutlineSummarizers", "summarizerChain", "saveSummarizerChain", "loadConfig"];
+const READ_POINT = ["lineModelsInForce", "readSummaryLineLimits", "readOutlineSummarizers", "summarizerChain", "saveSummarizerChain", "loadConfig"];
 /** What any module may take from the owner beside the read point: types, defaults, the path, the pure parses of a value or a document. */
 const ANY = [
   "FileSettingInForce",
@@ -220,6 +220,7 @@ const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) 
 /** What each function of the read point reads: the read point by id, the screen's readers whole, the writer nothing, loadConfig the chain. */
 const READERS: Record<string, (use: Use) => readonly (typeof ID)[]> = {
   lineModelsInForce: () => [ID],
+  readSummaryLineLimits: () => [ID],
   readOutlineSummarizers: () => [ID],
   summarizerChain: () => [ID],
   saveSummarizerChain: () => [],
@@ -246,7 +247,7 @@ describe("the Summary line has one read point", () => {
 
   test("the Create card reads through the read point and saves through the owner writer, never writing the file itself", () => {
     const card = sources.find((f) => f.path === "server/sova-settings.ts")!;
-    assert.match(card.text, /lineModelsInForce\(/, "the summaries.limits card reads the chain through the read point");
+    assert.match(card.text, /readSummaryLineLimits\(/, "the summaries.limits card lists every entry through the owner's reader (item 76 listing)");
     assert.match(card.text, /saveSummaryLineLimits\(/, "the summaries.limits card saves through the owner writer");
     assert.ok(!/(mergeKeys|writeJsonStore|writeFileAtomic|writeFileSync|writeStoreAtomic)\([^\n]*topicOutlineFile\(\)/.test(card.text), "the card never writes topic-outline's file itself");
     assert.ok(!/(mergeKeys|writeJsonStore|writeFileAtomic|writeFileSync|writeStoreAtomic)\([^\n]*topicOutlinePath\(/.test(card.text), "nor through the owner's path");

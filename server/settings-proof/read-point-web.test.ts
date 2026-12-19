@@ -15,14 +15,14 @@
 // Time (R6): 0.7-1.1 s fresh at load 21-30; four settings' pairs with hand edits and the source scan are the work.
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { stateRoot } from "../state-root";
 import { antigravityOn, chatHomesOn, readWebSettings, reviewInForce, webInForce, writeWebSettings, writeWorkerNice, type WebInForce } from "../web-settings";
 import { installWorkerNice, readWorkerNice } from "../process-priority";
-import { workerNice } from "../../pi-config/extensions/subagents/priority.ts";
+import { parseNice, workerNice } from "../../pi-config/extensions/subagents/priority.ts";
 import { newChatPlacer } from "../chat-homes/place";
 import { importsOf } from "./imports.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond, setAt } from "./read-point.test.helper";
@@ -124,6 +124,68 @@ describe("the web store's read point says what is stored and why", () => {
     assert.equal(workerNice(), 7, "without the variable the stored value stands");
     writeFileSync(FILE(), JSON.stringify({ version: 1, workerNice: 20 }));
     assert.deepEqual(webInForce()["general.worker-priority"], { value: 10, why: "default", stored: undefined }, "a stored value the parse refuses is the default");
+  });
+});
+
+describe("Worker priority keeps its old reading and writing (desk W1, W2)", () => {
+  test("W1: a saved workerNice reads as before whatever the file's version: {workerNice:5} reads 5; zero combinations differ", () => {
+    /** The old readWorkerNice: SOVA_WORKER_NICE first, else parseNice of the object's workerNice whatever else the file held, else 10. */
+    const before = (text: string, env: NodeJS.ProcessEnv): number => {
+      const fromEnv = parseNice(env.SOVA_WORKER_NICE);
+      if (fromEnv !== undefined) return fromEnv;
+      try {
+        const data = JSON.parse(text) as Record<string, unknown> | null;
+        return parseNice(data?.workerNice) ?? 10;
+      } catch {
+        return 10;
+      }
+    };
+    const niceValues: unknown[] = [undefined, 0, 5, 10, 19, "0", "5", " 7 ", "19", "99", "-1", "2.5", "nope", "", "  ", 20, -1, 2.5, null, true, [5], { a: 1 }];
+    const files: string[] = [];
+    for (const version of [undefined, 1, 2, "1", null])
+      for (const nice of niceValues) {
+        const doc: Record<string, unknown> = { experimental: { antigravity: false } };
+        if (version !== undefined) doc.version = version;
+        if (nice !== undefined) doc.workerNice = nice;
+        files.push(JSON.stringify(doc));
+      }
+    files.push(JSON.stringify({ workerNice: 5 }), "not json", "null", "[]", "3", '"x"', "");
+    const envs: NodeJS.ProcessEnv[] = [{}, ...["0", "4", "5", "19", " 7 ", "99", "-1", "2.5", "x", ""].map((v) => ({ SOVA_WORKER_NICE: v }))];
+    let checked = 0;
+    for (const text of files) {
+      writeFileSync(FILE(), text);
+      for (const env of envs) {
+        const want = before(text, env);
+        const got = webInForce(env)["general.worker-priority"].value;
+        assert.equal(got, want, `webInForce over ${text} env ${JSON.stringify(env)}`);
+        assert.equal(readWorkerNice(env), want, `readWorkerNice over ${text} env ${JSON.stringify(env)}`);
+        checked++;
+      }
+    }
+    assert.ok(checked >= 500, `checked ${checked} combinations`);
+    writeFileSync(FILE(), JSON.stringify({ workerNice: 5 }));
+    assert.deepEqual(webInForce()["general.worker-priority"], { value: 5, why: "stored", stored: 5 }, "a version-less saved workerNice reads 5");
+  });
+
+  test("W2: writeWorkerNice writes only workerNice and keeps the file's shape: no version stamped, no other key switched on", () => {
+    writeFileSync(FILE(), JSON.stringify({ experimental: { antigravity: true }, workerNice: 5, extra: { keep: 1 } }));
+    assert.equal(webInForce()["experimental.antigravity"].value, false, "without version 1 the other key does not count yet");
+    assert.deepEqual(webInForce()["general.worker-priority"], { value: 5, why: "stored", stored: 5 });
+    writeWorkerNice(7);
+    const after = JSON.parse(readFileSync(FILE(), "utf8")) as Record<string, unknown>;
+    assert.deepEqual(after, { experimental: { antigravity: true }, workerNice: 7, extra: { keep: 1 } }, "only workerNice changes; no version is added");
+    assert.equal("version" in after, false, "a version-less file stays version-less");
+    assert.equal(webInForce()["experimental.antigravity"].value, false, "the other key is still not switched on by the save");
+    assert.deepEqual(webInForce()["general.worker-priority"], { value: 7, why: "stored", stored: 7 });
+    writeFileSync(FILE(), JSON.stringify({ version: 1, workerNice: 5, other: true }));
+    writeWorkerNice(6);
+    assert.deepEqual(JSON.parse(readFileSync(FILE(), "utf8")), { version: 1, workerNice: 6, other: true }, "a version 1 file keeps its version and keys");
+    writeFileSync(FILE(), JSON.stringify({ version: 2, workerNice: 5 }));
+    writeWorkerNice(4);
+    assert.deepEqual(JSON.parse(readFileSync(FILE(), "utf8")), { version: 2, workerNice: 4 }, "another version is kept as it was, never restamped");
+    rmSync(FILE(), { force: true });
+    writeWorkerNice(9);
+    assert.deepEqual(JSON.parse(readFileSync(FILE(), "utf8")), { workerNice: 9 }, "a new file holds only the key, no version");
   });
 });
 

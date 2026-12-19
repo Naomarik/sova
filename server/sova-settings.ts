@@ -29,12 +29,12 @@ import { saveSubagentProfileDefault, saveSubagentProfiles, subagentProfilesInfo 
 import { settingsSpreadNow } from "./sync/spreads";
 import { parseTargets, targetsFile, loadTargets, writeTargets } from "./targets";
 import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writeSummarizerSettings } from "./topic-outline-settings";
-import { lineModelsInForce, saveSummaryLineLimits } from "../pi-config/extensions/topic-outline/config.ts";
+import { readSummaryLineLimits, saveSummaryLineLimits, type SummaryLineLimit } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
 import { webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
 import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
-import { parseProviderLimits, readProviderLimits } from "../pi-config/extensions/provider-limits/gate.ts";
+import { parseProviderLimits, providerLimitsInForce } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
 import { policyFilePath, validatePolicyFile } from "../pi-config/extensions/sandbox/policy.ts";
 import { parseSubagentProfiles } from "../pi-config/extensions/subagents/subagent-profiles.ts";
@@ -145,8 +145,8 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   "models.limits": {
     files: () => [join(agentRoot(), "provider-limits.json")],
     read() {
-      const s = readProviderLimits(agentRoot());
-      return s.state === "ok" ? { limits: s.value.limits } : { limits: {} };
+      const p = providerLimitsInForce(agentRoot())["models.request-limits"];
+      return { limits: p.why === "stored" ? { ...p.value } : {} };
     },
     check(v) {
       const parsed = parseProviderLimits({ version: 1, limits: isObj(v) ? v.limits : undefined });
@@ -298,17 +298,15 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   },
   "summaries.limits": {
     files: () => [topicOutlineFile()],
-    // The members timeoutMs / maxBudgetUsd of the Summary line, read through the owner's read point and saved through its writer.
+    // Every summarizer's timeoutMs / maxBudgetUsd in the file, in order, as the card always listed them (through the
+    // owner's reader), saved through the owner's writer.
     read() {
-      const p = lineModelsInForce(dirname(topicOutlineFile()))["summaries.line-models"];
-      if (p.why === "default") return [];
-      const lim = (m: { timeoutMs?: number; maxBudgetUsd?: number }) => ({ ...(m.timeoutMs !== undefined ? { timeoutMs: m.timeoutMs } : {}), ...(m.maxBudgetUsd !== undefined ? { maxBudgetUsd: m.maxBudgetUsd } : {}) });
-      return [lim(p.value.primary), ...(p.value.fallback ? [lim(p.value.fallback)] : [])];
+      return readSummaryLineLimits(dirname(topicOutlineFile())).entries;
     },
     check(v) {
-      const p = lineModelsInForce(dirname(topicOutlineFile()))["summaries.line-models"];
-      if (p.why === "default") return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
-      const n = p.value.fallback ? 2 : 1;
+      const listed = readSummaryLineLimits(dirname(topicOutlineFile()));
+      if (!listed.present) return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
+      const n = listed.entries.length;
       if (!Array.isArray(v) || v.length !== n) return `Expected ${n} entries, one per summarizer.`;
       for (const e of v) {
         if (!isObj(e)) return "Each entry is {timeoutMs?, maxBudgetUsd?}.";
@@ -320,7 +318,7 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
       return null;
     },
     async write(v) {
-      return saveSummaryLineLimits(v as { timeoutMs?: number; maxBudgetUsd?: number }[], dirname(topicOutlineFile()));
+      return saveSummaryLineLimits(v as SummaryLineLimit[], dirname(topicOutlineFile()));
     },
   },
   "summaries.titles": {

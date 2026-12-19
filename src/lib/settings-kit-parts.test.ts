@@ -49,7 +49,7 @@ const GW = "public-links.gateway" as const;
 
 test("a part keeps what was typed; its rule's words (the server's) are its problem and the composite's, and Save waits", async () => {
   const server = fakeServer({ [GW]: { publicUrl: "https://share.example.com", port: 4802 } });
-  const form = createForm(specOf([GW], server), server.t, plainCells);
+  const form = createForm(specOf([GW], server), server.t, plainCells, { outside: () => "self" });
   await form.load();
   const url = form.part(GW, URL_PART);
   const port = form.part(GW, PORT_PART);
@@ -84,7 +84,7 @@ test("a part keeps what was typed; its rule's words (the server's) are its probl
 
 test("a part typed half-way survives a rebase on a fresh read; an untouched composite follows the server", async () => {
   const server = fakeServer({ [GW]: { publicUrl: "https://a.example.com", port: 4802 } });
-  const form = createForm(specOf([GW], server), server.t, plainCells);
+  const form = createForm(specOf([GW], server), server.t, plainCells, { outside: () => "self" });
   await form.load();
   const port = form.part(GW, PORT_PART);
   port.input("48o");
@@ -98,7 +98,7 @@ test("a part typed half-way survives a rebase on a fresh read; an untouched comp
 
 test("a part is bound once: the same spec answers the same binding, another spec for its key is refused", async () => {
   const server = fakeServer({ [GW]: null });
-  const form = createForm(specOf([GW], server), server.t, plainCells);
+  const form = createForm(specOf([GW], server), server.t, plainCells, { outside: () => "self" });
   await form.load();
   assert.equal(form.part(GW, PORT_PART), form.part(GW, PORT_PART));
   assert.throws(() => form.part(GW, { ...PORT_PART }), /bound twice/);
@@ -108,7 +108,7 @@ test("a part is bound once: the same spec answers the same binding, another spec
 test("a part its own read point says is overridden is off, in the read point's words, and shows its value in force", async () => {
   const from = "Set by environment (SOVA_SHARE_PORT). Change it there, then restart Sova.";
   const server = fakeServer({ [GW]: { publicUrl: "https://a.example.com", port: 4802 } }, { [GW]: { value: { port: 5000 }, why: "overridden", stored: { port: 4802 }, from } as InForce<unknown> });
-  const form = createForm(specOf([GW], server), server.t, plainCells);
+  const form = createForm(specOf([GW], server), server.t, plainCells, { outside: () => "self" });
   await form.load();
   const pinnedPort = form.part(GW, { ...PORT_PART, inForce: (w) => (w ? { ...w, value: (w.value as { port: number }).port, stored: 4802 } : undefined) });
   assert.equal(pinnedPort.disabled(), from);

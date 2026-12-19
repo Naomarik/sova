@@ -90,6 +90,9 @@ const drawSettled = () => {
 };
 
 test("a settings card stands outside the Work run mid-stream and once settled, so it doesn't move at the handover", async () => {
+  // The card's code loads when a row first draws one (components/SettingsToolCardLazy.tsx); once it came, cards draw at once.
+  drawSettled();
+  await new Promise((r) => setTimeout(r, 100));
   const done = placements(await drawLive(live("done")));
   const after = placements(drawSettled());
   assert.deepEqual(after, ["/a.ts in run 1", "settings", "/b.ts in run 2"], "settled: the settings card breaks the run");

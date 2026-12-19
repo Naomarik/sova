@@ -1,12 +1,12 @@
 // Run: pnpm test -- src/lib/settings-kit-r1-rules.test.ts
 // The rules R1's render check (src/lib/settings-kit/r1.test.helper.ts) applies to a screen's parity items, over plain
 // data: which targets it looks for in the page (a `retired:` target and a frame part the frame draws are left to their
-// owners; every frame: part the kit draws is still looked for), where the frame's parts come from (its own marks in
-// SettingsDialog.tsx, never one the kit marks), and how a parity item's quoted words are matched (curly and straight
-// quotes alike). No render: fast.
+// owners; every frame: part the kit draws is still looked for), that the frame's parts (FRAME_DRAWS) hold no part the
+// kit's page draws, and how a parity item's quoted words are matched (curly and straight quotes alike, <name>
+// placeholders, a leading "… "). No render: fast.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frameDrawnParts, kitDrawnParts, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, unsaidWords } from "./settings-kit/r1.test.helper";
+import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, unsaidWords } from "./settings-kit/r1.test.helper";
 
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
 
@@ -46,15 +46,14 @@ test("R1 leaves retired targets and the frame's own parts to their owners, and s
   assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
 });
 
-test("the frame's parts are read from SettingsDialog.tsx's own marks, and none is a part the kit marks", () => {
+test("no part the kit's page draws is one the frame draws, so R1 never skips one", () => {
   const frame = frameDrawnParts();
   const kit = kitDrawnParts();
-  for (const p of ["heading", "where"]) assert.ok(frame.has(p), `the frame's panel marks frame:<screen>#${p}: ${[...frame].join(", ")}`);
-  for (const p of ["form", "intro", "loading", "load-error", "save-error"]) {
-    assert.ok(kit.has(p), `the kit marks frame:<screen>#${p}: ${[...kit].join(", ")}`);
-    assert.ok(!frame.has(p), `frame:<screen>#${p} is the kit's, never skipped as the frame's`);
-  }
-  assert.deepEqual([...kit].filter((p) => frame.has(p)), [], "a frame: part both the frame and the kit mark");
+  for (const p of ["form", "intro", "loading", "load-error", "save-error"]) assert.ok(kit.has(p), `the kit marks frame:<screen>#${p}: ${[...kit].join(", ")}`);
+  const skipped = [...new Set([...KIT_PAGE_PARTS, ...kit])].filter((p) => frame.has(p));
+  assert.deepEqual(skipped, [], "kit-drawn frame: parts in the frame's list (R1 would skip them)");
+  for (const p of KIT_PAGE_PARTS) assert.equal(notInPage(`frame:search#${p}`, "search", frame), null, `frame:search#${p} is looked for in the page`);
+  for (const p of ["heading", "where", "way-in", "field-problems"]) assert.equal(notInPage(`frame:search#${p}`, "search", frame), "the frame draws it", `frame:search#${p} is the frame's`);
 });
 
 test("a parity item's quoted words match curly and straight quotes alike", () => {
@@ -62,8 +61,26 @@ test("a parity item's quoted words match curly and straight quotes alike", () =>
   assert.deepEqual(quotesOf("“Couldn't read the experimental settings.” “Nothing was changed.” — saves: n/a"), ["Couldn't read the experimental settings.", "Nothing was changed."]);
   assert.deepEqual(quotesOf(`Save failed: "Couldn't save the change." + reason — "not this"`), ["Couldn't save the change."]);
   // Curly in the inventory, straight on the page; and the other way round.
-  assert.deepEqual(unsaidWords("“Couldn't read the search settings.”", "Couldn't read the search settings. Nothing was changed."), []);
-  assert.deepEqual(unsaidWords(`"Couldn't read the search settings."`, "Couldn’t read the search settings."), []);
-  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", "Couldn't read the search settings."), ["Try Again"]);
-  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", "", ["Couldn’t read the search settings.", "Try Again"]), [], "an exemption matches whichever quotes it is written with");
+  assert.deepEqual(unsaidWords("“Couldn't read the search settings.”", ["Couldn't read the search settings. Nothing was changed."]), []);
+  assert.deepEqual(unsaidWords(`"Couldn't read the search settings."`, ["Couldn’t read the search settings."]), []);
+  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", ["Couldn't read the search settings."]), ["Try Again"]);
+  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", [], ["Couldn’t read the search settings.", "Try Again"]), [], "an exemption matches whichever quotes it is written with");
+});
+
+test("a quote's <name> placeholder stands for any text within one marked element, and a leading \"… \" for the start of its sentence", () => {
+  // Placeholders.
+  assert.ok(saysQuote("<device> is using it.", ["atlas is using it."]));
+  assert.ok(saysQuote("5h <n>% · weekly <n>%", ["5h 40% · weekly 12%"]));
+  assert.ok(!saysQuote("<device> is using it.", [" is using it."]), "a placeholder stands for some text, not none");
+  assert.ok(!saysQuote("<device> is using it.", ["atlas is borrowing it."]), "the words around a placeholder must match");
+  // Never across two banners: each marked element is matched on its own.
+  const banners = ["Couldn't save the change. Disk full.", "Your saved setting is unchanged."];
+  assert.ok(!saysQuote("Couldn't save <what> Your saved setting is unchanged.", banners), "a placeholder spanned two banners");
+  assert.ok(saysQuote("Couldn't save <what>.", banners));
+  // A leading "… ": only the rest of the sentence is looked for, and it must be said as quoted.
+  assert.ok(saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Memory."]));
+  assert.ok(saysQuote("... Opens Settings → Memory.", ["It Opens Settings → Memory."]));
+  assert.ok(!saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Models."]), "a tail that differs is unsaid");
+  assert.ok(saysQuote("… · couldn't check it: <reason>.", ["gpt-5.2 · couldn’t check it: the server is offline."]), "a tail with a placeholder and a curly quote");
+  assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
 });

@@ -503,11 +503,24 @@ export const plainQuotes = (s: string): string => s.replace(/[‘’]/g, "'").re
 /** The words a parity item quotes ("…" or “…”), from its text before the inventory's notes, quotes made plain. */
 export const quotesOf = (text: string): string[] => [...plainQuotes(text.split(" — ")[0]!).matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
 
-/** The words a parity item quotes that `inside` (a marked element's text) doesn't say, quotes made plain on both sides; `exempt` words are left out. */
-export function unsaidWords(text: string, inside: string, exempt: readonly string[] = []): string[] {
-  const said = plainQuotes(inside);
+/**
+ * Whether one of `texts` (each one marked element's text) says the quoted words `q`, quotes made plain on both sides:
+ * a `<name>` placeholder stands for any text, and a leading "… " for the start of the sentence, so only the rest is
+ * looked for. Each element is matched on its own, so a placeholder never spans two banners.
+ */
+export function saysQuote(q: string, texts: readonly string[]): boolean {
+  const tail = plainQuotes(q).replace(/^(?:…|\.\.\.)\s+/, "");
+  const parts = tail.split(/<[^<>]+>/);
+  const plain = texts.map(plainQuotes);
+  if (parts.length === 1) return plain.some((t) => t.includes(tail));
+  const re = new RegExp(parts.map(escapeRe).join(".+?"));
+  return plain.some((t) => re.test(t));
+}
+
+/** The words a parity item quotes that none of `texts` (its marked elements' texts) says (`saysQuote`); `exempt` words are left out. */
+export function unsaidWords(text: string, texts: readonly string[], exempt: readonly string[] = []): string[] {
   const skip = exempt.map(plainQuotes);
-  return quotesOf(text).filter((q) => !skip.includes(q) && !said.includes(q));
+  return quotesOf(text).filter((q) => !skip.includes(q) && !saysQuote(q, texts));
 }
 
 /** Every control in a render (input, button, select, textarea), and whether it is off. */
@@ -523,15 +536,19 @@ export interface ParityItem {
 }
 
 /**
- * The `frame:<screen>#<part>` parts the Settings frame draws on every screen's panel, read from its own marks in
- * src/components/SettingsDialog.tsx (`data-item={`frame:${id}#<part>`}`): the frame's own tests hold them, so R1
- * doesn't look for them in the page. Derived, never a list kept here: a part the frame stops marking is looked for
- * again, and one it starts marking (the rail tab's `#way-in`) is skipped without an edit here.
+ * The `frame:<screen>#<part>` parts the Settings frame draws for each screen, not the screen's page: its heading, the
+ * where-kept words, its way in (the rail's entry), the footer's line naming its field problems, and its chunk's
+ * failed and loading states. Frame's own tests hold them, so R1 skips exactly these.
+ * Frame's list is `FRAME_DRAWS` (src/lib/settings/frame-draws.ts, on the UI trunk at faf1fa8e8): until the trunk is
+ * merged into Kit this stands in for it, word for word, and then imports it instead.
  */
-export function frameDrawnParts(): ReadonlySet<string> {
-  const source = readFileSync(join(ROOT, "src/components/SettingsDialog.tsx"), "utf8");
-  return new Set([...source.matchAll(/data-item=\{`frame:\$\{[A-Za-z_.()]+\}#([a-z-]+)`\}/g)].map((m) => m[1]!));
-}
+export const FRAME_DRAWN: readonly string[] = ["heading", "where", "way-in", "field-problems", "chunk-error", "chunk-loading"];
+
+/** The frame's parts as a set (`FRAME_DRAWN`). */
+export const frameDrawnParts = (): ReadonlySet<string> => new Set(FRAME_DRAWN);
+
+/** The `frame:<screen>#<part>` parts the kit's own page states draw, whether marked today or still to come: never the frame's. */
+export const KIT_PAGE_PARTS: readonly string[] = ["form", "intro", "loading", "load-error", "save-error", "save-notes"];
 
 /** The `frame:<screen>#<part>` parts the kit's rows and PageView mark (src/components/form/): never the frame's to skip. */
 export function kitDrawnParts(): ReadonlySet<string> {
@@ -650,7 +667,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     // The frame's own parts are the frame's tests' to find; a part both claim would be found by neither.
     const frameDraws = frameDrawnParts();
     const both = [...kitDrawnParts()].filter((p) => frameDraws.has(p));
-    assert.deepEqual(both, [], `r1: frame: parts both the frame (SettingsDialog.tsx) and the kit (src/components/form/) mark`);
+    assert.deepEqual(both, [], `r1: frame: parts both the frame (FRAME_DRAWS) and the kit (src/components/form/) mark`);
     const missing = missingMarks(screen, items, drawn, where, frameDraws);
     assert.deepEqual(missing, [], `${screen}: parity items missing their data-item mark`);
     const stateMarks: Record<string, Set<string>> = {
@@ -781,7 +798,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const unsaid: string[] = [];
     for (const [id, it] of items) {
       if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null) continue;
-      const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
+      const inside = elementsOf(renders[it.to] ?? ready, it.to).map(textOf);
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
     assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
@@ -797,10 +814,10 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         stale.push(`${id}: ${it.to} isn't looked for in the page (${notInPage(it.to, screen, frameDraws)})`);
         continue;
       }
-      const inside = plainQuotes(textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" ")));
+      const inside = elementsOf(renders[it.to] ?? ready, it.to).map(textOf);
       for (const word of Object.keys(words).map(plainQuotes)) {
         if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
-        else if (inside.includes(word)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);
+        else if (saysQuote(word, inside)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);
       }
     }
     assert.deepEqual(stale, [], `${screen}: unquoted entries that exempt nothing`);

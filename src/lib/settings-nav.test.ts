@@ -138,11 +138,20 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
     assert.equal(settingsHashNamesSection(plain), false, plain);
   }
   // The facts a section's condition names, injected: Team briefing off, this computer can limit the agents' CPU,
-  // the Jev key comes from its file. A test needs no server for them.
-  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
-  // Every section a screen lists opens at itself, on that screen and no other.
+  // the Jev key comes from its file, Public links' route at its no-file default (Free) so Cloudflare Free shows (the
+  // other route sections list on their own routes). A test needs no server for them.
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "public-links.route": "quick" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  // Every section a screen lists and shows opens at itself, on that screen and no other. A section hidden under these
+  // facts (a page condition, item 115: Public links' other route sections, say) opens its screen and says why.
   for (const tab of SETTINGS_TABS) {
-    for (const { id } of settingsSections(tab)) {
+    for (const { id, hidden } of settingsSections(tab)) {
+      if (hidden) {
+        const stopped = settingsAddressFromHash(`#/settings/${tab}/section/${id}`);
+        assert.equal(stopped?.tab, tab, `${tab}/${id}: a hidden section still opens its screen`);
+        assert.equal(stopped?.section, null, `${tab}/${id}: a hidden section isn't a destination`);
+        assert.ok(stopped?.reason, `${tab}/${id}: says why it stopped at the screen`);
+        continue;
+      }
       assert.deepEqual(settingsAddressFromHash(`#/settings/${tab}/section/${id}`), { tab, section: id }, `${tab}/${id}`);
       for (const other of SETTINGS_TABS.filter((t) => t !== tab && !settingsSections(t).some((s) => s.id === id))) {
         const at = settingsAddressFromHash(`#/settings/${other}/section/${id}`);

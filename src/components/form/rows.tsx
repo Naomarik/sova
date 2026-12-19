@@ -25,6 +25,7 @@ import type {
   FactBinding,
   FactRowProps,
   FieldBinding,
+  RowBinding,
   OptionCopy,
   RowCopy,
   RowProps,
@@ -77,10 +78,10 @@ export function ReadingScope(props: { screen: string; reading: () => boolean; ch
 }
 
 /** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
-export const rowReading = (field: FieldBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
+export const rowReading = (field: RowBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
 
 /** The page's line, for a control's aria-describedby while its form reads; else nothing. */
-export const readingId = (field: FieldBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
+export const readingId = (field: RowBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
 
 /**
  * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
@@ -88,21 +89,38 @@ export const readingId = (field: FieldBinding<any>): string | false => rowReadin
  * there, so it keeps its final height. The control is still off then (`field.disabled()` answers "Not read yet.").
  * After a failed read the page's banner says why.
  */
-export function rowWhy(field: FieldBinding<any>): () => string | null {
+export function rowWhy(field: RowBinding<any>): () => string | null {
   return () => (field.form.loaded() ? field.disabled() : null);
 }
 
+/**
+ * Whether the row is pinned: a setting declared `pinnedWhenOverridden` (or a part whose own read point says so) that
+ * its read point says is overridden. Its control is then off, it shows the value in force, and its why line carries
+ * `<id>#pinned`.
+ */
+export const rowPinned = (field: RowBinding<any>): boolean => {
+  const f = field.inForce();
+  if (f?.why !== "overridden") return false;
+  return "of" in field.decl ? true : field.decl.pinnedWhenOverridden === true;
+};
+
+/** The value a row shows: the value in force while pinned, else the field's value. */
+export const rowValue = <T,>(field: RowBinding<T>): T | undefined => (rowPinned(field) ? (field.inForce()!.value as T) : field.value());
+
+/** The why line's parity mark: `<id>#pinned` while the row is pinned. */
+export const whyMark = (field: RowBinding<any>): string | undefined => (rowPinned(field) ? `${field.decl.id}#pinned` : undefined);
+
 /** A row's root while its form reads, and only then: busy, for screen readers only. */
-export const rowBusy = (field: FieldBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
+export const rowBusy = (field: RowBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
 
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
-export const atOnceFailure = (field: FieldBinding<any>): string | null => {
+export const atOnceFailure = (field: RowBinding<any>): string | null => {
   const s = field.atOnce();
   return s?.state === "failed" ? s.failure.message : null;
 };
 
 /** A row's description ids: the page's reading line, why it is off, its problem, why its save failed, that it changed, its hint. */
-export function rowDescribedBy(field: FieldBinding<any>, fid: string, why: () => string | null, opts: { reading?: boolean } = {}): () => string {
+export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => string | null, opts: { reading?: boolean } = {}): () => string {
   return () =>
     [opts.reading !== false && readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid), `${fid}-hint`]
       .filter(Boolean)
@@ -143,7 +161,7 @@ const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text
  * save, under `<id>#failed` (its value is back to the saved one), and a polite "Saved." once it landed, for screen
  * readers only. Its status box is there from the start, so the announcement is heard.
  */
-export function AtOnceLines(props: { field: FieldBinding<any>; fid: string }): JSX.Element {
+export function AtOnceLines(props: { field: RowBinding<any>; fid: string }): JSX.Element {
   const field = props.field;
   return (
     <Show when={field.form.saves === "immediate"}>
@@ -183,7 +201,7 @@ export function SwitchRow(props: RowProps<boolean>) {
             type="checkbox"
             role="switch"
             id={fid}
-            checked={field.value() === true}
+            checked={rowValue(field) === true}
             disabled={field.disabled() !== null}
             aria-invalid={problem() ? "true" : undefined}
             aria-describedby={describedBy()}
@@ -195,7 +213,7 @@ export function SwitchRow(props: RowProps<boolean>) {
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -239,7 +257,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     type="radio"
                     name={fid}
                     value={key}
-                    checked={Object.is(field.value(), value)}
+                    checked={Object.is(rowValue(field), value)}
                     disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
@@ -268,7 +286,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
       </fieldset>
     </Show>
@@ -280,7 +298,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
  * value changes, so the row keeps its element and focus while typed); value, error, disabled and
  * describedBy are getters, read by the kit field under its own reactive scope.
  */
-function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
+function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
   const why = rowWhy(field);
   const label = (
     <>
@@ -306,7 +324,9 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
     rule: field.decl.rule,
     ...(after ? { after, afterClass: "num-line" } : {}),
     get value() {
-      return secret ? (typedOf(field) ?? "") : field.text();
+      // A secret's box draws only what was typed into it; a setting pinned by this host draws its in-force value.
+      if (secret) return typedOf(field) ?? "";
+      return rowPinned(field) ? textOf(field.decl, field.inForce()!.value) : field.text();
     },
     get error() {
       return field.problem();
@@ -335,7 +355,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
     <Show when={field.shown()}>
       <div class="row-number" data-item={id} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -346,7 +366,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
  * Enter in a text box on an immediate form: its commit. What was typed saves now, through the form's own save, when
  * the field takes it and it changed; a red box keeps its sentence and saves nothing. Never a save per key.
  */
-export function commitText(field: FieldBinding<any>): Promise<SaveOutcome> | null {
+export function commitText(field: RowBinding<any>): Promise<SaveOutcome> | null {
   if (field.form.saves !== "immediate" || field.problem() !== null || !field.dirty() || field.disabled() !== null) return null;
   return field.form.save();
 }
@@ -379,7 +399,7 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
         ) : (
           <TextField {...box} onKeyDown={onKeyDown} />
         )}
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>

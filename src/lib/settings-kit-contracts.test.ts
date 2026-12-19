@@ -3,8 +3,9 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormStatus, type HandOff, type InForce, type PartOf } from "../../shared/settings-kit";
-import { SETTINGS } from "../../shared/settings/index";
+import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
+import type { WorkerChoice } from "../../shared/protocol";
+import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
@@ -72,6 +73,24 @@ export const PART_OTHER_SCREEN: PartOf<"alignment"> = "general.check-now";
 export const PART_UNDECLARED: PartOf<"alignment"> = "alignment.nope";
 // @ts-expect-error a fact by its bare id (a fact's row carries it already)
 export const PART_FACT: PartOf<"memory"> = "memory.how-it-works";
+
+// Change 4 since the freeze. A part of a composite (PartBinding, field.ts) is made by its form alone (form.part), as a
+// field is; its handle is never a declaration, so a part can't pass for a declared setting.
+// @ts-expect-error a part binding is made by a form, never by hand
+export const HAND_MADE_PART: PartBinding<number> = { decl: { id: "public-links.gateway#port", label: "Local port", kind: "number", of: SETTINGS["public-links.gateway"] }, form: null as never, text: () => "", value: () => 1, saved: () => 1, inForce: () => undefined, atOnce: () => null, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {} };
+export const partOf = (f: FormBinding<"public-links.gateway">): PartBinding<number> => f.part("public-links.gateway", { key: "port", label: "Local port", kind: "number" });
+// @ts-expect-error a part's handle is no declared setting
+export const partAsSetting = (p: PartBinding<number>): Setting<number> => p.decl;
+// @ts-expect-error a part's spec reads its own composite's value
+export const partWrongWhole = (f: FormBinding<"public-links.gateway">) => f.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
+// A row takes a field or a part.
+export const rowOverPart = (p: PartBinding<number>): RowProps<number> => ({ field: p });
+// A model row's None (RowCopy.none): words only, and only on a setting that may hold none.
+export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } }, unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choice stays, marked not verified.", retry: "Check Again" }, refused: "Your saved fallback model is unchanged." };
+// @ts-expect-error a setting that can't hold none has no None
+export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
+// @ts-expect-error None is words, never a function that makes a value
+export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
 
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [

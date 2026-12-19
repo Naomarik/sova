@@ -1063,6 +1063,23 @@ test("item 52: R1 checks a declared part button's words against its declaration'
   assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#other", "Whatever")], [decl]), []);
 });
 
+test("item 156: R1 checks a composite edit action's button words against its declared part label or a declared variant", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { settingsList } = await import("../../shared/settings/index");
+  const decls = settingsList();
+  const btn = (mark: string, label: string) => `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}">${label}</button></div>`;
+  // Profiles' own declarations: New Profile and Add Fallback (its variant Remove Fallback: one flipping button).
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.yours#new", "New Profile")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.yours#new", "Add Profile")], decls), [
+    'profiles.yours#new: named "Add Profile", not the declared part label "New Profile"',
+  ]);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Change Fallback")], decls), [
+    'profiles.helpers#fallback: named "Change Fallback", not the declared part label "Add Fallback" (or a declared variant: Remove Fallback)',
+  ]);
+});
+
 test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
   const { confirmProblems } = await import("./settings-kit/r1.test.helper");
   const { createActionPart } = await import("./settings-kit/actions");

@@ -2,19 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PublicLinksFile, PublicLinksInfo, ShareState } from "../../shared/public-links";
 import {
-  draftIssue,
   meshChipText,
+  candidateOf,
+  sourceLabel,
+  stateChip,
+} from "./public-links";
+import {
+  draftIssue,
   parsePort,
   publicLinksChanges,
-  candidateOf,
   publicLinksDraftOf,
   samePublicLinks,
   setPublicLinksDraft,
   setPublicLinksSaved,
-  sourceLabel,
-  stateChip,
   urlIssue,
-} from "./public-links";
+} from "./public-links-draft";
 import { dirtyForms, invalidForms, resetAllDrafts, saveAllDrafts } from "./settings-draft";
 
 const off: PublicLinksFile = { version: 1, route: "off" };

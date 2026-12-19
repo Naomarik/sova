@@ -93,7 +93,7 @@ export const ALIGNMENT_BINDINGS = {
       },
     },
   },
-  // Its press stages the draft on the page alone (no store, no route): proven where the button is drawn, the kit's page on
-  // feat/settings-ui-kit (src/lib/settings-kit-alignment.test.ts), once it merges.
-  "alignment.reset": { pending: "a page-only button: it stages the alignment draft, and the kit's page that draws it is on feat/settings-ui-kit" },
+  // Its press stages the draft on the page alone (no store, no route): the kit's page test proves the staging, not yet
+  // through proveOneEffect; a "proven by a page test" form comes with the kit's R2 engine join.
+  "alignment.reset": { pending: "a page-only button: it stages the alignment draft; src/lib/settings-kit-alignment.test.ts proves the staging on the kit's page, until the kit's page-test proof form binds it here" },
 } satisfies Record<string, SettingBinding | { pending: string }>;

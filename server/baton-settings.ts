@@ -1,10 +1,13 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { FILE_MB, MB, MESSAGES_DEFAULT, PHOTO_DEFAULTS, assistantPickOf, type BatonFileSettings, type BatonPhotoSettings, type BatonSettings } from "../shared/baton";
+import { FILE_MB, MB, PHOTO_DEFAULTS, assistantPickOf, type BatonFileSettings, type BatonPhotoSettings, type BatonSettings } from "../shared/baton";
 import { BATON_RULES } from "../shared/baton-limits";
 import { problemOf } from "../shared/form-rules";
 import type { ModelPick } from "../shared/powers";
 import { THINKING_LEVELS, type ThinkingLevel } from "../shared/profiles";
+import { inForce } from "../shared/settings/in-force";
+import { ORGANIZATIONS } from "../shared/settings/organizations";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 import { stateRoot } from "./state-root";
 
 /**
@@ -15,8 +18,16 @@ import { stateRoot } from "./state-root";
  * state, like the links (never the workspace repo): a restored org keeps each session's own limit
  * in its baton statechart. Same file rules as web-settings.ts: tolerant read, re-read + merge on write,
  * atomic tmp + rename.
+ *
+ * This module is the store's one read point: batonInForce answers each setting's value in force, what is stored and
+ * why, read afresh from the file at every call. The row's GET (readBatonSettings, through project-assistant-routes.ts),
+ * a new session's limit (baton.ts), a link's photos and files (baton-images.ts, baton-files.ts), a run's loadout
+ * (baton-loadout.ts, project-assistant-loadout.ts), the strip (org-routes.ts) and the Project Assistant's photos and
+ * default model (project-assistant.ts, project-assistant-store.ts) all read through it; nothing else opens the file.
  */
 const file = () => join(stateRoot(), "baton-settings.json");
+/** The file itself, for a check that it is no link out of Sova's folders (server/sova-settings.ts): never to read it. */
+export const batonSettingsFile = file;
 
 type Box = keyof typeof BATON_RULES;
 /** Why a stored or sent value fails its box's rule (the form's words), or null; sizes are bytes, a whole number of MB. */
@@ -65,18 +76,61 @@ function readPhotos(raw: unknown): BatonPhotoSettings {
   };
 }
 
-/** The stored defaults; a missing, corrupt or out-of-bounds value reads as the built-in default. */
-export function readBatonSettings(path = file()): BatonSettings {
+/** Each setting of the hand-off defaults' file: its value in force, what is stored and why (the kit's read point shape). */
+export type BatonInForce = InForceOf<
+  | "organizations.messages-max"
+  | "organizations.photos"
+  | "organizations.photos-per-message"
+  | "organizations.photo-mb"
+  | "organizations.photos-per-conversation"
+  | "organizations.file-mb"
+  | "organizations.assistant-model"
+>;
+
+/** The file's document as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
+function batonDoc(path: string): unknown {
   try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    return { messagesMax: ok("messagesMax", raw?.messagesMax) ? raw.messagesMax : MESSAGES_DEFAULT, photos: readPhotos(raw?.photos), files: readFiles(raw?.files), assistant: assistantPickOf(raw?.assistant) };
+    return JSON.parse(readFileSync(path, "utf8")) as unknown;
   } catch {
-    return { messagesMax: MESSAGES_DEFAULT, photos: { ...PHOTO_DEFAULTS }, files: { ...FILE_DEFAULTS }, assistant: null };
+    return undefined;
   }
 }
 
-/** The host's Project Assistant default (§app.project-assistant/models), or null. */
-export const assistantDefault = (path = file()): ModelPick | null => readBatonSettings(path).assistant ?? null;
+/**
+ * The one read point of Settings → Hand-off defaults' file: for each of its settings the value in force, by the shared
+ * in-force rule (shared/settings/in-force.ts) over the declaration, each field on its own: a missing, corrupt or
+ * out-of-bounds value is its default (sizes kept in bytes, a whole number of MB within its rule). Read afresh at every
+ * call: no cache.
+ */
+export function batonInForce(path = file()): BatonInForce {
+  const doc = batonDoc(path);
+  const O = ORGANIZATIONS;
+  return {
+    "organizations.messages-max": inForce(O["organizations.messages-max"], { doc }),
+    "organizations.photos": inForce(O["organizations.photos"], { doc }),
+    "organizations.photos-per-message": inForce(O["organizations.photos-per-message"], { doc }),
+    "organizations.photo-mb": inForce(O["organizations.photo-mb"], { doc }),
+    "organizations.photos-per-conversation": inForce(O["organizations.photos-per-conversation"], { doc }),
+    "organizations.file-mb": inForce(O["organizations.file-mb"], { doc }),
+    "organizations.assistant-model": inForce(O["organizations.assistant-model"], { doc }),
+  };
+}
+
+/** The values in force, in the file's shape: what a session, a link, a loadout and the row's GET use. */
+export const batonValues = (b: BatonInForce): BatonSettings => ({
+  messagesMax: b["organizations.messages-max"].value,
+  photos: {
+    enabled: b["organizations.photos"].value,
+    perMessage: b["organizations.photos-per-message"].value,
+    maxBytes: b["organizations.photo-mb"].value,
+    perConversation: b["organizations.photos-per-conversation"].value,
+  },
+  files: { maxBytes: b["organizations.file-mb"].value },
+  assistant: b["organizations.assistant-model"].value,
+});
+
+/** Settings → Hand-off defaults' read (GET /api/baton/settings): the values in force, through batonInForce. */
+export const readBatonSettings = (path = file()): BatonSettings => batonValues(batonInForce(path));
 
 /** Whether the first default already adopted the organizations' matching picks (it happens once per host). */
 export function assistantPicksAdopted(path = file()): boolean {

@@ -16,7 +16,7 @@ const ROOT = join(import.meta.dirname, "..");
  * owner, and the store's own generated test scans that only the owner opens the file and only its places, the row's
  * read or a show-only module call the read point. Such a store leaves READERS and NOT_PLACES.
  */
-const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts" };
+const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts", baton: "server/settings-proof/read-point-baton.test.ts" };
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -125,8 +125,7 @@ for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
 
 test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("decisions").includes("server/overseer.ts"));
-  assert.ok(readersOf("baton").includes("server/baton.ts"));
-  assert.ok(readersOf("baton").includes("server/owner-page.ts"), "a dynamic import counts");
+  assert.ok(readersOf("merge-queue-switch").includes("server/merge-queue/served.ts"), "a dynamic import counts");
   assert.ok(readersOf("default-profile").includes("server/projects/runtime-routes.ts"), "a dynamic import inside a function body counts");
   assert.ok(readersOf("decisions").includes("server/reconcile.ts"), "a namespace's member counts");
   assert.ok(readersOf("decisions").includes("server/message-labeller-wiring.ts"), "a reader handed on, not called, counts");

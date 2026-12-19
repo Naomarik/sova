@@ -3,7 +3,7 @@ import { FILES_PER_MESSAGE, takesFiles, type BatonSession } from "../shared/bato
 import type { ToolSpec } from "../shared/harness";
 import { batonById, namesOf, sessionPathOf } from "./baton";
 import { INSPECT_COMMANDS, INSPECT_TOOL, InspectRefusal, OUTPUT_MAX, runInspect } from "./baton-inspect";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 import { confirmFile, FileRefusal, sessionView, setFilesSessionOpen } from "./project-files";
 import { setFileGatherings } from "./project-files-tool";
 
@@ -34,7 +34,7 @@ export const FILES_ON = [
 /** What a writing link may send now: the file limits, or null (the session doesn't take files). */
 export function filesFor(row: Pick<BatonSession, "abilities">): { perMessage: number; maxBytes: number } | null {
   if (!takesFiles(row)) return null;
-  return { perMessage: FILES_PER_MESSAGE, maxBytes: readBatonSettings().files.maxBytes };
+  return { perMessage: FILES_PER_MESSAGE, maxBytes: batonInForce()["organizations.file-mb"].value };
 }
 
 /** Whether each session's current run's model sees images (set when the run starts). */

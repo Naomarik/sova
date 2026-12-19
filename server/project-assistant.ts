@@ -8,7 +8,7 @@ import { ASSISTANT_TEXT_MAX, pageOf, type AssistantMessage, type AssistantOlder,
 import type { BatonPhotoSettings } from "../shared/baton";
 import { acquireChatHandle, chatHandle, isSessionBusy } from "./chat-handle";
 import { dropStaged, PhotoRefusal, takeStaged, type SdkImage } from "./baton-images";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce, batonValues } from "./baton-settings";
 import { ownerVersionOf } from "./owner-page";
 import { versionRows } from "./owner-versions";
 import { createSessionFile } from "./harness/pi/state";
@@ -232,7 +232,7 @@ export async function assistantSeesImages(orgId: string): Promise<boolean | null
 }
 
 /** What the owner may send now: the outsider photo limits, or null (photos off, not ready, or a model without vision). */
-export async function assistantPhotoLimits(orgId: string, settings: BatonPhotoSettings = readBatonSettings().photos): Promise<BatonPhotoSettings | null> {
+export async function assistantPhotoLimits(orgId: string, settings: BatonPhotoSettings = batonValues(batonInForce()).photos): Promise<BatonPhotoSettings | null> {
   if (!settings.enabled) return null;
   if ((await assistantReplyState(orgId))?.ready !== true) return null;
   return (await assistantSeesImages(orgId)) === true ? settings : null;

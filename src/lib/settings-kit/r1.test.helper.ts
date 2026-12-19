@@ -27,7 +27,7 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageAction, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, FactBinding, FactDrawer, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageAction, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { LOCAL_BUTTONS, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
@@ -36,7 +36,8 @@ import { announcement, unannounce } from "../ui-state";
 import { clearActionConfirms } from "./actions";
 import { optionsFromElements, optionsFromKey, optionsFromLabel } from "./options-from";
 import { plainCells } from "./cells";
-import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
+import { createForm, same, type ScreenFormOptions } from "./form";
+import { createHeld } from "./held";
 import { knownDeclaration } from "./declarations";
 import type { OfferRead } from "../../components/form/model-catalog";
 
@@ -188,7 +189,7 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
-    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer };
+    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer };
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
     actions?: Record<string, PageAction>;
@@ -202,10 +203,12 @@ export interface R1Screen {
    * none (page.tsx formWordsOf), checked inside their banners.
    */
   sentencesOf: (form: FormStatus) => R1Sentences;
+  /** The covering form among two or more failed reads (item 151), per the page words' `readFailedCovers`. */
+  readFailedCoverOf: (words: R1PageWords | undefined, failed: readonly FormBinding<any>[]) => FormBinding<any> | undefined;
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer };
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, PageAction>;
@@ -462,13 +465,14 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   };
   writeFileSync(
     entry,
-    `export { PageView, tryAgain, formWordsFor } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n${helper ? `export * as helper from ${JSON.stringify(rel(helper))};\n` : ""}`,
+    `export { PageView, tryAgain, formWordsFor, readFailedCoverOf } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n${helper ? `export * as helper from ${JSON.stringify(rel(helper))};\n` : ""}`,
   );
   const out = compileCached(entry);
   const mod = (await import(pathToFileURL(out).href)) as {
     PageView: R1Screen["PageView"];
     tryAgain: R1Screen["tryAgain"];
     formWordsFor: (w: R1PageWords, form: FormStatus) => R1Sentences;
+    readFailedCoverOf: (w: R1PageWords | undefined, failed: readonly FormBinding<any>[]) => FormBinding<any> | undefined;
     screen: Record<string, unknown>;
     helper?: Record<string, unknown>;
   };
@@ -486,7 +490,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
   const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
   const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
-  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select })`);
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.fact), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, fact })`);
   const valuesRead = parts.values ? from(parts.values) : null;
   const values = valuesRead?.value as R1Screen["values"] | undefined;
   if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);
@@ -518,6 +522,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,
     sentencesOf: (form) => mod.formWordsFor(words, form),
+    readFailedCoverOf: (w, failed) => mod.readFailedCoverOf(w as never, failed),
     words,
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
@@ -1881,8 +1886,12 @@ export interface FormState {
 /** The page in each state whose banners R1 reads. */
 export interface BannerRenders {
   ready: string;
-  /** Every form's read failed: each form's own words; a page with several forms names its one banner title. */
-  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string };
+  /**
+   * Every form's read failed: each form's own words (or only the covering form's when item 151's `readFailedCovers`
+   * names one among two or more failed reads); a page with several forms names its one banner title; `forbidden` lists
+   * covered forms' sentences that the banner must not say.
+   */
+  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string; forbidden?: readonly string[] };
   /** One state per form whose save can fail, each with only that form's save failed. */
   saveFailed: readonly FormState[];
   partial: FormState;
@@ -1922,6 +1931,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     if (r.readFailed.pageTitle === undefined) need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
     need(says(read, w.readUnchanged), `the read-failed banner doesn't say "${w.readUnchanged}"`);
   }
+  for (const body of r.readFailed.forbidden ?? []) need(!says(read, body), `the read-failed banner says a covered form's sentence "${body}" when another read covers it`);
   const notes = banner(r.savedWithNotes.out, "save-notes");
   need(says(notes, r.savedWithNotes.sentences.savedWithNotes), `the saved-with-notes banner doesn't say "${r.savedWithNotes.sentences.savedWithNotes}"`);
   for (const note of R1_NOTES) need(says(notes, note), `the saved-with-notes banner doesn't say the server's note "${note}"`);
@@ -2162,7 +2172,7 @@ export function reorderProblems(screen: Screen, page: Page<Screen>, states: read
  */
 export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): Promise<string[]> {
   const loaded = await loadR1Screen(screen, parts);
-  const { PageView, words, views, editors, rowDrawers, values, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, values, facts, actions, sentencesOf, options, offer, probe, states, readFailedCoverOf } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
@@ -2336,7 +2346,14 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       bannerProblems(screen, {
         ready,
-        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
+        readFailed: (() => {
+          const cover = readFailedCoverOf(words, badForms);
+          if (!cover) return { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) };
+          const keep = sentencesOf(cover);
+          const covered = badForms.filter((f) => f !== cover).map(sentencesOf);
+          const forbidden = [...new Set(covered.map((s) => s.readUnchanged))].filter((b) => b !== keep.readUnchanged);
+          return { out: readFailed, sentences: [keep], ...(pageTitle !== undefined ? { pageTitle } : {}), ...(forbidden.length ? { forbidden } : {}) };
+        })(),
         saveFailed: failedStates,
         partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited, ...(partForm.error()?.message ? { reason: partForm.error()!.message } : {}) },
         savedWithNotes: { out: savedWithNotes, sentences: sentencesOf(noted), immediate: noted.saves === "immediate" },

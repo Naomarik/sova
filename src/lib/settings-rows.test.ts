@@ -18,6 +18,7 @@ import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const factRow = await importSsr(new URL("./settings-kit/page-rows.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -544,7 +545,7 @@ describe("fact row", () => {
   });
 
   test("default: the declaration's label and what it says now, with its parity mark", async () => {
-    const out = html(() => rows.FactRow({ fact: fact(), hint: "Read only." }));
+    const out = html(() => factRow.FactRow({ fact: fact(), hint: "Read only." }));
     assert.match(out, /data-item="memory\.how-it-works"/);
     assert.match(out, /<span class="field-label">How memory works<\/span>/);
     assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
@@ -553,21 +554,21 @@ describe("fact row", () => {
   });
 
   test("loading says Reading…, and an error says why", async () => {
-    const loading = html(() => rows.FactRow({ fact: fact({ loading: () => true, text: () => null }) }));
+    const loading = html(() => factRow.FactRow({ fact: fact({ loading: () => true, text: () => null }) }));
     assert.match(loading, /<span class="fact-value"><span class="field-hint row-loading">Reading…<\/span><\/span>/);
     assert.doesNotMatch(loading, /Kept per chat/);
-    const failed = html(() => rows.FactRow({ fact: fact({ error: () => "Couldn't read the notes.", text: () => null }) }));
+    const failed = html(() => factRow.FactRow({ fact: fact({ error: () => "Couldn't read the notes.", text: () => null }) }));
     assert.match(failed, /<span class="fact-value"><span class="field-error" role="alert">Couldn't read the notes\.<\/span><\/span>/);
   });
 
   // A fact in a page (ReadingScope stands in for PageView), the page's form reading or not.
   const inPage = (reading: boolean, f: ReturnType<typeof fact>) =>
     html(() =>
-      rows.ReadingScope({
+      factRow.ReadingScope({
         screen: "memory",
         reading: () => reading,
         get children() {
-          return rows.FactRow({ fact: f, hint: "Read only." });
+          return factRow.FactRow({ fact: f, hint: "Read only." });
         },
       }),
     );

@@ -13,7 +13,7 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, ButtonBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageAction, PageCondition, PageItem, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, ButtonBinding, FactBinding, FactDrawer, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageAction, PageCondition, PageItem, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
@@ -23,7 +23,7 @@ import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/a
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
-import { ButtonRow, ChoiceRow, controlOff, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
 
 export type { OfferRead } from "../../../shared/settings-kit";
 
@@ -72,7 +72,16 @@ export type PageWords = FormWords | ((form: FormStatus) => FormWords);
  * A page's words when the page has more than one form: it also names `readFailedPage`, the one failed-read banner's
  * title, in its own words (item 85). Required by type on PageView when `forms` has more than one form.
  */
-export type MultiFormWords = PageWords & { readFailedPage: string };
+export type MultiFormWords = PageWords & {
+  readFailedPage: string;
+  /**
+   * Which failed read covers the others (item 151), plain data: form labels in precedence order (Models' policy form
+   * "Models" covers "Request limits"). When two or more forms' reads fail, the first failed form named here covers
+   * every other failed one: the page's one banner keeps that form's unchanged sentence alone, so one sentence shows,
+   * as today. Left out, or none of the named forms failed, every failed form's unchanged sentence is joined as before.
+   */
+  readFailedCovers?: readonly string[];
+};
 
 /** The words PageView takes for these forms: a single form's words, or with more than one form a `readFailedPage` line. */
 export type PageViewWords<F extends readonly FormBinding<any>[]> = F extends readonly [FormBinding<any>] ? PageWords : MultiFormWords;
@@ -81,17 +90,31 @@ export type PageViewWords<F extends readonly FormBinding<any>[]> = F extends rea
 export const readFailedPageOf = (words: PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
 
 /**
+ * The form whose failed read covers the others (item 151), or undefined: the first form named in the page's plain-data
+ * `readFailedCovers` (form labels, in precedence order) among two or more failed reads.
+ */
+export const readFailedCoverOf = (words: PageWords | undefined, failed: readonly FormBinding<any>[]): FormBinding<any> | undefined => {
+  const c = (words as { readFailedCovers?: readonly string[] } | undefined)?.readFailedCovers;
+  return c && failed.length > 1 ? c.map((l) => failed.find((f) => f.label === l)).find(Boolean) : undefined;
+};
+
+/**
  * The one failed-read banner's title: the page's `readFailedPage` when two or more forms failed (item 85b); when
  * exactly one form's read failed, that form's own `readFailed` words (even on a page with several forms).
  */
-export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<any>[]): string => {
-  if (failed.length > 1) return readFailedPageOf(words) ?? formWordsFor(words, failed[0]!).readFailed;
-  return formWordsFor(words, failed[0]!).readFailed;
-};
+export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<any>[]): string =>
+  failed.length > 1
+    ? (readFailedPageOf(words) ?? formWordsFor(words, readFailedCoverOf(words, failed) ?? failed[0]!).readFailed)
+    : formWordsFor(words, failed[0]!).readFailed;
 
-/** The failed-read banner's body: each failed form's unchanged words, once each; never the read's error text (item 118). */
-export const readFailedBodies = (words: PageWords, failed: readonly FormBinding<any>[]): string =>
-  [...new Set(failed.map((f) => readFailedBody(formWordsFor(words, f))))].join(" ");
+/**
+ * The failed-read banner's body: each failed form's unchanged words, once each — or only the covering form's sentence
+ * when a `readFailedCovers` form failed too (item 151); never the read's error text (item 118).
+ */
+export const readFailedBodies = (words: PageWords, failed: readonly FormBinding<any>[]): string => {
+  const c = readFailedCoverOf(words, failed);
+  return [...new Set((c ? [c] : failed).map((f) => readFailedBody(formWordsFor(words, f))))].join(" ");
+};
 
 /** The words one form's banners say on this page, resolved. */
 export const formWordsFor = (words: PageWords, form: FormStatus): ResolvedFormWords => formWordsOf(typeof words === "function" ? words(form) : words);
@@ -170,7 +193,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer };
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer };
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
   facts?: Readonly<Record<string, FactBinding>>;
   /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts); a row-raised confirm's binding (item 142) may sit here too, so the visit's end and R1 see it. */
@@ -255,7 +278,12 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   if ("fact" in item) {
     const fact = props.view.facts?.[item.fact];
     if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
-    return addressed(<FactRow fact={fact} hint={item.hint} />);
+    // Item 151 trim: a page fact row is its own drawer module (FACT_ROW_DRAWER), so the shared page chunk carries none
+    // of it; without the drawer PageView throws, never a silent blank row.
+    const drawer = props.view.rowDrawers?.fact;
+    if (!drawer) throw new Error(`PageView needs rowDrawers.fact for ${item.fact}`);
+    const Drawer = drawer as unknown as Component<{ fact: FactBinding; hint?: string }>;
+    return addressed(<Drawer fact={fact} hint={item.hint} />);
   }
   if ("button" in item) {
     const action = props.view.actions?.[item.button];

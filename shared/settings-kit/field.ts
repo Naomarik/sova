@@ -756,10 +756,12 @@ export interface RowProps<T> {
  * copy, the page's live offer read (model rows) and the page's row template values (a select row's outside label and
  * hint, item 24). The screen passes its drawers as PageView's `rowDrawers`, imported in the screen's own module so the
  * row's code stays in that screen's chunk: MODEL_ROW_DRAWER (src/components/form/model-row.tsx) for a `model` row
- * (item 138), LIST_ROW_DRAWER (src/components/form/list-row.tsx) for a `list` row (item 138), and CHOICE_SELECT_DRAWER
- * (src/components/form/choice-select.tsx) for a `choice` row drawn as a select (`copy.as: "select"`) or with options
- * from another setting's live value (`optionsFrom`, items 24 and 142; item 147). PageView throws when a page draws such
- * a row with no matching drawer ("PageView needs rowDrawers.<kind> for <id>"), never a silent blank row.
+ * (item 138), LIST_ROW_DRAWER (src/components/form/list-row.tsx) for a `list` row (item 138),
+ * CHOICE_SELECT_DRAWER (src/components/form/choice-select.tsx) for a `choice` row drawn as a select (`copy.as:
+ * "select"`) or with options from another setting's live value (`optionsFrom`, items 24 and 142; item 147), and
+ * FACT_ROW_DRAWER (src/components/form/fact-row.tsx) for a `fact` row (item 151 trim; FactDrawer). PageView throws when
+ * a page draws such a row with no matching drawer ("PageView needs rowDrawers.<kind> for <id>"), never a silent blank
+ * row.
  */
 export interface RowDrawerProps {
   field: FieldBinding<unknown>;
@@ -774,6 +776,12 @@ export interface FactRowProps {
   fact: FactBinding;
   hint?: string;
 }
+/**
+ * A component drawing a page fact row (item 151 trim, same drawer pattern as items 138/147): FACT_ROW_DRAWER from
+ * src/components/form/fact-row.tsx, passed as PageView's `rowDrawers.fact` by a screen whose page draws a `fact` row
+ * (Themes, Organizations, Summaries, Overseer); PageView throws `PageView needs rowDrawers.fact for <id>` without it.
+ */
+export type FactDrawer = (props: FactRowProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;

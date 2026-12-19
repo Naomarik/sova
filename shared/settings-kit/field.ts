@@ -383,6 +383,12 @@ export interface ActionPartDecl {
   readonly of: Action | Setting;
   /** Its own question, when it asks first (plain words), as the declaration's part gave it. */
   readonly confirm?: string;
+  /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
+  readonly icon?: string;
+  /** Its icon drawn small (16px). */
+  readonly iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm`. */
+  readonly size?: "sm";
 }
 
 /** A button bound to one part of a declared action or setting, made only by `createActionPart`. */
@@ -608,6 +614,16 @@ export interface ButtonRowProps {
    * `.button button-ghost`. Plain data.
    */
   look?: "destructive" | "quiet";
+  /**
+   * An icon drawn before the button's label with the existing Icon component (item 139: `icon: "undo"`, `iconSmall:
+   * true` for today's `<Icon name="undo" small />`); decorative (aria-hidden), so the accessible name and label stay
+   * the button's own. Plain data; overrides a part declaration's `icon`.
+   */
+  icon?: string;
+  /** Draw the icon small (16px); overrides a part declaration's `iconSmall`. */
+  iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm` beside the look classes (item 139). Overrides a part's `size`. */
+  size?: "sm";
   /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
   title?: string;
 }

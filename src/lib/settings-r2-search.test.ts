@@ -8,7 +8,7 @@
 // straight from readSearchSettings() (the store's owner). No other stand-in; only the routes outside Search aren't
 // loaded. The full server app's route mounting and auth gate are covered by
 // server/web/search-settings.integration.test.ts and the proof's places (server/settings-proof/search.test.ts).
-// Time (R6): measured 0.8-1.3 s fresh at load 63 (local-service import ~0.6 s); without the probe stand-in the
+// Time (R6): measured 0.4-1.3 s fresh at load 17-63 (local-service import ~0.6 s); without the probe stand-in the
 // first GET loads chat-manager, 2.3 s measured alone at load 87 and 2.6 s total at load 63. The Kit's default
 // in-process app imports server/app.ts (testApp alone 4.9 s here) and measured 5.2-7.8 s fresh, over the 5 s
 // ceiling; this world keeps the same real route and owner without that graph, under the 2 s target.

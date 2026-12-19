@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { problemOf } from "../../shared/form-rules";
 import { BATON_RULES } from "../../shared/baton-limits";
-import { declOf, type Setting } from "../../shared/settings/index";
+import { declOf, settingsList, type Setting } from "../../shared/settings/index";
+import { fact, setting } from "../../shared/settings/declare";
+import { knowDeclarations } from "./settings-kit/declarations";
 import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
 import { createForm, labelled, parseTyped } from "./settings-kit/form";
@@ -144,6 +146,111 @@ test("a declared condition: Largest photo waits, in its declaration's words, whi
   assert.equal(mb.disabled(), null);
   form.field("organizations.photos").pick(false);
   assert.equal(mb.disabled(), (declOf("organizations.photo-mb") as Setting<number>).enabledWhen!.because);
+});
+
+test("item 11: visibleWhen is transitive: a row is shown only while its condition holds and the declaration it names is shown", async () => {
+  const { t } = fakeServer({ "experimental.probe-mid": true, "experimental.probe-leaf": false });
+  // A test-only chain: leaf -> mid -> outside probe fact.
+  const rootDecl = fact({ id: "mesh.probe-on", label: "Probe on", source: "probe" });
+  const midDecl = setting<boolean>({
+    id: "experimental.probe-mid" as never,
+    kind: "switch",
+    label: "Mid",
+    default: true,
+    store: "decisions",
+    key: "probeMid",
+    save: "staged",
+    visibleWhen: { setting: "mesh.probe-on", equals: true, because: "Turn the probe on first." },
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  } as never);
+  const leafDecl = setting<boolean>({
+    id: "experimental.probe-leaf" as never,
+    kind: "switch",
+    label: "Leaf",
+    default: false,
+    store: "decisions",
+    key: "probeLeaf",
+    save: "staged",
+    visibleWhen: { setting: "experimental.probe-mid", equals: true, because: "Turn Mid on first." },
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  } as never);
+  knowDeclarations({ "mesh.probe-on": rootDecl, "experimental.probe-mid": midDecl as never, "experimental.probe-leaf": leafDecl as never });
+  let on = true;
+  const form = createForm(specOf(["experimental.probe-mid", "experimental.probe-leaf"] as never, "staged"), t, plainCells, { outside: (id) => (id === "mesh.probe-on" ? on : undefined) });
+  await form.load();
+  const mid = form.field("experimental.probe-mid" as never);
+  const leaf = form.field("experimental.probe-leaf" as never);
+  assert.equal(mid.shown(), true);
+  assert.equal(leaf.shown(), true);
+  mid.pick(false);
+  assert.equal(mid.shown(), true, "its own condition still holds");
+  assert.equal(leaf.shown(), false, "the declaration its condition names is hidden, so it is too");
+  mid.pick(true);
+  assert.equal(leaf.shown(), true);
+  // The outside answer changes between two reads: the form asks again on each read.
+  on = false;
+  await form.load();
+  assert.equal(mid.shown(), false, "mid's condition failed on the new read");
+  assert.equal(leaf.shown(), false, "leaf follows mid through the chain");
+  on = true;
+  await form.load();
+  assert.equal(mid.shown(), true);
+  assert.equal(leaf.shown(), true);
+});
+
+test("item 11: Mesh's real chain: mesh.on hides sync-logins, and sync-logins' draft hides subscriptions; outside is asked again on each read", async () => {
+  const decls = ["mesh.sync-logins", "mesh.subscriptions"] as const;
+  const { t } = fakeServer({ "mesh.sync-logins": true, "mesh.subscriptions": "all" });
+  let meshOn = true;
+  const form = createForm(specOf(decls, "staged"), t, plainCells, { outside: (id) => (id === "mesh.on" ? meshOn : undefined) });
+  await form.load();
+  const logins = form.field("mesh.sync-logins");
+  const subs = form.field("mesh.subscriptions");
+  assert.equal(declOf("mesh.on")?.kind, "fact", "mesh.on is a declared fact");
+  assert.equal(declOf("mesh.sync-logins")?.visibleWhen?.setting, "mesh.on");
+  assert.equal(declOf("mesh.subscriptions")?.visibleWhen?.setting, "mesh.sync-logins");
+  assert.equal(logins.shown(), true);
+  assert.equal(subs.shown(), true);
+  logins.pick(false);
+  assert.equal(logins.shown(), true, "Logins itself still shows while the mesh is on");
+  assert.equal(subs.shown(), false, "subscriptions hides while the draft Logins switch is off");
+  logins.pick(true);
+  assert.equal(subs.shown(), true);
+  meshOn = false;
+  await form.load();
+  assert.equal(logins.shown(), false, "the mesh is off on the new read");
+  assert.equal(subs.shown(), false, "subscriptions follows Logins through the chain");
+  meshOn = true;
+  await form.load();
+  assert.equal(logins.shown(), true, "on again on the next read");
+  assert.equal(subs.shown(), true);
+});
+
+test("item 11: no declaration's visibleWhen chain loops (a cycle is refused by a rule test)", () => {
+  for (const d of settingsList()) {
+    const seen = new Set([d.id]);
+    let c = d.visibleWhen;
+    while (c) {
+      assert.ok(!seen.has(c.setting), `${d.id}: visibleWhen loops through ${c.setting}`);
+      seen.add(c.setting);
+      c = declOf(c.setting)?.visibleWhen;
+    }
+  }
+});
+
+test("item 11: available: FormOptions.available answers it (required when a setting declares available); disabled() gives its because", async () => {
+  const id = "general.agent-cpu" as const;
+  const { t } = fakeServer({ [id]: 2 });
+  assert.throws(() => createForm(specOf([id], "immediate"), t, plainCells), /general\.agent-cpu is available only when agent-cpu holds: give the form available/);
+  let can = false;
+  const form = createForm(specOf([id], "immediate"), t, plainCells, { available: (when) => when === "agent-cpu" && can });
+  await form.load();
+  const decl = declOf(id) as Setting<number | null>;
+  assert.equal(decl.available!.because, "This computer can't limit the agents' CPU.");
+  assert.equal(form.field(id).disabled(), decl.available!.because);
+  assert.equal(form.field(id).value(), 2, "it still holds its value");
+  can = true;
+  assert.equal(form.field(id).disabled(), null, "read live, as outside is");
 });
 
 test("Discard goes back to what was read; reset forgets the read, and a load after it reads afresh", async () => {
@@ -339,7 +446,7 @@ test("item 86: a secret box after a 422 keeps what was typed and a retry sends e
     return a.ok ? { ok: true, read: { values: { [key]: "" } as Values<typeof key> } } : a;
   };
   void read;
-  const form = createForm(spec, server.t, plainCells);
+  const form = createForm(spec, server.t, plainCells, { available: () => true });
   await form.load();
   const f = form.field(key);
   f.input(KEY);
@@ -666,7 +773,7 @@ test("item 124: a secret box over a part its immediate save didn't carry keeps w
   const B = "general.summary-line" as const;
   const KEY = "jev_live_0123456789abcdef";
   const { state, t } = fakeServer({ [HOST]: "", [B]: true });
-  const form = createForm(specOf([HOST, B], "immediate", "Test"), t, plainCells);
+  const form = createForm(specOf([HOST, B], "immediate", "Test"), t, plainCells, { available: () => true });
   await form.load();
   const part = form.part(HOST, { key: "local", label: "Secret", kind: "text", secret: true, read: () => "", toValue: (w: unknown) => w ?? "" } as never);
   (part as unknown as { input(raw: string): void }).input(KEY);

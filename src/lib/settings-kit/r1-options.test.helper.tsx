@@ -130,3 +130,24 @@ export const CLEANUP_STATES = {
     },
   },
 };
+
+// Item 115: a page-level condition over a probe fact, with named states driving the fact's answer.
+export const PROBE_WORDS = { readFailed: "Couldn't read the test settings." };
+let probeAnswer: unknown = "ready";
+export const PROBE = (id: string) => (id === "voice.status" ? probeAnswer : undefined);
+export const PROBE_STATES = {
+  "probe-ready": {
+    shows: [],
+    enter: async () => {
+      probeAnswer = "ready";
+      return {};
+    },
+  },
+  "probe-not-installed": {
+    shows: [],
+    enter: async () => {
+      probeAnswer = "not-installed";
+      return {};
+    },
+  },
+};

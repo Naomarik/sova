@@ -13,12 +13,12 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageCondition, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue, type Condition, type Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
 import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/actions";
-import { sectionState, type SectionWorld } from "../../lib/settings-kit/section";
+import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
@@ -139,6 +139,12 @@ export interface PageViewProps<S extends Screen> {
   words: PageWords;
   /** The screen's live offer read (item 107): its failure state and retry drive each model row's "couldn't check" banner. */
   offer?: OfferRead;
+  /**
+   * A probe fact's answer now for a page-level condition (item 115: a section's or view's `when` naming a fact such as
+   * voice.status): id -> value. A condition naming a setting on the page reads its form's draft instead. An absent
+   * answer holds no condition.
+   */
+  probe?: (id: string) => unknown;
   /** The screen's own parts that save nothing, by the page's `view` name; each gets the page's context. */
   views?: Readonly<Record<string, View>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
@@ -230,7 +236,13 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   if ("view" in item) {
     const draw = props.view.views?.[item.view];
     if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
-    return addressed(draw({ forms, reading: pageReading(forms) }));
+    const when = item.when;
+    // A view's own page condition (item 115): hidden (drawing nothing) while it fails.
+    return addressed(
+      <Show when={when === undefined || (pageSectionWorld(props.view).holds?.(when) ?? true)}>
+        {draw({ forms, reading: pageReading(forms) })}
+      </Show>,
+    );
   }
   if ("editor" in item) {
     // An editor's settings may span several forms (item 98): each field is its form's, and each form saves on its own.
@@ -276,14 +288,17 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
   );
 }
 
-/** Whether a read-only fact's or a button's declaration is shown now: its `visibleWhen` over the form that holds the setting it names. */
+/**
+ * Whether a read-only fact's or a button's declaration is shown now: its `visibleWhen` holds over the form that holds
+ * the setting it names, and that declaration is itself shown (transitive, item 11).
+ */
 function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly FormBinding<any>[]): boolean {
   const c = decl.visibleWhen;
   if (!c) return true;
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(c.setting));
   if (!form) return true;
   const field = form.field(c.setting as SettingOnlyId);
-  return same(conditionValue(c, field.value()), c.equals);
+  return field.shown() && same(conditionValue(c, field.value()), c.equals);
 }
 
 /**
@@ -292,7 +307,13 @@ function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly For
  * Availability is not read here: an unavailable section is still drawn, its own rows' reasons saying why.
  */
 function pageSectionWorld(view: PageViewProps<any>): SectionWorld {
+  /** What a condition names: a form's draft value, or the screen's probe answer for a fact. */
+  const valueOf = (id: string): unknown => {
+    const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+    return form ? form.field(id as SettingOnlyId).value() : view.probe?.(id);
+  };
   return {
+    holds: (when: PageCondition) => pageConditionHolds(when, valueOf(when.setting)),
     shown: (id) => {
       const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
       if (form) return form.field(id as SettingOnlyId).shown();

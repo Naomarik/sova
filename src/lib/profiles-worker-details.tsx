@@ -5,12 +5,14 @@ import type { WorkerChoice } from "../../shared/protocol";
 import type { FormBinding, PartBinding, PartSpec } from "../../shared/settings-kit";
 import { TEAM_NUMBERS } from "../../shared/subagent-limits";
 import { ModelRow } from "../components/form/model-row";
+import { CompositeEditButton } from "../components/form/composite-edit";
 import { PartPickButton } from "../components/form/part-pick";
 import { NumberRow, SwitchRow, TextRow } from "../components/form/rows";
 import { slotIssue } from "./delegate-form";
 import { libraryOf, type DelegateRouteKey } from "./profiles-parts";
 import { libraryWithoutTeams } from "./profiles-settings";
-import { draftOfForm, localOff, readingBy } from "./profiles-view";
+import { fallbackStage } from "./profiles-fallback";
+import { draftOfForm } from "./profiles-view";
 import { profilesDelegateSettingsNow, profilesOpenRowsNow, profilesOptionsNow } from "./profiles-state";
 import {
   delegateFallbackPart,
@@ -64,23 +66,19 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
   const form = () => props.form;
   const h = () => libraryOf(form().field("profiles.helpers" as never).value())[props.lib];
   const part = <P,>(spec: (lib: string) => PartSpec<any, P>): PartBinding<P> => form().part("profiles.helpers" as never, spec(props.lib) as never) as unknown as PartBinding<P>;
-  const fallbackAction = (primary: () => WorkerChoice, fallback: WorkerChoice | null, set: (c: { primary: WorkerChoice; fallback: WorkerChoice | null }) => void) => (
-    <Show when={!props.readOnly}>
-      <button
-        type="button"
-        class="button button-sm button-ghost"
-        data-item="profiles.helpers#fallback"
-        {...localOff(form())}
-        aria-describedby={readingBy(form())}
-        onClick={() => {
-          if (form().saving()) return;
-          set({ primary: primary(), fallback: fallback ? null : { backend: primary().backend, model: "", effort: "" } });
-        }}
-      >
-        {fallback ? "Remove Fallback" : "Add Fallback"}
-      </button>
-    </Show>
-  );
+  const fallbackAction = (fallback: WorkerChoice | null, target: Parameters<typeof fallbackStage>[2]) => {
+    const variant = fallback ? "remove" : "add";
+    return (
+      <Show when={!props.readOnly}>
+        <CompositeEditButton
+          field={form().field("profiles.helpers" as never) as never}
+          part="fallback"
+          variant={variant}
+          stage={(whole) => ({ "profiles.helpers": fallbackStage(whole["profiles.helpers"], props.lib, target, variant) })}
+        />
+      </Show>
+    );
+  };
   if (props.kind === "delegate") {
     const route = () => h()?.delegate[props.route] as { primary: WorkerChoice; fallback: WorkerChoice | null } | undefined;
     return (
@@ -91,14 +89,7 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
             <Show when={rt().fallback}>
               <WorkerRow field={part((l) => delegateFallbackPart(l, props.route)) as never} form={form()} label="Fallback" fallback other={rt().primary} />
             </Show>
-            {fallbackAction(
-              () => rt().primary,
-              rt().fallback,
-              (c) => {
-                form().part("profiles.helpers" as never, delegatePrimaryPart(props.lib, props.route) as never).pick(c.primary as never);
-                form().part("profiles.helpers" as never, delegateFallbackPart(props.lib, props.route) as never).pick((c.fallback ?? null) as never);
-              },
-            )}
+            {fallbackAction(rt().fallback, { kind: "delegate", route: props.route })}
           </div>
         )}
       </Show>
@@ -179,16 +170,7 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
         <Show when={fallback()}>
           <WorkerRow field={part((l) => (props.id === "spec" ? specFallbackPart(l) : reviewerFallbackPart(l))) as never} form={form()} label="Fallback" fallback />
         </Show>
-        {fallbackAction(
-          () => (props.id === "spec" ? h()!.specWriter!.primary : h()!.reviewer!.primary) as WorkerChoice,
-          fallback() as WorkerChoice | null,
-          (c) => {
-            const primary = props.id === "spec" ? specPrimaryPart(props.lib) : reviewerPrimaryPart(props.lib);
-            const fb = props.id === "spec" ? specFallbackPart(props.lib) : reviewerFallbackPart(props.lib);
-            form().part("profiles.helpers" as never, primary as never).pick(c.primary as never);
-            form().part("profiles.helpers" as never, fb as never).pick((c.fallback ?? null) as never);
-          },
-        )}
+        {fallbackAction(fallback() as WorkerChoice | null, { kind: "review", id: props.id })}
       </Show>
     </div>
   );

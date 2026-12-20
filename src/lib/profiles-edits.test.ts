@@ -88,11 +88,18 @@ test("new, duplicate, choose-helpers and fallback stage only their declared comp
         assert.deepEqual(changed.sort(), ["library", "rows"]);
       }
       if (part.key === "fallback") {
-        const mine = after.helpers.library.mine as { delegate: { planning: { fallback: unknown } } };
-        assert.ok(mine.delegate.planning.fallback, "fallback sets the route's fallback");
+        const add = bindingOf(form, id, "fallback");
+        const remove = profilesEditParts(decl(id), form).find((p) => p.decl.id === `${id}#fallback` && p.decl.variant === "remove")!;
+        const addV = profilesEditParts(decl(id), form).find((p) => p.decl.id === `${id}#fallback` && p.decl.variant === "add")!;
+        assert.ok(add && remove && addV, "fallback declares add and remove variant bindings");
+        void add;
+        addV.press();
+        const mine = (form.field("profiles.helpers" as never).value() as any).library.mine as { delegate: { planning: { fallback: unknown } } };
+        assert.ok(mine.delegate.planning.fallback, "the add variant sets the route's fallback");
         assert.deepEqual(changed, ["library"]);
-        b.press();
-        assert.equal((form.field("profiles.helpers" as never).value() as any).library.mine.delegate.planning.fallback, null, "a second press clears it");
+        remove.press();
+        assert.equal((form.field("profiles.helpers" as never).value() as any).library.mine.delegate.planning.fallback, null, "the remove variant clears it");
+        continue;
       }
       if (changed.length === 0) continue;
       for (const k of changed) assert.ok(part.edit!.stages.includes(k) || part.edit!.stages.includes("*"), `${id}#${part.key} changed ${k}, declared ${part.edit!.stages.join(",")}`);

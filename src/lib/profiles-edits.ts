@@ -8,6 +8,7 @@ import { createEditPart } from "./settings-kit/composite-edit";
 import { mergedDraft, teamsSeedOf } from "./profiles-parts";
 import { deleteRefusal, derivedDefaultOf, editableDraftOf, helpersOf, listGroups, type Helpers, type ProfilesDraft } from "./profiles-settings";
 import { withDeleted, withDuplicate, withNewProfile, withReset } from "./profiles-edit-helpers";
+import { fallbackStage as toggleFallback, type FallbackTarget, type FallbackVariant } from "./profiles-fallback";
 import { profilesCopiesNow, profilesListingNow, profilesPickedNow, profilesTeamDefaultsNow } from "./profiles-state";
 
 export type EditPartKey = "new" | "duplicate" | "reset" | "delete" | "choose-helpers" | "choose-models" | "fallback";
@@ -21,6 +22,8 @@ export interface ProfilesEditContext {
   deleted?: () => void;
   /** Called after a reset is staged, with the key of the row to open (a built-in's key when known). */
   reset?: (key: string | null) => void;
+  /** The fallback toggle's target route or reviewer (default: Planning, as R2's sample presses). */
+  fallbackTarget?: FallbackTarget;
 }
 
 type Whole = Readonly<Record<string, unknown>>;
@@ -137,7 +140,7 @@ function chooseModelsStage(whole: Whole, ctx: ProfilesEditContext | undefined): 
 }
 
 /** The stage of one declared edit part (Kit 156), over the form's composite values. */
-export function editStage(part: EditPartKey, ctx?: ProfilesEditContext): (whole: Whole, values: Readonly<Record<string, string>>) => Record<string, unknown> {
+export function editStage(part: EditPartKey, ctx?: ProfilesEditContext, variant?: FallbackVariant): (whole: Whole, values: Readonly<Record<string, string>>) => Record<string, unknown> {
   switch (part) {
     case "new":
       return (whole) => newProfileStage(whole, ctx);
@@ -152,19 +155,18 @@ export function editStage(part: EditPartKey, ctx?: ProfilesEditContext): (whole:
     case "choose-models":
       return (whole) => chooseModelsStage(whole, ctx);
     case "fallback":
-      return (whole) => fallbackStage(whole, ctx);
+      return (whole) => fallbackStage(whole, ctx, variant);
   }
 }
 
-function fallbackStage(whole: Whole, _ctx: ProfilesEditContext | undefined): Record<string, unknown> {
+function fallbackStage(whole: Whole, ctx: ProfilesEditContext | undefined, variant?: FallbackVariant): Record<string, unknown> {
   const d = draftOfWhole(whole);
-  const key = targetKeyOf(whole, _ctx);
+  const key = targetKeyOf(whole, ctx);
   const row = key ? d.rows.find((r) => r.key === key) : undefined;
   const h = row?.lib ? d.library[row.lib] : undefined;
-  if (!row || !h) return {};
-  const p = h.delegate.planning.primary;
-  h.delegate.planning.fallback = h.delegate.planning.fallback ? null : { backend: p.backend, model: "", effort: "" };
-  return { "profiles.helpers": { library: d.library } };
+  if (!row || !h || !row.lib) return {};
+  const next = toggleFallback(whole["profiles.helpers"], row.lib, ctx?.fallbackTarget ?? { kind: "delegate", route: "planning" }, variant);
+  return { "profiles.helpers": next };
 }
 
 /** Delete's refused reason for the open row (the screen's own disabled reason), or null. */
@@ -190,12 +192,13 @@ export function profilesEditParts(decl: Setting<unknown>, form: FormBinding<any>
   const defaultField = form.field("profiles.default" as never) as unknown as FieldBinding<unknown>;
   const parts = (decl.parts ?? []).filter((p) => p.edit !== undefined);
   const key = r2Key(form);
-  return parts.map((p) =>
-    createEditPart(field, p.key, {
-      ...(p.key === "reset" ? { values: { key } } : {}),
-      fields: [other, defaultField],
-      stage: editStage(p.key as EditPartKey, { key }),
-    }),
-  );
+  return parts.flatMap((p) => {
+    const base = { ...(p.key === "reset" ? { values: { key } } : {}), fields: [other, defaultField] };
+    if (p.editVariants?.length)
+      return p.editVariants.map((v) =>
+        createEditPart(field, p.key, { ...base, variant: v.id, stage: editStage(p.key as EditPartKey, { key }, v.id as FallbackVariant) }),
+      );
+    return [createEditPart(field, p.key, { ...base, stage: editStage(p.key as EditPartKey, { key }) })];
+  });
 }
 

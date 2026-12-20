@@ -3,10 +3,11 @@ import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, W
 import { PROFILES } from "../../../shared/settings/profiles";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute } from "../settings-kit/http";
-import { nameIssue } from "../profiles-settings";
+import { firstIssue } from "../../../shared/form-rules";
+import { profilesDraftFields } from "../profiles-settings";
 import { mergedDraft } from "../profiles-parts";
 import { savedDraftOf, valuesOfDraft } from "../profiles-form-values";
-import { setProfilesListing } from "../profiles-state";
+import { profilesListingNow, setProfilesListing } from "../profiles-state";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(PROFILES);
@@ -47,15 +48,11 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
  * after some landed is partial: the kit says so and re-reads what landed.
  */
 
-/** Every profile's checks in list order: its name (Off, taken) and its This chat rows' effort. */
+/** Every profile's checks in list order (master's draft-store fields): names, This chat's effort, limit boxes and each library half's rows. */
 function check(next: Values<Ids>): string | null {
   const d = mergedDraft(next["profiles.yours"], next["profiles.helpers"], next["profiles.default"] as string | null);
-  for (const row of d.rows) {
-    const issue = nameIssue(d, row.key);
-    if (issue) return issue;
-    if (row.model && row.thinking === "") return `${row.name}'s This chat rows each need a model and an effort.`;
-  }
-  return null;
+  const listing = profilesListingNow();
+  return firstIssue(profilesDraftFields(d, listing ? savedDraftOf(listing) : null))?.message ?? null;
 }
 
 /** Settings → Profiles' one staged form, typed by its settings (the screen makes it from this). */

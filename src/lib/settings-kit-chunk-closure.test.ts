@@ -517,23 +517,37 @@ test("item 176: the guard fails closed on a missing manifest, a manifest with no
 {
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-type ImportSpec = { module: string; defaultName?: string; namespace?: string; named: Map<string, string> };
+type ImportBinding = { local: string; imported: string; typeOnly: boolean };
+type ImportSpec = { module: string; typeOnly: boolean; defaultName?: string; namespace?: string; named: ImportBinding[] };
 
 function parseSource(rel: string): ts.SourceFile {
   const text = readFileSync(join(ROOT, rel), "utf8");
   return ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 }
 
+/** A relative specifier resolved from the importing file's repo-relative path, without an extension. */
+function resolveModule(fromFile: string, spec: string): string {
+  return posix.normalize(posix.join(posix.dirname(fromFile), spec)).replace(/\.(tsx?|jsx?|mjs)$/, "");
+}
+
 function importsOf(sf: ts.SourceFile): ImportSpec[] {
   const out: ImportSpec[] = [];
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
-    const spec: ImportSpec = { module: stmt.moduleSpecifier.text, named: new Map() };
     const clause = stmt.importClause;
+    const clauseTypeOnly = !!clause?.isTypeOnly;
+    const spec: ImportSpec = { module: stmt.moduleSpecifier.text, typeOnly: clauseTypeOnly, named: [] };
     if (clause?.name) spec.defaultName = clause.name.text;
     if (clause?.namedBindings) {
       if (ts.isNamespaceImport(clause.namedBindings)) spec.namespace = clause.namedBindings.name.text;
-      else for (const el of clause.namedBindings.elements) spec.named.set(el.name.text, (el.propertyName ?? el.name).text);
+      else
+        for (const el of clause.namedBindings.elements) {
+          spec.named.push({
+            local: el.name.text,
+            imported: (el.propertyName ?? el.name).text,
+            typeOnly: clauseTypeOnly || el.isTypeOnly,
+          });
+        }
     }
     out.push(spec);
   }
@@ -564,6 +578,19 @@ function exportedNames(sf: ts.SourceFile): Set<string> {
   return out;
 }
 
+/** Names exported as runtime values (variables, functions, classes) — never interfaces or type aliases. */
+function exportedValueNames(sf: ts.SourceFile): Set<string> {
+  const out = new Set<string>();
+  for (const stmt of sf.statements) {
+    const modifiers = ts.canHaveModifiers(stmt) ? ts.getModifiers(stmt) : undefined;
+    if (!modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) if (ts.isIdentifier(decl.name)) out.add(decl.name.text);
+    } else if ((ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) && stmt.name) out.add(stmt.name.text);
+  }
+  return out;
+}
+
 function identifiersIn(sf: ts.SourceFile): Set<string> {
   const out = new Set<string>();
   const visit = (node: ts.Node): void => {
@@ -588,20 +615,21 @@ test("item 181: the base form kit on first load carries no row status helper or 
   for (const spec of importsOf(index)) {
     assert.ok(!spec.module.includes("shared/settings-kit"), `the base form kit imports nothing from the Settings kit contract (found ${spec.module})`);
   }
-  const rowsExports = exportedNames(parseSource("src/components/form/rows.tsx"));
+  const rowsExports = exportedValueNames(parseSource("src/components/form/rows.tsx"));
   for (const name of ROW_HELPERS) assert.ok(rowsExports.has(name), `rows.tsx defines ${name}`);
   const rowsImports = importsOf(parseSource("src/components/form/rows.tsx"));
   for (const spec of rowsImports) {
     if (!/(^|\/)index$/.test(spec.module)) continue;
-    for (const [local, imported] of spec.named) {
-      assert.ok(!(ROW_HELPERS as readonly string[]).includes(imported), `rows.tsx gets its helpers from itself, not from the first-load form kit (${local} <- ${imported})`);
+    for (const binding of spec.named) {
+      assert.ok(!(ROW_HELPERS as readonly string[]).includes(binding.imported), `rows.tsx gets its helpers from itself, not from the first-load form kit (${binding.local} <- ${binding.imported})`);
     }
   }
   const buttonRowExports = exportedNames(parseSource("src/components/form/button-row.tsx"));
+  const buttonRowValues = exportedValueNames(parseSource("src/components/form/button-row.tsx"));
   assert.ok(buttonRowExports.has("ConfirmOptionsProps"), "button-row.tsx defines ConfirmOptionsProps");
-  assert.ok(buttonRowExports.has("ConfirmOptions"), "button-row.tsx defines ConfirmOptions");
-  assert.ok(buttonRowExports.has("ConfirmBox"), "button-row.tsx keeps ConfirmBox");
-  assert.ok(buttonRowExports.has("ButtonRow"), "button-row.tsx keeps ButtonRow");
+  assert.ok(buttonRowValues.has("ConfirmOptions"), "button-row.tsx defines the value ConfirmOptions");
+  assert.ok(buttonRowValues.has("ConfirmBox"), "button-row.tsx keeps the value ConfirmBox");
+  assert.ok(buttonRowValues.has("ButtonRow"), "button-row.tsx keeps the value ButtonRow");
 });
 
 test("item 181: no screen or kit file imports ButtonRow, ConfirmBox or ConfirmOptions from rows; rows.tsx defines none of them", () => {
@@ -617,8 +645,8 @@ test("item 181: no screen or kit file imports ButtonRow, ConfirmBox or ConfirmOp
       if (!/\.(tsx?|m?js)$/.test(entry.name) || /\.test\.(tsx?|m?js)$/.test(entry.name)) continue;
       for (const spec of importsOf(parseSource(rel))) {
         if (!/(^|\/)rows$/.test(spec.module)) continue;
-        for (const [local, imported] of spec.named) {
-          if (watched.includes(imported)) offenders.push(`${rel} imports ${imported}${local !== imported ? ` as ${local}` : ""} from ${spec.module}`);
+        for (const binding of spec.named) {
+          if (watched.includes(binding.imported)) offenders.push(`${rel} imports ${binding.imported}${binding.local !== binding.imported ? ` as ${binding.local}` : ""} from ${spec.module}`);
         }
       }
       if (rel === "src/components/form/rows.tsx") {
@@ -634,30 +662,49 @@ test("item 181: no screen or kit file imports ButtonRow, ConfirmBox or ConfirmOp
 });
 
 test("item 181: DecisionSettings draws its worker picker from model-worker.tsx, never the combined model-row entry", () => {
-  const specs = importsOf(parseSource("src/components/DecisionSettings.tsx"));
-  const worker = specs.find((s) => s.module === "./form/model-worker" && s.named.get("ModelRow") === "ModelWorkerRow");
-  assert.ok(worker, "DecisionSettings imports only the worker picker row (ModelWorkerRow as ModelRow from ./form/model-worker)");
-  assert.ok(!specs.some((s) => s.module === "./form/model-row"), "DecisionSettings loads no model-ref or model-pick picker on open");
+  const file = "src/components/DecisionSettings.tsx";
+  const specs = importsOf(parseSource(file));
+  // Import ownership: the runtime symbol ModelWorkerRow from the actual product module, whatever local alias it has.
+  const worker = specs.some(
+    (s) =>
+      resolveModule(file, s.module) === "src/components/form/model-worker" &&
+      s.named.some((binding) => !binding.typeOnly && binding.imported === "ModelWorkerRow"),
+  );
+  assert.ok(worker, "DecisionSettings imports the value ModelWorkerRow (any local alias) from the actual src/components/form/model-worker module");
+  assert.ok(!specs.some((s) => resolveModule(file, s.module) === "src/components/form/model-row"), "DecisionSettings loads no model-ref or model-pick picker on open");
 });
 
 test("item 181: UNREACHABLE lives in the shared page closure (action-state), so Voice loads no http chunk for it", async () => {
-  const action = parseSource("src/lib/settings-kit/action-state.ts");
-  assert.ok(exportedNames(action).has("UNREACHABLE"), "action-state.ts defines UNREACHABLE");
-  assert.ok(sharedPageSourceModules().includes("src/lib/settings-kit/action-state.ts"), "action-state.ts is in the shared page closure");
-  const http = parseSource("src/lib/settings-kit/http.ts");
+  const actionFile = "src/lib/settings-kit/action-state.ts";
+  const action = parseSource(actionFile);
+  assert.ok(exportedValueNames(action).has("UNREACHABLE"), "action-state.ts exports the value UNREACHABLE");
+  assert.ok(sharedPageSourceModules().includes(actionFile), "action-state.ts is in the shared page closure");
+  const httpFile = "src/lib/settings-kit/http.ts";
+  const http = parseSource(httpFile);
   assert.ok(!declaredNames(http).has("UNREACHABLE"), "http.ts does not define its own UNREACHABLE");
-  const httpFromAction = importsOf(http).some((s) => s.module === "./action-state" && s.named.get("UNREACHABLE") === "UNREACHABLE");
-  assert.ok(httpFromAction, "http.ts imports UNREACHABLE from action-state");
+  const httpFromAction = importsOf(http).some(
+    (s) =>
+      resolveModule(httpFile, s.module) === "src/lib/settings-kit/action-state" &&
+      s.named.some((binding) => !binding.typeOnly && binding.imported === "UNREACHABLE"),
+  );
+  assert.ok(httpFromAction, "http.ts imports the value UNREACHABLE from the actual action-state module");
   const actionMod = await import("./settings-kit/action-state");
   const httpMod = await import("./settings-kit/http");
   assert.equal(typeof actionMod.UNREACHABLE, "string", "action-state's UNREACHABLE is a runtime string");
   assert.equal(httpMod.UNREACHABLE, actionMod.UNREACHABLE, "http.ts re-exports action-state's UNREACHABLE");
   for (const file of ["src/lib/settings-forms/voice.ts", "src/lib/voice-screen.tsx"]) {
     const specs = importsOf(parseSource(file));
-    const supplies = specs.filter((s) => s.named.get("UNREACHABLE") === "UNREACHABLE");
-    const fromActionState = supplies.some((s) => posix.normalize(posix.join(posix.dirname(file), s.module)) === "src/lib/settings-kit/action-state");
-    assert.ok(fromActionState, `${file} imports UNREACHABLE from action-state`);
-    assert.ok(!supplies.some((s) => /(^|\/)http$/.test(s.module)), `${file} does not import the http chunk for its words`);
+    // Only a value import of the source symbol UNREACHABLE (any local alias) counts, from its resolved module.
+    const supplies = specs.flatMap((s) =>
+      s.named
+        .filter((binding) => !binding.typeOnly && binding.imported === "UNREACHABLE")
+        .map((binding) => ({ from: resolveModule(file, s.module), local: binding.local })),
+    );
+    assert.ok(
+      supplies.some((s) => s.from === "src/lib/settings-kit/action-state"),
+      `${file} imports the value UNREACHABLE from the actual src/lib/settings-kit/action-state module`,
+    );
+    assert.ok(!supplies.some((s) => /(^|\/)http$/.test(s.from)), `${file} does not import the http chunk for its words`);
   }
 });
 }

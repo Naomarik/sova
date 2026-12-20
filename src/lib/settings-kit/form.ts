@@ -298,7 +298,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
     return across ? labelled(spec.label, across) : null;
   };
-  const dirty = (): boolean => ids.some(fieldDirty);
+  /** Item 50: why the read says the form must be written before it can be used as it stands, or null. */
+  const needsWriteNow = (): string | null => read.get()?.needsWrite ?? null;
+  const dirty = (): boolean => ids.some(fieldDirty) || needsWriteNow() !== null;
 
   /**
    * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
@@ -384,7 +386,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         return { status: "refused", message: lockedNow, partial: false };
       }
       const next = rebased(fresh, sent, base);
-      if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
+      // Item 50: a read that says the form needs a write is written even when its values equal the fresh read's.
+      if (fresh.needsWrite === undefined && ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
         u(() => settle(fresh, sent, typedAtStart, carried));
         landed.set([]);
         return { status: "saved", notes: [] };
@@ -536,6 +539,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     screen: spec.screen,
     label: spec.label,
     saves: spec.save,
+    needsWrite: () => needsWriteNow(),
     field<I extends Ids>(id: I) {
       let f = fields.get(id);
       if (!f) {

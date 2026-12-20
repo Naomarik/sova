@@ -52,6 +52,13 @@ export interface FormRead<Ids extends SettingOnlyId> {
    * values).
    */
   stored?: Partial<Record<Ids, true>>;
+  /**
+   * The read says this form must be written before it can be used as it stands (item 50; Public links: the setup
+   * can't be read). The screen's own reason, one sentence ("Your public links setup can't be read."). The form starts
+   * dirty with it: Save writes with no edit and Discard cannot clear it (the read itself needs the write); it clears
+   * when a save lands a read without it.
+   */
+  needsWrite?: string;
 }
 
 /**
@@ -154,6 +161,8 @@ export interface FormStatus {
   /** Why the last read failed, in the page's words, or null. */
   loadError(): string | null;
   dirty(): boolean;
+  /** Why the read says this form needs a write, in the screen's words, or null (item 50, `FormRead.needsWrite`). */
+  needsWrite(): string | null;
   /** The first field's problem in page order, "{label}: {sentence}", or null. Save waits while there is one. */
   problem(): string | null;
   saving(): boolean;
@@ -1042,6 +1051,19 @@ export interface ButtonItemDrawerProps {
   hint?: string;
 }
 export type ButtonItemDrawer = (props: ButtonItemDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's needs-write banner drawer (item 50(b)): the page's screen and its forms. The screen
+ * imports NEEDS_WRITE_BANNER_DRAWER (src/components/form/needs-write-banner.tsx) as PageView's `rowDrawers.needsWrite`;
+ * it draws one warn banner per form whose read says it needs a write (`form.needsWrite()`), above the sections under
+ * `frame:<screen>#needs-write`. PageView throws `PageView needs rowDrawers.needsWrite for page` when a form needs a
+ * write and no drawer is passed (never a silent blank).
+ */
+export interface NeedsWriteDrawerProps {
+  screen: Screen;
+  forms: readonly FormBinding<any>[];
+}
+export type NeedsWriteDrawer = (props: NeedsWriteDrawerProps) => unknown;
 
 /**
  * What PageView hands a screen's group drawer (item 68 trim): a page `group` item (its legend or switch head, hint,

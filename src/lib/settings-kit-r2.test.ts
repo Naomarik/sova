@@ -235,6 +235,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?:
       screen: spec.screen,
       label: spec.label,
       saves: spec.save,
+      needsWrite: () => null,
       field: (id) => fieldOf(id as string) as never,
       part: () => {
         throw new Error("stub: no parts");

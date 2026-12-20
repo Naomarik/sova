@@ -33,7 +33,7 @@ import {
   type Moment,
   type SaveKind,
 } from "../../../shared/settings/declare";
-import { PLACES, whereKept, type Place, type StoreId, type SyncCategory } from "../../../shared/settings/stores";
+import { PLACES, whereKept, type Place, type StoreId, type SyncCategory } from "../../../shared/settings/store-shapes";
 import type { IconName } from "../icon-names";
 
 /** Where a setting is kept: PLACES' fixed word, the place, and whether it is synced right now (from `whereKept`). */

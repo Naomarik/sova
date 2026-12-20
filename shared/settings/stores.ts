@@ -9,26 +9,14 @@
  * Pure: the server, the app and the card toolkit all load it.
  */
 import type { SyncCategory } from "../protocol";
+import type { Place, StoreShape } from "./store-shapes";
 
-/**
- * Where a store lives. `browser`: this browser only; `computer`: this computer, shared by every browser
- * that opens Sova here; `host`: this Sova host (a computer that may be one of several in a mesh);
- * `project-file`: a project's own committed file; `per-project`: kept by Sova for one project.
- */
-export const PLACES = {
-  browser: "This browser",
-  computer: "This computer",
-  host: "This host",
-  "project-file": "Project file",
-  "per-project": "Per project",
-} as const;
-export type Place = keyof typeof PLACES;
-export type { SyncCategory };
+export { PLACES, STORE_SHAPES, whereKept, placeOf } from "./store-shapes";
+export type { Place, SyncCategory } from "./store-shapes";
 
-export interface Store {
+export interface Store extends StoreShape {
   /** The file, under the agent dir (`~a/`), Sova's state dir (`~s/`), a project (`<project>/`), or a browser key (`browser:`). */
   file: string;
-  place: Place;
   /** The module that reads and writes it: the only code that opens it. */
   owner: string;
   /** What carries it to other computers: Mesh's sync category (Settings → Mesh, Keep in sync) and its document; none: it stays here. */
@@ -223,13 +211,3 @@ export type StoreId = keyof typeof STORES;
 export const STORE_IDS = Object.keys(STORES) as readonly StoreId[];
 export const storeOf = (id: StoreId): Store => STORES[id];
 
-/**
- * Where a store's values live, as a setting's row says it: the store's place, and whether it is shared with
- * other computers right now, which is Mesh's live sync switch for its category, never the store's
- * declaration alone ("This host" when sync of Settings is off, though the store can be synced).
- */
-export function whereKept(id: StoreId, syncing: (category: SyncCategory) => boolean): { place: Place; label: string; synced: boolean } {
-  const store: Store = STORES[id];
-  const synced = !!store.sync && syncing(store.sync.category);
-  return { place: store.place, label: PLACES[store.place], synced };
-}

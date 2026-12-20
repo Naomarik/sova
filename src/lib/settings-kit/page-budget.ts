@@ -23,8 +23,8 @@
  * shared code from the budget. The closure lands on every rebuilt screen's open, so screen-only features are drawer
  * modules the screens using them import (items 138, 147), never code in the shared closure.
  *
- * The budget is 17 KB gzipped, its basis `13.85 KB measured on Kit with the honest module count (item 175: only
- * modules reached from page.tsx's static closure; the Alignment pilot's screen modules in the page chunk excluded)`.
+ * The budget is 17 KB gzipped, its basis `13.87 KB measured on Kit with the honest module count (item 175: only
+ * modules reached from page.tsx's static closure; the Alignment pilot's screen modules in the page chunk excluded; measures 13.85 KB after item 66's page.tsx compaction)`.
  * Node only (the build's guard imports it; no app module does).
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -39,7 +39,7 @@ export const SHARED_PAGE_MODULE = "src/components/form/page.tsx";
 export const SHARED_PAGE_BUDGET_BYTES = 17 * 1024;
 /** Why the budget is 17 KB: the measured honest shared-module size, recorded here and nowhere else. */
 export const SHARED_PAGE_BUDGET_BASIS =
-  "13.85 KB measured on Kit with the honest module count (item 175: only modules reached from page.tsx's static closure; the Alignment pilot's screen modules in the page chunk excluded)";
+  "13.87 KB measured on Kit with the honest module count (item 175: only modules reached from page.tsx's static closure; the Alignment pilot's screen modules in the page chunk excluded)";
 /** The base form kit module in the first-load app shell: imported by the shared page rows, but not shared page code. */
 const FORM_INDEX_MODULE = "src/components/form/index.tsx";
 /** The repo root the shared modules' source sizes are read from (`src/lib/settings-kit/page-budget.ts` is three

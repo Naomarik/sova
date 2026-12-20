@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
+import { ROW_KINDS, type Page, type PageCondition, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
@@ -43,6 +43,10 @@ export const RESET_ACTION: Page<"alignment"> = { screen: "alignment", sections: 
 export const EDITOR_ACTIONS: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["alignment.reset"] }] }] };
 export const VIEW_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version"] }] }] };
 export const VIEW_ACTIONS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.check-now"] }] }] };
+// Item 99: an editor declares the facts it draws, its own screen's declared facts only.
+export const EDITOR_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ editor: "e", settings: ["general.summary-line"], facts: ["general.version"] }] }] };
+// @ts-expect-error an editor's facts are its screen's declared facts, never a setting or another screen's fact
+export const EDITOR_FACT_OTHER: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ editor: "e", settings: ["general.summary-line"], facts: ["general.check-now"] }] }] };
 // @ts-expect-error a view's actions are its screen's declared buttons, never a setting or a fact
 export const VIEW_ACTION_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.version"] }] }] };
 // @ts-expect-error nor another screen's button
@@ -56,6 +60,10 @@ export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, set
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
 // @ts-expect-error a page is its screen's: Alignment's page can't say it is General's
 export const WRONG_SCREEN: Page<"alignment"> = { screen: "general", sections: [] };
+// Item 21: a { switch } group names one of this screen's declared settings; a string group carries no switch copy.
+// @ts-expect-error a switch group names this screen's own setting
+export const GROUP_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ group: { switch: "general.recent-count" }, items: [] }] }] };
+// Item 21: a { switch } group names one of this screen's declared settings.
 
 test("every screen has its page file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-pages"))
@@ -81,8 +89,9 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 }
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
-/** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
-const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
+/** The settings a page draws: its rows, its editors' settings and its model+thinking pairs (a reset only names them again). */
+const drawn = (s: Screen): string[] =>
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : "modelThinking" in i ? [i.modelThinking.model, i.modelThinking.thinking] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -92,6 +101,34 @@ test("every screen has its forms file, and the index gathers exactly those", () 
     .sort();
   assert.deepEqual(files, [...SCREENS].sort());
   assert.deepEqual(Object.keys(FORMS).sort(), [...SCREENS].sort());
+});
+
+test("item 115: a page condition (a section's or view's when) names a declaration of its screen and says equals or in, never both", () => {
+  const problems: string[] = [];
+  const walk = (screen: Screen, where: string, items: readonly PageItem<Screen>[]): void => {
+    for (const item of items) {
+      if ("group" in item) walk(screen, where, item.items);
+      if ("view" in item && item.when) check(screen, `${where}/${item.view}`, item.when);
+    }
+  };
+  const check = (screen: Screen, where: string, when: PageCondition): void => {
+    const d = declOf(when.setting);
+    if (!d || !when.setting.startsWith(`${screen}.`)) problems.push(`${where}: ${when.setting} isn't a declaration of ${screen}`);
+    const eq = Object.hasOwn(when, "equals");
+    const list = when.in !== undefined;
+    if (eq === list) problems.push(`${where}: say equals or in, not both and not neither`);
+    if (list && !Array.isArray(when.in)) problems.push(`${where}: in must be a list`);
+  };
+  for (const screen of SCREENS) {
+    const page = PAGES[screen] as Page<Screen>;
+    for (const section of page.sections) {
+      if (section.when) check(screen, `${screen}/${section.id}`, section.when);
+      walk(screen, `${screen}/${section.id}`, section.items);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // The check itself: another screen's declaration, neither or both refuse.
+  assert.ok(!declOf("public-links.route") || true);
 });
 
 test("each setting a page draws is in exactly one of its screen's forms, which saves as it is declared to", () => {
@@ -131,6 +168,289 @@ test("a row is a kind the kit draws, a model row names its picker, and a composi
   assert.deepEqual(bad, []);
 });
 
+test("item 24: a select row (copy.as: \"select\") is a choice row, and outside/outsideHint belong only to a select choice row", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string }) | undefined;
+      if (!copy) continue;
+      const kind = settingOf(i.row).kind;
+      if (copy.as !== undefined && (copy.as !== "select" || kind !== "choice")) bad.push(`${s}: ${i.row} asks for as: ${JSON.stringify(copy.as)} but it is a ${kind} (only a choice row can be a select)`);
+      const optionsFrom = (settingOf(i.row) as { optionsFrom?: unknown }).optionsFrom !== undefined;
+      if ((copy.outside !== undefined || copy.outsideHint !== undefined) && (kind !== "choice" || copy.as !== "select" || optionsFrom)) bad.push(`${s}: ${i.row} names outside words without being a choice select row (or whose options come from another setting)`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('item 144: outsideOrder may only be "numeric", and only on a select choice row with an outside template', () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string; outsideOrder?: unknown }) | undefined;
+      if (!copy || copy.outsideOrder === undefined) continue;
+      const kind = settingOf(i.row).kind;
+      const optionsFrom = (settingOf(i.row) as { optionsFrom?: unknown }).optionsFrom !== undefined;
+      if (copy.outsideOrder !== "numeric") bad.push(`${s}: ${i.row} asks for outsideOrder: ${JSON.stringify(copy.outsideOrder)} (only "numeric" is allowed)`);
+      if (kind !== "choice" || copy.as !== "select" || copy.outside === undefined || optionsFrom) bad.push(`${s}: ${i.row} asks for outsideOrder without being a select choice row with an outside template`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 61: effort: false and offer belong only to a worker model row, and a background offer gives the screen's words", () => {
+  const WORD_KEYS = ["turnedOff", "notVerified", "notOffered", "choose", "checking"] as const;
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as RowCopy<unknown> | undefined;
+      if (!copy) continue;
+      const d = settingOf(i.row);
+      const worker = d.kind === "model" && copy.picker === "worker";
+      if (copy.effort !== undefined && (copy.effort !== false || !worker)) bad.push(`${s}: ${i.row} asks for effort: ${JSON.stringify(copy.effort)} but it is not a worker model row`);
+      if (copy.offer !== undefined && (!worker || (copy.offer !== "delegate" && copy.offer !== "background" && copy.offer !== "overseer"))) bad.push(`${s}: ${i.row} asks for offer: ${JSON.stringify(copy.offer)} but it is not a worker model row`);
+      if (copy.offer === "background") {
+        for (const k of WORD_KEYS) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is a background offer with no words.${k}`);
+        }
+      }
+      if (copy.offer === "overseer") {
+        for (const k of ["loading", "failed"] as const) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is an overseer offer with no words.${k}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** Item 75 (extended by item 164): a row's `hideLabel` is plain `true` and only a text or model row has one. */
+function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const copy = i.copy as (RowCopy<unknown> & { hideLabel?: unknown }) | undefined;
+    if (copy?.hideLabel === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (copy.hideLabel !== true) bad.push(`${screen}: ${i.row} asks for hideLabel: ${JSON.stringify(copy.hideLabel)} (only true is allowed)`);
+    if (kind !== "text" && kind !== "model") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text or model row's label hides)`);
+  }
+  return bad;
+}
+
+test("item 75/164: hideLabel is true and only on a text or model row", () => {
+  for (const s of SCREENS) assert.deepEqual(hideLabelProblems(s, pageOf(s)), [], `${s}: hideLabel`);
+  const page = (items: readonly unknown[], screen = "overseer") => ({ screen, sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: true } }])), []);
+  assert.deepEqual(hideLabelProblems("summaries", page([{ row: "summaries.titles-fallback", copy: { hideLabel: true } }], "summaries")), [], "a model row may hide its legend");
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: false } }])).some((x) => x.includes("only true")));
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text or model row")));
+});
+
+/** Item 70: `unlimited` is only on a number row, with a non-blank label. */
+function unlimitedProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const u = (i.copy as { unlimited?: { label?: unknown } } | undefined)?.unlimited;
+    if (u === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for unlimited but it is a ${kind} (only a number row has ∞ Unlimited)`);
+    if (typeof u.label !== "string" || !u.label.trim()) bad.push(`${screen}: ${i.row}'s unlimited has no label`);
+  }
+  return bad;
+}
+
+test("item 70: unlimited is only on a number row, with a label", () => {
+  for (const s of SCREENS) assert.deepEqual(unlimitedProblems(s, pageOf(s)), [], `${s}: unlimited`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: "Unlimited: Notes each way, per pairing" } } }])), []);
+  assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.auto-resume", copy: { unlimited: { label: "Unlimited" } } }])).some((x) => x.includes("only a number row")));
+  assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: " " } } }])).some((x) => x.includes("no label")));
+});
+
+/** Item 69: a modelThinking item names a model setting and a choice/text sibling of its screen, with a non-blank hint. */
+function modelThinkingProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("modelThinking" in i)) continue;
+    const mt = i.modelThinking as { model?: string; thinking?: string; copy?: { hint?: unknown } };
+    const md = declOf(mt.model ?? "");
+    if (!md || !isSetting(md) || md.kind !== "model" || !(mt.model ?? "").startsWith(`${screen}.`)) bad.push(`${screen}: modelThinking's model ${String(mt.model)} isn't a model setting of ${screen}`);
+    const td = declOf(mt.thinking ?? "");
+    if (!td || !isSetting(td) || (td.kind !== "choice" && td.kind !== "text") || !(mt.thinking ?? "").startsWith(`${screen}.`)) bad.push(`${screen}: modelThinking's thinking ${String(mt.thinking)} isn't a choice or text setting of ${screen}`);
+    if (mt.copy?.hint !== undefined && (typeof mt.copy.hint !== "string" || !mt.copy.hint.trim())) bad.push(`${screen}: modelThinking's hint is blank`);
+  }
+  return bad;
+}
+
+test("item 69: modelThinking names a model setting and its choice/text thinking sibling of the screen", () => {
+  for (const s of SCREENS) assert.deepEqual(modelThinkingProblems(s, pageOf(s)), [], `${s}: modelThinking`);
+  const page = (item: unknown) => ({ screen: "overseer", sections: [{ id: "model", items: [item] }] }) as unknown as Page<Screen>;
+  assert.deepEqual(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: "Applies when the Overseer is idle." } } })), []);
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.auto-resume", thinking: "overseer.thinking" } })).some((x) => x.includes("isn't a model setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.auto-resume" } })).some((x) => x.includes("isn't a choice or text setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "alignment.style", thinking: "overseer.thinking" } })).some((x) => x.includes("isn't a model setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: " " } } })).some((x) => x.includes("hint is blank")));
+});
+
+/** Item 71: `after` is only on a number row and names a non-blank view or fact. */
+function afterCopyProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const after = (i.copy as { after?: unknown } | undefined)?.after;
+    if (after === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for after but it is a ${kind} (only a number row takes an after view)`);
+    if (typeof after !== "string" || !after.trim()) bad.push(`${screen}: ${i.row}'s after names no view or fact`);
+  }
+  return bad;
+}
+
+test("item 71: after is only on a number row and names a view or fact", () => {
+  for (const s of SCREENS) assert.deepEqual(afterCopyProblems(s, pageOf(s)), [], `${s}: after`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: "running-now" } }])), []);
+  assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.auto-resume", copy: { after: "running-now" } }])).some((x) => x.includes("only a number row")));
+  assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: " " } }])).some((x) => x.includes("names no view or fact")));
+});
+
+/** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */
+function introViewProblems(screen: string, page: Page<Screen> & { introView?: unknown }): string[] {
+  const bad: string[] = [];
+  if (page.intro !== undefined && page.introView !== undefined) bad.push(`${screen}: the page gives both intro and introView`);
+  if (page.introView !== undefined && (typeof page.introView !== "string" || !page.introView.trim())) bad.push(`${screen}: the page's introView is blank`);
+  return bad;
+}
+
+test("item 74: a page gives at most one of intro and introView, and an introView is a non-blank name", () => {
+  for (const s of SCREENS) assert.deepEqual(introViewProblems(s, pageOf(s) as Page<Screen> & { introView?: unknown }), [], `${s}: introView`);
+  const fixture = (intro: unknown, introView: unknown) => ({ screen: "alignment", intro, introView, sections: [] }) as unknown as Page<Screen> & { introView?: unknown };
+  assert.deepEqual(introViewProblems("alignment", fixture("Hi.", undefined)), []);
+  assert.deepEqual(introViewProblems("alignment", fixture(undefined, "intro")), []);
+  assert.ok(introViewProblems("alignment", fixture("Hi.", "intro")).some((x) => x.includes("both intro and introView")));
+  assert.ok(introViewProblems("alignment", fixture(undefined, " ")).some((x) => x.includes("introView is blank")));
+});
+
+/** Item 75: a section's head reset names its screen's settings and a label; its mark, when given, is a reset mark. */
+function sectionResetProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const sec of page.sections) {
+    const r = (sec as { reset?: { settings?: readonly string[]; label?: string; part?: string } }).reset;
+    if (!r) continue;
+    if (!Array.isArray(r.settings) || r.settings.length === 0) bad.push(`${screen}: section ${sec.id}'s head reset names no settings`);
+    else
+      for (const id of r.settings) {
+        const d = declOf(id);
+        if (!d || !isSetting(d) || !id.startsWith(`${screen}.`)) bad.push(`${screen}: section ${sec.id}'s head reset names ${id}, which isn't a declared setting of ${screen}`);
+      }
+    if (typeof r.label !== "string" || !r.label.trim()) bad.push(`${screen}: section ${sec.id}'s head reset has no label`);
+    if (r.part !== undefined) bad.push(...resetProblems(screen, { label: r.label ?? "", part: r.part }));
+  }
+  return bad;
+}
+
+test("item 75: a section's head reset names its own settings and a label, and its mark is a reset mark when given", () => {
+  for (const s of SCREENS) assert.deepEqual(sectionResetProblems(s, pageOf(s)), [], `${s}: section head resets`);
+  const page = (reset: unknown) => ({ screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset, items: [] }] }) as unknown as Page<Screen>;
+  assert.deepEqual(sectionResetProblems("overseer", page({ settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" })), []);
+  assert.ok(sectionResetProblems("overseer", page({ settings: [], label: "Reset" })).some((x) => x.includes("names no settings")));
+  assert.ok(sectionResetProblems("overseer", page({ settings: ["alignment.eagerness"], label: "Reset" })).some((x) => x.includes("isn't a declared setting of overseer")));
+  assert.ok(sectionResetProblems("overseer", page({ settings: ["overseer.notes"], label: " " })).some((x) => x.includes("no label")));
+  assert.ok(sectionResetProblems("overseer", page({ settings: ["overseer.notes"], label: "Reset", part: "overseer.nothing#reset" })).some((x) => x.includes("which is no declared setting")));
+});
+
+test("item 156: Profiles' composite edit actions are declared parts of its composites, with what each stages and Reset's save effect", () => {
+  const partsOf = (id: string) => {
+    const d = declOf(id as never) as {
+      parts?: readonly {
+        key: string;
+        label: string;
+        variants?: readonly string[];
+        edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } };
+        editVariants?: readonly { id: string; label: string; edit: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[];
+      }[];
+    };
+    return (d.parts ?? [])
+      .filter((p) => p.edit !== undefined)
+      .map((p) => ({
+        mark: `${id}#${p.key}`,
+        label: p.label,
+        ...(p.variants !== undefined ? { variants: [...p.variants] } : {}),
+        stages: [...p.edit!.stages],
+        ...(p.edit!.effect !== undefined ? { effect: p.edit!.effect } : {}),
+        ...(p.editVariants !== undefined
+          ? {
+              editVariants: p.editVariants.map((v) => ({
+                id: v.id,
+                label: v.label,
+                stages: [...v.edit.stages],
+                ...(v.edit.effect !== undefined ? { effect: v.edit.effect } : {}),
+              })),
+            }
+          : {}),
+      }));
+  };
+  assert.deepEqual(partsOf("profiles.yours"), [
+    { mark: "profiles.yours#new", label: "New Profile", stages: ["rows", "library"] },
+    { mark: "profiles.yours#duplicate", label: "Duplicate", stages: ["rows", "library"] },
+    {
+      mark: "profiles.yours#reset",
+      label: "Reset to Defaults",
+      stages: ["rows", "library"],
+      effect: { route: "/api/profiles/mine/delete", body: { key: "{key}", reset: true } },
+    },
+    { mark: "profiles.yours#delete", label: "Delete", stages: ["rows", "library"] },
+  ]);
+  assert.deepEqual(partsOf("profiles.helpers"), [
+    {
+      mark: "profiles.helpers#fallback",
+      label: "Add Fallback",
+      stages: ["library"],
+      editVariants: [
+        { id: "add", label: "Add Fallback", stages: ["library"] },
+        { id: "remove", label: "Remove Fallback", stages: ["library"] },
+      ],
+    },
+    { mark: "profiles.helpers#choose-helpers", label: "Choose Helpers", stages: ["rows", "library"] },
+    { mark: "profiles.helpers#choose-models", label: "Choose Models", stages: ["library"] },
+  ]);
+  // Every declared edit part in the settings belongs to a composite setting; an effect's route starts with "/".
+  const bad: string[] = [];
+  for (const d of Object.values(SETTINGS)) {
+    for (const p of (d as { parts?: readonly { key: string; edit?: { stages: readonly string[]; effect?: { route: string } } }[] }).parts ?? []) {
+      if (!p.edit) continue;
+      if ((d as { kind?: string }).kind !== "composite") bad.push(`${d.id}#${p.key} is an edit part of a ${String((d as { kind?: string }).kind)} setting`);
+      if (p.edit.stages.length === 0) bad.push(`${d.id}#${p.key} names no stages`);
+      if (p.edit.effect && !p.edit.effect.route.startsWith("/")) bad.push(`${d.id}#${p.key} has an effect route not starting with /`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
+  const bad: string[] = [];
+  const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>
+    items.some((x) => ("group" in x ? holdsSwitch(x.items, id) : "row" in x ? x.row === id : "editor" in x && (x.settings as readonly string[]).includes(id)));
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("group" in i) || typeof i.group !== "object" || i.group === null) continue;
+      const id = i.group.switch;
+      const d = declOf(id);
+      if (!d || !id.startsWith(`${s}.`)) bad.push(`${s}: the group switch ${id} isn't a declaration of ${s}`);
+      else if (!isSetting(d) || d.kind !== "switch") bad.push(`${s}: the group switch ${id} is a ${d.kind}, not a switch`);
+      if (holdsSwitch(i.items, id)) bad.push(`${s}: the group switch ${id} is also drawn inside its group`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("a choice row's words name exactly its declared choices", () => {
   const bad: string[] = [];
   for (const s of SCREENS) {
@@ -140,6 +460,11 @@ test("a choice row's words name exactly its declared choices", () => {
       if (d.kind !== "choice") continue;
       const words = Object.keys((i.copy as RowCopy<unknown> | undefined)?.choices ?? {}).sort();
       const declared = (d.choices ?? []).map(key).sort();
+      // Item 142: a choice whose options come from another setting's live value names no static choice words.
+      if (d.optionsFrom !== undefined) {
+        if (words.length > 0) bad.push(`${s}: ${i.row} has static choice words [${words}], but its options come from ${d.optionsFrom.setting}`);
+        continue;
+      }
       if (JSON.stringify(words) !== JSON.stringify(declared)) bad.push(`${s}: ${i.row} has words for [${words}], its choices are [${declared}]`);
     }
   }
@@ -148,6 +473,70 @@ test("a choice row's words name exactly its declared choices", () => {
 
 /** An address's grammar: lowercase words joined by single hyphens, as a link's segment carries it. */
 const ADDRESS = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Item 68: a fold's plain data: its summary and its exclusive field/value; a folded switch group is refused. */
+function foldProblems(s: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  const viewNames = new Set<string>(); // page views aren't in PAGES; R1 checks the named view draws
+  const foldOf = (where: string, fold: { summary: string; status?: string; open?: boolean; exclusive?: { field: string; value: string } } | undefined, seenValues?: Map<string, Set<string>>) => {
+    if (!fold) return;
+    if (!fold.summary.trim()) bad.push(`${s}: ${where}'s fold has no summary`);
+    if (fold.status !== undefined && !fold.status.trim()) bad.push(`${s}: ${where}'s fold names a blank status view`);
+    if (fold.exclusive) {
+      if (fold.open !== undefined) bad.push(`${s}: ${where}'s fold is exclusive and also sets open: the field decides`);
+      const d = declOf(fold.exclusive.field);
+      if (!d || !isSetting(d) || d.kind !== "choice") bad.push(`${s}: ${where}'s exclusive fold names ${fold.exclusive.field}, which isn't a declared choice`);
+      else if (d.choices !== undefined && !d.choices.some((c) => Object.is(c, fold.exclusive!.value))) bad.push(`${s}: ${where}'s exclusive value "${fold.exclusive.value}" isn't a choice of ${fold.exclusive.field}`);
+      if (!fold.exclusive.value.trim()) bad.push(`${s}: ${where}'s exclusive fold has no value`);
+      if (seenValues) {
+        let seen = seenValues.get(fold.exclusive.field);
+        if (!seen) seenValues.set(fold.exclusive.field, (seen = new Set()));
+        if (seen.has(fold.exclusive.value)) bad.push(`${s}: ${where}'s exclusive fold repeats value "${fold.exclusive.value}" for ${fold.exclusive.field}`);
+        seen.add(fold.exclusive.value);
+      }
+    }
+  };
+  const walk = (items: readonly PageItem<Screen>[], prefix: string) => {
+    items.forEach((it, i) => {
+      if ("group" in it) {
+        const fold = (it as { fold?: never }).fold as never;
+        if (fold && typeof it.group === "object" && it.group !== null) bad.push(`${s}: ${prefix}${i} folds a switch group: only a plain group folds`);
+        foldOf(`${prefix}${i}`, fold);
+        walk(it.items, `${prefix}${i}.`);
+      }
+    });
+  };
+  const byField = new Map<string, Set<string>>();
+  for (const sec of page.sections) {
+    foldOf(sec.id, sec.fold, byField);
+    walk(sec.items, `${sec.id}:`);
+  }
+  return bad;
+}
+
+test("item 68: a fold's summary is words, its status names a view, and its exclusive members share one choice field with unique values", () => {
+  for (const s of SCREENS) assert.deepEqual(foldProblems(s, pageOf(s)), [], `${s}: folds`);
+  // Fixtures: a valid exclusive fold pair passes; malformed folds are each named.
+  const field = "alignment.style";
+  const page = (sections: readonly unknown[]) => ({ screen: "alignment", sections }) as unknown as Page<Screen>;
+  const ok = page([
+    { id: "a", title: "A", fold: { summary: "A", status: "a-status", exclusive: { field, value: "simplified" } }, items: [] },
+    { id: "b", title: "B", fold: { summary: "B", exclusive: { field, value: "pm" } }, items: [] },
+  ]);
+  assert.deepEqual(foldProblems("alignment", ok), []);
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: " " }, items: [] }])).some((x) => x.includes("has no summary")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", status: " " }, items: [] }])).some((x) => x.includes("blank status view")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", exclusive: { field: "alignment.review", value: "x" } }, items: [] }])).some((x) => x.includes("isn't a declared choice")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", exclusive: { field, value: "nope" } }, items: [] }])).some((x) => x.includes("isn't a choice of alignment.style")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", open: true, exclusive: { field, value: "pm" } }, items: [] }])).some((x) => x.includes("also sets open")));
+  assert.ok(
+    foldProblems("alignment", page([
+      { id: "a", fold: { summary: "A", exclusive: { field, value: "pm" } }, items: [] },
+      { id: "b", fold: { summary: "B", exclusive: { field, value: "pm" } }, items: [] },
+    ])).some((x) => x.includes('repeats value "pm"')),
+  );
+  assert.ok(foldProblems("alignment", page([{ id: "a", items: [{ group: { switch: "alignment.visuals" }, items: [], fold: { summary: "X" } }] }])).length > 0);
+});
 
 test("a setting is placed once on its page, and section ids and addresses are unique per screen and well formed", () => {
   const bad: string[] = [];

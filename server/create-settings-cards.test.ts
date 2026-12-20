@@ -518,6 +518,25 @@ describe("a Sova-wide card", () => {
       ["second summarizer's spending limit", "$0.05", "$0.1"],
     ]);
     sova.withdrawSovaCard(lim.card.id);
+    // Item 76 listing: every entry in the file is listed, as before, even an entry the extension can't run and entries past two.
+    writeFileSync(
+      join(agentDir, "topic-outline.json"),
+      JSON.stringify({
+        summarizers: [
+          { backend: "pi", model: "a/b", timeoutMs: 120000 },
+          { backend: "bogus", model: "x", timeoutMs: 30000, maxBudgetUsd: 0.01 },
+          { backend: "pi", model: "a/three", timeoutMs: 5000 },
+        ],
+      }),
+    );
+    const every = await propose("summaries.limits", [{ timeoutMs: 180000 }, { timeoutMs: 60000, maxBudgetUsd: 0.02 }, { timeoutMs: 7000 }]);
+    assert.deepEqual((every.card.kept as { label: string; fromText: string; toText: string }[]).map((k) => [k.label.split(": ")[1], k.fromText, k.toText]), [
+      ["first summarizer's timeout", "2 min", "3 min"],
+      ["second summarizer's timeout", "30 s", "1 min"],
+      ["second summarizer's spending limit", "$0.01", "$0.02"],
+      ["third summarizer's timeout", "5 s", "7 s"],
+    ]);
+    sova.withdrawSovaCard(every.card.id);
     rmSync(join(agentDir, "topic-outline.json"));
     const off = await propose("models.policy", { ...readModelPolicy(), subagentDisabledModels: ["a/one", "b/two"] });
     assert.deepEqual((off.card.kept as { label: string; fromText: string; toText: string }[]).map((k) => [k.fromText, k.toText]), [["none", "a/one, b/two"]]);

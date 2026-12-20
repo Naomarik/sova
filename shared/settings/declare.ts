@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import { STORES, type Store, type StoreId } from "./stores";
+import { PLACES, STORES, type Place, type Store, type StoreId } from "./stores";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -203,13 +203,198 @@ interface Common {
 /** The words search lists a declaration by: its search label, or else its label. */
 export const searchLabelOf = (d: { label: string; searchLabel?: string }): string => d.searchLabel ?? d.label;
 
+/**
+ * A button that is a part of a declared action or composite setting (item 52): its own button, its own plain-data
+ * words and its own parity mark `<base id>#<key>` (Voice's calibration Apply/Revert on voice.device-settings#entry /
+ * #revert, Public links' candidate Cancel on public-links.verify#cancel, Accounts' cancel parts on the sign-in
+ * actions, MCP's per-server buttons). createActionPart (src/lib/settings-kit/actions.ts) reads its words from here
+ * and refuses a key the declaration doesn't list; R1 checks a drawn part button's label against it; the find box
+ * lists a row for it, placed in the base's section. Plain data; never a declaration of its own (no binding row, no
+ * parity item of its own).
+ */
+/** A composite edit action's declared change (item 156): what its press stages and the server effect it carries. */
+export interface EditActionSpec {
+  /**
+   * The keys of the composite setting's value the press may change (e.g. ["rows", "library"]; "*" for a change of the
+   * whole value): R2 proves every other key of the value and every other setting's value stays as it was.
+   */
+  stages: readonly string[];
+  /**
+   * A declared server effect the staged edit carries when its press changed the value, run at save (never at the
+   * press): its route and body. Body string values are 101 templates filled from the binding's plain-data values
+   * ("{key}"); any other JSON value stands as written. Plain data. Left out: the form's own save writes the staged
+   * value alone.
+   */
+  effect?: EditEffectSpec;
+}
+/** A composite edit action's declared server effect (item 156, EditActionSpec.effect): route plus body. */
+export interface EditEffectSpec {
+  /** The request's path ("/api/profiles/mine/delete"). */
+  route: string;
+  /** Its method: "POST" (left out) or "PUT". */
+  method?: "POST" | "PUT";
+  /** Its JSON body, plain data; string values are 101 templates filled from the binding's plain-data values. */
+  body?: Readonly<Record<string, string | number | boolean>>;
+}
+
+/**
+ * The variant ids a composite edit part may declare (item 160): Profiles' fallback flips between adding one and
+ * removing one. A screen's `variant` prop/option is typed as this union, so a misspelt id fails the type checker.
+ */
+export const EDIT_VARIANT_IDS = ["add", "remove"] as const;
+export type EditVariantId = (typeof EDIT_VARIANT_IDS)[number];
+
+/** One declared variant of a composite edit part (item 160): its own id, label and declared staged change. */
+export interface EditVariantSpec {
+  /** The variant's id (one of EDIT_VARIANT_IDS), passed as CompositeEditButton's/`createEditPart`'s `variant`. */
+  id: EditVariantId;
+  /** Its visible label and accessible name (a plain-data template, 142's rule); blank refused. */
+  label: string;
+  /** Its own declared change: the composite keys it may change and any declared server effect (156's EditActionSpec). */
+  edit: EditActionSpec;
+}
+
+export interface ActionPartSpec {
+  /** The part, after "#": the mark is `<id>#<key>`; unique on its declaration (`entry`, `revert`, `cancel`). */
+  key: string;
+  /**
+   * Its visible words and accessible name ("Use These Settings", "Revert to Previous", "Cancel"). A plain-data template
+   * (item 142): `{…}` placeholders are filled from createActionPart's plain-data `values` (101's map), e.g. Keyboard's
+   * Take It From "Take It From {action}"; left out of `values`, a variant without placeholders is shown instead.
+   */
+  label: string;
+  /**
+   * Other plain-data labels the part may show (item 142), each a template as `label` is: Keyboard's Reset is "Reset" or
+   * "Back to {default}", its Take It From is "Take It From {action}", "Take It From Both" or "Take It From All
+   * {count}". createActionPart shows the first placeholder-bearing template `values` fills, else the first without
+   * placeholders; R1 checks a drawn part button's name is the label or a variant, filled.
+   */
+  variants?: readonly string[];
+  /** Its own question, when it asks before running (plain words; `{…}` filled from createActionPart's values). */
+  confirm?: string;
+  /** Its icon, drawn before its label with the existing Icon component (item 139: Voice's Revert to Previous has `undo`); decorative. */
+  icon?: string;
+  /** Draw its icon small (`Icon small`, 16px; today's `<Icon name="undo" small />`). */
+  iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm` (item 139: Voice's Use These Settings is button-sm). */
+  size?: "sm";
+  /** Its look beyond the plain `.button` (item 142: `"primary"` adds base.css `button-primary`); a placement's `look` overrides it. */
+  look?: "destructive" | "quiet" | "primary";
+  /** No find row: a part shown only in a passing state (a sign-in flow's Cancel, a waiting save's Cancel Save, a confirm's Turn Off Queue) or as a variant of another (the save verbs of the other landing methods); plain data, only `false`. */
+  find?: false;
+  /**
+   * Item 156: the part is a composite EDIT ACTION — a button in its composite setting's bespoke editor that stages a
+   * draft change through the setting's field binding (no server write of its own; the form's Save writes the staged
+   * value): what it stages and the server effect it carries at save. Only on a composite setting's parts.
+   */
+  edit?: EditActionSpec;
+  /**
+   * Item 160: a composite edit part's declared variants — each its own id, its own label and its own declared change
+   * (stages and any effect). The screen passes `variant` to pick one; the part's own `label`/`edit` stay the default
+   * when none is passed. Only on an edit part (which must also carry `edit`). Plain data.
+   */
+  editVariants?: readonly EditVariantSpec[];
+}
+
+/** The looks a button or part may draw (base.css classes only). */
+export const ACTION_PART_LOOKS = ["destructive", "quiet", "primary"] as const;
+
+/** Parts of a declaration: each its own valid part key, a label, not a duplicate. */
+function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void {
+  if (parts === undefined) return;
+  const keys = new Set<string>();
+  for (const p of parts) {
+    if (!/^[a-z][a-z0-9-]*$/.test(p.key)) throw new Error(`settings: ${id}'s part key "${p.key}" needs a part key (a lowercase word, digits or dashes)`);
+    if (keys.has(p.key)) throw new Error(`settings: ${id} names part "${p.key}" twice`);
+    keys.add(p.key);
+    if (!p.label.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has no label`);
+    if (p.variants !== undefined) {
+      const seen = new Set<string>([p.label]);
+      for (const v of p.variants) {
+        if (!v.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank variant`);
+        if (seen.has(v)) throw new Error(`settings: ${id}'s part "${p.key}" names the label "${v}" twice`);
+        seen.add(v);
+      }
+    }
+    if (p.confirm !== undefined && !p.confirm.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank confirm`);
+    if (p.icon !== undefined && !p.icon.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank icon`);
+    if (p.size !== undefined && p.size !== "sm") throw new Error(`settings: ${id}'s part "${p.key}" says size: ${String(p.size)}: only size: "sm" is allowed`);
+    if (p.look !== undefined && !(ACTION_PART_LOOKS as readonly string[]).includes(p.look)) throw new Error(`settings: ${id}'s part "${p.key}" says look: ${String(p.look)}: only ${ACTION_PART_LOOKS.join(", ")} are allowed`);
+    if (p.find !== undefined && p.find !== false) throw new Error(`settings: ${id}'s part "${p.key}" says find: ${String(p.find)}: only find: false is allowed`);
+    if (p.editVariants !== undefined) {
+      if (p.edit === undefined) throw new Error(`settings: ${id}'s part "${p.key}" declares editVariants but no edit: variants belong to a composite edit part`);
+      if (!Array.isArray(p.editVariants) || p.editVariants.length === 0) throw new Error(`settings: ${id}'s edit part "${p.key}" names no variants`);
+      const ids = new Set<string>();
+      const labels = new Set<string>();
+      for (const v of p.editVariants) {
+        if (typeof v.id !== "string" || !(EDIT_VARIANT_IDS as readonly string[]).includes(v.id)) throw new Error(`settings: ${id}'s edit part "${p.key}" variant id "${String(v.id)}" isn't one of ${EDIT_VARIANT_IDS.join(", ")}`);
+        if (ids.has(v.id)) throw new Error(`settings: ${id}'s edit part "${p.key}" names variant "${v.id}" twice`);
+        ids.add(v.id);
+        if (typeof v.label !== "string" || !v.label.trim()) throw new Error(`settings: ${id}'s edit part "${p.key}" variant "${v.id}" has no label`);
+        if (labels.has(v.label)) throw new Error(`settings: ${id}'s edit part "${p.key}" names variant label "${v.label}" twice`);
+        labels.add(v.label);
+        editOk(id, `edit part "${p.key}" variant "${v.id}"`, v.edit);
+      }
+    }
+    if (p.edit !== undefined) editOk(id, `edit part "${p.key}"`, p.edit);
+  }
+}
+
+/** A composite edit action's declared change (item 156): its stages and its declared server effect, plain data. */
+function editOk(id: string, what: string, edit: EditActionSpec): void {
+  if (!Array.isArray(edit.stages) || edit.stages.length === 0) throw new Error(`settings: ${id}'s ${what} names no stages (the composite keys its press changes)`);
+  const seen = new Set<string>();
+  for (const k of edit.stages) {
+    if (typeof k !== "string" || !k.trim() || k !== k.trim() || /[{}]/.test(k)) throw new Error(`settings: ${id}'s ${what} stages "${String(k)}": give a composite key or "*"`);
+    if (seen.has(k)) throw new Error(`settings: ${id}'s ${what} names stage "${k}" twice`);
+    seen.add(k);
+  }
+  const effect = edit.effect;
+  if (effect === undefined) return;
+  if (typeof effect.route !== "string" || !effect.route.startsWith("/") || /\s/.test(effect.route)) throw new Error(`settings: ${id}'s ${what} effect route "${String(effect.route)}" needs a path starting with /`);
+  if (effect.method !== undefined && effect.method !== "POST" && effect.method !== "PUT") throw new Error(`settings: ${id}'s ${what} effect method "${String(effect.method)}": only POST or PUT is allowed`);
+  if (effect.body === undefined) return;
+  if (!effect.body || typeof effect.body !== "object" || Array.isArray(effect.body)) throw new Error(`settings: ${id}'s ${what} effect body needs a plain object`);
+  for (const [k, v] of Object.entries(effect.body)) {
+    if (!k.trim()) throw new Error(`settings: ${id}'s ${what} effect body has a blank key`);
+    if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") throw new Error(`settings: ${id}'s ${what} effect body "${k}" must be plain data (string, number or boolean)`);
+    if (typeof v === "string" && v === "") throw new Error(`settings: ${id}'s ${what} effect body "${k}" is blank`);
+  }
+}
+
+/**
+ * Where a choice's options come from at render time (item 142: Keyboard's keyboard.set picks a shared set from
+ * keyboard.sets): another setting's live value, an array of elements. Each option's key is `element[key]`, its label
+ * `element[label]`, and picking it writes the element as `{ [key]: element[key], [label]: element[label] }` (Keyboard's
+ * `{ id, name }` set pick). Plain data; the source setting must be in the same form.
+ */
+export interface OptionsFrom {
+  /** The source setting's id (e.g. "keyboard.sets", an array of set objects). */
+  setting: string;
+  /** The element field that keys the option (and its mark part) and the written pick: e.g. "id". */
+  key: string;
+  /** The element field that labels the option: e.g. "name". */
+  label: string;
+}
+
 /** A value of a setting as it is kept. */
 interface SettingSpec<T> extends Common {
   kind: SettingKind;
   default: T;
   /** The shared rule both the form and the save check (shared/form-rules.ts, a shared/*-limits.ts table). */
   rule?: Rule;
+  /**
+   * The setting refuses the empty value (item 159): allowed only on a text with no `rule`, whose field limits
+   * would otherwise draw an empty-box edge (Profiles' default profile can't be unset). Plain data, never true.
+   */
+  empty?: false;
   choices?: readonly T[];
+  /**
+   * A choice's options taken at render time from another setting's live value (item 142), instead of a declared
+   * `choices` list: plain data naming the source setting and the element fields for the option's key and label. Only on
+   * a choice; it and `choices` are never both given.
+   */
+  optionsFrom?: OptionsFrom;
   /**
    * The stored value read the way its owner reads it, or undefined when it doesn't hold one (the default
    * is then in force). Without it a value is read by its kind (shared/settings/in-force.ts `byKind`).
@@ -260,8 +445,16 @@ interface SettingSpec<T> extends Common {
   save: "staged" | "immediate" | "own-confirm";
   /** It asks first, in these words, before a change that undoes work (turning a project's queue off with branches in line). */
   confirm?: string;
+  /**
+   * The open confirm group's accessible name (item 131), plain data ("Confirm the restart", General's
+   * "Confirm going back to {version}"): `{…}` placeholders filled from createAction's plain-data values as item 101's
+   * `confirm` is; left out, the group is named `${button name}?`. Plain data, never a function.
+   */
+  confirmName?: string;
   /** The pure function that builds its question, when the words depend on what is asked about: see ConfirmBy. */
   confirmBy?: ConfirmBy;
+  /** Its own buttons that are parts of this setting (item 52), e.g. Voice's calibration Apply/Revert; make each with createActionPart. */
+  parts?: readonly ActionPartSpec[];
   followers: Followers;
   /**
    * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the
@@ -296,16 +489,40 @@ export interface ConfirmOption {
   default?: boolean;
 }
 
+/**
+ * A typed-word gate inside a button's confirm (item 110, Outreach's Unlink Number): one text input labelled `label`,
+ * the confirm button off until the box holds exactly `word` (case-sensitive, untrimmed); the typed text reaches the
+ * action's run as `chosen[field]`. Plain data.
+ */
+export interface ConfirmGate {
+  /** The input's label ("Type UNLINK to confirm"). */
+  label: string;
+  /** The exact word that turns the confirm button on: case-sensitive, no trimming. */
+  word: string;
+  /** The key the run receives the typed text under ("confirm"). A key with no spaces or #, not an option's key. */
+  field: string;
+}
+
 /** A button: what it does is its effect on the places it names. */
 interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
   store?: StoreId;
   /** It asks first, in these words. */
   confirm?: string;
+  /**
+   * The open confirm group's accessible name (item 131): plain data such as "Confirm the restart", with `{…}`
+   * placeholders filled from createAction's plain-data values as item 101's `confirm` is; left out, the group is named
+   * `${button name}?`. Plain data, never a function.
+   */
+  confirmName?: string;
   /** The pure function that builds its question (see ConfirmBy). */
   confirmBy?: ConfirmBy;
   /** Checkboxes the confirm shows beside its question, each a boolean; the run gets them by key. */
   confirmOptions?: readonly ConfirmOption[];
+  /** A typed-word gate inside the confirm (item 110): a labelled text input gating the confirm button, its text to the run. */
+  confirmGate?: ConfirmGate;
+  /** Its own buttons that are parts of this action (item 52), e.g. Accounts' Cancel Sign-In; make each with createActionPart. */
+  parts?: readonly ActionPartSpec[];
   effects: Followers;
 }
 
@@ -313,6 +530,11 @@ interface ActionSpec extends Common {
 interface FactSpec extends Common {
   /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
   source: StoreId | "probe";
+  /**
+   * A probe fact's where (item 21: "This host"): what it asks runs on that place, printed as its where tag in the
+   * section head; a probe fact is never synced. Refused on a fact with a store: its where is the store's own.
+   */
+  where?: Place;
 }
 
 declare const brand: unique symbol;
@@ -330,6 +552,11 @@ const ID = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/;
 function confirmByOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined): void {
   if (by && (!confirm?.trim() || !/^[\w./-]+\.tsx?$/.test(by.module) || !/^\w+$/.test(by.name))) throw new Error(`settings: ${id}'s question is built by ${by.module}#${by.name}: say what it asks (confirm), and name a module and its export`);
 }
+function confirmNameOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, name: string | undefined): void {
+  if (name === undefined) return;
+  if (!confirm?.trim() && !by) throw new Error(`settings: ${id} names a confirm group but asks no question`);
+  if (!name.trim()) throw new Error(`settings: ${id}'s confirm group name is blank`);
+}
 function confirmOptionsOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, options: readonly ConfirmOption[] | undefined): void {
   if (options === undefined) return;
   if (!confirm?.trim() && !by) throw new Error(`settings: ${id} has confirm options but no question to ask them beside`);
@@ -340,6 +567,14 @@ function confirmOptionsOk(id: string, confirm: string | undefined, by: ConfirmBy
     keys.add(o.key);
     if (!o.label.trim()) throw new Error(`settings: ${id}'s confirm option "${o.key}" has no label`);
   }
+}
+function confirmGateOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, gate: ConfirmGate | undefined, options: readonly ConfirmOption[] | undefined): void {
+  if (gate === undefined) return;
+  if (!confirm?.trim() && !by) throw new Error(`settings: ${id} has a confirm gate but no question to ask it with`);
+  if (!gate.label.trim()) throw new Error(`settings: ${id}'s confirm gate has no label`);
+  if (!gate.word.trim()) throw new Error(`settings: ${id}'s confirm gate has no word`);
+  if (!/^[\w-]+$/.test(gate.field)) throw new Error(`settings: ${id}'s confirm gate field "${gate.field}" needs a key with no spaces or #`);
+  if ((options ?? []).some((o) => o.key === gate.field)) throw new Error(`settings: ${id}'s confirm gate field "${gate.field}" is also a confirm option's key`);
 }
 function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
@@ -381,8 +616,24 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
-  if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
+  if (spec.empty !== undefined) {
+    if ((spec.empty as unknown) !== false) throw new Error(`settings: ${spec.id}'s empty is ${String(spec.empty)}: only empty: false is allowed`);
+    if (spec.kind !== "text" || spec.rule !== undefined) throw new Error(`settings: ${spec.id}'s empty: false: only a text with no rule may refuse the empty value`);
+  }
+  if (spec.kind === "choice" && !spec.choices?.length && !spec.optionsFrom) throw new Error(`settings: ${spec.id} is a choice with no choices`);
+  if (spec.optionsFrom !== undefined) {
+    if (spec.kind !== "choice") throw new Error(`settings: ${spec.id}'s optionsFrom is for a choice only`);
+    if (spec.choices !== undefined) throw new Error(`settings: ${spec.id} declares both choices and optionsFrom: name one source`);
+    const of = spec.optionsFrom;
+    if (typeof of.setting !== "string" || !ID.test(of.setting)) throw new Error(`settings: ${spec.id}'s optionsFrom names no setting ("${String(of.setting)}")`);
+    if (of.setting === spec.id) throw new Error(`settings: ${spec.id}'s optionsFrom names itself: give another setting`);
+    for (const k of ["key", "label"] as const) if (typeof of[k] !== "string" || !of[k].trim()) throw new Error(`settings: ${spec.id}'s optionsFrom has no ${k} field`);
+  }
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
+  confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
+  partsOk(spec.id, spec.parts);
+  // Item 156: an edit part stages a draft change of a composite setting's value; a plain setting's parts are actions' runs.
+  if (spec.parts?.some((p) => p.edit !== undefined || p.editVariants !== undefined) && spec.kind !== "composite") throw new Error(`settings: ${spec.id} has an edit part but is a ${spec.kind}: edit parts belong to a composite setting`);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
 
@@ -394,12 +645,20 @@ export function action(spec: ActionSpec): Action {
   notOnlyPage(spec.id, spec.store, spec.effects);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);
+  confirmGateOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmGate, spec.confirmOptions);
+  confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
+  partsOk(spec.id, spec.parts);
+  if (spec.parts?.some((p) => p.edit !== undefined)) throw new Error(`settings: ${spec.id} is an action: edit parts belong to a composite setting`);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 
 /** Declare a read-only fact the screen shows. */
 export function fact(spec: FactSpec): Fact {
   common(spec);
+  if (spec.where !== undefined) {
+    if (spec.source !== "probe") throw new Error(`settings: ${spec.id}'s where is for a probe fact only`);
+    if (!(spec.where in PLACES)) throw new Error(`settings: ${spec.id}'s where "${String(spec.where)}" isn't a place`);
+  }
   return Object.freeze({ ...spec, kind: "fact", save: "read-only" }) as unknown as Fact;
 }
 

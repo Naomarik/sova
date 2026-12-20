@@ -12,34 +12,62 @@
 import { createSignal } from "solid-js";
 import { providerWord } from "../../../shared/fireworks";
 import type { DelegateBackendId, DelegateOptions, ModelInfo } from "../../../shared/protocol";
+import type { OfferRead } from "../../../shared/settings-kit";
+export type { OfferRead };
 import { getDelegateSettings } from "../../lib/api";
-import { ensureModelPolicy, usableModels } from "../../lib/model-policy";
+import { ensureModelPolicy, modelPolicy, usableModels } from "../../lib/model-policy";
+export { ensureModelPolicy, modelPolicy };
 import { listNames } from "../../lib/model-names";
 import { ensureModels, modelList } from "../../lib/models";
 
 export type Backends = { id: DelegateBackendId; label: string; efforts: string[] }[];
 
+/**
+ * One press of a "couldn't check" Check Again (item 107): calls the screen's live offer read's `retry` exactly once.
+ * The banner follows `offer.failed()`: a successful re-read clears it, a failed one keeps it.
+ */
+export function checkAgain(retry: (() => void) | undefined): void {
+  retry?.();
+}
+
 const [options, setOptions] = createSignal<DelegateOptions | undefined>(undefined);
 const [backends, setBackends] = createSignal<Backends | undefined>(undefined);
+const [backendsFailed, setBackendsFailed] = createSignal(false);
 let loading: Promise<void> | null = null;
 
 /** What the worker picker lists: null until the first load. */
 export const delegateOptions = options;
 export const delegateBackends = backends;
+/**
+ * Whether the backends' read failed (item 73): `delegateBackends()` undefined means loading while this is false and
+ * failed while this is true. A later successful read or a retry clears it.
+ */
+export const delegateBackendsFailed = backendsFailed;
 
 /** Seed the worker picker's catalogue for a string render or a test (Delegate's options and the backends' labels). */
 export async function loadDelegateCatalog(fetchOptions: () => Promise<DelegateOptions>, fetchBackends: () => Promise<{ backends: Backends }>): Promise<void> {
   const [o, s] = await Promise.all([fetchOptions(), fetchBackends()]);
   setOptions(() => o);
   setBackends(() => s.backends);
+  setBackendsFailed(false);
 }
 
-/** Read the backends' labels once, on mount (never during a string render); the options are the live list's. */
+/**
+ * Read the backends' labels once, on mount (never during a string render); the options are the live list's. A
+ * failed read records the failure (delegateBackendsFailed) instead of only swallowing it; a retry clears it and a
+ * successful one sets the backends.
+ */
 export function ensureDelegateCatalog(): void {
-  if (backends() !== undefined) return;
-  loading ??= getDelegateSettings()
-    .then((s) => void setBackends(() => s.backends))
-    .catch(() => undefined)
+  if (backends() !== undefined || loading) return;
+  setBackendsFailed(false);
+  loading = getDelegateSettings()
+    .then((s) => {
+      setBackends(() => s.backends);
+      setBackendsFailed(false);
+    })
+    .catch(() => {
+      setBackendsFailed(true);
+    })
     .finally(() => {
       loading = null;
     });

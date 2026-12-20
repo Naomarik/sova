@@ -125,13 +125,13 @@ export function CopyButton(props: {
     <Show
       when={props.iconOnly}
       fallback={
-        <button type="button" class="button button-sm button-ghost" title={props.title} onClick={click}>
+        <button type="button" class="button button-sm button-ghost" data-local="Copy" title={props.title} onClick={click}>
           <Icon name={copied() ? "check" : "copy"} small />
           {props.label}
         </button>
       }
     >
-      <button type="button" class="button button-icon button-ghost" aria-label={props.label} title={props.title ?? props.label} onClick={click}>
+      <button type="button" class="button button-icon button-ghost" data-local="Copy" aria-label={props.label} title={props.title ?? props.label} onClick={click}>
         <Icon name={copied() ? "check" : "copy"} />
       </button>
     </Show>

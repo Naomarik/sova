@@ -76,7 +76,7 @@ describe("every declaration", () => {
       const doc = d.key === "" ? d.default : { ...(STORES[d.store] as Store).requires, ...(d.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), d.default) as object) };
       assert.deepEqual(storedValue(d, doc), d.default, `${d.id}'s default doesn't read back as itself`);
       if (d.kind === "number" && d.rule) assert.ok(check(d.rule, (d.default as number) / (d.scale ?? 1)).ok, `${d.id}'s default breaks its rule`);
-      if (d.kind === "choice") assert.ok(d.choices!.includes(d.default), d.id);
+      if (d.kind === "choice" && d.choices) assert.ok(d.choices.includes(d.default), d.id);
     }
   });
 
@@ -176,6 +176,25 @@ describe("the factories refuse a declaration that isn't one", () => {
   });
   test("a choice with no choices", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", kind: "choice", choices: [] }), /no choices/);
+  });
+  test("item 142: an optionsFrom choice names its source setting and key/label fields (and never static choices too)", () => {
+    const of = { setting: "decisions.other", key: "id", label: "name" };
+    const ok = setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: of, default: null });
+    assert.deepEqual(ok.optionsFrom, of);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", choices: ["a"], optionsFrom: of, default: "a" }), /both choices and optionsFrom/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "text", label: "Pick", default: "", optionsFrom: of }), /optionsFrom is for a choice only/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: { ...of, setting: "decisions.pick" }, default: null }), /names itself/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: { ...of, key: " " }, default: null }), /no key field/);
+    assert.throws(() => setting({ ...base, id: "decisions.pick", kind: "choice", label: "Pick", optionsFrom: { ...of, label: "" }, default: null }), /no label field/);
+  });
+  test("item 142: part label variants are plain non-blank labels once each; a part look is one of the three", () => {
+    const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+    const baseAction = { id: "decisions.unlink-probe", label: "Unlink", effects };
+    const ok = action({ ...baseAction, parts: [{ key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" }] });
+    assert.deepEqual(ok.parts?.[0]?.variants, ["Back to {default}"]);
+    assert.throws(() => action({ ...baseAction, parts: [{ key: "reset", label: "Reset", variants: [" "] }] }), /blank variant/);
+    assert.throws(() => action({ ...baseAction, parts: [{ key: "reset", label: "Reset", variants: ["Reset"] }] }), /names the label "Reset" twice/);
+    assert.throws(() => action({ ...baseAction, parts: [{ key: "reset", label: "Reset", look: "danger" as never }] }), /only destructive, quiet, primary are allowed/);
   });
   test("a screen files a declaration only under its own id and screen", () => {
     const d = setting({ ...base, id: "decisions.x" });
@@ -324,4 +343,83 @@ test("search lists each entry of a screen under a label of its own, with no plac
   assert.deepEqual(shared, [], "two entries of one screen are listed under the same words: give one a searchLabel");
   const placeholders = listed.filter((d) => searchLabelOf(d).includes("<")).map((d) => `${d.id}: "${searchLabelOf(d)}"`);
   assert.deepEqual(placeholders, [], "listed with a placeholder in its words: give it a searchLabel");
+});
+
+test("general.worker-priority's parse is pi-config's parseNice: the same accepted and refused edges, and the default 10", async () => {
+  const { parseNice } = await import("../../pi-config/extensions/subagents/priority.ts");
+  const decl = declOf("general.worker-priority");
+  assert.ok(decl && isSetting(decl), "general.worker-priority is a declared setting");
+  assert.equal(decl.default, 10, "its default is 10");
+  const parse = (raw: unknown) => decl.parse!(raw, undefined);
+  // The edges: out of range both sides, the bounds, numeric text, junk text, a fraction, null and missing.
+  const edges: unknown[] = [-1, 0, 19, 20, "10", "x", 10.5, null, undefined];
+  const expected = [undefined, 0, 19, undefined, 10, undefined, undefined, undefined, undefined];
+  assert.deepEqual(edges.map(parse), expected, "general.ts's local parseNice (the declaration's parse)");
+  assert.deepEqual(edges.map((raw) => parseNice(raw)), expected, "pi-config's parseNice differs from the declaration's parse");
+  for (const raw of edges) assert.deepEqual(parse(raw), parseNice(raw), `parse(${String(raw)}) differs between general.ts and pi-config`);
+});
+
+test("a confirm gate needs a question, a label, a word and a field of its own", () => {
+  const base = { id: "decisions.gate-probe", label: "Gate", effects: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const };
+  const gate = { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" };
+  const ok = action({ ...base, confirm: "Delete it?", confirmGate: gate, confirmOptions: [{ key: "delete-data", label: "Also delete its data" }] });
+  assert.deepEqual(ok.confirmGate, gate);
+  assert.throws(() => action({ ...base, confirmGate: gate }), /has a confirm gate but no question to ask it with/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, label: " " } }), /confirm gate has no label/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, word: "" } }), /confirm gate has no word/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, field: "a b" } }), /needs a key with no spaces or #/);
+  assert.throws(
+    () => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, field: "delete-data" }, confirmOptions: [{ key: "delete-data", label: "Also delete its data" }] }),
+    /is also a confirm option's key/,
+  );
+  // Allowed beside a confirmBy question too.
+  const by = action({ ...base, confirm: "Type {x}", confirmBy: { module: "src/lib/x.ts", name: "q" }, confirmGate: gate });
+  assert.equal(by.confirmGate?.word, "UNLINK");
+});
+
+test("a part of a setting or action is declared with plain words: a part key, a label, an optional question, each once", () => {
+  const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+  const baseAction = { id: "decisions.unlink-probe", label: "Unlink", effects };
+  const okAction = action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel" }, { key: "retry-now", label: "Try Again", confirm: "Try again?" }] });
+  assert.deepEqual(okAction.parts?.map((p) => p.key), ["cancel", "retry-now"]);
+  assert.equal(okAction.parts?.[1]?.confirm, "Try again?");
+  const settingBase = {
+    id: "decisions.parts-probe",
+    kind: "composite" as const,
+    label: "Probe",
+    default: {},
+    store: "decisions" as const,
+    key: "probe",
+    save: "staged" as const,
+    followers: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const,
+  };
+  const okSetting = setting<unknown>({ ...settingBase, parts: [{ key: "entry", label: "Use These Settings" }] });
+  assert.deepEqual(okSetting.parts, [{ key: "entry", label: "Use These Settings" }]);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "a#b", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "Cancel", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: " " }] }), /has no label/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel" }, { key: "cancel", label: "Again" }] }), /names part "cancel" twice/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel", confirm: " " }] }), /has a blank confirm/);
+  assert.throws(() => setting<unknown>({ ...settingBase, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
+});
+
+test("item 159: empty: false is only on a text with no rule: a field that cannot hold an empty value", () => {
+  const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+  const base = {
+    id: "decisions.empty-probe",
+    kind: "text" as const,
+    label: "Probe",
+    default: null,
+    store: "decisions" as const,
+    key: "emptyProbe",
+    save: "staged" as const,
+    followers: effects,
+  };
+  const ok = setting<string | null>({ ...base, empty: false });
+  assert.equal(ok.empty, false);
+  assert.throws(() => setting<string | null>({ ...base, rule: { kind: "text", label: "Probe", max: 20 }, empty: false }), /empty: false: only a text with no rule may refuse the empty value/);
+  assert.throws(() => setting<boolean>({ ...base, kind: "switch", default: false, empty: false } as never), /empty: false: only a text with no rule may refuse the empty value/);
+  assert.throws(() => setting<string | null>({ ...base, empty: true } as never), /only empty: false is allowed/);
 });

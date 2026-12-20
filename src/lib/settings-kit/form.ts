@@ -19,6 +19,7 @@ import { conditionValue, type Condition, type Setting } from "../../../shared/se
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
+import { HELD, closeHeld } from "./held-state";
 
 export interface FormOptions {
   /**
@@ -27,6 +28,12 @@ export interface FormOptions {
    * every object has one, so a check for it would always pass.)
    */
   outside?(id: string): unknown;
+  /**
+   * Whether a condition of this computer holds (`available.when`): false means the field can't be changed here, with
+   * `available.because` as its why (item 11). Required when a setting in the form declares `available`, as `outside`
+   * is for an outside condition.
+   */
+  available?(when: string): boolean;
   /**
    * Why the whole form can't be changed now, in the screen's words, or null: something its own read reports that no
    * declaration says (Merge Queue: the project file has an uncommitted edit, or a save waits for a branch's check).
@@ -88,6 +95,7 @@ export function parsePart(spec: PartSpec<unknown, unknown>, raw: string): { ok: 
     return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) } : { ok: false, message: `${spec.label} must be a whole number.` };
   }
   if (spec.kind === "text") return spec.rule ? check(spec.rule, raw) : { ok: true, value: raw };
+  if (spec.kind === "list") throw new Error(`settings kit: the part ${spec.label} is a list: it is picked, not typed`);
   throw new Error(`settings kit: the part ${spec.label} is a ${spec.kind}: it is picked, not typed`);
 }
 
@@ -146,6 +154,12 @@ const typedOfField = new WeakMap<object, () => string | undefined>();
 /** What was typed into this binding's box, or undefined when nothing was (or the binding isn't the form's own). */
 export const typedOf = (field: object): string | undefined => typedOfField.get(field)?.();
 
+/** Kit-internal (item 92): clears a form's last save error and its failed at-once states; the draft stays. */
+const ERROR_CLEARERS = new WeakMap<object, () => void>();
+export function clearFormSaveError(form: object): void {
+  ERROR_CLEARERS.get(form)?.();
+}
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
@@ -158,9 +172,16 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const decls = new Map(ids.map((id) => [id, settingOf(id)]));
   for (const d of decls.values()) {
     if (d.save !== spec.save) throw new Error(`settings kit: ${d.id} saves ${d.save}, but its form ${spec.label} saves ${spec.save}`);
+    // Items 142/147: a choice's options come from another setting's live value in this same form, through the form's
+    // own `optionsFrom` model (the shared page chunk carries none of the optionsFrom helpers).
+    if (d.optionsFrom !== undefined) {
+      if (!spec.optionsFrom) throw new Error(`settings kit: ${d.id} has optionsFrom: give its form optionsFrom`);
+      if (!decls.has(d.optionsFrom.setting)) throw new Error(`settings kit: ${d.id}'s optionsFrom names ${d.optionsFrom.setting}, which isn't in its form ${spec.label}`);
+    }
     for (const c of [d.visibleWhen, d.enabledWhen]) {
       if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give the form outside`);
     }
+    if (d.available && !opts.available) throw new Error(`settings kit: ${d.id} is available only when ${d.available.when} holds: give the form available`);
   }
 
   const read = cells.cell<FormRead<Ids> | null>(null);
@@ -173,6 +194,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const landed = cells.cell<readonly string[] | null>(null);
   /** An immediate form's fields' own saves, by id, since each one's last change. */
   const atOnce = cells.cell<Readonly<Record<string, AtOnce>>>({});
+  /** The bound parts each setting's last save wrote (item 94): a part's result belongs only to the part it wrote. */
+  const writtenParts = new Map<string, ReadonlySet<string>>();
   /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
   let generation = 0;
   const u = cells.untracked;
@@ -186,7 +209,6 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
 
   const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
-
   /** A field's value now: what was typed, when it passes, else the draft. Undefined while what was typed fails. */
   const valueNow = (id: string): unknown => {
     const raw = typed.get()[id];
@@ -194,8 +216,18 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const p = parseTyped(decls.get(id)!, raw);
     return p.ok ? p.value : undefined;
   };
+  /** A choice's options now (item 142): its source setting's live value projected to picks, else its declared choices. */
+  const optionsNow = (id: string): readonly unknown[] => {
+    const d = decls.get(id)!;
+    if (!d.optionsFrom) return d.choices ?? [];
+    const source = draft.get()?.[d.optionsFrom.setting] ?? readValues()?.[d.optionsFrom.setting];
+    return spec.optionsFrom!.options(d.optionsFrom, source);
+  };
   /** The parts each composite's editor bound (`form.part`), in the order they were bound. */
   const partSpecs = new Map<string, Map<string, PartSpec<unknown, unknown>>>();
+  /** The part's value inside a whole composite value (its spec's read, else the whole object read by key). */
+  const readPartOf = (p: PartSpec<unknown, unknown>, whole: unknown): unknown =>
+    p.read ? p.read(whole) : whole && typeof whole === "object" ? (whole as AnyValues)[p.key] : undefined;
   const partProblem = (id: string, p: PartSpec<unknown, unknown>): string | null => {
     const raw = typed.get()[`${id}#${p.key}`];
     if (raw === undefined) return null;
@@ -209,14 +241,39 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (problem) return problem;
     }
     const raw = typed.get()[id];
-    if (raw === undefined) return decl.kind === "list" ? listProblem(decl, draft.get()?.[id]) : null;
+    if (raw === undefined) {
+      if (decl.kind === "list") return listProblem(decl, draft.get()?.[id]);
+      // Item 142: a choice whose options come from another setting's live value refuses a value not among them, in its
+      // own words (the form's optionsFrom model says which); its default (none, when null) is always allowed.
+      if (decl.optionsFrom && spec.optionsFrom && readValues() !== null) {
+        const v = valueNow(id);
+        if (v !== undefined) {
+          const problem = spec.optionsFrom.problem(decl, v, optionsNow(id));
+          if (problem) return problem;
+        }
+      }
+      return null;
+    }
     const p = parseTyped(decl, raw);
     return p.ok ? null : p.message;
   };
   const holds = (c: Condition | undefined): boolean => {
     if (!c) return true;
-    const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside!(c.setting);
+    const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside ? opts.outside(c.setting) : undefined;
     return same(conditionValue(c, v), c.equals);
+  };
+  /**
+   * Whether a declaration is shown now (item 11): its `visibleWhen` holds, and the declaration that condition names
+   * is itself shown (transitive: mesh.subscriptions follows mesh.sync-logins, which follows the mesh.on fact). A loop
+   * in the chain reads as not shown; a rule test refuses one over the declarations.
+   */
+  const shownNow = (id: string, seen: ReadonlySet<string> = new Set()): boolean => {
+    if (seen.has(id)) return false;
+    const d = decls.get(id) ?? knownDeclaration(id);
+    const c = d === undefined || d.kind === "action" ? undefined : (d as { visibleWhen?: Condition }).visibleWhen;
+    if (!c) return true;
+    if (!holds(c)) return false;
+    return shownNow(c.setting, new Set([...seen, id]));
   };
   const fieldDirty = (id: string): boolean => {
     const r = readValues();
@@ -226,7 +283,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
   const formProblem = (): string | null => {
     for (const id of ids) {
-      if (!holds(decls.get(id)!.visibleWhen)) continue;
+      if (!shownNow(id)) continue;
       const p = problemOf(id);
       if (p) return labelled(spec.label, p);
     }
@@ -239,9 +296,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
 
   /**
    * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
-   * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed.
+   * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed. Typed text is cleared
+   * only for the fields the save carried (item 124), and for a composite only for the parts the save wrote (item
+   * 126): a sibling part the save didn't write keeps what was typed into it (its box and draft unchanged).
    */
-  const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>) => {
+  const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>, carried: ReadonlySet<string>) => {
     const d = draft.get();
     const t = typed.get();
     const next: AnyValues = {};
@@ -249,7 +308,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const id of ids) {
       const untouched = d === null || base === null || (same(d[id], base[id]) && sameTyped(t, typedBase, id));
       next[id] = untouched ? (fresh.values as AnyValues)[id] : d![id];
-      if (!untouched) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
+      for (const [k, v] of Object.entries(t)) {
+        if (!typedFor(k, id)) continue;
+        // Untouched entries stay unless the save wrote them: the setting itself (carried), or for a composite part
+        // only the part whose sent value differed from the read (writtenParts, item 94's set).
+        if (!untouched) nextTyped[k] = v;
+        else if (k === id ? !carried.has(id) : writtenParts.get(id)?.has(k.slice(id.length + 1)) !== true) nextTyped[k] = v;
+      }
     }
     read.set(fresh);
     draft.set(next);
@@ -274,7 +339,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     }
     if (gen !== generation) return;
     loadError.set(null);
-    u(() => settle(fresh, readValues(), {}));
+    // A successful read clears any prior save error and its derived warnings (item 92); the draft and its Changed
+    // marks stay, so Save is still offered for unsaved edits.
+    ERROR_CLEARERS.get(form)?.();
+    writtenParts.clear();
+    u(() => settle(fresh, readValues(), {}, new Set()));
   }
 
   /** One write of the form as it is now: read afresh, rebase, write, take the answer. */
@@ -284,6 +353,17 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     // The draft as saved: every field's value now (a valid box's typed value included).
     const sent: AnyValues = u(() => Object.fromEntries(ids.map((id) => [id, valueNow(id)])));
     const typedAtStart = u(typed.get);
+    // The settings this save carries: those whose value sent differs from the read (item 124 clears typed text only for them).
+    const carried = new Set(ids.filter((id) => !same(sent[id], base[id])));
+    // Item 94: which bound parts of each setting this save writes (those whose value differs from the read).
+    writtenParts.clear();
+    for (const id of ids) {
+      const specs = partSpecs.get(id);
+      if (!specs) continue;
+      const keys = new Set<string>();
+      for (const [key, p] of specs) if (!same(readPartOf(p, sent[id]), readPartOf(p, base[id]))) keys.add(key);
+      writtenParts.set(id, keys);
+    }
     saving.set(true);
     error.set(null);
     landed.set(null);
@@ -294,12 +374,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const lockedNow = u(lockNow);
       if (lockedNow) {
         // Take the read as a load does: the edits stay edits, every field left alone follows the server.
-        u(() => settle(fresh, base, {}));
+        u(() => settle(fresh, base, {}, new Set()));
         return { status: "refused", message: lockedNow, partial: false };
       }
       const next = rebased(fresh, sent, base);
       if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
-        u(() => settle(fresh, sent, typedAtStart));
+        u(() => settle(fresh, sent, typedAtStart, carried));
         landed.set([]);
         return { status: "saved", notes: [] };
       }
@@ -307,7 +387,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (gen !== generation) return a.ok ? { status: "saved", notes: a.notes ?? [] } : { status: a.outcome, message: a.message, setting: a.setting, partial: a.partial, http: a.status };
       if (a.ok) {
         const answer = checked(a.read);
-        u(() => settle(answer, sent, typedAtStart));
+        u(() => settle(answer, sent, typedAtStart, carried));
         landed.set(a.notes ?? []);
         return { status: "saved", notes: a.notes ?? [] };
       }
@@ -316,7 +396,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
         // the rest stay edits. A read that fails here leaves the last one.
         const now = await spec.read(transport).then(checked).catch(() => null);
-        if (now && gen === generation) u(() => settle(now, readValues(), typed.get()));
+        if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
       }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
@@ -353,8 +433,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     if (flight) {
       // Nothing changed since the running save started: it is the answer.
       if (u(() => draft.get() === flightState!.draft && typed.get() === flightState!.typed)) return flight;
-      follow ??= flight.then(() => {
+      follow ??= flight.then((out) => {
         follow = null;
+        // With dropLaterEditsOnFailure (item 112, Keyboard): an edit made while a failed write was in flight is dropped
+        // with it — no follow-up write (the failure already put the draft back to what is saved).
+        if (spec.dropLaterEditsOnFailure === true && (out.status === "refused" || out.status === "failed")) return out;
         return saveAtOnce();
       });
       return follow;
@@ -386,17 +469,28 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
         } else if (out.status === "refused" || out.status === "failed") {
           const failure: SaveFailure = { message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
-          // Back to the saved value: each carried field nobody changed since (a field that landed in part already is).
+          // Back to the saved value: each picked carried field nobody changed since (a field that landed in part already
+          // is). What was typed into a box stays, draft and text together, so what a retry sends is the kept text (item
+          // 86); a landed save or a discard clears it. A pick has no typed text, so it goes back alone (change 2).
           u(() => {
             const r = readValues();
             if (r === null || draft.get() === null) return;
-            const back = carried.filter(untouched);
+            const t = typed.get();
+            const typedHere = (id: string) => Object.keys(t).some((k) => typedFor(k, id));
+            // With dropLaterEditsOnFailure (item 112, Keyboard): the failed write takes the later edits made while it was
+            // in flight with it — every picked field changed since it started goes back to what is saved. Left out,
+            // only carried fields nobody changed since revert; the later edit stays for the follow-up save.
+            const back =
+              spec.dropLaterEditsOnFailure === true
+                ? ids.filter((id) => !typedHere(id) && (carried.includes(id) || !same(u(() => draft.get()?.[id]), r[id])))
+                : carried.filter((id) => untouched(id) && !typedHere(id));
             draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
-            const t = { ...typed.get() };
-            for (const k of Object.keys(t)) if (back.some((id) => typedFor(k, id))) delete t[k];
-            typed.set(t);
           });
-          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
+          // With dropLaterEditsOnFailure the failed write still claims the fields it carried, even if a later edit
+          // cleared their saving mark before it failed.
+          mark((id) =>
+            spec.dropLaterEditsOnFailure === true || u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null),
+          );
         }
         return out;
       })
@@ -451,7 +545,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           problem: () => problemOf(id),
           dirty: () => fieldDirty(id),
           atOnce: () => (spec.save === "immediate" ? (atOnce.get()[id] ?? null) : null),
-          shown: () => holds(decl.visibleWhen),
+          shown: () => shownNow(id),
+          options: () => optionsNow(id),
           disabled: () => {
             if (read.get() === null) return loadError.get() ?? "Not read yet.";
             const lock = opts.locked?.() ?? null;
@@ -461,6 +556,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             if (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving") return "Saving…";
             const pinned = pinnedBy(decl, read.get()?.inForce?.[id as Ids]);
             if (pinned) return pinned;
+            if (decl.available && !opts.available!(decl.available.when)) return decl.available.because;
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },
           input(raw: string) {
@@ -479,7 +575,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             u(() => {
               if (draft.get() === null) return;
               if (decl.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
-              if (decl.kind === "choice" && !decl.choices!.some((c) => same(c, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              // Item 24: a select row showing a stored value outside its choices can re-pick that stored value.
+              // Item 142: an optionsFrom choice's values are live, so any pick is accepted and its problem says when it
+              // isn't in its source (the server refuses in the same words); a declared choice keeps refusing. `null` is
+              // a value a setting whose default is none may hold.
+              const savedNow = readValues()?.[id];
+              if (decl.kind === "choice" && !decl.optionsFrom && !decl.choices!.some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value)) && !same(decl.default, value)) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              if (decl.kind === "choice" && decl.optionsFrom && value === undefined) throw new Error(`settings kit: ${id} is a choice: pick a value`);
               const { [id]: _, ...rest } = typed.get();
               typed.set(rest);
               draft.set({ ...draft.get()!, [id]: value });
@@ -505,7 +607,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (b) return b as PartBinding<P>;
       if (!partSpecs.has(id)) partSpecs.set(id, new Map());
       partSpecs.get(id)!.set(p.key, p);
-      const readPart = (whole: unknown): unknown => (p.read ? p.read(whole) : whole && typeof whole === "object" ? (whole as AnyValues)[p.key] : undefined);
+      const readPart = (whole: unknown): unknown => readPartOf(p, whole);
       const withPart = (whole: unknown, part: unknown): unknown => (p.toValue ? p.toValue(whole, part) : { ...((whole as AnyValues | null) ?? {}), [p.key]: part });
       const wholeNow = (): unknown => draft.get()?.[id] ?? readValues()?.[id];
       const set = (part: unknown) => draft.set({ ...draft.get()!, [id]: withPart(wholeNow(), part) });
@@ -527,13 +629,19 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         problem: () => partProblem(id, p),
         dirty: () => (partProblem(id, p) !== null ? true : read.get() !== null && !same(valueOf(), readPart(readValues()?.[id]))),
         shown: () => field.shown(),
+        options: () => p.choices ?? [],
         disabled: () => {
           const whole = field.disabled();
           if (whole) return whole;
           const f = inForce();
           return f?.why === "overridden" ? (f.from ?? `${p.label} is set elsewhere.`) : null;
         },
-        atOnce: () => field.atOnce(),
+        // Item 94: only the part the last save wrote draws its result; another part of the same composite sees null.
+        atOnce: () => {
+          const s = field.atOnce();
+          return s !== null && writtenParts.get(id)?.has(p.key) === true ? s : null;
+        },
+        written: () => writtenParts.get(id)?.has(p.key) === true,
         input(raw: string) {
           if (u(lockNow)) return;
           u(() => {
@@ -550,7 +658,14 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           u(() => {
             if (draft.get() === null) return;
             if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
-            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
+            // Item 123: a list part is picked whole, never typed: its value is an array (ReorderButtons picks a moved order).
+            if (p.kind === "list" && !Array.isArray(value)) throw new Error(`settings kit: ${key} is a list: pick a list`);
+            // Item 113: a model part is picked whole from its live choice list: a ref string, null (none), or a model value object.
+            if (p.kind === "model" && !(value === null || typeof value === "string" || (typeof value === "object" && !Array.isArray(value)))) throw new Error(`settings kit: ${key} is a model: pick a model`);
+            // Item 24: a pick of the value already stored is accepted (a select showing an outside stored value).
+            const savedWhole = readValues()?.[id];
+            const savedPart = readValues() !== null && savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;
+            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value)) && !(readValues() !== null && same(savedPart, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
             const { [key]: _, ...rest } = typed.get();
             typed.set(rest);
             set(value);
@@ -575,15 +690,16 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       error.set(null);
       landed.set(null);
       // An own-confirm form's hold closes with its edits, whoever discards them (the close-hold, a screen's Cancel).
-      HELD.get(form)?.hold?.close();
+      closeHeld(form);
       const r = u(readValues);
       if (r === null) return;
       draft.set({ ...r });
       typed.set({});
       atOnce.set({});
+      writtenParts.clear();
     },
     reset() {
-      HELD.get(form)?.hold?.close();
+      closeHeld(form);
       generation++;
       read.set(null);
       draft.set(null);
@@ -592,102 +708,20 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       loadError.set(null);
       landed.set(null);
       atOnce.set({});
+      writtenParts.clear();
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+  ERROR_CLEARERS.set(form, () => {
+    error.set(null);
+    const now = atOnce.get();
+    const next: Record<string, AtOnce> = {};
+    let dropped = false;
+    for (const [id, state] of Object.entries(now)) {
+      if (state.state === "failed") dropped = true;
+      else next[id] = state;
+    }
+    if (dropped) atOnce.set(next);
+  });
   if (spec.save === "own-confirm") HELD.set(form, { save: saveStaged, locked: lockNow, cells });
   return form;
-}
-
-/**
- * Each own-confirm form's real save, its lock and its cells, kept where only `createHeld` reaches them: the form's
- * public `save` sends nothing, so the write goes out only through the screen's own confirm.
- */
-const HELD = new WeakMap<object, { save: () => Promise<SaveOutcome>; locked: () => string | null; cells: Cells; hold?: Held & { close(): void } }>();
-
-/** Why the confirm can't open now. */
-export type HeldWait = "not-loaded" | "clean" | "invalid" | "locked" | "busy";
-
-/**
- * An own-confirm form's hold (gate G4; held.ts says how a screen uses it). One per form: the page and the proof that
- * share a form share its hold, with the form's own lock.
- */
-export interface Held {
-  readonly form: FormStatus;
-  /** The confirm is open, and still could be sent. */
-  confirming(): boolean;
-  /** Why it can't open (or be sent) now, or null when it can. */
-  waits(): HeldWait | null;
-  /** Open the confirm; false, and nothing opens, while it waits. */
-  begin(): boolean;
-  /** Close it; the edits stay. */
-  cancel(): void;
-  /**
-   * Send the form's save, only while the confirm is open (otherwise it throws: a stray handler can't commit). Locked
-   * meanwhile: closed, refused in the lock's words, nothing sent. Saved: closed, `said` holds the server's notes.
-   * Refused or failed: it stays open.
-   */
-  confirm(): Promise<SaveOutcome>;
-  /** What the last save that landed said, until the next edit or confirm. */
-  said(): readonly string[] | null;
-  /** Discard: the edits go and the confirm closes, so a new edit never finds it open (the close-hold's discard). */
-  discard(): void;
-}
-
-export function createHeld(form: FormBinding<any>): Held {
-  const entry = HELD.get(form);
-  if (!entry) throw new Error(`settings kit: ${form.label} saves ${form.saves}: only an own-confirm form made by createForm has a hold`);
-  if (entry.hold) return entry.hold;
-  const { cells, locked } = entry;
-  const open = cells.cell(false);
-  const said = cells.cell<readonly string[] | null>(null);
-  const waits = (): HeldWait | null => {
-    if (!form.loaded()) return "not-loaded";
-    if (form.saving()) return "busy";
-    if (locked()) return "locked";
-    if (!form.dirty()) return "clean";
-    if (form.problem() !== null) return "invalid";
-    return null;
-  };
-  const hold: Held & { close(): void } = {
-    form,
-    /** The form's own discard and reset call it: the confirm closes and what it said goes. Not on `Held`. */
-    close() {
-      open.set(false);
-      said.set(null);
-    },
-    confirming: () => open.get() && (waits() === null || form.saving()),
-    waits,
-    begin() {
-      if (cells.untracked(waits) !== null) return false;
-      said.set(null);
-      open.set(true);
-      return true;
-    },
-    cancel() {
-      open.set(false);
-    },
-    async confirm(): Promise<SaveOutcome> {
-      if (!cells.untracked(open.get)) throw new Error(`settings kit: ${form.label}'s confirm isn't open: begin() first`);
-      const lock = cells.untracked(locked);
-      if (lock) {
-        open.set(false);
-        return { status: "refused", message: lock, partial: false };
-      }
-      const w = cells.untracked(waits);
-      if (w !== null && w !== "locked") return { status: "skipped", why: w };
-      const out = await entry.save();
-      if (out.status === "saved") {
-        open.set(false);
-        said.set(out.notes);
-      } else if (out.status === "refused" && cells.untracked(locked)) open.set(false);
-      return out;
-    },
-    // An edit after a landed save makes what it said old news.
-    said: () => (form.dirty() ? null : said.get()),
-    discard() {
-      form.discard(); // closes this hold too
-    },
-  };
-  entry.hold = hold;
-  return hold;
 }

@@ -265,7 +265,7 @@ export default function WireframeView(props: ViewProps<WireframeSpec>) {
   const Go = (p: { from: { to?: number; toName?: string } }) => (
     <>
       <Show when={p.from.to !== undefined}>
-        <button type="button" class="vis-wf-go" data-wf-to={p.from.to} aria-label={`opens screen ${p.from.to! + 1}, ${nameOf(p.from.to!)}`} onClick={() => goTo(p.from.to!)}>
+        <button type="button" class="vis-wf-go" data-local="Wireframe Screen Link" data-wf-to={p.from.to} aria-label={`opens screen ${p.from.to! + 1}, ${nameOf(p.from.to!)}`} onClick={() => goTo(p.from.to!)}>
           → {p.from.to! + 1}
           <span class="vis-wf-go-name">{nameOf(p.from.to!)}</span>
         </button>
@@ -817,6 +817,7 @@ export default function WireframeView(props: ViewProps<WireframeSpec>) {
                 <button
                   type="button"
                   class="vis-wf-nav-button"
+                  data-local="Wireframe Screen"
                   aria-label={`${i() + 1} ${nameOf(i())}`}
                   title={nameOf(i())}
                   aria-current={current() === i() ? "true" : undefined}
@@ -829,10 +830,10 @@ export default function WireframeView(props: ViewProps<WireframeSpec>) {
             </For>
           </div>
           <span class="vis-wf-pager">
-            <button type="button" class="vis-wf-nav-button vis-wf-step" disabled={current() <= 0} aria-label="Previous screen" onClick={() => goTo(Math.max(0, current() - 1))}>
+            <button type="button" class="vis-wf-nav-button vis-wf-step" data-local="Previous Screen" disabled={current() <= 0} aria-label="Previous screen" onClick={() => goTo(Math.max(0, current() - 1))}>
               <span class="icon icon-sm" style={{ "--icon": `url("${visIcon("chevron-left")}")` }} aria-hidden="true" />
             </button>
-            <button type="button" class="vis-wf-nav-button vis-wf-step" disabled={current() >= spec.screens.length - 1} aria-label="Next screen" onClick={() => goTo(Math.min(spec.screens.length - 1, current() + 1))}>
+            <button type="button" class="vis-wf-nav-button vis-wf-step" data-local="Next Screen" disabled={current() >= spec.screens.length - 1} aria-label="Next screen" onClick={() => goTo(Math.min(spec.screens.length - 1, current() + 1))}>
               <span class="icon icon-sm" style={{ "--icon": `url("${visIcon("chevron-right")}")` }} aria-hidden="true" />
             </button>
           </span>

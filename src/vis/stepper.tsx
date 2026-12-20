@@ -12,12 +12,12 @@ export function createStepper(count: Accessor<number>) {
   const Controls = () => (
     <div class="vis-stepper" role="group" aria-label="Step through">
       {at() === null ? (
-        <button class="button button-sm button-secondary" type="button" onClick={() => setAt(0)}>
+        <button class="button button-sm button-secondary" type="button" data-local="Step Through" onClick={() => setAt(0)}>
           Step Through
         </button>
       ) : (
         <>
-          <button class="button button-sm button-ghost" type="button" disabled={at() === 0} onClick={() => setAt(Math.max(0, at()! - 1))}>
+          <button class="button button-sm button-ghost" type="button" data-local="Previous" disabled={at() === 0} onClick={() => setAt(Math.max(0, at()! - 1))}>
             Previous
           </button>
           {/* One announced string; the visible count is "Step 3 of 8", or "3/8" at phone width. */}
@@ -28,10 +28,10 @@ export function createStepper(count: Accessor<number>) {
             <span class="vis-stepper-long">Step {at()! + 1} of {count()}</span>
             <span class="vis-stepper-short">{at()! + 1}/{count()}</span>
           </span>
-          <button class="button button-sm button-ghost" type="button" disabled={at()! >= count() - 1} onClick={() => setAt(Math.min(count() - 1, at()! + 1))}>
+          <button class="button button-sm button-ghost" type="button" data-local="Next" disabled={at()! >= count() - 1} onClick={() => setAt(Math.min(count() - 1, at()! + 1))}>
             Next
           </button>
-          <button class="button button-sm button-ghost" type="button" onClick={() => setAt(null)}>
+          <button class="button button-sm button-ghost" type="button" data-local="Show All" onClick={() => setAt(null)}>
             Show All
           </button>
         </>

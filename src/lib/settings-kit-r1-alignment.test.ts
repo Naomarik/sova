@@ -9,6 +9,7 @@ await r1Render("alignment", {
   component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
   words: "ALIGNMENT_WORDS",
   views: "ALIGNMENT_VIEWS",
+  rowDrawers: "ALIGNMENT_ROW_DRAWERS",
   unquoted: {
     "ALN-014": { default: "the stored value of Technical, never shown" },
   },

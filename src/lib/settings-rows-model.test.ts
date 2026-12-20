@@ -9,8 +9,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import type { DelegateOptions, ModelInfo, WorkerChoice } from "../../shared/protocol";
+import type { FormSpec, Transport } from "../../shared/settings-kit";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
 import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
 import { loadModels } from "./models";
 
 // @ts-expect-error untyped .mjs import
@@ -119,6 +122,19 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     none: { form: "switch" as const, label: "Fallback", offLine: "No fallback: when the primary can't run, summaries wait until it can." },
   };
 
+  test("item 164: copy.hideLabel draws a model row's legend visually hidden for its name, so the none switch label is the one visible name; left out, the legend shows", async () => {
+    const field = await bindForTest("summaries.titles-fallback", { stored: null });
+    const copy = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
+    const shown = html(() => rows.ModelRow({ field, copy }));
+    assert.match(shown, /<legend class="field-label">Fallback<\/legend>/, "left out, the row's legend shows");
+    assert.match(shown, /<span class="toggle-title">Fallback<\/span>/);
+    const hidden = html(() => rows.ModelRow({ field, copy: { ...copy, hideLabel: true } }));
+    assert.match(hidden, /<legend class="visually-hidden">Fallback<\/legend>/, "the legend is read aloud for the row's accessible name");
+    assert.doesNotMatch(hidden, /<legend class="field-label"/, "no visible legend is drawn");
+    assert.match(hidden, /<span class="toggle-title">Fallback<\/span>/, "the switch's label is the one visible name");
+    assert.match(hidden, /data-item="summaries\.titles-fallback#none"/, "the row keeps its marks");
+  });
+
   test("fallback switch off while none is held: the switch is <id>#none, unchecked, the off line is drawn, the picker hidden", async () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     const out = html(() => rows.ModelRow({ field, copy: switchCopy }));
@@ -158,6 +174,37 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     rows.chooseNone(none, "none", (v: boolean) => (choosing = v));
     assert.equal(choosing, false);
     assert.equal(none.dirty(), false, "off at none stages nothing");
+  });
+
+  test("item 163: chooseNone stages a switch seed on some; fillNoneSeed fills its templates or throws naming the seed field", async () => {
+    const seeded = await bindForTest("memory.fallback", { stored: null });
+    let choosing = false;
+    rows.chooseNone(seeded, "some", (v: boolean) => (choosing = v), { backend: "claude-code", model: "", effort: "" });
+    assert.equal(choosing, true);
+    assert.deepEqual(seeded.value(), { backend: "claude-code", model: "", effort: "" });
+    assert.equal(seeded.dirty(), true, "the seed is staged, not a half-made value");
+    assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, { backend: "claude-code" }), { backend: "claude-code", model: "", effort: "" });
+    assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "pi", model: "{m}", effort: "high" }, { m: "zai/glm-5.3" }), { backend: "pi", model: "zai/glm-5.3", effort: "high" });
+    assert.deepEqual(rows.fillNoneSeed("decisions.fallback", { backend: "claude-code" }, undefined), { backend: "claude-code", model: "", effort: "" }, "item 169: a literal seed needs no values map");
+    assert.equal(rows.fillNoneSeed("memory.fallback", undefined, {}), undefined);
+    assert.throws(() => rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, {}), /memory\.fallback's seed backend needs a value for \{backend\}/);
+  });
+
+  test("item 163: a switch seed renders on a worker picker and is refused on another picker", async () => {
+    const field = await bindForTest("memory.fallback", { stored: null });
+    const out = html(() =>
+      rows.ModelRow({ field, copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "{backend}" } } } }),
+    );
+    assert.match(out, /data-item="memory\.fallback#none"/);
+    assert.throws(
+      () => rows.ModelRow({ field, copy: { picker: "ref", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "pi" } } } }),
+      /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
+    );
+    // Item 169: the cards none carries the same seed and refuses another picker too.
+    assert.throws(
+      () => rows.ModelRow({ field, copy: { picker: "ref", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "pi" } } } }),
+      /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
+    );
   });
 
   test("none cards holding none: None (#none) and A model (#model) cards, None checked and the picker hidden", async () => {
@@ -317,6 +364,12 @@ describe("model row: picker is required", () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     assert.throws(() => rows.ModelRow({ field }), /memory\.fallback is a model row with no picker/);
   });
+  test("item 95: copy.title is drawn as the title attribute of the marked model row", async () => {
+    const field = await bindForTest("memory.summarizer", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", title: "The model that writes memory's summaries." } }));
+    assert.match(out, /^<fieldset class="field picker row-model" data-item="memory\.summarizer"[^>]*title="The model that writes memory's summaries\."/);
+    assert.doesNotMatch(html(() => rows.ModelRow({ field, copy: { picker: "worker" } })), /<fieldset[^>]*\stitle=/);
+  });
 });
 
 describe("model row: the dialog's stylesheet draws it (src/components/SettingsDialog.css)", () => {
@@ -396,5 +449,268 @@ describe("model row: the dialog's stylesheet draws it (src/components/SettingsDi
     const wide = ruleFor(".settings-modal .row-model .picker-grid", "settings-panel");
     assert.equal(wide.length, 1, "no container query for the wide panel");
     assert.equal((wide[0]!.decls["grid-template-columns"] ?? "").split(/\)\s+minmax/).length, 3, "the wide panel doesn't put the three pickers side by side");
+  });
+});
+
+describe("model row: none, unchecked and refused (item 14)", () => {
+  const NONE = { none: { label: "None", hint: "No fallback: Jev alone checks." }, some: { label: "A model", hint: "A model answers when Jev can't." } };
+  const cardOf = (out: string, mark: string) => new RegExp(`<label class="choice" data-item="${mark.replace(/\./g, "\\.")}"[^>]*>[\\s\\S]*?</label>`).exec(out)?.[0] ?? "";
+  const plain = (html: string) =>
+    html
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+  test("none with the value null: the two cards None and A model are drawn before the picker (None checked) and the picker stays hidden", async () => {
+    const field = await bindForTest("decisions.fallback", { stored: null });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", none: NONE } }));
+    const none = cardOf(out, "decisions.fallback#none");
+    const some = cardOf(out, "decisions.fallback#model");
+    assert.ok(none && some, "both cards are drawn, marked <id>#none and <id>#model");
+    assert.match(none, /<input type="radio" name="setting-decisions\.fallback-none" checked/);
+    assert.match(none, /aria-labelledby="setting-decisions\.fallback-none-title"/);
+    assert.match(none, /<span class="choice-title" id="setting-decisions\.fallback-none-title">None<\/span>/);
+    assert.match(none, /<span class="choice-desc" id="setting-decisions\.fallback-none-desc">No fallback: Jev alone checks\.<\/span>/);
+    assert.doesNotMatch(some, /\schecked/);
+    assert.match(some, /aria-labelledby="setting-decisions\.fallback-some-title"/);
+    assert.match(some, /<span class="choice-title" id="setting-decisions\.fallback-some-title">A model<\/span>/);
+    assert.doesNotMatch(out, /data-disabled/, "cards are on while the row is enabled");
+    assert.equal(count(out, /<select/g), 0, "the picker is hidden while the value is none");
+    assert.ok(out.indexOf('data-item="decisions.fallback#none"') < out.indexOf('data-item="decisions.fallback#model"'), "None first, then A model");
+  });
+
+  test("startChoosing opens the picker with nothing picked (value stays null, form clean): A model checked, the placeholders showing and Effort off", async () => {
+    const field = await bindForTest("decisions.fallback", { stored: null });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", none: NONE }, startChoosing: true }));
+    assert.match(cardOf(out, "decisions.fallback#model"), /\schecked/);
+    assert.doesNotMatch(cardOf(out, "decisions.fallback#none"), /\schecked/);
+    assert.equal(count(out, /<select/g), 3, "the picker is drawn");
+    assert.match(out, /<option value selected disabled>Choose a model<\/option>/);
+    assert.match(out, /<select[^>]*\sdisabled[^>]*id="setting-decisions\.fallback-effort"/);
+    assert.equal(field.value(), null, "nothing is picked until a whole choice is");
+    assert.equal(field.dirty(), false, "a model row's start-choosing state is not an edit");
+  });
+
+  test("none with a model chosen: the picker shows and A model is the checked card", async () => {
+    const field = await bindForTest("decisions.fallback", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", none: NONE } }));
+    assert.match(cardOf(out, "decisions.fallback#model"), /\schecked/);
+    assert.doesNotMatch(cardOf(out, "decisions.fallback#none"), /\schecked/);
+    assert.equal(count(out, /<select/g), 3);
+    assert.match(out, /<select[^>]*id="setting-decisions\.fallback-backend"/);
+    assert.match(out, /<option value="claude-sonnet-5-5"[^>]*selected/);
+    // Disabled with why: the cards are marked disabled with the selects.
+    const off = await bindForTest("decisions.fallback", { stored: sonnet }, { disabled: () => "Saving…" });
+    const offOut = html(() => rows.ModelRow({ field: off, copy: { picker: "worker", none: NONE } }));
+    assert.equal(count(offOut, /<input[^>]*type="radio"[^>]*\sdisabled/g), 2);
+  });
+
+  test("OptionCopy.part names a card's mark: <id>#<part> overrides #none and #model", async () => {
+    const field = await bindForTest("decisions.fallback", { stored: null });
+    const copy = { picker: "worker" as const, none: { none: { label: "None", part: "off" }, some: { label: "A model", part: "on" } } };
+    const out = html(() => rows.ModelRow({ field, copy }));
+    assert.ok(cardOf(out, "decisions.fallback#off"), "the None card under #off");
+    assert.ok(cardOf(out, "decisions.fallback#on"), "the A model card under #on");
+    assert.equal(cardOf(out, "decisions.fallback#none"), "");
+  });
+
+  test("unchecked: the warn banner under <id>#options-unchecked with its title, body and retry, only while the options list failed and the value isn't none", async () => {
+    const unchecked = { title: "Couldn't check which models are offered.", body: "Your saved choice stays, marked not verified.", retry: "Check Again" };
+    const field = await bindForTest("decisions.fallback", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", unchecked }, optionsFailed: true }));
+    assert.match(out, /<div data-item="decisions\.fallback#options-unchecked"><div class="banner banner-warn" role="status">/);
+    const words = plain(out);
+    assert.ok(words.includes("Couldn't check which models are offered."), "the banner's title");
+    assert.ok(words.includes("Your saved choice stays, marked not verified."), "the banner's body");
+    assert.match(out, /<button type="button" class="button button-sm"[^>]*>Check Again<\/button>/);
+    assert.ok(out.indexOf('data-item="decisions.fallback#options-unchecked"') > out.indexOf('data-item="decisions.fallback#applies"'), "under the picker's lines");
+    // Not while the list read fine.
+    assert.doesNotMatch(html(() => rows.ModelRow({ field, copy: { picker: "worker", unchecked } })), /#options-unchecked/);
+    // Not while the value is none.
+    const noneField = await bindForTest("decisions.fallback", { stored: null });
+    assert.doesNotMatch(html(() => rows.ModelRow({ field: noneField, copy: { picker: "worker", unchecked, none: NONE }, optionsFailed: true })), /#options-unchecked/);
+    // No words, no banner.
+    assert.doesNotMatch(html(() => rows.ModelRow({ field, copy: { picker: "worker" }, optionsFailed: true })), /#options-unchecked/);
+  });
+
+  test("refused: a save refused naming the row draws <reason sentence> <refused> under <id>#refused with role alert, until the next edit", async () => {
+    const spec: FormSpec<"decisions.fallback"> = {
+      screen: "decisions",
+      label: "Decisions",
+      save: "staged",
+      settings: ["decisions.fallback"],
+      read: async () => ({ values: { "decisions.fallback": sonnet } }),
+      write: async (_t, next) =>
+        next["decisions.fallback"] === null
+          ? { ok: false, outcome: "refused", message: "Fallback model: that model is off for subagents", partial: false, setting: "decisions.fallback" }
+          : { ok: true, read: { values: { "decisions.fallback": sonnet } } },
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    await form.load();
+    const field = form.field("decisions.fallback");
+    field.pick(null);
+    await form.save();
+    assert.equal(field.form.error()?.setting, "decisions.fallback");
+    const copy = { picker: "worker" as const, refused: "Your saved fallback model is unchanged." };
+    const out = html(() => rows.ModelRow({ field, copy }));
+    assert.match(out, /<span class="field-error row-refused" role="alert" data-item="decisions\.fallback#refused">Fallback model: that model is off for subagents\. Your saved fallback model is unchanged\.<\/span>/);
+    // The next edit clears the form's error: the line goes.
+    field.pick(sonnet);
+    assert.doesNotMatch(html(() => rows.ModelRow({ field, copy })), /#refused/);
+    // A refusal naming another setting of the form draws no refused line on this row.
+    const other: FormSpec<"decisions.fallback" | "decisions.attention"> = {
+      screen: "decisions",
+      label: "Decisions",
+      save: "staged",
+      settings: ["decisions.fallback", "decisions.attention"],
+      read: async () => ({ values: { "decisions.fallback": sonnet, "decisions.attention": false } }),
+      write: async () => ({ ok: false, outcome: "refused", message: "Decisions: something else", partial: false, setting: "decisions.attention" }),
+    };
+    const otherForm = createForm(other, (async () => new Response("{}")) as Transport, plainCells);
+    await otherForm.load();
+    otherForm.field("decisions.fallback").pick(null);
+    await otherForm.save();
+    assert.equal(otherForm.error()?.setting, "decisions.attention");
+    assert.doesNotMatch(html(() => rows.ModelRow({ field: otherForm.field("decisions.fallback"), copy })), /#refused/);
+  });
+
+  test("item 94: a part row's refused line belongs only to the part the refused save wrote", async () => {
+    const ID = "public-links.gateway" as const;
+    const spec: FormSpec<typeof ID> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [ID],
+      read: async () => ({ values: { [ID]: { a: null, b: null } } } as never),
+      write: async () => ({ ok: false, outcome: "refused", message: "That model is off for subagents", partial: false, setting: ID }),
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
+    await form.load();
+    const part = (key: string) =>
+      form.part(ID, {
+        key,
+        label: key.toUpperCase(),
+        kind: "choice",
+        choices: [null, "claude-sonnet-5-5"],
+        read: (w: unknown) => (w as Record<string, string | null> | null)?.[key] ?? null,
+        toValue: (w: unknown, v: unknown) => ({ ...((w as Record<string, unknown> | null) ?? {}), [key]: v }),
+      } as never);
+    const a = part("a");
+    const b = part("b");
+    (a as unknown as { pick(v: unknown): void }).pick("claude-sonnet-5-5");
+    assert.equal((await form.save()).status, "refused");
+    const copy = { picker: "ref" as const, refused: "Your saved model is unchanged." };
+    const outA = html(() => rows.ModelRow({ field: a as never, copy }));
+    const outB = html(() => rows.ModelRow({ field: b as never, copy }));
+    assert.match(outA, /<span class="field-error row-refused" role="alert" data-item="public-links\.gateway#a#refused">That model is off for subagents\. Your saved model is unchanged\.<\/span>/);
+    assert.doesNotMatch(outB, /#refused/, "the part the refused save did not write draws no refused line");
+  });
+
+  test("item 130: while the row's own form saves, Effort and Thinking are aria-disabled, never natively disabled", async () => {
+    let release!: () => void;
+    let wait = new Promise<void>((r) => (release = r));
+    // Worker: Fallback holds no model yet; the form saves Summarizer.
+    const wspec: FormSpec<"memory.summarizer" | "memory.fallback"> = {
+      screen: "memory",
+      label: "Memory",
+      save: "staged",
+      settings: ["memory.summarizer", "memory.fallback"],
+      read: async () => ({ values: { "memory.summarizer": sonnet, "memory.fallback": null } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "memory.summarizer": haiku, "memory.fallback": null } } };
+      },
+    };
+    const wform = createForm(wspec, (async () => new Response("{}")) as Transport, plainCells);
+    await wform.load();
+    wform.field("memory.summarizer").pick(haiku as never);
+    const ws = wform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(wform.saving(), true);
+    const wout = html(() => rows.ModelRow({ field: wform.field("memory.fallback"), copy: { picker: "worker" } }));
+    const effort = /<select[^>]*id="setting-memory\.fallback-effort"[^>]*>/.exec(wout)?.[0] ?? "";
+    assert.match(effort, /aria-disabled="true"/, "Effort is aria-disabled while its own form saves");
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(effort), "Effort has no native disabled while its own form saves");
+    release();
+    await ws;
+    // Pick: the saved model has one thinking level, so Thinking waits; the form saves Photos instead.
+    wait = new Promise<void>((r) => (release = r));
+    const pspec: FormSpec<"organizations.assistant-model" | "organizations.photos"> = {
+      screen: "organizations",
+      label: "Organizations",
+      save: "staged",
+      settings: ["organizations.assistant-model", "organizations.photos"],
+      read: async () => ({ values: { "organizations.assistant-model": { model: "zai/glm-4.6" }, "organizations.photos": true } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "organizations.assistant-model": { model: "zai/glm-4.6" }, "organizations.photos": false } } };
+      },
+    };
+    const pform = createForm(pspec, (async () => new Response("{}")) as Transport, plainCells);
+    await pform.load();
+    pform.field("organizations.photos").pick(false);
+    const ps = pform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(pform.saving(), true);
+    const pout = html(() => rows.ModelRow({ field: pform.field("organizations.assistant-model"), copy: { picker: "pick" } }));
+    const thinking = /<select[^>]*id="setting-organizations\.assistant-model-thinking"[^>]*>/.exec(pout)?.[0] ?? "";
+    assert.match(thinking, /aria-disabled="true"/, "Thinking is aria-disabled while its own form saves");
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(thinking), "Thinking has no native disabled while its own form saves");
+    release();
+    await ps;
+  });
+});
+
+describe("model row: neither model can run (SUM-019)", () => {
+  /** Today's Summaries words and condition (src/components/SessionTitleSettings.tsx:50-55, :89): shown when the primary
+   * can't run and the fallback is unset or can't run either; "Primary: <why>." then "Fallback: <why>." when it is set. */
+  const todayNeither = (u: { primary?: string; fallback?: string }, fallbackSet: boolean): { title: string; body: string } | null => {
+    if (!u.primary || (fallbackSet && !u.fallback)) return null;
+    return { title: "Neither title model can run right now.", body: [`Primary: ${u.primary}.`, ...(u.fallback ? [`Fallback: ${u.fallback}.`] : [])].join(" ") };
+  };
+
+  test("copy.unusable draws a warning banner under the row with the screen's plain words, marked <of>#unusable or its own <id>#unusable; left out, none is drawn", async () => {
+    const title = "Neither title model can run right now.";
+    // Today's condition, case by case: primary can't run and no fallback set -> Primary alone.
+    const alone = todayNeither({ primary: "No Claude login here" }, false);
+    assert.deepEqual(alone, { title, body: "Primary: No Claude login here." });
+    // Primary can't run, fallback is set and can run: no warning.
+    assert.equal(todayNeither({ primary: "No Claude login here" }, true), null);
+    // Primary runs: no warning.
+    assert.equal(todayNeither({ fallback: "The model is turned off" }, true), null);
+    // Both configured models can't run: both reasons, today's sentence.
+    const both = todayNeither({ primary: "No Claude login here", fallback: "The model is turned off" }, true);
+    assert.deepEqual(both, { title, body: "Primary: No Claude login here. Fallback: The model is turned off." });
+
+    // Drawn on the fallback model row (its switch is off with no fallback): the parity mark names the primary setting
+    // whose state it is, via `of` (summaries.titles-primary#unusable).
+    const fallbackField = await bindForTest("summaries.titles-fallback", { stored: null });
+    const offLine = "No fallback: when the primary can't run, sessions keep their titles until it can.";
+    const out = html(() =>
+      rows.ModelRow({
+        field: fallbackField,
+        copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine }, unusable: { ...alone!, of: "summaries.titles-primary" } },
+      }),
+    );
+    assert.match(out, /<div data-item="summaries\.titles-primary#unusable"><div class="banner banner-warn" role="status">/);
+    assert.match(out, /<p class="banner-title">Neither title model can run right now\.<\/p>/);
+    assert.match(out, /<p class="banner-body">Primary: No Claude login here\.<\/p>/);
+    // Both models can't run: the body carries both reasons, plain data as given.
+    const bothOut = html(() =>
+      rows.ModelRow({
+        field: fallbackField,
+        copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine }, unusable: { ...both!, of: "summaries.titles-primary" } },
+      }),
+    );
+    assert.match(bothOut, /<p class="banner-body">Primary: No Claude login here\. Fallback: The model is turned off\.<\/p>/);
+    // Without `of`, the banner is marked with the row's own setting: <id>#unusable.
+    const primaryField = await bindForTest("summaries.titles-primary", { stored: sonnet });
+    const own = html(() => rows.ModelRow({ field: primaryField, copy: { picker: "worker", unusable: both! } }));
+    assert.match(own, /<div data-item="summaries\.titles-primary#unusable"><div class="banner banner-warn" role="status">/);
+    // Left out (or the condition doesn't hold: the screen passes nothing): no banner at all.
+    const none = html(() => rows.ModelRow({ field: fallbackField, copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine } } }));
+    assert.doesNotMatch(none, /unusable|Neither title model|banner/);
   });
 });

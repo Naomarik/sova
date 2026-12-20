@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStore, writeJsonStore, type StoreParse } from "../state-file";
+import { readStore, storeBlocked, writeJsonStore, type StoreParse } from "../state-file";
 import { stateRoot } from "../state-root";
 import type { LocalSearchPhase, LocalSearchState, SearchSettings } from "../../shared/protocol";
 import { SEARCH } from "../../shared/settings/search";
@@ -315,8 +315,22 @@ export class LocalService implements LocalWebService {
    */
   async setOn(on: boolean): Promise<void> {
     const was = this.on();
+    const file = this.settingsFile();
+    // A Settings save is the user's own instruction: a damaged file (not JSON, half-saved, empty, wrong shape or no
+    // version 1) is set aside here and the new one written. Reads never move it (q16); a newer or unreadable file is
+    // still left as it is and refused for writes.
+    if (storeBlocked(file)?.state === "damaged") {
+      readStore(
+        file,
+        (raw): StoreParse<unknown> => {
+          const judged = parseStored(raw);
+          return judged.ok ? { ok: true, value: raw } : judged;
+        },
+        { label: "search settings" },
+      );
+    }
     const next: SearchSettings = { version: 1, localService: on };
-    writeJsonStore(this.settingsFile(), next, { pretty: true });
+    writeJsonStore(file, next, { pretty: true });
     this.seen = on;
     await this.switched(on, was);
   }

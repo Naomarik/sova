@@ -2,10 +2,15 @@ import { onMount } from "solid-js";
 import { settingsPath } from "../../shared/settings-screen-names";
 import { alignmentForm } from "../lib/alignment-draft";
 import { PAGE } from "../lib/settings-pages/alignment";
+import { GROUP_DRAWER } from "./form/group";
+import { RESET_ITEM_DRAWER } from "./form/reset-button";
 import { PageView, type FormWords } from "./form/page";
 
 /** The words Alignment's form failures are said in. */
 export const ALIGNMENT_WORDS: FormWords = { readFailed: "Couldn't read the alignment settings." };
+
+/** Alignment's row drawers (item 151's pattern): its page's reset item. */
+export const ALIGNMENT_ROW_DRAWERS = { reset: RESET_ITEM_DRAWER, group: GROUP_DRAWER };
 
 /** Alignment's own parts that save nothing, by the page's view names. */
 export const ALIGNMENT_VIEWS = {
@@ -24,5 +29,5 @@ export const ALIGNMENT_VIEWS = {
  */
 export function AlignmentSettings() {
   onMount(() => void alignmentForm.load());
-  return <PageView page={PAGE} forms={[alignmentForm]} words={ALIGNMENT_WORDS} views={ALIGNMENT_VIEWS} />;
+  return <PageView page={PAGE} forms={[alignmentForm]} words={ALIGNMENT_WORDS} views={ALIGNMENT_VIEWS} rowDrawers={ALIGNMENT_ROW_DRAWERS} />;
 }

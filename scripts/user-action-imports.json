@@ -1,4 +1,5 @@
 {
+  "src/lib/settings-forms/profiles.ts:../profiles-write": "src/lib/profiles-user-action.browser.test.ts",
   "src/lib/profiles-lazy.tsx:./profiles-edits": "src/lib/profiles-user-action.browser.test.ts",
   "src/lib/profiles-lazy.tsx:./profiles-starts-body": "src/lib/profiles-user-action.browser.test.ts",
   "src/lib/profiles-lazy.tsx:./profiles-worker-details": "src/lib/profiles-user-action.browser.test.ts"

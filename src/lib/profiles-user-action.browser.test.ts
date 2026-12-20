@@ -72,6 +72,8 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
       resetProfilesLazy: () => void;
     };
     const nav = (await import(fileURLToPath(new URL("./settings-nav.ts", import.meta.url)))) as { openProfiles(opts: { section?: "spec" }): void };
+    const formMod = (await import(fileURLToPath(new URL("./settings-forms/profiles.ts", import.meta.url)))) as { profilesWriteLoadedNow: () => boolean };
+    const draftMod = (await import(fileURLToPath(new URL("./profiles-draft.ts", import.meta.url)))) as { profilesForm: { save(): Promise<{ status: string }> } };
 
     dispose = shim.render(() => solid.createComponent(screen.ProfilesSettingsSection as never, { cwd: "/work" } as never), root);
     await until("Profiles loaded its listing and editor", () => doc.getElementById("profile-editor-tab-start") !== null);
@@ -124,6 +126,11 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     await until("./profiles-edits loads on the first press of an edit button", () => lazy.profilesEditsNow() !== null);
     await until("the first press still stages New profile", () => textOf(root2).includes("New profile"));
     assert.ok(!textOf(root2).includes("New profile 2"), "only one press was staged");
+    // The save half (./profiles-write) is not loaded until Save; saving the staged New profile loads it and saves.
+    assert.equal(formMod.profilesWriteLoadedNow(), false, "./profiles-write is not loaded before Save");
+    const out = await draftMod.profilesForm.save();
+    assert.equal(out.status, "saved");
+    assert.equal(formMod.profilesWriteLoadedNow(), true, "./profiles-write loads at Save");
   } finally {
     dispose2?.();
     dispose?.();

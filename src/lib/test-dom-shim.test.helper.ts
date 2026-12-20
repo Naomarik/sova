@@ -532,7 +532,11 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
       const base = join(dirname(from), spec);
       const found = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile());
       if (!found) throw new Error(`universal-dom: ${spec} from ${from} not found`);
-      return pathToFileURL(found.endsWith(".tsx") ? compile(found) : found).href;
+      // A .ts module that creates Solid roots or resources (createRoot/createResource: the shared read and the live
+      // delegate options) must run on the client build for them to fetch and update; other .ts modules stay raw so
+      // their caches are the very ones a test seeds (one module instance).
+      const clientSolidNeeded = (file: string): boolean => /\b(?:createRoot|createResource)\s*\(/.test(readFileSync(file, "utf8"));
+      return pathToFileURL(found.endsWith(".tsx") || (found.endsWith(".ts") && clientSolidNeeded(found)) ? compile(found) : found).href;
     };
     const out = join(OUT, `${n++}-${file.split("/").pop()!.replace(/\.tsx?$/, ".mjs")}`);
     compiled.set(file, out);

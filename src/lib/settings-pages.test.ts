@@ -258,6 +258,31 @@ test("item 75/164: hideLabel is true and only on a text or model row", () => {
   assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text or model row")));
 });
 
+/** Item 49(1): a secret row's copy carries its stored line (non-blank), and only a secret row has one. */
+function storedProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const copy = i.copy as (RowCopy<unknown> & { stored?: unknown }) | undefined;
+    const decl = settingOf(i.row);
+    if (decl.secret === true) {
+      if (typeof copy?.stored !== "string" || !copy.stored.trim()) bad.push(`${screen}: ${i.row} is a secret row with no copy.stored line`);
+    } else if (copy?.stored !== undefined) {
+      bad.push(`${screen}: ${i.row} asks for copy.stored but it is not a secret`);
+    }
+  }
+  return bad;
+}
+
+test("item 49(1): a secret row's copy carries its stored line and only a secret row has one", () => {
+  for (const s of SCREENS) assert.deepEqual(storedProblems(s, pageOf(s)), [], `${s}: stored`);
+  const page = (items: readonly unknown[]) => ({ screen: "public-links", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(storedProblems("public-links", page([{ row: "public-links.account-token", copy: { stored: "Token saved." } }])), []);
+  assert.ok(storedProblems("public-links", page([{ row: "public-links.account-token", copy: {} }])).some((x) => x.includes("no copy.stored line")));
+  assert.ok(storedProblems("public-links", page([{ row: "public-links.account-token", copy: { stored: " " } }])).some((x) => x.includes("no copy.stored line")));
+  assert.ok(storedProblems("public-links", page([{ row: "alignment.visuals", copy: { stored: "Saved." } }])).some((x) => x.includes("not a secret")));
+});
+
 /** Item 70: `unlimited` is only on a number row, with a non-blank label. */
 function unlimitedProblems(screen: string, page: Page<Screen>): string[] {
   const bad: string[] = [];

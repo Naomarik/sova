@@ -45,6 +45,20 @@ export type Values<Ids extends SettingOnlyId> = { readonly [I in Ids]: ValueOf<I
 export interface FormRead<Ids extends SettingOnlyId> {
   values: Values<Ids>;
   inForce?: Partial<InForceOf<Ids>>;
+  /**
+   * Settings whose value is stored but never handed to the page (a secret: a key, a token), each `true`: the read
+   * says a value is kept without its value (item 49(1)). `values[id]` stays the secret's default. Only a declared
+   * `secret` of the form may be listed; a read naming another setting is refused whole (`secretRefused`, as for the
+   * values).
+   */
+  stored?: Partial<Record<Ids, true>>;
+  /**
+   * The read says this form must be written before it can be used as it stands (item 50; Public links: the setup
+   * can't be read). The screen's own reason, one sentence ("Your public links setup can't be read."). The form starts
+   * dirty with it: Save writes with no edit and Discard cannot clear it (the read itself needs the write); it clears
+   * when a save lands a read without it.
+   */
+  needsWrite?: string;
 }
 
 /**
@@ -147,6 +161,8 @@ export interface FormStatus {
   /** Why the last read failed, in the page's words, or null. */
   loadError(): string | null;
   dirty(): boolean;
+  /** Why the read says this form needs a write, in the screen's words, or null (item 50, `FormRead.needsWrite`). */
+  needsWrite(): string | null;
   /** The first field's problem in page order, "{label}: {sentence}", or null. Save waits while there is one. */
   problem(): string | null;
   saving(): boolean;
@@ -206,6 +222,8 @@ export interface FieldBinding<T> {
   value(): T | undefined;
   /** The value as last read (stored, else its default), or undefined before the first read. */
   saved(): T | undefined;
+  /** A value is stored and never read back (a secret's read says so, `FormRead.stored`, item 49(1)). */
+  stored(): boolean;
   /** The read point, when the form's read carries it: the row says why another value acts. */
   inForce(): InForce<T> | undefined;
   /** The field's one sentence, or null: the shared rule's own words, the same the server refuses in. */
@@ -748,6 +766,13 @@ export type RowCopy<T> = {
   unit?: string;
   placeholder?: string;
   /**
+   * A secret whose value is stored (item 49(1)): the screen's own line saying one is kept ("Token saved."), drawn
+   * under the box with `<id>#stored` while `field.stored()` and nothing is typed (`!field.dirty()`), hidden while the
+   * person types a new value and once it is saved (the answer's read no longer says stored). Required for a secret
+   * row (a rule test holds it); never drawn for a non-secret. Plain data.
+   */
+  stored?: string;
+  /**
    * A tooltip on the row (item 95, change 16): plain words, drawn as the title attribute of the row's marked element.
    * Never part of the row's accessible name. Plain data; ignored on a row with no marked element of its own.
    */
@@ -1028,6 +1053,19 @@ export interface ButtonItemDrawerProps {
 export type ButtonItemDrawer = (props: ButtonItemDrawerProps) => unknown;
 
 /**
+ * What PageView hands a screen's needs-write banner drawer (item 50(b)): the page's screen and its forms. The screen
+ * imports NEEDS_WRITE_BANNER_DRAWER (src/components/form/needs-write-banner.tsx) as PageView's `rowDrawers.needsWrite`;
+ * it draws one warn banner per form whose read says it needs a write (`form.needsWrite()`), above the sections under
+ * `frame:<screen>#needs-write`. PageView throws `PageView needs rowDrawers.needsWrite for page` when a form needs a
+ * write and no drawer is passed (never a silent blank).
+ */
+export interface NeedsWriteDrawerProps {
+  screen: Screen;
+  forms: readonly FormBinding<any>[];
+}
+export type NeedsWriteDrawer = (props: NeedsWriteDrawerProps) => unknown;
+
+/**
  * What PageView hands a screen's group drawer (item 68 trim): a page `group` item (its legend or switch head, hint,
  * optional fold and items) and the page as drawn. The screen's own module supplies GROUP_DRAWER
  * (src/components/form/group.tsx) as PageView's `rowDrawers.group`; PageView throws `PageView needs
@@ -1133,6 +1171,14 @@ export interface ButtonRowProps {
    * Left out, a declared-disabled button keeps the native `disabled` attribute as today.
    */
   focusableWhenDisabled?: boolean;
+  /**
+   * Where a failed press's words go (item 161): left out, under the button in the row as today (`.field-error`,
+   * `role="alert"`); `"slot"`, nowhere in the row — the screen draws the same binding's failure in its own place
+   * with ActionErrorSlot (src/components/form/action-error-slot.tsx, marked `<id>#error`), as Public links' resync
+   * sheet does inside its body. Plain data; R1 requires exactly one slot for a slot-placed button and the action's
+   * failure drawn once there (an error banner), never under the button. The button keeps focus either way.
+   */
+  errorPlacement?: "slot";
 }
 
 /**

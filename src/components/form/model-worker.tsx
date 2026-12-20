@@ -4,7 +4,7 @@
  * open loads none of it: ModelWorkerRow draws the model row shell with this picker and MODEL_WORKER_ROW_DRAWER is the
  * PageView drawer for a page worker row. ModelRow (model-row.tsx) re-exports it for the combined entry. Own module.
  */
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, mergeProps, onCleanup, onMount, Show } from "solid-js";
 import { isServer } from "solid-js/web";
 import { liveDelegateOptions } from "../../lib/claude-catalog";
 import { sharedRead } from "./shared-read";
@@ -340,21 +340,29 @@ export function ModelWorkerRow<T>(props: ModelRowProps<T>) {
   });
   const live = !isServer ? liveOptions.acquire() : null;
   if (!isServer) onCleanup(() => liveOptions.release());
-  return ModelRowShell({
-    ...props,
-    kind: "worker",
-    Picker: WorkerPicker,
-    live,
-    noEffort: props.copy?.effort === false,
-    offer: props.copy?.offer,
-    pickerAfter: () => WorkerLoadingLine({ id, field: props.field as RowProps<unknown>["field"], copy: props.copy as RowCopy<unknown> | undefined, live }),
-    liveFailed: () => live !== null && live[0].error === true,
-    retryCatalog: () => {
-      if (live) void live[1].refetch();
-      else ensureDelegateCatalog();
-      if (props.copy?.offer === "background") void loadModelPolicy().catch(() => undefined);
-    },
-  } as never);
+  // Item 173: mergeProps keeps the caller's getters (optionsFailed/retryOptions from PageView's offer read) reactive
+  // instead of freezing them by spreading props; the row's own live read failed when the resource's error is set (it
+  // is the Error object, never `true`).
+  return ModelRowShell(
+    mergeProps(props, {
+      kind: "worker",
+      Picker: WorkerPicker,
+      live,
+      get noEffort() {
+        return props.copy?.effort === false;
+      },
+      get offer() {
+        return props.copy?.offer;
+      },
+      pickerAfter: () => WorkerLoadingLine({ id, field: props.field as RowProps<unknown>["field"], copy: props.copy as RowCopy<unknown> | undefined, live }),
+      liveFailed: () => live !== null && live[0].error !== undefined,
+      retryCatalog: () => {
+        if (live) void live[1].refetch();
+        else ensureDelegateCatalog();
+        if (props.copy?.offer === "background") void loadModelPolicy().catch(() => undefined);
+      },
+    }) as never,
+  );
 }
 
 /** PageView's drawer for a page worker model row (item 158): draw with rowDrawers.modelWorker. */

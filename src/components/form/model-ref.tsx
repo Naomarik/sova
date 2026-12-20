@@ -4,7 +4,7 @@
  * this picker. MODEL_REF_ROW_DRAWER is the PageView drawer for a page ref row; ModelRow re-exports nextChatEffort for
  * the combined entry. Own module.
  */
-import { For, onMount, Show } from "solid-js";
+import { For, onMount, Show, mergeProps } from "solid-js";
 import type { ModelRefPick, ModelWords, RowDrawer, RowDrawerProps, RowProps } from "../../../shared/settings-kit";
 import { loadModels, modelByRef, modelList, thinkingLevelsFor } from "../../lib/models";
 import { refLabel } from "../../lib/model-names";
@@ -138,15 +138,17 @@ export function ModelRefRow<T>(props: ModelRowProps<T>) {
   const picker = props.copy?.picker;
   if (picker !== undefined && picker !== "ref") throw new Error(`settings kit: ${id} is a ${picker} model row: pass ${picker === "worker" ? "MODEL_WORKER_ROW_DRAWER as rowDrawers.modelWorker" : "MODEL_PICK_ROW_DRAWER as rowDrawers.modelPick"} (or MODEL_ROW_DRAWER as rowDrawers.model)`);
   onMount(() => ensureModelCatalogue());
-  return ModelRowShell({
-    ...props,
-    kind: "ref",
-    Picker: RefPicker,
-    retryCatalog: () => {
-      void loadModels().catch(() => undefined);
-      void loadModelPolicy().catch(() => undefined);
-    },
-  } as never);
+  // Item 173: mergeProps keeps the drawer's reactive getters (optionsFailed/retryOptions) instead of freezing them.
+  return ModelRowShell(
+    mergeProps(props, {
+      kind: "ref",
+      Picker: RefPicker,
+      retryCatalog: () => {
+        void loadModels().catch(() => undefined);
+        void loadModelPolicy().catch(() => undefined);
+      },
+    }) as never,
+  );
 }
 
 /** PageView's drawer for a page ref model row (item 158): draw with rowDrawers.model. */

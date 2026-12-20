@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
@@ -243,6 +243,14 @@ export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: 
 export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
+// Item 163: a switch-form none's seed (ModelNoneSeed): plain-data 101 templates filled from the row's values map,
+// staged when the switch turns on (Summaries' Fallback starts as fallbackFor(primary)); never on a cards none.
+export const NONE_SEED: ModelNoneSeed = { backend: "{backend}", model: "", effort: "" };
+export const ROW_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: NONE_SEED } };
+// @ts-expect-error a seed is plain data (a string template), never a function
+export const NONE_SEED_FN: ModelNoneSeed = { backend: (p: { backend: string }) => p.backend };
+// @ts-expect-error a seed's backend is a string template, never a number
+export const NONE_SEED_BAD_BACKEND: ModelNoneSeed = { backend: 1 };
 // Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
 // the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
 export const EDIT_PART_VARIANTS: ActionPartSpec = {

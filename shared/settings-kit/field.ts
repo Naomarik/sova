@@ -823,10 +823,24 @@ export type RowCopy<T> = {
        *   picker, nothing picked until a whole choice is (the row's own state).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
-       *   cards' `some` does (the model row's own behaviour, no half-made value): the value stays null until a whole
-       *   model is picked, and turning it off picks null.
+       *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
+       *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
-      none?: { form?: "cards"; none: OptionCopy; some: OptionCopy } | { form: "switch"; label: string; offLine: string };
+      none?:
+        | { form?: "cards"; none: OptionCopy; some: OptionCopy }
+        | {
+            form: "switch";
+            label: string;
+            offLine: string;
+            /**
+             * Item 163: the model choice staged when the switch turns on, so a fallback starts on another row's
+             * computed value (Summaries' Fallback starts as master's fallbackFor(primary) = { backend:
+             * primary.backend, model: "", effort: "" }) instead of staying null. Plain data, never functions: each
+             * field is a 101 template filled from the row's `RowProps.values` map; `model` and `effort` left out are
+             * "". Only on a worker picker's switch-form none (refused at render on another picker).
+             */
+            seed?: ModelNoneSeed;
+          };
     }
   : { none?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
@@ -842,11 +856,23 @@ export interface RowProps<T> {
   /**
    * The screen's template values for this row (item 24, PageView's `values[id]`): a function from the stored or
    * drafted value to the `{…}` placeholder values of `copy.outside` / `copy.outsideHint` (Memory's computed range and
-   * token count). Called at render and re-evaluated when the value changes. Functions in props are allowed; wording
-   * stays data.
+   * token count) and of a model row's switch-form none seed (item 163: `{ backend: primary.backend }`). Called at
+   * render and re-evaluated when the value changes (a seed is filled at the press, from the map then current).
+   * Functions in props are allowed; wording stays data.
    */
   values?: (value: T) => Readonly<Record<string, string>>;
 }
+/**
+ * Item 163: a switch-form none's seed, plain data (RowCopy.none switch `seed`): the worker choice staged when the
+ * switch turns on, its strings 101 templates filled from the row's `RowProps.values` map; `model` and `effort` left
+ * out are "". Summaries' Fallback uses `{ backend: "{backend}" }` with a values map reading the primary row's backend.
+ */
+export interface ModelNoneSeed {
+  backend: string;
+  model?: string;
+  effort?: string;
+}
+
 /**
  * What PageView hands a screen's row drawer for a page row it leaves to the screen's own module: the row's field, its
  * copy, the page's live offer read (model rows) and the page's row template values (a select row's outside label and

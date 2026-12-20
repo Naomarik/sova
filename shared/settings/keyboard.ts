@@ -5,7 +5,8 @@
  * open page does when it comes back (it reads the sets again then: nothing pushes them to an open page).
  */
 import { parseKeyboardPick, type KeyboardSet, type KeyboardSetPick } from "../keyboard-sets";
-import { action, screen, setting, type Followers } from "./declare";
+import { action, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** Where the keys act: the page's key table, the set in force put in it whole. */
 const keysInForce = (what: string): Followers => [

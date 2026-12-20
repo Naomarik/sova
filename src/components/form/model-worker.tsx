@@ -292,21 +292,13 @@ function WorkerLoadingLine(props: { id: string; field: RowProps<unknown>["field"
   if (props.copy?.offer !== "overseer") return undefined;
   const words = props.copy.words;
   if (delegateBackends() !== undefined || !words) return undefined;
-  const workerOptions = () => (props.live ? (props.live[0].error ? undefined : props.live[0]()) : undefined) ?? delegateOptions();
   if (!delegateBackendsFailed()) return <p class="field-hint" data-item={`${props.id}#loading`}>{words.loading}</p>;
   const raw = props.field.value() as Partial<DraftChoice> | null | undefined;
   const choice: DraftChoice = { backend: (raw?.backend ?? "") as DelegateBackendId, model: raw?.model ?? "", effort: raw?.effort ?? "" };
-  const list = explorerOfferOptions(workerOptions());
-  const models = backendModels(list, choice.backend);
-  const listed = models ? findListedModel(models, choice.backend, choice.model) : undefined;
-  let model = namedModel(choice.model);
-  if (listed) {
-    const found = workerModelOptions(workerOptions(), choice, "overseer", modelPolicy(), words).find((o) => o.value === choice.model);
-    if (found) model = found.label;
-  }
+  // Master's failed line names the stored model by namedModel (a raw id for Claude: master OverseerSettings.tsx:553).
   return (
     <p class="field-hint" data-item={`${props.id}#loading`}>
-      {fillTemplate(props.id, words.failed ?? "", { backend: choice.backend, model, effort: choice.effort }, "failed words")}
+      {fillTemplate(props.id, words.failed ?? "", { backend: choice.backend, model: namedModel(choice.model), effort: choice.effort }, "failed words")}
     </p>
   );
 }
@@ -353,6 +345,10 @@ export function ModelWorkerRow<T>(props: ModelRowProps<T>) {
       },
       get offer() {
         return props.copy?.offer;
+      },
+      // B3: the overseer row draws ONLY the loading/failed line while the backends load or failed (no selects).
+      get hidePicker() {
+        return props.copy?.offer === "overseer" && delegateBackends() === undefined;
       },
       pickerAfter: () => WorkerLoadingLine({ id, field: props.field as RowProps<unknown>["field"], copy: props.copy as RowCopy<unknown> | undefined, live }),
       liveFailed: () => live !== null && live[0].error !== undefined,

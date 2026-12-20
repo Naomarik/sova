@@ -25,6 +25,11 @@ export interface LocalButtonEntry {
 
 export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   {
+    file: "src/components/form/fold-view.tsx",
+    name: "Fold",
+    why: "shows or hides a section; changes no setting, sends no write",
+  },
+  {
     file: "src/components/ui.tsx",
     name: "Copy",
     why: "copies to the clipboard; changes no setting, sends no write",

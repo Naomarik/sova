@@ -6,7 +6,8 @@
 import { problemOf } from "../form-rules";
 import type { PushKind } from "../protocol";
 import { CONTACT_RULE, HHMM } from "../push-limits";
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 const SENDS: Followers = [{ context: "notifications", when: "next-notification", by: ["server/push.ts"] }];
 const DEVICE_ROUTES = ["server/push-routes.ts"] as const;

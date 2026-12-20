@@ -95,6 +95,9 @@ export interface ModelRowShellProps<T> extends ModelRowProps<T> {
   pickerAfter?: () => JSX.Element | undefined;
   /** Whether the picker's live read failed (adds to optionsFailed for the unchecked banner). */
   liveFailed?: () => boolean;
+  /** Whether the picker is withheld for now (item B3: the worker row draws only its loading/failed line while the
+   * backends load or failed, as master's OverseerSettings.tsx:548-557 draws no selects then). */
+  hidePicker?: boolean;
   /** Re-reads the picker's catalogue/list for the unchecked banner's Check Again. */
   retryCatalog?: () => void;
   /** Runs once mounted: reads the picker's catalogue/policy. */
@@ -125,9 +128,14 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   const ctl = () => controlOff(field);
   const describedBy = rowDescribedBy(field, fid, why);
   const value = () => field.value() as unknown;
-  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked).
-  const on = () => value() !== null || choosing();
-  const showPicker = () => none === undefined || on();
+  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked). While the
+  // form still reads, the value is undefined (item 170): the none control draws unchecked / None with the picker
+  // hidden, matching master (no fallback control before the read lands: SummarizerSettings.tsx:139,154;
+  // SessionTitleSettings.tsx:99,147).
+  const on = () => (value() !== undefined && value() !== null) || choosing();
+  // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or cards) and
+  // NO picker, as master draws no fallback control before its read lands.
+  const showPicker = () => (none === undefined || (field.form.loaded() && on())) && !props.hidePicker;
   const choose = (which: "none" | "some") =>
     chooseNone(
       field as RowProps<unknown>["field"],
@@ -157,7 +165,7 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
     return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
   const head = () => {
-    if (none === undefined) return undefined;
+    if (none === undefined || !field.form.loaded()) return undefined;
     if (none.form === "switch") {
       const offId = `${fid}-off`;
       return (

@@ -73,20 +73,20 @@ test("item 141: switch, number, text and list rows (line inputs and textarea) na
   );
 });
 
-test("item 141: a composite choice and a model row (none cards) name the reading line on every control off while reading", async () => {
+test("item 141/170b: a composite choice names the reading line on every control off while reading; a model row with none cards draws no control at all while reading", async () => {
   const route = await bindForTest("public-links.route", { stored: "quick", loaded: false });
   const options = [
     { key: "quick", label: "Cloudflare Free", hint: "A tunnel you run.", is: (v: unknown) => v === "quick", value: "quick" },
     { key: "account", label: "Cloudflare Account", is: (v: unknown) => v === "account", value: "account" },
   ];
   assertOffNamed(html(() => cc.CompositeChoice({ field: route as never, options })), "settings-public-links-not-read", "composite choice");
+  // Item 170b: until the read lands a row that may hold none draws no none control (cards) and no picker; the row
+  // stays drawn, busy, like master's surrounding layout (SummarizerSettings.tsx:139, SessionTitleSettings.tsx:99).
   const model = await bindForTest("organizations.assistant-model", { stored: null, loaded: false });
   const none = { none: { label: "No model" }, some: { label: "A model" } };
-  assertOffNamed(
-    html(() => modelRow.ModelRow({ field: model as never, copy: { picker: "pick", none } as never })),
-    "settings-organizations-not-read",
-    "model row none cards",
-  );
+  const readingModel = html(() => modelRow.ModelRow({ field: model as never, copy: { picker: "pick", none } as never }));
+  assert.match(readingModel, /^<fieldset class="field picker row-model" data-item="organizations\.assistant-model" aria-busy="true"/, "the row stays drawn and busy while its form reads");
+  assert.doesNotMatch(readingModel, /<(?:input|select|button)\b/, "item 170b: no none cards and no picker while the form reads");
 });
 
 test("item 141: the key-recorder row and the part-pick/part-save buttons name the reading line while their form reads", async () => {

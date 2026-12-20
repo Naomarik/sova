@@ -3,7 +3,7 @@
  * `settings.json`; Team briefing and Hand a chat's plan to its workers each in a file of their own at the
  * agent dir's root, which pi-config's subagents extension and Sova's mode engine read at use.
  */
-import { screen, setting } from "./declare";
+import { screen, setting } from "./decl-runtime";
 
 export const EXPERIMENTAL = screen("experimental", {
   "experimental.antigravity": setting<boolean>({

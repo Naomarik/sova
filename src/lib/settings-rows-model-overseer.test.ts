@@ -192,9 +192,12 @@ describe("model row: worker picker offer overseer and its loading/failed words (
     assert.equal((loading.match(/data-item="overseer\.explorer#loading"/g) ?? []).length, 1, "exactly one loading mark");
     assert.doesNotMatch(loading, /Couldn't load the backends/);
     assert.doesNotMatch(loading, /overseer\.explorer#options-unchecked/, "OVR-049's options-unchecked stays separate");
+    // B3: while the backends load, ONLY the loading line is drawn — no Backend, Model or Effort selects.
+    assert.doesNotMatch(loading, /setting-overseer\.explorer-(backend|model|effort)/, "no select is drawn while the backends load");
+    assert.doesNotMatch(loading, /<select\b/, "the picker grid is not drawn while the backends load");
 
-    // The backends' read fails: the row says the filled failed sentence from the draft value; when the model is
-    // found among the options its option label is shown ("Sonnet 5.5"), else the stored id/ref through namedModel.
+    // The backends' read fails: the row says the filled failed sentence from the draft value, naming the stored model
+    // by master's namedModel (a raw id for Claude: "claude-sonnet-5-5"), and draws ONLY that line, no selects.
     const restoreFailing = fakeFetch(() => Promise.reject(new Error("offline")));
     ensureDelegateCatalog();
     await until("the backends' failure to be recorded", () => delegateBackendsFailed());
@@ -202,7 +205,10 @@ describe("model row: worker picker offer overseer and its loading/failed words (
     const failed = html(() =>
       rows.ModelRow({ field, copy: { picker: "worker", offer: "overseer", words: OVERSEER_WORDS } }),
     );
-    assert.match(failed, /<p class="field-hint" data-item="overseer\.explorer#loading">Couldn't load the backends\. Saved: claude-code · Sonnet 5\.5 · medium\.<\/p>/);
+    assert.match(failed, /<p class="field-hint" data-item="overseer\.explorer#loading">Couldn't load the backends\. Saved: claude-code · claude-sonnet-5-5 · medium\.<\/p>/);
+    assert.doesNotMatch(failed, /Saved: claude-code · Sonnet 5\.5/, "the failed wording keeps the raw stored id, not the option label");
+    assert.doesNotMatch(failed, /setting-overseer\.explorer-(backend|model|effort)/, "no select is drawn when the backends fail");
+    assert.doesNotMatch(failed, /<select\b/, "the picker grid is not drawn when the backends fail");
     assert.doesNotMatch(failed, /Loading the backends…/);
     const gone = await explorerForm({ backend: "pi", model: "zai/gone", effort: "high" });
     const goneFailed = html(() =>
@@ -230,6 +236,7 @@ describe("model row: worker picker offer overseer and its loading/failed words (
       rows.ModelRow({ field, copy: { picker: "worker", offer: "overseer", words: OVERSEER_WORDS } }),
     );
     assert.match(retrying, /Loading the backends…/);
+    assert.doesNotMatch(retrying, /<select\b/, "no picker while the retry loads");
     release();
     await until("the backends' retry to load", () => delegateBackends() !== undefined);
     assert.equal(delegateBackendsFailed(), false);
@@ -239,6 +246,7 @@ describe("model row: worker picker offer overseer and its loading/failed words (
     );
     assert.equal(loaded.includes("overseer.explorer#loading"), false, "nothing once the backends loaded");
     assert.doesNotMatch(loaded, /Loading the backends…|Couldn't load the backends/);
+    assert.match(loaded, /<select[^>]*id="setting-overseer\.explorer-backend"/, "the picker draws once the backends loaded");
     await seedCatalog();
   });
 

@@ -149,6 +149,8 @@ export interface R1Bindings {
 export interface R1ReadPatch {
   /** Setting ids of that form whose value is stored but never read back (form.ts `FormRead.stored`). */
   stored?: readonly string[];
+  /** The read's reason the form needs a write as it stands (item 50, form.ts `FormRead.needsWrite`). */
+  needsWrite?: string;
 }
 
 /**
@@ -582,6 +584,7 @@ function patchedRead(spec: FormSpec<any>, patch: R1ReadPatch | undefined): FormR
   if (!patch) return base;
   const extra: Record<string, unknown> = {};
   if (patch.stored !== undefined) extra.stored = Object.fromEntries(patch.stored.map((id) => [id, true]));
+  if (patch.needsWrite !== undefined) extra.needsWrite = patch.needsWrite;
   return { ...base, ...extra };
 }
 function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }, patch?: R1ReadPatch): FormSpec<any> {
@@ -1111,11 +1114,30 @@ export function isLocalButton(tag: string, registry: readonly LocalButtonEntry[]
   );
 }
 
-/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped). One tag each. */
+/**
+ * Item 171: whether a control is the kit fold drawer's exclusive summary (data-fold="exclusive", class fold-summary),
+ * usable while the page reads like master's Accounts tabs (ProviderKeys.tsx:104-128, :69-76). Accepted ONLY when
+ * src/components/form/fold-view.tsx literally draws that marker with the fold-summary class.
+ */
+function isExclusiveFoldSummary(tag: string, source: (file: string) => string | null = readLocalSource): boolean {
+  if (!/\sdata-fold="exclusive"/.test(tag) || !/\sclass="[^"]*\bfold-summary\b/.test(tag)) return false;
+  const text = source("src/components/form/fold-view.tsx") ?? "";
+  return text.includes('data-fold="exclusive"') && text.includes("fold-summary");
+}
+
+/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped; item 171: the kit's exclusive fold summary, master's usable tab). One tag each. */
 export function beforeReadProblems(out: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): string[] {
   return controlsOf(out)
-    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source))
+    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source) && !isExclusiveFoldSummary(c.tag, source))
     .map((c) => c.tag);
+}
+
+/**
+ * Item 171: an exclusive fold summary drawn while the page reads must stay usable (not disabled), as master's Accounts
+ * tabs are while loading (ProviderKeys.tsx:104-128). Each disabled exclusive summary tag, one line.
+ */
+export function exclusiveFoldProblems(out: string): string[] {
+  return [...out.matchAll(/<button\b[^>]*\sdata-fold="exclusive"[^>]*>/g)].map((m) => m[0]).filter((tag) => /\sdisabled(?:=""|\s|>|\/)/.test(tag));
 }
 
 /** Controls off while the page reads that don't name the page's "Not read yet." line (item 145: registered local buttons skipped). */
@@ -1235,9 +1257,9 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; needsWriteProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
   const { PageView, words, views, editors, rowDrawers, values, facts, actions, options, offer, probe, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; needsWriteProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
@@ -1282,7 +1304,7 @@ export async function drawNamedStates(
     );
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => ("running" in a && a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), slotProblems: actionErrorSlotProblems(out, Object.values(all)), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), slotProblems: actionErrorSlotProblems(out, Object.values(all)), needsWriteProblems: needsWriteProblems(page.screen, out, forms), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
   }
   return named;
 }
@@ -1369,6 +1391,28 @@ export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: st
 }
 
 /**
+ * Item 66: a number row whose copy asks for repair on blur (`copy.repairOnBlur`) draws its repair mark `<id>#repair`
+ * around its box in every render where the row is drawn; a row without it draws no such mark. Each problem is one line.
+ */
+export function repairProblems(page: Page<Screen>, out: string): string[] {
+  const problems: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const id = it.row as string;
+    if (!elementsOf(out, id).length) continue;
+    const repair = (it as { copy?: { repairOnBlur?: unknown } }).copy?.repairOnBlur;
+    const marks = elementsOf(out, `${id}#repair`);
+    if (repair === undefined) {
+      if (marks.length > 0) problems.push(`${id}: draws a repair mark ${id}#repair but its copy has no repairOnBlur`);
+      continue;
+    }
+    if (marks.length === 0) problems.push(`${id}: its repair mark ${id}#repair isn't drawn`);
+    else if (!marks.some((el) => el.includes(`id="setting-${id}"`))) problems.push(`${id}: its repair mark ${id}#repair doesn't wrap its box`);
+  }
+  return problems;
+}
+
+/**
  * Item 71: a number row's `after` names a view or fact the page draws, and the row's `<id>#after` mark carries that
  * view's or fact's text in every render where the row is drawn (an empty view draws an empty mark). A row hidden in
  * this render is checked in its own state. Each problem is one line.
@@ -1417,6 +1461,12 @@ export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<S
   const draws = (out: string, mark: string) => out.includes(`data-item="${mark}"`);
   const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
   for (const it of flat(items)) {
+    if ("row" in it) {
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      const drawn = (out: string) => elementsOf(out, it.row as string).join("\n");
+      for (const f of declaredFacts) if (!states.some((out) => draws(drawn(out), f))) problems.push(`row ${it.row}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`row ${it.row}: draws fact ${f}, which it doesn't declare (facts)`);
+    }
     if ("editor" in it) {
       // The Editor host's marker element wraps everything the editor draws: R1 checks the editor's declared actions
       // and facts against this drawn region (item 99's growth), not the union of its settings' marks.
@@ -1792,7 +1842,9 @@ export function partPickProblems(screen: Screen, page: Page<Screen>, states: rea
             continue;
           }
           const name = accessibleOf(region, tag, elementAt(region, m.index!) ?? tag).name;
-          if (name !== expected) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
+          // Desk 6 S1: the copy word may be a plain-data item template ("Remove {name}") the screen fills per item; the
+          // accessible name must match the copy word, or the template filled in, and any other text is red.
+          if (!filledTemplateMatches(expected, name)) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
         }
       }
     }
@@ -1806,11 +1858,17 @@ export function partPickProblems(screen: Screen, page: Page<Screen>, states: rea
  */
 export const isSwitchList = (d: Decl): boolean => d.kind === "list" && /<[^<>]+>/.test(d.label);
 
-/** Whether `label` is `template` filled in: each `<…>` placeholder replaced by non-empty words with no angle brackets. */
+/**
+ * Whether `label` is `template` filled in: each placeholder replaced by non-empty words with no placeholder delimiters.
+ * `<…>` marks item 93's declaration-label placeholders ("Enable <provider>"); `{…}` marks item 120's item-template copy
+ * words (desk 6 S1: "Remove {name}", "Edit {name}", the screen fills it per item). No placeholder: an exact match.
+ */
 export function filledTemplateMatches(template: string, label: string): boolean {
   const parts = template.split(/<[^<>]+>/);
-  if (parts.length < 2) return label === template;
-  return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^<>]+?")}$`).test(label);
+  if (parts.length >= 2) return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^<>]+?")}$`).test(label);
+  const braces = template.split(/\{[^{}]+\}/);
+  if (braces.length >= 2) return new RegExp(`^${braces.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^{}]+?")}$`).test(label);
+  return label === template;
 }
 
 /** The switch list settings of one screen (item 93). */
@@ -2387,6 +2445,23 @@ export function reorderProblems(screen: Screen, page: Page<Screen>, states: read
 }
 
 /**
+ * Item 50: the page draws one warn banner above the sections under `frame:<screen>#needs-write` for every form whose
+ * read says it needs a write, carrying that form's own reason; no banner for a form that needs no write (so the
+ * ordinary read state draws none). One line per problem.
+ */
+export function needsWriteProblems(screen: Screen, out: string, forms: readonly FormBinding<any>[]): string[] {
+  const problems: string[] = [];
+  const banners = elementsOf(out, `frame:${screen}#needs-write`);
+  const said = forms.filter((f) => f.needsWrite() !== null);
+  if (banners.length !== said.length) problems.push(`the page draws ${banners.length} needs-write banner(s) for ${said.length} form(s) that need a write`);
+  for (const f of said) {
+    const reason = f.needsWrite()!;
+    if (!banners.some((b) => textOf(b).includes(reason))) problems.push(`${f.label}'s needs-write banner doesn't say "${reason}"`);
+  }
+  return problems;
+}
+
+/**
  * Item 161: a button row placed with `errorPlacement: "slot"` draws no inline error; its binding's failure is drawn
  * by exactly one ActionErrorSlot for the same binding — an error banner (`.banner.banner-error`, role="alert") with
  * the action's own failure words, inside its mark `<id>#error`, not under the button (zero or two slots are red; the
@@ -2535,13 +2610,18 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const ready = render(readyForms);
     // Item 161: a slot-placed button row in the read render (where its action holds a failure) has exactly one slot.
     fail(actionErrorSlotProblems(ready, Object.values(actions ?? {})), `${screen}: action failures placed in a slot`);
+    // Item 50: the ordinary read state draws no needs-write banner (a form with a needsWrite read draws its own).
+    fail(needsWriteProblems(screen, ready, readyForms), `${screen}: needs-write banners`);
     const readingForms = makeForms(screen, {}, options);
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
     // Item 161: in a named failure state (checked as it is drawn, while that state's bindings hold their errors), a
     // button row placed with errorPlacement "slot" has one ActionErrorSlot drawing the failure once inside <id>#error.
-    for (const n of named) fail(n.slotProblems, `${screen}: state ${n.name}: action failures placed in a slot`);
+    for (const n of named) {
+      fail(n.slotProblems, `${screen}: state ${n.name}: action failures placed in a slot`);
+      fail(n.needsWriteProblems, `${screen}: state ${n.name}: needs-write banners`);
+    }
     // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
     // to it, in the read render or in a named state that shows the section (a section hidden by a condition is drawn
     // in its own route's state). An untitled section has no heading and needs none.
@@ -2550,7 +2630,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
     // Item 80: an editor declares the actions it draws, a view the facts; each direction is checked in every state.
     const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, ...partialStates.map((p) => p.out), savedWithNotes, ...named.map((n) => n.out)]);
-    fail(itemProblems, `${screen}: editors' actions and views' facts that don't match what they draw`);
+    fail(itemProblems, `${screen}: editors' actions, views' and rows' facts that don't match what they draw`);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
     const switchLists = new Set(switchListsOf(screen));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
@@ -2647,6 +2727,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(readingRowProblems(readingOut, readingForms), `${screen}: rows not aria-busy while reading`);
     const undescribed = readingLineProblems(readingOut, lineId);
     fail(undescribed, `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
+    fail(exclusiveFoldProblems(readingOut), `${screen}: exclusive fold summaries off while reading (master's Accounts tabs stay usable while loading)`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     fail(elementsByClass(readingOut, "row-why"), `${screen}: rows draw their own why line while reading`);
     // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is
@@ -2722,6 +2803,11 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
         ...named.flatMap((n) => afterProblems(screen, page as Page<Screen>, n.out, afterTextOf(n.forms, n.views ?? views, n.facts)).map((p) => `state ${n.name}: ${p}`)),
       ],
       `${screen}: number rows whose after mark doesn't carry its view's or fact's text`,
+    );
+    // Item 66: a number row's repair mark wraps its box, only where copy asks for repair on blur.
+    fail(
+      [...repairProblems(page as Page<Screen>, ready), ...named.flatMap((n) => repairProblems(page as Page<Screen>, n.out).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: number rows whose repair mark is missing or drawn without repairOnBlur`,
     );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.

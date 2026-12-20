@@ -55,6 +55,12 @@ export const VIEW_ACTION_OTHER: Page<"general"> = { screen: "general", sections:
 export const EDITOR_ACTION_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["general.check-now"] }] }] };
 // @ts-expect-error a view's facts are its screen's declared facts, never a setting
 export const VIEW_FACT_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version", "general.summary-line"] }] }] };
+// Item 172: a row declares the facts its copy.after slot draws (its screen's declared facts only).
+export const ROW_FACTS: Page<"summaries"> = { screen: "summaries", sections: [{ id: "x", items: [{ row: "summaries.titles-fallback", facts: ["summaries.long-titles"] }] }] };
+// @ts-expect-error a row's facts are its screen's declared facts, never a setting
+export const ROW_FACT_SETTING: Page<"summaries"> = { screen: "summaries", sections: [{ id: "x", items: [{ row: "summaries.titles-fallback", facts: ["summaries.titles-fallback"] }] }] };
+// @ts-expect-error a row's facts are its own screen's declared facts, never another screen's
+export const ROW_FACT_OTHER: Page<"summaries"> = { screen: "summaries", sections: [{ id: "x", items: [{ row: "summaries.titles-fallback", facts: ["general.version"] }] }] };
 // @ts-expect-error a form of Alignment's names only Alignment's settings
 export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, settings: ["general.recent-count"] };
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
@@ -344,6 +350,30 @@ test("item 71: after is only on a number row and names a view or fact", () => {
   assert.deepEqual(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: "running-now" } }])), []);
   assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.auto-resume", copy: { after: "running-now" } }])).some((x) => x.includes("only a number row")));
   assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: " " } }])).some((x) => x.includes("names no view or fact")));
+});
+
+/** Item 66: `repairOnBlur` is only on a number row, with a non-blank announce sentence. */
+function repairOnBlurProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const r = (i.copy as { repairOnBlur?: unknown } | undefined)?.repairOnBlur;
+    if (r === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for repairOnBlur but it is a ${kind} (only a number row repairs on blur)`);
+    const announce = (r as { announce?: unknown } | null)?.announce;
+    if (typeof r !== "object" || r === null || typeof announce !== "string" || !announce.trim()) bad.push(`${screen}: ${i.row}'s repairOnBlur has no announce sentence`);
+  }
+  return bad;
+}
+
+test("item 66: repairOnBlur is only on a number row, with an announce sentence", () => {
+  for (const s of SCREENS) assert.deepEqual(repairOnBlurProblems(s, pageOf(s)), [], `${s}: repairOnBlur`);
+  const page = (items: readonly unknown[]) => ({ screen: "general", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(repairOnBlurProblems("general", page([{ row: "general.recent-count", copy: { repairOnBlur: { announce: "Recent shows {n} sessions." } } }])), []);
+  assert.ok(repairOnBlurProblems("general", page([{ row: "general.summary-line", copy: { repairOnBlur: { announce: "Recent shows {n} sessions." } } }])).some((x) => x.includes("only a number row")));
+  assert.ok(repairOnBlurProblems("general", page([{ row: "general.recent-count", copy: { repairOnBlur: { announce: " " } } }])).some((x) => x.includes("no announce sentence")));
+  assert.ok(repairOnBlurProblems("general", page([{ row: "general.recent-count", copy: { repairOnBlur: {} } }])).some((x) => x.includes("no announce sentence")));
 });
 
 /** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */

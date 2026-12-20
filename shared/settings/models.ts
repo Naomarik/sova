@@ -6,7 +6,8 @@
  * everywhere, and a session already on it asks to switch before its next message.
  */
 import { LIMIT_RULE } from "../provider-limits";
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** Every place that runs a model or lists one, each reading the policy at its next use. */
 const RUNS: Followers = [

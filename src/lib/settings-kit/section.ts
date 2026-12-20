@@ -27,7 +27,7 @@ export interface SectionState {
 
 /** A value's variant: an object of exactly one key is that key ({ via: {…} } is "via"); any other value is its own. */
 const variantOfValue = (v: unknown): unknown => {
-  if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
   const keys = Object.keys(v);
   return keys.length === 1 ? keys[0] : v;
 };
@@ -35,11 +35,9 @@ const variantOfValue = (v: unknown): unknown => {
 /** Structural equality of two JSON-shaped values. */
 const sameValue = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a);
-  const kb = Object.keys(b);
-  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => Object.hasOwn(b, k) && sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 };
 
 /**
@@ -49,8 +47,7 @@ const sameValue = (a: unknown, b: unknown): boolean => {
 export function pageConditionHolds(c: PageCondition, value: unknown): boolean {
   if (value === undefined) return false;
   const mine = c.variant ? variantOfValue(value) : value;
-  if (c.in !== undefined) return c.in.some((v) => sameValue(mine, v));
-  return sameValue(mine, c.equals);
+  return c.in !== undefined ? c.in.some((v) => sameValue(mine, v)) : sameValue(mine, c.equals);
 }
 
 /** One item of a section, flattened (groups opened): the declaration ids it places and its own page condition. */
@@ -65,9 +62,16 @@ export interface SectionShape {
   items: readonly SectionItemShape[];
 }
 
-/** One page item's declared ids, in order. */
-function itemIdsOf<S extends Screen>(i: PageItem<S>): string[] {
-  if ("row" in i) return [i.row];
+/**
+ * One page item's declared ids, in order (item 172: the one shared reading of a PageItem's ids, used by sectionIds,
+ * find-table-source's placedFacts and R2's drawnRows). Every PageItem kind names its ids: a row its setting and the
+ * facts its after slot declares (`facts`); a modelThinking picker its model and thinking settings; a fact its own
+ * id; a button its own id; an editor its settings, actions and facts; a view its facts and actions; a reset its
+ * declared action when its part is that action's own id. A group is a container: leafEntries names its switch head.
+ */
+export function itemIdsOf<S extends Screen>(i: PageItem<S>): string[] {
+  if ("row" in i) return [i.row, ...(i.facts ?? [])];
+  if ("modelThinking" in i) return [i.modelThinking.model, i.modelThinking.thinking];
   if ("fact" in i) return [i.fact];
   if ("button" in i) return [i.button];
   if ("editor" in i) return [...i.settings, ...(i.actions ?? []), ...(i.facts ?? [])];
@@ -82,14 +86,11 @@ function itemIdsOf<S extends Screen>(i: PageItem<S>): string[] {
  * condition (`when`), when it has one.
  */
 function leafEntries<S extends Screen>(items: readonly PageItem<S>[]): SectionItemShape[] {
-  const out: SectionItemShape[] = [];
-  for (const i of items) {
-    if ("group" in i) {
-      if (typeof i.group === "object" && i.group !== null) out.push({ ids: [(i.group as { switch: string }).switch] });
-      out.push(...leafEntries(i.items));
-    } else out.push({ ids: itemIdsOf(i as PageItem<S>), ...("when" in i && i.when ? { when: i.when } : {}) });
-  }
-  return out;
+  return items.flatMap((i) =>
+    "group" in i
+      ? [...(typeof i.group === "object" && i.group ? [{ ids: [(i.group as { switch: string }).switch] }] : []), ...leafEntries(i.items)]
+      : [{ ids: itemIdsOf(i as PageItem<S>), ...("when" in i && i.when ? { when: i.when } : {}) }],
+  );
 }
 
 /** A section's shape as its state reads it: its `when` and each leaf item's ids and own `when`. */
@@ -101,10 +102,11 @@ export function sectionShape<S extends Screen>(section: Section<S>): SectionShap
 }
 
 /**
- * The declaration ids a section's items draw, in order: a group's, an editor's settings and the actions and facts it
- * draws (`actions`, `facts`), a view's facts (`facts`) and the actions it draws (`actions`), and a reset's declared
- * action when its `part` is that action's own id (Alignment's Reset Alignment to Defaults: `alignment.reset`). Each is
- * placed in its section, so a find hit on it lands there.
+ * The declaration ids a section's items draw, in order: a group's, a row's setting and after facts (`facts`), a
+ * modelThinking picker's model and thinking settings, an editor's settings and the actions and facts it draws
+ * (`actions`, `facts`), a view's facts (`facts`) and the actions it draws (`actions`), and a reset's declared action
+ * when its `part` is that action's own id (Alignment's Reset Alignment to Defaults: `alignment.reset`). Each is placed
+ * in its section, so a find hit on it lands there.
  */
 export function sectionIds<S extends Screen>(items: readonly PageItem<S>[]): string[] {
   return leafEntries(items).flatMap((e) => e.ids);
@@ -112,7 +114,7 @@ export function sectionIds<S extends Screen>(items: readonly PageItem<S>[]): str
 
 /** A section's state from its shape (real page or generated find row) in a world. */
 export function sectionStateOf(shape: SectionShape, world: SectionWorld): SectionState {
-  const holds = (c: PageCondition | undefined): boolean => (c === undefined ? true : (world.holds?.(c) ?? true));
+  const holds = (c?: PageCondition): boolean => c === undefined || (world.holds?.(c) ?? true);
   if (!holds(shape.when)) return { hidden: { because: "Not shown now." } };
   const visible = shape.items.filter((it) => holds(it.when));
   // Every item is hidden by its own page condition (a view's `when`): the section draws nothing.
@@ -132,10 +134,5 @@ export function sectionState<S extends Screen>(section: Section<S>, world: Secti
 
 /** Every page-level condition in a screen's page (sections and view items), for the find box's facts to read. */
 export function pageConditions<S extends Screen>(page: Page<S>): PageCondition[] {
-  const out: PageCondition[] = [];
-  for (const section of page.sections) {
-    if (section.when) out.push(section.when);
-    for (const item of leafEntries(section.items)) if (item.when) out.push(item.when);
-  }
-  return out;
+  return page.sections.flatMap((s) => [...(s.when ? [s.when] : []), ...leafEntries(s.items).flatMap((it) => (it.when ? [it.when] : []))]);
 }

@@ -13,8 +13,9 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
-import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
+import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, NeedsWriteDrawer, NeedsWriteDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import { conditionValue } from "../../../shared/settings/decl-runtime";
+import type { Condition, Decl, Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
@@ -191,7 +192,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer; needsWrite?: NeedsWriteDrawer };
   /**
    * Folds forced open by key (item 68): a folded section's id, or `<section id>/<index>` for a folded group. R1's
    * named states pass the folds their open state draws; a screen rarely needs it.
@@ -233,30 +234,29 @@ function Row(props: {
   values?: (value: unknown) => Readonly<Record<string, string>>;
   page?: RowDrawerProps["page"];
 }): JSX.Element {
-  const kind = props.field.decl.kind;
-  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; picker?: string } | undefined;
+  const field = props.field;
+  const d = field.decl;
+  const id = d.id;
+  const kind = d.kind;
+  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; repairOnBlur?: unknown; picker?: string } | undefined;
   // The rows the screen draws itself: model rows (items 138/158/168: a model row routes by copy.picker to modelWorker
   // or modelPick, falling back to model; none of them throws naming rowDrawers.model), list rows (138), a number row
-  // with ∞ Unlimited or an after view (items 70/71), and a choice drawn as a select or with options from another
-  // setting's live value (items 24/142/147). Without the screen's drawer PageView throws naming the prop and the
-  // setting, never drawing a silent blank row.
+  // with ∞ Unlimited, an after view or repair on blur (items 70/71/66), and a choice drawn as a select or with options
+  // from another setting's live value (items 24/142/147). Without the screen's drawer PageView throws naming the prop
+  // and the setting, never drawing a silent blank row.
+  const drawers = props.drawers;
   let drawer: RowDrawer | undefined;
   if (kind === "model") {
-    drawer =
-      copy?.picker === "worker"
-        ? (props.drawers?.modelWorker ?? props.drawers?.model)
-        : copy?.picker === "pick"
-          ? (props.drawers?.modelPick ?? props.drawers?.model)
-          : props.drawers?.model;
-    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${props.field.decl.id}`);
-  } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after))) {
-    drawer = drawerOf(props.drawers, (kind === "number" ? "number" : "list") as "list", props.field.decl.id) as RowDrawer;
-  } else if (kind === "choice" && (copy?.as === "select" || (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
-    drawer = drawerOf(props.drawers, "select", props.field.decl.id) as RowDrawer;
+    drawer = copy?.picker === "worker" ? (drawers?.modelWorker ?? drawers?.model) : copy?.picker === "pick" ? (drawers?.modelPick ?? drawers?.model) : drawers?.model;
+    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${id}`);
+  } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after || copy?.repairOnBlur))) {
+    drawer = drawerOf(drawers, (kind === "number" ? "number" : "list") as "list", id) as RowDrawer;
+  } else if (kind === "choice" && (copy?.as === "select" || (d as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
+    drawer = drawerOf(drawers, "select", id) as RowDrawer;
   }
   if (drawer !== undefined) {
     const Drawer = drawer as unknown as Component<RowDrawerProps>;
-    return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
+    return <Drawer field={field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
   }
   const p = props as never;
   switch (kind) {
@@ -269,7 +269,7 @@ function Row(props: {
     case "text":
       return TextRow(p);
     default:
-      throw new Error(`settings kit: ${props.field.decl.id} is a ${kind}: an editor draws it, never a row`);
+      throw new Error(`settings kit: ${id} is a ${kind}: an editor draws it, never a row`);
   }
 }
 
@@ -658,6 +658,12 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
     onMount(() => endVisit(view.forms, pageActions()));
     onCleanup(() => endVisit(view.forms, pageActions()));
   }
+  /** Item 50(b): the screen's drawer draws a form's needs-write banner; required only while some form says it needs one. */
+  const needsWriteBanners = (): JSX.Element => {
+    if (!view.forms.some((f) => f.needsWrite() !== null)) return null;
+    const Drawer = drawerOf(view.rowDrawers, "needsWrite", "page") as unknown as Component<NeedsWriteDrawerProps>;
+    return <Drawer screen={screen} forms={view.forms} />;
+  };
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={view.page.introView !== undefined || view.page.intro}>
@@ -666,6 +672,8 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
         </p>
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
+      {/* Item 50(b): a form whose read says it needs a write shows the screen's drawer banner above the sections. */}
+      {needsWriteBanners()}
       {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
         <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === firstShown() ? loading : undefined} />}</For>

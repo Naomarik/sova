@@ -162,6 +162,20 @@ test("the find index's built closure must hold no src/components/form/** module"
   assert.deepEqual(findIndexFormProblems(manifest.graph, new Set(["/assets/find-part.js"])), [], "form modules already on the first load are not added by the find index");
 });
 
+test("measureSettings enforces the find-index guard over the build graph", async () => {
+  const dist = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }>;
+  };
+  manifest.graph["/assets/find-index.js"] = { module: "src/lib/settings/find-index.ts", modules: ["src/lib/settings/find-index.ts"], imports: ["/assets/find-part.js"], dynamic: [], css: [] };
+  manifest.graph["/assets/find-part.js"] = { module: null, modules: ["src/lib/settings/find-core.ts", "src/components/form/page.tsx"], imports: [], dynamic: [], css: [] };
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  await assert.rejects(
+    measureSettings(dist, dist),
+    /the find box's index chunk \(\/assets\/find-index\.js\) statically loads Settings form-kit module\(s\) src\/components\/form\/page\.tsx/,
+  );
+});
+
 test("a screen's open cost adds every recursive on-mount import() chunk, each file counted once", async () => {
   const dist = settingsFixture();
   const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {

@@ -12,6 +12,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
+import { sourceDynamicImports } from "./source-dynamic-imports";
 
 const STATIC_IMPORT = /(?:^|[\n;])\s*(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']/g;
 const EXTS = [".tsx", ".ts", ".mjs", ".js", "/index.tsx", "/index.ts", ""];
@@ -28,8 +29,6 @@ export interface KitPageClosure {
   /** Files reachable from src/main.tsx by static or dynamic imports (the source set that can enter the build). */
   reachable: Set<string>;
 }
-
-const DYNAMIC_IMPORT = /(?:\bimport|\bexport)\s*\(\s*["']([^"']+)["']\s*\)/g;
 
 /** Resolves a relative static import from `from` to an existing TS/JS source file, ignoring styles and data. */
 export function resolveStaticImport(from: string, spec: string): string | null {
@@ -95,10 +94,11 @@ export function deriveKitPageClosure(root: string): KitPageClosure {
           if (target) staticTargets.push(target);
         }
         const dynamicTargets: string[] = [];
-        for (const match of text.matchAll(DYNAMIC_IMPORT)) {
-          if (!match[1]) continue;
-          const target = resolveStaticImport(full, match[1]);
-          if (target) dynamicTargets.push(target);
+        if (/\b(?:import|export)\s*\(/.test(text)) {
+          for (const imp of sourceDynamicImports(full, text)) {
+            const target = resolveStaticImport(full, imp.spec);
+            if (target) dynamicTargets.push(target);
+          }
         }
         files.set(full, { staticTargets, dynamicTargets });
       }

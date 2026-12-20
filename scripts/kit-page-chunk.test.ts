@@ -11,13 +11,14 @@ function fixture(): string {
     mkdirSync(join(root, rel, ".."), { recursive: true });
     writeFileSync(join(root, rel), text);
   };
-  write("src/main.tsx", 'import { Box } from "./components/form/index";\nvoid import("./components/AlignmentSettings");\nvoid import("./components/LazyAction");\nexport { Box };\n');
+  write("src/main.tsx", 'import { Box } from "./components/form/index";\nvoid import("./components/AlignmentSettings");\nvoid import("./components/LazyAction");\nvoid import(/* user-action */ "./components/LazyMarked");\nexport { Box };\n');
   write("src/components/form/index.tsx", "export const Box = () => null;\n");
   write("src/components/form/page.tsx", 'import { Rows } from "./rows";\nimport { sectionIds } from "../../lib/settings-kit/section";\nexport const Page = () => null;\n');
   write("src/components/form/rows.tsx", 'import { Box } from "./index";\nexport const Rows = () => null;\n');
   write("src/lib/settings-kit/section.ts", "export const sectionIds = (): string[] => [];\n");
   write("src/lib/settings/find-index.ts", 'import { sectionIds } from "../settings-kit/section";\nexport const find = sectionIds;\n');
   write("src/components/LazyAction.tsx", 'import { Rows } from "./form/rows";\nexport const LazyAction = () => null;\n');
+  write("src/components/LazyMarked.tsx", 'import { Rows } from "./form/rows";\nexport const LazyMarked = () => null;\n');
   write("src/components/AlignmentSettings.tsx", 'import { Page } from "./form/page";\nimport { draft } from "../lib/alignment-draft";\nexport const Screen = () => [Page, draft];\n');
   write("src/lib/alignment-draft.ts", 'import { Rows } from "../components/form/rows";\nexport const draft = Rows;\n');
   write("src/lib/find.ts", 'import { sectionIds } from "./settings-kit/section";\nexport const ids = sectionIds;\n');
@@ -53,6 +54,18 @@ test("an outside module importing a shared Kit module gets a side-effect page.ts
     kitPageImportFor(closure, join(root, "src/lib/alignment-draft.ts"), 'import { Rows } from "../components/form/rows";\n'),
     null,
     "a module statically imported by a page-importing screen is already in that chunk; it needs no anchor",
+  );
+});
+
+test("a marked dynamic import target is reachable and anchored like an unmarked lazy module", () => {
+  const root = fixture();
+  const closure = deriveKitPageClosure(root);
+  const marked = join(root, "src/components/LazyMarked.tsx");
+  assert.ok(closure.reachable.has("src/components/LazyMarked.tsx"), "import(/* user-action */ ...) target is reachable");
+  assert.equal(
+    kitPageImportFor(closure, marked, 'import { Rows } from "./form/rows";\nexport const LazyMarked = () => null;\n'),
+    "./form/page.tsx",
+    "a marked rows-only lazy module is anchored to page.tsx, the same as an unmarked import() target",
   );
 });
 

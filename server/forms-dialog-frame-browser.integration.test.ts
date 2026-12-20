@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { describe, test, before } from "node:test";
 import type { SettingsCardView, SettingsToolDetails } from "../shared/project-settings";
 import { settingsList } from "../shared/settings/index";
-import { TYPING_FIXTURE_CASES } from "./typing-fixture/data";
+import { TYPING_FIXTURE_CASES, TYPING_FIXTURE_NO_SECTION_HIT } from "./typing-fixture/data";
 import { typingFixtureBundle } from "./typing-fixture-build.test.helper";
 import { formsBrowser, keepsFocus, until } from "./forms-browser.test.helper";
 import type { Locator, Page } from "playwright-core";
@@ -643,6 +643,53 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       assert.ok(Date.now() - started >= 1800, `the screen's code wasn't held back long enough (${Date.now() - started} ms)`);
     } finally {
       await page.unroute(/\/AlignmentSettings[^/]*\.js$/);
+    }
+  });
+
+  test("a fixture find hit with no section whose row isn't drawn gives up to the screen's top and title", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    const hit = TYPING_FIXTURE_NO_SECTION_HIT;
+    const entry = { kind: "action", screen: "general", screenTitle: "General", group: "personal-settings", id: hit.id, label: hit.label, text: hit.query, names: [hit.query] };
+    const route = /\/assets\/find-index-[^/]*\.js$/;
+    await page.route(route, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: `const entry = ${JSON.stringify(entry)};\nexport const findSettings = (q) => (q.trim().toLowerCase() === ${JSON.stringify(hit.query)} ? [entry] : []);\nexport const findIn = () => findSettings;\n`,
+      }),
+    );
+    try {
+      await open("general");
+      const fixture = await mountTypingFixture();
+      await untilReadable("general");
+      await page.evaluate(() => {
+        document.querySelector<HTMLElement>("#settings-panel-general")!.scrollTop = 200;
+      });
+      await page.keyboard.press("/");
+      const box = page.locator("#settings-find-q");
+      await box.waitFor({ timeout: 10_000 });
+      await box.fill(hit.query);
+      await until("the find box lists the fixture hit", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000, async () => JSON.stringify(await page.locator(".settings-find-option").allTextContents()));
+      await page.keyboard.press("Enter");
+      await until(
+        "the scroller gives up to the screen's top and title",
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            const p = document.querySelector<HTMLElement>("#settings-panel-general");
+            return !!p && a?.id === "settings-page-title-general" && p.scrollTop === 0;
+          }),
+        6_000,
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            const p = document.querySelector<HTMLElement>("#settings-panel-general");
+            return `active ${a?.id || a?.tagName}; scroll ${p?.scrollTop}`;
+          }),
+      );
+      assert.ok((await fixture.locator("#settings-alignment-typing").count()) > 0, "the typing fixture stayed mounted");
+    } finally {
+      await page.unroute(route);
     }
   });
 

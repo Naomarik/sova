@@ -109,6 +109,14 @@ export function typingFixtureSpec(server: TypingFixtureServer): FormSpec<TypingF
 }
 
 /** Kit 119's Chrome check: a real immediate switch and a ButtonRow, over two test-only routes the file holds. */
+/** The frame Chrome file's no-section find hit: a fixture-only row with no page section. Its pick has no row to
+ * land on and no section to give up to, so the scroller gives up to the screen's top and title. */
+export const TYPING_FIXTURE_NO_SECTION_HIT = {
+  query: "fixture without a section",
+  id: "general.fixture-orphan",
+  label: "Fixture without a section",
+} as const;
+
 export const TYPING_FIXTURE_KIT119_ID = "general.context-approval" as const;
 export const TYPING_FIXTURE_ACTION_ID = "general.fixture-press" as const;
 export const TYPING_FIXTURE_ACTION = action({

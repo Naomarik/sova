@@ -67,7 +67,7 @@ export const PAGE = {
       },
       items: [
         { view: "limits-about", parts: ["overseer.running-at-once#about"] },
-        { row: "overseer.running-at-once", copy: { hint: CAP_LABEL.concurrentSessions.hint, after: "running-now" } },
+        { row: "overseer.running-at-once", facts: ["overseer.running-now"], copy: { hint: CAP_LABEL.concurrentSessions.hint, after: "running-now" } },
         {
           group: "Per-message limits",
           fold: { summary: "Per-message limits", status: "per-message-summary" },

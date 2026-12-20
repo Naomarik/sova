@@ -11,6 +11,7 @@
  * settingsSectionAsk) opens the fold it names.
  */
 import { createEffect, createSignal, Show, type JSX } from "solid-js";
+import "./fold-view.css";
 import type { FieldBinding, FoldDrawerProps, FoldSpec } from "../../../shared/settings-kit";
 import { fieldOf, viewOf as pageViewOf } from "./page";
 

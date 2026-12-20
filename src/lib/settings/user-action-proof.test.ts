@@ -423,3 +423,119 @@ function Probe() { return <div><button onClick={() => void loadClick()}>Load cli
     /click\.loads names "screens\.tsx:\.\/review-part", whose click target differs/,
   );
 });
+
+test("R8 TIMER_HORIZON: a one-shot timer pending past the 60 s horizon fails closed naming it; 60,000 ms still drains", async () => {
+  const horizon = fixture({
+    probe: `import { onMount } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() { onMount(() => { setTimeout(() => void loadReview(), 60_001); }); return <div><button>Load review part</button></div>; }
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: horizon.root, entry: horizon.entry }),
+    /one-shot timer.*still pending past the 60000 ms horizon.*delay 60001 ms/,
+  );
+  const boundary = fixture({
+    probe: `import { createEffect } from "solid-js";
+import { settingsSection } from ${JSON.stringify(NAV)};
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() { createEffect(() => { if (settingsSection() === "review") setTimeout(() => void loadReview(), 60_000); }); return <div><button onClick={() => void loadReview()}>Load review part</button></div>; }
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [{ ...REVIEW, addresses: [] }] }, { sourceRoot: boundary.root, entry: boundary.entry }),
+    /user-action chunk "screens\.tsx:\.\/review-part" \(review-part\.tsx\) loaded when mounted at #\/settings\/alignment\/section\/review/,
+  );
+});
+
+test("R8 INTERVAL_SECOND_TICK: an interval fires every due tick, so a load on its second tick is caught; an uncleared interval active at the horizon fails closed", async () => {
+  const second = fixture({
+    probe: `import { createEffect, onCleanup } from "solid-js";
+import { settingsSection } from ${JSON.stringify(NAV)};
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() {
+  createEffect(() => {
+    if (settingsSection() !== "review") return;
+    let ticks = 0;
+    const id = setInterval(() => {
+      ticks += 1;
+      if (ticks === 2) { clearInterval(id); void loadReview(); }
+    }, 10);
+    onCleanup(() => clearInterval(id));
+  });
+  return <div><button onClick={() => void loadReview()}>Load review part</button></div>;
+}
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [{ ...REVIEW, addresses: [] }] }, { sourceRoot: second.root, entry: second.entry }),
+    /user-action chunk "screens\.tsx:\.\/review-part" \(review-part\.tsx\) loaded when mounted at #\/settings\/alignment\/section\/review/,
+  );
+  const active = fixture({
+    probe: `import { onCleanup, onMount } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+function Probe() {
+  onMount(() => {
+    const id = setInterval(() => undefined, 30_000);
+    onCleanup(() => clearInterval(id));
+  });
+  // A second interval left active on purpose (not cleared on cleanup).
+  onMount(() => { setInterval(() => undefined, 30_000); });
+  return <div />;
+}
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: active.root, entry: active.entry }),
+    /interval timer.*still active past the 60000 ms horizon.*every 30000 ms/,
+  );
+});
+
+test("R8 CLEANUP_TIMER: a timer scheduled during unmount cleanup, or a user-action load from cleanup, fails; cleared mount timers pass", async () => {
+  const cleanupTimer = fixture({
+    probe: `import { onCleanup } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() { onCleanup(() => { setTimeout(() => void loadReview(), 0); }); return <div><button>Load review part</button></div>; }
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: cleanupTimer.root, entry: cleanupTimer.entry }),
+    /timer.*scheduled during unmount cleanup|loaded during unmount cleanup or by a timer after unmount/,
+  );
+  const cleanupNoLoad = fixture({
+    probe: `import { onCleanup } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+function Probe() { onCleanup(() => { setTimeout(() => undefined, 0); }); return <div />; }
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: cleanupNoLoad.root, entry: cleanupNoLoad.entry }),
+    /timer.*scheduled during unmount cleanup.*delay 0 ms/,
+  );
+  const cleanupLoad = fixture({
+    probe: `import { onCleanup } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() { onCleanup(() => { void loadReview(); }); return <div />; }
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: cleanupLoad.root, entry: cleanupLoad.entry }),
+    /loaded during unmount cleanup/,
+  );
+  const cleared = fixture({
+    probe: `import { onCleanup, onMount } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+function Probe() {
+  onMount(() => { const t = setTimeout(() => undefined, 30_000); onCleanup(() => clearTimeout(t)); });
+  onMount(() => { const i = setInterval(() => undefined, 30_000); onCleanup(() => clearInterval(i)); });
+  return <div />;
+}
+`,
+  });
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: cleared.root, entry: cleared.entry });
+});

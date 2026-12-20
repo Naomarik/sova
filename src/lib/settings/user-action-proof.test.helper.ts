@@ -10,8 +10,11 @@
  *     real enabled, visible controls, and the other user-action chunks the click loads must equal click.loads exactly.
  *
  * Each mount runs in its own node:vm realm with fresh globals, document (and document listeners), localStorage,
- * timer queue (one-shot timeouts drained to completion, intervals fired once; runaway timers fail clearly) and a
- * freshly evaluated world module and screen module graph; the compiled CJS/vm.Script code is cached once per run.
+ * timer queue and a freshly evaluated world module and screen module graph; compiled CJS/vm.Script code is cached
+ * once per run. Timers drain in due order through a 60 s virtual horizon: intervals fire every due tick, a timer
+ * left pending/active past the horizon after unmount cleanup fails closed, and timers/loads after unmount fail.
+ * KNOWN LIMIT (R9, out of scope): host objects/modules shared by reference across realms (Response, solid-js
+ * exports such as sharedConfig) can carry state and hide a load; isolating them needs a deliberate host-surface change.
  * No DOM or browser is needed.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -553,6 +556,10 @@ interface RealmTimers {
   clear(id: unknown): void;
   drain(): Promise<void>;
   pending(): number;
+  beginCleanup(): void;
+  endCleanup(): void;
+  cleanupScheduled(): string[];
+  horizonProblems(): string[];
 }
 
 function createTimers(): RealmTimers {
@@ -561,37 +568,57 @@ function createTimers(): RealmTimers {
     fn: (...args: unknown[]) => void;
     args: unknown[];
     due: number;
+    delay: number;
     interval?: number;
-    firedInterval?: boolean;
+    desc: string;
   }
+  const horizon = 60_000;
+  const maxCallbacks = 300;
   const timers = new Map<number, Timer>();
   let nextId = 1;
   let now = 0;
+  let phase: "mount" | "cleanup" | "afterUnmount" = "mount";
+  const cleanupTimers: string[] = [];
+  const callerLocation = (): string => {
+    const stack = new Error().stack ?? "";
+    const frames = stack
+      .split(/\r?\n/)
+      .slice(1)
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("at "));
+    const user = frames.find((line) => !line.includes("user-action-proof.test.helper.ts") && !line.includes("node:internal") && !line.includes("node:vm"));
+    return user ?? "";
+  };
+  const describe = (fn: (...a: unknown[]) => void, delay: number, interval?: number, where?: string): string => {
+    const name = typeof fn === "function" && fn.name ? fn.name : "<anonymous>";
+    const loc = where === undefined ? callerLocation() : where;
+    const timing = interval !== undefined ? `every ${delay} ms` : `delay ${delay} ms`;
+    return `${interval !== undefined ? "interval" : "one-shot"} timer (${timing}, callback "${name}"${loc ? `, scheduled at ${loc}` : ""})`;
+  };
   const schedule = (fn: (...args: unknown[]) => void, delay: unknown, args: unknown[], interval?: number): number => {
     const id = nextId++;
     const ms = Math.max(0, Number(delay) || 0);
-    timers.set(id, { id, fn, args, due: now + ms, ...(interval !== undefined ? { interval: Math.max(1, ms) } : {}) });
+    const desc = describe(fn, ms, interval);
+    if (phase === "cleanup") cleanupTimers.push(desc);
+    timers.set(id, { id, fn, args, due: now + ms, delay: ms, desc, ...(interval !== undefined ? { interval: Math.max(1, ms) } : {}) });
     return id;
   };
   const clear = (id: unknown): void => {
     timers.delete(Number(id));
   };
   const drain = async (): Promise<void> => {
-    const maxCallbacks = 300;
-    const horizon = 60_000;
     let ran = 0;
     for (;;) {
       let next: Timer | null = null;
       for (const t of timers.values()) {
-        if (t.interval !== undefined && t.firedInterval) continue;
         if (!next || t.due < next.due || (t.due === next.due && t.id < next.id)) next = t;
       }
       if (!next || next.due > horizon) break;
       if (++ran > maxCallbacks) {
-        throw new Error(`the mounted realm's timers did not settle after ${maxCallbacks} callbacks within ${horizon} ms (${timers.size} still pending)`);
+        throw new Error(`the mounted realm's timers did not settle after ${maxCallbacks} callbacks within ${horizon} ms: next is ${next.desc} (${timers.size} still pending)`);
       }
       now = Math.max(now, next.due);
-      if (next.interval !== undefined) next.firedInterval = true;
+      if (next.interval !== undefined) next.due += next.interval;
       else timers.delete(next.id);
       next.fn(...next.args);
       for (let i = 0; i < 8; i++) await Promise.resolve();
@@ -599,10 +626,29 @@ function createTimers(): RealmTimers {
   };
   const pending = (): number => {
     let n = 0;
-    for (const t of timers.values()) if (t.interval === undefined || !t.firedInterval) n++;
+    for (const t of timers.values()) if (t.due <= horizon) n++;
     return n;
   };
-  return { schedule, clear, drain, pending };
+  const beginCleanup = (): void => {
+    phase = "cleanup";
+  };
+  const endCleanup = (): void => {
+    phase = "afterUnmount";
+  };
+  const cleanupScheduled = (): string[] => [...cleanupTimers];
+  const horizonProblems = (): string[] => {
+    const out: string[] = [];
+    const oneShots = [...timers.values()].filter((t) => t.interval === undefined);
+    const intervals = [...timers.values()].filter((t) => t.interval !== undefined);
+    if (oneShots.length) {
+      out.push(`${oneShots.length} one-shot timer${oneShots.length === 1 ? "" : "s"} still pending past the ${horizon} ms horizon: ${oneShots.map((t) => t.desc).join("; ")}`);
+    }
+    if (intervals.length) {
+      out.push(`${intervals.length} interval timer${intervals.length === 1 ? "" : "s"} still active past the ${horizon} ms horizon: ${intervals.map((t) => t.desc).join("; ")}`);
+    }
+    return out;
+  };
+  return { schedule, clear, drain, pending, beginCleanup, endCleanup, cleanupScheduled, horizonProblems };
 }
 
 interface Realm {
@@ -761,8 +807,9 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
 }
 
 const micro = () => new Promise<void>((r) => queueMicrotask(r));
-/** Settles a realm: flushes realm microtasks and drains its timer queue to completion (one-shot timers, and each
-    interval once), bounded with a clear failure. A host tick lets host-side fetch/Response promises land first. */
+/** Settles a realm: flushes realm microtasks and drains every timer due within its 60 s virtual horizon (each
+    one-shot once, each interval on every due tick), bounded with a clear failure. A host tick lets host-side
+    fetch/Response promises land first. Timers left pending past the horizon are checked after unmount cleanup. */
 async function settleRealm(realm: Realm): Promise<void> {
   for (let round = 0; round < 3; round++) {
     for (let i = 0; i < 8; i++) await micro();
@@ -853,25 +900,54 @@ export async function proveUserActions(
   const priorDocument = (globalThis as Record<string, unknown>).document;
   const failures: string[] = [];
   let activeRealm: Realm | null = null;
+  let activeAddress: string | null = null;
+  let disposeMount: ((realm: Realm) => void) | null = null;
   const noteHook = (realm: Realm): void => {
     const actual = vm.runInContext("globalThis.__sovaLoadChunk", realm.context);
     if (actual !== realm.hook) failures.push(`the test-only loader hook globalThis.__sovaLoadChunk was replaced during the proof: a world or screen module must never replace it`);
   };
   const unmount = async (): Promise<void> => {
     const realm = activeRealm;
+    const address = activeAddress;
     activeRealm = null;
+    activeAddress = null;
     if (!realm) return;
-    disposeMount?.(realm);
+    const where = address ? `at ${address}: ` : "";
+    const beforeCleanup = new Set(realm.recorded);
+    const errorsBefore = realm.errors.length;
+    realm.timers.beginCleanup();
+    try {
+      disposeMount?.(realm);
+    } catch (err) {
+      failures.push(`${where}unmount cleanup threw: ${err instanceof Error ? err.message : String(err)}`);
+    }
     disposeMount = null;
-    await settleRealm(realm).catch(() => undefined);
+    realm.timers.endCleanup();
+    try {
+      await settleRealm(realm);
+    } catch (err) {
+      failures.push(`${where}${err instanceof Error ? err.message : String(err)}`);
+    }
     noteHook(realm);
+    const afterCleanup = [...realm.recorded].filter((key) => !beforeCleanup.has(key));
+    if (afterCleanup.length) {
+      failures.push(`${where}user-action chunk${afterCleanup.length === 1 ? "" : "s"} ${afterCleanup.map((key) => `"${key}"`).join(", ")} loaded during unmount cleanup or by a timer after unmount`);
+    }
+    const cleanupTimers = realm.timers.cleanupScheduled();
+    if (cleanupTimers.length) {
+      failures.push(`${where}timer${cleanupTimers.length === 1 ? "" : "s"} scheduled during unmount cleanup: ${cleanupTimers.join("; ")}`);
+    }
+    for (const problem of realm.timers.horizonProblems()) failures.push(`${where}${problem}`);
+    if (realm.errors.length > errorsBefore) {
+      for (const error of realm.errors.slice(errorsBefore)) failures.push(`${where}realm error during unmount: ${error}`);
+    }
     realm.dispose();
   };
-  let disposeMount: ((realm: Realm) => void) | null = null;
   const mount = async (address: string): Promise<{ realm: Realm; root: DomNode }> => {
     await unmount();
     const realm = createRealm({ compiler: patched, host, sourceRoot, worldFile, worldLabel: spec.world });
     activeRealm = realm;
+    activeAddress = address;
     (globalThis as Record<string, unknown>).document = realm.document;
     try {
       await (realm.world.setup as (() => unknown) | undefined)?.();

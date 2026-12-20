@@ -8,22 +8,9 @@ import { clearProfilesRequest, profilesRequest, settingsSection, clearSettingsSe
 import type { Cells } from "./settings-kit/cells";
 import { clearActionErrors, createAction } from "./settings-kit/actions";
 import { route } from "./settings-kit/http";
-import { loadModels, modelList } from "./models";
-import { modelEfforts } from "./delegate-form";
-import {
-  derivedDefaultOf,
-  editableDraftOf,
-  helpersOf,
-  listGroups,
-  setAllTo,
-  withDeleted,
-  withDuplicate,
-  withNewProfile,
-  withReset,
-  type Helpers,
-  type ProfilesDraft,
-} from "./profiles-settings";
-import { mergedDraft, teamsPart, teamsSeedOf, setRowsAndLibrary, type HelpersSlice, type YoursSlice } from "./profiles-parts";
+import { loadModels } from "./models";
+import { editableDraftOf, listGroups, type ProfilesDraft } from "./profiles-settings";
+import { mergedDraft } from "./profiles-parts";
 import { setProfilesQuery } from "./settings-forms/profiles";
 import {
   profilesCopiesNow,
@@ -71,15 +58,6 @@ export interface ProfilesLive {
   currentDraft(): ProfilesDraft;
   ready(): boolean;
   pick(key: string | null): void;
-  newProfile(): void;
-  duplicate(key: string): void;
-  remove(key: string): void;
-  makeDefault(key: string): void;
-  resetToBuiltin(key: string): void;
-  chooseHelpers(key: string): void;
-  chooseModels(key: string): void;
-  useDefaultModel(key: string): void;
-  setAll(key: string, pick: { backend: WorkerChoice["backend"]; model: string }): void;
   toggleRow(key: string): void;
 }
 
@@ -195,118 +173,6 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
     pick(key) {
       setProfilesPicked(key);
       clearItem();
-    },
-    newProfile() {
-      const d = source.currentDraft();
-      const listing = profilesListingNow();
-      const groups = listGroups(d, listing?.joined ?? [], savedNow(), null, profilesCopiesNow());
-      const all = [...groups.yours, ...groups.project, ...groups.builtin];
-      const c = all.find((r) => r.key === profilesPickedNow()) ?? all.find((r) => r.thisChat) ?? all.find((r) => r.isDefault) ?? all[0];
-      let src = c ? d.rows.find((r) => r.key === c.key) : undefined;
-      let wired = c && !src ? (listing?.joined ?? []).find((w) => w.key === c.key) : undefined;
-      if (!src && !wired) {
-        src = d.rows.find((r) => r.key === d.default);
-        wired = !src ? (listing?.joined ?? []).find((w) => w.key === d.default) : undefined;
-      }
-      const from = src
-        ? { model: src.model, thinking: src.thinking, helpers: src.lib ? (d.library[src.lib] ?? null) : null }
-        : wired
-          ? { model: wired.session?.model ?? null, thinking: wired.session?.thinking ?? null, helpers: wired.library ? helpersOf(wired.library) : null }
-          : null;
-      const template = listing?.template ?? (profilesLibraryNow() ? helpersOf(profilesLibraryNow()!.template) : null);
-      const out = withNewProfile(d, from, template);
-      setRowsAndLibrary(form, out.draft.rows, out.draft.library);
-      setProfilesPicked(out.key);
-      clearItem();
-      queueMicrotask(() => (typeof document !== "undefined" ? document.getElementById("profile-name")?.focus() : undefined));
-    },
-    duplicate(key) {
-      const d = source.currentDraft();
-      const template = profilesListingNow()?.template ?? (profilesLibraryNow() ? helpersOf(profilesLibraryNow()!.template) : null);
-      const out = withDuplicate(d, key, template);
-      setRowsAndLibrary(form, out.draft.rows, out.draft.library);
-      setProfilesPicked(out.key);
-      clearItem();
-    },
-    remove(key) {
-      const d = source.currentDraft();
-      const out = withDeleted(d, key, derivedDefaultOf(profilesListingNow()));
-      if (typeof out === "string") return setProfilesActionError(out);
-      setRowsAndLibrary(form, out.rows, out.library);
-      setProfilesPicked(null);
-      clearItem();
-    },
-    makeDefault(key) {
-      form.field("profiles.default" as never).pick(key as never);
-    },
-    resetToBuiltin(key) {
-      const d = source.currentDraft();
-      const copies = profilesCopiesNow();
-      const wire = (profilesListingNow()?.joined ?? []).find((w) => w.key === key);
-      setProfilesActionError(null);
-      // An edited built-in not saved yet: put back the built-in as it was read (the draft becomes clean again).
-      if (wire?.group === "builtin" && d.rows.some((r) => r.key === key)) {
-        const savedY = form.field("profiles.yours" as never).saved() as unknown as YoursSlice | undefined;
-        const savedH = form.field("profiles.helpers" as never).saved() as unknown as HelpersSlice | undefined;
-        const savedRow = savedY?.rows?.find((r) => r.key === key);
-        if (savedRow) {
-          const oldRow = d.rows.find((r) => r.key === key)!;
-          const rows = d.rows.map((r) => (r.key === key ? clone(savedRow) : r));
-          const library = clone(d.library);
-          for (const lib of new Set([oldRow.lib, savedRow.lib].filter((x): x is string => !!x))) {
-            const keep = savedH?.library && Object.hasOwn(savedH.library, lib) ? savedH.library[lib] : undefined;
-            if (keep) library[lib] = clone(keep);
-            else delete library[lib];
-          }
-          setRowsAndLibrary(form, rows, library);
-          setProfilesPicked(key);
-          clearItem();
-          return;
-        }
-      }
-      const back = wire?.replaces ?? Object.entries(copies).find(([, k]) => k === key)?.[0] ?? null;
-      const next = withReset(d, key);
-      setRowsAndLibrary(form, next.rows, next.library);
-      setProfilesCopies(Object.fromEntries(Object.entries(copies).filter(([, k]) => k !== key)));
-      setProfilesPicked(back);
-      clearItem();
-    },
-    chooseHelpers(key) {
-      const d = source.currentDraft();
-      const template = profilesListingNow()?.template ?? (profilesLibraryNow() ? helpersOf(profilesLibraryNow()!.template) : null);
-      const row = d.rows.find((r) => r.key === key);
-      if (!row || !template) return;
-      const lib = `new:${key}`;
-      d.library[lib] = clone(template) as Helpers;
-      row.lib = lib;
-      setRowsAndLibrary(form, d.rows, d.library);
-    },
-    chooseModels(key) {
-      const d = source.currentDraft();
-      const row = d.rows.find((r) => r.key === key);
-      if (!row?.lib) return;
-      const h = d.library[row.lib];
-      if (!h) return;
-      const seed = teamsSeedOf(h.teams, profilesTeamDefaultsNow()?.defaults);
-      if (!seed) return;
-      form.part("profiles.helpers" as never, teamsPart(row.lib) as never).pick(seed as never);
-    },
-    useDefaultModel(key) {
-      const d = source.currentDraft();
-      const row = d.rows.find((r) => r.key === key);
-      if (!row?.lib) return;
-      form.part("profiles.helpers" as never, teamsPart(row.lib) as never).pick(null as never);
-    },
-    setAll(key, pick) {
-      const d = source.currentDraft();
-      const options = profilesOptionsNow();
-      const models = profilesModelsNow() ?? modelList();
-      // A built-in row is in the draft too: its first change is an edit of that row, saved as a copy of yours.
-      const next = setAllTo(d, key, pick, {
-        efforts: (b, m) => modelEfforts(options, b, m),
-        levels: (ref) => models?.find((x) => x.ref === ref)?.thinkingLevels ?? null,
-      });
-      setRowsAndLibrary(form, next.rows, next.library);
     },
     toggleRow(key) {
       const open = new Set(profilesOpenRowsNow());

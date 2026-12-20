@@ -17,4 +17,3 @@ joinFooter(profilesForm);
 /** The screen's one live source over the page's form, its fetch and Solid's cells. */
 export const profilesLive = createProfilesLive({ form: profilesForm, transport: pageTransport, cells: solidCells });
 
-export { notesFor } from "./profiles-settings";

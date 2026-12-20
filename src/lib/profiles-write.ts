@@ -5,7 +5,9 @@ import type { ProfileSaveRequest, ProfilesListing, ProfileWriteAnswer } from "..
 import type { FormRead, SettingIdsOf, Transport, Values, WriteAnswer } from "../../shared/settings-kit";
 import { route, type RouteAnswer } from "./settings-kit/http";
 import { clearEditEffects, editEffects } from "./settings-kit/composite-edit";
-import { canonical, isNewKey, notesFor, typedDraft, type DraftRow, type Helpers, type ProfilesDraft } from "./profiles-settings";
+import { canonical } from "./profiles-settings";
+import { isNewKey, notesFor, typedDraft } from "./profiles-edit-helpers";
+import type { DraftRow, Helpers, ProfilesDraft } from "./profiles-settings";
 import { mergedDraft } from "./profiles-parts";
 import { profilesListingNow, setProfilesListing } from "./profiles-state";
 import { savedDraftOf, valuesOfDraft } from "./profiles-form-values";
@@ -101,6 +103,9 @@ const reasonOf = (message: string): string => message.replace(/\.$/, "");
   }
   for (const e of declaredEffects) {
     if (sentEffects.has(e)) continue;
+    // Reset on an unsaved built-in edit restores the draft and leaves that profile in it: no server reset is due.
+    const resetKey = e.route === "/api/profiles/mine/delete" && (e.body as Record<string, unknown> | undefined)?.reset === true ? String((e.body as Record<string, unknown>).key) : null;
+    if (resetKey !== null && d.rows.some((r) => r.key === resetKey)) continue;
     const a = await sendEffect(e);
     if (!a.ok) return a;
     sentEffects.add(e);

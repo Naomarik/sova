@@ -23,7 +23,7 @@ import {
   type ProfilesDraft,
 } from "../lib/profiles-settings";
 import { allRowsOf, canEdit, currentRowOf, draftOfForm, draftRowOf, formIn, groupsOf, localOff, readingBy, savedDraftNow } from "../lib/profiles-view";
-import { loadProfilesEdits, loadStartsBody, loadWorkerDetails, profilesEditsNow, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
+import { loadProfilesEditHelpers, loadProfilesEdits, loadStartsBody, loadWorkerDetails, profilesEditHelpersNow, profilesEditsNow, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
 import type { WorkerDetailsProps } from "../lib/profiles-worker-details";
 import type { EditPartKey } from "../lib/profiles-edits";
 import { DELEGATE_ROUTES, EMPTY_HELPERS, MEMBERS_LINE, USES_CHATS_OWN, alignPart, chatEffortIssue, chatModelPart, namePart, setAllChoicesOf, setAllPart, teamsSeedOf } from "../lib/profiles-parts";
@@ -113,7 +113,7 @@ function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?
         field={field()}
         part={props.part}
         stage={stage}
-        fields={props.both === false ? [] : [other()]}
+        fields={[...(props.both === false ? [] : [other()]), props.form.field("profiles.default" as never) as never]}
         values={values}
         disabled={props.disabled ?? null}
       />
@@ -631,7 +631,11 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
         if (prop === "pick")
           return (v: string) => {
             const o = list[Number(v)];
-            if (o) profilesLive.setAll(r()?.key ?? "", { backend: o.backend, model: o.model });
+            if (!o) return;
+            const apply = (m: typeof import("../lib/profiles-edit-helpers")) => m.setAllProfile(form(), r()?.key ?? "", { backend: o.backend, model: o.model });
+            const mod = profilesEditHelpersNow();
+            if (mod) apply(mod);
+            else void loadProfilesEditHelpers().then(apply);
           };
         if (prop === "disabled") return () => (target.disabled() as string | null) ?? (profilesOptionsNow() ? null : "");
         const val = Reflect.get(target, prop, target);

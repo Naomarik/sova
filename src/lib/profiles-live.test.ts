@@ -15,6 +15,9 @@ import { namePart } from "./profiles-parts";
 import { addonPart, limitPart, toolPart } from "./profiles-starts-parts";
 import { delegatePrimaryPart, teamNumberPart, teamPausePart } from "./profiles-worker-parts";
 import { canonical, deleteRefusal, editableDraftOf, listGroups } from "./profiles-settings";
+import { PROFILES } from "../../shared/settings/profiles";
+import { profilesEditParts } from "./profiles-edits";
+import { setAllProfile } from "./profiles-edit-helpers";
 import { openProfiles, profilesRequest, settingsSection } from "./settings-nav";
 import {
   resetProfilesVisit,
@@ -85,6 +88,12 @@ const writes = (w: ReturnType<typeof listingFixture>) => w.requests.filter((r) =
 const gets = (w: ReturnType<typeof listingFixture>) => w.requests.filter((r) => r.method === "GET");
 const savedDraft = (w: ReturnType<typeof listingFixture>) => editableDraftOf(w.listing().joined ?? [], w.listing().defaultProfile?.key ?? "off");
 const rowsOf = (form: FormBinding<any>) => (form.field("profiles.yours" as never).value() as any).rows as any[];
+/** Press one of Profiles' declared edit parts through the form (the screen's buttons do the same). */
+const editPart = (form: FormBinding<any>, id: "profiles.yours" | "profiles.helpers", key: string) => {
+  const b = profilesEditParts(PROFILES[id] as never, form).find((p) => p.decl.id === `${id}#${key}`);
+  assert.ok(b, `${id}#${key} is a declared edit part`);
+  return b!;
+};
 
 test("open reads the listing, library, options, delegate, team, web settings and models once each; Save reads once more before writing", async () => {
   const { world, form } = await fresh();
@@ -216,9 +225,10 @@ test("New Profile, Duplicate, Delete, Make Default and Reset stage through the f
   const { world, form, live } = await fresh();
   live.pick("user:mine");
   world.requests.length = 0;
-  live.newProfile();
-  assert.equal(profilesPickedNow()?.startsWith("new:"), true);
+  editPart(form, "profiles.yours", "new").press();
   const created = rowsOf(form).find((r) => r.key.startsWith("new:"));
+  live.pick(created.key);
+  assert.equal(profilesPickedNow()?.startsWith("new:"), true);
   assert.equal(created.name, "New profile");
   assert.equal(created.model, null, "starts from Mine's chat model (kept own) and Mine's helpers");
   assert.ok(created.lib && (form.field("profiles.helpers" as never).value() as any).library[created.lib]?.delegate?.planning, "both halves staged");
@@ -231,42 +241,50 @@ test("New Profile, Duplicate, Delete, Make Default and Reset stage through the f
   assert.ok(rowsOf(form).some((r) => r.key === "user:new"), "the saved key is taken back");
   // Duplicate: "{name} copy", both halves, opens it, saves as a new profile.
   world.requests.length = 0;
-  live.duplicate("user:mine");
+  live.pick("user:mine");
+  editPart(form, "profiles.yours", "duplicate").press();
   const copy = rowsOf(form).find((r) => r.key.startsWith("new:") && r.name === "Mine copy");
   assert.ok(copy, "Mine copy staged");
   assert.notEqual(copy!.lib, "mine", "its own library half");
+  live.pick(copy!.key);
   assert.equal(profilesPickedNow(), copy!.key);
   await form.save();
   assert.equal((writes(world).find((w) => w.path === "/api/profiles/mine")!.body as any).name, "Mine copy");
   // Delete: refused on the default with today's sentence; a non-default goes, and saves a delete.
-  live.makeDefault("user:mine");
-  live.remove("user:mine");
-  assert.equal(profilesActionErrorNow(), "Make another profile the default first.");
+  form.field("profiles.default" as never).pick("user:mine" as never);
   assert.equal(deleteRefusal(live.currentDraft(), "user:mine"), "Make another profile the default first.");
-  live.remove("user:other");
-  assert.equal(profilesActionErrorNow(), null);
+  live.pick("user:mine");
+  editPart(form, "profiles.yours", "delete").press();
+  assert.ok(rowsOf(form).some((r) => r.key === "user:mine"), "Delete on the default stages nothing");
+  live.pick("user:other");
+  editPart(form, "profiles.yours", "delete").press();
+  live.pick(null);
   assert.ok(!rowsOf(form).some((r) => r.key === "user:other"));
   world.requests.length = 0;
   await form.save();
   assert.deepEqual(writes(world).map((w) => [w.method, w.path, w.body]), [["POST", "/api/profiles/mine/delete", { key: "user:other", cwd: "/work" }]]);
   // Make Default writes only the default.
   world.requests.length = 0;
-  live.makeDefault("user:new");
+  form.field("profiles.default" as never).pick("user:new" as never);
   await form.save();
   assert.deepEqual(writes(world).map((w) => [w.method, w.path, w.body]), [["PUT", "/api/profiles/default", { key: "user:new", cwd: "/work" }]]);
 });
 
 test("Delete on a default the accounts give is allowed; deleting the chosen default waits for the new default to be written", async () => {
   const { world, form, live } = await fresh({ defaultProfile: { key: "user:other", id: "other", name: "Other", chosen: false, fromAccounts: true } });
-  live.remove("user:other");
+  live.pick("user:other");
+  editPart(form, "profiles.yours", "delete").press();
+  live.pick(null);
   assert.equal(profilesActionErrorNow(), null, "a default only the accounts give may be removed");
   world.requests.length = 0;
   await form.save();
   assert.deepEqual(writes(world).map((w) => [w.method, w.path, w.body]), [["POST", "/api/profiles/mine/delete", { key: "user:other", cwd: "/work" }]]);
   // The chosen default: move the default first, delete the old default last.
   const two = await fresh();
-  two.live.makeDefault("user:other");
-  two.live.remove("user:mine");
+  two.form.field("profiles.default" as never).pick("user:other" as never);
+  two.live.pick("user:mine");
+  editPart(two.form, "profiles.yours", "delete").press();
+  two.live.pick(null);
   two.world.requests.length = 0;
   const out = await two.form.save();
   assert.equal(out.status, "saved");
@@ -279,7 +297,7 @@ test("Delete on a default the accounts give is allowed; deleting the chosen defa
 test("Set All To writes every model row of the open profile through the form, and This chat's blank effort holds Save", async () => {
   const { form, live } = await fresh();
   live.pick("user:mine");
-  live.setAll("user:mine", { backend: "pi", model: "zai/glm-5.3" });
+  setAllProfile(form, "user:mine", { backend: "pi", model: "zai/glm-5.3" });
   const d = live.currentDraft();
   const row = d.rows.find((r) => r.key === "user:mine")!;
   assert.equal(row.model, "zai/glm-5.3");
@@ -309,7 +327,7 @@ test("a built-in profile's first change edits it in place, saves as a copy of yo
   assert.equal(edited.group, "yours");
   // Reset before saving: the built-in as it was read comes back, and the draft is clean again with no request.
   world.requests.length = 0;
-  live.resetToBuiltin("sova:balanced");
+  editPart(form, "profiles.yours", "reset").press();
   assert.equal(form.dirty(), false);
   assert.equal(writes(world).length, 0, "reset is staged");
   assert.deepEqual(rowsOf(form).find((r) => r.key === "sova:balanced"), editableDraftOf(world.listing().joined ?? [], "user:mine").rows.find((r) => r.key === "sova:balanced"));
@@ -334,7 +352,9 @@ test("a built-in profile's first change edits it in place, saves as a copy of yo
   const after = listGroups(live.currentDraft(), world.listing().joined ?? [], savedDraft(world), null);
   assert.deepEqual(after.builtin.map((r) => [r.key, r.editedBuiltin]), [["user:balanced", true]]);
   // Reset to Defaults on the saved copy: staged, saves as the server's reset, and the built-in is back in the draft.
-  live.resetToBuiltin("user:balanced");
+  live.pick("user:balanced");
+  editPart(form, "profiles.yours", "reset").press();
+  live.pick("sova:balanced");
   assert.equal(profilesPickedNow(), "sova:balanced");
   world.requests.length = 0;
   const saved = await form.save();
@@ -348,8 +368,9 @@ test("New Profile from an open built-in copies the built-in's models and helpers
   const builtin = builtinOf();
   const { form, live } = await fresh({ joined: [...(listingOfBase() as any[]), builtin] as never });
   live.pick("sova:balanced");
-  live.newProfile();
+  editPart(form, "profiles.yours", "new").press();
   const created = rowsOf(form).find((r) => r.key.startsWith("new:"))!;
+  live.pick(created.key);
   assert.equal(created.name, "New profile");
   assert.equal(created.model, "claude-code-cli/claude-sonnet-5-5", "the open built-in's models");
   assert.deepEqual((form.field("profiles.helpers" as never).value() as any).library[created.lib].delegate.planning.primary, { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" });

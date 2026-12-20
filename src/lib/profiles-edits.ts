@@ -6,19 +6,8 @@ import type { EditPartBinding, FieldBinding, FormBinding } from "../../shared/se
 import type { Setting } from "../../shared/settings/declare";
 import { createEditPart } from "./settings-kit/composite-edit";
 import { mergedDraft, teamsSeedOf } from "./profiles-parts";
-import {
-  deleteRefusal,
-  derivedDefaultOf,
-  editableDraftOf,
-  helpersOf,
-  listGroups,
-  withDeleted,
-  withDuplicate,
-  withNewProfile,
-  withReset,
-  type Helpers,
-  type ProfilesDraft,
-} from "./profiles-settings";
+import { deleteRefusal, derivedDefaultOf, editableDraftOf, helpersOf, listGroups, type Helpers, type ProfilesDraft } from "./profiles-settings";
+import { withDeleted, withDuplicate, withNewProfile, withReset } from "./profiles-edit-helpers";
 import { profilesCopiesNow, profilesListingNow, profilesPickedNow, profilesTeamDefaultsNow } from "./profiles-state";
 
 export type EditPartKey = "new" | "duplicate" | "reset" | "delete" | "choose-helpers" | "choose-models" | "fallback";
@@ -37,7 +26,7 @@ export interface ProfilesEditContext {
 type Whole = Readonly<Record<string, unknown>>;
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-const draftOfWhole = (whole: Whole): ProfilesDraft => mergedDraft(whole["profiles.yours"], whole["profiles.helpers"], null);
+const draftOfWhole = (whole: Whole): ProfilesDraft => mergedDraft(whole["profiles.yours"], whole["profiles.helpers"], (whole["profiles.default"] as string | null | undefined) ?? null);
 
 /** The profile a stage works on: the context's open row, else the picked/default/first row in the draft. */
 function targetKeyOf(whole: Whole, ctx: ProfilesEditContext | undefined): string | undefined {
@@ -198,12 +187,13 @@ export function profilesEditParts(decl: Setting<unknown>, form: FormBinding<any>
   const field = form.field(decl.id as never) as unknown as FieldBinding<unknown>;
   const otherId = decl.id === "profiles.yours" ? "profiles.helpers" : "profiles.yours";
   const other = form.field(otherId as never) as unknown as FieldBinding<unknown>;
+  const defaultField = form.field("profiles.default" as never) as unknown as FieldBinding<unknown>;
   const parts = (decl.parts ?? []).filter((p) => p.edit !== undefined);
   const key = r2Key(form);
   return parts.map((p) =>
     createEditPart(field, p.key, {
       ...(p.key === "reset" ? { values: { key } } : {}),
-      fields: [other],
+      fields: [other, defaultField],
       stage: editStage(p.key as EditPartKey, { key }),
     }),
   );

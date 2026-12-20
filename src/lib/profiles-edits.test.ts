@@ -124,6 +124,10 @@ test("Reset stages removal and carries its declared effect to save once; unsaved
   const reset2 = bindingOf(b2.form, "profiles.yours", "reset");
   reset2.press();
   assert.equal((b2.form.field("profiles.yours" as never).value() as any).rows.find((r: any) => r.key === "sova:balanced").name, "Balanced", "reset restores the built-in");
+  b2.world.requests.length = 0;
+  const out2 = await b2.form.save();
+  assert.equal(out2.status, "saved");
+  assert.deepEqual(writes(b2.world), [], "an unsaved built-in reset saves no request: its profile is still in the draft, so no reset effect is sent");
 });
 
 test("Delete removes a non-default profile; Choose Models sets both team roles from the team defaults when teams is null", async () => {

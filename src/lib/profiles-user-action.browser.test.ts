@@ -16,7 +16,7 @@ import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listingFixture } from "./profiles-test-fixture.test.helper";
-import { createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, mouseClick, textOf, type DomNode } from "./test-dom-shim.test.helper";
+import { createTestDom, createUniversalCompiler, findAll, fireBubble, handlerNames, installTestDom, makeNode, mouseClick, textOf, type DomNode } from "./test-dom-shim.test.helper";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const tick = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
@@ -65,10 +65,12 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-starts-body.tsx", import.meta.url))), join(compiler.out, "profiles-starts-body.mjs"));
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-worker-details.tsx", import.meta.url))), join(compiler.out, "profiles-worker-details.mjs"));
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-edits.ts", import.meta.url))), join(compiler.out, "profiles-edits.mjs"));
+    copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-edit-helpers.ts", import.meta.url))), join(compiler.out, "profiles-edit-helpers.mjs"));
     const lazy = (await import(compiler.compile(fileURLToPath(new URL("./profiles-lazy.tsx", import.meta.url))))) as {
       startsBodyNow: () => unknown;
       workerDetailsNow: () => unknown;
       profilesEditsNow: () => unknown;
+      profilesEditHelpersNow: () => unknown;
       resetProfilesLazy: () => void;
     };
     const nav = (await import(fileURLToPath(new URL("./settings-nav.ts", import.meta.url)))) as { openProfiles(opts: { section?: "spec" }): void };
@@ -120,6 +122,13 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     // The edit stages (./profiles-edits) are not loaded on open; the first press of New Profile loads them and still
     // stages the new profile (the press is kept and re-run once the module arrives).
     assert.equal(lazy.profilesEditsNow(), null, "./profiles-edits is not loaded on open");
+    assert.equal(lazy.profilesEditHelpersNow(), null, "./profiles-edit-helpers is not loaded on open");
+    // Set All To's pick loads ./profiles-edit-helpers (its click-only draft helper) and still applies to the draft.
+    const setAll = findAll(root2, (n) => n.kind === "el" && n.tag === "select" && String(n.props?.["id"] ?? "").startsWith("setting-profiles.helpers#set-all:"))[0];
+    assert.ok(setAll, "the Set All To select is drawn");
+    setAll!.value = "0";
+    fireBubble(setAll!, handlerNames("onChange"), { type: "change" });
+    await until("./profiles-edit-helpers loads on the Set All To pick", () => lazy.profilesEditHelpersNow() !== null);
     const newProfile = findAll(root2, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-item"] === "profiles.yours#new")[0];
     assert.ok(newProfile, "the New Profile edit button is drawn");
     mouseClick(doc, newProfile!);

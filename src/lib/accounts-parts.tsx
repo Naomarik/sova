@@ -46,10 +46,34 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
     const real = tabF().form as unknown as FormBinding<any>;
     return { ...real, field: () => openField() } as unknown as FormBinding<any>;
   };
-  const reading = (): boolean => !tabF().form.loaded() && tabF().form.loadError() === null;
   const tabAtOnce = () => {
     const at = tabF().atOnce();
     return at?.state === "failed" ? sentence(at.failure.message) : null;
+  };
+  /** D3 (ACC-001): Antigravity is listed only while Experimental's Antigravity switch is on (master's tabs filter);
+   * while the switch is unread or off it draws no fold and no stale status mark. */
+  const shownParts = (): readonly AccountPart[] => ACCOUNT_PARTS.filter((part) => part !== "antigravity" || live.anti.get()?.enabled === true);
+  /** D2: Escape on an open kit confirm inside the panel closes ONLY that confirm and returns focus to the row button
+   * that opened it (never the Settings dialog); the same stopPropagation/cancel shape as Merge Queue's turn-off
+   * confirm (src/lib/merge-queue-keys.ts), applied at the panel that owns every Accounts confirm. */
+  const escapeConfirm = (e: KeyboardEvent): void => {
+    if (e.key !== "Escape") return;
+    const target = e.target as Element | null;
+    const panel = e.currentTarget as HTMLElement | null;
+    if (!panel || typeof panel.querySelector !== "function") return;
+    const closest = (el: Element | null | undefined, sel: string): HTMLElement | null =>
+      el && typeof (el as Element).closest === "function" ? ((el as Element).closest(sel) as HTMLElement | null) : null;
+    const confirm = closest(target, ".confirm") ?? closest(target, "[data-row]")?.querySelector<HTMLElement>(".confirm") ?? panel.querySelector<HTMLElement>(".confirm");
+    if (!confirm) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const row = closest(confirm, "[data-row]");
+    const trigger = row?.querySelector<HTMLButtonElement>(".cluster > button") ?? null;
+    const cancel = confirm.querySelector<HTMLButtonElement>('button[data-item$="#cancel"]') ?? confirm.querySelector<HTMLButtonElement>(".confirm-actions .button-ghost");
+    cancel?.click();
+    const back = (): void => trigger?.focus();
+    if (typeof queueMicrotask === "function") queueMicrotask(back);
+    else setTimeout(back, 0);
   };
   const tabRow = (part: AccountPart): { tone: ChipTone; words: string } => {
     if (part === "antigravity") {
@@ -81,6 +105,7 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
       aria-labelledby="accounts-tab-label"
       aria-busy={!tabF().form.loaded() && tabF().form.loadError() === null ? "true" : undefined}
       aria-describedby={tabF().dirty() ? "accounts-tab-changed" : undefined}
+      onKeyDown={escapeConfirm}
     >
       <span class="visually-hidden" id="accounts-tab-label">
         Provider
@@ -108,25 +133,26 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
           A sign-in section stays alive once opened; a shown key hides when its part closes.
         </div>
 
-        <Show when={!reading()}>
-          <For each={ACCOUNT_PARTS}>
-            {(part) => (
-              <Drawer
-                view={view}
-                group={ACCOUNT_TAB_LABELS[part]}
-                fold={{ summary: ACCOUNT_TAB_LABELS[part], status: `accounts-status-${part}`, exclusive: { field: "accounts.tab", value: part } }}
-                items={[]}
-                sectionId="providers"
-                path={`providers-${part}`}
-                renderItems={() => (
-                  <div class="accounts-part-body" data-part={part}>
-                    {p.body(part, props, ctx)}
-                  </div>
-                )}
-              />
-            )}
-          </For>
-        </Show>
+        {/* D1: the folds are drawn immediately while the screen reads (Kit's statusRead withholds the live status
+            views until the form has read successfully), so the provider parts are usable while loading like
+            master's tabs and a cold link can find its fold to scroll to. D3: Antigravity only with its switch on. */}
+        <For each={shownParts()}>
+          {(part) => (
+            <Drawer
+              view={view}
+              group={ACCOUNT_TAB_LABELS[part]}
+              fold={{ summary: ACCOUNT_TAB_LABELS[part], status: `accounts-status-${part}`, exclusive: { field: "accounts.tab", value: part } }}
+              items={[]}
+              sectionId="providers"
+              path={`providers-${part}`}
+              renderItems={() => (
+                <div class="accounts-part-body" data-part={part}>
+                  {p.body(part, props, ctx)}
+                </div>
+              )}
+            />
+          )}
+        </For>
       </div>
     </div>
   );

@@ -636,6 +636,70 @@ test("choosing a part writes accounts.tab in this browser through the kit field 
   assert.deepEqual(sc.state.ui.claudeFlow[0](), { state: "waiting", url: "https://example" }, "folding a part drops no sign-in");
 });
 
+// D4 + D3: master stores accounts.tab only when the person picks a tab (ProviderKeys.tsx choose:69-76); a link asks
+// with setTab (:55-60) and the Antigravity-off snap calls setTab too, never storing. The first open uses the stored or
+// asked tab without rewriting the store; a click while the screen is still reading still remembers the part.
+test("D4/D3: a link-asked part and a non-remembering open never write accounts.tab; a user's open still stores it", async () => {
+  stored.clear();
+  stored.set("sova.settings.accountsTab", "deepseek");
+  const timing = { pollMs: 8, usageTryMs: 6, usageTries: 2, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 15 };
+  const srv = makeServer();
+  const live = createAccountsLive(plainCells);
+  const form = makeAccountsForm(srv.t, plainCells, live);
+  const sc = createAccountsScreen([form], srv.t, plainCells, live, { slices: TEST_SLICES, timing, reloadModels: async () => undefined });
+  try {
+    live.opened.set(new Set(["deepseek"]));
+    sc.state.setOpen("deepseek", false);
+    await form.load();
+    assert.equal(stored.get("sova.settings.accountsTab"), "deepseek");
+    assert.equal(form.field("accounts.tab").value(), "deepseek");
+    // A link while Accounts is open opens its part and leaves the stored preference alone.
+    sc.state.request("antigravity");
+    await tick(10);
+    assert.equal(sc.state.openPart(), "antigravity", "the link's part opened");
+    assert.equal(sc.state.scrollTo(), "antigravity", "and asked to scroll there");
+    assert.equal(stored.get("sova.settings.accountsTab"), "deepseek", "a link while open does not overwrite the stored accounts.tab");
+    // The Antigravity-off snap opens Claude without storing.
+    sc.state.setOpen("claude", false);
+    await tick(10);
+    assert.equal(stored.get("sova.settings.accountsTab"), "deepseek", "the Antigravity-off snap does not rewrite the stored accounts.tab");
+    // A user opening a part through the fold still remembers it.
+    sc.state.setOpen("openai");
+    await waitFor(() => stored.get("sova.settings.accountsTab") === "openai");
+    assert.equal(form.field("accounts.tab").value(), "openai");
+  } finally {
+    sc.state.reset();
+  }
+  // A stored Antigravity with its switch off: the first open and the Claude snap leave stored antigravity in place.
+  stored.set("sova.settings.accountsTab", "antigravity");
+  const off = makeServer({ anti: { enabled: false, status: null, usage: null, checking: false } });
+  const live2 = createAccountsLive(plainCells);
+  const form2 = makeAccountsForm(off.t, plainCells, live2);
+  const sc2 = createAccountsScreen([form2], off.t, plainCells, live2, { slices: TEST_SLICES, timing, reloadModels: async () => undefined });
+  try {
+    live2.opened.set(new Set(["antigravity"]));
+    sc2.state.setOpen("antigravity", false);
+    await form2.load();
+    assert.equal(stored.get("sova.settings.accountsTab"), "antigravity", "the first open does not rewrite the stored antigravity");
+    sc2.state.setOpen("claude", false);
+    await tick(10);
+    assert.equal(sc2.state.openPart(), "claude");
+    assert.equal(stored.get("sova.settings.accountsTab"), "antigravity", "the switch-off snap leaves the stored antigravity in place");
+    assert.equal(form2.field("accounts.tab").value(), "antigravity", "the form field still reads the stored preference");
+  } finally {
+    sc2.state.reset();
+  }
+  // A click made while the screen is still reading still remembers the part (master's tabs are usable while loading).
+  stored.clear();
+  const srv3 = makeServer();
+  const live3 = createAccountsLive(plainCells);
+  const form3 = makeAccountsForm(srv3.t, plainCells, live3);
+  const sc3 = createAccountsScreen([form3], srv3.t, plainCells, live3, { slices: TEST_SLICES, timing, reloadModels: async () => undefined });
+  sc3.state.setOpen("openai");
+  assert.equal(stored.get("sova.settings.accountsTab"), "openai", "an open before the read landed still remembers the part");
+  sc3.state.reset();
+});
+
 test("per-item reset on part switch: open confirms, action errors and the rename box close when switching away and back; sign-ins stay; reset clears them too", async () => {
   const { srv, sc } = await setup({ open: "claude" });
   const never = () => new Promise<never>(() => {});

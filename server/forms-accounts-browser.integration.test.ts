@@ -239,3 +239,269 @@ test("B1: opening OpenAI or Antigravity first draws its body from Claude and fro
   page.off("pageerror", onErr);
   assert.deepEqual(errors, [], "no page errors");
 });
+
+const putSettings = async (s: { base: string; token: string }, body: unknown): Promise<void> => {
+  const res = await fetch(`${s.base}/api/settings`, { method: "PUT", headers: { "x-sova-token": s.token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.ok(res.ok, `PUT /api/settings ${JSON.stringify(body)}: ${res.status}`);
+};
+
+const foldsOf = (page: import("playwright-core").Page) =>
+  page.evaluate(() => [...document.querySelectorAll("#settings-panel-accounts .fold-summary")].map((b) => ({ name: (b.querySelector(".fold-summary-text")?.textContent ?? "").trim(), open: b.getAttribute("aria-expanded") === "true", disabled: (b as HTMLButtonElement).disabled })));
+
+const storedTab = (page: import("playwright-core").Page) => page.evaluate(() => localStorage.getItem("sova.settings.accountsTab"));
+
+// D1: the folds are drawn and usable while the screen is reading (not hidden behind Show when={!reading()}), and a
+// direct link at phone width scrolls its fold into the panel once the fold exists.
+test("D1: provider folds are drawn and usable while the screen reads, and a direct link at phone width scrolls its fold into view", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  await putSettings(s, { experimental: { antigravity: true } });
+  const delay = async (route: import("playwright-core").Route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    try {
+      await route.continue();
+    } catch {
+      // The test ended (or the route was removed) while the delayed request was still pending.
+    }
+  };
+  await page.route("**/api/settings/accounts/keys", delay);
+  await page.route("**/api/claude/accounts", delay);
+  await page.route("**/api/settings/accounts/antigravity", delay);
+  try {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await page.locator("#settings-panel-accounts").waitFor();
+    // The reads are still delayed: the seven folds (Antigravity waits for its switch's read) are drawn and enabled.
+    const reading = await foldsOf(page);
+    assert.deepEqual(reading.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `while reading the seven folds are drawn: ${JSON.stringify(reading)}`);
+    assert.deepEqual(reading.filter((f) => f.disabled), [], "no fold summary is disabled while reading");
+    // Usable while reading: opening DeepSeek works before the reads land.
+    await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
+    await until("DeepSeek opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
+    await until("the delayed reads land and Antigravity joins the folds", async () => (await page.locator("#settings-panel-accounts .fold-summary").count()) === 8, 15_000);
+    await until("status marks draw once the read lands", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+  } finally {
+    await page.unroute("**/api/settings/accounts/keys", delay);
+    await page.unroute("**/api/claude/accounts", delay);
+    await page.unroute("**/api/settings/accounts/antigravity", delay);
+  }
+  // A direct link at 390x844: the target fold is scrolled into the panel (the request waits until the fold exists).
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/other`);
+    await page.locator('[data-fold-group="providers-other"] .fold-summary').waitFor({ timeout: 15_000 });
+    const scrollState = () =>
+      page.evaluate(() => {
+        const panel = document.getElementById("settings-panel-accounts")!;
+        const fold = document.querySelector('[data-fold-group="providers-other"]')!;
+        const p = panel.getBoundingClientRect();
+        const f = fold.getBoundingClientRect();
+        return { scrollTop: panel.scrollTop, panelTop: p.top, panelBottom: p.bottom, foldTop: f.top, opened: document.querySelector('[data-fold-group="providers-other"] .fold-summary')?.getAttribute("aria-expanded") };
+      });
+    await until("the linked fold scrolls into the panel", async () => {
+      const r = await scrollState();
+      return r.scrollTop > 0 && r.opened === "true" && r.foldTop >= r.panelTop - 4 && r.foldTop < r.panelBottom;
+    }, 10_000, async () => JSON.stringify(await scrollState()));
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
+  page.off("pageerror", onErr);
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+// D2: Escape on the Remove Key, Remove Login and Sign Out confirms closes only the confirm (Settings stays open) and
+// returns focus to its opener; Escape with no confirm still closes Settings.
+test("D2: Escape closes only the Remove Key, Remove Login and Sign Out confirms and returns focus to their opener", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const id = "l-000000b2";
+  mkdirSync(join(s.agentDir, "claude-projects"), { recursive: true });
+  writeFileSync(join(s.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins: [{ id, label: "Work", addedAt: Date.UTC(2026, 0, 5), enabled: true, device: null, identity: { accountUuid: "u-work2", email: "work@example.com" } }], devices: {} }));
+  writeFileSync(join(s.agentDir, "auth.json"), JSON.stringify({ anthropic: { type: "api_key", key: "sk-ant-test-1234" } }));
+  const checkedRow = { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "unchecked", checkable: true, providerEnabled: true, lastCheck: { at: Date.UTC(2026, 0, 6), result: "accepted" } };
+  await page.route("**/api/settings/accounts/keys/anthropic/test", (route) => route.fulfill({ json: checkedRow }));
+  const openaiJson = { signedIn: true, email: "user@example.com", codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null };
+  await page.route("**/api/settings/accounts/openai", (route) => (route.request().method() === "GET" ? route.fulfill({ json: openaiJson }) : route.fulfill({ json: { ...openaiJson, signedIn: false, email: undefined } })));
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  const dialogVisible = () => page.locator(".settings-modal").isVisible();
+  const checkEscape = async (label: string, opener: import("playwright-core").Locator, confirm: import("playwright-core").Locator) => {
+    await opener.click();
+    await confirm.waitFor({ state: "visible", timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await until(`${label}: Escape closes the confirm`, async () => (await confirm.count()) === 0, 5_000);
+    assert.equal(await dialogVisible(), true, `${label}: Settings stays open after Escape on the confirm`);
+    assert.equal(await opener.evaluate((el) => document.activeElement === el), true, `${label}: focus returns to its opener`);
+  };
+  try {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    const keyRow = page.getByTestId("key-row-anthropic");
+    await keyRow.waitFor({ timeout: 15_000 });
+    const loginRow = page.locator(`[data-login="${id}"]`);
+    await loginRow.waitFor({ timeout: 15_000 });
+    // Remove Key: the confirm's Escape closes only the confirm; focus goes back to Remove.
+    await checkEscape("Remove Key", keyRow.locator('[data-row="accounts.remove-key"] button').first(), keyRow.locator(".confirm"));
+    // Remove Login: likewise, focus back to its Remove button.
+    await checkEscape("Remove Login", loginRow.locator('[data-row="accounts.remove-login"] button').first(), loginRow.locator(".confirm"));
+    // Sign Out of OpenAI: opening the OpenAI part draws its signed-in row with Sign Out; Escape closes only its confirm.
+    await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+    const signOut = page.locator('[data-row="accounts.openai-sign-out"] button').first();
+    await signOut.waitFor({ timeout: 15_000 });
+    await checkEscape("Sign Out of OpenAI", signOut, page.locator('[data-row="accounts.openai-sign-out"] .confirm'));
+    // Escape with no confirm open still closes Settings.
+    await page.keyboard.press("Escape");
+    await until("Escape with no confirm closes Settings", async () => !(await dialogVisible()), 5_000);
+  } finally {
+    await page.unroute("**/api/settings/accounts/keys/anthropic/test");
+    await page.unroute("**/api/settings/accounts/openai");
+    page.off("pageerror", onErr);
+  }
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+// D3 + D4: Antigravity is listed only while Experimental's Antigravity switch is on (ACC-001) and the stored
+// accounts.tab preference is never rewritten by a first open, a switch-off snap or a link while Accounts is open;
+// only a user's open stores it (master ProviderKeys.tsx:55-60 setTab vs :69-76 choose).
+test("D3/D4: Antigravity is listed only with its switch on without rewriting the stored accounts.tab, and a link while open does not store it", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  try {
+    // Switch off, stored antigravity: seven folds, no Antigravity fold or mark, stored preference left antigravity, Claude open.
+    await putSettings(s, { experimental: { antigravity: false } });
+    await page.goto(`${s.base}/`);
+    await page.evaluate(() => localStorage.setItem("sova.settings.accountsTab", "antigravity"));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("switch off: seven folds with statuses drawn", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 7, 15_000);
+    const offFolds = await foldsOf(page);
+    assert.deepEqual(offFolds.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `switch off: no Antigravity fold: ${JSON.stringify(offFolds)}`);
+    assert.equal(await page.locator('[data-fold-group="providers-antigravity"]').count(), 0, "switch off: no Antigravity fold element");
+    assert.equal(await page.locator('#settings-panel-accounts .accounts-part-mark[aria-label^="Antigravity"]').count(), 0, "switch off: no Antigravity mark or stale Signed in");
+    assert.equal(await page.locator("#settings-panel-accounts").innerText().then((t) => t.includes("Antigravity")), false, "switch off: Antigravity is not named in the panel");
+    assert.deepEqual(offFolds.filter((f) => f.open).map((f) => f.name), ["Claude"], "switch off: the stored antigravity opens Claude");
+    assert.equal(await storedTab(page), "antigravity", "switch off: the stored accounts.tab stays antigravity");
+    // Switch on: eight folds, Antigravity present, and the stored antigravity now opens it (still stored antigravity).
+    await putSettings(s, { experimental: { antigravity: true } });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("switch on: eight folds with statuses drawn", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal((await foldsOf(page)).length, 8, "switch on: eight folds including Antigravity");
+    assert.equal(await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').getAttribute("aria-expanded"), "true", "switch on: the stored antigravity opens Antigravity");
+    assert.equal(await storedTab(page), "antigravity", "switch on: the stored antigravity is still untouched");
+    // D4: stored deepseek; a link to antigravity while Accounts is open opens Antigravity but leaves the stored tab deepseek.
+    await page.evaluate(() => localStorage.setItem("sova.settings.accountsTab", "deepseek"));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("stored deepseek opens DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await storedTab(page), "deepseek");
+    await page.evaluate(() => {
+      location.hash = "#/settings/accounts/antigravity";
+    });
+    await until("the link opens Antigravity while Accounts is open", async () => (await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').getAttribute("aria-expanded")) === "true", 10_000);
+    assert.equal(await dialogVisible(page), true, "the link keeps Settings open");
+    assert.equal(await storedTab(page), "deepseek", "a link while Accounts is open does not overwrite the stored accounts.tab");
+    // Closing and reopening plainly opens DeepSeek again from the untouched stored preference.
+    await page.keyboard.press("Escape");
+    await until("Settings closes", async () => !(await dialogVisible(page)), 5_000);
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("the plain reopen opens the stored DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await storedTab(page), "deepseek", "the stored preference is still deepseek after the plain reopen");
+  } finally {
+    page.off("pageerror", onErr);
+  }
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+async function dialogVisible(page: import("playwright-core").Page): Promise<boolean> {
+  return page.locator(".settings-modal").isVisible();
+}
+
+// D5: the inline button-links (Mesh settings, Open Models, Fireworks Try Again/Open Models) reach 44 px on a phone,
+// across default, OpenAI-open, provider-off, mesh-shared, confirm and Fireworks-failure states; desktop stays inline.
+test("D5: inline button-links are 44 px on a phone across the states and desktop keeps its inline size", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  const NOW = Date.UTC(2026, 0, 6);
+  const rows = [
+    { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "connected", checkable: true, providerEnabled: true, lastCheck: { at: NOW, result: "accepted" } },
+    { provider: "openai", name: "OpenAI", tab: "openai", saved: true, last4: "5678", source: "saved", envSet: false, status: "connected", checkable: true, providerEnabled: false, lastCheck: { at: NOW, result: "accepted" } },
+    { provider: "fireworks", name: "Fireworks", tab: "fireworks", saved: true, last4: "9999", source: "saved", envSet: false, status: "connected", checkable: true, providerEnabled: true, lastCheck: { at: NOW, result: "accepted" } },
+  ];
+  await page.route("**/api/settings/accounts/keys", (route) => route.fulfill({ json: { rows, others: [], revealAllowed: true, meshSharesLogins: true, signIns: { claude: true, openai: false } } }));
+  await page.route("**/api/settings/models/check/fireworks", (route) => route.fulfill({ status: 500, json: { error: "RAW_FIREWORKS_500" } }));
+  const under44 = () =>
+    page.evaluate(() => {
+      const panel = document.getElementById("settings-panel-accounts")!;
+      const out: { tag: string; text: string; cls: string; w: number; h: number }[] = [];
+      for (const el of [...panel.querySelectorAll("button, a[href]")]) {
+        const h = el as HTMLElement;
+        const r = h.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.height < 44 || r.width < 44) out.push({ tag: el.tagName, text: (h.innerText || h.getAttribute("data-local") || "").trim().slice(0, 40), cls: String(h.className), w: Math.round(r.width), h: Math.round(r.height) });
+      }
+      return out;
+    });
+  const sweep = async (state: string) => {
+    const under = await under44();
+    assert.deepEqual(under, [], `${state}: targets under 44 px on a phone: ${JSON.stringify(under)}`);
+  };
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    await until("Claude drew its mesh-shared key row", async () => (await page.locator('[data-item="accounts.api-keys#shared"] .button-link').count()) === 1, 15_000);
+    await sweep("default (mesh-shared Claude key row)");
+    // OpenAI open: its switched-off provider note draws Open Models, and its key row draws Mesh settings too.
+    await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+    await page.locator('[data-item="accounts.api-keys#provider-off"] .button-link').waitFor({ timeout: 15_000 });
+    await sweep("OpenAI open (provider-off Open Models + mesh-shared)");
+    // Fireworks open: the failed check line draws Try Again and Open Models.
+    await page.locator('[data-fold-group="providers-fireworks"] .fold-summary').click();
+    await page.locator('[data-item="accounts.test-key#fireworks-check"] .button-link').first().waitFor({ timeout: 15_000 });
+    await until("Fireworks failure line draws Try Again", async () => (await page.locator('[data-item="accounts.test-key#fireworks-check"] .button-link').count()) === 2, 15_000);
+    await sweep("Fireworks failure (Try Again + Open Models)");
+    // Confirm open on Claude: Remove Key's confirm, still all targets at least 44 px.
+    await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+    const keyRow = page.getByTestId("key-row-anthropic");
+    await keyRow.locator('[data-row="accounts.remove-key"] button').first().click();
+    await keyRow.locator(".confirm").waitFor({ timeout: 10_000 });
+    await sweep("Remove Key confirm open");
+    await keyRow.locator(".confirm button.button-ghost").click();
+    await until("the confirm closes", async () => (await keyRow.locator(".confirm").count()) === 0, 5_000);
+    // Desktop: the 19 px inline button-link is unchanged (the 44 px rule is phone-only).
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    const mesh = page.locator('[data-item="accounts.api-keys#shared"] .button-link');
+    await mesh.waitFor({ timeout: 15_000 });
+    const desktop = await mesh.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height) };
+    });
+    const phoneMesh = await (async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(100);
+      return page.locator('[data-item="accounts.api-keys#shared"] .button-link').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      });
+    })();
+    assert.ok(desktop.h < 44, `desktop keeps the inline size, not the 44 px phone target: ${JSON.stringify(desktop)}`);
+    assert.ok(phoneMesh.h >= 44 && phoneMesh.w >= 44, `phone Mesh settings is at least 44 px: ${JSON.stringify(phoneMesh)}`);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.unroute("**/api/settings/accounts/keys");
+    await page.unroute("**/api/settings/models/check/fireworks");
+    page.off("pageerror", onErr);
+  }
+  assert.deepEqual(errors, [], "no page errors");
+});

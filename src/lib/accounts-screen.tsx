@@ -11,6 +11,7 @@ import type { ActionBinding, EditorProps, FactBinding, FormBinding, SaveOutcome,
 import { ACCOUNTS } from "../../shared/settings/accounts";
 import type { AccountsEditorCtx, AccountsFlags, AccountsOverrides, AccountsRuntime, AccountsScreen, AccountsState, AccountsTiming, FireworksUi, PartSlice } from "./accounts-runtime";
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
+import { storeTab } from "./settings-forms/accounts";
 import { sentence } from "./accounts-text";
 import { makeAction } from "./accounts-action";
 import { loadModels } from "./models";
@@ -235,12 +236,14 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   };
 
   /**
-   * Open a part as the person did: remember it in this browser (accounts.tab, through the kit field binding, with no
-   * visible chooser — main chat ruling 5) and read its own endpoints once. Switching or closing a part clears the key
-   * rows' temporary state (a shown key hides when its part closes; a refused paste, Replace and errors go with it)
-   * while the sign-ins' state stays outside the disclosure and survives folding (main chat's Kit 68 requirement).
+   * Open a part: a person's open (the fold summary's pick, remember=true) also remembers it in this browser
+   * (accounts.tab, through the kit field binding, with no visible chooser — main chat ruling 5); a link's ask or the
+   * Antigravity-off snap (remember=false) opens without writing the stored preference, as master's setTab does
+   * (ProviderKeys.tsx:55-60 vs choose :69-76). Switching or closing a part clears the key rows' temporary state (a
+   * shown key hides when its part closes; a refused paste, Replace and errors go with it) while the sign-ins' state
+   * stays outside the disclosure and survives folding (main chat's Kit 68 requirement).
    */
-  function setOpenPart(part: AccountPart | null): void {
+  function setOpenPart(part: AccountPart | null, remember = true): void {
     const was = open();
     if (was !== part) {
       clearTimer("anti");
@@ -268,9 +271,16 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     setOpenSignal(part);
     if (part) {
       markOpened(part);
-      if (was !== part) {
-        const f = form.field("accounts.tab" as never) as unknown as { pick(v: string): void };
-        f?.pick(part);
+      if (remember && was !== part) {
+        // A user's open remembers the part: through the kit field once the form has read (its at-once save calls
+        // storeTab with no request), or straight to this browser's store while the screen is still reading (master's
+        // tabs are usable while loading and choose stores at once).
+        if (form.loaded()) {
+          const f = form.field("accounts.tab" as never) as unknown as { pick(v: string): void };
+          f?.pick(part);
+        } else {
+          storeTab(part);
+        }
       }
       void refreshSideEffects();
     } else {
@@ -280,7 +290,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   }
   const request = (part: AccountPart | null): void => {
     if (!part) return;
-    setOpenPart(part);
+    setOpenPart(part, false);
     setScroll(part);
   };
   const scrollTarget = () => scroll();
@@ -373,7 +383,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   };
   const state: AccountsState = {
     openPart: open,
-    setOpen: setOpenPart,
+    setOpen: (part, remember = true) => setOpenPart(part, remember),
     request,
     scrollTo: scrollTarget,
     clearScroll: () => setScroll(null),

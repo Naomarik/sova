@@ -47,9 +47,10 @@ export interface AccountsFlags {
 }
 
 export interface AccountsState {
-  /** The part open now (one at a time, as today's tabs); null: all closed. */
+  /** The part open now (one at a time, as today's tabs); null: all closed. `remember` (default true) records a person's
+   * open in accounts.tab; false opens without writing the stored preference (a link's ask, the Antigravity-off snap). */
   openPart: () => AccountPart | null;
-  setOpen(part: AccountPart | null): void;
+  setOpen(part: AccountPart | null, remember?: boolean): void;
   /** The part a link asked for (opened and scrolled into view). */
   request(part: AccountPart | null): void;
   /** The part to scroll into view once drawn (the component's DOM effect reads and clears it). */

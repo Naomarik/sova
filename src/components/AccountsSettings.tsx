@@ -70,7 +70,8 @@ export function AccountsSettings() {
     const stored = storedTab();
     const initial: AccountPart = isPart(asked) ? asked : isPart(stored) ? stored : "claude";
     accountsLive.opened.set(new Set([initial]));
-    accountScreen.state.setOpen(initial);
+    // The first open uses the asked/stored part without rewriting the store (master's initialAccountTab + setTab).
+    accountScreen.state.setOpen(initial, false);
     if (asked) accountScreen.state.request(asked);
     void accountsForm.load();
     void readAccountSetup();
@@ -90,18 +91,36 @@ export function AccountsSettings() {
       { defer: true },
     ),
   );
-  // An asked or remembered Antigravity part opens on Claude when Experimental's switch is off.
+  // An asked or remembered Antigravity part opens on Claude when Experimental's switch is off (without storing it).
   createEffect(() => {
     const a = accountsLive.anti.get();
-    if (a && !a.enabled && accountScreen.state.openPart() === "antigravity") accountScreen.state.setOpen("claude");
+    if (a && !a.enabled && accountScreen.state.openPart() === "antigravity") accountScreen.state.setOpen("claude", false);
   });
-  // A requested part scrolls into view once drawn (desktop and phone).
+  // A requested part scrolls into view once drawn (desktop and phone). The folds draw at once, except Antigravity
+  // while its switch is unread or off: the effect tracks the switch and the open part, so an asked Antigravity waits
+  // for its fold (or follows the switch-off snap to Claude), and retries briefly if the lazy panel is still mounting.
+  const foldShown = (part: AccountPart): boolean => part !== "antigravity" || accountsLive.anti.get()?.enabled === true;
   createEffect(() => {
     const target = accountScreen.state.scrollTo();
     if (!target || typeof document === "undefined") return;
-    const el = document.querySelector(`[data-fold-group="providers-${target}"]`);
-    el?.scrollIntoView?.({ block: "start" });
-    accountScreen.state.clearScroll();
+    const effective = foldShown(target) ? target : accountScreen.state.openPart();
+    if (!effective || !foldShown(effective)) return;
+    let cancelled = false;
+    let tries = 0;
+    const attempt = (): void => {
+      if (cancelled) return;
+      const el = document.querySelector(`[data-fold-group="providers-${effective}"]`);
+      if (el) {
+        el.scrollIntoView?.({ block: "start" });
+        accountScreen.state.clearScroll();
+        return;
+      }
+      if (tries++ < 60) setTimeout(attempt, 16);
+    };
+    onCleanup(() => {
+      cancelled = true;
+    });
+    attempt();
   });
 
   onCleanup(() => {

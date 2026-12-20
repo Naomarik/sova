@@ -64,6 +64,15 @@
   /* Every target at least 44 px on a phone: a narrow button (Up, Down) keeps a 44 px width, and the sign-in
      link is a 44 px tall target instead of a bare inline link. */
   .accounts-panel .button-sm { min-width: var(--tap-min); }
+  /* D5: inline button-links (Mesh settings, Open Models, Fireworks Try Again) reach 44 px on a phone; desktop
+     keeps their inline size (this rule is inside the phone-only media query). */
+  .accounts-panel .button-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
 }
 
 /* The Suspense fallback inside a part's body keeps its height so opening a part doesn't jump. */

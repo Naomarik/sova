@@ -54,7 +54,7 @@ const t: Transport = async (path) => {
     });
   }
   if (p === "/api/claude/accounts") return json({ device: { id: "self", label: "Workstation" }, logins: [], elsewhere: [], flow: null });
-  if (p === "/api/settings/accounts/antigravity") return json({ enabled: false, status: null, usage: null, checking: false });
+  if (p === "/api/settings/accounts/antigravity") return json({ enabled: true, status: null, usage: null, checking: false });
   if (p === "/api/settings/accounts/openai") return json({ signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
   if (p === "/api/settings/models/check/fireworks") return json({ provider: "fireworks", enabled: true, checking: false, hasKey: false, checkedAt: null, models: [] });
   if (p === "/api/settings/claude-status") return json({ version: "2.0.1", models: 1 });
@@ -78,6 +78,33 @@ const LABELS: Record<AccountPart, string> = {
 const summaries = (html: string): { name: string; open: boolean }[] =>
   [...html.matchAll(/<button type="button" class="fold-summary group-fold" aria-expanded="(true|false)"[^>]*>[\s\S]*?<span class="fold-summary-text">([^<]*)<\/span>/g)].map((m) => ({ name: m[2]!, open: m[1] === "true" }));
 
+/** The fold summaries' full open tags and names (attributes kept, so disabled and data-fold are checked on the real tag). */
+const summaryTags = (html: string): { attrs: string; name: string }[] =>
+  [...html.matchAll(/<button(\s[^>]*)>[\s\S]*?<span class="fold-summary-text">([^<]*)<\/span>/g)].map((m) => ({ attrs: m[1]!, name: m[2]! }));
+
+/**
+ * Accounts' own check for R1 item 171 (Kit's exclusiveFoldProblems maps over the tags that exist, so zero tags is zero
+ * problems): every expected provider's exclusive fold summary must be present AND enabled while the page reads, in
+ * order, never hidden and never disabled. One problem line each.
+ */
+const foldSummaryProblems = (html: string, parts: readonly AccountPart[]): string[] => {
+  const tags = summaryTags(html);
+  const problems: string[] = [];
+  const names = tags.map((t) => t.name);
+  const expected = parts.map((part) => LABELS[part]);
+  for (const name of expected) {
+    const tag = tags.find((t) => t.name === name);
+    if (!tag) {
+      problems.push(`${name}'s exclusive fold summary isn't drawn while the page reads`);
+      continue;
+    }
+    if (!/\sdata-fold="exclusive"/.test(tag.attrs)) problems.push(`${name}'s fold summary isn't marked data-fold="exclusive"`);
+    if (/\sdisabled(?:=""|\s|\/|$)/.test(tag.attrs)) problems.push(`${name}'s exclusive fold summary is disabled while the page reads`);
+  }
+  if (expected.length && names.join("|") !== expected.join("|")) problems.push(`fold summaries are ${JSON.stringify(names)}, expected ${JSON.stringify(expected)} in order`);
+  return problems;
+};
+
 test("accounts-provider: on open exactly one provider part's editor is mounted; the others mount only after the user opens them", async () => {
   stored.clear();
   const live = createAccountsLive(plainCells);
@@ -96,6 +123,7 @@ test("accounts-provider: on open exactly one provider part's editor is mounted; 
   sc.editors.accounts!(props);
   const renderPanel = (body: (part: AccountPart) => string): string => renderToString((() => createComponent(AccountsParts as never, { props, ctx, body } as never)) as never);
   try {
+    live.anti.set({ enabled: true, status: null, usage: null, checking: false });
     live.opened.set(new Set(["claude"]));
     await form.load();
     // Nothing stored in this browser and no link asked: on open Claude's part is the one value accounts.tab holds.
@@ -140,6 +168,61 @@ test("accounts-provider: on open exactly one provider part's editor is mounted; 
       });
       assert.deepEqual(mountsNext, [next], `opened ${next} after ${a}: only ${next}'s editor mounts on open`);
     }
+  } finally {
+    sc.state.reset();
+  }
+});
+
+// D1 + D7 (R1 item 171's Accounts check): the folds are drawn and usable while the screen reads, and each provider's
+// exclusive summary is present AND not disabled; the live status marks wait for the read (Kit 176 statusRead).
+test("accounts folds: every provider's exclusive summary is drawn and enabled while the page reads (R1 item 171's Accounts check), and Antigravity only with its switch on", async () => {
+  stored.clear();
+  const live = createAccountsLive(plainCells);
+  live.anti.set({ enabled: true, status: null, usage: null, checking: false });
+  const form = makeAccountsForm(t, plainCells, live);
+  let ctx!: AccountsEditorCtx;
+  const sc = createAccountsScreen([form], t, plainCells, live, {
+    slices: TEST_SLICES,
+    timing: { pollMs: 8, usageTryMs: 6, usageTries: 2, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 5000 },
+    reloadModels: async () => undefined,
+    editor: (_p: EditorProps<any>, c: AccountsEditorCtx) => {
+      ctx = c;
+      return null!;
+    },
+  });
+  const props = { fields: Object.fromEntries(IDS.map((id) => [id, form.field(id)])), part: (id: string, spec: unknown) => (form.part as Function)(id, spec), copy: { replace: "Replace", "open-mesh": "Open Mesh", cancel: "Cancel" } } as unknown as EditorProps<any>;
+  sc.editors.accounts!(props);
+  const renderPanel = (body: (part: AccountPart) => string): string => renderToString((() => createComponent(AccountsParts as never, { props, ctx, body } as never)) as never);
+  try {
+    live.opened.set(new Set(["claude"]));
+    sc.state.setOpen("claude", false);
+    // The page has not read yet (form.load() not called): the folds are drawn and usable.
+    assert.equal(form.loaded(), false, "the form is still reading");
+    const readingHtml = renderPanel((part) => `[editor:${part}]`);
+    assert.deepEqual(foldSummaryProblems(readingHtml, ACCOUNT_PARTS), [], "every provider's exclusive summary is present and enabled while the page reads");
+    assert.equal(summaries(readingHtml).filter((s) => s.open).map((s) => s.name).join(","), "Claude", "Claude's fold is open while reading");
+    assert.ok(readingHtml.includes("[editor:claude]"), "the open part's body is drawn while reading (the screen is usable)");
+    assert.ok(!readingHtml.includes("accounts-part-mark"), "no live status mark is drawn before the read (Kit 176 statusRead)");
+    // The check itself is not vacuous: a missing summary and a disabled summary are each problems.
+    assert.ok(foldSummaryProblems("", ACCOUNT_PARTS).some((p) => p.includes("Claude's exclusive fold summary isn't drawn")), "the check names a hidden fold");
+    const disabled = readingHtml.replace(/data-fold="exclusive"/, 'data-fold="exclusive" disabled');
+    assert.ok(foldSummaryProblems(disabled, ACCOUNT_PARTS).some((p) => p.includes("is disabled")), "the check names a disabled fold");
+    // Antigravity is listed only while Experimental's Antigravity switch is on (ACC-001): unread or off, no fold and no mark.
+    live.anti.set(null);
+    const unread = renderPanel((part) => `[editor:${part}]`);
+    assert.deepEqual(summaries(unread).map((s) => s.name), ACCOUNT_PARTS.filter((p) => p !== "antigravity").map((p) => LABELS[p]), "Antigravity isn't drawn while its switch is unread");
+    live.anti.set({ enabled: false, status: { state: "signed-in", version: "1.2.3", checkedAt: NOW }, usage: null, checking: false });
+    const off = renderPanel((part) => `[editor:${part}]`);
+    assert.deepEqual(summaries(off).map((s) => s.name), ACCOUNT_PARTS.filter((p) => p !== "antigravity").map((p) => LABELS[p]), "Antigravity isn't drawn when its switch is off");
+    assert.ok(!off.includes("Antigravity"), "no Antigravity name or stale Signed in mark is drawn when the switch is off");
+    live.anti.set({ enabled: true, status: { state: "signed-in", version: "1.2.3", checkedAt: NOW }, usage: null, checking: false });
+    assert.deepEqual(foldSummaryProblems(renderPanel(() => ""), ACCOUNT_PARTS), [], "with the switch on, all eight summaries are present and enabled while reading");
+    // After the read lands, every fold keeps its summary enabled and now draws its status mark once.
+    await form.load();
+    assert.equal(form.loaded(), true, "the read landed");
+    const readHtml = renderPanel((part) => `[editor:${part}]`);
+    assert.deepEqual(foldSummaryProblems(readHtml, ACCOUNT_PARTS), [], "summaries stay present and enabled after the read");
+    assert.equal((readHtml.match(/class="accounts-part-mark"/g) ?? []).length, ACCOUNT_PARTS.length, "one status mark per fold once the read lands");
   } finally {
     sc.state.reset();
   }

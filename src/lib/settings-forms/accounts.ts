@@ -121,18 +121,45 @@ export function withKeyRow(info: ProviderKeysInfo | null, row: ProviderKeyRow): 
 /**
  * The form's read: fetch each part's endpoints that have no answer yet (or all of them for the static spec), and
  * answer the values they hold. A failed fetch throws, so the kit's one failed-read banner names the screen's words.
+ * R1: reads are coalesced per endpoint — a load while one is in flight joins that endpoint's pending read (or starts
+ * at most one follow-up after it), so opening a fold while the screen is still reading never repeats keys, Claude or
+ * Antigravity (master's usable-while-loading tabs read each once); a newly opened part adds only its own endpoint.
  */
+type ReadEndpoint = "keys" | "claude" | "anti" | "openai";
+const inFlightReads = new WeakMap<AccountsLive, Map<ReadEndpoint, Promise<void>>>();
+
 export async function readAccounts(t: Transport, live: AccountsLive, force = false): Promise<FormRead<Ids>> {
   const opened = live.opened.get();
   const wantClaude = opened.has("claude") && (force || live.claude.get() === null);
   const wantKeys = force || live.keys.get() === null;
   const wantAnti = force || live.anti.get() === null;
   const wantOpenai = opened.has("openai") && (force || live.openai.get() === null);
+  let pending = inFlightReads.get(live);
+  if (!pending) {
+    pending = new Map();
+    inFlightReads.set(live, pending);
+  }
+  const read = (endpoint: ReadEndpoint, run: () => Promise<void>): Promise<void> => {
+    const running = pending!.get(endpoint);
+    const start = (before?: Promise<void>): Promise<void> => {
+      let tracked!: Promise<void>;
+      const work = before ? before.then(run) : run();
+      tracked = work.finally(() => {
+        if (pending!.get(endpoint) === tracked) pending!.delete(endpoint);
+      });
+      pending!.set(endpoint, tracked);
+      return tracked;
+    };
+    if (!running) return start();
+    // Another load is already reading this endpoint: join it (a forced read queues one follow-up after it).
+    if (!force) return running;
+    return start(running.catch(() => undefined));
+  };
   const jobs: Promise<void>[] = [];
-  if (wantKeys) jobs.push(readRoute<ProviderKeysInfo>(t, PATHS.keys).then((v) => live.keys.set(v)));
-  if (wantClaude) jobs.push(readRoute<ClaudeAccountsInfo>(t, PATHS.claude).then((v) => live.claude.set(keepHandedOver(v, live.claude.get()))));
-  if (wantAnti) jobs.push(readRoute<AntigravityInfo>(t, PATHS.anti).then((v) => live.anti.set(v)));
-  if (wantOpenai) jobs.push(readRoute<OpenAiAccountInfo>(t, PATHS.openai).then((v) => live.openai.set(v)));
+  if (wantKeys) jobs.push(read("keys", () => readRoute<ProviderKeysInfo>(t, PATHS.keys).then((v) => live.keys.set(v))));
+  if (wantClaude) jobs.push(read("claude", () => readRoute<ClaudeAccountsInfo>(t, PATHS.claude).then((v) => live.claude.set(keepHandedOver(v, live.claude.get())))));
+  if (wantAnti) jobs.push(read("anti", () => readRoute<AntigravityInfo>(t, PATHS.anti).then((v) => live.anti.set(v))));
+  if (wantOpenai) jobs.push(read("openai", () => readRoute<OpenAiAccountInfo>(t, PATHS.openai).then((v) => live.openai.set(v))));
   if (jobs.length) await Promise.all(jobs);
   await live.afterRead?.();
   return { values: valuesNow(live) };

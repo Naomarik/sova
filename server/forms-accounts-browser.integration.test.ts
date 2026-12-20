@@ -246,18 +246,39 @@ const putSettings = async (s: { base: string; token: string }, body: unknown): P
 };
 
 const foldsOf = (page: import("playwright-core").Page) =>
-  page.evaluate(() => [...document.querySelectorAll("#settings-panel-accounts .fold-summary")].map((b) => ({ name: (b.querySelector(".fold-summary-text")?.textContent ?? "").trim(), open: b.getAttribute("aria-expanded") === "true", disabled: (b as HTMLButtonElement).disabled })));
+  page.evaluate(() =>
+    [...document.querySelectorAll("#settings-panel-accounts .fold-summary")].map((b) => {
+      const r = b.getBoundingClientRect();
+      const cs = getComputedStyle(b);
+      return {
+        name: (b.querySelector(".fold-summary-text")?.textContent ?? "").trim(),
+        open: b.getAttribute("aria-expanded") === "true",
+        disabled: (b as HTMLButtonElement).disabled,
+        visible: r.width > 0 && r.height > 0 && !(b as HTMLButtonElement).hidden && cs.display !== "none" && cs.visibility !== "hidden",
+      };
+    }),
+  );
 
 const storedTab = (page: import("playwright-core").Page) => page.evaluate(() => localStorage.getItem("sova.settings.accountsTab"));
 
-// D1: the folds are drawn and usable while the screen is reading (not hidden behind Show when={!reading()}), and a
-// direct link at phone width scrolls its fold into the panel once the fold exists.
-test("D1: provider folds are drawn and usable while the screen reads, and a direct link at phone width scrolls its fold into view", { skip: h.skip, timeout: 180_000 }, async () => {
+// D1 + R1: the folds are drawn, visible and usable while the screen is reading, opening a part while the reads are
+// pending repeats no endpoint read (coalesced per endpoint, as on master), and a direct link at phone width scrolls
+// its fold into the panel once the fold exists.
+test("D1: provider folds are drawn and usable while the screen reads, a fold click while reading reads each endpoint once, and a direct link at phone width scrolls its fold into view", { skip: h.skip, timeout: 180_000 }, async () => {
   const { s, page } = h;
   const errors: string[] = [];
   const onErr = (e: Error) => errors.push(e.message);
   page.on("pageerror", onErr);
   await putSettings(s, { experimental: { antigravity: true } });
+  const tracked = ["/api/settings/accounts/keys", "/api/claude/accounts", "/api/settings/accounts/antigravity", "/api/settings/accounts/openai"];
+  let gets: string[] = [];
+  const onReq = (req: import("playwright-core").Request) => {
+    if (req.method() !== "GET") return;
+    const p = new URL(req.url()).pathname;
+    if (tracked.includes(p)) gets.push(p);
+  };
+  page.on("request", onReq);
+  const readCount = (p: string) => gets.filter((x) => x === p).length;
   const delay = async (route: import("playwright-core").Route) => {
     await new Promise((r) => setTimeout(r, 1000));
     try {
@@ -270,22 +291,44 @@ test("D1: provider folds are drawn and usable while the screen reads, and a dire
   await page.route("**/api/claude/accounts", delay);
   await page.route("**/api/settings/accounts/antigravity", delay);
   try {
+    // Scenario 1: a key fold (DeepSeek) opened while keys / Claude / Antigravity are still in flight.
+    gets = [];
     await page.goto("about:blank");
-    await page.goto(`${s.base}/#/settings/accounts`);
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
     await page.locator("#settings-panel-accounts").waitFor();
-    // The reads are still delayed: the seven folds (Antigravity waits for its switch's read) are drawn and enabled.
+    // The reads are still delayed: the seven folds (Antigravity waits for its switch's read) are drawn, visible and enabled.
     const reading = await foldsOf(page);
     assert.deepEqual(reading.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `while reading the seven folds are drawn: ${JSON.stringify(reading)}`);
+    assert.deepEqual(reading.filter((f) => !f.visible), [], `every fold summary is visible while reading: ${JSON.stringify(reading)}`);
     assert.deepEqual(reading.filter((f) => f.disabled), [], "no fold summary is disabled while reading");
-    // Usable while reading: opening DeepSeek works before the reads land.
+    // Usable while reading: opening DeepSeek works before the reads land, and repeats no endpoint read (R1).
     await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
     await until("DeepSeek opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
     await until("the delayed reads land and Antigravity joins the folds", async () => (await page.locator("#settings-panel-accounts .fold-summary").count()) === 8, 15_000);
     await until("status marks draw once the read lands", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    await page.waitForTimeout(150);
+    assert.equal(readCount("/api/settings/accounts/keys"), 1, `DeepSeek while reading: keys read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/claude/accounts"), 1, `DeepSeek while reading: Claude accounts read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/antigravity"), 1, `DeepSeek while reading: Antigravity read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/openai"), 0, `DeepSeek while reading: no OpenAI read (saw ${JSON.stringify(gets)})`);
+    // Scenario 2: OpenAI opened while keys / Claude / Antigravity are still in flight adds only its own read.
+    gets = [];
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    await page.locator("#settings-panel-accounts").waitFor();
+    await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+    await until("OpenAI opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
+    await until("the delayed reads land and status marks draw", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    await page.waitForTimeout(150);
+    assert.equal(readCount("/api/settings/accounts/keys"), 1, `OpenAI while reading: keys read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/claude/accounts"), 1, `OpenAI while reading: Claude accounts read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/antigravity"), 1, `OpenAI while reading: Antigravity read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/openai"), 1, `OpenAI while reading: OpenAI read once (saw ${JSON.stringify(gets)})`);
   } finally {
     await page.unroute("**/api/settings/accounts/keys", delay);
     await page.unroute("**/api/claude/accounts", delay);
     await page.unroute("**/api/settings/accounts/antigravity", delay);
+    page.off("request", onReq);
   }
   // A direct link at 390x844: the target fold is scrolled into the panel (the request waits until the fold exists —
   // Antigravity's fold only appears once its switch's delayed read lands and says on).
@@ -414,6 +457,21 @@ test("D3/D4: Antigravity is listed only with its switch on without rewriting the
     await page.goto(`${s.base}/#/settings/accounts`);
     await until("the plain reopen opens the stored DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
     assert.equal(await storedTab(page), "deepseek", "the stored preference is still deepseek after the plain reopen");
+    // R3(a): a COLD #/settings/accounts/antigravity link with stored deepseek opens Antigravity without storing it;
+    // a plain reopen afterwards still opens DeepSeek from the untouched stored preference.
+    await page.keyboard.press("Escape");
+    await until("Settings closes after the plain reopen", async () => !(await dialogVisible(page)), 5_000);
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/antigravity`);
+    await until("the cold Antigravity link opens Antigravity", async () => (await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await dialogVisible(page), true, "the cold link opens Settings");
+    assert.equal(await storedTab(page), "deepseek", "a cold Antigravity link keeps the stored accounts.tab");
+    await page.keyboard.press("Escape");
+    await until("Settings closes after the cold link", async () => !(await dialogVisible(page)), 5_000);
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("a plain reopen after the cold link opens the stored DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await storedTab(page), "deepseek", "the stored preference is still deepseek after the cold link and plain reopen");
   } finally {
     page.off("pageerror", onErr);
   }

@@ -700,6 +700,79 @@ test("D4/D3: a link-asked part and a non-remembering open never write accounts.t
   sc3.state.reset();
 });
 
+// R1: opening a provider fold while the screen is still reading must not repeat the initial reads (master's tabs
+// usable while loading keep keys / Claude / Antigravity at one read each). Reads are coalesced per endpoint.
+test("R1: opening a part while the screen is still reading coalesces per endpoint: a key part adds no reads, and OpenAI adds only its own", async () => {
+  const timing = { pollMs: 8, usageTryMs: 6, usageTries: 2, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 15 };
+  const gated = (srv: Server) => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const held = new Set(["/api/settings/accounts/keys", "/api/claude/accounts", "/api/settings/accounts/antigravity"]);
+    const t: Transport = async (path, req) => {
+      const p = new URL(path, "http://localhost").pathname;
+      if ((req?.method ?? "GET") === "GET" && held.has(p)) await gate;
+      return srv.t(path, req);
+    };
+    return { t, release };
+  };
+  // A key part opened while keys / Claude / Antigravity are in flight joins the same reads: each endpoint once.
+  stored.clear();
+  {
+    const srv = makeServer();
+    const { t, release } = gated(srv);
+    const live = createAccountsLive(plainCells);
+    const form = makeAccountsForm(t, plainCells, live);
+    const sc = createAccountsScreen([form], t, plainCells, live, { slices: TEST_SLICES, timing, reloadModels: async () => undefined });
+    try {
+      live.opened.set(new Set(["claude"]));
+      sc.state.setOpen("claude", false);
+      const first = form.load();
+      await tick();
+      sc.state.setOpen("deepseek");
+      await tick();
+      release();
+      await first;
+      await waitFor(() => form.loaded() && live.keys.get() !== null && live.claude.get() !== null && live.anti.get() !== null);
+      await tick(20);
+      assert.equal(count(srv, "GET", "/api/settings/accounts/keys"), 1, "opening DeepSeek while reading sends no second keys read");
+      assert.equal(count(srv, "GET", "/api/claude/accounts"), 1, "opening DeepSeek while reading sends no second Claude accounts read");
+      assert.equal(count(srv, "GET", "/api/settings/accounts/antigravity"), 1, "opening DeepSeek while reading sends no second Antigravity read");
+      assert.equal(count(srv, "GET", "/api/settings/accounts/openai"), 0, "a key part starts no OpenAI read");
+    } finally {
+      sc.state.reset();
+    }
+  }
+  // Opening OpenAI while keys / Claude / Antigravity are in flight adds only the OpenAI read, once.
+  stored.clear();
+  {
+    const srv = makeServer();
+    const { t, release } = gated(srv);
+    const live = createAccountsLive(plainCells);
+    const form = makeAccountsForm(t, plainCells, live);
+    const sc = createAccountsScreen([form], t, plainCells, live, { slices: TEST_SLICES, timing, reloadModels: async () => undefined });
+    try {
+      live.opened.set(new Set(["claude"]));
+      sc.state.setOpen("claude", false);
+      const first = form.load();
+      await tick();
+      sc.state.setOpen("openai");
+      await tick();
+      release();
+      await first;
+      await waitFor(() => form.loaded() && live.keys.get() !== null && live.claude.get() !== null && live.anti.get() !== null && live.openai.get() !== null);
+      await waitFor(() => count(srv, "GET", "/api/insights/usage") >= 1);
+      await tick(20);
+      assert.equal(count(srv, "GET", "/api/settings/accounts/keys"), 1, "opening OpenAI while reading sends one keys read");
+      assert.equal(count(srv, "GET", "/api/claude/accounts"), 1, "one Claude accounts read");
+      assert.equal(count(srv, "GET", "/api/settings/accounts/antigravity"), 1, "one Antigravity read");
+      assert.equal(count(srv, "GET", "/api/settings/accounts/openai"), 1, "one OpenAI read");
+      assert.equal(count(srv, "GET", "/api/insights/usage"), 1, "one usage read");
+    } finally {
+      sc.state.reset();
+    }
+  }
+});
+
 test("per-item reset on part switch: open confirms, action errors and the rename box close when switching away and back; sign-ins stay; reset clears them too", async () => {
   const { srv, sc } = await setup({ open: "claude" });
   const never = () => new Promise<never>(() => {});

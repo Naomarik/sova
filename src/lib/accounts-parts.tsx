@@ -55,7 +55,9 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
   const shownParts = (): readonly AccountPart[] => ACCOUNT_PARTS.filter((part) => part !== "antigravity" || live.anti.get()?.enabled === true);
   /** D2: Escape on an open kit confirm inside the panel closes ONLY that confirm and returns focus to the row button
    * that opened it (never the Settings dialog); the same stopPropagation/cancel shape as Merge Queue's turn-off
-   * confirm (src/lib/merge-queue-keys.ts), applied at the panel that owns every Accounts confirm. */
+   * confirm (src/lib/merge-queue-keys.ts), applied at the panel that owns every Accounts confirm. Known limit until
+   * Kit 187 owns Escape in ConfirmBox for every screen: this handler hears only keys inside the panel, so with focus
+   * outside it (for example the footer's Close button) Escape still closes Settings; Accounts drops this handler then. */
   const escapeConfirm = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
     const target = e.target as Element | null;

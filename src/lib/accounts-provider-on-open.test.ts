@@ -100,6 +100,9 @@ const foldSummaryProblems = (html: string, parts: readonly AccountPart[]): strin
     }
     if (!/\sdata-fold="exclusive"/.test(tag.attrs)) problems.push(`${name}'s fold summary isn't marked data-fold="exclusive"`);
     if (/\sdisabled(?:=""|\s|\/|$)/.test(tag.attrs)) problems.push(`${name}'s exclusive fold summary is disabled while the page reads`);
+    if (/\shidden(?:\s|=|\/|$)/.test(tag.attrs)) problems.push(`${name}'s exclusive fold summary is hidden (hidden attribute) while the page reads`);
+    if (/\saria-hidden="true"/.test(tag.attrs)) problems.push(`${name}'s exclusive fold summary is aria-hidden while the page reads`);
+    if (/\sstyle="[^"]*display\s*:\s*none/i.test(tag.attrs)) problems.push(`${name}'s exclusive fold summary is display:none while the page reads`);
   }
   if (expected.length && names.join("|") !== expected.join("|")) problems.push(`fold summaries are ${JSON.stringify(names)}, expected ${JSON.stringify(expected)} in order`);
   return problems;
@@ -203,10 +206,16 @@ test("accounts folds: every provider's exclusive summary is drawn and enabled wh
     assert.equal(summaries(readingHtml).filter((s) => s.open).map((s) => s.name).join(","), "Claude", "Claude's fold is open while reading");
     assert.ok(readingHtml.includes("[editor:claude]"), "the open part's body is drawn while reading (the screen is usable)");
     assert.ok(!readingHtml.includes("accounts-part-mark"), "no live status mark is drawn before the read (Kit 176 statusRead)");
-    // The check itself is not vacuous: a missing summary and a disabled summary are each problems.
-    assert.ok(foldSummaryProblems("", ACCOUNT_PARTS).some((p) => p.includes("Claude's exclusive fold summary isn't drawn")), "the check names a hidden fold");
+    // The check itself is not vacuous: a missing summary, a disabled summary, a hidden one and a display:none one are each problems.
+    assert.ok(foldSummaryProblems("", ACCOUNT_PARTS).some((p) => p.includes("Claude's exclusive fold summary isn't drawn")), "the check names a missing fold");
     const disabled = readingHtml.replace(/data-fold="exclusive"/, 'data-fold="exclusive" disabled');
     assert.ok(foldSummaryProblems(disabled, ACCOUNT_PARTS).some((p) => p.includes("is disabled")), "the check names a disabled fold");
+    const openaiSpanAt = readingHtml.indexOf('<span class="fold-summary-text">OpenAI</span>');
+    const openaiButtonAt = readingHtml.lastIndexOf("<button", openaiSpanAt);
+    const withOpenaiTag = (extra: string): string => readingHtml.slice(0, openaiButtonAt + 7) + extra + readingHtml.slice(openaiButtonAt + 7);
+    assert.ok(foldSummaryProblems(withOpenaiTag(" hidden"), ACCOUNT_PARTS).some((p) => p.includes("OpenAI") && p.includes("hidden")), "the check names a hidden summary");
+    assert.ok(foldSummaryProblems(withOpenaiTag(' style="display: none"'), ACCOUNT_PARTS).some((p) => p.includes("OpenAI") && p.includes("display:none")), "the check names a display:none summary");
+    assert.ok(foldSummaryProblems(withOpenaiTag(' aria-hidden="true"'), ACCOUNT_PARTS).some((p) => p.includes("OpenAI") && p.includes("aria-hidden")), "the check names an aria-hidden summary");
     // Antigravity is listed only while Experimental's Antigravity switch is on (ACC-001): unread or off, no fold and no mark.
     live.anti.set(null);
     const unread = renderPanel((part) => `[editor:${part}]`);

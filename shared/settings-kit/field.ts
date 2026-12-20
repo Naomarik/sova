@@ -852,14 +852,25 @@ export type RowCopy<T> = {
       /**
        * A model setting that may hold none: how its row offers "none".
        * - `form: "cards"` (left out): the two cards: `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the
-       *   picker, nothing picked until a whole choice is (the row's own state).
+       *   picker, nothing picked until a whole choice is (the row's own state); a declared `seed` (item 169) stages
+       *   that filled choice at once, before the picker opens (Decisions' fallbackOn(true) literal claude-code).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
        *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
        *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
       none?:
-        | { form?: "cards"; none: OptionCopy; some: OptionCopy }
+        | {
+            form?: "cards";
+            none: OptionCopy;
+            some: OptionCopy;
+            /**
+             * Item 169: the model choice staged when "A model" is chosen, before the picker opens — the same
+             * ModelNoneSeed as the switch form: plain-data 101 templates filled from the row's `RowProps.values` map
+             * (literal strings work too; `model`/`effort` left out are ""). Only on a worker picker's none.
+             */
+            seed?: ModelNoneSeed;
+          }
         | {
             form: "switch";
             label: string;

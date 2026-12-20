@@ -251,6 +251,8 @@ export const ROW_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", n
 export const NONE_SEED_FN: ModelNoneSeed = { backend: (p: { backend: string }) => p.backend };
 // @ts-expect-error a seed's backend is a string template, never a number
 export const NONE_SEED_BAD_BACKEND: ModelNoneSeed = { backend: 1 };
+// Item 169: the CARDS none takes the same seed (a literal seed works: Decisions' fallbackOn(true) claude-code).
+export const ROW_CARDS_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } };
 // Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
 // the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
 export const EDIT_PART_VARIANTS: ActionPartSpec = {

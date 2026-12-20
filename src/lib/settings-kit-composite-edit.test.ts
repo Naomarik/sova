@@ -37,7 +37,15 @@ const COMP = setting<Doc>({
   followers,
   parts: [
     { key: "new", label: "New Profile", edit: { stages: ["rows", "library"] } },
-    { key: "fallback", label: "Add Fallback", variants: ["Remove Fallback"], edit: { stages: ["library"] } },
+    {
+      key: "fallback",
+      label: "Add Fallback",
+      edit: { stages: ["library"] },
+      editVariants: [
+        { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+        { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } },
+      ],
+    },
     { key: "use", label: "Use {name}", variants: ["Use Default"], edit: { stages: ["rows"] } },
     {
       key: "reset",
@@ -118,6 +126,24 @@ describe("composite edit actions (item 156)", () => {
     assert.throws(() => comp({ key: "p", label: "P", edit: { stages: ["rows"], effect: { route: "profiles/mine" } } }), /effect route "profiles\/mine" needs a path starting with \//);
     assert.throws(() => comp({ key: "p", label: "P", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } }), /effect method "DELETE": only POST or PUT is allowed/);
     assert.throws(() => comp({ key: "p", label: "P", edit: { stages: ["rows"], effect: { route: "/x", body: { f: () => 1 } } } }), /effect body "f" must be plain data/);
+    // Item 160: an edit part's declared variants each have their own id, label and declared change.
+    assert.throws(() => comp({ key: "p", label: "P", edit: { stages: ["rows"] }, editVariants: [{ id: "bogus", label: "B", edit: { stages: ["rows"] } }] }), /variant id "bogus" isn't one of add, remove/);
+    assert.throws(
+      () =>
+        comp({
+          key: "p",
+          label: "P",
+          edit: { stages: ["rows"] },
+          editVariants: [
+            { id: "add", label: "A", edit: { stages: ["rows"] } },
+            { id: "add", label: "B", edit: { stages: ["rows"] } },
+          ],
+        }),
+      /names variant "add" twice/,
+    );
+    assert.throws(() => comp({ key: "p", label: "P", edit: { stages: ["rows"] }, editVariants: [{ id: "add", label: " ", edit: { stages: ["rows"] } }] }), /variant "add" has no label/);
+    assert.throws(() => comp({ key: "p", label: "P", edit: { stages: ["rows"] }, editVariants: [{ id: "add", label: "A", edit: { stages: [] } }] }), /edit part "p" variant "add" names no stages/);
+    assert.throws(() => comp({ key: "p", label: "P", editVariants: [{ id: "add", label: "A", edit: { stages: ["rows"] } }] }), /declares editVariants but no edit/);
   });
 
   test("string render: the button carries <setting>#<part>, data-edit-part, the declared label or a filled variant, its look and its disabled reason", async () => {
@@ -128,6 +154,14 @@ describe("composite edit actions (item 156)", () => {
     assert.match(out, /^<button type="button" class="button button-sm" data-item="organizations\.r2-comp-edit#new" data-edit-part="organizations\.r2-comp-edit"[^>]*>New Profile<\/button>/);
     // A declared variant (Add/Remove Fallback, one flipping button): the label or the variant is the declared word.
     assert.match(html(() => ce.CompositeEditButton({ field, part: "fallback", stage })), />Add Fallback<\/button>/);
+    // Item 160: a declared variant draws its own label and marks which variant it is; an undeclared variant throws.
+    const remove = html(() => ce.CompositeEditButton({ field, part: "fallback", variant: "remove", stage }));
+    assert.match(remove, /data-item="organizations\.r2-comp-edit#fallback"/);
+    assert.match(remove, /data-edit-variant="remove"/);
+    assert.match(remove, />Remove Fallback<\/button>/);
+    assert.match(html(() => ce.CompositeEditButton({ field, part: "fallback", variant: "add", stage })), />Add Fallback<\/button>/);
+    assert.throws(() => ce.CompositeEditButton({ field, part: "fallback", variant: "bogus", stage }), /organizations\.r2-comp-edit#fallback has no declared variant "bogus" \(declared: add, remove\)/);
+    assert.throws(() => ce.CompositeEditButton({ field, part: "new", variant: "remove", stage }), /organizations\.r2-comp-edit#new has no declared variant "remove" \(it declares no variants\)/);
     // A template label: filled from the plain-data values; unfilled, the placeholder-free variant is shown.
     assert.match(html(() => ce.CompositeEditButton({ field, part: "use", stage, values: { name: "Mine" } })), />Use Mine<\/button>/);
     assert.match(html(() => ce.CompositeEditButton({ field, part: "use", stage })), />Use Default<\/button>/);
@@ -141,6 +175,28 @@ describe("composite edit actions (item 156)", () => {
     assert.throws(() => ce.CompositeEditButton({ field, part: "nope", stage }), /settings kit: organizations\.r2-comp-edit#nope is not a declared part of organizations\.r2-comp-edit/);
     assert.throws(() => editPartDecl(COMP as never, "nope"), /is not a declared part/);
     assert.throws(() => ce.CompositeEditButton({ field, part: "reset", stage, values: {} }), /organizations\.r2-comp-edit#reset's effect body needs a value for \{key\}/);
+  });
+
+  test("item 160: each declared variant is its own binding with its own label and declared change", async () => {
+    clearEditEffects();
+    const { form, state } = await editForm(start);
+    const field = form.field(DOC as never);
+    assert.equal(editPartDecl(COMP as never, "fallback", undefined, "remove").label, "Remove Fallback");
+    assert.equal(editPartDecl(COMP as never, "fallback", undefined, "remove").variant, "remove");
+    const remove = createEditPart(field, "fallback", {
+      variant: "remove",
+      stage: (whole) => {
+        const doc = whole[DOC] as Doc;
+        return { [DOC]: { ...doc, library: {} } };
+      },
+    });
+    assert.equal(remove.decl.label, "Remove Fallback");
+    assert.equal(remove.decl.variant, "remove");
+    assert.deepEqual(remove.decl.edit, { stages: ["library"] });
+    assert.equal(remove.decl.id, `${DOC}#fallback`);
+    remove.press();
+    assert.deepEqual((field.value() as Doc).library, {});
+    assert.deepEqual(state.requests, [], "the variant's press stages through the field binding and sends nothing");
   });
 
   test("a press stages its declared change through the field binding(s) and sends nothing; the declared effect runs at save only", async () => {

@@ -320,7 +320,15 @@ test("item 75: a section's head reset names its own settings and a label, and it
 
 test("item 156: Profiles' composite edit actions are declared parts of its composites, with what each stages and Reset's save effect", () => {
   const partsOf = (id: string) => {
-    const d = declOf(id as never) as { parts?: readonly { key: string; label: string; variants?: readonly string[]; edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[] };
+    const d = declOf(id as never) as {
+      parts?: readonly {
+        key: string;
+        label: string;
+        variants?: readonly string[];
+        edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } };
+        editVariants?: readonly { id: string; label: string; edit: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[];
+      }[];
+    };
     return (d.parts ?? [])
       .filter((p) => p.edit !== undefined)
       .map((p) => ({
@@ -329,6 +337,16 @@ test("item 156: Profiles' composite edit actions are declared parts of its compo
         ...(p.variants !== undefined ? { variants: [...p.variants] } : {}),
         stages: [...p.edit!.stages],
         ...(p.edit!.effect !== undefined ? { effect: p.edit!.effect } : {}),
+        ...(p.editVariants !== undefined
+          ? {
+              editVariants: p.editVariants.map((v) => ({
+                id: v.id,
+                label: v.label,
+                stages: [...v.edit.stages],
+                ...(v.edit.effect !== undefined ? { effect: v.edit.effect } : {}),
+              })),
+            }
+          : {}),
       }));
   };
   assert.deepEqual(partsOf("profiles.yours"), [
@@ -343,7 +361,15 @@ test("item 156: Profiles' composite edit actions are declared parts of its compo
     { mark: "profiles.yours#delete", label: "Delete", stages: ["rows", "library"] },
   ]);
   assert.deepEqual(partsOf("profiles.helpers"), [
-    { mark: "profiles.helpers#fallback", label: "Add Fallback", variants: ["Remove Fallback"], stages: ["library"] },
+    {
+      mark: "profiles.helpers#fallback",
+      label: "Add Fallback",
+      stages: ["library"],
+      editVariants: [
+        { id: "add", label: "Add Fallback", stages: ["library"] },
+        { id: "remove", label: "Remove Fallback", stages: ["library"] },
+      ],
+    },
     { mark: "profiles.helpers#choose-helpers", label: "Choose Helpers", stages: ["rows", "library"] },
     { mark: "profiles.helpers#choose-models", label: "Choose Models", stages: ["library"] },
   ]);

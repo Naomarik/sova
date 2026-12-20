@@ -116,7 +116,18 @@ export const PROFILES = screen("profiles", {
     save: "staged",
     // Item 156: the composite editor's edit actions, declared parts (staged through the field binding; the form saves).
     parts: [
-      { key: "fallback", label: "Add Fallback", variants: ["Remove Fallback"], find: false, edit: { stages: ["library"] } },
+      // Item 160: the flip between adding a fallback and removing it declares both variants, each with its own
+      // label and declared staged change (both stage the library key).
+      {
+        key: "fallback",
+        label: "Add Fallback",
+        find: false,
+        edit: { stages: ["library"] },
+        editVariants: [
+          { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+          { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } },
+        ],
+      },
       { key: "choose-helpers", label: "Choose Helpers", find: false, edit: { stages: ["rows", "library"] } },
       { key: "choose-models", label: "Choose Models", find: false, edit: { stages: ["library"] } },
     ],

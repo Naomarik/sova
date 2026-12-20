@@ -80,7 +80,7 @@ test("the screen draws Make Default, Use Default Add-Ons and Use Default Model a
   const m = await mounted();
   const models = m.draw();
   const starts = clean(renderToString(() => startsModule.StartsView({ forms: [m.form] })));
-  const details = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "team", form: m.form, lib: "other", role: "coordinator", label: "Coordinator", readOnly: false })));
+  const details = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "team", form: m.form, lib: "other", teamRole: "coordinator", label: "Coordinator", readOnly: false })));
   for (const [html, mark, field, label] of [
     [models, "profiles.default#make-default", "profiles.default", "Make Default"],
     [details, "profiles.helpers#use-default-model", "profiles.helpers", "Use Default Model"],

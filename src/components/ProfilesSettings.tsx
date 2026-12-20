@@ -793,7 +793,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                       <div class="profile-model-row" classList={{ "is-open": isOpen(role) }} id={`profiles-row-${role}`}>
                         <RowToggle label={name} open={isOpen(role)} form={form()} onToggle={() => setOpen(role, !isOpen(role))} />
                         <Show when={isOpen(role)}>
-                          <LazyRowDetails kind="team" form={form()} lib={lib()!} role={role} label={name} readOnly={readOnly()} unchecked={unchecked()} />
+                          <LazyRowDetails kind="team" form={form()} lib={lib()!} teamRole={role} label={name} readOnly={readOnly()} unchecked={unchecked()} />
                         </Show>
                       </div>
                     );

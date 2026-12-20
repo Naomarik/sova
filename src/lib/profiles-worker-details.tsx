@@ -36,7 +36,7 @@ type WorkerDetailsBase = { form: FormBinding<any>; lib: string; readOnly: boolea
 export type WorkerDetailsProps = WorkerDetailsBase &
   (
     | { kind: "delegate"; route: DelegateRouteKey; label: string }
-    | { kind: "team"; role: "coordinator" | "monitor"; label: string }
+    | { kind: "team"; teamRole: "coordinator" | "monitor"; label: string }
     | { kind: "review"; id: "spec" | "reviewer" }
   );
 
@@ -105,11 +105,11 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
       <Show when={teams()}>
         {(t) => (
           <div class="profile-model-more">
-            <WorkerRow field={part((l) => teamPrimaryPart(l, props.role)) as never} form={form()} label={props.label} unchecked={props.unchecked} />
-            <Show when={t()[props.role].fallback}>
-              <WorkerRow field={part((l) => teamFallbackPart(l, props.role)) as never} form={form()} label="Fallback" fallback unchecked={props.unchecked} />
+            <WorkerRow field={part((l) => teamPrimaryPart(l, props.teamRole)) as never} form={form()} label={props.label} unchecked={props.unchecked} />
+            <Show when={t()[props.teamRole].fallback}>
+              <WorkerRow field={part((l) => teamFallbackPart(l, props.teamRole)) as never} form={form()} label="Fallback" fallback unchecked={props.unchecked} />
             </Show>
-            <Show when={props.role === "monitor"}>
+            <Show when={props.teamRole === "monitor"}>
               <div class="subagent-editor-sub">
                 <div class="settings-team-numbers">
                   <NumberRow field={part((l) => teamNumberPart(l, "contextPct")) as never} copy={{ hint: TEAM_NUMBERS.contextPct.hint }} />
@@ -124,7 +124,7 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
                 </Show>
               </div>
             </Show>
-            <Show when={props.role === "coordinator"}>
+            <Show when={props.teamRole === "coordinator"}>
               <div class="subagent-editor-sub">
                 <span class="subagent-editor-route-name">Handover</span>
                 <div class="settings-team-numbers">
@@ -132,16 +132,16 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
                 </div>
               </div>
             </Show>
-            <details class="overseer-fold subagent-editor-instructions" open={profilesOpenRowsNow().includes(`fold-${props.role}`)}>
+            <details class="overseer-fold subagent-editor-instructions" open={profilesOpenRowsNow().includes(`fold-${props.teamRole}`)}>
               <summary class="overseer-fold-summary">
                 <span class="overseer-fold-label">Instructions</span>
                 <span class="overseer-fold-meta">
-                  {t()[props.role].role || "No role name"} · {t()[props.role].instructions.trim() ? "extra instructions set" : "no extra instructions"}
+                  {t()[props.teamRole].role || "No role name"} · {t()[props.teamRole].instructions.trim() ? "extra instructions set" : "no extra instructions"}
                 </span>
               </summary>
               <div class="overseer-fold-body">
-                <TextRow field={part((l) => teamRolePart(l, props.role)) as never} />
-                <TextRow field={part((l) => teamInstructionsPart(l, props.role)) as never} copy={{ hint: `Added to the ${props.role}'s standing instructions in every new team.` }} />
+                <TextRow field={part((l) => teamRolePart(l, props.teamRole)) as never} />
+                <TextRow field={part((l) => teamInstructionsPart(l, props.teamRole)) as never} copy={{ hint: `Added to the ${props.teamRole}'s standing instructions in every new team.` }} />
               </div>
             </details>
             <Show when={!props.readOnly}>

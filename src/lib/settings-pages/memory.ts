@@ -48,6 +48,9 @@ export const PAGE = {
               form: "switch",
               label: "Fallback",
               offLine: "No fallback: when the primary can't run, summaries wait until it can.",
+              // Kit 163/169: turning Fallback on stages fallbackFor(primary) = the primary's backend, model and effort
+              // blank (master MemorySettings.tsx:121, delegate-form.ts:212-213); the backend comes from MEMORY_VALUES.
+              seed: { backend: "{backend}" },
             },
           },
         },

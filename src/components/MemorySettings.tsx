@@ -35,6 +35,11 @@ export const MEMORY_ROW_DRAWERS = { model: MODEL_ROW_DRAWER, select: CHOICE_OUTS
 export const MEMORY_VALUES = {
   "memory.size-uniichat": (value: unknown) => ({ range: sizeLabel("uniichat", Number(value)), tokens: uniichatTokens(Number(value)) }),
   "memory.size-zoomable": (value: unknown) => ({ range: sizeLabel("zoomable", Number(value)) }),
+  // Kit 169: the fallback's seed starts on the primary's backend (master MemorySettings.tsx:121, delegate-form.ts:212-213).
+  "memory.fallback": () => {
+    const primary = memoryForm.field("memory.summarizer").value();
+    return { backend: primary?.backend ?? "claude-code" };
+  },
 };
 
 /**

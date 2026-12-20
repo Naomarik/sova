@@ -10,9 +10,9 @@
 // → Mesh's own form (src/lib/mesh-draft.ts) — no reload, no timer. A page that keeps its first read fails here.
 // Time (R6): under a second; Solid's browser build and the Mesh form's modules are the whole import.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import ts from "typescript";
+import { bootUniversal, rewriteDynamicImports } from "./universal-mount.test.helper";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const server = {
@@ -94,6 +94,8 @@ globalThis.fetch = (async (input: unknown, init?: { method?: string; body?: unkn
     server.setupReads++;
     return json({ connected: keysOnly() ? "no" : "yes", claude: { program: true, signedIn: !keysOnly() } });
   }
+  if (path === "/api/settings/accounts/antigravity") return json({ enabled: true, status: null, usage: null, checking: false });
+  if (path === "/api/settings/claude-status") return json({});
   return new Response("no route", { status: 404 });
 }) as typeof fetch;
 
@@ -215,22 +217,54 @@ test("an already-open Accounts page follows changed subscriptions alone, without
   }
 });
 
-/** Whether a `.tsx` module calls `name`, read from its syntax tree (formatting or a rename elsewhere doesn't break it). */
-function callsFunction(file: URL, name: string): boolean {
-  const source = ts.createSourceFile(file.pathname, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let found = false;
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) found = true;
-    if (!found) ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
-}
-
-test("the Accounts screen's own modules use these follows", () => {
-  // The rebuilt screen (src/components/AccountsSettings.tsx): the same four reads' follows, wired to its live parts.
-  const settings = new URL("../components/AccountsSettings.tsx", import.meta.url);
-  for (const name of ["followMeshHostName", "followMeshSubscriptions", "followMeshLogins", "followAccountSetupSubscriptions"])
-    assert.ok(callsFunction(settings, name), `AccountsSettings calls ${name}`);
-  assert.ok(callsFunction(new URL("./account-setup.ts", import.meta.url), "followMeshSubscriptions"), "account setup follows subscriptions");
+test("the mounted AccountsSettings follows mesh host name, logins and subscriptions with the screen's own reads", async () => {
+  await reset();
+  const savedStorage = (globalThis as Record<string, unknown>).localStorage;
+  (globalThis as Record<string, unknown>).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const env = await bootUniversal();
+  try {
+    // The screen's lazy provider chunks load through its own import()s (rewritten to the compiler's modules).
+    const shellPath = env.compilePath(new URL("./accounts-shell.tsx", import.meta.url));
+    rewriteDynamicImports(
+      shellPath,
+      Object.fromEntries(
+        ["claude", "openai", "antigravity", "keys", "fireworks", "other"].map((p) => [
+          `./accounts-part-${p}`,
+          pathToFileURL(env.compilePath(new URL(`./accounts-part-${p}.tsx`, import.meta.url))).href,
+        ]),
+      ),
+    );
+    const accounts = await env.importModule(new URL("../components/AccountsSettings.tsx", import.meta.url));
+    const dispose = env.mount(accounts, "AccountsSettings");
+    await env.until("the mounted Accounts screen reads its accounts and keys", () => server.accountsReads >= 1 && server.keysReads >= 1);
+    await settle();
+    // Host name: followMeshHostName(refetchClaude) reads the Claude accounts again only.
+    let before = counts();
+    meshForm.field("mesh.host-name").input("new-box");
+    assert.deepEqual(await meshForm.save(), { status: "saved", notes: [] });
+    await settle();
+    assert.deepEqual(counts(), { accounts: before.accounts + 1, openai: before.openai, keys: before.keys, setup: before.setup }, "host name: the accounts read follows alone");
+    // Logins switch: followMeshLogins(refetchKeys) reads the keys again only.
+    before = counts();
+    meshForm.field("mesh.sync-logins").pick(false);
+    assert.deepEqual(await meshForm.save(), { status: "saved", notes: [] });
+    await settle();
+    assert.deepEqual(counts(), { accounts: before.accounts, openai: before.openai, keys: before.keys + 1, setup: before.setup }, "logins switch: the keys read follows alone");
+    // Subscriptions: followMeshSubscriptions(refetchClaude/refetchOpenai) and followAccountSetupSubscriptions read accounts and setup.
+    before = counts();
+    meshForm.field("mesh.subscriptions").pick("api-keys");
+    assert.deepEqual(await meshForm.save(), { status: "saved", notes: [] });
+    await settle();
+    assert.deepEqual(counts(), { accounts: before.accounts + 1, openai: before.openai, keys: before.keys, setup: before.setup + 1 }, "subscriptions: the accounts and account setup reads follow");
+    // A change to another part (the mesh state saved elsewhere) with no setting change reads nothing again.
+    before = counts();
+    setMeshState((await fetchMesh()) as never);
+    await settle();
+    assert.deepEqual(counts(), before, "a mesh read that changes no followed setting reads nothing again");
+    dispose();
+  } finally {
+    env.cleanup();
+    if (savedStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+    else (globalThis as Record<string, unknown>).localStorage = savedStorage;
+  }
 });

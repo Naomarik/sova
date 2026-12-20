@@ -2,8 +2,8 @@
 // Settings → Keyboard desk 6 fixes on the live factory (src/lib/keyboard-screen.tsx) over its form: K1 Enter on
 // Cancel creates nothing; K2 switching the set stops the row's recorder explicitly (Kit 100b stop path); K3 a
 // failed save is drawn once in today's words with no raw reason (key save and Delete Set) and Delete keeps its
-// sentence and pick; S1 starting one item closes the others; S6 the screen wires its actions into PageView and
-// resets on cleanup; R7 Undo restores exactly, clears its offer and handles refusals.
+// sentence and pick; S1 starting one item closes the others; R7 Undo restores exactly, clears its offer and handles
+// refusals.
 // Time (R6): 1.5-3.5 s fresh (about 1.2 s quiet): the screen's TSX compiled for Solid's SSR build (about 1 s, cached
 // by content) and the in-process route; the stand-in tests alone are milliseconds.
 import { dropScratchAgentDir } from "../../server/testing/scratch-agent-dir";
@@ -326,39 +326,7 @@ test("S2: Delete Set's confirm is a full-width card below the actions by class a
   assert.match(css, /\.kb-set-actions \.confirm,\s*\n\.kb-foot \.confirm \{[^}]*border: var\(--stroke-thin\) solid var\(--color-border\)/, "the confirm keeps its card border");
 });
 
-test("S6: the screen's action and row-confirm bindings clear at a visit's end, and its reset clears the screen state and the form", async () => {
-  const { s, form, sc } = await setup();
-  render(form);
-  const { endVisit } = (await import(pathToFileURL(compileSsr(fileURLToPath(new URL("../components/form/page.tsx", import.meta.url)))).href)) as {
-    endVisit(forms: readonly unknown[], actions?: readonly unknown[]): void;
-  };
-  // A failed action leaves its error on the binding; Reset All Keys' confirm and a judged key's row confirm are open.
-  s.failPut = { status: 500, body: { error: "disk full." } };
-  await sc.actions["keyboard.delete-set"]!.press(() => Promise.resolve(true));
-  assert.ok(sc.actions["keyboard.delete-set"]!.error() !== null, "the failed delete left its error on the action binding");
-  let releaseAsk!: (v: boolean) => void;
-  const askingReset = sc.actions["keyboard.reset-all"]!.press(() => new Promise<boolean>((r) => (releaseAsk = r)));
-  assert.ok(sc.actions["keyboard.reset-all"]!.asking() !== null, "Reset All Keys' confirm is open on its binding");
-  sc.judgeKey("session.new", "Alt+O");
-  const rowConfirm = sc.confirms["keyboard.sets#confirm:session.new"]!;
-  assert.ok(rowConfirm.asking() !== null, "the judged key's row confirm is open");
-  // The page's visit end clears every action's error and every open action/row confirm, given the screen's bindings.
-  endVisit([form], [...Object.values(sc.actions), ...Object.values(sc.confirms)]);
-  assert.equal(sc.actions["keyboard.delete-set"]!.error(), null, "the action error is cleared at the visit's end");
-  assert.equal(sc.actions["keyboard.reset-all"]!.asking(), null, "the action confirm is closed at the visit's end");
-  assert.equal(rowConfirm.asking(), null, "the row confirm is closed at the visit's end");
-  releaseAsk(false);
-  await askingReset;
-  // Leaving or closing resets the screen's own state and the form (what the component's cleanup calls).
-  sc.startRename();
-  assert.ok(sc.naming() !== null);
-  field(form, "keyboard.set").pick({ id: "default", name: "Default" });
-  sc.reset();
-  form.reset();
-  assert.equal(sc.naming(), null, "reset closes naming");
-  assert.equal(sc.judged(), null, "reset clears the judged key");
-  assert.equal(form.field("keyboard.set").value() ?? null, null, "the form reset drops the picked set");
-});
+
 
 test("R7 Undo: restores the set exactly, clears its offer on use/save/pick/another window's save, and handles refusals", async () => {
   const older: KSet = { id: "laptop", name: "Laptop", defaults: { ...KEY_DEFAULTS, "session.new": "Alt+J" }, overrides: { "go.usage": "g x" } };

@@ -5,6 +5,7 @@
 // and a mounted TextField in the DOM shim whose input event is undone while readOnly. Time (R6): ~0.5-2.5 s fresh.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { bootUniversal } from "./universal-mount.test.helper";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
@@ -72,19 +73,10 @@ test("held save: the box is readOnly, the box and the draft keep 5; after releas
   assert.deepEqual([ed.form.saving(), ed.draw().value, ed.draw().readOnly], [false, "5", false], "after release: saved, box reads 5, editable");
 });
 test("Box's onInput calls boxInput: an input event on a readOnly box is undone and applies nothing; an editable one applies", async () => {
-  const { createTestDom, installTestDom, createUniversalCompiler, makeNode, findAll, fireBubble } = await import("./test-dom-shim.test.helper");
-  const doc = createTestDom();
-  const restore = installTestDom(doc);
-  const compiler = createUniversalCompiler(process.cwd());
+  const { fireBubble } = await import("./test-dom-shim.test.helper");
+  const env = await bootUniversal();
   try {
-    const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
-    const [formMod, shim, solid] = await Promise.all([
-      import(pathToFileURL(compiler.compile(join(ROOT, "src", "components", "form", "index.tsx"))).href),
-      import(compiler.shimUrl),
-      import(solidUrl) as Promise<typeof import("solid-js")>,
-    ]);
-    const root = makeNode(doc, "root");
-    doc.setRoot(root);
+    const formMod = await env.importModule(new URL("../components/form/index.tsx", import.meta.url));
     let value = "5";
     let readOnly = true;
     const applied: string[] = [];
@@ -102,8 +94,8 @@ test("Box's onInput calls boxInput: an input event on a readOnly box is undone a
         return (raw: string) => void applied.push(raw);
       },
     };
-    shim.insert(root, () => shim.createComponent(formMod.TextField as never, props as never));
-    const input = findAll(root, (n: { kind?: string; tag?: string }) => n.kind === "el" && n.tag === "input")[0] as unknown as { value: string } | undefined;
+    env.mount(formMod, "TextField", props);
+    const input = env.findAll((n) => n.kind === "el" && n.tag === "input")[0] as unknown as { value: string } | undefined;
     assert.ok(input, "the text box is drawn");
     input.value = "57";
     fireBubble(input as never, ["onInput"], { type: "input", currentTarget: input as never });
@@ -115,7 +107,6 @@ test("Box's onInput calls boxInput: an input event on a readOnly box is undone a
     assert.equal(input.value, "57", "typing into the editable box keeps what was typed");
     assert.deepEqual(applied, ["57"], "the editable box applies the typed value");
   } finally {
-    restore();
-    compiler.dispose();
+    env.cleanup();
   }
 });

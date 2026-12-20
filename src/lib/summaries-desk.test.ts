@@ -16,13 +16,13 @@
 // Time (R6): about 0.6 s fresh alone once the shared SSR compile cache is warm.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AutoTitleOutcome, DelegateOptions, SessionTitleSettings, SessionTitleSettingsInfo, SummarizerSettings, SummarizerSettingsInfo } from "../../shared/protocol";
 import type { SummariesModelList } from "./summaries-state";
 import { cacheModelPolicy, EMPTY_POLICY } from "./model-policy";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
 import "./settings-kit/all-declarations.test.helper";
+import { bootUniversal } from "./universal-mount.test.helper";
 
 const DEEPSEEK = { backend: "pi" as const, model: "ollama-cloud/deepseek-v4.1-flash" };
 const SONNET = { backend: "claude-code" as const, model: "claude-sonnet-5-5" };
@@ -420,38 +420,19 @@ test("the mounted SummariesSettings hands PageView its live offer and actions: a
   server.s.dryFail = null;
   server.s.pressFail = null;
   state.setSummariesModelList(null);
-  const { createTestDom, installTestDom, createUniversalCompiler, makeNode, findAll } = await import("./test-dom-shim.test.helper");
-  const doc = createTestDom();
-  const restore = installTestDom(doc);
-  const compiler = createUniversalCompiler(process.cwd());
+  const env = await bootUniversal();
   try {
-    const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
-    const [mod, shim, solid] = await Promise.all([
-      import(pathToFileURL(compiler.compile(join(import.meta.dirname, "..", "components", "SummariesSettings.tsx"))).href),
-      import(compiler.shimUrl),
-      import(solidUrl) as Promise<typeof import("solid-js")>,
-    ]);
-    const root = makeNode(doc, "root");
-    doc.setRoot(root);
-    let dispose!: () => void;
-    solid.createRoot((d) => {
-      dispose = d;
-      shim.insert(root, () => shim.createComponent(mod.SummariesSettings as never, {}));
-    });
-    const mark = (id: string) => findAll(root, (n: { kind?: string; props?: Record<string, unknown> }) => n.kind === "el" && n.props?.["data-item"] === id);
-    const end = Date.now() + 3000;
-    while (mark("summaries.titles-primary#options-unchecked").length === 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 5));
-    assert.ok(mark("summaries.titles-primary#options-unchecked").length > 0, "a failed delegate-options read draws the couldn't-check banner through the screen's live offer read");
+    const mod = await env.importModule(new URL("../components/SummariesSettings.tsx", import.meta.url));
+    const dispose = env.mount(mod, "SummariesSettings");
+    await env.until("a failed delegate-options read draws the couldn't-check banner through the screen's live offer read", () => env.mark("summaries.titles-primary#options-unchecked").length > 0);
     server.s.pressFail = { status: 422, error: "The model couldn't answer" };
     await draft.pressShorten();
     assert.equal(draft.shortenAction.error()?.message, "The model couldn't answer");
     dispose();
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-    assert.equal(draft.shortenAction.error(), null, "the mounted page's visit end cleared the Shorten error (PageView was handed the screen's actions)");
+    await env.until("the mounted page's visit end cleared the Shorten error", () => draft.shortenAction.error() === null);
   } finally {
     server.s.pressFail = null;
-    restore();
-    compiler.dispose();
+    env.cleanup();
   }
 });
 

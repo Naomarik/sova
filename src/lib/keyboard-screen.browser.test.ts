@@ -12,6 +12,7 @@
 // Time (R6): 2-4 s fresh (about 2.5 s quiet): babel-preset-solid compiles the screen/kit .tsx graph for the universal
 // renderer once per run (no browser, no socket; the tests themselves are milliseconds).
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -89,12 +90,16 @@ type KSet = { id: string; name: string; defaults: Record<string, unknown>; overr
 let serverSets: KSet[] = [];
 let revision = 0;
 let puts = 0;
+let putFail: { status: number; body: unknown } | null = null;
+let putGate: Promise<void> | null = null;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
   if (url.includes("/api/settings/keybindings")) {
     if (!init?.method || init.method === "GET") return Response.json({ state: "ok", revision, document: { sets: serverSets } });
     if (init.method === "PUT") {
+      if (putGate) await putGate;
+      if (putFail) return Response.json(putFail.body as object, { status: putFail.status });
       puts++;
       const body = JSON.parse(String(init.body)) as { document: { sets: KSet[] } };
       serverSets = body.document.sets;
@@ -124,8 +129,13 @@ const shimMod = (await import(compiler.shimUrl)) as {
 const screenMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/lib/keyboard-screen.tsx"))).href)) as {
   keyboardScreen: (forms: readonly unknown[], t?: unknown, cells?: unknown, o?: Record<string, unknown>) => Record<string, any>;
 };
-const componentMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/components/KeyboardSettings.tsx"))).href)) as {
+// Test-only probe: expose the screen module's live form and screen state in the compiled temp module so a mounted
+// disposal test can assert the component's own cleanup cleared them (no product code changes).
+const componentPath = compiler.compile(join(ROOT, "src/components/KeyboardSettings.tsx"));
+writeFileSync(componentPath, `${readFileSync(componentPath, "utf8")}\nexport const __probe = { form: _form, live: LIVE };\n`);
+const componentMod = (await import(pathToFileURL(componentPath).href)) as {
   KeyboardSettingsSection: (props: Record<string, unknown>) => unknown;
+  __probe: { form: { dirty(): boolean; error(): unknown; saving(): boolean; field(id: string): { value(): unknown; pick(v: unknown): void } }; live: { actions: Record<string, any>; confirms: Record<string, any> } };
 };
 
 const DEFAULT_SET: KSet = { id: "default", name: "Default", defaults: {}, overrides: { "session.new": "Alt+Y" } };
@@ -440,5 +450,63 @@ test("R2: clicking another row's key while a judged confirm is open closes the c
   } finally {
     keyCaptureClock.set = realClockSet;
     dispose();
+  }
+});
+
+test("mounted KeyboardSettings disposal clears a failed action error, an open row confirm and a dirty form", { timeout: 20_000 }, async () => {
+  serverSets = [{ ...DEFAULT_SET, overrides: { ...DEFAULT_SET.overrides } }];
+  revision = 0;
+  puts = 0;
+  putFail = null;
+  stored.clear();
+  const root: DomNode = { kind: "el", tag: "root", props: {}, children: [], parent: null, id: "", value: "" };
+  doc.setRoot(root);
+  doc.activeElement = null;
+  const dispose = solid.createRoot((d) => {
+    shimMod.insert(root, () => shimMod.createComponent(componentMod.KeyboardSettingsSection, {}));
+    return d;
+  });
+  const probe = componentMod.__probe;
+  try {
+    await until("Keyboard rows read", () => byMark(root, "keyboard.sets#session.new").length > 0);
+    await tick();
+    // A failed action leaves its error on the screen's action binding (deleting the only set is refused).
+    await probe.live.actions["keyboard.delete-set"]!.press(() => Promise.resolve(true));
+    assert.ok(probe.live.actions["keyboard.delete-set"]!.error() !== null, "the refused delete left its error on the action binding");
+    // A failed save leaves its error on the form and draws the failed action line.
+    putFail = { status: 500, body: { error: "disk full." } };
+    mouseClick(doc, byMark(root, "keyboard.new-set#start")[0]!);
+    await until("naming form drawn", () => !!doc.getElementById("kb-set-name"));
+    typeText(doc.getElementById("kb-set-name")!, "Desk Failed");
+    await tick();
+    keyDown(doc.getElementById("kb-set-name")!, "Enter");
+    await until("the failed save leaves the form error and the failed line", () => probe.form.error() !== null && byMark(root, "keyboard.sets#failed").length > 0);
+    putFail = null;
+    // A judged key raises its row confirm through the mounted row recorder.
+    const keyBtn = rowButton(root, "session.new");
+    mouseClick(doc, keyBtn);
+    await until("recording starts", () => keyBtn.props!["aria-pressed"] === true);
+    pressWindowKey("o", "KeyO", { altKey: true });
+    await until("judged confirm drawn", () => byMark(root, "keyboard.sets#confirm").length > 0);
+    assert.ok(probe.live.confirms["keyboard.sets#confirm:session.new"]!.asking() !== null, "the row confirm is open");
+    // A held write keeps the form dirty until it settles: the change is a picked key override (immediate save).
+    let releasePut!: () => void;
+    putGate = new Promise<void>((r) => (releasePut = r));
+    const sets = probe.form.field("keyboard.sets").value() as KSet[];
+    probe.form.field("keyboard.sets").pick(sets.map((x, i) => (i === 0 ? { ...x, overrides: { ...x.overrides, "session.new": "Alt+J" } } : x)));
+    await until("the held save leaves the form dirty", () => probe.form.dirty() && probe.form.saving());
+    // Disposing the mounted screen runs its own cleanup: the action error, the row confirm and the dirty form clear.
+    dispose();
+    await until("disposal cleared the action error", () => probe.live.actions["keyboard.delete-set"]!.error() === null);
+    assert.equal(probe.live.confirms["keyboard.sets#confirm:session.new"]!.asking(), null, "disposal closed the row confirm");
+    assert.equal(probe.form.dirty(), false, "disposal reset the dirty form");
+    assert.equal(probe.form.error(), null, "disposal cleared the form error");
+    releasePut();
+    putGate = null;
+    await tick();
+    assert.equal(probe.form.dirty(), false, "the settled write after disposal leaves the form clean");
+  } finally {
+    putFail = null;
+    putGate = null;
   }
 });

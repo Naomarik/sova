@@ -118,29 +118,43 @@ test("ModelsPanel hands PageView its actions and row drawers: the SSR render dra
     assert.ok(out.includes('data-item="models.list"'), "the provider list is drawn");
     assert.ok(out.includes('data-item="models.check-ollama"'), "the Ollama check row is drawn");
     assert.ok(out.includes('data-item="models.check-fireworks"'), "the Fireworks check row is drawn");
-    // The props ModelsPanel hands PageView, read from its syntax tree.
+    // The props ModelsPanel hands PageView, scoped to its PageView element and resolved through the module's own
+    // bindings to the live exported values (a dropped prop or a wrong map fails; no local name is pinned).
     const ts = (await import("typescript")).default;
     const { readFileSync } = await import("node:fs");
     const { fileURLToPath } = await import("node:url");
     const file = fileURLToPath(new URL("../components/ModelsSettings.tsx", import.meta.url));
     const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const handed: string[] = [];
+    const topLevel = new Map<string, import("typescript").Expression | undefined>();
+    for (const st of source.statements) {
+      if (!ts.isVariableStatement(st)) continue;
+      for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name)) topLevel.set(d.name.text, d.initializer);
+    }
+    const runtimeValueOf = (name: string): unknown => {
+      const seen = new Set<string>();
+      let cur: string | undefined = name;
+      while (cur !== undefined && !seen.has(cur)) {
+        seen.add(cur);
+        if (Object.hasOwn(mod, cur)) return (mod as Record<string, unknown>)[cur];
+        const init = topLevel.get(cur);
+        cur = init && ts.isIdentifier(init) ? init.text : undefined;
+      }
+      return undefined;
+    };
+    const pageProps: Record<string, string> = {};
     const visit = (node: import("typescript").Node): void => {
-      if (
-        ts.isJsxAttribute(node) &&
-        ts.isIdentifier(node.name) &&
-        (node.name.text === "actions" || node.name.text === "rowDrawers") &&
-        node.initializer &&
-        ts.isJsxExpression(node.initializer) &&
-        node.initializer.expression &&
-        ts.isIdentifier(node.initializer.expression)
-      )
-        handed.push(`${node.name.text}=${node.initializer.expression.text}`);
+      if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName) && node.tagName.text === "PageView") {
+        for (const a of node.attributes.properties) {
+          if (!ts.isJsxAttribute(a) || !ts.isIdentifier(a.name) || !a.initializer || !ts.isJsxExpression(a.initializer)) continue;
+          const expr = a.initializer.expression;
+          if (expr && ts.isIdentifier(expr)) pageProps[a.name.text] = expr.text;
+        }
+      }
       ts.forEachChild(node, visit);
     };
     visit(source);
-    assert.ok(handed.includes("actions=MODELS_ACTIONS"), "PageView receives the page's actions (Kit's endVisit clears their errors and confirms)");
-    assert.ok(handed.includes("rowDrawers=MODELS_ROW_DRAWERS"), "PageView receives the screen's row drawers (Kit item 138)");
+    assert.ok(pageProps.actions && runtimeValueOf(pageProps.actions) === mod.MODELS_ACTIONS, "PageView receives the actions map holding the live bindings");
+    assert.ok(pageProps.rowDrawers && runtimeValueOf(pageProps.rowDrawers) === mod.MODELS_ROW_DRAWERS, "PageView receives the row drawers map holding the list drawer");
   } finally {
     globalThis.fetch = realFetch;
   }

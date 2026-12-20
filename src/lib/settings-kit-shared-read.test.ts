@@ -1,11 +1,10 @@
 // One live read per screen (src/components/form/shared-read.ts): the worker picker's rows share the live model list,
 // so a screen with many worker rows makes one request, not one per row (the review desk's count before Profiles).
 import assert from "node:assert/strict";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { onCleanup } from "solid-js";
 import { sharedRead } from "../components/form/shared-read";
+import { bootUniversal } from "./universal-mount.test.helper";
 
 test("rows on one screen share one read; the last row to go disposes of it; the next screen reads afresh", () => {
   let reads = 0;
@@ -31,7 +30,6 @@ test("rows on one screen share one read; the last row to go disposes of it; the 
 });
 
 test("two ModelWorkerRows on one screen make one delegate-options request; disposing both lets the next screen read afresh", async () => {
-  const { createTestDom, installTestDom, createUniversalCompiler, makeNode } = await import("./test-dom-shim.test.helper");
   const { bindForTest } = await import("./settings-kit/testing.test.helper");
   const realFetch = globalThis.fetch;
   let reads = 0;
@@ -44,47 +42,25 @@ test("two ModelWorkerRows on one screen make one delegate-options request; dispo
     if (url.includes("/api/settings/delegate")) return Response.json({ backends: [{ id: "claude-code", label: "Claude Code" }] });
     return new Response("no route", { status: 404 });
   }) as typeof fetch;
-  const doc = createTestDom();
-  const restore = installTestDom(doc);
-  const compiler = createUniversalCompiler(process.cwd());
+  const env = await bootUniversal();
   try {
-    const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
-    const [worker, shim, solid] = await Promise.all([
-      import(pathToFileURL(compiler.compile(join(import.meta.dirname, "..", "components", "form", "model-worker.tsx"))).href),
-      import(compiler.shimUrl),
-      import(solidUrl) as Promise<typeof import("solid-js")>,
-    ]);
+    const worker = await env.importModule(new URL("../components/form/model-worker.tsx", import.meta.url));
     const field = await bindForTest("memory.fallback", { stored: null });
-    const root = makeNode(doc, "root");
-    doc.setRoot(root);
-    const mountRow = (): (() => void) => {
-      let dispose!: () => void;
-      solid.createRoot((d) => {
-        dispose = d;
-        shim.insert(root, () => shim.createComponent(worker.ModelWorkerRow as never, { field, copy: { picker: "worker" } }));
-      });
-      return dispose;
-    };
-    const waitForReads = async (n: number): Promise<void> => {
-      const end = Date.now() + 1000;
-      while (reads < n && Date.now() < end) await new Promise((r) => setTimeout(r, 2));
-      assert.ok(reads >= n, `the delegate options read (${n}) ran`);
-    };
+    const mountRow = (): (() => void) => env.mount(worker, "ModelWorkerRow", { field, copy: { picker: "worker" } });
+    const drawPromise = Date.now() + 3000;
+    const optionDrawn = () => env.findAll((n) => n.kind === "el" && n.tag === "option" && env.text(n).includes("Sonnet 5.5")).length > 0;
     const first = mountRow();
     const second = mountRow();
-    await waitForReads(1);
-    for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 2));
+    await env.until("two worker rows draw the delegate options", () => reads >= 1 && optionDrawn(), Math.max(1, drawPromise - Date.now()));
     assert.equal(reads, 1, "two worker rows on one screen make one delegate-options request");
     first();
     second();
-    await new Promise((r) => setTimeout(r, 5));
     const third = mountRow();
-    await waitForReads(2);
+    await env.until("disposing both rows lets the next screen read afresh", () => reads >= 2 && optionDrawn());
     assert.equal(reads, 2, "disposing both rows lets the next screen read afresh");
     third();
   } finally {
-    restore();
-    compiler.dispose();
+    env.cleanup();
     globalThis.fetch = realFetch;
   }
 });

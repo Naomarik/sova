@@ -21,6 +21,10 @@ import {
   runningNowLine,
 } from "./overseer-form";
 import { NOTES_ROUTE, OVERSEER_FORM, SETTINGS_ROUTE } from "./settings-forms/overseer";
+import { OVERSEER } from "../../shared/settings/overseer";
+import { KIT_DRAWN } from "./settings/kit-drawn";
+import { placedSettings, screenScope } from "./settings/screen-scope";
+import { PAGE } from "./settings-pages/overseer";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import "./settings-kit/all-declarations.test.helper";
@@ -525,6 +529,20 @@ test("a fresh read lays the file's newer values under the user's edits (OVR-004)
   assert.equal(s.puts[0]!.caps.createPerTurn, 7, "the edited limit is applied");
   assert.equal(s.puts[0]!.caps.promptsPerTurn, 11, "another limit changed meanwhile is not reverted");
   assert.equal(s.puts[0]!.model, "claude-code/claude-sonnet-5-5", "the composer's newer model is not reverted");
+});
+
+test("the screen head says This host and Applies when you save for the settings Overseer's page draws (desk 6 B5; Frame FR-8)", () => {
+  // The page places every staged setting the screen draws; overseer.memory (set from the Overseer chat, immediate) is not on it.
+  const placed = placedSettings(PAGE);
+  assert.equal(placed.has("overseer.memory"), false, "overseer.memory is set from the Overseer chat, not drawn on this screen");
+  assert.equal(placed.has("overseer.notes"), true, "the page places the standing notes");
+  assert.equal(KIT_DRAWN.has("overseer"), true, "the frame hands the page's placed set over only for a screen the kit draws");
+  assert.deepEqual(screenScope("overseer", () => false, Object.values(OVERSEER), { placed }), {
+    where: { word: "This host", place: "host", synced: false },
+    save: "Applies when you save",
+  });
+  // Drawn by hand (no placed set): the unplaced immediate memory setting drops the save word (the defect this pins).
+  assert.deepEqual(screenScope("overseer", () => false, Object.values(OVERSEER)), { where: { word: "This host", place: "host", synced: false } });
 });
 
 test("the idea explorer reads its default worker row and saves a picked one (OVR-048)", async () => {

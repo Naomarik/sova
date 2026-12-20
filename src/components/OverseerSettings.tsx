@@ -1,5 +1,4 @@
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
-import { DEFAULT_CAPS } from "../../shared/overseer-limits";
 import type { EditorProps, FormBinding, OfferRead } from "../../shared/settings-kit";
 import { OVERSEER } from "../../shared/settings/overseer";
 import { liveDelegateOptions } from "../lib/claude-catalog";
@@ -37,14 +36,13 @@ export const OVERSEER_WORDS: FormWords = {
   savePartial: "Your other changes were saved.",
 };
 
-/** "Now: <running> of <limit> running." — the form's live line, of the typed limit or the saved one while it isn't a whole number (OVR-021). */
+/** "Now: <running> of <limit> running." — the form's live line, of the typed limit or the server's running cap while it isn't a whole number (OVR-021; master src/components/OverseerSettings.tsx:263 passes a.cap). */
 const runningNowText = (source: OverseerSource, forms?: readonly FormBinding<any>[]): string | null => {
   const a = source.autonomy();
   if (!a) return null;
   const form = forms?.find((f) => (f.spec.settings as readonly string[]).includes("overseer.running-at-once")) ?? source.form();
   const f = form.field("overseer.running-at-once");
-  const saved = (f.saved() as number | undefined) ?? DEFAULT_CAPS.concurrentSessions;
-  return runningNowLine(a.running, f.text(), saved);
+  return runningNowLine(a.running, f.text(), a.cap);
 };
 
 /** How many of the eight per-message limits differ from their defaults now (a cleared field counts). */

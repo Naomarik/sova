@@ -114,6 +114,8 @@ export const TEXT_HIDE_LABEL: RowCopy<string> = { hideLabel: true, hint: "Read b
 // @ts-expect-error hideLabel is only true
 const TEXT_HIDE_LABEL_FALSE: RowCopy<string> = { hideLabel: false };
 void TEXT_HIDE_LABEL_FALSE;
+// Item 164: a model row may hide its legend too (the none switch's label shows the row's name).
+export const MODEL_HIDE_LABEL: RowCopy<WorkerChoice | null> = { picker: "worker", hideLabel: true, none: { form: "switch", label: "Fallback", offLine: "No fallback." } };
 
 // Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
 // (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are

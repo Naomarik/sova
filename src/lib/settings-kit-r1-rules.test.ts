@@ -1488,6 +1488,25 @@ test("item 75: R1 checks a hideLabel text row draws its label visually hidden an
   assert.deepEqual(hideLabelProblems(hidden, page({})), ["overseer.notes: a text row without hideLabel draws its label visually hidden"]);
 });
 
+test("item 164: R1 checks a model row's hidden legend (copy.hideLabel) and that its visible name is drawn once; the legend beside a repeating switch label is twice", async () => {
+  const { hideLabelProblems, rowNameOf } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: unknown) => ({ screen: "summaries", sections: [{ id: "titles", items: [{ row: "summaries.titles-fallback", copy }] }] }) as never;
+  const row = (legend: string) =>
+    `<fieldset class="field picker row-model" data-item="summaries.titles-fallback">${legend}<div class="row-none"><label class="toggle toggle-switch spread" data-item="summaries.titles-fallback#none"><span class="toggle-text"><span class="toggle-title">Fallback</span></span><span class="toggle-box" aria-hidden="true"></span></label></div><div class="picker-grid" data-item="summaries.titles-fallback#model"><select id="setting-summaries.titles-fallback-backend"></select></div></fieldset>`;
+  const hidden = row('<legend class="visually-hidden">Fallback</legend>');
+  const shown = row('<legend class="field-label">Fallback</legend>');
+  const twice = 'summaries.titles-fallback: its visible name "Fallback" is drawn 2 times (a model row\'s none switch repeats the legend; set copy.hideLabel)';
+  assert.deepEqual(hideLabelProblems(hidden, page({ picker: "worker", hideLabel: true })), [], "a hideLabel model row's legend is visually hidden and the switch label is the one visible name");
+  assert.equal(rowNameOf(hidden, hidden), "Fallback", "the visually hidden legend still names the row");
+  assert.deepEqual(hideLabelProblems(shown, page({ picker: "worker" })), [twice], "a visible legend beside the repeating switch label draws the name twice");
+  assert.deepEqual(hideLabelProblems(shown, page({ picker: "worker", hideLabel: true })), [
+    "summaries.titles-fallback: a hideLabel model row draws a visible legend",
+    "summaries.titles-fallback: a hideLabel model row keeps no visually-hidden legend for its name",
+    twice,
+  ]);
+  assert.deepEqual(hideLabelProblems(hidden, page({ picker: "worker" })), ["summaries.titles-fallback: a model row without hideLabel draws its legend visually hidden"]);
+});
+
 test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", async () => {
   const { sectionResetProblems } = await import("./settings-kit/r1.test.helper");
   const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;

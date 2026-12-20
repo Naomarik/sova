@@ -1855,25 +1855,53 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
 }
 
 /**
- * Item 75: a text row whose copy says `hideLabel` draws its label for screen readers only (visually hidden), never a
- * visible `.field-label`; its accessible name stays the declaration's label (rowNameProblems checks that). A text row
- * without `hideLabel` draws its label visibly, never hidden. Each problem is one line.
+ * Item 75 (extended to model rows by item 164): a text row whose copy says `hideLabel` draws its label for screen
+ * readers only (visually hidden), never a visible `.field-label`; its accessible name stays the declaration's label
+ * (rowNameProblems checks that). A text row without `hideLabel` draws its label visibly, never hidden. A model row
+ * says the same of its `<legend>`: hidden with `hideLabel`, visible without. A model row's visible name is drawn
+ * once: a visible legend whose words repeat inside a visible label (the none switch's label) draws it twice. Each
+ * problem is one line.
  */
 export function hideLabelProblems(out: string, page: Page<Screen>): string[] {
   const problems: string[] = [];
+  /** The html with every element whose class names `visually-hidden` removed (its text isn't drawn). */
+  const withoutVisuallyHidden = (html: string): string => {
+    for (let m = /<[a-zA-Z][^>]*\sclass="[^"]*\bvisually-hidden\b[^"]*"[^>]*>/.exec(html); m; m = /<[a-zA-Z][^>]*\sclass="[^"]*\bvisually-hidden\b[^"]*"[^>]*>/.exec(html)) {
+      const el = elementAt(html, m.index) ?? m[0];
+      html = html.slice(0, m.index) + html.slice(m.index + el.length);
+    }
+    return html;
+  };
+  const labelElementsOf = (html: string): string[] => {
+    const tags = /<(?:label|legend)\b[^>]*>/g;
+    const out: string[] = [];
+    for (let m = tags.exec(html); m; m = tags.exec(html)) {
+      const el = elementAt(html, m.index);
+      if (el) out.push(el);
+    }
+    return out;
+  };
   for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
     if (!("row" in it)) continue;
     const d = declOf(it.row as string);
-    if (!d || !isSetting(d) || d.kind !== "text") continue;
+    if (!d || !isSetting(d) || (d.kind !== "text" && d.kind !== "model")) continue;
     const hide = (it as { copy?: { hideLabel?: unknown } }).copy?.hideLabel === true;
+    const kind = d.kind === "model" ? "model" : "text";
     for (const el of elementsOf(out, it.row as string)) {
-      const labels = [...el.matchAll(/<label\b[^>]*>/g)].map((m) => m[0]);
+      const tags = kind === "model" ? "legend" : "label";
+      const labels = [...el.matchAll(new RegExp(`<${tags}\\b[^>]*>`, "g"))].map((m) => m[0]);
       const visuallyHidden = labels.some((l) => /\bvisually-hidden\b/.test(l));
       const visible = labels.some((l) => !/\bvisually-hidden\b/.test(l));
       if (hide) {
-        if (visible) problems.push(`${it.row}: a hideLabel text row draws a visible label`);
-        if (!visuallyHidden) problems.push(`${it.row}: a hideLabel text row keeps no visually-hidden label for its name`);
-      } else if (visuallyHidden) problems.push(`${it.row}: a text row without hideLabel draws its label visually hidden`);
+        if (visible) problems.push(`${it.row}: a hideLabel ${kind} row draws a visible ${kind === "model" ? "legend" : "label"}`);
+        if (!visuallyHidden) problems.push(`${it.row}: a hideLabel ${kind} row keeps no visually-hidden ${kind === "model" ? "legend" : "label"} for its name`);
+      } else if (visuallyHidden) problems.push(`${it.row}: a ${kind} row without hideLabel draws its ${kind === "model" ? "legend" : "label"} visually hidden`);
+      if (kind === "model") {
+        // The name is drawn once visibly: count the visible legend and visible <label>s whose words are the label.
+        const visibleHtml = withoutVisuallyHidden(el);
+        const drawn = labelElementsOf(visibleHtml).filter((l) => textOf(l) === d.label).length;
+        if (drawn > 1) problems.push(`${it.row}: its visible name "${d.label}" is drawn ${drawn} times (a model row's none switch repeats the legend; set copy.hideLabel)`);
+      }
     }
   }
   return problems;

@@ -122,6 +122,19 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     none: { form: "switch" as const, label: "Fallback", offLine: "No fallback: when the primary can't run, summaries wait until it can." },
   };
 
+  test("item 164: copy.hideLabel draws a model row's legend visually hidden for its name, so the none switch label is the one visible name; left out, the legend shows", async () => {
+    const field = await bindForTest("summaries.titles-fallback", { stored: null });
+    const copy = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
+    const shown = html(() => rows.ModelRow({ field, copy }));
+    assert.match(shown, /<legend class="field-label">Fallback<\/legend>/, "left out, the row's legend shows");
+    assert.match(shown, /<span class="toggle-title">Fallback<\/span>/);
+    const hidden = html(() => rows.ModelRow({ field, copy: { ...copy, hideLabel: true } }));
+    assert.match(hidden, /<legend class="visually-hidden">Fallback<\/legend>/, "the legend is read aloud for the row's accessible name");
+    assert.doesNotMatch(hidden, /<legend class="field-label"/, "no visible legend is drawn");
+    assert.match(hidden, /<span class="toggle-title">Fallback<\/span>/, "the switch's label is the one visible name");
+    assert.match(hidden, /data-item="summaries\.titles-fallback#none"/, "the row keeps its marks");
+  });
+
   test("fallback switch off while none is held: the switch is <id>#none, unchecked, the off line is drawn, the picker hidden", async () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     const out = html(() => rows.ModelRow({ field, copy: switchCopy }));

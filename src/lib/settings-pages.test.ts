@@ -229,7 +229,7 @@ test("item 61: effort: false and offer belong only to a worker model row, and a 
   assert.deepEqual(bad, []);
 });
 
-/** Item 75: a row's `hideLabel` is plain `true` and only a text row has one. */
+/** Item 75 (extended by item 164): a row's `hideLabel` is plain `true` and only a text or model row has one. */
 function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
   const bad: string[] = [];
   for (const i of itemsOf(page)) {
@@ -238,17 +238,18 @@ function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
     if (copy?.hideLabel === undefined) continue;
     const kind = settingOf(i.row).kind;
     if (copy.hideLabel !== true) bad.push(`${screen}: ${i.row} asks for hideLabel: ${JSON.stringify(copy.hideLabel)} (only true is allowed)`);
-    if (kind !== "text") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text row's label hides)`);
+    if (kind !== "text" && kind !== "model") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text or model row's label hides)`);
   }
   return bad;
 }
 
-test("item 75: hideLabel is true and only on a text row", () => {
+test("item 75/164: hideLabel is true and only on a text or model row", () => {
   for (const s of SCREENS) assert.deepEqual(hideLabelProblems(s, pageOf(s)), [], `${s}: hideLabel`);
-  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  const page = (items: readonly unknown[], screen = "overseer") => ({ screen, sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
   assert.deepEqual(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: true } }])), []);
+  assert.deepEqual(hideLabelProblems("summaries", page([{ row: "summaries.titles-fallback", copy: { hideLabel: true } }], "summaries")), [], "a model row may hide its legend");
   assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: false } }])).some((x) => x.includes("only true")));
-  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text or model row")));
 });
 
 /** Item 70: `unlimited` is only on a number row, with a non-blank label. */

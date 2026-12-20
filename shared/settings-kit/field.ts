@@ -752,10 +752,12 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
-   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
-   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
-   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
-   * but a text row (rule test).
+   * A text or model row whose label is read aloud, not drawn (item 75, change 57; extended to model rows by item 164):
+   * the section heading or editor row already says it, or a model row's none switch repeats it as its own label
+   * ("Fallback"). A text box keeps its label as a visually hidden `<label>` tied to the box; a model row keeps its
+   * `<legend>` visually hidden so the row's accessible name stays the declaration's label and its name is drawn once
+   * visibly. Plain data, refused on any row but a text or model row (rule test; R1 checks both ways and that a
+   * model row's visible name is drawn once).
    */
   hideLabel?: true;
   /**

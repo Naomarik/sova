@@ -79,24 +79,34 @@ try {
   const foot = dialog.locator(".settings-foot");
   const footButton = (name) => foot.getByRole("button", { name, exact: true });
   const status = dialog.locator("#settings-foot-status");
-  const tab = (name) => dialog.getByRole("tab", { name, exact: true });
+  /** A rail tab by its name; while its screen holds unsaved changes the name ends ", unsaved changes". */
+  const tab = (name) => dialog.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(, unsaved changes)?$`) });
   const panel = dialog.locator(".settings-panel");
   const openTab = async (name, ready) => {
     await tab(name).click();
     await ready.waitFor({ state: "visible", timeout: 20000 });
   };
-  const hostInput = dialog.locator("#mesh-host-label");
+  /** A kit row's control is id="setting-<row id>"; row ids hold dots (and #), so match the id attribute whole. */
+  const row = (id) => dialog.locator(`[id="setting-${id}"]`);
+  const hostInput = row("mesh.host-name");
+  const recentCount = row("general.recent-count");
+  /** Decisions' exclusions: a textarea, one path per line. */
+  const exclusions = row("decisions.exclusions-lines");
   /** The first of your profiles in Settings → Profiles' list (the library is seeded on first read). */
   const firstMine = dialog.locator('ul[aria-label="Yours"] .profiles-pick').first();
-  const profileName = dialog.locator("#profile-name");
+  /** The picked profile's name field: its row id carries the profile's key (profiles.yours#name:<key>). */
+  const profileName = dialog.locator('.profiles-editor-name-field input[id^="setting-profiles.yours#name:"]');
   const neverTui = dialog.getByRole("switch", { name: "Never send TUI sessions" });
   /** A switch's input is drawn by its label (the box is visual only): click the label to move it. */
   const setSwitch = async (input, on) => {
-    await input.waitFor({ state: "attached", timeout: 20000 });
+    // Disabled until its form has read its file: what it shows before then isn't the saved value.
+    await input.and(page.locator(":enabled")).waitFor({ state: "attached", timeout: 20000 });
     if ((await input.isChecked()) !== on) await input.locator("xpath=ancestor::label[1]").click();
     assert((await input.isChecked()) === on, "the switch moved");
   };
 
+  /** The footer's line while nothing is unsaved. */
+  const CLEAN = "No unsaved changes.";
   const waitStatus = async (text) => {
     try {
       await page.waitForFunction(([t]) => document.querySelector("#settings-foot-status")?.textContent?.trim() === t, [text], { timeout: 20000 });
@@ -142,31 +152,31 @@ try {
   console.log(`settings-footer-save e2e against ${BASE} (agent dir ${AGENT})`);
 
   // Every tab in the rail, in rail order, each with what its panel shows once it is up (taken from
-  // the panel's own source). The first check holds this list to the rail itself, so a tab added,
+  // the panel's own source: a rebuilt page draws each section as section#settings-<screen>-<section>). The first check holds this list to the rail itself, so a tab added,
   // renamed or moved fails here instead of going unvisited.
   const allTabs = [
-    ["General", dialog.locator("#recent-count")],
-    ["Models", dialog.locator(".model-policy-list")],
-    ["Accounts", dialog.locator("#settings-accounts-title")],
-    ["MCP Servers", dialog.locator("#settings-mcp-title")],
-    ["Search", dialog.locator("#settings-search-title")],
-    ["Extensions", dialog.locator("#settings-ext-title")],
-    ["Alignment", panel.getByText("How the align mode plans with you.", { exact: true })],
+    ["General", recentCount],
+    ["Themes", dialog.getByRole("radiogroup", { name: "Dark theme", exact: true })],
+    ["Keyboard", row("keyboard.set")],
+    ["Notifications", dialog.locator("#settings-notifications-this-device")],
+    ["Voice", dialog.locator("#settings-voice-setup")],
+    ["Accounts", dialog.locator("#settings-accounts-providers")],
+    ["Models", dialog.locator("#settings-models-providers-and-models")],
     ["Profiles", firstMine],
+    ["Alignment", panel.getByText("How the align mode plans with you.", { exact: true })],
     ["Overseer", dialog.locator('[data-item="frame:overseer#form"]')],
-    ["Notifications", dialog.locator("#settings-push-title")],
-    ["Decisions", dialog.locator("#setting-decisions.exclusions")],
+    ["Decisions", exclusions],
     ["Summaries", dialog.locator("#settings-summaries-summary-line-title")],
     ["Memory", dialog.locator("#settings-memory-new-chats")],
-    ["Hand-off defaults", dialog.locator("#settings-organizations-messages-and-files")],
-    ["Merge Queue", dialog.locator("#settings-mq-title")],
-    ["Themes", dialog.getByRole("radiogroup", { name: "Dark theme", exact: true })],
-    ["Keyboard", dialog.getByRole("combobox", { name: "Keyboard set" })],
-    ["Mesh", hostInput],
-    ["Public links", dialog.locator("#settings-public-links-title")],
-    ["Outreach", dialog.locator("#outreach-heading")],
-    ["Voice", dialog.locator("#voice-settings-title")],
+    ["Extensions", dialog.locator("#settings-extensions-add-extension")],
+    ["MCP Servers", dialog.locator("#settings-mcp-servers-add-edit")],
+    ["Search", dialog.locator("#settings-search-overall")],
     ["Experimental", panel.getByText("Unfinished features, off until you turn them on.", { exact: true })],
+    ["Merge Queue", dialog.locator("#settings-merge-queue-frame")],
+    ["Hand-off defaults", dialog.locator("#settings-organizations-messages-and-files")],
+    ["Mesh", hostInput],
+    ["Public links", dialog.locator("#settings-public-links-address")],
+    ["Outreach", dialog.locator("#settings-outreach-sender-numbers")],
   ];
 
   await check("the rail's tabs are exactly the tabs this script visits, in the same order", async () => {
@@ -183,12 +193,12 @@ try {
     }
   });
 
-  await check("clean: the footer offers Close only, and says nothing", async () => {
-    await openTab("General", dialog.locator("#recent-count"));
+  await check("clean: the footer offers Close only, and says nothing is unsaved", async () => {
+    await openTab("General", recentCount);
     eq(await footButton("Close").count(), 1, "Close");
     eq(await footButton("Save Changes").count(), 0, "Save Changes");
     eq(await footButton("Discard Changes").count(), 0, "Discard Changes");
-    eq((await status.textContent()).trim(), "", "status");
+    eq((await status.textContent()).trim(), CLEAN, "status");
     await shot("footer-clean", foot);
     await shot("dialog-clean");
   });
@@ -197,14 +207,14 @@ try {
   const label0 = (await api("/api/mesh/settings")).hostLabel;
   const label1 = `e2e-${Date.now().toString(36)}`;
 
-  await check("dirty: edits on 2 tabs; the footer names both and reads Save Changes · Cancel", async () => {
-    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
+  await check("dirty: edits on 2 tabs; the footer names both and reads Cancel · Save Changes", async () => {
+    await openTab("Decisions", exclusions);
     await setSwitch(neverTui, !tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill(label1);
     await waitStatus("Unsaved: Decisions, Mesh");
     const names = await foot.getByRole("button").allTextContents();
-    eq(names.map((n) => n.trim()), ["Save Changes", "Cancel"], "footer buttons, left to right");
+    eq(names.map((n) => n.trim()), ["Cancel", "Save Changes"], "footer buttons, left to right");
     assert(await footButton("Save Changes").isEnabled(), "Save Changes is enabled");
     await shot("footer-dirty", foot);
     await shot("dialog-dirty-mesh");
@@ -215,12 +225,15 @@ try {
     // Two sections: Summary line and Session titles, each with a kit Reset to Defaults and a Stored in line.
     eq(await dialog.locator('[data-item="summaries.line-models#reset"] button').count(), 1, "Summary line: Reset to Defaults");
     eq(await dialog.locator('[data-item="summaries.titles-primary#reset"] button').count(), 1, "Session titles: Reset to Defaults");
-    eq(await dialog.locator('[data-item="frame:summaries#stored-in"]').count(), 2, "both Stored in lines");
+    // Each Stored in line is drawn once its form has read its file.
+    const storedIn = dialog.locator('[data-item="frame:summaries#stored-in"]');
+    await storedIn.nth(1).waitFor({ state: "visible", timeout: 20000 });
+    eq(await storedIn.count(), 2, "both Stored in lines");
     await shot("dialog-summaries-dirty");
   });
 
   await check("Save from a third tab (General) writes both forms; the files on disk say so", async () => {
-    await openTab("General", dialog.locator("#recent-count"));
+    await openTab("General", recentCount);
     await footButton("Save Changes").click();
     await waitStatus("Saved Decisions and Mesh.");
     eq(tuiOnDisk(), !tui0, `neverSendTui in ${decisionsFile}`);
@@ -231,33 +244,33 @@ try {
   });
 
   await check("Cancel from a third tab closes at once, reverts every tab, and writes nothing", async () => {
-    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
+    await openTab("Decisions", exclusions);
     await setSwitch(neverTui, tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill(`${label1}-x`);
-    await openTab("General", dialog.locator("#recent-count"));
+    await openTab("General", recentCount);
     await waitStatus("Unsaved: Decisions, Mesh");
     await cancelCloses();
     await reopen();
-    await waitStatus("");
+    await waitStatus(CLEAN);
     eq(await footButton("Close").count(), 1, "Close");
     eq(await footButton("Save Changes").count(), 0, "Save Changes");
     await openTab("Mesh", hostInput);
     eq(await readValue(hostInput), label1, "Mesh name");
-    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
+    await openTab("Decisions", exclusions);
     eq(await readChecked(neverTui), !tui0, "Decisions switch");
     eq(tuiOnDisk(), !tui0, "decisions file unchanged");
     eq(meshLabelOnDisk(), label1, "mesh file unchanged");
   });
 
   await check("an invalid form disables Save, and the footer names it", async () => {
-    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
+    await openTab("Decisions", exclusions);
     await setSwitch(neverTui, tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill("  ");
     await waitStatus("Mesh: This host needs a name.");
     assert(await footButton("Save Changes").isDisabled(), "Save Changes is disabled");
-    eq(await dialog.locator("#mesh-host-label-error.field-error").allTextContents(), ["This host needs a name."], "the field says it inline too");
+    eq(await dialog.locator('[id="setting-mesh.host-name-error"].field-error').allTextContents(), ["This host needs a name."], "the field says it inline too");
     await shot("footer-invalid", foot);
     await hostInput.fill(label1);
     await waitStatus("Unsaved: Decisions");
@@ -266,7 +279,7 @@ try {
     eq(tuiOnDisk(), !tui0, "decisions file unchanged");
     eq(meshLabelOnDisk(), label1, "mesh file unchanged");
     await reopen();
-    await waitStatus("");
+    await waitStatus(CLEAN);
   });
 
   await check("a failing save: the others stay saved, the dialog opens the failed tab, and its banner says why", async () => {
@@ -274,11 +287,11 @@ try {
       route.request().method() === "PUT" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Injected failure" }) }) : route.fallback(),
     );
     const label2 = `${label1}-2`;
-    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
+    await openTab("Decisions", exclusions);
     await setSwitch(neverTui, tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill(label2);
-    await openTab("General", dialog.locator("#recent-count"));
+    await openTab("General", recentCount);
     await footButton("Save Changes").click();
     await waitStatus("Saved Mesh; Decisions failed.");
     eq(meshLabelOnDisk(), label2, "the mesh save stands");
@@ -327,14 +340,14 @@ try {
     await cancelCloses();
     eq(nameOnDisk(), custom, "Cancel leaves the file as saved");
     await reopen();
-    await waitStatus("");
+    await waitStatus(CLEAN);
     await openTab("Profiles", firstMine);
     const titles = dialog.locator('ul[aria-label="Yours"] .profiles-pick-title');
     assert(!(await titles.allTextContents()).some((t) => t.trim() === `${custom} x`), "the cancelled name is not in the list");
     await dialog.locator('ul[aria-label="Yours"] .profiles-pick').filter({ has: page.locator(".profiles-pick-title", { hasText: new RegExp(`^\\s*${custom}\\s*$`) }) }).click();
     await profileName.waitFor({ state: "visible", timeout: 20000 });
     eq(await profileName.inputValue(), custom, "Cancel brings the saved value back");
-    await waitStatus("");
+    await waitStatus(CLEAN);
     eq(nameOnDisk(), custom, "reading it wrote nothing");
   });
 
@@ -352,7 +365,7 @@ try {
     await hostInput.fill(held);
     await waitStatus("Unsaved: Mesh");
 
-    await openTab("General", dialog.locator("#recent-count"));
+    await openTab("General", recentCount);
     await tab("General").focus();
     await page.keyboard.press("Escape");
     await asked();
@@ -364,7 +377,7 @@ try {
     eq(await hostInput.inputValue(), held, "Keep Editing keeps the edit");
     eq(meshLabelOnDisk(), saved, "the hold wrote nothing");
 
-    await openTab("General", dialog.locator("#recent-count"));
+    await openTab("General", recentCount);
     await page.locator(".scrim:has(+ .settings-modal)").click({ position: { x: 4, y: 4 } });
     await asked();
     await hold.getByRole("button", { name: "Discard and Close", exact: true }).click();
@@ -372,14 +385,14 @@ try {
     eq(meshLabelOnDisk(), saved, "Discard and Close wrote nothing");
 
     await reopen();
-    await waitStatus("");
+    await waitStatus(CLEAN);
     await openTab("Mesh", hostInput);
     eq(await readValue(hostInput), saved, "the edit is gone after reopening");
     await footButton("Close").click();
     await dialog.waitFor({ state: "hidden", timeout: 5000 });
   });
 
-  await check("folded (390px): status and Cancel share a line, Save Changes the next at the trailing edge; every button inside the sheet", async () => {
+  await check("folded (390px): the status takes its own line, Cancel and Save Changes share the next, Save at the trailing edge; every button inside the sheet", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     assert((await page.evaluate(() => innerWidth)) === 390, "viewport width 390");
     // Folded, the gear lives in the foot bar's sheet (§app.insights/sidebar-foot-phone).
@@ -399,9 +412,12 @@ try {
       at[name] = b;
     }
     const line = await status.boundingBox();
-    assert(at["Cancel"].y + at["Cancel"].height <= at["Save Changes"].y, "Cancel is on the line above Save Changes");
-    assert(line.y < at["Cancel"].y + at["Cancel"].height && line.y + line.height > at["Cancel"].y, "the status shares Cancel's line");
-    assert(Math.abs(at["Save Changes"].x + at["Save Changes"].width - (box.x + box.width - 16)) < 1, "Save sits at the trailing edge");
+    const cancel = at["Cancel"];
+    const save = at["Save Changes"];
+    assert(line.y + line.height <= Math.min(cancel.y, save.y), "the status is on the line above the buttons");
+    assert(Math.abs(cancel.y - save.y) < 1 && Math.abs(cancel.height - save.height) < 1, "Cancel and Save Changes share a line");
+    assert(cancel.x + cancel.width <= save.x, "Cancel is before Save Changes");
+    assert(Math.abs(save.x + save.width - (box.x + box.width - 16)) < 1, "Save sits at the trailing edge");
     await shot("footer-dirty-folded", foot);
     await cancelCloses();
     eq(meshLabelOnDisk(), saved, "Cancel wrote nothing");

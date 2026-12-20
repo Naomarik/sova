@@ -24,6 +24,8 @@ const { renderToString } = await import("solid-js/web");
 const ssr = (url: URL) => importSsr(url, (s: string) => import.meta.resolve(s));
 const rows = await ssr(new URL("../components/form/rows.tsx", import.meta.url));
 const selectRow = await ssr(new URL("../components/form/choice-select.tsx", import.meta.url));
+const optionsFromRow = await ssr(new URL("../components/form/choice-options-from.tsx", import.meta.url));
+const cardsRow = await ssr(new URL("../components/form/choice-cards.tsx", import.meta.url));
 const pageViewMod = await ssr(new URL("../components/form/page.tsx", import.meta.url));
 
 const html = (f: () => unknown) =>
@@ -90,7 +92,7 @@ test("item 147: a page optionsFrom choice row needs rowDrawers.select too (throw
   const form = await formOf([SETS_ID, PICK_ID], { [SETS_ID]: [{ id: "one", name: "One" }, { id: "two", name: "Two" }], [PICK_ID]: null });
   const page = { screen: "organizations", sections: [{ id: "x", items: [{ row: PICK_ID, copy: { as: "select", hint: "Pick a set." } }] }] } as never;
   assert.throws(() => html(() => pageViewMod.PageView({ page, forms: [form], words: WORDS } as never)), /PageView needs rowDrawers\.select for organizations\.r147-pick/);
-  const out = html(() => pageViewMod.PageView({ page, forms: [form], words: WORDS, rowDrawers: { select: selectRow.CHOICE_SELECT_DRAWER } } as never));
+  const out = html(() => pageViewMod.PageView({ page, forms: [form], words: WORDS, rowDrawers: { select: optionsFromRow.CHOICE_OPTIONS_FROM_DRAWER } } as never));
   assert.match(out, /<option value="one" data-item="organizations\.r147-pick#one">One<\/option>/);
   assert.match(out, /<option value="two" data-item="organizations\.r147-pick#two">Two<\/option>/);
 });
@@ -101,7 +103,7 @@ test("item 147: ChoiceRow itself draws static cards only and throws (no silent f
   assert.throws(() => html(() => rows.ChoiceRow({ field, copy: { as: "select" } } as never)), /is a choice-select row: pass CHOICE_SELECT_DRAWER/);
   assert.throws(() => html(() => rows.ChoiceRow({ field, copy: { hint: "Card." } } as never)), /is a choice-select row: pass CHOICE_SELECT_DRAWER/);
   // The drawer's card path draws the same source options as cards.
-  const cards = html(() => selectRow.ChoiceSelectRow({ field, copy: { hint: "Card." } } as never));
+  const cards = html(() => cardsRow.ChoiceCardsRow({ field, copy: { hint: "Card." } } as never));
   assert.match(cards, /<label class="choice" data-item="organizations\.r147-pick#one"/);
 });
 

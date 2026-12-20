@@ -251,7 +251,7 @@ test("the page's offer failed flag waits for the form's read: no couldn't-check 
   let err: string | null = null;
   const form = { loaded: () => loaded, loadError: () => err } as unknown as FormBinding<any>;
   const { source } = fixture.bindTestSource(form);
-  const live = [{ error: undefined as Error | undefined }, { refetch: () => {} }];
+  const live: [{ error: Error | undefined }, { refetch: () => void }] = [{ error: undefined }, { refetch: () => {} }];
   const offer = fixture.makeOverseerOffer(source, live as never);
   assert.equal(offer.failed(), false, "before the form is read");
   live[0].error = new Error("offline");

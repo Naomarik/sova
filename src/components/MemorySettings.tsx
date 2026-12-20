@@ -12,7 +12,7 @@ import { parseVis } from "../vis/parse";
 import { Figure } from "../vis/Figure";
 import { viewFor } from "../vis/Visual";
 import { PageView, type FormWords } from "./form/page";
-import { MODEL_ROW_DRAWER } from "./form/model-row";
+import { MODEL_WORKER_ROW_DRAWER } from "./form/model-worker";
 import { CHOICE_OUTSIDE_DRAWER } from "./form/choice-outside";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
 import { HelpPopover } from "./HelpPopover";
@@ -26,10 +26,10 @@ export const MEMORY_WORDS: FormWords = {
 };
 
 /**
- * Memory's page row drawers, in this screen's own chunk: ModelRow for its two model rows (Kit item 138) and the
- * choice-select row for its two size selects (Kit item 147).
+ * Memory's page row drawers, in this screen's own chunk: the slim worker model row for its two worker rows (Kit
+ * items 138/158/168), the outside-choice row for its two size selects (Kit items 147/158) and the reset drawer (Kit 68/75b).
  */
-export const MEMORY_ROW_DRAWERS = { model: MODEL_ROW_DRAWER, select: CHOICE_OUTSIDE_DRAWER, reset: RESET_ITEM_DRAWER };
+export const MEMORY_ROW_DRAWERS = { modelWorker: MODEL_WORKER_ROW_DRAWER, select: CHOICE_OUTSIDE_DRAWER, reset: RESET_ITEM_DRAWER };
 
 /** Memory's select-row templates (Kit item 24): the range and token figures MEM-015's outside size names. */
 export const MEMORY_VALUES = {

@@ -7,7 +7,7 @@ import { createFact } from "../lib/settings-kit/facts";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PageView, type FormWords } from "./form/page";
 import { FACT_ROW_DRAWER } from "./form/fact-row";
-import { MODEL_ROW_DRAWER } from "./form/model-row";
+import { MODEL_PICK_ROW_DRAWER } from "./form/model-pick";
 import "./BatonSettings.css";
 
 /** The words Hand-off defaults' form failures are said in. */
@@ -40,8 +40,8 @@ const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAss
 });
 export const ORGANIZATIONS_FACTS = { "organizations.assistant-price": price };
 
-/** The page's row drawers (Kit items 138, 147, 151): the one model picker and the declared price fact, imported here so their code lands in this screen's chunk. */
-export const ORGANIZATIONS_ROW_DRAWERS = { model: MODEL_ROW_DRAWER, fact: FACT_ROW_DRAWER };
+/** The page's row drawers (Kit items 68/138/147/151/168): the slim pick model row and the declared price fact, imported here so their code lands in this screen's chunk. */
+export const ORGANIZATIONS_ROW_DRAWERS = { modelPick: MODEL_PICK_ROW_DRAWER, fact: FACT_ROW_DRAWER };
 
 /**
  * Settings → Hand-off defaults (tab id `organizations`, §app.settings-dialog/organizations): the defaults a new

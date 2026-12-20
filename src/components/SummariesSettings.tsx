@@ -24,7 +24,7 @@ import { summarizerIssue } from "../lib/summarizer-form";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords, type MultiFormWords, type OfferRead } from "./form/page";
 import { rowBusy, SwitchRow, ButtonRow } from "./form/rows";
-import { ModelRow, MODEL_ROW_DRAWER } from "./form/model-row";
+import { ModelWorkerRow, MODEL_WORKER_ROW_DRAWER } from "./form/model-worker";
 import { FACT_ROW_DRAWER } from "./form/fact-row";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
 import { Banner, CopyButton } from "./ui";
@@ -166,13 +166,13 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
       <Show when={draft()}>
         {(d) => (
           <>
-            <ModelRow field={primaryPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
+            <ModelWorkerRow field={primaryPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
             <SummaryIssue slot="Primary" issue={issue(d().primary, null)} />
             <SwitchRow field={form.part("summaries.line-models", FALLBACK_SWITCH)} />
             <Show when={d().fallback} fallback={<p class="field-hint">No fallback: when the primary can't run, the line isn't updated until it can.</p>}>
               {(fallback) => (
                 <>
-                  <ModelRow field={fallbackPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
+                  <ModelWorkerRow field={fallbackPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
                   <SummaryIssue slot="Fallback" issue={issue(fallback(), d().primary)} />
                 </>
               )}
@@ -292,9 +292,9 @@ export const SUMMARIES_VALUES = {
 /** The page's declared actions handed to PageView, so its visit end clears the Shorten action's error (Kit 92/endVisit). */
 export const SUMMARIES_ACTIONS: Readonly<Record<string, ActionBinding>> = { "summaries.shorten-titles": shortenAction };
 
-/** The page's row drawers, in this screen's own chunk (Kit items 138/147/151/68): the title model rows, the Long
- * titles fact row and both Reset to Defaults buttons. */
-export const SUMMARIES_ROW_DRAWERS = { model: MODEL_ROW_DRAWER, fact: FACT_ROW_DRAWER, reset: RESET_ITEM_DRAWER };
+/** The page's row drawers, in this screen's own chunk (Kit items 68/138/147/151/158/168): the slim worker model row for
+ * the title rows, the Long titles fact row and both Reset to Defaults buttons. */
+export const SUMMARIES_ROW_DRAWERS = { modelWorker: MODEL_WORKER_ROW_DRAWER, fact: FACT_ROW_DRAWER, reset: RESET_ITEM_DRAWER };
 
 /**
  * Settings → Summaries (§app.settings-dialog/summaries): the models that write the summary line under each session's

@@ -578,6 +578,13 @@ export interface ModelWords {
   failed?: string;
   /** An effort select's empty option when no effort is picked yet ("Choose"). */
   chooseEffort?: string;
+  /**
+   * A worker row's plain-data backend order (item 165, e.g. Summaries' summary line [claude-code, pi], master
+   * SummarizerSettings.tsx BACKENDS): the Backend select lists these ids first, in this order, and any backend the
+   * server lists that isn't named here follows in the server's order; a blank row starts on the first one. Plain
+   * data; left out, the server's own order.
+   */
+  backends?: readonly string[];
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
   /**

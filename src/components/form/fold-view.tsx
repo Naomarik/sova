@@ -59,12 +59,13 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
     if (ask && ask.tab === screen && ask.id === props.sectionId && !isOpen()) openIt();
   });
   // Once seen, keep the body mounted while the screen is open (hidden when closed). S2 (desk 6): a blocking problem
-  // inside opens the fold on its own and the auto-open is latched into the fold's local open state for the visit, so
-  // fixing the problem never closes the fold under the person (master OverseerSettings.tsx:153-162 opens Advanced on
-  // its place and it stays open until folded again); leaving the screen unmounts the drawer, so a new visit starts
-  // from fold.open.
+  // inside — or a fold the screen opens through `openFolds` (Overseer's form-level EXPLORER_NEEDS -> ["advanced"]) —
+  // opens the fold on its own and the auto-open is latched into the fold's local open state for the visit, so fixing
+  // the problem (or openFolds dropping it) never closes the fold under the person (master OverseerSettings.tsx:152-163
+  // setAdvancedOpen(true) on the issue's place, :526 stays open until folded); leaving the screen unmounts the drawer,
+  // so a new visit starts from fold.open.
   createEffect(() => {
-    blocking() && setLocalOpen(true);
+    (blocking() || view.openFolds?.includes(props.id) === true) && setLocalOpen(true);
     isOpen() && setSeen(true);
   });
   /** One of the screen's views for this fold (its suffix or status view): throws when the screen doesn't draw it. */

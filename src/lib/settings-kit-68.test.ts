@@ -386,6 +386,53 @@ test("item 68: a section ask naming the section opens its fold; a blocking probl
   }
 });
 
+test("desk 6 S2b: a fold opened through openFolds latches open once openFolds drops it; the person can fold it then, and a new visit starts closed", async () => {
+  const fx = await mountFixture();
+  const { doc, fixture, shim, solid, cleanup } = fx;
+  try {
+    const { form } = await loaded();
+    const [folds, setFolds] = solid.createSignal<string[]>(["choices"]);
+    const view = { page: { screen: "alignment" }, forms: [form], views: fixture.FIXTURE_VIEWS, get openFolds() { return folds(); } };
+    const draw = (root: ReturnType<typeof makeNode>) =>
+      shim.render(
+        () =>
+          fixture.FOLD_VIEW({
+            view: view as never,
+            id: "choices",
+            sectionId: "choices",
+            kind: "section",
+            fold: { summary: "Plan choices" },
+            section: { title: "Plan choices", items: [] },
+            where: undefined,
+            renderItems: () => solid.createComponent(fixture.Probe, { name: "openfolds" }),
+            prefix: "choices",
+          }),
+        root,
+      );
+    const root = makeNode(doc, "root-of");
+    doc.setRoot(root);
+    const dispose = draw(root);
+    await tick();
+    const summary = findSummary(root, "Plan choices");
+    assert.equal(summary.props?.["aria-expanded"], "true", "openFolds opens the fold");
+    setFolds([]);
+    await tick();
+    assert.equal(summary.props?.["aria-expanded"], "true", "openFolds dropping it leaves the fold open (master's setAdvancedOpen(true) stays until folded)");
+    click(summary);
+    await tick();
+    assert.equal(summary.props?.["aria-expanded"], "false", "the person can fold it once openFolds drops it");
+    dispose();
+    const root2 = makeNode(doc, "root-of2");
+    doc.setRoot(root2);
+    const dispose2 = draw(root2);
+    await tick();
+    assert.equal(findSummary(root2, "Plan choices").props?.["aria-expanded"], "false", "a new visit starts closed: the latch is the visit's alone (openFolds is empty)");
+    dispose2();
+  } finally {
+    cleanup();
+  }
+});
+
 test("item 68: R1's named states open folds by id (openFolds) and draw the body's rows inside them", async () => {
   const { loadR1Screen: load, drawNamedStates } = await import("./settings-kit/r1.test.helper");
   const screen = await load("alignment", {

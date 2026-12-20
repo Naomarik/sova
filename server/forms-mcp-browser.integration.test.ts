@@ -117,14 +117,32 @@ test("a switch save, Check Again and the 30 s read keep each card's element; the
   await page.keyboard.type("abc");
   assert.equal(await box.inputValue(), "abc");
   await remember(box, "secretBox");
-  const read = page.waitForResponse((r) => r.url().endsWith("/api/mcp/servers") && r.request().method() === "GET", { timeout: 40_000 });
-  await read;
-  await page.waitForTimeout(300);
-  assert.equal(await sameNode("secretBox"), true, "the secret box is the same element after the 30 s read (the card was not rebuilt)");
-  assert.equal(await focusedKey(), "secretBox", "the secret box still has focus after the 30 s read");
-  await page.keyboard.type("def");
-  assert.equal(await box.inputValue(), "abcdef", "the keys typed after the 30 s read reach the same box (the earlier text stayed)");
-  assert.equal(await sameNode("notesCard"), true, "the card is the same element after the 30 s read");
+  // The 30 s list read answers with "notes" in another state, so the chip's update proves the read landed in the page
+  // (no blind wait after the response): route the read to a state different from the chip drawn now.
+  const chip = card("notes").locator(".mcps-chip");
+  await chip.waitFor({ state: "attached", timeout: 10_000 });
+  const shownMark = await chip.getAttribute("data-item");
+  const nextState = shownMark === "mcp-servers.check#connected" ? "failed" : "connected";
+  const nextMark = nextState === "failed" ? "mcp-servers.check#failed" : "mcp-servers.check#connected";
+  await page.route("**/api/mcp/servers", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch();
+    const body = (await res.json()) as { servers: Record<string, unknown>[] };
+    for (const s of body.servers) if (s.name === "notes") s.state = nextState;
+    await route.fulfill({ status: res.status(), contentType: "application/json", body: JSON.stringify(body) });
+  });
+  try {
+    const read = page.waitForResponse((r) => r.url().endsWith("/api/mcp/servers") && r.request().method() === "GET", { timeout: 40_000 });
+    await read;
+    await until("the 30 s list read updated the card's state", async () => (await card("notes").locator(`[data-item="${nextMark}"]`).count()) === 1, 10_000);
+    assert.equal(await sameNode("secretBox"), true, "the secret box is the same element after the 30 s read (the card was not rebuilt)");
+    assert.equal(await focusedKey(), "secretBox", "the secret box still has focus after the 30 s read");
+    await page.keyboard.type("def");
+    assert.equal(await box.inputValue(), "abcdef", "the keys typed after the 30 s read reach the same box (the earlier text stayed)");
+    assert.equal(await sameNode("notesCard"), true, "the card is the same element after the 30 s read");
+  } finally {
+    await page.unroute("**/api/mcp/servers");
+  }
 });
 
 // P7 / Kit 124: a save keeps the typed text of fields it didn't carry, so the rendered input still shows it while the

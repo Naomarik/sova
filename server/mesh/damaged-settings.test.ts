@@ -109,6 +109,12 @@ wire.serve(B_URL, (req) => {
 const sync = mountSync(new Hono(), meshApi, { agentDir: () => scratchAgentDir, stateDir: () => dirname(peersFile()), claudeDir: () => null });
 const credentialRequests = () => wire.sent.filter((r) => new URL(r.url).pathname.startsWith("/api/peer/credentials/")).map((r) => `${r.method} ${new URL(r.url).pathname}`);
 
+/** Let already-queued promise work and the next macrotask run; it starts no sync round. */
+async function drainQueuedWork(): Promise<void> {
+  await Promise.resolve();
+  await new Promise<void>((r) => setImmediate(r));
+}
+
 after(() => {
   // The mesh off stops the sync runtime (its timer and watchers) before the scratch dir goes.
   writeFileSync(peersFile(), JSON.stringify({ version: 1, self: { id: "box", label: "Box", home: home() }, peers: [], sync: {}, frontDoor: null }));
@@ -297,8 +303,11 @@ test("M7: a save on a deleted file starts from the last good settings only, on a
     );
     assert.equal(onDisk.config.self.label, "Renamed Box", "the new file stores the new name");
   }
-  // Give any sync round that the mesh's return would start a chance to run.
-  await new Promise((r) => setTimeout(r, 25));
+  // No sync runtime exists or runs after the save (all three stopped); already-queued work sends no logins.
+  assert.equal(sync.credentials, null, "after the save the sync runtime stays stopped");
+  assert.equal(sync.docs, null, "after the save no document sync runtime is running");
+  assert.equal(sync.extensions, null, "after the save no extension sync runtime is running");
+  await drainQueuedWork();
   assert.deepEqual(credentialRequests(), [], "no sync round asks for logins after the save");
   reloadMesh();
   assert.equal(meshApi.enabled(), false, "after a reload the mesh is still off");
@@ -494,6 +503,11 @@ test("M10: with a machine id, another folder's no-peers file keeps the last good
   }
   reloadMesh();
   assert.deepEqual(settingsOf(meshSettingsRead()), expected, "after reopening the saved settings show");
-  await new Promise((r) => setTimeout(r, 25));
+  // The save kept the mesh off: no sync runtime exists or runs after it (all three stopped), and already-queued
+  // work sends no logins.
+  assert.equal(sync.credentials, null, "after the save the sync runtime stays stopped");
+  assert.equal(sync.docs, null, "after the save no document sync runtime is running");
+  assert.equal(sync.extensions, null, "after the save no extension sync runtime is running");
+  await drainQueuedWork();
   assert.deepEqual(credentialRequests(), [], "no sync round sent logins after the save either");
 });

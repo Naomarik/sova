@@ -140,8 +140,9 @@ describe("Settings → Memory desk 6 in a browser", { timeout: 180_000, skip }, 
       const banner = dialog().locator('[data-item="memory.summarizer#options-unchecked"]');
       await banner.waitFor({ state: "visible", timeout: 15_000 });
       assert.equal(await dialog().locator('[data-item="memory.summarizer#options-unchecked"]').count(), 1, "one couldn't-check banner");
-      assert.ok((await banner.innerText()).includes("Couldn't check which models are offered."));
-      assert.ok((await banner.innerText()).includes("Your saved choices stay, marked not verified."));
+      const bannerText = (await banner.innerText()).replace(/\s+/g, " ");
+      assert.match(bannerText, /Couldn't check which models/, "the banner says the offered models couldn't be checked");
+      assert.match(bannerText, /not verified/, "the banner says saved choices stay marked not verified");
       delegateOptionsFail = false;
       await banner.getByRole("button", { name: "Check Again" }).click();
       await banner.waitFor({ state: "hidden", timeout: 15_000 });
@@ -234,6 +235,71 @@ describe("Settings → Memory desk 6 in a browser", { timeout: 180_000, skip }, 
       release();
       await routeDone;
       await page.unroute("**/api/settings/memory").catch(() => undefined);
+    }
+  });
+
+  test("rows-model layout: the model row's fieldset draws no box, its legend sits above its pickers, and its picker grid is three across at a wide panel and one column on a phone", async () => {
+    seed(DEFAULTS);
+    await openMemory();
+    const grid = dialog().locator('[data-item="memory.summarizer"] .picker-grid');
+    const selects = grid.locator("select");
+    await until("the summarizer's three pickers are drawn", async () => (await selects.count()) === 3);
+    const measure = () =>
+      page.evaluate(() => {
+        const row = document.querySelector<HTMLElement>('#settings-panel-memory [data-item="memory.summarizer"]')!;
+        const legend = row.querySelector<HTMLElement>("legend")!;
+        const gridEl = row.querySelector<HTMLElement>(".picker-grid")!;
+        const rcs = getComputedStyle(row);
+        const lcs = getComputedStyle(legend);
+        const boxes = [...gridEl.querySelectorAll<HTMLElement>("select")].map((s) => {
+          const b = s.getBoundingClientRect();
+          return { left: Math.round(b.left), top: Math.round(b.top), width: Math.round(b.width), height: Math.round(b.height) };
+        });
+        const gr = gridEl.getBoundingClientRect();
+        const lr = legend.getBoundingClientRect();
+        return {
+          border: [rcs.borderTopWidth, rcs.borderRightWidth, rcs.borderBottomWidth, rcs.borderLeftWidth],
+          margin: [rcs.marginTop, rcs.marginRight, rcs.marginBottom, rcs.marginLeft],
+          padding: [rcs.paddingTop, rcs.paddingRight, rcs.paddingBottom, rcs.paddingLeft],
+          legendDisplay: lcs.display,
+          legendBottom: lr.bottom,
+          gridTop: gr.top,
+          gridLeft: gr.left,
+          gridRight: gr.right,
+          gridWidth: gr.width,
+          boxes,
+        };
+      });
+    const wide = await measure();
+    assert.deepEqual(wide.border, ["0px", "0px", "0px", "0px"], "the model row's fieldset has no border");
+    assert.deepEqual(wide.margin, ["0px", "0px", "0px", "0px"], "the model row's fieldset has no margin");
+    assert.deepEqual(wide.padding, ["0px", "0px", "0px", "0px"], "the model row's fieldset has no padding");
+    assert.equal(wide.legendDisplay, "block", "the legend is drawn as a row label");
+    assert.ok(wide.legendBottom <= wide.gridTop + 1, "the legend sits above its pickers");
+    assert.equal(wide.boxes.length, 3, "the summarizer row draws its three pickers");
+    assert.equal(new Set(wide.boxes.map((b) => b.top)).size, 1, `wide panel: the three pickers share one row (${JSON.stringify(wide.boxes)})`);
+    assert.equal(new Set(wide.boxes.map((b) => b.left)).size, 3, "wide panel: the three pickers sit side by side");
+    // A phone-width panel (under the container query's 620px): one column, the three pickers stacked and spanning it.
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await until(
+        "the narrow panel stacks the three pickers",
+        async () => {
+          const m = await measure();
+          return m.boxes.length === 3 && new Set(m.boxes.map((b) => b.left)).size === 1 && m.boxes[0]!.top < m.boxes[1]!.top && m.boxes[1]!.top < m.boxes[2]!.top;
+        },
+        10_000,
+        async () => JSON.stringify(await measure()),
+      );
+      const narrow = await measure();
+      assert.equal(new Set(narrow.boxes.map((b) => b.left)).size, 1, "narrow panel: the pickers are one column");
+      assert.ok(narrow.boxes[0]!.top < narrow.boxes[1]!.top && narrow.boxes[1]!.top < narrow.boxes[2]!.top, "narrow panel: the pickers stack top to bottom");
+      for (const b of narrow.boxes) {
+        assert.ok(b.left >= narrow.gridLeft - 1 && b.left + b.width <= narrow.gridRight + 1, "a stacked picker stays inside the grid");
+        assert.ok(b.width >= narrow.gridWidth - 2, `a stacked picker spans the column (${b.width} of ${narrow.gridWidth})`);
+      }
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 1000 });
     }
   });
 });

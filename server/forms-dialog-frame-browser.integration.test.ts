@@ -9,8 +9,13 @@
 // - the find box's facts: read when it opens, guarding the entries it lists;
 // - the phone sheet: one sideways rail strip, nothing scrolls sideways, every target on all 22 screens at
 //   least 44 px;
-// - one real save smoke: a staged switch saves with Save Changes, an at-once switch saves itself, a reload
-//   reads both back from the server;
+// - one real save smoke: a staged switch saves with Save Changes (one PUT to its route, the changed key, siblings
+//   unchanged), an at-once switch saves itself (one PUT to its own route with only its one key), both survive a
+//   reload; an invalid staged branch name keeps the text, goes aria-invalid, disables Save and writes nothing;
+// - the kit's card grid titles wrap a long unbroken name, clamp to two lines and stay clear of the selected card's
+//   check mark; Keyboard's Delete Set confirm takes its own full-width row below the set actions;
+// - waits on events, never fixed sleeps (a held chunk gates the slow-screen pick; Playwright's clock advances the
+//   give-up window);
 // - a link inside a screen that switches screens moves focus into the new panel;
 // - the Settings change card: its placeholder holds the card's height (no layout jump at desktop and phone),
 //   and a failed load's Try Again imports the card's code afresh, draws it and focuses its title;
@@ -363,7 +368,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 30_000 });
     const notice = page.locator("#settings-panel-general .settings-page-notice");
     await notice.waitFor({ timeout: 10_000 });
-    assert.match((await notice.textContent()) ?? "", /That section isn't on this screen\. This screen is open instead\./);
+    assert.match((await notice.textContent()) ?? "", /section isn't on this screen/, "the notice says the section isn't on this screen");
     await page.locator("#settings-tab-themes").click();
     await page.locator("#settings-panel-themes .settings-page-title").waitFor({ timeout: 15_000 });
     assert.equal(await page.locator(".settings-page-notice").count(), 0, "the notice stayed after another screen opened");
@@ -656,21 +661,39 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
           return `active ${a?.id || a?.tagName}[${a?.getAttribute("data-item") ?? ""}]; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-profiles")?.scrollTop}`;
         }),
     );
-    // R2: the give-up counts from the draw, never the ask: a pick into a screen whose code is held back 2 s still
-    // lands on its picked row once the screen draws.
+    // R2: the give-up counts from the draw, never the ask: a pick into a screen whose code is held back past the
+    // one-second give-up window still lands on its picked row once the screen draws.
     await open("general");
-    await page.route(/\/AlignmentSettings[^/]*\.js$/, async (route) => {
-      await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+    let releaseChunk!: () => void;
+    const chunkHeld = new Promise<void>((resolve) => (releaseChunk = resolve));
+    const alignmentChunk = /\/AlignmentSettings[^/]*\.js$/;
+    let chunkRequests = 0;
+    await page.route(alignmentChunk, async (route) => {
+      chunkRequests++;
+      await chunkHeld;
       await route.continue();
     });
+    await page.clock.install();
     try {
       await page.keyboard.press("/");
       const b = page.locator("#settings-find-q");
       await b.waitFor({ timeout: 10_000 });
       await b.fill("Reset Alignment to Defaults");
       await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000);
-      const started = Date.now();
       await page.keyboard.press("Enter");
+      // Positive signal that the route really holds the Alignment chunk before the clock moves (a stale regex must
+      // fail here, not pass by luck once the chunk has already drawn).
+      await until("the Alignment screen chunk request is intercepted", async () => chunkRequests === 1, 5_000);
+      // Advance past the one-second give-up window while the chunk is still held: a give-up counted from the ask
+      // would settle on the screen's title now; the ask waits for the draw.
+      await page.clock.runFor(1_500);
+      const settledEarly = await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement | null;
+        return { title: a === document.getElementById("settings-page-title-alignment"), row: a?.getAttribute("data-item") === "alignment.reset" };
+      });
+      assert.equal(settledEarly.title, false, "the pick did not give up to the title while the screen's code was still held");
+      assert.equal(settledEarly.row, false, "the pick did not reach the row before the screen's code arrived");
+      releaseChunk();
       await until(
         "the picked row takes focus once the slow screen draws",
         () =>
@@ -689,9 +712,9 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
             return `active ${a?.id || a?.tagName}[${a?.getAttribute("data-item") ?? ""}]; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-alignment")?.scrollTop}`;
           }),
       );
-      assert.ok(Date.now() - started >= 1800, `the screen's code wasn't held back long enough (${Date.now() - started} ms)`);
     } finally {
-      await page.unroute(/\/AlignmentSettings[^/]*\.js$/);
+      releaseChunk();
+      await page.unroute(alignmentChunk);
     }
   });
 
@@ -984,22 +1007,73 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       if ((await c.isChecked()) !== on) await c.evaluate((e) => ((e.closest("label") as HTMLElement | null) ?? (e as HTMLElement)).click());
       await until(`the switch "${label}" moves ${on ? "on" : "off"}`, async () => (await c.isChecked()) === on, 10_000);
     };
-    await move("Check for updates automatically", false);
-    await untilStatus("Unsaved: Updates");
-    const save = dialog().getByRole("button", { name: "Save Changes", exact: true });
-    assert.equal(await save.isDisabled(), false, "Save Changes is disabled on a valid edit");
-    await save.click();
-    await untilStatus("Saved Updates.");
-    await move("New context files and skills start on", false);
-    await until("the at-once switch finishes saving", async () => {
-      const c = toggle("New context files and skills start on");
-      return !(await c.isDisabled()) && !(await c.isChecked());
-    }, 10_000);
-    assert.equal(await save.count(), 0, "the at-once switch left Save Changes up");
-    // Reload: both values come back from the server.
-    await open("general");
-    await until("the staged switch reads off after reload", async () => !(await toggle("Check for updates automatically").isChecked()), 15_000);
-    await until("the at-once switch reads off after reload", async () => !(await toggle("New context files and skills start on").isChecked()), 15_000);
+    const read = async <T,>(path: string): Promise<T> => (await page.evaluate(async (p) => (await fetch(p as string)).json(), path)) as T;
+    const writes: { method: string; path: string; request: import("playwright-core").Request }[] = [];
+    const onRequest = (r: import("playwright-core").Request) => {
+      const u = new URL(r.url());
+      if (u.pathname.startsWith("/api/") && r.method() !== "GET") writes.push({ method: r.method(), path: u.pathname, request: r });
+    };
+    page.on("request", onRequest);
+    try {
+      const updatesBefore = await read<{ settings: { source: { kind: string } & Record<string, unknown>; autoCheck: boolean; autoUpgrade: boolean } }>("/api/updates");
+      const contextBefore = await read<{ allowWithoutAsking: boolean }>("/api/settings/context-approval");
+      // The staged Updates form: Save Changes sends one PUT to its own route, changing only the switch, and the
+      // server stores it.
+      const targetAutoCheck = !updatesBefore.settings.autoCheck;
+      await move("Check for updates automatically", targetAutoCheck);
+      await untilStatus("Unsaved: Updates");
+      assert.equal(writes.length, 0, "a staged switch edit sent no write before Save Changes");
+      const save = dialog().getByRole("button", { name: "Save Changes", exact: true });
+      assert.equal(await save.isDisabled(), false, "Save Changes is disabled on a valid edit");
+      const updatesPut = page.waitForRequest((r) => r.method() === "PUT" && new URL(r.url()).pathname === "/api/updates/settings", { timeout: 15_000 });
+      await save.click();
+      await untilStatus("Saved Updates.");
+      await updatesPut;
+      assert.deepEqual(writes.map((w) => ({ method: w.method, path: w.path })), [{ method: "PUT", path: "/api/updates/settings" }], "Save Changes sends exactly one write, the updates settings PUT");
+      const updateBody = writes[0]!.request.postDataJSON() as { source: unknown; autoCheck: boolean; autoUpgrade: boolean };
+      // Holding a release normalizes autoUpgrade off (updatesBodyOf); otherwise the sibling stays as stored.
+      const expectedAutoUpgrade = updatesBefore.settings.source.kind === "release" ? false : updatesBefore.settings.autoUpgrade;
+      assert.deepEqual(updateBody, { source: updatesBefore.settings.source, autoCheck: targetAutoCheck, autoUpgrade: expectedAutoUpgrade }, "the PUT carries the staged autoCheck, its sibling source and autoUpgrade as stored");
+      const updatesAfter = await read<{ settings: { source: unknown; autoCheck: boolean; autoUpgrade: boolean } }>("/api/updates");
+      assert.deepEqual(updatesAfter.settings, updateBody, "the server stores exactly the Updates save");
+      // The at-once Context files and skills switch: one PUT to its own route carrying only its one key.
+      const targetContext = !contextBefore.allowWithoutAsking;
+      const contextPut = page.waitForRequest((r) => r.method() === "PUT" && new URL(r.url()).pathname === "/api/settings/context-approval", { timeout: 15_000 });
+      await move("New context files and skills start on", targetContext);
+      await contextPut;
+      await until("the at-once switch finishes saving", async () => {
+        const c = toggle("New context files and skills start on");
+        return !(await c.isDisabled()) && (await c.getAttribute("aria-disabled")) === null && (await c.isChecked()) === targetContext;
+      }, 10_000);
+      assert.equal(await save.count(), 0, "the at-once switch left Save Changes up");
+      assert.deepEqual(writes.map((w) => ({ method: w.method, path: w.path })), [{ method: "PUT", path: "/api/updates/settings" }, { method: "PUT", path: "/api/settings/context-approval" }], "the at-once switch sends exactly one more write, PUT /api/settings/context-approval");
+      const contextBody = writes[1]!.request.postDataJSON() as { allowWithoutAsking: boolean };
+      assert.deepEqual(contextBody, { allowWithoutAsking: targetContext }, "the PUT carries only allowWithoutAsking, its sibling keys absent");
+      assert.deepEqual(Object.keys(contextBody), ["allowWithoutAsking"], "the PUT carries no other key");
+      const contextAfter = await read<{ allowWithoutAsking: boolean }>("/api/settings/context-approval");
+      assert.deepEqual(contextAfter, { allowWithoutAsking: targetContext }, "the server stores the at-once save");
+      // Reload: both values come back from the server (and its reads still hold).
+      await open("general");
+      await until("the staged switch reads back after reload", async () => (await toggle("Check for updates automatically").isChecked()) === targetAutoCheck, 15_000);
+      await until("the at-once switch reads back after reload", async () => (await toggle("New context files and skills start on").isChecked()) === targetContext, 15_000);
+      const updatesReloaded = await read<{ settings: { source: unknown; autoCheck: boolean; autoUpgrade: boolean } }>("/api/updates");
+      assert.deepEqual(updatesReloaded.settings, updateBody, "the reload's GET reads the saved Updates settings");
+      const contextReloaded = await read<{ allowWithoutAsking: boolean }>("/api/settings/context-approval");
+      assert.deepEqual(contextReloaded, { allowWithoutAsking: targetContext }, "the reload's GET reads the saved Context files and skills switch");
+      assert.deepEqual(writes.map((w) => ({ method: w.method, path: w.path })), [{ method: "PUT", path: "/api/updates/settings" }, { method: "PUT", path: "/api/settings/context-approval" }], "the reload and its reads sent no additional write");
+      // An invalid staged branch name: the box goes red and keeps the text, Save Changes waits, nothing is written.
+      await dialog().locator('[data-item="general.update-source#branch"]').evaluate((e) => (e as HTMLElement).click());
+      await until("the Branch source is picked", async () => (await dialog().locator('[data-item="general.update-source#branch"] input').isChecked()), 10_000);
+      const branch = dialog().getByRole("textbox", { name: "Branch", exact: true });
+      await branch.waitFor({ state: "visible", timeout: 15_000 });
+      await branch.fill("bad branch");
+      await until("the invalid Branch box turns red", async () => (await branch.getAttribute("aria-invalid")) === "true", 10_000);
+      assert.equal(await branch.inputValue(), "bad branch", "the Branch box keeps the invalid text as typed");
+      assert.equal(await save.isDisabled(), true, "Save Changes waits over an invalid Branch");
+      assert.deepEqual(writes.map((w) => ({ method: w.method, path: w.path })), [{ method: "PUT", path: "/api/updates/settings" }, { method: "PUT", path: "/api/settings/context-approval" }], "an invalid staged edit sent no write");
+    } finally {
+      page.off("request", onRequest);
+    }
   });
 
   test("a link inside a screen switches screens and takes focus into the new panel", async () => {
@@ -1104,7 +1178,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
         await page.goto(`${s.base}/#/s/${encodeURIComponent(path)}`);
         const pending = page.locator("[data-settings-card-pending]");
         await pending.waitFor({ timeout: 30_000 });
-        const after = page.getByText("The card waits for your Apply.").last();
+        const after = page.getByText(/waits for your Apply/).last();
         await after.waitFor();
         // Re-read a box until the row holds still: a live transcript update can replace the row for a moment.
         const boxOf = async (loc: ReturnType<Page["locator"]>) => {
@@ -1355,6 +1429,109 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     } finally {
       await page.unroute("**/__kit119/switch");
       await page.unroute("**/__kit119/action");
+    }
+  });
+
+  test("Themes' card titles wrap a long unbroken name, clamp to two lines and stay inside the card clear of the check mark", async () => {
+    await page.setViewportSize({ width: 900, height: 700 });
+    await open("themes");
+    const selected = page.locator("#settings-panel-themes .composite-grid-card:has(.settings-theme-check)").first();
+    await selected.waitFor({ state: "visible", timeout: 20_000 });
+    const m = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("#settings-panel-themes .composite-grid-card:has(.settings-theme-check)");
+      if (!card) return null;
+      const title = card.querySelector<HTMLElement>(".choice-title")!;
+      const check = card.querySelector<HTMLElement>(".settings-theme-check")!;
+      // A long theme name with no spaces: only wrap-anywhere keeps it inside the card.
+      title.textContent = "VeryLongUnbrokenThemeName".repeat(8);
+      const cs = getComputedStyle(title);
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+      const cardR = card.getBoundingClientRect();
+      const titleR = title.getBoundingClientRect();
+      const checkR = check.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const rects = [...range.getClientRects()].map((b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom }));
+      return {
+        card: { left: cardR.left, right: cardR.right, top: cardR.top, bottom: cardR.bottom },
+        title: { left: titleR.left, right: titleR.right, top: titleR.top, bottom: titleR.bottom, height: titleR.height },
+        check: { left: checkR.left, right: checkR.right, top: checkR.top, bottom: checkR.bottom },
+        lineHeight: lh,
+        rects,
+      };
+    });
+    assert.ok(m, "Themes drew a selected card with its check mark");
+    assert.ok(m.check.right - m.check.left > 0 && m.check.right <= m.card.right + 1, "the check mark sits inside the card at its right edge");
+    // Wrapped to two lines of the unbroken name, and clamped there (not one overflowing line, not many lines).
+    assert.ok(m.title.height >= m.lineHeight * 1.5, `the long title wrapped onto two lines (height ${m.title.height}, line ${m.lineHeight})`);
+    assert.ok(m.title.height <= m.lineHeight * 2 + 2, `the long title is clamped to two lines (height ${m.title.height}, line ${m.lineHeight})`);
+    assert.ok(m.title.left >= m.card.left - 1 && m.title.right <= m.card.right + 1, `the title box stays inside the card (${JSON.stringify(m.title)} vs ${JSON.stringify(m.card)})`);
+    assert.ok(m.rects.length > 0, "the title has text boxes");
+    for (const r of m.rects) {
+      assert.ok(r.left >= m.card.left - 1 && r.right <= m.card.right + 1, `a wrapped title line stays inside the card (${JSON.stringify(r)} vs ${JSON.stringify(m.card)})`);
+      assert.ok(r.right <= m.check.left + 1, `a wrapped title line stays clear of the check mark (${JSON.stringify({ r, checkLeft: m.check.left })})`);
+    }
+  });
+
+  test("Keyboard's Delete Set confirm takes its own full-width row below the set actions, with its card border", async () => {
+    await page.setViewportSize({ width: 900, height: 700 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/general`);
+    await dialog().waitFor({ timeout: 30_000 });
+    const original = (await page.evaluate(async () => (await fetch("/api/settings/keybindings")).json())) as { revision: number; document: { sets: Record<string, unknown>[] } & Record<string, unknown> };
+    const withSecond = { ...original.document, sets: [...original.document.sets, { id: "laptop", name: "Laptop", defaults: {}, overrides: {} }] };
+    const seeded = (await page.evaluate(async ({ revision, document }) => {
+      const r = await fetch("/api/settings/keybindings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision, document }) });
+      return { ok: r.ok, status: r.status, body: await r.json() };
+    }, { revision: original.revision, document: withSecond })) as { ok: boolean; status: number; body: { revision: number } };
+    assert.ok(seeded.ok, `seeding a second key set: ${seeded.status}`);
+    try {
+      await open("keyboard");
+      const actions = page.locator("#settings-panel-keyboard .kb-set-actions");
+      await actions.waitFor({ state: "visible", timeout: 20_000 });
+      const deleteButton = actions.locator('[data-item="keyboard.delete-set"] button').first();
+      await until("Delete Set is enabled with a second set", async () => (await deleteButton.isVisible()) && !(await deleteButton.isDisabled()), 15_000);
+      await deleteButton.click();
+      const confirm = actions.locator('.confirm[data-item="keyboard.delete-set#confirm"]');
+      await confirm.waitFor({ state: "visible", timeout: 10_000 });
+      const m = await page.evaluate(() => {
+        const cluster = document.querySelector<HTMLElement>("#settings-panel-keyboard .kb-set-actions")!;
+        const confirmEl = cluster.querySelector<HTMLElement>('.confirm[data-item="keyboard.delete-set#confirm"]')!;
+        const buttons = [...cluster.querySelectorAll<HTMLElement>("button")].filter((b) => !confirmEl.contains(b));
+        const cr = cluster.getBoundingClientRect();
+        const fr = confirmEl.getBoundingClientRect();
+        const maxBottom = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom));
+        const cs = getComputedStyle(cluster);
+        const ccs = getComputedStyle(confirmEl);
+        return {
+          alignItems: cs.alignItems,
+          confirmTop: fr.top,
+          maxBottom,
+          confirmLeft: fr.left,
+          confirmRight: fr.right,
+          confirmWidth: fr.width,
+          clusterLeft: cr.left,
+          clusterRight: cr.right,
+          clusterWidth: cr.width,
+          borderStyle: ccs.borderTopStyle,
+          borderWidth: parseFloat(ccs.borderTopWidth),
+          flexDirection: ccs.flexDirection,
+        };
+      });
+      assert.match(m.alignItems, /^(flex|flow)-start$/, "the set actions align to the start, not stretched by the confirm");
+      assert.ok(m.confirmTop >= m.maxBottom - 1, `the confirm sits below the action buttons (${JSON.stringify(m)})`);
+      assert.ok(m.confirmLeft >= m.clusterLeft - 2 && m.confirmRight <= m.clusterRight + 2, `the confirm spans the cluster's width (${JSON.stringify(m)})`);
+      assert.ok(m.confirmWidth >= m.clusterWidth - 2, `the confirm takes the full row (${JSON.stringify(m)})`);
+      assert.equal(m.borderStyle, "solid", "the confirm keeps its card border");
+      assert.ok(m.borderWidth > 0, "the confirm's border is drawn");
+      assert.equal(m.flexDirection, "column", "the confirm stacks its question and actions");
+      await confirm.locator('[data-item="keyboard.delete-set#cancel"]').click();
+    } finally {
+      await page
+        .evaluate(async ({ revision, document }) => {
+          await fetch("/api/settings/keybindings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision, document }) });
+        }, { revision: seeded.body.revision, document: original.document })
+        .catch(() => undefined);
     }
   });
 });

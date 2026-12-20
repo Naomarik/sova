@@ -3,12 +3,13 @@
 // forms-browser.test.helper.ts, shared by every area file of the "forms" group.
 // Settings in a real browser (§app.settings-dialog/save-bar), against a throwaway server
 // (server/testing/hermetic-server.ts) serving this tree's frontend, built fresh into the scratch root
-// (a stale dist/ would test old code). Per tab: the dialog opens clean; an edit says "Unsaved: <form>";
-// Save Changes says "Saved <form>."; a reload and reopen shows the value; an invalid box is red, keeps
-// what was typed, the footer names the form and Save waits; Reset to Defaults leaves no red box and
-// saves; a reload shows the default. The forms' every field is src/lib/settings-forms-roundtrip.test.ts
-// (unit) and every route server/settings-roundtrip.integration.test.ts: this file is the seams between
-// them (the boxes, the footer, the reload), which only a browser sees.
+// (a stale dist/ would test old code). The dialog opens clean; typing boxes keep their element and focus
+// key by key. Hand-off defaults' Message limit is the seam between a drawn control and the server: an
+// invalid value stays red with Save disabled and sends no request; a valid edit sends one real PUT
+// /api/baton/settings with messagesMax changed and its sibling photos and files unchanged, and a reload
+// shows the saved value. The forms' every field is src/lib/settings-forms-roundtrip.test.ts (unit) and
+// every route server/settings-roundtrip.integration.test.ts: this file is the seams between them (the
+// boxes, the footer, the request, the reload), which only a browser sees.
 // In the "forms" slow group (scripts/test-groups.mjs): a landing runs it only when form code changes.
 // Chrome is found as the tour tests find it (discoverTourBrowser): none installed fails.
 import assert from "node:assert/strict";
@@ -16,7 +17,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, describe, test } from "node:test";
 import type { Page } from "playwright-core";
-import { formsBrowser, isRed, keepsFocus, typeInto, until as untilSeen } from "./forms-browser.test.helper";
+import { formsBrowser, keepsFocus, until as untilSeen } from "./forms-browser.test.helper";
 
 const h = formsBrowser();
 const skip = h.skip;
@@ -72,22 +73,9 @@ async function refused(box: ReturnType<Page["locator"]>, text: string, label: st
   assert.match(said, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${label}: the footer doesn't name the form: "${said}"`);
   assert.equal(await saveButton().isDisabled(), true, `${label}: Save Changes is enabled over "${text}"`);
 }
-/** A checkbox, or a Settings kit switch row (role="switch", src/components/form/rows.tsx): either is checked or not. */
-const checkbox = (label: string | RegExp) => dialog().getByRole("checkbox", { name: label }).or(dialog().getByRole("switch", { name: label }));
 const box = (sel: string) => dialog().locator(sel);
-/** A group's Reset to Defaults: beside its section heading. */
-const resetIn = (heading: string) =>
-  dialog().locator(`fieldset:has(> legend:text-is("${heading}")), .settings-type-head:has(h3:text-is("${heading}"))`).getByRole("button", { name: "Reset to Defaults" }).first();
-/** A switch: the box is drawn by its label (visually hidden), so it is clicked through it. */
-async function setSwitch(label: string | RegExp, on: boolean): Promise<void> {
-  const c = checkbox(label);
-  // What the user clicks: the switch's label (the box itself is drawn off-screen).
-  if ((await c.isChecked()) !== on) await c.evaluate((e) => ((e.closest("label") as HTMLElement | null) ?? (e as HTMLElement)).click());
-  await until(`the switch ${label} moves`, async () => (await c.isChecked()) === on);
-  assert.equal(await c.isChecked(), on, `the switch ${label} didn't move`);
-}
 
-describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout: 280_000, skip }, () => {
+describe("Settings in a browser: typing, an invalid box, a real save, a reload", { timeout: 280_000, skip }, () => {
   test("every box this file drives keeps its element and focus while typed key by key (a rebuilt box loses every key after the first: W1-D1)", async () => {
     const boxes: [string, string, () => ReturnType<Page["locator"]>][] = [
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
@@ -105,5 +93,40 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     for (const l of labels) await keepsFocus(dialog().getByRole("textbox", l === "Message limit" ? { name: /^Message limit/ } : { name: l, exact: true }), `Hand-off defaults' ${l}`, "12");
   });
 
-
+  test("Hand-off defaults' Message limit: an invalid value stays red with Save disabled and writes nothing; a valid edit sends one PUT to /api/baton/settings with only messagesMax changed, and a reload shows it", async () => {
+    const limit = dialog().getByRole("textbox", { name: /^Message limit/ });
+    await open("organizations", () => limit);
+    const baseline = (await page.evaluate(async () => (await fetch("/api/baton/settings")).json())) as { messagesMax: number; photos: unknown; files: unknown };
+    const writes: { method: string; path: string }[] = [];
+    const onRequest = (r: import("playwright-core").Request) => {
+      const u = new URL(r.url());
+      if (u.pathname.startsWith("/api/") && r.method() !== "GET") writes.push({ method: r.method(), path: u.pathname });
+    };
+    page.on("request", onRequest);
+    try {
+      await refused(limit, "0", "Hand-off defaults");
+      assert.deepEqual(writes, [], `an invalid Message limit wrote something: ${JSON.stringify(writes)}`);
+      const next = baseline.messagesMax < 1000 ? baseline.messagesMax + 1 : baseline.messagesMax - 1;
+      await limit.fill(String(next));
+      await statusIs("Unsaved: Hand-off defaults");
+      assert.deepEqual(writes, [], `a valid edit sent a request before Save: ${JSON.stringify(writes)}`);
+      const put = page.waitForRequest((r) => r.method() === "PUT" && new URL(r.url()).pathname === "/api/baton/settings", { timeout: 15_000 });
+      await save("Hand-off defaults");
+      const req = await put;
+      assert.deepEqual(writes, [{ method: "PUT", path: "/api/baton/settings" }], "Save Changes sends exactly one write, the baton settings PUT");
+      const body = req.postDataJSON() as { messagesMax: number; photos: unknown; files: unknown };
+      assert.equal(body.messagesMax, next, "the PUT carries the new Message limit");
+      assert.deepEqual(body.photos, baseline.photos, "the PUT leaves the sibling photos settings as stored");
+      assert.deepEqual(body.files, baseline.files, "the PUT leaves the sibling files setting as stored");
+      const stored = (await page.evaluate(async () => (await fetch("/api/baton/settings")).json())) as typeof baseline;
+      assert.equal(stored.messagesMax, next, "the GET reads back the saved Message limit");
+      assert.deepEqual(stored.photos, baseline.photos, "a load leaves the sibling photos settings as stored");
+      assert.deepEqual(stored.files, baseline.files, "a load leaves the sibling files setting as stored");
+      await open("organizations", () => limit);
+      await until("the reloaded Message limit box shows the saved value", async () => (await limit.inputValue()) === String(next));
+      assert.deepEqual(writes, [{ method: "PUT", path: "/api/baton/settings" }], "the reload and its reads sent no additional write");
+    } finally {
+      page.off("request", onRequest);
+    }
+  });
 });

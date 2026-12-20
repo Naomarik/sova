@@ -79,6 +79,18 @@ export function modelProvider(ref: string | null | undefined): string | null {
 }
 
 /**
+ * The most a reply of "provider/id" may write, in tokens, as the shared model registry holds it now (what pi sends
+ * the provider as the request's output cap); null when the registry doesn't know the model. Never cached: a model
+ * check can change it.
+ */
+export async function modelOutputLimit(ref: string): Promise<number | null> {
+  const slash = ref.indexOf("/"); // provider has no "/", model ids may
+  if (slash <= 0) return null;
+  const n = (await getModelRuntime()).getModel(ref.slice(0, slash), ref.slice(slash + 1))?.maxTokens;
+  return typeof n === "number" && n > 0 ? n : null;
+}
+
+/**
  * contextWindow for "provider/id": the SDK model registry first (includes custom models.json
  * providers such as ollama-cloud), then models-store.json. Cached per ref; unknown → null.
  */

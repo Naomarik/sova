@@ -1842,7 +1842,9 @@ export function partPickProblems(screen: Screen, page: Page<Screen>, states: rea
             continue;
           }
           const name = accessibleOf(region, tag, elementAt(region, m.index!) ?? tag).name;
-          if (name !== expected) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
+          // Desk 6 S1: the copy word may be a plain-data item template ("Remove {name}") the screen fills per item; the
+          // accessible name must match the copy word, or the template filled in, and any other text is red.
+          if (!filledTemplateMatches(expected, name)) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
         }
       }
     }
@@ -1856,11 +1858,17 @@ export function partPickProblems(screen: Screen, page: Page<Screen>, states: rea
  */
 export const isSwitchList = (d: Decl): boolean => d.kind === "list" && /<[^<>]+>/.test(d.label);
 
-/** Whether `label` is `template` filled in: each `<…>` placeholder replaced by non-empty words with no angle brackets. */
+/**
+ * Whether `label` is `template` filled in: each placeholder replaced by non-empty words with no placeholder delimiters.
+ * `<…>` marks item 93's declaration-label placeholders ("Enable <provider>"); `{…}` marks item 120's item-template copy
+ * words (desk 6 S1: "Remove {name}", "Edit {name}", the screen fills it per item). No placeholder: an exact match.
+ */
 export function filledTemplateMatches(template: string, label: string): boolean {
   const parts = template.split(/<[^<>]+>/);
-  if (parts.length < 2) return label === template;
-  return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^<>]+?")}$`).test(label);
+  if (parts.length >= 2) return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^<>]+?")}$`).test(label);
+  const braces = template.split(/\{[^{}]+\}/);
+  if (braces.length >= 2) return new RegExp(`^${braces.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^{}]+?")}$`).test(label);
+  return label === template;
 }
 
 /** The switch list settings of one screen (item 93). */

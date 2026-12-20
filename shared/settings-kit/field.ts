@@ -1212,7 +1212,10 @@ export interface ButtonRowProps {
  * through its binding (Voice's "Use This Model" picks voice.model, marked voice.model#choose), so the form saves as
  * usual. A press calls `field.pick(value)`. The mark `<field id>#<part>` is on the button; `label` is its visible
  * words and (unless `name` names it when the label repeats) its accessible name, plain data from the page's copy
- * (R1 checks the accessible name against the editor's copy word); `disabled` is the screen's own reason it can't be
+ * (R1 checks the accessible name against the editor's copy word); the copy word may be a plain-data item template
+ * ("Remove {name}", "Edit {name}", desk 6 S1) that the screen fills per item, and the button draws and is named by
+ * the filled words — R1 accepts a name matching the copy word or that template filled in, and any other text is red;
+ * `disabled` is the screen's own reason it can't be
  * pressed now, plain data, or null. A value the field refuses (not one of its declared choices, or failing its rule)
  * throws at render, so the button can never pick it. Own module, not the shared page chunk (lazy).
  */
@@ -1222,9 +1225,10 @@ export interface PartPickButtonProps<T> {
   part: string;
   /** The value a press picks through `field.pick(value)`. */
   value: T;
-  /** Its visible words and accessible name, plain data ("Use This Model"). */
+  /** Its visible words and accessible name, plain data ("Use This Model"), or the filled item template the page's
+   * copy word gives the part for this item ("Remove {name}" filled to "Remove Get Things Moving"). */
   label: string;
-  /** Its accessible name when the visible label repeats across rows, plain data. */
+  /** Its accessible name when the visible label repeats across rows, plain data (may be the filled item template too). */
   name?: string;
   /** The screen's own reason it can't be pressed now, plain data, or null. */
   disabled?: string | null;

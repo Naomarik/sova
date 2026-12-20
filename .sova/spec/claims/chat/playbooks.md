@@ -128,16 +128,17 @@ placeholder must never be read as a local folder.
 
 ## §chat.playbooks/entry-point — Entry point
 
-The command palette has a **Playbooks** action, after Attach images (§app.command-palette/rows);
-`Ctrl/⌘+K` opens the palette, and so does the composer's `plus`, on its Actions tab. The Playbooks
-key (no key by default, §app.keyboard/actions) opens the dialog the same way. It closes the palette and
-opens the dialog on step 1, or on step 2 of the playbook you left text in (below).
+The composer's `plus` menu has a **Playbooks** row, after Attach images
+(§chat.composer/composer-flyout), and so does the command palette (`Ctrl/⌘+K`), among its actions
+(§app.command-palette/rows). The Playbooks key (no key by default, §app.keyboard/actions) opens the
+dialog the same way. Each closes the menu or the palette and opens the dialog on step 1, or on
+step 2 of the playbook you left text in (below).
 
 - **Only a chat open in Sova sends one** (`ChatView` passes `onPlaybooks`). In a watch view (a
   TUI-live session included) the row is there but `aria-disabled`, with the composer's own reason
   as its description, or "Only a chat open in Sova can send a playbook." where it gives none.
-- **Disabled while the composer is blocked.** The row is `aria-disabled`, with the composer's own
-  reason as its description (§app.command-palette/disabled). That covers connecting,
+- **Disabled while the composer is blocked.** The row, in the menu and in the palette, is
+  `aria-disabled`, with the composer's own reason as its description (§app.command-palette/disabled). That covers connecting,
   reconnecting, not connected, an archived pane, saving a turn, and a model switch in flight
   (§chat.composer/disabled-states). It is the same treatment Attach images gets.
 

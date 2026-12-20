@@ -136,8 +136,8 @@ textarea.
 ## §chat.slash-commands/commands-row — Commands row
 
 The composer has no Commands button or row, and nothing else lists the slash commands as a tap
-target: the command palette (`Ctrl/⌘+K`, or the composer's `plus` button) lists no slash command
-(§app/command-palette). Typing `/` is the one way in, on a phone as anywhere, with all the
+target: neither the composer's `plus` menu (§chat.composer/composer-flyout) nor the command palette
+(`Ctrl/⌘+K`, §app/command-palette) lists a slash command. Typing `/` is the one way in, on a phone as anywhere, with all the
 keyboard and touch behavior above.
 
 ## §chat.slash-commands/announcements — Announcements

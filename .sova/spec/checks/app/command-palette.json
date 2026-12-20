@@ -51,15 +51,15 @@
   },
   "§app.command-palette/opening": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "215b029a2ac741384e1f1d116d709a2da18a284ffe21b37f7ce736a68df99290",
-    "wordsSha256": "1badd18e42943e6e914dd0d8ecfea5150d72564a1bb5b6e98fda9f48b42a516e",
+    "wordsSha256": "d8799829da9a5085669680d08b42addaa1f458b7adf8cc6858fcabfc88c26914",
     "files": [
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+        "sha256": "dee5954bb0f80d9ace971d1e66acb31bb721598257fd3eecfdbf417723a3e4a1"
       },
       {
         "path": "src/command-palette.css",
@@ -89,27 +89,27 @@
       {
         "path": "src/commands/palette-open.test.ts",
         "state": "present",
-        "sha256": "fb0dba207d043d6b51a6bb8984eab1a030c9926e5368a929fa238839a82507a5"
+        "sha256": "bf4377b89a8c422ff198c0247d8addb6732972113c943379d09186d4d8a16667"
       },
       {
         "path": "src/commands/palette-open.ts",
         "state": "present",
-        "sha256": "156def2f2183d4e0e5dad426610aa62b857dc0d537bfddefa09d9d1293ca5179"
+        "sha256": "6bb5b22977f96b556c6304b5dba4a1b07aaa081206622400c0ac17a96aac190b"
       },
       {
         "path": "src/components/CommandPalette.tsx",
         "state": "present",
-        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+        "sha256": "a500ec04a50dd7db256f0dabe337db546581d001faac30c98e59c643190b6d24"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/lib/palette.test.ts",
@@ -119,10 +119,10 @@
       {
         "path": "src/lib/palette.ts",
         "state": "present",
-        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+        "sha256": "2b5558baa0657d1dbf22a03b71cda1dc3a9b52ffe8b2ca1c936f86f4c569ec4a"
       }
     ],
-    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: Ctrl/⌘+K closing returns focus as Esc does; footer 'New session with this text Ctrl+Enter' (⌘Enter on the Mac); palette-lazy.test covers the new lazy files."
+    "note": "Commit 9314ac7b8 removes openPaletteFrom from commands/palette-open.ts (its test updated) and the + no longer calls the palette (Composer.tsx); Ctrl/Cmd+K still toggles via togglePalette at tab all, rename key unchanged; PaletteRequest trigger is what had focus at Ctrl/Cmd+K. lib/palette.ts ACTIONS untouched (comment-only diff)."
   },
   "§app.command-palette/picking": {
     "by": "the user (Land)",
@@ -346,15 +346,15 @@
   },
   "§app/command-palette": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "10145cb2d030ecf9d7d7fd5652de193cdd5b869f759fd55ea5be4580826973d3",
-    "wordsSha256": "4a89fb1da883b71d0edeed90a78abfaaf5479a08edcbc181453f8a788d42c1fc",
+    "wordsSha256": "a9d16108424c48c3fd3d22f0922b013af8464be459413688359d48d4252b3d25",
     "files": [
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+        "sha256": "dee5954bb0f80d9ace971d1e66acb31bb721598257fd3eecfdbf417723a3e4a1"
       },
       {
         "path": "src/command-palette.css",
@@ -364,12 +364,12 @@
       {
         "path": "src/commands/palette-open.ts",
         "state": "present",
-        "sha256": "156def2f2183d4e0e5dad426610aa62b857dc0d537bfddefa09d9d1293ca5179"
+        "sha256": "6bb5b22977f96b556c6304b5dba4a1b07aaa081206622400c0ac17a96aac190b"
       },
       {
         "path": "src/components/CommandPalette.tsx",
         "state": "present",
-        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+        "sha256": "a500ec04a50dd7db256f0dabe337db546581d001faac30c98e59c643190b6d24"
       },
       {
         "path": "src/components/ShortcutSheet.tsx",
@@ -379,9 +379,9 @@
       {
         "path": "src/lib/palette.ts",
         "state": "present",
-        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+        "sha256": "2b5558baa0657d1dbf22a03b71cda1dc3a9b52ffe8b2ca1c936f86f4c569ec4a"
       }
     ],
-    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: Ctrl/⌘+K opens it everywhere, a text field included (q1 kept); the takeover table holds; Tab is no longer the palette's (q2)."
+    "note": "Commit 9314ac7b8: CommandPalette.tsx and palette-open.ts header comments now name Ctrl/Cmd+K and the rename key as the only openers; no call site opens the palette from the composer's plus (grep for openPaletteFrom finds none)."
   }
 }

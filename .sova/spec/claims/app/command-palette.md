@@ -1,8 +1,7 @@
 # §app/command-palette — The command palette and the shortcut sheet
 > Part of the Sova design spec · [overview](../design/overview.md)
 
-One dialog, the **command palette**, opened from anywhere with `Ctrl+K` (`⌘K` on a Mac) or from a
-chat composer's `plus` button: every session, project, view and action Sova can open or run, searched
+One dialog, the **command palette**, opened from anywhere with `Ctrl+K` (`⌘K` on a Mac): every session, project, view and action Sova can open or run, searched
 from one field. And one sheet that lists the app's keyboard shortcuts. Both live in the browser only;
 to draw itself the palette asks the server only for Sova's projects (the one list the page doesn't
 already hold), and the sheet asks for nothing.
@@ -31,10 +30,9 @@ The palette's key takes over one browser default:
 - **`Ctrl+K` / `⌘K`** opens it from anywhere, a text field and another open dialog included (it
   opens on top of Settings, Worktrees or any other); pressed again while it's open, it closes it. Opened this way, its chat actions act on the chat on screen (a workspace's focused
   pane, §workspace/groups), and it opens on the **All** tab.
-- **The composer's `plus` button** (§chat.composer/composer-flyout) opens it on the **Actions** tab,
-  in any chat (a watched one included) and at every width; every chat action then acts on the chat
-  whose `plus` was pressed, even in a workspace whose focused pane is another. The `plus` button's
-  hover text names the key: "More Actions (Ctrl+K)".
+- **The composer's `plus` button doesn't open it.** It opens its own short menu above itself
+  (§chat.composer/composer-flyout), with four of the palette's chat actions: Attach images,
+  Playbooks, Hide tool calls and Hide thinking.
 - **The rename key** (`session.rename`, no key by default, §app.keyboard/actions) opens it straight
   on the open chat's title field (§app.command-palette/picking, Rename); `Esc` there closes it.
 - It's a modal (`.modal.palette`, a bottom sheet under 768px) named "Command palette": a search
@@ -51,7 +49,7 @@ The palette's key takes over one browser default:
   open: one press closes only that, never a dialog under it. `Esc`, the scrim, the palette's key and
   a row that acts in place (hiding tool calls, copying, archiving, a saved rename, the sessions pane, choosing a
   keyboard set) return focus to what
-  had it when the palette opened: the `plus` button, or what had focus at `Ctrl/⌘+K`. Opened over
+  had it when the palette opened: what had focus at `Ctrl/⌘+K`. Opened over
   another dialog, focus goes back into that dialog: to what had it there, or else to the dialog
   itself, never to the page behind it. A row that goes
   somewhere (a route, a dialog, a picker) leaves focus to it. Each opening starts empty: no query and

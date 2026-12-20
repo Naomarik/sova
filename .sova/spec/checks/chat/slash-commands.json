@@ -1,22 +1,22 @@
 {
   "§chat.slash-commands/commands-row": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "b61b026efc1339e817c8e3b34a2e354c13e380622fcbcbe9e1316f864908b037",
-    "wordsSha256": "c2b2f337add4a9cc8dfbc9982efa711599006fa1da4fd0cd20e0ab9a39fed195",
+    "wordsSha256": "8f20ad17b97eeb0c7020e27e209fff6ffde8af135c63ecbd02aed2e7b795f33c",
     "files": [
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       }
     ],
-    "note": "Read at e4780a75c: src/lib/palette.ts lists no slash command; the palette opens with Ctrl/⌘+K (palette.open) or the composer's plus. Wording change only."
+    "note": "Neither plus-menu.ts rows nor lib/palette.ts ACTIONS include a slash command at 9314ac7b8."
   }
 }

@@ -332,7 +332,7 @@ untouched.
 
 ## §chat.images/composer-attachments — Composer attachments
 
-Images attach to the next message by paste, drop or the command palette's Attach images action, upload at once,
+Images attach to the next message by paste, drop or Attach images (the `plus` menu's first row, or the command palette's action), upload at once,
 and wait in a pending list above the textarea.
 
 There are three ways in, and all three feed the same pending list.
@@ -352,12 +352,13 @@ There are three ways in, and all three feed the same pending list.
    - On the **window**, `preventDefault()` for `dragover`/`drop` anywhere else. Otherwise a stray
      drop makes the browser navigate away to the image.
    - While the composer is disabled, never set `data-drop`, and ignore the drop.
-3. **File picker.** The **Attach images** action of the command palette (`Ctrl/⌘+K`, or the
-   composer's `plus`, §app.command-palette/rows), or the Attach images key (no key by default,
+3. **File picker.** **Attach images**, the first row of the composer's `plus` menu
+   (§chat.composer/composer-flyout), the same action in the command palette (`Ctrl/⌘+K`,
+   §app.command-palette/rows), or the Attach images key (no key by default,
    §app.keyboard/actions), opens the hidden
    `<input type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp">` within the
-   same click or key press, then closes the palette. The input stays the composer's: the palette
-   only asks for it, and asks before anything else runs, since a phone's browser opens a picker
+   same click or key press, then closes the menu or the palette. The input stays the composer's: the
+   menu and the palette only ask for it, and ask before anything else runs, since a phone's browser opens a picker
    only from the tap that asked for it. Reset the input's value after reading
    it, so the same file can be picked twice.
 
@@ -443,8 +444,8 @@ and wraps, so it never squeezes the textarea.
   - Drafts keep their attachments per session, durably: the draft store holds the text **and**
     up to 8 attachments (`{ path, name, mimeType, size }`), so both survive a reload and follow
     you to another browser (§chat/composer). A draft of images alone still lists its session (§app/session-list).
-- **Disabled composer** (TUI-live, connecting, reconnecting). The palette's Attach images row is
-  `aria-disabled`, with the composer's own reason as its description
+- **Disabled composer** (TUI-live, connecting, reconnecting). The Attach images row, in the `plus`
+  menu and in the palette, is `aria-disabled`, with the composer's own reason as its description
   (§app.command-palette/disabled). Paste and drop don't attach anything.
 
 **Tokens.**

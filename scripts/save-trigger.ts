@@ -39,25 +39,83 @@ export function validateSaveEdit(screen: string, edit: SaveEdit, decls: readonly
   const setting = decl as Setting<unknown>;
   const value = edit.value;
   const bad = (why: string) => `${where}: value does not pass its declared rule (${why})`;
-  if (setting.kind === "switch" && typeof value !== "boolean") return bad("a switch takes true or false");
-  if (setting.kind === "choice") {
+  const nullAllowed = (): boolean => setting.default === null;
+  if (value === undefined) return bad("a value is required");
+  if (value === null) {
+    if (setting.kind === "choice") {
+      if (!(setting.choices ?? []).some((c) => sameJson(c, null))) return bad("null is not one of its declared choices");
+      return null;
+    }
+    if (setting.kind === "switch") return bad("a switch takes true or false");
+    if (setting.kind === "list") return bad("a list setting takes an array of strings");
+    if (!nullAllowed()) return bad("null is not allowed (its default is not null)");
+    return null;
+  }
+  if (setting.kind === "switch") {
+    if (typeof value !== "boolean") return bad("a switch takes true or false");
+  } else if (setting.kind === "choice") {
     const choices = setting.choices ?? [];
     if (!choices.some((c) => sameJson(c, value))) return bad(`not one of its declared choices ${JSON.stringify(choices)}`);
+  } else if (setting.kind === "text") {
+    if (typeof value !== "string") return bad("a text setting takes a string or null");
+  } else if (setting.kind === "number") {
+    if (typeof value !== "number" || !Number.isFinite(value)) return bad("a number setting takes a finite number");
+  } else if (setting.kind === "list") {
+    if (!Array.isArray(value)) return bad("a list setting takes an array of strings");
+    if (!value.every((v) => typeof v === "string")) return bad("every list item must be a string");
+  } else if (setting.kind === "composite") {
+    if (typeof value !== "object") return bad("a composite setting takes an object or array");
+  } else if (setting.kind === "model") {
+    const why = modelProblem(setting, value);
+    if (why) return bad(why);
   }
-  if (setting.kind === "text" && value !== null && typeof value !== "string") return bad("a text setting takes a string or null");
-  if (setting.kind === "number" && (typeof value !== "number" || !Number.isFinite(value))) return bad("a number setting takes a finite number");
-  if (setting.kind === "list" && !Array.isArray(value)) return bad("a list setting takes an array");
-  if (setting.kind === "composite" && (!Array.isArray(value) && (typeof value !== "object" || value === null))) return bad("a composite setting takes an object or array");
-  if (value === undefined) return bad("a value is required");
   if (setting.rule) {
     let raw: unknown = value;
     if (setting.kind === "number") raw = String(typeof value === "number" ? value / (setting.scale ?? 1) : value);
-    else if (setting.kind === "list") {
-      if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return bad("a list setting takes text lines");
-      raw = value.join("\n");
-    }
+    else if (setting.kind === "list") raw = (value as string[]).join("\n");
+    else if (typeof value !== "string") return bad(`a ${setting.kind} value has no text form for its rule`);
     const r = check(setting.rule, raw);
     if (!r.ok) return bad(r.message);
+  }
+  return null;
+}
+
+/** A model pick's declared shape: null where the declaration defaults to null; otherwise its owner's parse when it has
+    one, or the shape its default/model object declares (WorkerChoice, {model, thinking?}, or a string model ref). */
+function modelProblem(setting: Setting<unknown>, value: unknown): string | null {
+  if (typeof setting.parse === "function") {
+    let parsed: unknown;
+    try {
+      parsed = setting.parse(value, undefined);
+    } catch {
+      return "the declaration's parse refused it";
+    }
+    if (parsed === undefined) return "the declaration's parse refused it";
+    if (value !== null && parsed === null) return "the declaration's parse refused it";
+    if (value === null && parsed !== null) return "the declaration's parse refused it";
+    return null;
+  }
+  if (value === null) return setting.default === null ? null : "null is not allowed (its default is not null)";
+  if (typeof value === "string") {
+    if (typeof setting.default === "string") return value.trim() ? null : "a model reference must not be empty";
+    return "a model value must be a model object (or null where its default is null)";
+  }
+  if (typeof value !== "object" || Array.isArray(value)) return "a model value must be a model object";
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.model !== "string" || !obj.model.trim()) return "a model object needs a non-empty string \"model\"";
+  const def = setting.default;
+  if (def && typeof def === "object" && !Array.isArray(def)) {
+    for (const [k, dv] of Object.entries(def as Record<string, unknown>)) {
+      if (dv === null || dv === undefined) continue;
+      if (typeof dv === "string" || typeof dv === "number" || typeof dv === "boolean") {
+        if (typeof obj[k] !== typeof dv) return `a model object field "${k}" must be a ${typeof dv}`;
+      }
+    }
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue;
+    if (k === "thinking" && v !== null && typeof v !== "string") return "a model object's \"thinking\" must be a string or null";
+    if ((k === "backend" || k === "effort" || k === "model") && typeof v !== "string") return `a model object's "${k}" must be a string`;
   }
   return null;
 }

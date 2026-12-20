@@ -162,6 +162,22 @@ test("the find index's built closure must hold no src/components/form/** module"
   assert.deepEqual(findIndexFormProblems(manifest.graph, new Set(["/assets/find-part.js"])), [], "form modules already on the first load are not added by the find index");
 });
 
+test("the size guard validates malformed model and list save values", async () => {
+  const pagesFor = (screen: string) => `export const PAGES = { ${screen}: { screen: ${JSON.stringify(screen)}, sections: [] } };\n`;
+  const registry = (screen: string, setting: string, value: unknown) => ({
+    "src/components/AlignmentScreen.tsx:./Action": {
+      screen,
+      world: "src/lib/alignment-world.test.helper.ts",
+      addresses: [],
+      click: { save: { edit: { setting, value } } },
+    },
+  });
+  const model = addressFixture({ screen: "decisions", pages: pagesFor("decisions"), source: MARKED_SOURCE, registry: registry("decisions", "decisions.fallback", 42) });
+  await assert.rejects(measureSettings(model, model), /save edit for "decisions\.fallback" on screen "decisions": value does not pass its declared rule \(a model value must be a model object\)/);
+  const list = addressFixture({ screen: "accounts", pages: pagesFor("accounts"), source: MARKED_SOURCE, registry: registry("accounts", "accounts.pool-order", [1, 2]) });
+  await assert.rejects(measureSettings(list, list), /save edit for "accounts\.pool-order" on screen "accounts": value does not pass its declared rule \(every list item must be a string\)/);
+});
+
 test("the size guard validates a save trigger's declared setting and rule", async () => {
   const entry = (edit: { setting: string; value: unknown }) => ({
     "src/components/AlignmentScreen.tsx:./Action": {

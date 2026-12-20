@@ -198,3 +198,28 @@ test("the writer rejects click.loads entries whose save edit differs", async () 
   );
   assert.ok((await buildProofFiles(root)).problems.some((p) => /click\.loads names "src\/components\/Screen\.tsx:\.\/B", whose click target differs/.test(p)));
 });
+
+test("the writer validates every kind's malformed save values (model, list elements, null where forbidden)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ua-proofs-kinds-"));
+  const write = (rel: string, text: string) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  write("src/components/Screen.tsx", 'const load = () => import(/* user-action */ "./Part");\nexport { load };\n');
+  write("src/components/Part.tsx", "export const part = 1;\n");
+  write("src/lib/settings-pages/index.ts", 'export const PAGES = { decisions: { screen: "decisions", sections: [] }, accounts: { screen: "accounts", sections: [] }, memory: { screen: "memory", sections: [] } };\n');
+  write("src/lib/world.test.helper.ts", "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  const check = async (screen: string, setting: string, value: unknown, pattern: RegExp) => {
+    write(
+      "scripts/user-action-imports.json",
+      JSON.stringify({ "src/components/Screen.tsx:./Part": { screen, world: "src/lib/world.test.helper.ts", addresses: [], click: { save: { edit: { setting, value } } } } }),
+    );
+    const { problems } = await buildProofFiles(root);
+    assert.ok(problems.some((p) => pattern.test(p)), `${screen} ${setting}: ${problems.join("; ")}`);
+  };
+  await check("decisions", "decisions.fallback", 42, /model value must be a model object/);
+  await check("decisions", "decisions.fallback", "bogus", /model value must be a model object/);
+  await check("memory", "memory.summarizer", null, /null is not allowed/);
+  await check("accounts", "accounts.pool-order", [1, 2], /every list item must be a string/);
+  await check("decisions", "decisions.exclusions", ["/a", "x"], /full path/);
+});

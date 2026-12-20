@@ -765,6 +765,11 @@ interface Realm {
   readonly world: Record<string, unknown>;
   readonly sandbox: Record<string, unknown>;
   run(file: string): Record<string, unknown>;
+  hasModule(file: string): boolean;
+  loadedExports(): Record<string, unknown>[];
+  beginWrite(): void;
+  endWrite(): void;
+  writeLoads(): ReadonlySet<string>;
   dispose(): void;
 }
 
@@ -776,8 +781,11 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
   const recorded = new Set<string>();
   const sandbox: Record<string, unknown> = {};
   let worldObj: { fetch: (...a: unknown[]) => unknown; reset?: () => unknown; setup?: () => unknown } | null = null;
+  let writeDepth = 0;
+  const writeLoads = new Set<string>();
   const hook = (key: string): Promise<unknown> => {
     recorded.add(key);
+    if (writeDepth > 0) writeLoads.add(key);
     try {
       const target = compiler.pendingByKey.get(key);
       if (!target) throw new Error(`no dynamic target for "${key}"`);
@@ -864,6 +872,21 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
       return worldObj as Record<string, unknown>;
     },
     sandbox,
+    hasModule(file: string): boolean {
+      return modules.has(file);
+    },
+    loadedExports(): Record<string, unknown>[] {
+      return [...modules.values()].map((m) => m.exports);
+    },
+    beginWrite(): void {
+      writeDepth++;
+    },
+    endWrite(): void {
+      writeDepth = Math.max(0, writeDepth - 1);
+    },
+    writeLoads(): ReadonlySet<string> {
+      return writeLoads;
+    },
     run(file: string): Record<string, unknown> {
       const held = modules.get(file);
       if (held) return held.exports;
@@ -908,6 +931,41 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
   const worldExports = realm.run(worldFile);
   worldObj = validateUserActionWorld(worldExports.WORLD, worldLabel);
   return realm;
+}
+
+/** Every footer form a settings-draft module holds: real settings-draft exposes gatedForms(); test fixtures expose
+    their joined list through dirtyForms(). Used to forbid world-registered forms and to check the footer registry. */
+function footerFormsOf(mod: Record<string, unknown>): unknown[] {
+  try {
+    if (typeof mod.gatedForms === "function") {
+      const forms = (mod.gatedForms as () => unknown)();
+      if (Array.isArray(forms)) return forms;
+    }
+    if (typeof mod.dirtyForms === "function") {
+      const forms = (mod.dirtyForms as () => unknown)();
+      if (Array.isArray(forms)) return forms;
+    }
+  } catch {
+    // A module throwing here is reported by the caller's own checks.
+  }
+  return [];
+}
+
+function footerFormName(form: unknown): string {
+  if (!form || typeof form !== "object") return "unnamed form";
+  const f = form as Record<string, unknown>;
+  const label = f.label ?? (f.spec as Record<string, unknown> | undefined)?.label;
+  const tab = f.tab ?? (f.spec as Record<string, unknown> | undefined)?.screen;
+  return `${typeof label === "string" && label ? label : "unnamed form"}${typeof tab === "string" && tab ? ` (${tab})` : ""}`;
+}
+
+function sameDeep(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameDeep(v, b[i]));
+  const ka = Object.keys(a as Record<string, unknown>);
+  const kb = Object.keys(b as Record<string, unknown>);
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && sameDeep((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
 const micro = () => new Promise<void>((r) => queueMicrotask(r));
@@ -1057,6 +1115,19 @@ export async function proveUserActions(
     try {
       await (realm.world.setup as (() => unknown) | undefined)?.();
       await (realm.world.reset as (() => unknown) | undefined)?.();
+      // FR4-4: the world runs before the screen loads; it must not have loaded settings-draft or registered a
+      // footer form for the screen to save.
+      const draftLoadedByWorld = realm.hasModule(draftFile);
+      const preDraft = realm.run(draftFile) as Record<string, unknown>;
+      const preForms = footerFormsOf(preDraft);
+      if (preForms.length || (draftLoadedByWorld && typeof preDraft.gatedForms !== "function")) {
+        const extra = [...new Set(preForms.map(footerFormName))];
+        throw new Error(
+          extra.length
+            ? `world fixture "${spec.world}" registered footer form(s) ${extra.map((n) => `"${n}"`).join(", ")} before the screen loaded: a world must not register footer forms`
+            : `world fixture "${spec.world}" loaded settings-draft before the screen: a world must not touch the footer registry`,
+        );
+      }
       const root = makeNode(realm.document, "root");
       realm.document.setRoot(root);
       realm.document.activeElement = null;
@@ -1094,6 +1165,25 @@ export async function proveUserActions(
       await unmount();
       throw err;
     }
+  };
+  type FormBindingLike = {
+    spec: { settings: readonly string[]; screen?: string; label?: string; write?: (...args: unknown[]) => unknown };
+    field(id: string): { value(): unknown; dirty(): boolean };
+    dirty(): boolean;
+  };
+  const isFormBinding = (v: unknown): v is FormBindingLike =>
+    !!v && (typeof v === "object" || typeof v === "function") && typeof (v as FormBindingLike).field === "function" && !!v && typeof (v as FormBindingLike).spec === "object" && Array.isArray((v as FormBindingLike).spec.settings);
+  const findFormBindings = (realm: Realm, setting: string, dirty: readonly unknown[]): FormBindingLike[] => {
+    const seen = new Set<unknown>();
+    const out: FormBindingLike[] = [];
+    const consider = (v: unknown) => {
+      if (seen.has(v)) return;
+      seen.add(v);
+      if (isFormBinding(v) && v.spec.settings.includes(setting)) out.push(v);
+    };
+    for (const d of dirty) consider(d);
+    for (const exp of realm.loadedExports()) for (const v of Object.values(exp)) consider(v);
+    return out;
   };
   try {
     const loadedAt = new Map<string, Set<string>>();
@@ -1137,6 +1227,20 @@ export async function proveUserActions(
               await unmount();
               continue;
             }
+            const draftMod = realm.run(draftFile) as Record<string, unknown>;
+            const dirtyFn = draftMod.dirtyForms as (() => unknown) | undefined;
+            const saveFn = draftMod.saveAllDrafts as (() => Promise<unknown>) | undefined;
+            if (typeof dirtyFn !== "function" || typeof saveFn !== "function") {
+              lastDetail = `settings-draft (${draftFile}) does not export dirtyForms and saveAllDrafts for the footer's Save Changes`;
+              await unmount();
+              continue;
+            }
+            const dirtyBefore = dirtyFn();
+            const gatedBefore = footerFormsOf(draftMod).filter((f) => {
+              const d = f && typeof f === "object" ? (f as Record<string, unknown>).dirty : undefined;
+              return typeof d === "function" && (d as () => boolean).call(f) === true;
+            });
+            const dirtyBeforeForms = [...new Set([...(Array.isArray(dirtyBefore) ? dirtyBefore : []), ...gatedBefore])];
             const decl = decls.find((d) => d.id === edit.setting)!;
             const edited = editRowValue(root, edit.setting, decl, edit.value);
             if (!edited.ok) {
@@ -1144,35 +1248,136 @@ export async function proveUserActions(
               await unmount();
               continue;
             }
-            for (let i = 0; i < 8; i++) await micro();
+            // FR4-2: settle the realm's timers after the edit; a chunk loaded by a timer (or anything else) before
+            // Save Changes fails. Then FR4-1 reads the edited field through the page's own form binding.
+            const recordedBeforeSettle = new Set(realm.recorded);
+            await settleRealm(realm);
+            noteHook(realm);
             if (realm.recorded.has(entry.target)) {
-              lastDetail = `user-action chunk "${entry.key}" (${entry.target}) loaded on the edit at ${address} before Save Changes`;
+              lastDetail = `user-action chunk "${entry.key}" (${entry.target}) loaded after the edit at ${address} before Save Changes`;
               await unmount();
               continue;
             }
-            const draftMod = realm.run(draftFile) as { dirtyForms?: () => unknown[]; saveAllDrafts?: () => Promise<unknown> };
-            if (typeof draftMod.dirtyForms !== "function" || typeof draftMod.saveAllDrafts !== "function") {
-              lastDetail = `settings-draft (${draftFile}) does not export dirtyForms and saveAllDrafts for the footer's Save Changes`;
+            const premature = [...realm.recorded].filter((k) => !recordedBeforeSettle.has(k));
+            if (premature.length) {
+              lastDetail = `user-action chunk(s) ${premature.map((k) => `"${k}"`).join(", ")} loaded after editing ${JSON.stringify(edit)} at ${address} before Save Changes`;
               await unmount();
               continue;
             }
-            const dirty = draftMod.dirtyForms();
-            if (!Array.isArray(dirty) || dirty.length === 0) {
-              lastDetail = `editing ${JSON.stringify(edit)} at ${address} did not put a form in the footer's dirty list`;
+            const dirty = dirtyFn();
+            const gatedDirty = footerFormsOf(draftMod).filter((f) => {
+              const d = f && typeof f === "object" ? (f as Record<string, unknown>).dirty : undefined;
+              return typeof d === "function" && (d as () => boolean).call(f) === true;
+            });
+            if (!Array.isArray(dirty) || dirty.length !== 1 || gatedDirty.length > 1) {
+              const names = [...new Set([...(Array.isArray(dirty) ? dirty : []), ...gatedDirty].map(footerFormName))];
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} must leave exactly one dirty footer form, found ${names.length ? names.join(", ") : "none"}`;
+              await unmount();
+              continue;
+            }
+            const forms = findFormBindings(realm, edit.setting, dirty);
+            if (forms.length !== 1) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} did not take the edit: ${forms.length === 0 ? `no form binding holding "${edit.setting}" was found` : `found ${forms.length} form bindings holding "${edit.setting}"`}`;
+              await unmount();
+              continue;
+            }
+            const form = forms[0]!;
+            const wasDirtyBefore = dirtyBeforeForms.some((f) => {
+              if (f === form) return true;
+              if (isFormBinding(f)) return false;
+              const w = f && typeof f === "object" ? (f as Record<string, unknown>) : {};
+              return w.tab === form.spec.screen && w.label === form.spec.label;
+            });
+            if (wasDirtyBefore) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} requires the form holding "${edit.setting}" clean before the edit, but it was already dirty`;
+              await unmount();
+              continue;
+            }
+            const field = form.field(edit.setting);
+            if (!sameDeep(field.value(), edit.value)) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} did not take the edit: "${edit.setting}" holds ${JSON.stringify(field.value())} in its form binding`;
+              await unmount();
+              continue;
+            }
+            if (!field.dirty()) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} did not take the edit: "${edit.setting}" is not dirty in its form binding`;
+              await unmount();
+              continue;
+            }
+            const dirtyFields = form.spec.settings.filter((id) => form.field(id).dirty());
+            if (dirtyFields.length !== 1 || dirtyFields[0] !== edit.setting || form.dirty() !== true) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} must leave exactly one dirty field, "${edit.setting}", across the footer's forms (dirty fields: ${dirtyFields.map((id) => `"${id}"`).join(", ") || "none"})`;
+              await unmount();
+              continue;
+            }
+            const wrapper = dirty[0];
+            if (!isFormBinding(wrapper)) {
+              const w = wrapper && typeof wrapper === "object" ? (wrapper as Record<string, unknown>) : {};
+              if (w.tab !== form.spec.screen || w.label !== form.spec.label) {
+                lastDetail = `editing ${JSON.stringify(edit)} at ${address} did dirty the footer form ${JSON.stringify(w.label ?? "unnamed")}, not the form holding "${edit.setting}"`;
+                await unmount();
+                continue;
+              }
+            }
+            // FR4-2: wrap the edited form's own write so only loads recorded while that write runs count as "at Save".
+            const originalWrite = form.spec.write;
+            if (typeof originalWrite !== "function") {
+              lastDetail = `the form holding "${edit.setting}" has no write function for Save Changes`;
+              await unmount();
+              continue;
+            }
+            let writeCalls = 0;
+            try {
+              form.spec.write = function (this: unknown, ...args: unknown[]) {
+                writeCalls++;
+                realm.beginWrite();
+                let out: unknown;
+                try {
+                  out = originalWrite.apply(this, args);
+                } catch (err) {
+                  realm.endWrite();
+                  throw err;
+                }
+                if (out && typeof (out as PromiseLike<unknown>).then === "function") return Promise.resolve(out).finally(() => realm.endWrite());
+                realm.endWrite();
+                return out;
+              } as FormBindingLike["spec"]["write"];
+            } catch (err) {
+              lastDetail = `could not wrap ${JSON.stringify(edit.setting)}'s form write to prove the save path: ${err instanceof Error ? err.message : String(err)}`;
               await unmount();
               continue;
             }
             const beforeSave = new Set(realm.recorded);
-            await draftMod.saveAllDrafts();
-            await settleRealm(realm);
-            noteHook(realm);
-            if (!realm.recorded.has(entry.target)) {
-              lastDetail = `pressing Save Changes (settings-draft saveAllDrafts) at ${address} after editing ${JSON.stringify(edit)} did not load ${entry.target}`;
+            await saveFn.call(draftMod);
+            const afterSave = new Set(realm.recorded);
+            const writeLoads = realm.writeLoads();
+            if (writeCalls === 0) {
+              lastDetail = `pressing Save Changes at ${address} did not call the edited form's own write`;
               await unmount();
               continue;
             }
-            const newly = [...realm.recorded].filter((k) => !beforeSave.has(k));
-            const extraTargets = new Set(newly.filter((k) => k !== entry.target));
+            const newlySave = [...afterSave].filter((k) => !beforeSave.has(k));
+            const outsideWrite = newlySave.filter((k) => !writeLoads.has(k));
+            if (!writeLoads.has(entry.target)) {
+              const how = afterSave.has(entry.target) ? "outside the edited form's write" : "inside the edited form's write";
+              lastDetail = `pressing Save Changes at ${address} after editing ${JSON.stringify(edit)} did not load ${entry.target} ${how}`;
+              await unmount();
+              continue;
+            }
+            if (outsideWrite.length) {
+              lastDetail = `pressing Save Changes at ${address} after editing ${JSON.stringify(edit)} loaded user-action chunk(s) ${outsideWrite.map((k) => `"${k}"`).join(", ")} outside the edited form's write`;
+              await unmount();
+              continue;
+            }
+            await settleRealm(realm);
+            noteHook(realm);
+            const afterSettle = [...realm.recorded].filter((k) => !afterSave.has(k));
+            if (afterSettle.length) {
+              lastDetail = `user-action chunk(s) ${afterSettle.map((k) => `"${k}"`).join(", ")} loaded after the edited form's write returned at ${address}`;
+              await unmount();
+              continue;
+            }
+            const extraTargets = new Set(newlySave.filter((k) => k !== entry.target));
             const listedKeys = entry.click.loads ?? [];
             const listedTargets = new Map(listedKeys.map((k) => [entryByKey.get(k)!.target, k] as const));
             const unexpected = [...extraTargets].filter((t) => !listedTargets.has(t));

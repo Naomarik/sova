@@ -21,13 +21,65 @@
       "src/commands/composers.ts",
       "src/commands/app-keys.ts",
       "src/components/ComposerMenu.tsx",
-      "src/lib/plus-menu.ts"
+      "src/lib/plus-menu.ts",
+      "src/lib/photo-resize.ts",
+      "src/lib/photo-resize.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-22T15:11Z",
-      "source": "pi-session:613b2094-a178-4b88-86c9-c8c2460a3bad#049c9fe2"
-    }
+      "by": "user",
+      "at": "2026-12-19T20:05Z",
+      "source": "pi-session:3697dcc7-7c67-4d96-8f8a-6fc090c4e3f5#dc53c45d"
+    },
+    "decisions": [
+      {
+        "id": "dec_0097cb56-2a59-4c2c-abab-84549e9273f4",
+        "ask": "When you attach a picture, which ones should Sova make smaller before uploading?",
+        "chosenOption": "Photos always, screenshots only when too big",
+        "recommendation": "Photos always, screenshots only when too big",
+        "rationale": "It fixes phone photos and cuts their upload, and leaves desktop screenshots, where you read fine text in the full view, exactly as they are today.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-19T19:43:24.418Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Photos always, screenshots only when too big"
+      },
+      {
+        "id": "dec_ee5ef3b7-08a1-43ae-a730-5f9584f1530a",
+        "ask": "Should the message box say when it made a picture smaller?",
+        "chosenOption": "Note on the chip",
+        "recommendation": "Note on the chip",
+        "rationale": "The picture is changed before it is stored, so the screen should say so once, without making you do anything.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-19T19:43:24.418Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Note on the chip"
+      },
+      {
+        "id": "dec_e6473505-f8cb-4ffe-97bd-7c83db1e16e5",
+        "ask": "How small should a resized photo be?",
+        "chosenOption": "2000 px, high quality",
+        "recommendation": "2000 px, high quality",
+        "rationale": "It loses nothing the agent has today, matches the share page, and is already about a tenth of the original upload.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-19T19:43:24.418Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "2000 px, high quality"
+      },
+      {
+        "id": "dec_e3815635-8f87-4aed-a427-f1ee98fe0a68",
+        "ask": "Should the full-size original ever be uploaded?",
+        "chosenOption": "Never",
+        "recommendation": "Never",
+        "rationale": "The ask is that phone photos just work without large uploads; a switch brings the large upload back and adds a control for an uncommon need.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-19T19:43:24.418Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Never"
+      }
+    ]
   },
   "§chat.images/lightbox": {
     "kind": "behavior",

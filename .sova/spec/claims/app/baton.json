@@ -254,7 +254,8 @@
       "server/share-router.integration.test.ts",
       "server/share-message.integration.test.ts",
       "server/share-listener.integration.test.ts",
-      "src/share/ShareComposer.tsx"
+      "src/share/ShareComposer.tsx",
+      "src/lib/photo-resize.ts"
     ],
     "agreed": {
       "by": "naomarik",

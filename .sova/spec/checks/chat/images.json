@@ -1,10 +1,10 @@
 {
   "§chat.images/composer-attachments": {
     "by": "the user (Land)",
-    "at": "2026-12-20T09:42:23.552Z",
-    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
-    "recordSha": "c781b15764e2bebbf60ab2bca4c087a1a6f474e22728bd9bbabd4edc159c536b",
-    "wordsSha256": "866020dff9c0a9f004139aa7ed1bbc8f9489bd943764438e396176cbe9c3d106",
+    "at": "2026-12-20T10:08:43.787Z",
+    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
+    "recordSha": "337fe30b3e7fb3332f999de49f24c6127d96199dce122da8a9e87235705f3661",
+    "wordsSha256": "d93aa2a1400a1cf10884b9d29aca701de7c3eb91f73bb449163d36c08f77bae6",
     "files": [
       {
         "path": "server/app.ts",
@@ -44,7 +44,7 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
+        "sha256": "1a937a1a5f7869ec789221b358ab889db93ac544dbafb02334bc2ca9d853beeb"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
@@ -59,7 +59,17 @@
       {
         "path": "src/lib/images.ts",
         "state": "present",
-        "sha256": "698739d75efbece6b69f548c419091a2ba93159f85aa0d198163163804c671f6"
+        "sha256": "f87ebe6e723f812e1286e1f6bde6720f4411a80854e314ea7ebd5cd1eaee1494"
+      },
+      {
+        "path": "src/lib/photo-resize.test.ts",
+        "state": "present",
+        "sha256": "74e028527247899c79261e4c741d799cd22f17ffb69d76ca6438ac3efee62986"
+      },
+      {
+        "path": "src/lib/photo-resize.ts",
+        "state": "present",
+        "sha256": "7343e6ab269a40718e4d7b08b8f8de486c72fd69e38fab37f208ea4ee635e503"
       },
       {
         "path": "src/lib/plus-menu.ts",
@@ -67,6 +77,6 @@
         "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84"
       }
     ],
-    "note": "Composer.tsx at 9314ac7b8 passes onAttach that calls picker.click() synchronously when not disabled; ComposerMenu runs it first in the row's click, then closes and focuses the +. The palette's Attach images row is unchanged. Disabled: plusRows gives Attach the composer's reason, shown under the label, matching the palette's actionBlocked (plus-menu.test.ts)."
+    "note": "Re-read after rebasing onto master fca78d5 and restoring src/lib/plus-menu.ts in the code list: prose matches src/lib/photo-resize.ts (attachPlan, shrinkForAttach), src/lib/images.ts (5 MB check after resize, resized announcement) and Composer.tsx chip note; plus-menu wording unchanged from master"
   }
 }

@@ -167,6 +167,15 @@
     ],
     "note": "PLUS_COPY in lib/plus-menu.ts: trigger 'More Actions', menu aria-label 'More actions', rows Attach images, Playbooks, Hide tool calls, Hide thinking (fixed words, checkbox state), reasons from the composer or CHAT_REASON.noPlaybooks; test asserts labels equal the palette's ACTION_COPY."
   },
+  "§design.copy-deck/images": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T10:08:43.787Z",
+    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
+    "recordSha": "201e01c3a62ffdea588549516de20d0f4355d6309a15d86ad8d077f428eb1c19",
+    "wordsSha256": "23d5d3c0ec8d5bef77d2c0b3fe0fb9340373a9aacdde1a68df80956b24c3ace4",
+    "files": [],
+    "note": "Read 81663cec2: Composer.tsx meta line renders '{size} · resized'; images.ts attachAnnouncement says '1 image attached, resized.' and '{n} images attached, {k} of them resized.'; 'Over 5 MB' is produced only by prepareAccepted after shrinkForAttach, i.e. for a GIF or a picture that couldn't be opened or redrawn."
+  },
   "§design.copy-deck/insights": {
     "by": "the user (Land)",
     "at": "2026-12-19T01:10:40.989Z",

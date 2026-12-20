@@ -128,6 +128,12 @@
           "day": "2026-12-19"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "fca78d588c2d17091be5b02528cf89b78f02da0c",
+          "day": "2026-12-20"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -246,6 +252,12 @@
           "state": "passing",
           "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
           "day": "2026-12-19"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "fca78d588c2d17091be5b02528cf89b78f02da0c",
+          "day": "2026-12-20"
         },
         {
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
@@ -482,6 +494,12 @@
           "day": "2026-12-19"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "fca78d588c2d17091be5b02528cf89b78f02da0c",
+          "day": "2026-12-20"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -602,6 +620,12 @@
           "day": "2026-12-19"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "fca78d588c2d17091be5b02528cf89b78f02da0c",
+          "day": "2026-12-20"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -722,6 +746,12 @@
           "day": "2026-12-19"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "fca78d588c2d17091be5b02528cf89b78f02da0c",
+          "day": "2026-12-20"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -840,6 +870,12 @@
           "state": "passing",
           "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
           "day": "2026-12-19"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "fca78d588c2d17091be5b02528cf89b78f02da0c",
+          "day": "2026-12-20"
         },
         {
           "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",

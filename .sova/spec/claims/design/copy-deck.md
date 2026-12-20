@@ -443,10 +443,11 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Pasted image name | Pasted image |
 | Remove / Dismiss `aria-label` | Remove {name} · rejected: Dismiss {name} |
 | Rejected: wrong type | Unsupported type (the meta line fits about 18 mono characters; the full reason is in the announcement) |
-| Rejected: too large | Over 5 MB |
+| Rejected: too large | Over 5 MB (only a picture that can't be made smaller: a GIF, or one the browser can't open) |
+| Pending meta, made smaller | {size} · resized |
 | Rejected: too many | Over 8 images |
 | Drop overlay | Drop images to attach · reject: Only images can be attached |
-| Announce: added | {n} images attached. (1: "1 image attached.") |
+| Announce: added | {n} images attached. (1: "1 image attached.") · some made smaller: {n} images attached, {k} of them resized. (1: "1 image attached, resized.") |
 | Announce: rejected | {name} wasn't attached. {reason}. |
 | Thumb list `aria-label` | {n} images |
 | Alt, user row | Image in your message · Image {i} of {n} in your message |

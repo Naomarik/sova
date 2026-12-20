@@ -1,0 +1,177 @@
+{
+  "§app.baton/images": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T10:08:43.787Z",
+    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
+    "recordSha": "5c409e0e574fb9e2c20aebf29280ba166298baa819118c410c2a75857cbfac86",
+    "wordsSha256": "18bf920460d165c3a3e576421b379eb18e78382d6e38f0cc3d260c661b563b7d",
+    "files": [
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+      },
+      {
+        "path": "server/baton-images.integration.test.ts",
+        "state": "present",
+        "sha256": "8ae60ceb71054b1ae2f8112e3d65dd1b8525191c81bc17452ab2fc3755932134"
+      },
+      {
+        "path": "server/baton-images.test.ts",
+        "state": "present",
+        "sha256": "50cf30f71d6331842123cc3c741205804909bd1342485aa2cd5ada8bb33af919"
+      },
+      {
+        "path": "server/baton-images.ts",
+        "state": "present",
+        "sha256": "53bbf77936214608dd65dd57165401d718a2ab1c7619cf74f591d17c36ede3e2"
+      },
+      {
+        "path": "server/baton-loadout.ts",
+        "state": "present",
+        "sha256": "576dae6da082b354b700b75b7f728a8d0c2684cdc67ebe9547f10b15753b5c10"
+      },
+      {
+        "path": "server/baton-prompt.md",
+        "state": "present",
+        "sha256": "e13b34c2c1536d84b30af7cfd475619380d383f9e946c68ce02530a570451924"
+      },
+      {
+        "path": "server/baton-settings.ts",
+        "state": "present",
+        "sha256": "9d21d2ca2bb49c249bc95e6a4cba8f097e483b780343a280a45e0f83e6eec8f3"
+      },
+      {
+        "path": "server/baton-told.ts",
+        "state": "present",
+        "sha256": "027650e6afad214ae72642a0133a9db26fe890c16d7063755f066ed1c0ffe7e8"
+      },
+      {
+        "path": "server/baton-view.ts",
+        "state": "present",
+        "sha256": "afd52f94c9c7f18620aa2d4841c6df96a971ce72e7173d2696da04fccf1e2b08"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
+      },
+      {
+        "path": "server/org-routes.ts",
+        "state": "present",
+        "sha256": "7443442c971fb8793564c3b63dfc998abc702d0acfff15da8cdf13daffc86156"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+      },
+      {
+        "path": "server/share-listener.integration.test.ts",
+        "state": "present",
+        "sha256": "e47412b8364dff57337be826b9b876de89eecc3bfed7d3d157a2e03f4ff43fb7"
+      },
+      {
+        "path": "server/share-listener.test.ts",
+        "state": "present",
+        "sha256": "0242aa0fd811c860c953e52dcd17f7dcd5b9c3886ef16a7a622dbbc2e24d5a44"
+      },
+      {
+        "path": "server/share-message.integration.test.ts",
+        "state": "present",
+        "sha256": "ce632131b34b162fdddcb9676661745f1cbe63c92d57906e697f8cea975e3cc3"
+      },
+      {
+        "path": "server/share-message.test.ts",
+        "state": "present",
+        "sha256": "6d1cc1a91c4d8612e0e03d482963954f8e1bc69235aa29f7826becb3842ecdd5"
+      },
+      {
+        "path": "server/share-router.integration.test.ts",
+        "state": "present",
+        "sha256": "fc9432523fca8c9c078ca790605013f627425aca077e25c848130994b535e528"
+      },
+      {
+        "path": "server/share-router.test.ts",
+        "state": "present",
+        "sha256": "dcba4da3075f727a5734ba76d3927f8beca5dab8482f622e6e4f80f753739e21"
+      },
+      {
+        "path": "server/share/edge.ts",
+        "state": "present",
+        "sha256": "679185540145b8ebe9ff9d40dae20cf564d69af3667d404a249bf26e4556c5e5"
+      },
+      {
+        "path": "server/share/hub.ts",
+        "state": "present",
+        "sha256": "b0663049574acb66fd637d7520cb36bf262f224d236e9bb9d169168a62dcde21"
+      },
+      {
+        "path": "server/share/router.ts",
+        "state": "present",
+        "sha256": "bd8e000a8ea9fd89bf7325ecd29b485c79ad497c9723b9efd279182ddbf3d38c"
+      },
+      {
+        "path": "server/share/routes.ts",
+        "state": "present",
+        "sha256": "131a09225d9cd2e09167693f79b72f8d73f5ea5b001f9a4e098ac7a4f41a87c6"
+      },
+      {
+        "path": "shared/baton.ts",
+        "state": "present",
+        "sha256": "39973c697c8221c41e263cb05f63f7d717e40e3b5e2301ed76e8fe2a5e858383"
+      },
+      {
+        "path": "src/components/BatonStrip.tsx",
+        "state": "present",
+        "sha256": "e39675f16cfecf3480ec4eb0317009d3ceb6e90ebec1eeba9c3e09be0e56541b"
+      },
+      {
+        "path": "src/components/PersonPage.tsx",
+        "state": "present",
+        "sha256": "597c91693b93546b1816939872aacdf6d90398dc4e2219361adc5b77e9e64d24"
+      },
+      {
+        "path": "src/components/ProjectOverseerPanel.tsx",
+        "state": "present",
+        "sha256": "b3482851cb73f73435b0f39515c0b28aaa081064f38f91beceb2e2f469808da5"
+      },
+      {
+        "path": "src/lib/photo-resize.ts",
+        "state": "present",
+        "sha256": "7343e6ab269a40718e4d7b08b8f8de486c72fd69e38fab37f208ea4ee635e503"
+      },
+      {
+        "path": "src/share/ShareApp.tsx",
+        "state": "present",
+        "sha256": "1a15e91fe3f04f20fbc05e953380460119ea55e90adc879ad57a4b7837af859a"
+      },
+      {
+        "path": "src/share/ShareComposer.tsx",
+        "state": "present",
+        "sha256": "1df2d864474acdb5e62e9b3615d7a7484d73995b0ef8a530dfbc734e50509533"
+      },
+      {
+        "path": "src/share/photos.ts",
+        "state": "present",
+        "sha256": "66039945322ee02d41cf52b0219a8fec6c2d2acf0d231fd8c7fa56ff7a6d8e98"
+      },
+      {
+        "path": "src/share/share.css",
+        "state": "present",
+        "sha256": "67ff2364f2950bd9a068b9da83638f1cc746bb1a5c4e1869fae351a89c8860ce"
+      },
+      {
+        "path": "src/share/thread.css",
+        "state": "present",
+        "sha256": "09b48c6f5088574228430eda61794ef78aba1071fd48f0bf9502f3248b581f7c"
+      },
+      {
+        "path": "src/share/thread.tsx",
+        "state": "present",
+        "sha256": "451404302ce80da4721214ba838b8783d0e54358e825c36237173a4062129e0e"
+      }
+    ],
+    "note": "Record-only: code list gains src/lib/photo-resize.ts. Read 81663cec2: share/photos.ts processPhoto now calls decodeUpright, fitEdge, drawScaled, encodeCanvas with the same orientation, 2000 px edge, white fill under JPEG, JPEG 0.85 / PNG-if-unscaled-PNG and the same PhotoFormatError text; prose unchanged."
+  }
+}

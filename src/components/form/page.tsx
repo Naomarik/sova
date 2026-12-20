@@ -232,7 +232,7 @@ function Row(props: {
   const kind = props.field.decl.kind;
   if (kind === "model" || kind === "list" || (kind === "number" && props.copy?.unlimited)) {
     const Drawer = drawerOf(props.drawers, (kind === "number" ? "number" : kind) as "model", props.field.decl.id) as unknown as Component<RowDrawerProps>;
-    return <Drawer field={props.field} copy={props.copy} offer={props.offer} />;
+    return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} />;
   }
   // Items 24, 142 (147): a choice drawn as a select or with its options from another setting's live value is the
   // screen's choice-select drawer; without it PageView throws, never a silent blank or card row.

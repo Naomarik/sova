@@ -11,12 +11,8 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { sharedConfig } from "solid-js";
 import type { DelegateOptions, SessionTitleSettings, SessionTitleSettingsInfo, WorkerChoice } from "../../shared/protocol";
-import type { Transport } from "../../shared/settings-kit";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
 import { EMPTY_POLICY } from "./model-policy";
-import { SESSION_TITLES_FORM } from "./settings-forms/summaries";
-import { plainCells } from "./settings-kit/cells";
-import { createForm } from "./settings-kit/form";
 import {
   byMark,
   createTestDom,
@@ -60,25 +56,7 @@ const OPTIONS: DelegateOptions = {
   ],
 };
 const defaults = (): SessionTitleSettings => ({ version: 1, enabled: true, intervalMinutes: 5, quietMinutes: 5, primary: { ...PI }, fallback: { ...CLAUDE } });
-
-/** A titles form whose stored settings are the given primary and fallback; records PUT bodies. */
-async function titlesForm(primary: WorkerChoice, fallback: WorkerChoice | null) {
-  const settings: SessionTitleSettings = { ...defaults(), primary: { ...primary }, fallback: fallback ? { ...fallback } : null };
-  const puts: SessionTitleSettings[] = [];
-  const info = (s: SessionTitleSettings): SessionTitleSettingsInfo => ({ settings: s, defaults: defaults(), backends: BACKENDS, file: "/home/proof/.pi/agent/sova/session-titles-settings.json" });
-  const t: Transport = async (path, req) => {
-    if (path !== "/api/settings/session-titles") return Response.json({ error: "no route" }, { status: 404 });
-    if (req?.method === "PUT") {
-      const body = JSON.parse(String(req.body)) as SessionTitleSettings;
-      puts.push(body);
-      return Response.json(info(body));
-    }
-    return Response.json(info(settings));
-  };
-  const form = createForm(SESSION_TITLES_FORM, t, plainCells);
-  await form.load();
-  return { form, puts };
-}
+const infoOf = (s: SessionTitleSettings): SessionTitleSettingsInfo => ({ settings: s, defaults: defaults(), backends: BACKENDS, file: "/home/proof/.pi/agent/sova/session-titles-settings.json" });
 
 function mountFixture() {
   const doc = createTestDom();
@@ -111,8 +89,21 @@ const tick = async () => {
 test("B1 (Kit 163): Session titles' Fallback switch stages fallbackFor(primary), for primary Claude Code and primary pi", async () => {
   // The worker rows' catalogue: the server's pi-first backend order, and the policy cached so no fetch is made.
   await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: BACKENDS }));
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  // The screen's own live titles form (the form the production SUMMARIES_VALUES reads its primary from): its reads and
+  // writes go through the page transport (fetch), served here per scenario; its PUT bodies are recorded.
+  let saved: SessionTitleSettings = { ...defaults(), fallback: null };
+  let puts: SessionTitleSettings[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url === "/api/settings/session-titles") {
+      if ((init?.method ?? "GET").toUpperCase() === "PUT") {
+        const body = JSON.parse(String(init?.body)) as SessionTitleSettings;
+        puts.push(body);
+        saved = body;
+        return Response.json(infoOf(body));
+      }
+      return Response.json(infoOf(saved));
+    }
     if (url === "/api/settings/delegate/options") return Response.json(OPTIONS);
     if (url === "/api/settings/delegate") return Response.json({ backends: BACKENDS });
     if (url === "/api/settings/models") return Response.json(EMPTY_POLICY);
@@ -121,11 +112,14 @@ test("B1 (Kit 163): Session titles' Fallback switch stages fallbackFor(primary),
   const fx = await mountFixture();
   const { root, fixture, shim, solid, cleanup } = fx;
   try {
+    const { titlesForm: form } = await import("./summaries-draft");
     for (const [label, primary, pick] of [
       ["Claude Code", CLAUDE, { backend: "claude-code" as const, model: "claude-haiku-5-5", effort: "low" }],
       ["pi", PI, { backend: "pi" as const, model: "zai/glm-5.3", effort: "low" }],
     ] as const) {
-      const { form, puts } = await titlesForm(primary, null);
+      saved = { ...defaults(), primary: { ...primary }, fallback: null };
+      puts = [];
+      await form.load();
       const dispose = shim.render(() => solid.createComponent(fixture.TitlesSection, { form }), root);
       await tick();
       const row = byMark(root, "summaries.titles-fallback#none")[0];

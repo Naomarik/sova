@@ -11,16 +11,12 @@ import {
   SUMMARIES_VIEWS,
   SUMMARIES_WORDS,
 } from "../components/SummariesSettings";
+// The production values map, through the screen test helper exactly as R1 reads it: the fixture drives the production
+// `SUMMARIES_VALUES` (reading the live titles form's primary backend), never a copy.
+import { SUMMARIES_VALUES } from "./summaries-screen.test.helper";
 import { PAGE } from "./settings-pages/summaries";
 
-const VALUES = (props: { form: FormBinding<any> }) => ({
-  "summaries.titles-fallback": (): Readonly<Record<string, string>> => ({
-    backend: (props.form.field("summaries.titles-primary") as unknown as { value(): { backend?: string } | undefined }).value()?.backend ?? "pi",
-  }),
-});
-
 export function TitlesSection(props: { form: FormBinding<any> }) {
-  const values = VALUES(props);
   const page = { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "session-titles") } as unknown as Page<"summaries">;
   return (
     <PageView
@@ -32,7 +28,7 @@ export function TitlesSection(props: { form: FormBinding<any> }) {
       facts={SUMMARIES_FACTS}
       actions={SUMMARIES_ACTIONS}
       rowDrawers={SUMMARIES_ROW_DRAWERS}
-      values={values}
+      values={SUMMARIES_VALUES}
       offer={SUMMARIES_OFFER}
     />
   );

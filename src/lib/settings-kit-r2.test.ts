@@ -1,5 +1,5 @@
 // The R2 per-setting generator's self-test (no app, no socket, no process): the edges it derives from
-// declarations; its checks passing on a sound stub form over the G0 field/form contract; each planned break
+// declarations; its checks passing on real forms over an in-memory store; each planned break
 // turning its named test red; and the suite registered for the pilot screen (Alignment) over a stub world.
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
-import type { EditPartBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
+import type { EditPartBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, SettingOnlyId, Transport, WriteAnswer } from "../../shared/settings-kit";
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2RunsCheck, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { optionsFromField, optionsFromProblem } from "./settings-kit/options-from";
 import { clearEditEffects, createEditPart, editEffects } from "./settings-kit/composite-edit";
@@ -106,7 +106,7 @@ function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): stri
   return c.ok ? null : c.message;
 }
 
-/** An in-memory world: the stub form over the interfaces, and a stub server behind the Transport. */
+/** Real bindings over a stub server. Faults are local to one world. */
 function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?: { value: unknown; ignoreInherited?: boolean }): R2World {
   const byId = new Map<string, Setting<any>>(decls.map((d) => [d.id, d]));
   const lookup = (id: string): Setting<any> => {
@@ -138,185 +138,32 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?:
     return Response.json({ ok: true, read: { values: values() } } satisfies WriteAnswer<any>);
   };
 
-  const makeForm = <Ids extends SettingOnlyId>(spec: FormSpec<Ids>): FormBinding<Ids> => {
-    let saved: Record<string, unknown> = {};
-    let loaded = false;
-    let lastError: SaveFailure | null = null;
-    const states = new Map<string, { raw: string | null; picked: boolean; pickValue: unknown }>();
-    const bindings = new Map<string, FieldBinding<any>>();
-    const stateOf = (id: string) => {
-      let s = states.get(id);
-      if (!s) states.set(id, (s = { raw: null, picked: false, pickValue: undefined }));
-      return s;
-    };
-    const fieldOf = (id: string): FieldBinding<any> => {
-      let f = bindings.get(id);
-      if (f) return f;
-      const decl = lookup(id);
-      const state = stateOf(id);
-      const scale = decl.scale ?? 1;
-      const rule = decl.rule;
-      const fieldRule = rule && breaks.formLimitDelta && (rule.kind === "whole" || rule.kind === "text") ? { ...rule, max: rule.max + breaks.formLimitDelta } : rule;
-      const typedText = (v: unknown): string => (v === null || v === undefined ? "" : decl.kind === "number" && decl.scale ? String((v as number) / decl.scale) : String(v));
-      const parsed = (): unknown => {
-        if (state.raw !== null) {
-          if (!rule) return undefined;
-          const c = check(fieldRule!, state.raw);
-          if (!c.ok) return undefined;
-          return c.value === null ? null : rule.kind === "whole" ? (c.value as number) * scale : c.value;
-        }
-        if (state.picked) return state.pickValue;
-        return saved[id];
+  // Use the real field model. Inject each deliberate fault only on the form side:
+  // the server still validates against the original declarations and readOwner still reads the store.
+  const facts = new Map<string, unknown>();
+  const makeForm: R2World["makeForm"] = (spec) => {
+    knowDeclarations(Object.fromEntries(decls.map((d) => [d.id, d])));
+    const form = createForm(breaks.saveWritesNothing ? {
+      ...spec, write: async (_transport, values) => ({ ok: true, read: { values } }),
+    } : spec, transport, plainCells, { outside: (id) => facts.get(id) });
+    if (breaks.dropHalfTyped || breaks.formLimitDelta) {
+      const field = form.field(NUM.id as never);
+      const rule = NUM.rule!;
+      assert.equal(rule.kind, "whole");
+      const relaxed = { ...rule, max: rule.max + (breaks.formLimitDelta ?? 0) };
+      const { input, problem } = field;
+      if (breaks.dropHalfTyped) field.input = (raw) => input(check(rule, raw).ok ? raw : "");
+      if (breaks.formLimitDelta) field.problem = () => {
+        const result = check(relaxed, field.text());
+        return result.ok ? null : problem();
       };
-      // A mutant model, made by hand on purpose (the brand stops only product code): it casts as createForm does.
-      f = ({
-        decl,
-        get form() {
-          return form as unknown as FormBinding;
-        },
-        text: () => (state.raw !== null ? state.raw : typedText(parsed())),
-        value: () => parsed() as never,
-        saved: () => saved[id] as never,
-        stored: () => false,
-        inForce: () => undefined,
-        atOnce: () => null,
-        options: () => [] as never,
-        problem: () => {
-          if (state.raw !== null && rule) {
-            const c = check(fieldRule!, state.raw);
-            return c.ok ? null : c.message;
-          }
-          if (decl.kind === "list" && rule) {
-            const v = state.picked ? state.pickValue : saved[id];
-            if (Array.isArray(v)) {
-              const c = check(fieldRule!, (v as string[]).join("\n"));
-              return c.ok ? null : c.message;
-            }
-          }
-          return null;
-        },
-        dirty: () => {
-          if (state.raw !== null) {
-            const c = rule ? check(rule, state.raw) : null;
-            if (c && !c.ok) return true;
-            const v = c && c.ok ? (c.value === null ? null : rule?.kind === "whole" ? (c.value as number) * scale : c.value) : parsed();
-            return !isDeepStrictEqual(v, saved[id]);
-          }
-          if (state.picked) return !isDeepStrictEqual(state.pickValue, saved[id]);
-          return false;
-        },
-        shown: () => true,
-        disabled: () => null,
-        input(raw) {
-          if (decl.kind !== "number" && decl.kind !== "text") throw new Error(`stub: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
-          state.raw = breaks.dropHalfTyped && rule && !check(rule, raw).ok ? "" : raw;
-          state.picked = false;
-          state.pickValue = undefined;
-        },
-        pick(v) {
-          // As the G1 factory: an outside value is a programming error in the kit, never a user state.
-          if (decl.kind === "switch" && typeof v !== "boolean") throw new Error(`stub: ${decl.id} is a switch: pick true or false`);
-          if (decl.kind === "choice" && !(decl.choices ?? []).some((c) => Object.is(c, v))) throw new Error(`stub: ${decl.id} has no choice ${JSON.stringify(v)}`);
-          state.raw = null;
-          state.picked = true;
-          state.pickValue = v;
-        },
-        toDefault() {
-          state.raw = null;
-          state.picked = true;
-          state.pickValue = decl.default;
-        },
-      } as Unbranded<FieldBinding<any>> as FieldBinding<any>);
-      bindings.set(id, f);
-      return f;
-    };
-    const form = {
-      spec,
-      screen: spec.screen,
-      label: spec.label,
-      saves: spec.save,
-      needsWrite: () => null,
-      field: (id) => fieldOf(id as string) as never,
-      part: () => {
-        throw new Error("stub: no parts");
-      },
-      async load() {
-        const read = await spec.read(transport);
-        saved = { ...(read.values as Record<string, unknown>) };
-        lastError = null;
-        for (const id of spec.settings as readonly string[]) {
-          const s = stateOf(id);
-          s.raw = null;
-          s.picked = false;
-          s.pickValue = undefined;
-        }
-        loaded = true;
-      },
-      loaded: () => loaded,
-      loadError: () => null,
-      dirty: () => (spec.settings as readonly string[]).some((id) => fieldOf(id).dirty()),
-      problem: () => {
-        for (const id of spec.settings as readonly string[]) {
-          const p = fieldOf(id).problem();
-          if (p) return `${lookup(id).label}: ${p}`;
-        }
-        return null;
-      },
-      saving: () => false,
-      error: () => lastError,
-      said: () => null,
-      async save(): Promise<SaveOutcome> {
-        if (!loaded) return { status: "skipped", why: "not-loaded" };
-        if (form.problem()) return { status: "skipped", why: "invalid" };
-        if (!form.dirty()) return { status: "skipped", why: "clean" };
-        const fresh = { values: { ...saved } } as FormRead<any>;
-        const next = Object.fromEntries((spec.settings as readonly string[]).map((id) => [id, fieldOf(id).value()]));
-        if (breaks.saveWritesNothing) {
-          saved = next;
-          for (const id of spec.settings as readonly string[]) {
-            const s = stateOf(id);
-            s.raw = null;
-            s.picked = false;
-          }
-          return { status: "saved", notes: [] };
-        }
-        const answer = await spec.write(transport, next as never, fresh);
-        if (answer.ok) {
-          saved = { ...(answer.read.values as Record<string, unknown>) };
-          for (const id of spec.settings as readonly string[]) {
-            const s = stateOf(id);
-            s.raw = null;
-            s.picked = false;
-          }
-          lastError = null;
-          return { status: "saved", notes: answer.notes ?? [] };
-        }
-        lastError = { message: answer.message, partial: answer.partial, ...(answer.setting ? { setting: answer.setting } : {}) };
-        if (answer.outcome === "refused")
-          return { status: "refused", message: answer.message, partial: answer.partial, ...(answer.setting ? { setting: answer.setting } : {}), ...(answer.status !== undefined ? { http: answer.status } : {}) };
-        return { status: "failed", message: answer.message, partial: answer.partial, ...(answer.setting ? { setting: answer.setting } : {}) };
-      },
-      discard() {
-        for (const id of spec.settings as readonly string[]) {
-          const s = stateOf(id);
-          s.raw = null;
-          s.picked = false;
-          s.pickValue = undefined;
-        }
-        lastError = null;
-      },
-      reset() {
-        saved = {};
-        loaded = false;
-        lastError = null;
-        states.clear();
-      },
-    } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+    }
     return form;
   };
 
   return {
     makeForm,
+    setFact: (id, value) => { facts.set(id, value); },
     transport,
     readOwner: (id) => {
       const d = lookup(id);
@@ -359,21 +206,27 @@ function stubSpec(decls: readonly Setting<any>[], screen: Screen, label: string,
   };
 }
 
-async function runChecks(decl: Setting<any>, world: R2World): Promise<string[]> {
+function realForm(transport: Transport): R2World["makeForm"] {
+  return (spec) => createForm(spec, transport, plainCells) as FormBinding<any> as never;
+}
+
+async function runChecks(decl: Setting<any>, world: R2World, expected?: { key: R2Check["key"]; reason: RegExp }): Promise<string[]> {
   const spec = stubSpec([decl], screenOf(decl.id), `R2 ${decl.label}`);
   const failed: string[] = [];
   for (const c of R2_CHECKS) {
     if (!r2Applies(c, decl, world)) continue;
     try {
       await c.run(decl, spec, world);
-    } catch {
+    } catch (err) {
+      if (c.key === expected?.key) assert.match(String(err), expected.reason);
       failed.push(c.title(decl.id as SettingOnlyId));
     }
   }
   return failed;
 }
 
-const title = (key: R2Check["key"], decl: Setting<any>): string => R2_CHECKS.find((c) => c.key === key)!.title(decl.id as SettingOnlyId);
+const checkFor = (key: R2Check["key"]) => R2_CHECKS.find((c) => c.key === key)!;
+const title = (key: R2Check["key"], decl: Setting<any>) => checkFor(key).title(decl.id as SettingOnlyId);
 
 describe("R2 generator: edges from the declaration", () => {
   test("a whole number: its limits, half-typed text, out-of-range, and non-default edges first", () => {
@@ -420,7 +273,7 @@ describe("R2 generator: edges from the declaration", () => {
         return base.write(t, next, fresh);
       },
     };
-    await R2_CHECKS.find((c) => c.key === "refusal")!.run(photoMb, spec, world);
+    await checkFor("refusal").run(photoMb, spec, world);
     const over = r2Edges(photoMb).find((e) => !e.valid && e.input === "11")!;
     assert.equal(over.probe, 11 * scale, `photo-mb's typed "11" must reach the write as ${11 * scale} bytes (11 MB), not 11 bytes or the text`);
     assert.ok(writes.some((w) => w[photoMb.id] === 11 * scale), `the write body for typed "11": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
@@ -476,8 +329,8 @@ describe("R2 generator: edges from the declaration", () => {
     // The world starts with the older file present: the missing case only reads the default if it removes that file.
     const sound = stubWorld([LIST], {}, { value: inherited });
     assert.deepEqual(await runChecks(LIST, sound), [], "all checks pass on a sound legacy world");
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "legacy")!, LIST, sound), true);
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "legacy")!, LIST, stubWorld([LIST])), false, "a store with no older file has no legacy case");
+    assert.equal(r2Applies(checkFor("legacy"), LIST, sound), true);
+    assert.equal(r2Applies(checkFor("legacy"), LIST, stubWorld([LIST])), false, "a store with no older file has no legacy case");
     // Red: the missing case leaves the older file, so the owner reads the inherited value, not the default.
     const kept = await runChecks(LIST, stubWorld([LIST], { legacyKeptOnRemove: true }, { value: inherited }));
     assert.ok(kept.includes(title("missing", LIST)), `expected the missing check red when the older file stays; failed: ${kept.join("; ")}`);
@@ -555,7 +408,7 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
       onTransport?.(path, init);
       return w.transport(path, init);
     };
-    return { ...w, transport, samplesOf: (id) => samples[id] ?? [], makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never };
+    return { ...w, transport, samplesOf: (id) => samples[id] ?? [], makeForm: realForm(transport) };
   }
   test("profiles.default (empty: false): its owner's typical value saves and reads back; no empty-box edge; every check passes", async () => {
     const writes: unknown[] = [];
@@ -576,8 +429,8 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
     for (const c of R2_CHECKS) if (r2Applies(c, keeper, world)) await c.run(keeper, spec, world);
     assert.deepEqual(writes, [], "nothing is written: an empty box is already what the owner holds (none)");
     assert.equal(await world.readOwner(keeper.id as SettingOnlyId), null, "the owner reads none");
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, keeper, world), true);
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, keeper, world), false, "no rule and no sample: no refused edge");
+    assert.equal(r2Applies(checkFor("raw"), keeper, world), true);
+    assert.equal(r2Applies(checkFor("refusal"), keeper, world), false, "no rule and no sample: no refused edge");
   });
   test("accounts.pool-keeper's typical value is recorded as proven by the proof binding, resolved against the proof's exported bindings; R2 keeps the empty edge it proves", async () => {
     assert.deepEqual(
@@ -586,7 +439,7 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
       "the typical value is recorded in data as proven by the named proof binding",
     );
     assert.deepEqual(r2Edges(keeper).map((e) => [e.input, e.value]), [["", null]], "R2 keeps the empty-box edge it proves");
-    const check = R2_CHECKS.find((c) => c.key === "proven-by")!;
+    const check = checkFor("proven-by");
     assert.equal(r2Applies(check, keeper, stubWorld([keeper])), true, "the proven-by check runs for accounts.pool-keeper");
     assert.equal(r2Applies(check, def, stubWorld([def])), false, "profiles.default is not recorded as proven by a proof binding");
     assert.match(check.title(keeper.id as SettingOnlyId), /accounts\.pool-keeper: its typical value is proven by the proof binding accounts\.pool-keeper in server\/settings-proof\/bindings\/accounts-pool\.test\.helper\.ts POOL_BINDINGS/);
@@ -635,7 +488,7 @@ describe("R2 generator: a switch list (item 93)", () => {
         if (init?.method === "PUT") puts.push((JSON.parse(String(init.body)) as Record<string, unknown>)[id]);
         return base.transport(path, init);
       };
-      const world: R2World = { ...base, transport, makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never };
+      const world: R2World = { ...base, transport, makeForm: realForm(transport) };
       const spec = stubSpec([decl], "models", "Models");
       await check.run(decl, spec, world);
       assert.ok(KEYS[id], `${id}: its store key`);
@@ -665,7 +518,9 @@ test("item 134: R2 accepts a condition naming a declared fact (mesh.on) and prep
   });
   const seen: [string, unknown][] = [];
   const world = stubWorld([FACTED]);
+  const set = world.setFact!;
   world.setFact = (id, value) => {
+    set(id, value);
     seen.push([id, value]);
   };
   const failed = await runChecks(FACTED, world);
@@ -674,24 +529,20 @@ test("item 134: R2 accepts a condition naming a declared fact (mesh.on) and prep
 });
 
 describe("R2 generator: each planned break turns its named test red", () => {
-  test("a field model that drops half-typed text → '<id>: keeps every half-typed raw string as typed'", async () => {
-    const failed = await runChecks(NUM, stubWorld([NUM], { dropHalfTyped: true }));
-    assert.ok(failed.includes(title("raw", NUM)), `expected the raw-text check red; failed: ${failed.join("; ")}`);
-  });
-  test("a form limit differing from the server's shared rule → '<id>: the field's limits are the shared rule's (every edge)'", async () => {
-    const failed = await runChecks(NUM, stubWorld([NUM], { formLimitDelta: 5 }));
-    assert.ok(failed.includes(title("limits", NUM)), `expected the limits check red; failed: ${failed.join("; ")}`);
-  });
-  test("a save that writes nothing → '<id>: a valid value saves and the owner reads it back'", async () => {
-    const failed = await runChecks(NUM, stubWorld([NUM], { saveWritesNothing: true }));
-    assert.ok(failed.includes(title("valid", NUM)), `expected the valid-save check red; failed: ${failed.join("; ")}`);
-  });
-  test("a refusal with other words → '<id>: a refused value is refused in the field's own words'", async () => {
-    const failed = await runChecks(NUM, stubWorld([NUM], { refusalOtherWords: true }));
-    assert.ok(failed.includes(title("refusal", NUM)), `expected the refusal-words check red; failed: ${failed.join("; ")}`);
-  });
+  for (const [fault, key, reason, name] of [
+    [{ dropHalfTyped: true }, "raw", /typed .-. .*kept/, "a field model that drops half-typed text → '<id>: keeps every half-typed raw string as typed'"],
+    [{ formLimitDelta: 5 }, "limits", /problem.*shared rule/, "a form limit differing from the server's shared rule → '<id>: the field's limits are the shared rule's (every edge)'"],
+    [{ saveWritesNothing: true }, "valid", new RegExp(`owner reads ${NUM.default},`), "a save that writes nothing → '<id>: a valid value saves and the owner reads it back'"],
+    [{ refusalOtherWords: true }, "refusal", /That value is no good/, "a refusal with other words → '<id>: a refused value is refused in the field's own words'"],
+  ] as const) {
+    test(name, async () => {
+      const failed = await runChecks(NUM, stubWorld([NUM], fault), { key, reason });
+      assert.ok(failed.includes(title(key, NUM)), `${key} should fail; failed: ${failed.join("; ")}`);
+    });
+  }
+  // This row must identify the reset neighbour, not just fail the valid-save check.
   test("a save that resets a neighbour of its form → '<id>: a valid value saves and the owner reads it back'", async () => {
-    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const valid = checkFor("valid");
     const spec = stubSpec([CHOICE, SWITCH], screenOf(CHOICE.id), "R2 pair");
     await valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH]));
     await assert.rejects(valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH], { resetNeighbours: true })), /reset its neighbour organizations\.r2-switch/);
@@ -705,9 +556,9 @@ describe("R2 generator: each planned break turns its named test red", () => {
     assert.equal(dependent.enabledWhen?.setting, gate.id, "the case needs a dependent gated by a setting of its own form");
     const real = (breaks: Breaks = {}): R2World => {
       const w = stubWorld(decls, breaks);
-      return { ...w, makeForm: (s) => createForm(s, w.transport, plainCells) as FormBinding<any> as never };
+      return { ...w, makeForm: realForm(w.transport) };
     };
-    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const valid = checkFor("valid");
     const spec = stubSpec(decls, "organizations", "Hand-off defaults");
     await valid.run(target, spec, real());
     await assert.rejects(valid.run(target, spec, real({ resetNeighbours: true })), new RegExp(`reset its neighbour ${dependent.id.replace(/\./g, "\\.")}`));
@@ -726,7 +577,7 @@ describe("R2 generator: each planned break turns its named test red", () => {
     const hostName = declOf("mesh.host-name") as Setting<any>;
     const pair = [hostName, door];
     const w = stubWorld(pair);
-    const real: R2World = { ...w, makeForm: (s) => createForm(s, w.transport, plainCells) as FormBinding<any> as never };
+    const real: R2World = { ...w, makeForm: realForm(w.transport) };
     const spec = stubSpec(pair, "mesh", "Mesh");
     const failed: string[] = [];
     for (const c of R2_CHECKS) {
@@ -747,8 +598,8 @@ describe("R2 generator: each planned break turns its named test red", () => {
         return w.transport(path, init);
       },
     };
-    seen.makeForm = (s) => createForm(s, seen.transport, plainCells) as FormBinding<any> as never;
-    await R2_CHECKS.find((c) => c.key === "valid")!.run(hostName, spec, seen);
+    seen.makeForm = realForm(seen.transport);
+    await checkFor("valid").run(hostName, spec, seen);
     assert.ok(writes.length > 0 && !writes.includes(""), `the front door was written as ${JSON.stringify(writes)}`);
   });
   test("variant condition (item 40b): prepareConditions picks a value of the condition's kind through pick (the owner's sample via the world, else { kind: {} }), and the refusal probe carries it", async () => {
@@ -764,7 +615,7 @@ describe("R2 generator: each planned break turns its named test red", () => {
         if (init?.method && init.method !== "GET") writes.push(JSON.parse(String(init.body)) as Record<string, unknown>);
         return base.transport(path, init);
       };
-      const makeForm: R2World["makeForm"] = (sp) => createForm(sp as never, transport, plainCells) as FormBinding<any> as never;
+      const makeForm: R2World["makeForm"] = realForm(transport);
       return { world: { ...base, transport, makeForm, ...(variantValue ? { variantValue } : {}) } as R2World, writes };
     };
     // Every applicable check passes over the real field model, both with the owner's sample and with the bare fallback.
@@ -776,7 +627,7 @@ describe("R2 generator: each planned break turns its named test red", () => {
     assert.ok(bare.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: {} })), "no sample: the bare { kind: {} } value");
     // The refusal probe is the page's write of the draft: it carries the picked variant value beside the refused port.
     const refusal = withVariant((id, equals) => (id === "public-links.route" && equals === "via" ? { via: { nodeId: "n1" } } : undefined));
-    await R2_CHECKS.find((c) => c.key === "refusal")!.run(portDecl, spec, refusal.world);
+    await checkFor("refusal").run(portDecl, spec, refusal.world);
     assert.ok(refusal.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: { nodeId: "n1" } }) && typeof w["public-links.ingress-port"] === "string"), "the refused probe sent the via route with the bad port");
   });
   test("no sound check turns red for the same declaration", async () => {
@@ -825,7 +676,7 @@ test("per-row store (mcp-servers.new-chats): generated for a seeded row through 
   const sound = build(false);
   for (const c of R2_CHECKS.filter((c) => r2Applies(c, decl, sound.world))) await c.run(decl, sound.spec, sound.world);
   const bad = build(true);
-  const otherRow = R2_CHECKS.find((c) => c.key === "other-row")!;
+  const otherRow = checkFor("other-row");
   assert.equal(otherRow.title(decl.id as never), "mcp-servers.new-chats: saving one row of its store leaves a second row untouched");
   await assert.rejects(otherRow.run(decl, bad.spec, bad.world), /changed the second row r2-second-row/, "a write that writes every row is red");
 });
@@ -860,7 +711,7 @@ describe("R2 generator: a cross-field rule (item 140)", () => {
   knowDeclarations(Object.fromEntries([A, B].map((d) => [d.id, d])));
   const pairWorld = (decls: readonly Setting<any>[]): R2World => {
     const w = stubWorld(decls);
-    return { ...w, makeForm: (s) => createForm(s as never, w.transport, plainCells) as FormBinding<any> as never };
+    return { ...w, makeForm: realForm(w.transport) };
   };
   test("seeding neighbours and every valid edge keep the form's own cross-field check valid (the two fields must differ)", async () => {
     const decls = [A, B];
@@ -869,7 +720,7 @@ describe("R2 generator: a cross-field rule (item 140)", () => {
       check: (next: Record<string, unknown>) => (next[A.id] === next[B.id] ? "Fallback must differ from primary." : null),
     } as FormSpec<any>;
     const world = pairWorld(decls);
-    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const valid = checkFor("valid");
     await valid.run(A, spec, world);
     await valid.run(B, spec, world);
   });
@@ -878,7 +729,7 @@ describe("R2 generator: a cross-field rule (item 140)", () => {
     const world = pairWorld(decls);
     const impossible: FormSpec<any> = { ...stubSpec(decls, "organizations", "Pair"), check: () => "Both fields can never agree." } as FormSpec<any>;
     await assert.rejects(
-      R2_CHECKS.find((c) => c.key === "valid")!.run(A, impossible, world),
+      checkFor("valid").run(A, impossible, world),
       /organizations\.r2-pair-a.*Both fields can never agree\./,
       "the check names the setting and the cross-field rule's sentence",
     );
@@ -896,8 +747,8 @@ describe("R2 generator: an immediate form's field order never matters (item 152)
   test("seeding an auto-saving neighbour before a later neighbour with no candidate saves and reads back on an immediate form, whichever order the fields have", async () => {
     const decls = [TAB, TEXT_I, LIST_I];
     const w = stubWorld(decls);
-    const world: R2World = { ...w, makeForm: (s) => createForm(s as never, w.transport, plainCells) as FormBinding<any> as never };
-    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const world: R2World = { ...w, makeForm: realForm(w.transport) };
+    const valid = checkFor("valid");
     for (const order of [[TAB, TEXT_I, LIST_I], [TEXT_I, TAB, LIST_I], [LIST_I, TAB, TEXT_I]] as const) {
       const spec = stubSpec(order, "organizations", "R2 immediate", "immediate");
       await valid.run(TEXT_I, spec, world);
@@ -920,7 +771,7 @@ describe("R2 generator: composite neighbours are seeded before the dependent edg
     [DEP.id]: ["mine", "off"],
   };
   /** The stub world plus the Profiles route's refusal: the dependent's "mine" needs a profile "mine" in both composites. */
-  function profilesLikeWorld(): { world: R2World; writes: Record<string, unknown>[] } {
+  function profilesLikeWorld(samples = SAMPLES) {
     const base = stubWorld([COMP_A, COMP_B, DEP]);
     const writes: Record<string, unknown>[] = [];
     const transport: Transport = async (path, init) => {
@@ -940,39 +791,20 @@ describe("R2 generator: composite neighbours are seeded before the dependent edg
     const world: R2World = {
       ...base,
       transport,
-      samplesOf: (id) => SAMPLES[id] ?? [],
-      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
+      samplesOf: (id) => samples[id] ?? [],
+      makeForm: realForm(transport),
     };
     return { world, writes };
   }
   test("a composite's owner sample that clashes with another's under the form's own check is skipped for the next sample, and the dependent still saves", async () => {
     // Profile names must differ: COMP_A's "Mine" and COMP_B's first sample also named "Mine" clash under the form's
     // check; COMP_B's second sample ("Helpers") is taken instead.
-    const base = stubWorld([COMP_A, COMP_B, DEP]);
     const samples: Record<string, unknown[]> = {
       [COMP_A.id]: [{ rows: [{ id: "mine", name: "Mine" }] }],
       [COMP_B.id]: [{ library: { mine: { id: "mine", name: "Mine" } } }, { library: { mine: { id: "mine", name: "Helpers" } } }],
       [DEP.id]: ["mine", "off"],
     };
-    const transport: Transport = async (path, init) => {
-      if ((init?.method ?? "GET") !== "GET") {
-        const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
-        const a = next[COMP_A.id] as { rows?: { id: string }[] } | undefined;
-        const b = next[COMP_B.id] as { library?: Record<string, unknown> } | undefined;
-        if (next[DEP.id] === "mine" && !(a?.rows?.some((r) => r.id === "mine") && b?.library?.["mine"]))
-          return Response.json(
-            { ok: false, outcome: "refused", message: "That profile isn't here anymore.", setting: DEP.id, partial: false, status: 404 } satisfies WriteAnswer<any>,
-            { status: 404 },
-          );
-      }
-      return base.transport(path, init);
-    };
-    const world: R2World = {
-      ...base,
-      transport,
-      samplesOf: (id) => samples[id] ?? [],
-      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
-    };
+    const { world } = profilesLikeWorld(samples);
     const spec: FormSpec<any> = {
       ...stubSpec([COMP_A, COMP_B, DEP], "organizations", "R2 composites"),
       check: (next: Record<string, unknown>) => {
@@ -981,7 +813,7 @@ describe("R2 generator: composite neighbours are seeded before the dependent edg
         return a.some((r) => b.some((h) => (h.name ?? "").toLowerCase() === (r.name ?? "").toLowerCase())) ? "Another profile has this name." : null;
       },
     } as FormSpec<any>;
-    await R2_CHECKS.find((c) => c.key === "valid")!.run(DEP, spec, world);
+    await checkFor("valid").run(DEP, spec, world);
     assert.deepEqual(await world.readOwner(COMP_B.id as SettingOnlyId), samples[COMP_B.id]![1], "COMP_B's non-clashing second sample is seeded");
     assert.equal(await world.readOwner(DEP.id as SettingOnlyId), null);
   });
@@ -992,7 +824,7 @@ describe("R2 generator: composite neighbours are seeded before the dependent edg
     ] as const) {
       const { world, writes } = profilesLikeWorld();
       const spec = stubSpec(order, "organizations", "R2 composites");
-      await R2_CHECKS.find((c) => c.key === "valid")!.run(DEP, spec, world);
+      await checkFor("valid").run(DEP, spec, world);
       assert.ok(writes.some((w) => w[DEP.id] === "mine"), "the dependent's sample \"mine\" was saved, never refused");
       assert.deepEqual(await world.readOwner(COMP_A.id as SettingOnlyId), SAMPLES[COMP_A.id]![0], "composite A holds its owner's sample");
       assert.deepEqual(await world.readOwner(COMP_B.id as SettingOnlyId), SAMPLES[COMP_B.id]![0], "composite B holds its owner's sample");
@@ -1000,6 +832,31 @@ describe("R2 generator: composite neighbours are seeded before the dependent edg
     }
   });
 });
+
+// Real bindings over the same stub store. Record effects separately from owner writes.
+function effectFixture(decl: Setting<any>, stored: unknown, label: string, routes: string[], send = true) {
+  const base = stubWorld([decl]);
+  base.seedStored!(decl, stored);
+  const requests: { method: string; route: string; body?: unknown }[] = [];
+  const transport: Transport = async (path, init) => {
+    const method = (init?.method ?? "GET").toUpperCase();
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    requests.push({ method, route: path, ...(body !== undefined ? { body } : {}) });
+    if (routes.some((r) => path.startsWith(`/api/r2/${r}`))) return Response.json({ ok: true });
+    return base.transport(path, init);
+  };
+  const owner = stubSpec([decl], "organizations", label);
+  const spec: FormSpec<any> = {
+    ...owner,
+    async write(t, next, fresh) {
+      if (send) for (const e of editEffects(next as Record<string, unknown>)) {
+        await t(e.route, { method: e.method, ...(e.body !== undefined ? { body: JSON.stringify(e.body) } : {}) });
+      }
+      return owner.write(t, next, fresh);
+    },
+  };
+  return { spec, requests, base: { ...base, transport, requests, makeForm: realForm(transport) } };
+}
 
 describe("R2 generator: composite edit actions (item 156)", () => {
   const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
@@ -1042,28 +899,9 @@ describe("R2 generator: composite edit actions (item 156)", () => {
       : { ...doc, library: { ...doc.library, x: { id: "x" } } };
   /** The stub world plus a request log, the declared effect's route answered, and the screen's edit-part bindings. */
   function editWorld(opts: { stage?: Partial<Record<string, (doc: EditDoc) => EditDoc>>; sendEffects?: boolean; omitVariant?: string } = {}) {
-    const base = stubWorld([EDIT_COMP]);
-    base.seedStored!(EDIT_COMP, { rows: [{ id: "a", name: "A" }], library: {} });
-    const requests: { method: string; route: string; body?: unknown }[] = [];
-    const transport: Transport = async (path, init) => {
-      const method = (init?.method ?? "GET").toUpperCase();
-      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-      requests.push({ method, route: path, ...(body !== undefined ? { body } : {}) });
-      if (path.startsWith("/api/r2/delete") || path.startsWith("/api/r2/toggle")) return Response.json({ ok: true });
-      return base.transport(path, init);
-    };
-    const spec: FormSpec<any> = {
-      ...stubSpec([EDIT_COMP], "organizations", "R2 edits"),
-      async write(t, next, fresh) {
-        if (opts.sendEffects !== false) for (const e of editEffects(next as Record<string, unknown>)) await t(e.route, { method: e.method, ...(e.body !== undefined ? { body: JSON.stringify(e.body) } : {}) });
-        return stubSpec([EDIT_COMP], "organizations", "R2 edits").write(t, next, fresh);
-      },
-    };
+    const { base, spec, requests } = effectFixture(EDIT_COMP, { rows: [{ id: "a", name: "A" }], library: {} }, "R2 edits", ["delete", "toggle"], opts.sendEffects);
     const world: R2World = {
       ...base,
-      transport,
-      requests,
-      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
       editParts: (_decl, form) => {
         const field = form.field(EDIT_COMP.id as SettingOnlyId) as FieldBinding<unknown>;
         const bindings: EditPartBinding[] = [];
@@ -1107,8 +945,8 @@ describe("R2 generator: composite edit actions (item 156)", () => {
     return { world, spec, requests, base };
   }
   test("item 162: the edits check runs on a composite declaration whatever its exemption says", () => {
-    const edits = R2_CHECKS.find((c) => c.key === "edits")!;
-    const missing = R2_CHECKS.find((c) => c.key === "missing")!;
+    const edits = checkFor("edits");
+    const missing = checkFor("missing");
     const yours = declOf("profiles.yours") as Setting<any>;
     const world = stubWorld([yours]);
     assert.equal(r2Exception(yours), "composite editor: hand-written over its field bindings (G3)");
@@ -1120,7 +958,7 @@ describe("R2 generator: composite edit actions (item 156)", () => {
   test("each declared edit part and each of its variants stages only its own declared change (nothing else changes), an effect runs at save only, and a press staging nothing sends nothing", async () => {
     clearEditEffects();
     const { world, spec, requests } = editWorld();
-    await R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, spec, world);
+    await checkFor("edits").run(EDIT_COMP, spec, world);
     const deletes = requests.filter((r) => r.route === "/api/r2/delete");
     assert.equal(deletes.length, 1, "the reset part's declared effect ran once, at its save");
     assert.equal(deletes[0]!.method, "POST");
@@ -1137,23 +975,23 @@ describe("R2 generator: composite edit actions (item 156)", () => {
     clearEditEffects();
     const omitted = editWorld({ omitVariant: "toggle#remove" });
     await assert.rejects(
-      R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, omitted.spec, omitted.world),
+      checkFor("edits").run(EDIT_COMP, omitted.spec, omitted.world),
       /organizations\.r2-edit#toggle#remove: the world's editParts has no binding for the declared edit part variant/,
     );
     clearEditEffects();
     const badVariant = editWorld({ stage: { "toggle#remove": (doc) => ({ ...doc, rows: [...doc.rows, { id: "z", name: "Z" }] }) } });
     await assert.rejects(
-      R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, badVariant.spec, badVariant.world),
+      checkFor("edits").run(EDIT_COMP, badVariant.spec, badVariant.world),
       /organizations\.r2-edit#toggle#remove: its press changed "rows", which its declaration doesn't declare \(stages: library\)/,
     );
     clearEditEffects();
     // The check is red when a part stages a key its declaration doesn't name (all other parts unchanged).
     const undeclared = editWorld({ stage: { add: (doc) => ({ ...stageOf.add(doc), library: { ...doc.library, extra: { id: "extra" } } }) } });
-    await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, undeclared.spec, undeclared.world), /#add: its press changed "library", which its declaration doesn't declare \(stages: rows\)/);
+    await assert.rejects(checkFor("edits").run(EDIT_COMP, undeclared.spec, undeclared.world), /#add: its press changed "library", which its declaration doesn't declare \(stages: rows\)/);
     // Red when the save doesn't send the declared effect, and when a press sends a request before Save.
     const silent = editWorld({ sendEffects: false });
     await assert.rejects(
-      R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, silent.spec, silent.world),
+      checkFor("edits").run(EDIT_COMP, silent.spec, silent.world),
       /#toggle#remove: its declared effect POST \/api\/r2\/toggle was sent 0 times at save \(expected once\)/,
     );
     clearEditEffects();
@@ -1168,7 +1006,7 @@ describe("R2 generator: composite edit actions (item 156)", () => {
       },
       makeForm: origMake,
     };
-    await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, pressSends.spec, sending), /#add: its press sent a request before Save/);
+    await assert.rejects(checkFor("edits").run(EDIT_COMP, pressSends.spec, sending), /#add: its press sent a request before Save/);
     clearEditEffects();
   });
 });
@@ -1209,7 +1047,7 @@ describe("R2 generator: a part's declared stages across the form's composites (i
     const spec: FormSpec<any> = stubSpec([CROSS_A, CROSS_B], "organizations", "R2 cross composites");
     const world: R2World = {
       ...base,
-      makeForm: (s) => createForm(s as never, base.transport, plainCells) as FormBinding<any> as never,
+      makeForm: realForm(base.transport),
       editParts: (_decl, form) => {
         const fa = form.field(CROSS_A.id as SettingOnlyId) as FieldBinding<PairDoc>;
         const fb = form.field(CROSS_B.id as SettingOnlyId) as FieldBinding<PairDoc>;
@@ -1244,11 +1082,11 @@ describe("R2 generator: a part's declared stages across the form's composites (i
   }
   test("a part whose declared stages include the other composite's key changes both and passes; an undeclared change on the other composite is still red", async () => {
     const allowed = crossWorld(false);
-    await R2_CHECKS.find((c) => c.key === "edits")!.run(CROSS_A, allowed.spec, allowed.world);
+    await checkFor("edits").run(CROSS_A, allowed.spec, allowed.world);
     assert.deepEqual(await allowed.world.readOwner(CROSS_B.id as SettingOnlyId), { rows: [], library: { x: { id: "x" } } }, "the other composite's declared library key was staged and saved");
     const undeclared = crossWorld(true);
     await assert.rejects(
-      R2_CHECKS.find((c) => c.key === "edits")!.run(CROSS_A, undeclared.spec, undeclared.world),
+      checkFor("edits").run(CROSS_A, undeclared.spec, undeclared.world),
       /organizations\.r2-cross-a#only-rows: its press changed organizations\.r2-cross-b's "library", which its declaration doesn't declare \(stages: rows\)/,
     );
   });
@@ -1271,30 +1109,13 @@ describe("R2 generator: a blocked staged edit is proven staged but not saved (it
   knowDeclarations({ [BLOCK.id]: BLOCK });
   test("a press that leaves the form's own check with a problem stages its declared change, Save is refused invalid with no write, and the declared effect never runs", async () => {
     clearEditEffects();
-    const base = stubWorld([BLOCK]);
-    base.seedStored!(BLOCK, { rows: [{ id: "a" }] });
-    const requests: { method: string; route: string; body?: unknown }[] = [];
-    const transport: Transport = async (path, init) => {
-      const method = (init?.method ?? "GET").toUpperCase();
-      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-      requests.push({ method, route: path, ...(body !== undefined ? { body } : {}) });
-      if (path.startsWith("/api/r2/blocked")) return Response.json({ ok: true });
-      return base.transport(path, init);
-    };
-    const baseSpec = stubSpec([BLOCK], "organizations", "R2 blocked", "staged");
+    const { base, spec: baseSpec, requests } = effectFixture(BLOCK, { rows: [{ id: "a" }] }, "R2 blocked", ["blocked"]);
     const spec: FormSpec<any> = {
       ...baseSpec,
       check: (next: Record<string, unknown>) => ((next[BLOCK.id] as BlockDoc | undefined)?.rows ?? []).some((r) => r.id === "incomplete") ? "Choose a model." : null,
-      async write(t, next, fresh) {
-        for (const e of editEffects(next as Record<string, unknown>)) await t(e.route, { method: e.method, ...(e.body !== undefined ? { body: JSON.stringify(e.body) } : {}) });
-        return baseSpec.write(t, next, fresh);
-      },
     };
     const world: R2World = {
       ...base,
-      transport,
-      requests,
-      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
       editParts: (_decl, form) => {
         const field = form.field(BLOCK.id as SettingOnlyId) as FieldBinding<BlockDoc>;
         return [
@@ -1304,13 +1125,13 @@ describe("R2 generator: a blocked staged edit is proven staged but not saved (it
         ];
       },
     };
-    await R2_CHECKS.find((c) => c.key === "edits")!.run(BLOCK, spec, world);
+    await checkFor("edits").run(BLOCK, spec, world);
     assert.deepEqual(requests.filter((r) => r.method !== "GET"), [], "the blocked press writes nothing and its declared effect never runs");
     assert.deepEqual(await world.readOwner(BLOCK.id as SettingOnlyId), { rows: [{ id: "a" }] }, "the stored value is unchanged");
     // Without the screen's own check problem, the same part saves and its declared effect runs at save.
     clearEditEffects();
     const unchecked = { ...spec, check: undefined } as FormSpec<any>;
-    await assert.doesNotReject(R2_CHECKS.find((c) => c.key === "edits")!.run(BLOCK, unchecked, world));
+    await assert.doesNotReject(checkFor("edits").run(BLOCK, unchecked, world));
     assert.ok(requests.some((r) => r.route === "/api/r2/blocked"), "with no problem the same part saves and its declared effect runs");
   });
 });
@@ -1380,7 +1201,7 @@ describe("R2 generator: an own-confirm form saves through the held confirm", () 
       },
     };
     const world: R2World = {
-      makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never,
+      makeForm: realForm(transport),
       transport,
       readOwner: () => (id in state.stored ? state.stored[id] : decl.default),
       remove: () => {
@@ -1399,7 +1220,7 @@ describe("R2 generator: an own-confirm form saves through the held confirm", () 
     };
     return { world, spec, state };
   }
-  const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+  const valid = checkFor("valid");
 
   test("an own-confirm form saves through held.begin() and held.confirm(), and the owner reads it back", async () => {
     const { world, spec, state } = ownConfirmWorld("commit");
@@ -1467,7 +1288,7 @@ describe("R2 generator: optionsFrom — a choice's options from another setting'
     };
     let seeded = 0;
     const world: R2World = {
-      makeForm: (spec) => createForm(spec, transport, plainCells) as FormBinding<any> as never,
+      makeForm: realForm(transport),
       transport,
       readOwner: (id) => (store.has(id) ? store.get(id) : decls.find((d) => d.id === id)!.default),
       remove: (id) => void store.delete(id),
@@ -1488,8 +1309,8 @@ describe("R2 generator: optionsFrom — a choice's options from another setting'
       [{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }].some((s) => isDeepStrictEqual(stored, s)),
       `the saved pick is one of the seeded sets, not ${JSON.stringify(stored)}`,
     );
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, fromDecl, world), false, "a choice row types no raw text");
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, fromDecl, world), true, "a value outside the source is always refused");
+    assert.equal(r2Applies(checkFor("raw"), fromDecl, world), false, "a choice row types no raw text");
+    assert.equal(r2Applies(checkFor("refusal"), fromDecl, world), true, "a value outside the source is always refused");
   });
 });
 
@@ -1523,8 +1344,8 @@ describe("R2 generator: choicesFrom — a choice's options from a view at render
     for (const c of R2_CHECKS) if (r2Applies(c, pickDecl, world)) await c.run(pickDecl, spec, world);
     assert.ok(seeded > 0, "R2 seeded the source before building the choices' edges");
     assert.ok(["one", "two", "three"].includes(String(store.get("organizations.r2-live"))), "the saved pick is one of the seeded live values");
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, pickDecl, world), false, "a choice row types no raw text");
-    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, pickDecl, world), true, "a value outside the live list is refused at pick");
+    assert.equal(r2Applies(checkFor("raw"), pickDecl, world), false, "a choice row types no raw text");
+    assert.equal(r2Applies(checkFor("refusal"), pickDecl, world), true, "a value outside the live list is refused at pick");
     assert.throws(() => createForm(spec, transport, plainCells), /organizations\.r2-live: choicesNow/);
   });
 });

@@ -1,17 +1,30 @@
 // Run: pnpm test -- src/lib/settings-kit-r1-rules.test.ts
-// The rules R1's render check (src/lib/settings-kit/r1.test.helper.ts) applies to a screen's parity items, over plain
-// data: which targets it looks for in the page (a `retired:` target and a frame part the frame draws are left to their
-// owners; every frame: part the kit draws is still looked for), that the frame's parts (FRAME_DRAWS) hold no part the
-// kit's page draws, and how a parity item's quoted words are matched (curly and straight quotes alike, <name>
-// placeholders, a leading "… "). No render: fast.
+// R1 checker controls and mutations. Keep attribution to the rule and the mark, not the diagnostic prose.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { LOCAL_BUTTONS } from "./settings-kit/local-buttons.test.helper";
 import { test } from "node:test";
 import "./settings-kit/all-declarations.test.helper";
 import { FRAME_DRAWS } from "./settings/frame-draws";
-import { declOf } from "../../shared/settings/index";
-import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
+import { declOf, settingsList } from "../../shared/settings/index";
+import * as r1 from "./settings-kit/r1.test.helper";
+import {
+  KIT_PAGE_PARTS, R1_NOTES, afterProblems, bannerProblems, beforeReadProblems, busyInState,
+  choiceCardProblems, choicesFromDrawnProblems, confirmProblems, controlsWhileEachSaves, declaredDrawnProblems, declaredFoldsOf,
+  drawNamedStates, elementsOf, escapeProblems, exclusiveFoldProblems, filledTemplateMatches, foldSummaryProblems,
+  formsOver, frameDrawnParts, hideLabelProblems, isLocalButton, isSwitchList, kitDrawnParts,
+  loadR1Screen, marksOf, missingMarks, notInPage, partLabelProblems, partPickProblems,
+  plainQuotes, provenByProblems, quotesOf, r1Failures, readingLineProblems, reorderProblems,
+  repairProblems, rowNameOf, savingControlProblems, saysQuote, sectionResetProblems, staleLoading,
+  stateProblems, suffixProblems, switchListProblems, textsOfMark, type ParityItem, unreadProblems,
+  unsaidWords,
+} from "./settings-kit/r1.test.helper";
+import { createAction, createActionPart } from "./settings-kit/actions";
+import { plainCells } from "./settings-kit/cells";
+import { bindForTest } from "./settings-kit/testing.test.helper";
+import { renderToString } from "solid-js/web";
+import { action as declareAction } from "../../shared/settings/declare";
 
+const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
 
 test("R1 leaves retired targets and the frame's own parts to their owners, and still looks for every frame: part the kit draws", () => {
@@ -50,8 +63,7 @@ test("R1 leaves retired targets and the frame's own parts to their owners, and s
   assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
 });
 
-test("R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere", async () => {
-  const { provenByProblems } = await import("./settings-kit/r1.test.helper");
+test("R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere", () => {
   const items: [string, ParityItem][] = [
     ["PUB-046", item("public-links.gateway#trailing-slash")],
     ["PUB-048", item("public-links.gateway#accept-order")],
@@ -79,14 +91,10 @@ test("R1's provenBy: a behaviour-only item needs no mark, but its test must exis
 });
 
 test("R1 reads a box's placeholder as drawn text: a quote of it is said inside the row's mark (DEC-013 \"Paste a key\", DEC-040 \"~/work/client\")", async () => {
-  const { bindForTest } = await import("./settings-kit/testing.test.helper");
   // @ts-expect-error untyped .mjs import
   const { importSsr } = await import("./align-card-ssr.mjs");
-  const { renderToString } = await import("solid-js/web");
   const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-  const buttons = await importSsr(new URL("../components/form/button-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
   const lists = await importSsr(new URL("../components/form/list-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const key = await bindForTest("decisions.jev-key", {});
   const keyOut = html(() => rows.TextRow({ field: key, copy: { placeholder: "Paste a key" } }));
   assert.deepEqual(unsaidWords(`The key box says "Paste a key".`, textsOfMark("decisions.jev-key", keyOut, [])), []);
@@ -178,8 +186,7 @@ test("a quote's trailing \" …\" stands for the end of its sentence, like the l
   assert.ok(!saysQuote("Checking…", ["Checking"]), "an ellipsis written onto a word stays part of it");
 });
 
-test("a named state may draw busy only a button it has running; a row busy as if reading never", async () => {
-  const { busyInState } = await import("./settings-kit/r1.test.helper");
+test("a named state may draw busy only a button it has running; a row busy as if reading never", () => {
   const running = new Set(["decisions.test"]);
   const busyButton = `<button type="button" class="button" data-item="decisions.test" disabled aria-busy="true">`;
   const drawn = `<div>${busyButton}Asking…</button></div>`;
@@ -191,8 +198,7 @@ test("a named state may draw busy only a button it has running; a row busy as if
   assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
 });
 
-test("a named state may draw busy a loading mark it declares (R1State.loading), and nothing else undeclared", async () => {
-  const { busyInState, staleLoading } = await import("./settings-kit/r1.test.helper");
+test("a named state may draw busy a loading mark it declares (R1State.loading), and nothing else undeclared", () => {
   // Extensions' Add: the reused FolderPicker's list, loading under extensions.add#folders.
   const folders = `<div class="folder-list" data-item="extensions.add#folders" aria-busy="true">`;
   const drawn = `<div>${folders}Loading…</div></div>`;
@@ -209,14 +215,9 @@ test("a named state may draw busy a loading mark it declares (R1State.loading), 
 });
 
 test("R1: a form not read draws no problem: the kit's boxes, reading or after a failed read, are never red with their rule", async () => {
-  const { unreadProblems } = await import("./settings-kit/r1.test.helper");
-  const { bindForTest } = await import("./settings-kit/testing.test.helper");
   // @ts-expect-error untyped .mjs import
   const { importSsr } = await import("./align-card-ssr.mjs");
-  const { renderToString } = await import("solid-js/web");
   const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-  const buttons = await importSsr(new URL("../components/form/button-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   // A number whose rule refuses an empty box, and a text whose rule needs a name: each box is empty while unread.
   const number = await bindForTest("organizations.messages-max", { loaded: false });
   const text = await bindForTest("mesh.host-name", { loaded: false });
@@ -238,7 +239,6 @@ test("R1: a form not read draws no problem: the kit's boxes, reading or after a 
 });
 
 test("R1 makes a screen's forms with its own form options (R1Parts.options): one form's save locks the other, on the page too", async () => {
-  const { loadR1Screen, formsOver, elementsOf } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_LOCKED, OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
   const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
   const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
@@ -255,7 +255,6 @@ test("R1 makes a screen's forms with its own form options (R1Parts.options): one
   assert.equal(reviewField.disabled(), OPTIONS_LOCKED, "the align file's save didn't lock the Review form through the screen's options");
 
   // PageView draws the locked form's row off, with the screen's words.
-  const { renderToString } = await import("solid-js/web");
   const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
   const out = renderToString((() => screen.PageView({ page: page as never, forms: [file!, review!], words: screen.words })) as never);
   const row = elementsOf(out, "alignment.review")[0] ?? "";
@@ -264,11 +263,9 @@ test("R1 makes a screen's forms with its own form options (R1Parts.options): one
 });
 
 test("R1 while a form saves: its own controls and the page's save are off; every other form's stay on, unless the screen's options lock them", async () => {
-  const { loadR1Screen, formsOver, controlsWhileEachSaves, savingControlProblems } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
   const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
   const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
-  const { renderToString } = await import("solid-js/web");
   const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
   const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
     renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words })) as never).replace(/<!--[\s\S]*?-->/g, "");
@@ -304,8 +301,6 @@ async function bannerCheck(
   pageWords: import("./settings-kit/r1.test.helper").R1PageWords,
   extra: (out: string) => string = (out) => out,
 ): Promise<string[]> {
-  const { formsOver, bannerProblems } = await import("./settings-kit/r1.test.helper");
-  const { renderToString } = await import("solid-js/web");
   const s = specs[0]!.screen;
   const page = { screen: s, sections: [{ id: "all", title: "All", items: specs.flatMap((sp) => sp.settings.map((row) => ({ row }))) }] };
   const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
@@ -335,7 +330,6 @@ async function bannerCheck(
 }
 
 test("R1 reads every banner sentence as the screen says it (formWordsOf): its own words pass, the kit's default where it set its own fails", async () => {
-  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS, OWN_WORDS } = await import("./settings-kit/r1-options.test.helper");
   const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
   assert.deepEqual(screen.sentencesOf({} as never), { ...OWN_WORDS, savedWithNotes: "Saved, with notes.", savePartial: "Your other changes were saved." }, "R1's sentences are the screen's own, with the kit's partial-save sentence always filled in");
@@ -354,7 +348,6 @@ test("R1 reads every banner sentence as the screen says it (formWordsOf): its ow
 });
 
 test("item 184 (q14): R1 requires the kit's partial-save sentence on every partial save, and no screen can set or drop it", async () => {
-  const { loadR1Screen, bannerProblems } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS, OWN_WORDS } = await import("./settings-kit/r1-options.test.helper");
   const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "PARTIAL_WORDS" });
   const specs = [OPTIONS_SPECS[1]!];
@@ -384,7 +377,6 @@ test("item 184 (q14): R1 requires the kit's partial-save sentence on every parti
 });
 
 test("R1 reads each form's banners against that form's own words (PageWords per form): two forms, two save-failed titles", async () => {
-  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS, PER_FORM_WORDS } = await import("./settings-kit/r1-options.test.helper");
   const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "PER_FORM_WORDS" });
   assert.deepEqual(await bannerCheck(screen, OPTIONS_SPECS, PER_FORM_WORDS), [], "each form's banner says its own words");
@@ -398,7 +390,6 @@ test("R1 reads each form's banners against that form's own words (PageWords per 
 });
 
 test("R1 on an immediate form: its failed change on its row (<id>#failed) passes; a page banner saying it again fails", async () => {
-  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const { IMMEDIATE_SPECS } = await import("./settings-kit/r1-options.test.helper");
   const screen = await loadR1Screen("general", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
   assert.deepEqual(await bannerCheck(screen, IMMEDIATE_SPECS, screen.words), [], "said on the row only");
@@ -436,15 +427,12 @@ test("a screen's named states (R1Parts.states): an item only a state draws is fo
 });
 
 test("R1 loads a screen's named states (R1Parts.states) and draws each one its own enter() put in place", async () => {
-  const { loadR1Screen, drawNamedStates, elementsOf } = await import("./settings-kit/r1.test.helper");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
   const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
   const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_STATES" });
   assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on", "alignment.review#off"], "the states export isn't loaded");
   await assert.rejects(() => loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "NO_SUCH_STATES" }), /exports no states "NO_SUCH_STATES"/);
 
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
   const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
   assert.deepEqual(named.map((n) => n.name), ["alignment.review#on", "alignment.review#off"]);
@@ -453,8 +441,7 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });
 
-test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
-  const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", () => {
   const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
   const drawnEditor = '<div class="editor-host" data-editor="e"><div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div></div>';
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
@@ -501,8 +488,7 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
   );
 });
 
-test("item 59: R1 requires a titled section's live suffix inside its heading mark after the title (a quote of Sources · 4 matches)", async () => {
-  const { suffixProblems, textsOfMark, unsaidWords } = await import("./settings-kit/r1.test.helper");
+test("item 59: R1 requires a titled section's live suffix inside its heading mark after the title (a quote of Sources · 4 matches)", () => {
   const page = { screen: "search", sections: [{ id: "sources", title: "Sources", suffix: "sources-count", items: [] }] } as never;
   const good = '<h3 data-item="frame:search#section-sources">Sources · 4</h3>';
   assert.deepEqual(suffixProblems(page, good, () => " · 4"), [], "the heading carries the title and its suffix");
@@ -512,8 +498,7 @@ test("item 59: R1 requires a titled section's live suffix inside its heading mar
   assert.deepEqual(unsaidWords('"Sources · 4"', textsOfMark("frame:search#section-sources", good, [])), [], "a quote of Sources · 4 matches inside the heading mark");
 });
 
-test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", async () => {
-  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", () => {
   const empty = "<div></div>";
   const sentences = [{ readFailed: "Couldn't read A.", readUnchanged: "Nothing was changed.", saveFailed: "Couldn't save the change.", saveUnchanged: "Your saved setting is unchanged.", savedWithNotes: "Saved, with notes.", savePartial: "Your other changes were saved." }];
   const pageTitle = "Couldn't load the alignment settings.";
@@ -533,7 +518,6 @@ test("item 85: R1 requires ONE load-error banner for the page, titled by readFai
 });
 
 test("item 81: R1 gathers every failure of a run: two independent faults are both reported, and each alone is red", async () => {
-  const { r1Failures } = await import("./settings-kit/r1.test.helper");
   const unquoted = { "ALN-014": { default: "the stored value of Technical, never shown" } };
   const parts = {
     component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
@@ -566,13 +550,10 @@ test("item 81: R1 gathers every failure of a run: two independent faults are bot
 });
 
 test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
-  const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
   const { announcement } = await import("./ui-state");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
   const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
   const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_ANNOUNCE" });
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
   const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
   assert.deepEqual(named.map((n) => n.spoken), ["Review is on.", ""], "the live region's words, read in the announcing state and cleared after");
@@ -587,12 +568,9 @@ test("R1 reads the app's one live region in the state that announces: an announc
 });
 
 test("R1's named states: the buttons a state has running are the ones it may draw busy", async () => {
-  const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
   const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
   const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING", rowDrawers: "STATE_ROW_DRAWERS" });
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const page = { screen: "alignment", sections: [{ id: "reset", items: [{ row: "alignment.review" }, { button: "alignment.reset" }] }] };
   const [n] = await drawNamedStates(screen, page as never, STATE_SPECS, html);
   assert.deepEqual([...n!.running], ["alignment.reset"], "the state's running button isn't known");
@@ -603,11 +581,9 @@ test("R1's named states: the buttons a state has running are the ones it may dra
 
 /** A screen of composites only (r1-composite.test.helper.tsx), each drawn by one of its editors; R1's renders of it. */
 async function compositeScreen(screenId: "public-links" | "extensions", editor: string) {
-  const r1 = await import("./settings-kit/r1.test.helper");
   const fx = await import("./settings-kit/r1-composite-specs.test.helper");
   const screen = await r1.loadR1Screen(screenId, { component: new URL("./settings-kit/r1-composite.test.helper.tsx", import.meta.url), words: "COMPOSITE_WORDS", editors: "COMPOSITE_EDITORS", states: "COMPOSITE_STATES" });
   const specs = screenId === "public-links" ? fx.GATEWAY_SPECS : fx.TRUST_SPECS;
-  const { renderToString } = await import("solid-js/web");
   const page = { screen: screenId, sections: [{ id: "all", title: "All", items: [{ editor, settings: specs[0]!.settings }] }] };
   const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
     renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
@@ -615,7 +591,7 @@ async function compositeScreen(screenId: "public-links" | "extensions", editor: 
       .replace(/<!--[\s\S]*?-->/g, "");
   // The gateway fixture holds only the composite, whose visibleWhen names public-links.route (another form): outside.
   const forms = ((s, mode, options) => r1.formsOver(s, mode, options ?? (() => ({ outside: () => "self" })))) as typeof r1.formsOver;
-  return { r1: { ...r1, formsOver: forms }, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
+  return { r1: { ...r1, formsOver: forms }, fx, screen, specs, draw, page, html };
 }
 
 type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];
@@ -789,8 +765,6 @@ test("R1 primes a list composite's parts from the named state R1Parts.primeFrom 
 
 test("R1 names a marked group (a composite's editor root) by its legend, or by aria-labelledby pointing at its section heading when that says the declaration's label; a nameless or differently named one is red", async () => {
   const { r1, fx, screen, specs } = await compositeScreen("public-links", "gateway-rows");
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   // The editor's section: its heading's words are the label the declaration gives the composite.
   const draw = (title: string, forms: Forms) =>
     html(() =>
@@ -843,7 +817,6 @@ test("R1 reads a screen's named states from a test helper module beside the comp
   const { mkdirSync, rmSync, writeFileSync } = await import("node:fs");
   const { join } = await import("node:path");
   const { fileURLToPath, pathToFileURL } = await import("node:url");
-  const r1 = await import("./settings-kit/r1.test.helper");
   const component = new URL("../components/AlignmentSettings.tsx", import.meta.url);
   const dir = fileURLToPath(new URL("../../.cache/", import.meta.url));
   mkdirSync(dir, { recursive: true });
@@ -870,8 +843,7 @@ test("R1 reads a screen's named states from a test helper module beside the comp
   }
 });
 
-test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role alert, the reason) leaves the banner its title alone; with no row saying it the banner carries the reason and unchanged sentence", async () => {
-  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role alert, the reason) leaves the banner its title alone; with no row saying it the banner carries the reason and unchanged sentence", () => {
   const sentences = {
     readFailed: "Couldn't read the decisions settings.",
     readUnchanged: "Nothing was changed.",
@@ -920,8 +892,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
   );
 });
 
-test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model cards", async () => {
-  const { choiceCardProblems } = await import("./settings-kit/r1.test.helper");
+test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model cards", () => {
   const page = {
     screen: "summaries",
     sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: …" } } }] }],
@@ -960,8 +931,7 @@ test("item 106: a model row's switch-form none checks the #none toggle's name, n
   ]);
 });
 
-test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (ModelRow none cards, choice cards, CompositeChoice option labels), and only there", async () => {
-  const { choiceCardProblems } = await import("./settings-kit/r1.test.helper");
+test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (ModelRow none cards, choice cards, CompositeChoice option labels), and only there", () => {
   const card = (mark: string, label: string) => {
     const dom = mark.replace(/[^a-z0-9]/gi, "-");
     return `<label class="choice" data-item="${mark}"><input type="radio" name="choice" aria-labelledby="${dom}-title" aria-describedby="${dom}-desc" /><span class="toggle-box" aria-hidden="true" /><span class="choice-text"><span class="choice-title" id="${dom}-title">${label}</span><span class="choice-desc" id="${dom}-desc">A line.</span></span></label>`;
@@ -984,38 +954,34 @@ test("item 97: radios inside an editor's declared settings' rows are counted as 
   assert.deepEqual(choiceCardProblems("alignment", choicePage as never, editor("eagerness", card("alignment.eagerness#eager", "Eager") + card("alignment.eagerness#careful", "Careful"))), []);
 });
 
-test("item 120: R1 checks a part-pick button's accessible name against the editor's plain-data copy word, in every state that draws it, and refuses a literal or a missing word", async () => {
-  const { partPickProblems } = await import("./settings-kit/r1.test.helper");
+// Test the particular rule and the affected mark, not the sentence explaining it.
+function fault(problems: readonly string[], mark: string, ...details: string[]) {
+  assert.equal(problems.length, 1, `expected one fault for ${mark}: ${problems.join("; ")}`);
+  for (const key of [mark, ...details]) assert.ok(problems[0]!.includes(key), `${key} not in ${problems[0]}`);
+}
+
+const partButton = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+test("item 120: R1 checks a part-pick button's accessible name against the editor's plain-data copy word, in every state that draws it, and refuses a literal or a missing word", () => {
   const page = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"], copy: { choose: "Use This Model" } }] }] };
   const editor = (body: string) => `<div class="editor-host" data-editor="models">${body}</div>`;
-  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
-  // The mark is found in the read state or a named state that draws it; its name equals the editor's copy word.
-  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model"))]), []);
-  assert.deepEqual(partPickProblems("voice", page as never, ["<div></div>", editor(button("voice.model#choose", "Use This Model"))]), []);
-  // A screen literal (or a per-row aria-label that isn't the copy word) is red.
-  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use Model"))]), [
-    'voice.model#choose: named "Use Model", not the plain-data label "Use This Model" in the copy of the editor models',
-  ]);
-  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model", "Use This Model llama"))]), [
-    'voice.model#choose: named "Use This Model llama", not the plain-data label "Use This Model" in the copy of the editor models',
-  ]);
-  // No copy word for that part: red (never a screen literal).
+  const mark = "voice.model#choose";
+  const button = (text = "Use This Model", aria?: string) => partButton(mark, text, aria);
+  const check = (p: unknown, ...states: string[]) => partPickProblems("voice", p as never, states);
+  const valid = editor(button());
+  assert.deepEqual(check(page, valid), []);
+  assert.deepEqual(check(page, "<div></div>", valid), []);
+  fault(check(page, editor(button("Use Model"))), mark, "Use Model");
+  fault(check(page, editor(button(undefined, "Use This Model llama"))), mark, "Use This Model llama");
   const noCopy = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"] }] }] };
-  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(button("voice.model#choose", "Use This Model"))]), [
-    "voice.model#choose has no plain-data label in the copy of the editor models (choose)",
-  ]);
-  // A button outside the editor's region, or of a setting the editor doesn't declare, is not judged here.
-  assert.deepEqual(partPickProblems("voice", page as never, [button("voice.model#choose", "Elsewhere")]), []);
   const other = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.device-settings"], copy: { choose: "Use This Model" } }] }] };
-  assert.deepEqual(partPickProblems("voice", other as never, [editor(button("voice.model#choose", "Elsewhere"))]), []);
-  // A raw screen button with a part mark but no data-part-pick is not a PartPickButton (item 120): existing screens'
-  // legacy part buttons keep their own R1 checks and form-inventory reds, not this name check.
   const raw = `<button type="button" data-item="voice.model#choose">Use This Model</button>`;
-  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(raw)]), []);
+  fault(check(noCopy, valid), mark, "choose");
+  assert.deepEqual(check(page, button("Elsewhere")), []);
+  assert.deepEqual(check(other, editor(button("Elsewhere"))), []);
+  assert.deepEqual(check(noCopy, editor(raw)), []);
 });
 
-test("desk 6 S1: R1 accepts a part-pick button named by the editor's plain-data item template filled in, and refuses any other text", async () => {
-  const { partPickProblems, filledTemplateMatches } = await import("./settings-kit/r1.test.helper");
+test("desk 6 S1: R1 accepts a part-pick button named by the editor's plain-data item template filled in, and refuses any other text", () => {
   assert.equal(filledTemplateMatches("Remove {name}", "Remove Get Things Moving"), true, "a {…} item template matches its filled words");
   assert.equal(filledTemplateMatches("Remove {name}", "Remove"), false, "the placeholder must be filled");
   assert.equal(filledTemplateMatches("Remove {name}", "Delete Get Things Moving"), false, "other text is not the template filled");
@@ -1025,70 +991,41 @@ test("desk 6 S1: R1 accepts a part-pick button named by the editor's plain-data 
   assert.equal(filledTemplateMatches("Enable <provider>", "Enable Some Provider"), true, "item 93's <…> templates still match");
   const page = { screen: "overseer", sections: [{ id: "quick", items: [{ editor: "quick", settings: ["overseer.quick-actions"], copy: { remove: "Remove {name}", edit: "Edit {name}", done: "Done" } }] }] };
   const editor = (body: string) => `<div class="editor-host" data-editor="quick">${body}</div>`;
-  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
-  // The filled template as visible text names the button (master's "Remove Get Things Moving").
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving"))]), []);
-  // Or as aria-label with short visible words.
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#edit", "Edit", "Edit Get Things Moving"))]), []);
-  // A copy word with no placeholder still matches exactly.
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#done", "Done"))]), []);
-  // Any other text is red, as is an unfilled template.
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove"))]), [
-    'overseer.quick-actions#remove: named "Remove", not the plain-data label "Remove {name}" in the copy of the editor quick',
-  ]);
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Delete Get Things Moving"))]), [
-    'overseer.quick-actions#remove: named "Delete Get Things Moving", not the plain-data label "Remove {name}" in the copy of the editor quick',
-  ]);
-  // The aria-label is the accessible name, not the visible text: an aria-label that isn't the template filled is red.
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving", "Delete This One"))]), [
-    'overseer.quick-actions#remove: named "Delete This One", not the plain-data label "Remove {name}" in the copy of the editor quick',
-  ]);
-  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving", "Remove {name}"))]), [
-    'overseer.quick-actions#remove: named "Remove {name}", not the plain-data label "Remove {name}" in the copy of the editor quick',
-  ]);
+  const mark = "overseer.quick-actions#remove";
+  const filled = "Remove Get Things Moving";
+  const check = (out: string) => partPickProblems("overseer", page as never, [editor(out)]);
+  for (const good of [partButton(mark, filled), partButton("overseer.quick-actions#edit", "Edit", "Edit Get Things Moving"), partButton("overseer.quick-actions#done", "Done")]) {
+    assert.deepEqual(check(good), []);
+  }
+  for (const text of ["Remove", "Delete Get Things Moving"]) fault(check(partButton(mark, text)), mark, text);
+  for (const aria of ["Delete This One", "Remove {name}"]) fault(check(partButton(mark, filled, aria)), mark, aria);
 });
 
-test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
-  const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+async function savingButton(off: string) {
   const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
   const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
   for (const f of [file!, review!]) await f.load();
   const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const on = off.replace(" disabled", "");
+  const check = (out: string, saving = file!) => savingControlProblems(inRow(out), [file!], saving);
+  assert.deepEqual(check(off, review!), []);
+  assert.deepEqual(check(on, review!), []);
+  assert.deepEqual(check(off.replace(" disabled", ' aria-disabled="true"')), []);
+  fault(check(on), "alignment.eagerness", "is on");
+  fault(check(off), "alignment.eagerness", "native disabled");
+}
+
+test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
   const offPick = `<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>Use This Model</button>`;
-  assert.deepEqual(savingControlProblems(inRow(offPick), [file!], review!), [], "off for its own reason while another form saves");
-  assert.deepEqual(savingControlProblems(inRow(offPick.replace(" disabled", "")), [file!], review!), [], "on while another form saves");
-  // While its own form saves, it must be off (item 119) and aria-disabled, never natively disabled.
-  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness">Use This Model</button>`), [file!], file!), [
-    'alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness">',
-  ]);
-  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" aria-disabled="true">Use This Model</button>`), [file!], file!), []);
-  assert.deepEqual(savingControlProblems(inRow(offPick), [file!], file!), [
-    'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>',
-  ]);
+  await savingButton(offPick);
 });
 
 test("item 126: R1's controls-while-saving check lets a part-save button stay off while unchanged or invalid and another form saves, and holds it to aria-disabled while its own form saves", async () => {
-  const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
-  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
-  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
-  for (const f of [file!, review!]) await f.load();
-  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
   const offSave = `<button type="button" class="button" data-part-save="alignment.eagerness" disabled>Save Name</button>`;
-  assert.deepEqual(savingControlProblems(inRow(offSave), [file!], review!), [], "off for its own reason (unchanged/invalid) while another form saves");
-  assert.deepEqual(savingControlProblems(inRow(offSave.replace(" disabled", "")), [file!], review!), [], "on while another form saves");
-  // While its own form saves, it must be off (item 119) and aria-disabled, never natively disabled.
-  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button" data-part-save="alignment.eagerness">Save Name</button>`), [file!], file!), [
-    'alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button" data-part-save="alignment.eagerness">',
-  ]);
-  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button" data-part-save="alignment.eagerness" aria-disabled="true">Save Name</button>`), [file!], file!), []);
-  assert.deepEqual(savingControlProblems(inRow(offSave), [file!], file!), [
-    'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button" data-part-save="alignment.eagerness" disabled>',
-  ]);
+  await savingButton(offSave);
 });
 
-test("item 52: R1 checks a declared part button's words against its declaration's part label", async () => {
-  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
-  const { action: declareAction } = await import("../../shared/settings/declare");
+test("item 52: R1 checks a declared part button's words against its declaration's part label", () => {
   const decl = declareAction({ id: "general.check-now", label: "Check Now", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }], parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again" }] });
   const rowHtml = (mark: string, label: string, busy = false) =>
     `<div class="field row-button" data-row="${mark}" data-item="${mark}"><div class="cluster"><button type="button" class="button"${busy ? ` aria-busy="true"` : ""}>${label}</button></div></div>`;
@@ -1097,68 +1034,49 @@ test("item 52: R1 checks a declared part button's words against its declaration'
   assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#retry", "Try Again")], [decl]), []);
   assert.deepEqual(partLabelProblems("general", ['<div data-item="general.check-now#cancel"><button type="button" class="button">Cancel</button></div>'], [decl]), []);
   // A word other than the declaration's label is red; a busy button may show its busy word.
-  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Abort")], [decl]), ['general.check-now#cancel: named "Abort", not the declared part label "Cancel"']);
+  fault(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Abort")], [decl]), "general.check-now#cancel", "Abort");
   assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Canceling…", true)], [decl]), []);
   // A declared part's mark with no button inside is red; a mark that is no declared part isn't this check's.
-  assert.deepEqual(partLabelProblems("general", ['<span data-item="general.check-now#cancel">Cancel</span>'], [decl]), ["general.check-now#cancel: draws no button for the declared part (Cancel)"]);
+  fault(partLabelProblems("general", ['<span data-item="general.check-now#cancel">Cancel</span>'], [decl]), "general.check-now#cancel", "button");
   assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#other", "Whatever")], [decl]), []);
 });
 
-test("item 156: R1 checks a composite edit action's button words against its declared part label or a declared variant", async () => {
-  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
-  const { settingsList } = await import("../../shared/settings/index");
+test("item 156: R1 checks a composite edit action's button words against its declared part label or a declared variant", () => {
   const decls = settingsList();
   const btn = (mark: string, label: string) => `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}">${label}</button></div>`;
   // Profiles' own declarations: New Profile and Add Fallback (its variant Remove Fallback: one flipping button).
   assert.deepEqual(partLabelProblems("profiles", [btn("profiles.yours#new", "New Profile")], decls), []);
   assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback")], decls), []);
   assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback")], decls), []);
-  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.yours#new", "Add Profile")], decls), [
-    'profiles.yours#new: named "Add Profile", not the declared part label "New Profile"',
-  ]);
-  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Change Fallback")], decls), [
-    'profiles.helpers#fallback: named "Change Fallback", not the declared part label "Add Fallback" (or a declared variant: Remove Fallback)',
-  ]);
+  fault(partLabelProblems("profiles", [btn("profiles.yours#new", "Add Profile")], decls), "profiles.yours#new", "Add Profile");
+  fault(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Change Fallback")], decls), "profiles.helpers#fallback", "Change Fallback");
 });
 
-test("item 160: R1 checks a declared edit variant draws its own label, and a variant the part declares", async () => {
-  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
-  const { settingsList } = await import("../../shared/settings/index");
+test("item 160: R1 checks a declared edit variant draws its own label, and a variant the part declares", () => {
   const decls = settingsList();
   const btn = (mark: string, label: string, variant?: string) =>
     `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}"${variant !== undefined ? ` data-edit-variant="${variant}"` : ""}>${label}</button></div>`;
   assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback", "remove")], decls), []);
   assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "add")], decls), []);
   // The drawn variant's label must be that variant's own label, not the other's.
-  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "remove")], decls), [
-    'profiles.helpers#fallback: named "Add Fallback", not the declared variant "remove" label "Remove Fallback"',
-  ]);
+  fault(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "remove")], decls), "profiles.helpers#fallback", "remove", "Remove Fallback");
   // A variant id the part doesn't declare is red.
-  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "bogus")], decls), [
-    'profiles.helpers#fallback: draws variant "bogus", not a declared variant of the part',
-  ]);
+  fault(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "bogus")], decls), "profiles.helpers#fallback", "bogus");
 });
 
-test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
-  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
-  const { createActionPart } = await import("./settings-kit/actions");
-  const { plainCells } = await import("./settings-kit/cells");
-  const { action: declareAction } = await import("../../shared/settings/declare");
+test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", () => {
   const decl = declareAction({ id: "general.check-now", label: "Check Now", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }], parts: [{ key: "retry", label: "Try Again", confirm: "Try again?" }] });
   const part = createActionPart(decl, "retry", async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
   void part.press(() => new Promise(() => {}));
   const confirm = (body: string) => `<div class="confirm" role="group" aria-label="Try Again?" data-item="general.check-now#retry#confirm">${body}</div>`;
   const buttons = `<button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button><button type="button" class="button button-ghost" data-item="general.check-now#retry#cancel">Cancel</button>`;
   assert.deepEqual(confirmProblems("general", confirm(`<p>Try again?</p>${buttons}`), [part]), []);
-  assert.deepEqual(confirmProblems("general", confirm(`<p>Something else</p>${buttons}`), [part]), [
-    'confirm general.check-now#retry: its question line "Try again?" isn\'t drawn inside the confirm group',
-  ]);
+  fault(confirmProblems("general", confirm(`<p>Something else</p>${buttons}`), [part]), "general.check-now#retry", "Try again?");
   assert.deepEqual(confirmProblems("general", buttons, [part]), ['confirm general.check-now#retry: its confirm group (role="group" marked general.check-now#retry#<part>) isn\'t drawn']);
   assert.equal(confirmProblems("general", confirm(`<p>Try again?</p><button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button>`), [part]).length, 1);
 });
 
-test("item 123: R1 checks a reorder control's parity mark, plain-data labels and accessible names, and the list's ends", async () => {
-  const { reorderProblems } = await import("./settings-kit/r1.test.helper");
+test("item 123: R1 checks a reorder control's parity mark, plain-data labels and accessible names, and the list's ends", () => {
   const COPY = { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" };
   const page = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.claude-order#move": COPY } }] }] };
   const editor = (body: string) => `<div class="editor-host" data-editor="accounts">${body}</div>`;
@@ -1173,47 +1091,32 @@ test("item 123: R1 checks a reorder control's parity mark, plain-data labels and
       `</span>`
     );
   };
-  // A middle item passes: names match the plain-data templates with any item name filled in, labels are the copy's.
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), []);
-  // First item's Up and last item's Down are off; a middle item's buttons on.
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3) + control(2, 3))]), []);
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the first item's Up is on"]);
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(2, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the last item's Down is on"]);
-  // Fewer than two items draws no reorder controls.
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 1))]), ["accounts.claude-order#move: draws reorder controls for a list of 1 item(s) (fewer than two draws none)"]);
-  // A screen literal for the label or the name is red (the words must be the plain-data copy's).
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upLabel: "Earlier" }))]), [
-    'accounts.claude-order#move: its up button says "Earlier", not the plain-data label "Up"',
-  ]);
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upName: "Move Login 2" }))]), [
-    'accounts.claude-order#move: its up button is named "Move Login 2", not the plain-data template "Move {item} up" filled with the item',
-  ]);
-  // No aria-label: the visible label names it, not the template — red.
+  const move = "accounts.claude-order#move";
+  const enabled = { upOff: false, downOff: false };
+  const check = (out: string, p: unknown = page) => reorderProblems("accounts", p as never, [editor(out)]);
+  assert.deepEqual(check(control(1, 3, enabled)), []);
+  assert.deepEqual(check(control(0, 3) + control(2, 3)), []);
+  fault(check(control(0, 3, enabled)), move, "Up");
+  fault(check(control(2, 3, enabled)), move, "Down");
+  fault(check(control(0, 1)), move);
+  fault(check(control(1, 3, { ...enabled, upLabel: "Earlier" })), move, "Earlier");
+  fault(check(control(1, 3, { ...enabled, upName: "Move Login 2" })), move, "Move Login 2");
   assert.deepEqual(
     reorderProblems("accounts", page as never, [editor(`<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="1" data-reorder-count="3" data-item="accounts.claude-order#move"><button type="button" data-reorder-by="up">Up</button><button type="button" data-reorder-by="down" aria-label="Move Login 2 down">Down</button></span>`)]),
     ['accounts.claude-order#move: its up button is named "Up", not the plain-data template "Move {item} up" filled with the item'],
   );
   // The parity mark is required and must name a declared setting of the editor.
-  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: false }))]), [
-    "accounts.claude-order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
-  ]);
+  fault(check(control(1, 3, { ...enabled, mark: false })), "accounts.claude-order");
   const wrongMark = { ...page, sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.pool-order#order": COPY } }] }] };
-  assert.deepEqual(reorderProblems("accounts", wrongMark as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: "accounts.pool-order#order" }))]), [
-    "accounts.pool-order#order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
-  ]);
+  fault(check(control(1, 3, { ...enabled, mark: "accounts.pool-order#order" }), wrongMark), "accounts.pool-order#order");
   // No plain-data words in the page editor's copy for that mark: red (never a screen literal).
   const noCopy = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"] }] }] };
-  assert.deepEqual(reorderProblems("accounts", noCopy as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), [
-    'accounts.claude-order#move: has no plain-data reorder words in the copy of the editor accounts (a ReorderCopy under "accounts.claude-order#move")',
-  ]);
+  fault(check(control(1, 3, enabled), noCopy), move, "copy");
   // A control outside the editor's region is not judged here.
   assert.deepEqual(reorderProblems("accounts", noCopy as never, [control(1, 3, { upOff: false, downOff: false })]), []);
 });
 
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
-  const r1 = await import("./settings-kit/r1.test.helper");
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const screen = await r1.loadR1Screen("summaries", {
     component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
     helper: new URL("./settings-kit/r1-drawers.test.helper.tsx", import.meta.url),
@@ -1265,9 +1168,6 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
 });
 
 test("item 115: R1 passes the screen's probe answers to PageView, and a named state's override drives a section's page condition", async () => {
-  const r1 = await import("./settings-kit/r1.test.helper");
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const fixture = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
   const screen = await r1.loadR1Screen("voice", { component: fixture, words: "PROBE_WORDS", probe: "PROBE", states: "PROBE_STATES" });
   assert.equal(typeof screen.probe, "function", "R1 reads the screen's probe export");
@@ -1293,12 +1193,9 @@ test("item 115: R1 passes the screen's probe answers to PageView, and a named st
 });
 
 test("item 111: an R1 named state holding an action error, rendered after another state, keeps its error (the SSR visit end doesn't clear it); endVisit still clears it on leaving", async () => {
-  const r1 = await import("./settings-kit/r1.test.helper");
   // @ts-expect-error untyped .mjs import
   const { importSsr } = await import("./align-card-ssr.mjs");
   const { endVisit } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const screen = await r1.loadR1Screen("general", {
     component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
     words: "VISIT_WORDS",
@@ -1318,9 +1215,6 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
 });
 
 test("desk 2 (c): R1's named states tick once before each state's enter, so the previous render's deferred cleanup has run and can't wipe what the next state prepared", async () => {
-  const r1 = await import("./settings-kit/r1.test.helper");
-  const { renderToString } = await import("solid-js/web");
-  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const screen = await r1.loadR1Screen("general", {
     component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
     words: "CLEANUP_WORDS",
@@ -1334,8 +1228,7 @@ test("desk 2 (c): R1's named states tick once before each state's enter, so the 
   assert.ok(!held.out.includes("prepared,disposed"), "the prepared value was wiped by the previous state's deferred cleanup");
 });
 
-test("Outreach bug: R1's row name counts the whole label text, so Changed inside the label is red and outside it passes", async () => {
-  const { rowNameOf } = await import("./settings-kit/r1.test.helper");
+test("Outreach bug: R1's row name counts the whole label text, so Changed inside the label is red and outside it passes", () => {
   const mark = '<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"></i>Changed</span><span class="visually-hidden" aria-hidden="true">Changed</span>';
   const inside = `<div class="field row-text" data-item="x"><label class="field-label" for="setting-x">Label ${mark}</label><input id="setting-x"></div>`;
   assert.equal(rowNameOf(inside, inside), "Label Changed Changed", "Changed inside the label leaks into the row's name: red");
@@ -1348,9 +1241,6 @@ test("Outreach bug: R1's row name counts the whole label text, so Changed inside
 });
 
 test("item 122: R1 checks a confirmBy action both ways: the asking state's lines are checked, and a null builder's press runs with no confirm drawn", async () => {
-  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
-  const { createAction } = await import("./settings-kit/actions");
-  const { plainCells } = await import("./settings-kit/cells");
   const transport = (async () => Response.json({})) as never;
   const decl = (await import("../../shared/settings/index")).SETTINGS["outreach.reconnect"];
   // A named state whose press asked nothing (the builder answered null): it ran, no confirm is open, and R1 has nothing to demand.
@@ -1371,11 +1261,7 @@ test("item 122: R1 checks a confirmBy action both ways: the asking state's lines
   assert.deepEqual(confirmProblems("outreach", plain, [blocked]), ['confirm outreach.reconnect: its confirm group (role="group" marked outreach.reconnect#<part>) isn\'t drawn']);
 });
 
-test("item 65: R1 confirms an open confirm draws every question line, its own yes and cancel buttons, and a confirmAction labelled from its declaration", async () => {
-  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
-  const { createAction } = await import("./settings-kit/actions");
-  const { plainCells } = await import("./settings-kit/cells");
-  const { action: declareAction } = await import("../../shared/settings/declare");
+test("item 65: R1 confirms an open confirm draws every question line, its own yes and cancel buttons, and a confirmAction labelled from its declaration", () => {
   const decl = declareAction({
     id: "general.probe-confirm-r1",
     label: "Restart Sova",
@@ -1400,11 +1286,7 @@ test("item 65: R1 confirms an open confirm draws every question line, its own ye
   assert.deepEqual(confirmProblems("general", "<p>nothing</p>", []), []);
 });
 
-test("item 187: R1's escape rule cancels every drawn confirm (innermost/latest first), stops the event, fires nothing, and lets a second Escape reach Settings", async () => {
-  const { escapeProblems } = await import("./settings-kit/r1.test.helper");
-  const { createAction } = await import("./settings-kit/actions");
-  const { plainCells } = await import("./settings-kit/cells");
-  const { action: declareAction } = await import("../../shared/settings/declare");
+test("item 187: R1's escape rule cancels every drawn confirm (innermost/latest first), stops the event, fires nothing, and lets a second Escape reach Settings", () => {
   const fired: string[] = [];
   const transport = (async () => {
     fired.push("transport");
@@ -1459,8 +1341,7 @@ test("item 187: R1's escape rule cancels every drawn confirm (innermost/latest f
   assert.deepEqual(escapeProblems("general", "<p>nothing</p>", []), []);
 });
 
-test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, named by the declaration's filled template, and at least one sample item drawn", async () => {
-  const { filledTemplateMatches, formsOver, isSwitchList, switchListProblems } = await import("./settings-kit/r1.test.helper");
+test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, named by the declaration's filled template, and at least one sample item drawn", () => {
   const decl = declOf("models.providers-off")!;
   assert.equal(isSwitchList(decl), true, "a list whose label is a template is a switch list");
   assert.equal(isSwitchList(declOf("decisions.exclusions")!), false, "a list with a plain label is no switch list");
@@ -1484,24 +1365,16 @@ test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, name
     `<div class="field setrow row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
   const decls = [decl];
   assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [], "an item switch marked models.providers-off#zai and named Enable Z.ai passes");
-  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("groq", "Turn Groq off")] }], decls), [
-    'models.providers-off#groq: its label "Turn Groq off" isn\'t the declared template "Enable <provider>" filled in',
-  ]);
-  assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Turn Z.ai off"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [
-    'models.providers-off#zai: named "Turn Z.ai off", not the declared template "Enable <provider>" filled in',
-  ]);
-  assert.deepEqual(switchListProblems("models", [{ out: "<div></div>", forms: [formWith("zai", "Enable Z.ai")] }], decls), [
-    "models.providers-off: no sample item switch is drawn (at least one <id>#<item> switch is expected)",
-  ]);
+  fault(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("groq", "Turn Groq off")] }], decls), "models.providers-off#groq", "Turn Groq off");
+  fault(switchListProblems("models", [{ out: row("zai", "Turn Z.ai off"), forms: [formWith("zai", "Enable Z.ai")] }], decls), "models.providers-off#zai", "Turn Z.ai off");
+  fault(switchListProblems("models", [{ out: "<div></div>", forms: [formWith("zai", "Enable Z.ai")] }], decls), "models.providers-off", "sample");
   // Item 93's parity mark rule: the item marks stand for the setting's mark; no item mark leaves the item missing.
   const items: [string, ParityItem][] = [["MOD-016", { to: "models.providers-off", text: 'Switch "Enable <provider>"' }]];
   assert.deepEqual(missingMarks("models", items, new Set(["models.providers-off#zai"]), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), []);
   assert.deepEqual(missingMarks("models", items, new Set(), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), ["MOD-016 → models.providers-off"]);
 });
 
-
-test("item 145: R1's off-before-read and reading-line rules skip view-only local buttons only when registered (file + name) and carrying data-local", async () => {
-  const { beforeReadProblems, readingLineProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+test("item 145: R1's off-before-read and reading-line rules skip view-only local buttons only when registered (file + name) and carrying data-local", () => {
   const file = "src/components/HelpPopover.tsx";
   const REG = [{ file, name: "How memory works", why: "the ? opener of Memory's help card" }];
   const source = (f: string) => (f === file ? `<button type="button" data-local="How memory works">?</button>` : null);
@@ -1530,16 +1403,13 @@ test("item 145: R1's off-before-read and reading-line rules skip view-only local
   assert.equal(isLocalButton(local, REG, () => `<button type="button" data-local="Other">x</button>`), false);
   assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
   assert.equal(isLocalButton(local, [], source), false);
-  // The registry is shared data: server/form-inventory.test.ts imports the same array from the DOM-free helper, never a copy.
-  const inv = readFileSync(new URL("../../server/form-inventory.test.ts", import.meta.url), "utf8");
-  assert.match(inv, /import \{[^}]*\bLOCAL_BUTTONS\b[^}]*\} from "\.\.\/src\/lib\/settings-kit\/local-buttons\.test\.helper"/);
-  const { LOCAL_BUTTONS } = await import("./settings-kit/local-buttons.test.helper");
-  assert.ok(Array.isArray(LOCAL_BUTTONS));
+  // The real registry audited by server/form-inventory: R1 must also recognize it without injection.
+  assert.equal(isLocalButton(local, LOCAL_BUTTONS), true);
+  assert.equal(isLocalButton(local), true);
+  assert.equal(isLocalButton(local, []), false);
 });
 
-
-test("item 150: R1's reading rules skip registered view-only local inputs too, but never an unregistered or setting-bound one", async () => {
-  const { beforeReadProblems, readingLineProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+test("item 150: R1's reading rules skip registered view-only local inputs too, but never an unregistered or setting-bound one", () => {
   const file = "src/components/ModelsSearch.tsx";
   const REG = [{ file, name: "Search models and providers", kind: "input" as const, why: "view-only: filters the list; changes no setting, sends no write" }];
   const searchSource = `<SearchField label="Search models and providers" data-local="Search models and providers" value={props.source.query()} onInput={(v) => props.source.setQuery(v)} />`;
@@ -1573,8 +1443,7 @@ test("item 150: R1's reading rules skip registered view-only local inputs too, b
   assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
 });
 
-test("item 75: R1 checks a hideLabel text row draws its label visually hidden and keeps its name; a visible label, or a hidden one without hideLabel, is red", async () => {
-  const { hideLabelProblems, rowNameOf } = await import("./settings-kit/r1.test.helper");
+test("item 75: R1 checks a hideLabel text row draws its label visually hidden and keeps its name; a visible label, or a hidden one without hideLabel, is red", () => {
   const page = (copy: unknown) => ({ screen: "overseer", sections: [{ id: "notes", items: [{ row: "overseer.notes", copy }] }] }) as never;
   const visible = '<div class="row-text" data-item="overseer.notes"><div class="field settings-field"><label class="field-label" for="setting-overseer.notes">Standing notes</label><textarea id="setting-overseer.notes"></textarea></div></div>';
   const hidden = '<div class="row-text" data-item="overseer.notes"><div class="field settings-field"><label class="visually-hidden" for="setting-overseer.notes">Standing notes</label><textarea id="setting-overseer.notes"></textarea></div></div>';
@@ -1588,8 +1457,7 @@ test("item 75: R1 checks a hideLabel text row draws its label visually hidden an
   assert.deepEqual(hideLabelProblems(hidden, page({})), ["overseer.notes: a text row without hideLabel draws its label visually hidden"]);
 });
 
-test("item 164: R1 checks a model row's hidden legend (copy.hideLabel) and that its visible name is drawn once; the legend beside a repeating switch label is twice", async () => {
-  const { hideLabelProblems, rowNameOf } = await import("./settings-kit/r1.test.helper");
+test("item 164: R1 checks a model row's hidden legend (copy.hideLabel) and that its visible name is drawn once; the legend beside a repeating switch label is twice", () => {
   const page = (copy: unknown) => ({ screen: "summaries", sections: [{ id: "titles", items: [{ row: "summaries.titles-fallback", copy }] }] }) as never;
   const row = (legend: string) =>
     `<fieldset class="field picker row-model" data-item="summaries.titles-fallback">${legend}<div class="row-none"><label class="toggle toggle-switch spread" data-item="summaries.titles-fallback#none"><span class="toggle-text"><span class="toggle-title">Fallback</span></span><span class="toggle-box" aria-hidden="true"></span></label></div><div class="picker-grid" data-item="summaries.titles-fallback#model"><select id="setting-summaries.titles-fallback-backend"></select></div></fieldset>`;
@@ -1607,8 +1475,7 @@ test("item 164: R1 checks a model row's hidden legend (copy.hideLabel) and that 
   assert.deepEqual(hideLabelProblems(hidden, page({ picker: "worker" })), ["summaries.titles-fallback: a model row without hideLabel draws its legend visually hidden"]);
 });
 
-test("item 171: beforeReadProblems skips an exclusive fold summary only when fold-view.tsx literally draws the marker with class fold-summary; R1 reds a disabled exclusive summary", async () => {
-  const { beforeReadProblems, exclusiveFoldProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+test("item 171: beforeReadProblems skips an exclusive fold summary only when fold-view.tsx literally draws the marker with class fold-summary; R1 reds a disabled exclusive summary", () => {
   const plain = '<button type="button" class="fold-summary sec-fold" aria-expanded="false" data-local="Fold">Fold</button>';
   assert.equal(isLocalButton(/<button[^>]*>/.exec(plain)![0]), true, "a plain fold's summary is a registered view-only local button");
   assert.deepEqual(beforeReadProblems(plain), []);
@@ -1623,8 +1490,7 @@ test("item 171: beforeReadProblems skips an exclusive fold summary only when fol
   assert.deepEqual(exclusiveFoldProblems(exclusive), []);
 });
 
-test("item 185: foldSummaryProblems names every declared fold whose summary is missing or disabled while reading (folded sections and groups, plain or exclusive, nested groups at their data-fold-group path), and skips a section hidden by its own conditions", async () => {
-  const { declaredFoldsOf, foldSummaryProblems } = await import("./settings-kit/r1.test.helper");
+test("item 185: foldSummaryProblems names every declared fold whose summary is missing or disabled while reading (folded sections and groups, plain or exclusive, nested groups at their data-fold-group path), and skips a section hidden by its own conditions", () => {
   const page = {
     screen: "alignment",
     sections: [
@@ -1661,8 +1527,7 @@ test("item 185: foldSummaryProblems names every declared fold whose summary is m
   assert.ok(foldSummaryProblems(page, wrongWords, new Set(["b"])).some((p) => p.startsWith('fold "Nested" (a/0.0)') && p.includes("doesn't say")), "a summary that doesn't say the fold's words is red");
 });
 
-test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", async () => {
-  const { sectionResetProblems } = await import("./settings-kit/r1.test.helper");
+test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", () => {
   const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;
   const good =
     '<section class="sec" data-section="q"><div class="sec-head"><div class="cluster"><h3 class="sec-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="sec-scope scope"></span></div></section>';
@@ -1677,8 +1542,7 @@ test("item 75: R1 checks a section's head reset is drawn inside the section head
   assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
 });
 
-test("item 71: R1 checks a number row's after mark carries the text of the view or fact it names", async () => {
-  const { afterProblems } = await import("./settings-kit/r1.test.helper");
+test("item 71: R1 checks a number row's after mark carries the text of the view or fact it names", () => {
   const page = { screen: "overseer", sections: [{ id: "limits", items: [{ row: "overseer.running-at-once", copy: { after: "running-now" } }] }] } as never;
   const row = '<div class="row-number" data-item="overseer.running-at-once"><input><span class="row-after" data-item="overseer.running-at-once#after">Now: 3 of 10 running.</span></div>';
   const text = (name: string) => (name === "running-now" ? "Now: 3 of 10 running." : null);
@@ -1692,8 +1556,7 @@ test("item 71: R1 checks a number row's after mark carries the text of the view 
   assert.deepEqual(afterProblems("overseer", page, "", text), [], "a row not drawn in this state is checked in its own state");
 });
 
-test("item 66: R1 checks a number row's repair mark wraps its box only where copy asks for repair on blur", async () => {
-  const { repairProblems } = await import("./settings-kit/r1.test.helper");
+test("item 66: R1 checks a number row's repair mark wraps its box only where copy asks for repair on blur", () => {
   const page = (copy: Record<string, unknown> = {}) => ({ screen: "general", sections: [{ id: "a", items: [{ row: "general.recent-count", copy }] }] }) as never;
   const repair = page({ repairOnBlur: { announce: "Recent shows {n} sessions." } });
   const row = '<div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div>';
@@ -1706,8 +1569,7 @@ test("item 66: R1 checks a number row's repair mark wraps its box only where cop
   assert.deepEqual(repairProblems(repair, ""), [], "a row not drawn in this state is checked in its own state");
 });
 
-test("item 67: R1 checks a choice row's choicesFrom view's choices are the ones drawn, with labels, hint and an outside stored value raw and selected", async () => {
-  const { choicesFromDrawnProblems } = await import("./settings-kit/r1.test.helper");
+test("item 67: R1 checks a choice row's choicesFrom view's choices are the ones drawn, with labels, hint and an outside stored value raw and selected", () => {
   const source = (name: string) => (name === "offers" ? [{ value: "pm", label: "Project manager", hint: "Plans as a PM." }, { value: "simplified", label: "Simplified" }] : null);
   const card = (part: string, inner: string, checked = false) => `<label class="choice" data-item="alignment.style#${part}"><input type="radio"${checked ? " checked" : ""}><span class="choice-title">${inner}</span></label>`;
   const row = (inner: string) => `<fieldset class="field row-choice" data-item="alignment.style">${inner}</fieldset>`;

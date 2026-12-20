@@ -9,8 +9,9 @@ import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 import { saysQuote, textsOfMark } from "./settings-kit/r1.test.helper";
+import { announcement, unannounce } from "./ui-state";
 import "./settings-kit/all-declarations.test.helper";
-import { click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode } from "./test-dom-shim.test.helper";
+import { click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, typeText } from "./test-dom-shim.test.helper";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -164,4 +165,163 @@ test("item 71: a number row's after slot draws the named view's text (or a bound
     /settings kit: overseer's page names the view nope, which the screen doesn't draw/,
     "a name the page draws neither throws naming it",
   );
+});
+
+// ---- Item 66: repair on blur + the live sentence --------------------------------------------------------------------
+
+const ANNOUNCE = "Recent shows {n} sessions.";
+const REPAIR = { repairOnBlur: { announce: ANNOUNCE } };
+
+/** A form over one number setting: its stored value, the puts it sent, and a read/write through a memory transport. */
+function numberForm(id: "general.recent-count" | "general.worker-priority", stored: number, save: "immediate" | "staged") {
+  const s = { values: { [id]: stored } as Record<string, unknown>, puts: [] as string[] };
+  const t: Transport = async (path, init) => {
+    if (init?.method) {
+      s.values = { ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
+      s.puts.push(`${path} ${JSON.stringify(s.values)}`);
+    }
+    return Response.json({ settings: s.values, file: "general.json" });
+  };
+  const read = async (): Promise<FormRead<any>> => ({ values: { [id]: s.values[id] } });
+  const spec: FormSpec<any> = {
+    screen: "general",
+    label: "Sidebar and transcript",
+    save,
+    settings: [id],
+    read,
+    write: async (_t: Transport, next: Values<any>): Promise<WriteAnswer<any>> => {
+      s.values = { ...(next as Record<string, unknown>) };
+      s.puts.push(`/api/settings ${JSON.stringify(s.values)}`);
+      return { ok: true, read: { values: next } };
+    },
+  };
+  return { s, spec, t };
+}
+
+test("item 66: a number row with copy.repairOnBlur draws its repair mark around the box; a row without it draws no repair mark", async () => {
+  const field = await bindForTest("general.recent-count", { stored: 5 });
+  const out = html(() => numberRow.UnlimitedNumberRow({ field, copy: REPAIR }));
+  assert.match(out, /<div data-item="general\.recent-count#repair"><div class="row-number" data-item="general\.recent-count"[^>]*><div class="field settings-field">/, "the repair mark wraps the row and its box");
+  assert.match(out, /<input[^>]*id="setting-general\.recent-count"/, "the box is inside the repair mark");
+  assert.equal(attr(out, "input", "value"), "5");
+  const plain = html(() => numberRow.UnlimitedNumberRow({ field, copy: {} }));
+  assert.doesNotMatch(plain, /#repair/, "no repair mark without copy.repairOnBlur");
+  assert.match(plain, /<div class="row-number" data-item="general\.recent-count"/);
+});
+
+test("item 66: leaving the box with invalid text repairs it to the nearest count (or the default), through the field, and announces the sentence; valid text is untouched", async () => {
+  const fx = await mountFixture();
+  const { root, fixture, shim, cleanup } = fx;
+  try {
+    unannounce(announcement());
+    const { s, spec, t } = numberForm("general.recent-count", 5, "immediate");
+    const form = createForm(spec, t, plainCells);
+    await form.load();
+    const field = form.field("general.recent-count");
+    const dispose = shim.render(() => fixture.DrawNumber({ field, copy: REPAIR }), root);
+    await new Promise((r) => setTimeout(r, 0));
+    const input = () => findAll(root, (n) => n.kind === "el" && n.tag === "input")[0]!;
+    const leave = () => makeNode(fx.doc, "div").focus?.();
+    const box = () => attr(html(() => numberRow.UnlimitedNumberRow({ field, copy: REPAIR })), "input", "value");
+    assert.equal(announcement(), "", "nothing announced before leaving the box");
+    // Out of range: 999 clamps to 20, saved at once through the immediate form.
+    input().focus?.();
+    typeText(input(), "999");
+    assert.equal(field.text(), "999", "the invalid text stays while typing");
+    assert.equal(s.puts.length, 0, "typing an invalid count writes nothing");
+    leave();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(field.text(), "20", "leaving the box repairs 999 to the most (20)");
+    assert.equal(box(), "20", "the box draws the repaired count");
+    assert.equal(announcement(), "Recent shows 20 sessions.", "the screen's sentence says the repaired count");
+    assert.equal(field.problem(), null, "the repaired value passes its rule");
+    assert.equal(s.puts.length, 1, "an immediate form saves the repaired value at once");
+    assert.equal(s.puts[0], '/api/settings {"general.recent-count":20}');
+    unannounce(announcement());
+    // A fraction rounds: 7.5 -> 8.
+    input().focus?.();
+    typeText(input(), "7.5");
+    leave();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(field.text(), "8");
+    assert.equal(box(), "8");
+    assert.equal(announcement(), "Recent shows 8 sessions.");
+    unannounce(announcement());
+    // Text with no number means the declaration's default: 5.
+    input().focus?.();
+    typeText(input(), "abc");
+    leave();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(field.text(), "5");
+    assert.equal(box(), "5");
+    assert.equal(announcement(), "Recent shows 5 sessions.");
+    unannounce(announcement());
+    // A valid count is left exactly as typed and says nothing.
+    input().focus?.();
+    typeText(input(), "4");
+    leave();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(field.text(), "4");
+    assert.equal(box(), "4");
+    assert.equal(announcement(), "", "a valid count announces nothing");
+    assert.equal(s.puts.length, 4, "the valid count saves as typed, as the earlier repairs each did");
+    assert.equal(s.puts[3], '/api/settings {"general.recent-count":4}');
+    dispose();
+  } finally {
+    cleanup();
+  }
+});
+
+test("item 66: without copy.repairOnBlur leaving the box keeps the raw text and announces nothing; a staged form stages the repair", async () => {
+  const fx = await mountFixture();
+  const { root, fixture, shim, cleanup } = fx;
+  try {
+    // No repairOnBlur: raw text and its problem stay on leaving the box.
+    unannounce(announcement());
+    const plain = numberForm("general.recent-count", 5, "immediate");
+    const plainForm = createForm(plain.spec, plain.t, plainCells);
+    await plainForm.load();
+    const plainField = plainForm.field("general.recent-count");
+    const disposePlain = shim.render(() => fixture.DrawNumber({ field: plainField, copy: {} }), root);
+    await new Promise((r) => setTimeout(r, 0));
+    const input = () => findAll(root, (n) => n.kind === "el" && n.tag === "input")[0]!;
+    input().focus?.();
+    typeText(input(), "999");
+    makeNode(fx.doc, "div").focus?.();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(plainField.text(), "999", "without repairOnBlur the raw text stays");
+    assert.match(plainField.problem() ?? "", /Sessions in Recent must be a whole number from 3 to 20/);
+    assert.equal(announcement(), "", "nothing is announced without repairOnBlur");
+    assert.deepEqual(plain.s.puts, []);
+    disposePlain();
+  } finally {
+    cleanup();
+  }
+  // A staged form stages the repaired value; nothing is written until Save.
+  const fx2 = await mountFixture();
+  const root2 = fx2.root, fixture2 = fx2.fixture, shim2 = fx2.shim;
+  try {
+    const staged = numberForm("general.worker-priority", 10, "staged");
+    const form = createForm(staged.spec, staged.t, plainCells);
+    await form.load();
+    const field = form.field("general.worker-priority");
+    const dispose = shim2.render(() => fixture2.DrawNumber({ field, copy: { repairOnBlur: { announce: "Worker priority now {n}." } } }), root2);
+    await new Promise((r) => setTimeout(r, 0));
+    const input = () => findAll(root2, (n) => n.kind === "el" && n.tag === "input")[0]!;
+    input().focus?.();
+    typeText(input(), "999");
+    makeNode(fx2.doc, "div").focus?.();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(field.text(), "19", "999 clamps to the rule's most (19)");
+    assert.equal(field.value(), 19, "the repaired count is the draft's");
+    const box = attr(html(() => numberRow.UnlimitedNumberRow({ field, copy: { repairOnBlur: { announce: "Worker priority now {n}." } } })), "input", "value");
+    assert.equal(box, "19", "the box draws the staged repaired count");
+    assert.equal(form.saving(), false);
+    assert.deepEqual(staged.s.puts, [], "a staged form writes nothing on the repair");
+    assert.equal(announcement(), "Worker priority now 19.");
+    unannounce(announcement());
+    dispose();
+  } finally {
+    fx2.cleanup();
+  }
 });

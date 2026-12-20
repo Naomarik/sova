@@ -352,6 +352,30 @@ test("item 71: after is only on a number row and names a view or fact", () => {
   assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: " " } }])).some((x) => x.includes("names no view or fact")));
 });
 
+/** Item 66: `repairOnBlur` is only on a number row, with a non-blank announce sentence. */
+function repairOnBlurProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const r = (i.copy as { repairOnBlur?: unknown } | undefined)?.repairOnBlur;
+    if (r === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for repairOnBlur but it is a ${kind} (only a number row repairs on blur)`);
+    const announce = (r as { announce?: unknown } | null)?.announce;
+    if (typeof r !== "object" || r === null || typeof announce !== "string" || !announce.trim()) bad.push(`${screen}: ${i.row}'s repairOnBlur has no announce sentence`);
+  }
+  return bad;
+}
+
+test("item 66: repairOnBlur is only on a number row, with an announce sentence", () => {
+  for (const s of SCREENS) assert.deepEqual(repairOnBlurProblems(s, pageOf(s)), [], `${s}: repairOnBlur`);
+  const page = (items: readonly unknown[]) => ({ screen: "general", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(repairOnBlurProblems("general", page([{ row: "general.recent-count", copy: { repairOnBlur: { announce: "Recent shows {n} sessions." } } }])), []);
+  assert.ok(repairOnBlurProblems("general", page([{ row: "general.summary-line", copy: { repairOnBlur: { announce: "Recent shows {n} sessions." } } }])).some((x) => x.includes("only a number row")));
+  assert.ok(repairOnBlurProblems("general", page([{ row: "general.recent-count", copy: { repairOnBlur: { announce: " " } } }])).some((x) => x.includes("no announce sentence")));
+  assert.ok(repairOnBlurProblems("general", page([{ row: "general.recent-count", copy: { repairOnBlur: {} } }])).some((x) => x.includes("no announce sentence")));
+});
+
 /** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */
 function introViewProblems(screen: string, page: Page<Screen> & { introView?: unknown }): string[] {
   const bad: string[] = [];

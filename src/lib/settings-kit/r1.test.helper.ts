@@ -1391,6 +1391,28 @@ export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: st
 }
 
 /**
+ * Item 66: a number row whose copy asks for repair on blur (`copy.repairOnBlur`) draws its repair mark `<id>#repair`
+ * around its box in every render where the row is drawn; a row without it draws no such mark. Each problem is one line.
+ */
+export function repairProblems(page: Page<Screen>, out: string): string[] {
+  const problems: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const id = it.row as string;
+    if (!elementsOf(out, id).length) continue;
+    const repair = (it as { copy?: { repairOnBlur?: unknown } }).copy?.repairOnBlur;
+    const marks = elementsOf(out, `${id}#repair`);
+    if (repair === undefined) {
+      if (marks.length > 0) problems.push(`${id}: draws a repair mark ${id}#repair but its copy has no repairOnBlur`);
+      continue;
+    }
+    if (marks.length === 0) problems.push(`${id}: its repair mark ${id}#repair isn't drawn`);
+    else if (!marks.some((el) => el.includes(`id="setting-${id}"`))) problems.push(`${id}: its repair mark ${id}#repair doesn't wrap its box`);
+  }
+  return problems;
+}
+
+/**
  * Item 71: a number row's `after` names a view or fact the page draws, and the row's `<id>#after` mark carries that
  * view's or fact's text in every render where the row is drawn (an empty view draws an empty mark). A row hidden in
  * this render is checked in its own state. Each problem is one line.
@@ -2773,6 +2795,11 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
         ...named.flatMap((n) => afterProblems(screen, page as Page<Screen>, n.out, afterTextOf(n.forms, n.views ?? views, n.facts)).map((p) => `state ${n.name}: ${p}`)),
       ],
       `${screen}: number rows whose after mark doesn't carry its view's or fact's text`,
+    );
+    // Item 66: a number row's repair mark wraps its box, only where copy asks for repair on blur.
+    fail(
+      [...repairProblems(page as Page<Screen>, ready), ...named.flatMap((n) => repairProblems(page as Page<Screen>, n.out).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: number rows whose repair mark is missing or drawn without repairOnBlur`,
     );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.

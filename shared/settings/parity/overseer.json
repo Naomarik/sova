@@ -40,7 +40,7 @@
     "OVR-008": {
       "kind": "warning",
       "text": "Notes clash: \"The Overseer rewrote its standing notes while you were editing them, so your notes weren't saved. Your edit is still in the box: Save Changes again replaces the Overseer's version, and Cancel drops your edit, so the Overseer's version shows the next time you open Settings\" — saves: n/a; kept: n/a; src/lib/overseer-draft.ts:217",
-      "to": "overseer.notes#clash"
+      "to": "frame:overseer#save-error"
     },
     "OVR-009": {
       "kind": "warning",

@@ -8,6 +8,7 @@
  */
 import type { FormBinding } from "../../shared/settings-kit";
 import { makeOverseerViews } from "../components/OverseerSettings";
+import { NOTES_CONFLICT_MESSAGE } from "./overseer-form";
 import { setOverseerSource } from "./overseer-screen";
 import { OVERSEER_SNAPSHOTS, resetCatalog, setOfferFailed, snapshotSource } from "./overseer-snapshot.test.helper";
 
@@ -24,6 +25,14 @@ function state(name: keyof typeof OVERSEER_SNAPSHOTS) {
       const source = snapshotSource(spec, ctx.forms);
       for (const f of ctx.forms) setOverseerSource(f, source);
       await spec.edit?.(ctx.forms);
+      if (spec.clash) {
+        // Desk 6 S3 option (a): the notes clash is drawn only in the page's save-failed banner, so this state's form
+        // refuses its notes save through its own save path with the clash sentence (master :111,518).
+        const form = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("overseer.notes"))!;
+        form.spec.write = async () => ({ ok: false, outcome: "refused", message: NOTES_CONFLICT_MESSAGE, partial: false });
+        (form.field("overseer.notes") as unknown as { input(raw: string): void }).input("My notes.\n");
+        await form.save();
+      }
       return { views: makeOverseerViews(source), ...(spec.folds ? { folds: spec.folds } : {}) };
     },
   };

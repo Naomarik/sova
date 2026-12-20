@@ -39,6 +39,8 @@ export interface NamedSpec {
   info?: OverseerSettingsInfo | null;
   autonomy?: OverseerAutonomy | null;
   notesIssue?: OverseerNotesIssue;
+  /** Desk 6 S3 option (a): the state's form refused a notes save with the clash sentence, drawn only in the save-failed banner. */
+  clash?: true;
   explorerNeeds?: boolean;
   quickActionsOpen?: readonly string[];
   /** Runs before the state renders (the helper prepares a kit row's module state, never the product). */
@@ -85,7 +87,7 @@ export const OVERSEER_SNAPSHOTS: Readonly<Record<string, NamedSpec>> = {
     folds: ["overseer-limits/2"],
     edit: (forms) => fieldOf(formOf(forms), "overseer.sessions-created").input("7"),
   },
-  "notes-clash": { shows: ["overseer.notes#clash"], notesIssue: "clash" },
+  "notes-clash": { shows: ["frame:overseer#save-error"], notesIssue: "clash", clash: true },
   "notes-over-limit": { shows: ["overseer.notes#over-limit"], notesIssue: "over-limit" },
   "pair-notes-invalid": {
     shows: ["overseer.pair-notes"],

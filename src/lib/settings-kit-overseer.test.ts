@@ -474,16 +474,25 @@ test("the Quick actions editor draws the open row's boxes and part errors; a rem
   assert.deepEqual(s.puts.at(-1)!.quickActions.map((a) => a.id), ["tidy"]);
 });
 
-test("the notes clash/over-limit warnings and the explorer's lines are drawn in their own marks with today's words", async () => {
+test("the notes clash is drawn once in the save-failed banner (S3 option a) and the over-limit warning inline; the explorer's lines are drawn in their own marks with today's words", async () => {
+  // Desk 6 S3 option (a): no inline clash copy; master draws the clash sentence only in the save-failed banner (:111,518).
+  // A copied spec refuses the notes save with the clash sentence, leaving the screen's shared OVERSEER_FORM untouched.
+  const { t } = server();
+  const clashForm = createForm({ ...OVERSEER_FORM, write: async () => ({ ok: false, outcome: "refused", message: NOTES_CONFLICT_MESSAGE, partial: false }) }, t, plainCells);
+  await clashForm.load();
+  clashForm.field("overseer.notes").input("My notes.\n");
+  assert.equal((await clashForm.save()).status, "refused");
+  const clashOut = renderPage(clashForm, { shows: [], notesIssue: "clash" });
+  assert.equal(clashOut.includes('data-item="overseer.notes#clash"'), false, "no inline clash copy is drawn");
+  assert.equal(clashOut.split("rewrote its standing notes").length - 1, 1, "the clash sentence is drawn exactly once");
+  assert.match(clashOut, /data-item="frame:overseer#save-error"[^]*The Overseer rewrote its standing notes while you were editing them/);
   const { form } = await loaded();
-  let out = renderPage(form, { shows: [], notesIssue: "clash" });
-  assert.match(out, /data-item="overseer.notes#clash"[^>]*>The Overseer rewrote its standing notes while you were editing them/);
-  out = renderPage(form, { shows: [], notesIssue: "over-limit" });
+  const out = renderPage(form, { shows: [], notesIssue: "over-limit" });
   assert.match(out, /data-item="overseer.notes#over-limit"[^>]*>The Overseer added to its standing notes while you were editing them, and together they're over 8,000 characters, so nothing was saved\. Shorten the notes, then Save Changes again\./);
-  out = renderPage(form, { shows: [], folds: ["advanced"] });
-  assert.match(out, /data-item="overseer.explorer#loading"[^>]*>Loading the backends…/, "the kit worker row draws the loading line (OVR-050)");
-  out = renderPage(form, { shows: [], folds: ["advanced"], explorerNeeds: true });
-  assert.match(out, /data-item="overseer.explorer#needs-model"[^>]*>The idea explorer needs a model and an effort\./);
+  let explorerOut = renderPage(form, { shows: [], folds: ["advanced"] });
+  assert.match(explorerOut, /data-item="overseer.explorer#loading"[^>]*>Loading the backends…/, "the kit worker row draws the loading line (OVR-050)");
+  explorerOut = renderPage(form, { shows: [], folds: ["advanced"], explorerNeeds: true });
+  assert.match(explorerOut, /data-item="overseer.explorer#needs-model"[^>]*>The idea explorer needs a model and an effort\./);
   // The explorer row is the kit's worker picker with today's offer and words (OVR-048/049/050).
   const rows = (PAGE.sections as readonly { readonly items: readonly unknown[] }[]).flatMap((sec) => sec.items).flatMap((i) => (typeof i === "object" && i !== null && "items" in i ? (i as { items: readonly unknown[] }).items : [i]));
   const explorer = rows.find((i): i is { row: string; copy: Record<string, unknown> } => typeof i === "object" && i !== null && "row" in i && (i as { row: string }).row === "overseer.explorer")!;

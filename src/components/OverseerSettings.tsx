@@ -8,7 +8,6 @@ import { overseerLive, overseerSource } from "../lib/overseer-draft";
 import {
   CAP_SETTING,
   EXPLORER_NEEDS,
-  NOTES_CONFLICT_MESSAGE,
   NOTES_TOO_LONG_MESSAGE,
   capsChangedFromDefault,
   perMessageSummary,
@@ -104,24 +103,16 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   );
 
   /**
-   * The two notes refusals under the box (OVR-008, OVR-046): a clash when the Overseer rewrote the notes, and the
-   * merged text over 8,000. On a real clash refusal the page's save-failed banner already carries the same sentence
-   * (Kit page.tsx SaveLines), so the inline copy is drawn only when that banner does not carry it (one occurrence of
-   * the sentence on a 409, as master; the mark stays for the named state it is checked in).
+   * The merged text over 8,000 under the box (OVR-046), as master draws it beside the save-failed banner. The notes
+   * clash is not drawn inline (OVR-008): master shows its sentence only in the save-failed banner (desk 6 S3 option a;
+   * master src/components/OverseerSettings.tsx:111,518, Kit page.tsx SaveLines draws `frame:<screen>#save-error`).
    */
   const NotesWarnings = () => (
-    <>
-      <Show when={source.notesIssue() === "clash" && source.form().error()?.message !== NOTES_CONFLICT_MESSAGE}>
-        <p class="field-error" role="alert" data-item="overseer.notes#clash">
-          {NOTES_CONFLICT_MESSAGE}
-        </p>
-      </Show>
-      <Show when={source.notesIssue() === "over-limit"}>
-        <p class="field-error" role="alert" data-item="overseer.notes#over-limit">
-          {NOTES_TOO_LONG_MESSAGE}.
-        </p>
-      </Show>
-    </>
+    <Show when={source.notesIssue() === "over-limit"}>
+      <p class="field-error" role="alert" data-item="overseer.notes#over-limit">
+        {NOTES_TOO_LONG_MESSAGE}.
+      </p>
+    </Show>
   );
 
   const ExplorerAbout = () => (

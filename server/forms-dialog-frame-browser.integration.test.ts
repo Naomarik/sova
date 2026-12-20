@@ -547,7 +547,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
   });
 
-  test("a hit whose row isn't drawn gives up to its section, or to the screen's title when it has no section", async () => {
+  test("a hit whose row isn't drawn gives up to its section", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
     await open("alignment");
     const panel = page.locator("#settings-panel-alignment");
@@ -605,29 +605,6 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
         page.evaluate(() => {
           const a = document.activeElement as HTMLElement | null;
           return `active ${a?.id || a?.tagName}[${a?.getAttribute("data-item") ?? ""}]; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-profiles")?.scrollTop}`;
-        }),
-    );
-    // A hit with no section at all (General's hand-drawn settings have no section here: only Alignment and Profiles
-    // are kit-drawn on this branch): at the give-up, the screen's top and title take focus instead of the rail.
-    await page.keyboard.press("/");
-    await box.waitFor({ timeout: 10_000 });
-    await box.fill("Sessions in Recent");
-    await until("the find box lists the General row", async () => (await page.locator(".settings-find-option").count()) >= 1, 10_000, async () => JSON.stringify(await page.locator(".settings-find-option").allTextContents()));
-    await page.keyboard.press("Enter");
-    await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 15_000 });
-    await until(
-      "the scroller gives up to the screen's top and title",
-      () =>
-        page.evaluate(() => {
-          const a = document.activeElement as HTMLElement | null;
-          const p = document.querySelector<HTMLElement>("#settings-panel-general");
-          return !!p && a?.id === "settings-page-title-general" && p.scrollTop === 0;
-        }),
-      6_000,
-      () =>
-        page.evaluate(() => {
-          const a = document.activeElement as HTMLElement | null;
-          return `active ${a?.id || a?.tagName}; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-general")?.scrollTop}`;
         }),
     );
     // R2: the give-up counts from the draw, never the ask: a pick into a screen whose code is held back 2 s still

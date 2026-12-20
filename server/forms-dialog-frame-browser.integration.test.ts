@@ -582,8 +582,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
           return `active ${a?.id || a?.tagName}; scroll ${document.querySelector<HTMLElement>("#settings-panel-alignment")?.scrollTop}`;
         }),
     );
-    // A hit with no section at all (Profiles' Models row has none on the trunk): at the give-up, the screen's top
-    // and title take focus instead of the rail.
+    // A hit with a section (Profiles' Models row, on the rebuilt kit-drawn Profiles): it focuses that row in view.
     await page.keyboard.press("/");
     await box.waitFor({ timeout: 10_000 });
     await box.fill("Spec writer");
@@ -591,18 +590,44 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.keyboard.press("Enter");
     await page.locator("#settings-panel-profiles .settings-page-title").waitFor({ timeout: 15_000 });
     await until(
-      "the scroller gives up to the screen's top and title",
+      "the Profiles hit focuses its Models row in view",
       () =>
         page.evaluate(() => {
           const a = document.activeElement as HTMLElement | null;
           const p = document.querySelector<HTMLElement>("#settings-panel-profiles");
-          return !!p && a?.id === "settings-page-title-profiles" && p.scrollTop === 0;
+          if (!p || !a || a.getAttribute("data-item") !== "profiles.helpers") return false;
+          const ar = a.getBoundingClientRect();
+          const pr = p.getBoundingClientRect();
+          return ar.top >= pr.top - 1 && ar.top <= pr.bottom;
+        }),
+      10_000,
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.id || a?.tagName}[${a?.getAttribute("data-item") ?? ""}]; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-profiles")?.scrollTop}`;
+        }),
+    );
+    // A hit with no section at all (General's hand-drawn settings have no section here: only Alignment and Profiles
+    // are kit-drawn on this branch): at the give-up, the screen's top and title take focus instead of the rail.
+    await page.keyboard.press("/");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Sessions in Recent");
+    await until("the find box lists the General row", async () => (await page.locator(".settings-find-option").count()) >= 1, 10_000, async () => JSON.stringify(await page.locator(".settings-find-option").allTextContents()));
+    await page.keyboard.press("Enter");
+    await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 15_000 });
+    await until(
+      "the scroller gives up to the screen's top and title",
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          const p = document.querySelector<HTMLElement>("#settings-panel-general");
+          return !!p && a?.id === "settings-page-title-general" && p.scrollTop === 0;
         }),
       6_000,
       () =>
         page.evaluate(() => {
           const a = document.activeElement as HTMLElement | null;
-          return `active ${a?.id || a?.tagName}; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-profiles")?.scrollTop}`;
+          return `active ${a?.id || a?.tagName}; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-general")?.scrollTop}`;
         }),
     );
     // R2: the give-up counts from the draw, never the ask: a pick into a screen whose code is held back 2 s still

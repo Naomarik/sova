@@ -8,28 +8,19 @@ import { PROFILE_NAME_OFF } from "../../shared/profile-limits";
 import {
   alsoUsedBy,
   canonical,
-  chatRefOf,
-  choiceOfRef,
   draftOf,
   footprintOfDraft,
   listGroups,
   OFF_KEY,
   profilesDraftFields,
-  setAllTo,
   sharersOf,
-  typedDraft,
-  withDeleted,
   deleteRefusal,
   derivedDefaultOf,
-  withDuplicate,
-  withMadeYours,
   builtInLine,
-  editTarget,
-  withReset,
   yoursFromBuiltinLine,
-  withNewProfile,
   type ProfilesDraft,
 } from "./profiles-settings";
+import { chatRefOf, choiceOfRef, editTarget, setAllTo, typedDraft, withDeleted, withDuplicate, withMadeYours, withNewProfile, withReset } from "./profiles-edit-helpers";
 
 const w = (backend: WorkerChoice["backend"], model: string, effort: string): WorkerChoice => ({ backend, model, effort });
 function lib(id: string, name: string, over: Partial<SubagentProfile> = {}): SubagentProfile {
@@ -331,7 +322,7 @@ test("a limit box's typed text saves as its number", () => {
 });
 
 test("a save's notes are the profiles it touched, one banner's worth; a note about another profile isn't this save's", async () => {
-  const { notesFor } = await import("./profiles-draft");
+  const { notesFor } = await import("./profiles-edit-helpers");
   const notes = ["OpenAI: Planning primary: gpt-6.1-sol isn't offered by pi", "Claude: Routine fallback: not verified", "Not verified, because pi couldn't list its models: Claude: Planning, Ollama: Routine"];
   assert.deepEqual(notesFor(notes, new Set(["Claude"])), [notes[1], notes[2]]);
   assert.deepEqual(notesFor(notes, new Set(["Tester"])), []);

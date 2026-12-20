@@ -49,7 +49,7 @@ test("a screen the kit doesn't draw gives only its placeholders: sections and ad
     sections: [
       { id: "photos", title: "Photos", items: [{ row: "organizations.photos", addresses: ["photo-row"] }] },
       { id: "limits", title: "Limits", items: [] },
-      { id: "editor", items: [{ editor: "profile-editor", settings: ["profiles.helpers"], addresses: ["spec"] }] },
+      { id: "editor", items: [{ editor: "profile-editor", settings: [], addresses: ["spec"] }] },
     ],
   } as unknown as Page<"organizations">;
   assert.deepEqual(pageSections(hand, EVERY_ITEM_SHOWN, HAND), [{ id: "limits" }, { id: "editor" }, { id: "spec" }], "a drawn row's section and address are left out");

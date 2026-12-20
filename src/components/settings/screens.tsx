@@ -60,9 +60,10 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     })),
   // The backend discovery (a Claude Code CLI call) for its Models part runs when the tab opens, not with the dialog.
   profiles: () =>
-    Promise.all([import("../ProfilesSettings"), import("../../../shared/settings/profiles")]).then(([m, d]) => ({
+    Promise.all([import("../ProfilesSettings"), import("../../../shared/settings/profiles"), import("../../lib/settings-pages/profiles")]).then(([m, d, p]) => ({
       view: (ctx) => <m.ProfilesSettingsSection cwd={ctx.cwd} chatPath={ctx.chatPath} />,
       decls: own(d.PROFILES),
+      ...(kitDraws("profiles") ? { placed: placedSettings(p.PAGE) } : {}),
     })),
   // Its page rides with the chunk (placeholder while drawn by hand): once the kit draws Overseer, the head reads what the page places.
   overseer: () =>

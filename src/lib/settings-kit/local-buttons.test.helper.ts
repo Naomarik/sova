@@ -278,6 +278,31 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   { file: "src/components/OutreachSettings.tsx", name: "Add Number", why: "stages a valid name and socket into the numbers draft; changes only the draft (OUT-021)" },
   { file: "src/components/OutreachSettings.tsx", name: "Cancel", why: "closes the add form and the pairing-code box; sends and stages nothing (OUT-022, OUT-061)" },
   { file: "src/components/OutreachSettings.tsx", name: "Remove Number", why: "stages an added number's removal in the draft; changes only the draft (OUT-029)" },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Pick profile",
+    why: "opens that profile in the editor; view-only, changes no setting, sends no write",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Part tab",
+    why: "switches the editor between Models and When a Chat Starts; view-only, changes no setting",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Role Row",
+    why: "expands or folds a role's rows in place; view-only, changes no setting, sends no write",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Jump To",
+    why: "scrolls to and focuses a group heading; view-only, changes no setting, sends no write",
+  },
+  {
+    file: "src/components/ProfilesSettings.tsx",
+    name: "Open Default",
+    why: "opens this computer's default profile in the editor; view-only, changes no setting",
+  },
 ];
 
 /** A source text without its comments, line breaks kept (so a comment naming a binding never counts). */

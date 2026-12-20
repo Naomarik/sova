@@ -206,7 +206,8 @@ export function makeOverseerOffer(source: Pick<OverseerSource, "form">, live: Re
  */
 export function OverseerSettingsSection() {
   // The worker row's live options read is shared with the page's offer read (src/lib/claude-catalog.ts): one GET.
-  const offer = makeOverseerOffer(overseerSource, liveDelegateOptions());
+  const live = liveDelegateOptions();
+  const offer = makeOverseerOffer(overseerSource, live);
   onMount(() => void overseerLive.open());
   onCleanup(() => overseerLive.close());
   // A blocking problem inside Advanced (the explorer needs a model and an effort) opens the folded section, as today

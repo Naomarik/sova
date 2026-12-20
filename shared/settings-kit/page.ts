@@ -160,10 +160,15 @@ export interface Section<S extends Screen> {
   items: readonly PageItem<S>[];
 }
 
-/** A screen's page. `intro`: the line under its title (`frame:<screen>#intro`). */
+/**
+ * A screen's page. `intro`: the line under its title (`frame:<screen>#intro`); `introView` (item 74, change 61) names
+ * one of the screen's views whose drawn text is that line instead (a line that follows the screen's live data). One of
+ * the two, never both (rule test).
+ */
 export interface Page<S extends Screen> {
   screen: S;
   intro?: string;
+  introView?: string;
   sections: readonly Section<S>[];
 }
 

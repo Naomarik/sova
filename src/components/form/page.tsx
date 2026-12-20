@@ -312,13 +312,11 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     );
   }
   if ("view" in item) {
-    const draw = props.view.views?.[item.view];
-    if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
     const when = item.when;
     // A view's own page condition (item 115): hidden (drawing nothing) while it fails.
     return addressed(
       <Show when={when === undefined || (pageSectionWorld(props.view).holds?.(when) ?? true)}>
-        {draw({ forms, reading: pageReading(forms) })}
+        {viewOf(props.view.page.screen, props.view.views, item.view, forms, pageReading(forms)) as JSX.Element}
       </Show>,
     );
   }
@@ -399,6 +397,13 @@ function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
 /** The page's settings declarations, for the screen head's scope (screenScope counts settings only). */
 const pageDecls = (view: PageViewProps<any>): Decl[] => view.forms.flatMap((f) => (f.spec.settings as readonly string[]).map((id) => f.field(id as SettingOnlyId).decl));
 
+/** One of the screen's views by name (item 59's suffix, item 74's intro, a view item): throws when the screen doesn't draw it. */
+function viewOf(screen: Screen, views: PageViewProps<any>["views"], name: string, forms: readonly FormBinding<any>[], reading: () => boolean): unknown {
+  const draw = views?.[name];
+  if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${name}, which the screen doesn't draw`);
+  return draw({ forms, reading });
+}
+
 /** A derived where tag as PageView draws it (item 21): omitted when it is the screen head's own place. */
 function pageWhereTag(view: PageViewProps<any>, word: WhereWord | undefined): WhereWord | undefined {
   return visibleWhere(word, pageHeadWhere(view.page.screen, pageSyncing(view), pageDecls(view)));
@@ -415,12 +420,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   const where = () => pageWhereTag(props.view, sectionWhere(s.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)));
   // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
   // drawn without a title, and a name the screen doesn't supply throws as any named view does.
-  const suffix = () => {
-    if (s.suffix === undefined) return null;
-    const draw = props.view.views?.[s.suffix];
-    if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${s.suffix}, which the screen doesn't draw`);
-    return draw({ forms: props.view.forms, reading: pageReading(props.view.forms) });
-  };
+  const suffix = (): JSX.Element | null => (s.suffix === undefined ? null : (viewOf(screen, props.view.views, s.suffix, props.view.forms, pageReading(props.view.forms)) as JSX.Element));
   // Item 75: the section's head reset (Section.reset), drawn in the section's head by the screen's reset drawer.
   const headReset = (): JSX.Element | null => {
     const r = s.reset;
@@ -618,6 +618,9 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const view = props as unknown as PageViewProps<S>;
   const screen = view.page.screen;
   const loading = pageReading(view.forms);
+  // Item 74: the intro line is the page's `intro`, or the text of the view its `introView` names (a line that follows
+  // the screen's live data); a name the screen doesn't draw throws as any named view does.
+  const introText = (): unknown => (view.page.introView === undefined ? view.page.intro : viewOf(screen, view.views, view.page.introView, view.forms, loading));
   // Item 132: the page's one "Not read yet." line goes to the first section that isn't hidden by its condition (a
   // hidden first section must not take the line with it).
   const firstShown = (): number => {
@@ -635,12 +638,10 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   }
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
-      <Show when={view.page.intro}>
-        {(intro) => (
-          <p class="settings-intro" data-item={`frame:${screen}#intro`}>
-            {intro()}
-          </p>
-        )}
+      <Show when={view.page.introView !== undefined || view.page.intro}>
+        <p class="settings-intro" data-item={`frame:${screen}#intro`}>
+          {introText() as JSX.Element}
+        </p>
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
       {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}

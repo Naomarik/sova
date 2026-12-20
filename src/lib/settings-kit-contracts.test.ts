@@ -323,6 +323,10 @@ export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+// Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
+export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
+// @ts-expect-error introView names a view, never a function
+export const PAGE_INTRO_VIEW_FN: Page<"alignment"> = { screen: "alignment", introView: () => "Hello.", sections: [] };
 // Item 75b (change 59): a section's head reset (Section.reset) names its screen's settings, its label and its mark.
 export const SECTION_RESET: Page<"alignment"> = {
   screen: "alignment",

@@ -251,6 +251,23 @@ test("item 75: hideLabel is true and only on a text row", () => {
   assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
 });
 
+/** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */
+function introViewProblems(screen: string, page: Page<Screen> & { introView?: unknown }): string[] {
+  const bad: string[] = [];
+  if (page.intro !== undefined && page.introView !== undefined) bad.push(`${screen}: the page gives both intro and introView`);
+  if (page.introView !== undefined && (typeof page.introView !== "string" || !page.introView.trim())) bad.push(`${screen}: the page's introView is blank`);
+  return bad;
+}
+
+test("item 74: a page gives at most one of intro and introView, and an introView is a non-blank name", () => {
+  for (const s of SCREENS) assert.deepEqual(introViewProblems(s, pageOf(s) as Page<Screen> & { introView?: unknown }), [], `${s}: introView`);
+  const fixture = (intro: unknown, introView: unknown) => ({ screen: "alignment", intro, introView, sections: [] }) as unknown as Page<Screen> & { introView?: unknown };
+  assert.deepEqual(introViewProblems("alignment", fixture("Hi.", undefined)), []);
+  assert.deepEqual(introViewProblems("alignment", fixture(undefined, "intro")), []);
+  assert.ok(introViewProblems("alignment", fixture("Hi.", "intro")).some((x) => x.includes("both intro and introView")));
+  assert.ok(introViewProblems("alignment", fixture(undefined, " ")).some((x) => x.includes("introView is blank")));
+});
+
 /** Item 75: a section's head reset names its screen's settings and a label; its mark, when given, is a reset mark. */
 function sectionResetProblems(screen: string, page: Page<Screen>): string[] {
   const bad: string[] = [];

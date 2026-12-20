@@ -92,7 +92,7 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     const boxes: [string, string, () => ReturnType<Page["locator"]>][] = [
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
       ["general", "Sessions in Recent", () => box('[id="setting-general.recent-count"]')],
-      ["decisions", "Exclusions", () => box("#setting-decisions.exclusions")],
+      ["decisions", "Exclusions", () => box('[id="setting-decisions.exclusions-lines"]')],
     ];
     for (const [tab, what, get] of boxes) {
       await open(tab, get);

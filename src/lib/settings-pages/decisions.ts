@@ -53,6 +53,7 @@ export const PAGE = {
         {
           row: "decisions.exclusions",
           copy: {
+            lines: { rows: 3 },
             hint: "One per line. Sessions in these folders, and their subfolders, are never checked.",
             placeholder: "~/work/client",
           },

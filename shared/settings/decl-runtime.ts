@@ -1,8 +1,10 @@
 /**
- * The tiny runtime helpers over declarations that the Settings frame and the shared page read (items 174, 175): they
- * touch only a declaration's fields, so the frame imports this module instead of declare.ts (whose validation and
- * constants — CONTEXTS, MOMENTS, setting/action/fact constructors — stay off the frame path). Types come from
- * declare.ts type-only (erased); declare.ts re-exports every helper here, so existing importers are unchanged.
+ * The tiny runtime helpers over declarations that the Settings frame reads (item 174): they touch only a declaration's
+ * fields, so the frame imports this module instead of declare.ts (whose validation and constants — CONTEXTS, MOMENTS,
+ * setting/action/fact constructors — stay off the frame path). Types come from declare.ts type-only (erased).
+ * declare.ts keeps its own copies of these helpers (re-exporting them from here puts this module in a chunk shared
+ * with declare.ts, which drops the frame chunk's named facade and fails the frame size check);
+ * shared/settings/decl-runtime.test.ts pins the two equal over every declaration and on samples.
  */
 import type { Action, Condition, Decl, Fact, Follower, Setting } from "./declare";
 

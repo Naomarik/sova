@@ -142,6 +142,35 @@ const firstMessage = (root: DomNode): DomNode | undefined =>
   findAll(root, (n) => n.kind === "el" && (n.tag === "textarea" || n.tag === "input") && String(n.props?.["id"] ?? "").startsWith("setting-profiles.yours#first-message:"))[0];
 const writes = (world: ReturnType<typeof listingFixture>) => world.requests.filter((r) => r.method !== "GET");
 
+test("B6: opening Profiles reads each of the 6 routes once (no /api/settings, one /api/models) and the Reviewer row follows the app signal", async () => {
+  const world = listingFixture();
+  const { root, dispose } = mount(world);
+  try {
+    await until("Profiles loaded its editor", () => doc.getElementById("profile-editor-tab-start") !== null);
+    await until("Profiles' reads landed", () => stateMod.profilesModelsNow() !== null && stateMod.profilesOptionsNow() !== undefined && stateMod.profilesDelegateSettingsNow() !== undefined && stateMod.profilesTeamDefaultsNow() !== undefined);
+    await tick(30);
+    const gets = world.requests.filter((r) => r.method === "GET").map((r) => new URL(`http://x${r.path}`).pathname);
+    const counts = gets.reduce<Record<string, number>>((m, p) => ((m[p] = (m[p] ?? 0) + 1), m), {});
+    assert.deepEqual(counts, {
+      "/api/profiles": 1,
+      "/api/settings/subagents": 1,
+      "/api/settings/delegate/options": 1,
+      "/api/settings/delegate": 1,
+      "/api/settings/team": 1,
+      "/api/models": 1,
+    });
+    assert.equal((counts as Record<string, number>)["/api/settings"] ?? 0, 0, "no extra /api/settings read");
+    assert.equal(gets.length, 6, "six GETs on open, as master");
+    // The Reviewer row follows the app-level Alignment switch, not a screen /api/settings read.
+    alignMod.setAdversarialReview(true);
+    await until("the Reviewer row is drawn when the app signal is on", () => findAll(root, (n) => n.kind === "el" && textOf(n).trim() === "Reviewer").length > 0);
+    alignMod.setAdversarialReview(false);
+    await until("the Reviewer row hides when the app signal is off", () => findAll(root, (n) => n.kind === "el" && textOf(n).trim() === "Reviewer").length === 0);
+  } finally {
+    dispose();
+  }
+});
+
 test("B1: switching profile, New Profile and Duplicate rebind the editor's controls; typing saves the right profile; New focuses the real name input", async () => {
   const world = listingFixture();
   const { root, dispose } = mount(world);
@@ -391,35 +420,6 @@ test("B5: Try Again redoes every screen read once and clears the options banner"
     }
     assert.equal(counts["/api/settings"] ?? 0, 0, "no extra /api/settings read");
     assert.equal(byMark(root, "frame:profiles#load-error").length, 0, "the load-failed banner is cleared");
-  } finally {
-    dispose();
-  }
-});
-
-test("B6: opening Profiles reads each of the 6 routes once (no /api/settings, one /api/models) and the Reviewer row follows the app signal", async () => {
-  const world = listingFixture();
-  const { root, dispose } = mount(world);
-  try {
-    await until("Profiles loaded its editor", () => doc.getElementById("profile-editor-tab-start") !== null);
-    await until("Profiles' reads landed", () => stateMod.profilesModelsNow() !== null && stateMod.profilesOptionsNow() !== undefined && stateMod.profilesDelegateSettingsNow() !== undefined && stateMod.profilesTeamDefaultsNow() !== undefined);
-    await tick(30);
-    const gets = world.requests.filter((r) => r.method === "GET").map((r) => new URL(`http://x${r.path}`).pathname);
-    const counts = gets.reduce<Record<string, number>>((m, p) => ((m[p] = (m[p] ?? 0) + 1), m), {});
-    assert.deepEqual(counts, {
-      "/api/profiles": 1,
-      "/api/settings/subagents": 1,
-      "/api/settings/delegate/options": 1,
-      "/api/settings/delegate": 1,
-      "/api/settings/team": 1,
-      "/api/models": 1,
-    });
-    assert.equal((counts as Record<string, number>)["/api/settings"] ?? 0, 0, "no extra /api/settings read");
-    assert.equal(gets.length, 6, "six GETs on open, as master");
-    // The Reviewer row follows the app-level Alignment switch, not a screen /api/settings read.
-    alignMod.setAdversarialReview(true);
-    await until("the Reviewer row is drawn when the app signal is on", () => findAll(root, (n) => n.kind === "el" && textOf(n).trim() === "Reviewer").length > 0);
-    alignMod.setAdversarialReview(false);
-    await until("the Reviewer row hides when the app signal is off", () => findAll(root, (n) => n.kind === "el" && textOf(n).trim() === "Reviewer").length === 0);
   } finally {
     dispose();
   }

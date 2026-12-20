@@ -149,7 +149,8 @@ describe("at once", () => {
   });
 
   /** A runtime whose whole pass waits midway, where any of this module's refreshes could land (P58). `during(work)`:
-      whether a whole read begun now, with `work` started inside it, has the other provider's sign-in. */
+      whether a whole read begun now, with `work` started inside it, has the other provider's sign-in. Only the read's
+      first pass waits: one it runs again goes through. */
   const passHeld = async (t: { after(fn: () => void): void }) => {
     const runtime = await ModelRuntime.create();
     const fw = (await installFireworks(runtime, { watchMs: 60_000 }))!;
@@ -157,11 +158,16 @@ describe("at once", () => {
     const inner = (runtime as unknown as { models: { getAvailable(p?: string, o?: object): Promise<unknown> } }).models;
     const pass = inner.getAvailable.bind(inner);
     let open = (): void => undefined;
+    let holding = false;
     inner.getAvailable = async (p, o) => {
-      if (p === undefined) await new Promise<void>((r) => (open = r));
+      if (p === undefined && holding) {
+        holding = false;
+        await new Promise<void>((r) => (open = r));
+      }
       return pass(p, o);
     };
     const during = async (work: () => Promise<unknown>) => {
+      holding = true;
       const read = runtime.getAvailable();
       const done = work();
       await Promise.race([done, new Promise((r) => setTimeout(r, 200))]);
@@ -170,7 +176,7 @@ describe("at once", () => {
       await done;
       return signedIn;
     };
-    return { fw, during };
+    return { runtime, fw, during };
   };
   const otherSignIn = (on: boolean) => writeFileSync(file("auth.json"), JSON.stringify(on ? { deepseek: { type: "api_key", key: "other-provider" } } : {}));
 
@@ -202,6 +208,26 @@ describe("at once", () => {
       modelsJson({ apiKey: `$${name}` });
       assert.equal(await during(() => fw.key()), signedIn, `${signedIn ? "signed in" : "signed out"}, the read still answered the list from before`);
       assert.equal(await fw.key(), process.env[name], "the key the new name stands for");
+    }
+  });
+
+  test("so is one when pi's own sign-in or sign-out of another provider lands during that read, and pi's record of who is signed in follows", async (t) => {
+    const { runtime, during } = await passHeld(t);
+    const zai = { type: "api_key", key: "fake-zai-key" };
+    const answer = { prompt: async () => zai.key, notify() {} } as never;
+    const deepseek = { type: "api_key", key: "other-provider" };
+    // From the opposite state, read: the other provider's sign-in (or sign-out) is saved before the read begins, and
+    // pi's own for zai lands inside it.
+    for (const [signedIn, from, to, work] of [
+      [true, {}, { deepseek }, () => runtime.login("zai", "api_key", answer)],
+      [false, { deepseek, zai }, { zai }, () => runtime.logout("zai")],
+    ] as const) {
+      writeFileSync(file("auth.json"), JSON.stringify(from));
+      assert.equal((await runtime.getAvailable()).some((m) => m.provider === "deepseek"), !signedIn, "the state before");
+      writeFileSync(file("auth.json"), JSON.stringify(to));
+      const how = signedIn ? "signed in" : "signed out";
+      assert.equal(await during(work), signedIn, `${how}, the read still answered the list from before`);
+      assert.equal(runtime.hasConfiguredAuth("deepseek"), signedIn, `${how}, pi's record of it still the one from before`);
     }
   });
 

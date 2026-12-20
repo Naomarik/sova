@@ -1092,11 +1092,30 @@ export function isLocalButton(tag: string, registry: readonly LocalButtonEntry[]
   );
 }
 
-/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped). One tag each. */
+/**
+ * Item 171: whether a control is the kit fold drawer's exclusive summary (data-fold="exclusive", class fold-summary),
+ * usable while the page reads like master's Accounts tabs (ProviderKeys.tsx:104-128, :69-76). Accepted ONLY when
+ * src/components/form/fold-view.tsx literally draws that marker with the fold-summary class.
+ */
+function isExclusiveFoldSummary(tag: string, source: (file: string) => string | null = readLocalSource): boolean {
+  if (!/\sdata-fold="exclusive"/.test(tag) || !/\sclass="[^"]*\bfold-summary\b/.test(tag)) return false;
+  const text = source("src/components/form/fold-view.tsx") ?? "";
+  return text.includes('data-fold="exclusive"') && text.includes("fold-summary");
+}
+
+/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped; item 171: the kit's exclusive fold summary, master's usable tab). One tag each. */
 export function beforeReadProblems(out: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): string[] {
   return controlsOf(out)
-    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source))
+    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source) && !isExclusiveFoldSummary(c.tag, source))
     .map((c) => c.tag);
+}
+
+/**
+ * Item 171: an exclusive fold summary drawn while the page reads must stay usable (not disabled), as master's Accounts
+ * tabs are while loading (ProviderKeys.tsx:104-128). Each disabled exclusive summary tag, one line.
+ */
+export function exclusiveFoldProblems(out: string): string[] {
+  return [...out.matchAll(/<button\b[^>]*\sdata-fold="exclusive"[^>]*>/g)].map((m) => m[0]).filter((tag) => /\sdisabled(?:=""|\s|>|\/)/.test(tag));
 }
 
 /** Controls off while the page reads that don't name the page's "Not read yet." line (item 145: registered local buttons skipped). */
@@ -2585,6 +2604,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(readingRowProblems(readingOut, readingForms), `${screen}: rows not aria-busy while reading`);
     const undescribed = readingLineProblems(readingOut, lineId);
     fail(undescribed, `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
+    fail(exclusiveFoldProblems(readingOut), `${screen}: exclusive fold summaries off while reading (master's Accounts tabs stay usable while loading)`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     fail(elementsByClass(readingOut, "row-why"), `${screen}: rows draw their own why line while reading`);
     // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is

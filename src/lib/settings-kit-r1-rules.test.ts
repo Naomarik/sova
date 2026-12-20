@@ -1507,6 +1507,22 @@ test("item 164: R1 checks a model row's hidden legend (copy.hideLabel) and that 
   assert.deepEqual(hideLabelProblems(hidden, page({ picker: "worker" })), ["summaries.titles-fallback: a model row without hideLabel draws its legend visually hidden"]);
 });
 
+test("item 171: beforeReadProblems skips an exclusive fold summary only when fold-view.tsx literally draws the marker with class fold-summary; R1 reds a disabled exclusive summary", async () => {
+  const { beforeReadProblems, exclusiveFoldProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+  const plain = '<button type="button" class="fold-summary sec-fold" aria-expanded="false" data-local="Fold">Fold</button>';
+  assert.equal(isLocalButton(/<button[^>]*>/.exec(plain)![0]), true, "a plain fold's summary is a registered view-only local button");
+  assert.deepEqual(beforeReadProblems(plain), []);
+  const exclusive = '<button type="button" class="fold-summary group-fold" aria-expanded="false" data-fold="exclusive">Providers</button>';
+  const tag = /<button[^>]*>/.exec(exclusive)![0];
+  assert.deepEqual(beforeReadProblems(exclusive), [], "the kit's exclusive fold summary stays usable while reading");
+  assert.deepEqual(beforeReadProblems(exclusive, undefined, () => null), [tag], "without the source drawing it, an exclusive marker is an unregistered control on before read");
+  assert.deepEqual(beforeReadProblems(exclusive, undefined, (f) => (f === "src/components/form/fold-view.tsx" ? '<button data-fold="exclusive">x</button>' : null)), [tag], "the marker without class fold-summary is not enough");
+  assert.deepEqual(beforeReadProblems(exclusive, undefined, (f) => (f === "src/components/form/fold-view.tsx" ? '<button class={`fold-summary ${cls}`} data-fold="exclusive">x</button>' : null)), []);
+  const off = '<button type="button" class="fold-summary group-fold" disabled data-fold="exclusive" aria-expanded="false">Providers</button>';
+  assert.deepEqual(exclusiveFoldProblems(off), [/<button[^>]*>/.exec(off)![0]], "an exclusive fold summary drawn while reading is red when disabled");
+  assert.deepEqual(exclusiveFoldProblems(exclusive), []);
+});
+
 test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", async () => {
   const { sectionResetProblems } = await import("./settings-kit/r1.test.helper");
   const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;

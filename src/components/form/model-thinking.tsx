@@ -22,6 +22,7 @@ import { usableModels } from "../../lib/model-policy";
 import { Select } from "./index";
 import { ensureModelCatalogue } from "./model-catalog";
 import { ChangedMark, changedId, controlOff, readingId, RowLines, rowBusy, rowWhy, WhyLine, type LinesCopy } from "./rows";
+import { followBindings } from "./follow-field";
 
 export interface ModelGroup {
   provider: string;
@@ -44,6 +45,9 @@ export function overseerGroups(): ModelGroup[] {
 
 /** The one model+thinking row (item 69) over the two fields of PageView's modelThinking item. */
 export function ModelThinkingRow(props: ModelThinkingDrawerProps): JSX.Element {
+  return followBindings(props, (p) => [p.model, p.thinking], ModelThinkingRowFor);
+}
+function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
   const model = props.model as RowBinding<string | null>;
   const thinking = props.thinking as RowBinding<string | null>;
   const copy = props.copy as ModelThinkingCopy | undefined;

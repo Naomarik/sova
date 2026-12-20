@@ -10,6 +10,7 @@
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowBinding } from "../../../shared/settings-kit";
 import { AtOnceLines, ChangedMark, controlOff, keyOf, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
+import { followField } from "./follow-field";
 
 
 export interface ChoiceSelectRowProps<T> {
@@ -33,6 +34,16 @@ export interface ChoiceSelectOption {
  * owns the options, hint and pick; this draws them identically.
  */
 export function ChoiceSelectSurface<T>(props: {
+  field: RowBinding<T>;
+  copy?: RowCopy<T>;
+  options: () => readonly ChoiceSelectOption[];
+  onPick: (key: string) => void;
+  hint: () => string | undefined;
+  stateKey?: () => string | undefined;
+}): JSX.Element {
+  return followField(props, ChoiceSelectSurfaceFor);
+}
+function ChoiceSelectSurfaceFor<T>(props: {
   field: RowBinding<T>;
   copy?: RowCopy<T>;
   options: () => readonly ChoiceSelectOption[];
@@ -90,6 +101,9 @@ export function ChoiceSelectSurface<T>(props: {
 
 /** The select-only choice row (item 24): declared choices drawn as a native select. Other paths throw naming their drawer. */
 export function ChoiceSelectRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
+  return followField(props, ChoiceSelectRowFor);
+}
+function ChoiceSelectRowFor<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
   const field = props.field as FieldBinding<T>;
   const id = field.decl.id;
   if ((field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined)
@@ -133,4 +147,14 @@ export function ChoiceSelectRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element 
 
 /** The choice-select row drawer PageView calls for a plain page select choice row (items 24/147/158). */
 export const CHOICE_SELECT_DRAWER: RowDrawer = (props: RowDrawerProps) =>
-  ChoiceSelectRow({ field: props.field as RowBinding<unknown>, copy: props.copy, values: props.values });
+  ChoiceSelectRow({
+    get field() {
+      return props.field as RowBinding<unknown>;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get values() {
+      return props.values;
+    },
+  });

@@ -25,6 +25,7 @@ import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/s
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
 import { ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { followField } from "./follow-field";
 
 export type { OfferRead } from "../../../shared/settings-kit";
 
@@ -225,6 +226,16 @@ function drawerOf<K extends keyof NonNullable<PageViewProps<Screen>["rowDrawers"
  * prop and the setting, never drawing a silent blank row.
  */
 function Row(props: {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+  drawers?: PageViewProps<Screen>["rowDrawers"];
+  values?: (value: unknown) => Readonly<Record<string, string>>;
+  page?: RowDrawerProps["page"];
+}): JSX.Element {
+  return followField(props, RowFor);
+}
+function RowFor(props: {
   field: FieldBinding<unknown>;
   copy?: RowCopy<unknown>;
   offer?: OfferRead;

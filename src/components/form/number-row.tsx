@@ -21,6 +21,7 @@ import type { RowCopy, RowBinding, RowDrawer, RowDrawerProps } from "../../../sh
 import { announce } from "../../lib/ui-state";
 import { NumberField, type TextFieldProps } from "./index";
 import { AtOnceLines, boxProps, controlOff, readingId, rowBusy, rowWhy, WhyLine, type LinesCopy } from "./rows";
+import { followField } from "./follow-field";
 
 /**
  * Item 66: what leaving a number box whose text is invalid does. The repaired value is the nearest the declaration's
@@ -51,6 +52,9 @@ const isFormBinding = (f: unknown): boolean =>
 
 /** A number row over a number|null setting with its ∞ Unlimited button (item 70). */
 export function UnlimitedNumberRow(props: RowDrawerProps): JSX.Element {
+  return followField(props, UnlimitedNumberRowFor);
+}
+function UnlimitedNumberRowFor(props: RowDrawerProps): JSX.Element {
   const field = props.field as RowBinding<number | null>;
   const copy = props.copy as RowCopy<number | null> | undefined;
   // Item 177: the after-slot read gate (B4) reads field.form.loaded()/loadError(); a binding that isn't a real
@@ -184,4 +188,21 @@ export function UnlimitedNumberRow(props: RowDrawerProps): JSX.Element {
  * `copy.repairOnBlur` (item 66): pass it as `rowDrawers.number` from the screen's own module, so the row's code stays
  * in that screen's chunk.
  */
-export const NUMBER_ROW_DRAWER: RowDrawer = (props) => UnlimitedNumberRow(props);
+export const NUMBER_ROW_DRAWER: RowDrawer = (props) =>
+  UnlimitedNumberRow({
+    get field() {
+      return props.field;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get values() {
+      return props.values;
+    },
+    get page() {
+      return props.page;
+    },
+    get offer() {
+      return props.offer;
+    },
+  });

@@ -22,6 +22,7 @@ import { fillTemplate } from "../../lib/settings-kit/action-state";
 import { columnsFromTops, gridNextIndex, gridTabStop } from "../../lib/settings-kit/grid-keyboard";
 import { checkOption, chooseComposite, type CompositeOption } from "./composite-choice";
 import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { followField } from "./follow-field";
 
 export interface CompositeGridProps<C> {
   field: FieldBinding<C>;
@@ -55,6 +56,9 @@ export function gridKeyDown(e: { key: string; target: unknown; preventDefault():
 }
 
 export function CompositeGrid<C>(props: CompositeGridProps<C>): JSX.Element {
+  return followField(props, CompositeGridFor);
+}
+function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;

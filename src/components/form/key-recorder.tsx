@@ -21,6 +21,7 @@ import { IDLE, isListening, KeyCaptureSession, keyCaptureClock, type KeyCapture,
 import { keyPlatform } from "../../lib/type-anywhere";
 import { announce } from "../../lib/ui-state";
 import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, type LinesCopy } from "./rows";
+import { followField } from "./follow-field";
 
 /**
  * The key-recorder row's words: plain data, no functions. `{label}` is the part's declared label, `{first}` and
@@ -128,6 +129,15 @@ export function raiseRecordedConfirm(confirm: KeyRecorderConfirm, spec: KeyRecor
 const fill = (text: string, values: Readonly<Record<string, string>>): string => text.replace(/\{(\w+)\}/g, (m, name: string) => values[name] ?? m);
 
 export function KeyRecorderRow(props: {
+  field: RowBinding<string | null>;
+  copy?: KeyRecorderCopy;
+  buttonMark?: string;
+  onRecording?: (recording: boolean) => void;
+  confirm?: KeyRecorderConfirm;
+}) {
+  return followField(props, KeyRecorderRowFor);
+}
+function KeyRecorderRowFor(props: {
   field: RowBinding<string | null>;
   copy?: KeyRecorderCopy;
   buttonMark?: string;

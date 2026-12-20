@@ -9,11 +9,15 @@ import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowB
 import { optionsFromKey, optionsFromLabel } from "../../lib/settings-kit/options-from";
 import { AtOnceLines, ChangedMark, checkboxChange, controlOff, keyOf, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
 import type { ChoiceSelectRowProps } from "./choice-select";
+import { followField } from "./follow-field";
 
 type SourceOf = { readonly setting: string; readonly key: string; readonly label: string };
 
 /** The radio-card fallback of a choice-select row: declared choices or optionsFrom source elements, drawn as cards. */
 export function ChoiceCardsRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
+  return followField(props, ChoiceCardsRowFor);
+}
+function ChoiceCardsRowFor<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
   const field = props.field as FieldBinding<T>;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -102,4 +106,14 @@ export function ChoiceCardsRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
 
 /** The card fallback drawer PageView calls for a page optionsFrom row not drawn as a select (item 142/158). */
 export const CHOICE_CARDS_DRAWER: RowDrawer = (props: RowDrawerProps) =>
-  ChoiceCardsRow({ field: props.field as RowBinding<unknown>, copy: props.copy, values: props.values });
+  ChoiceCardsRow({
+    get field() {
+      return props.field as RowBinding<unknown>;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get values() {
+      return props.values;
+    },
+  });

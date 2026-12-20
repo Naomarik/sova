@@ -14,6 +14,7 @@ import { pickWithModel } from "../../lib/model-pick";
 import { THINKING_LEVELS } from "../../../shared/profiles.ts";
 import { Select } from "./index";
 import { ModelRowShell, type ModelRowProps } from "./model-row-shell";
+import { followField } from "./follow-field";
 import { NONE_SUPPORT } from "./model-none";
 import { UnusableBanner } from "./model-unusable";
 import { ensureModelCatalogue, providerGroups, providerOf } from "./model-catalog";
@@ -129,6 +130,9 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
 
 /** The model row with the pick picker (item 168): the shared shell and this picker alone. */
 export function ModelPickRow<T>(props: ModelRowProps<T>) {
+  return followField(props, ModelPickRowFor);
+}
+function ModelPickRowFor<T>(props: ModelRowProps<T>) {
   const id = props.field.decl.id;
   const picker = props.copy?.picker;
   if (picker !== undefined && picker !== "pick") throw new Error(`settings kit: ${id} is a ${picker} model row: pass ${picker === "worker" ? "MODEL_WORKER_ROW_DRAWER as rowDrawers.modelWorker" : "MODEL_REF_ROW_DRAWER as rowDrawers.model"} (or MODEL_ROW_DRAWER as rowDrawers.model)`);

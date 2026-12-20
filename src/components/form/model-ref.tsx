@@ -15,6 +15,7 @@ import { claudeName as claudeModelName } from "../../../pi-config/extensions/cla
 import { Select } from "./index";
 import { controlOff } from "./rows";
 import { ModelRowShell, type ModelRowProps } from "./model-row-shell";
+import { followField } from "./follow-field";
 import { NONE_SUPPORT } from "./model-none";
 import { UnusableBanner } from "./model-unusable";
 import { ensureModelCatalogue, providerGroups, providerOf } from "./model-catalog";
@@ -136,6 +137,9 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
 
 /** The model row with the ref picker (item 158): the shared shell and this picker alone; no worker or pick picker code. */
 export function ModelRefRow<T>(props: ModelRowProps<T>) {
+  return followField(props, ModelRefRowFor);
+}
+function ModelRefRowFor<T>(props: ModelRowProps<T>) {
   const id = props.field.decl.id;
   const picker = props.copy?.picker;
   if (picker !== undefined && picker !== "ref") throw new Error(`settings kit: ${id} is a ${picker} model row: pass ${picker === "worker" ? "MODEL_WORKER_ROW_DRAWER as rowDrawers.modelWorker" : "MODEL_PICK_ROW_DRAWER as rowDrawers.modelPick"} (or MODEL_ROW_DRAWER as rowDrawers.model)`);

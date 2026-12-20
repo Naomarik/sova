@@ -32,6 +32,7 @@ import { partialSaveWords, sentence } from "../../lib/settings-kit/action-state"
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { changedId, checkboxChange, NumberField, readLineId, TextArea, TextField } from "./index";
 import { Banner } from "../ui";
+import { followField } from "./follow-field";
 
 /** A choice value as its copy key: "eager", "30", "null". */
 export const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
@@ -247,6 +248,9 @@ export function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowC
  * today's Profiles checkbox look instead (item 114: a checkbox with its label beside it, no switch track, no
  * role=switch). */
 export function SwitchRow(props: RowProps<boolean>) {
+  return followField(props, SwitchRowFor);
+}
+function SwitchRowFor(props: RowProps<boolean>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -307,6 +311,9 @@ export function SwitchRow(props: RowProps<boolean>) {
  * The options and their order are the declaration's; the words are the page's copy.
  */
 export function ChoiceRow<T>(props: RowProps<T> & { choices?: readonly T[] }) {
+  return followField(props, ChoiceRowFor);
+}
+function ChoiceRowFor<T>(props: RowProps<T> & { choices?: readonly T[] }) {
   const field = props.field;
   const id = field.decl.id;
   const choices = (): readonly T[] => props.choices ?? field.decl.choices ?? [];
@@ -450,6 +457,9 @@ export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, f
 
 /** A number: one line of text kept exactly as typed ("1e", "-"), numeric keyboard, its rule's sentence. */
 export function NumberRow<T extends number | null>(props: RowProps<T>) {
+  return followField(props, NumberRowFor);
+}
+function NumberRowFor<T extends number | null>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -481,6 +491,9 @@ export function commitText(field: RowBinding<any>): Promise<SaveOutcome> | null 
  * (`commitText`); the screen's own button may commit it too, through `field.form.save()`.
  */
 export function TextRow<T extends string | null>(props: RowProps<T>) {
+  return followField(props, TextRowFor);
+}
+function TextRowFor<T extends string | null>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;

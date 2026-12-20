@@ -20,6 +20,7 @@
 import { For, Show, type JSX } from "solid-js";
 import type { ReorderProps, RowBinding } from "../../../shared/settings-kit";
 import { readingId } from "./rows";
+import { followField } from "./follow-field";
 
 /** Fill a reorder name template's `{item}` with the item's name: "Move {item} up" → "Move Login 1 up". */
 export function reorderName(template: string, item: string): string {
@@ -59,6 +60,9 @@ export function reorderOff(field: RowBinding<any>, own: string | null | undefine
 }
 
 export function ReorderButtons<T>(props: ReorderProps<T>): JSX.Element {
+  return followField(props, ReorderButtonsFor);
+}
+function ReorderButtonsFor<T>(props: ReorderProps<T>): JSX.Element {
   const field = props.field;
   // A part's own id is `<composite>#<key>`; its parity mark names the composite setting: `<composite>#<part>`.
   const base = "of" in field.decl ? (field.decl as { of: { id: string } }).of.id : field.decl.id;

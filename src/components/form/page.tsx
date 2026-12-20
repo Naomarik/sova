@@ -258,7 +258,6 @@ function Row(props: {
     const Drawer = drawer as unknown as Component<RowDrawerProps>;
     return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
   }
-  }
   const p = props as never;
   switch (kind) {
     case "switch":

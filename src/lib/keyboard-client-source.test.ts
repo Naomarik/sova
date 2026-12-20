@@ -44,13 +44,22 @@ test("the scans read the forms they must refuse", () => {
   }
 });
 
-test("the browser keys are named or opened only through their client sources across the whole client tree", () => {
-  const sets = readFileSync(join(ROOT, SETS), "utf8");
-  const edits = readFileSync(join(ROOT, EDITS), "utf8");
+test("the browser keys are named or opened only through their client sources across the whole client tree", async () => {
   // The sources read and write every key they own (`readPick`/`pickSet` for the pick, `putInForce` for the remembered
   // keys, `readDismissed`/`dismissMoved`/`forgetDismissed` for the dismissal), so the form and the proof call them.
-  for (const name of ["pickSet", "forgetPick", "loadKeyboardSets", "applyKeyboardSetsAnswer", "restoreConfirmed", "activeSet", "keyboardSets"]) assert.match(sets, new RegExp(`export (?:async )?(?:function|const) ${name}\\b`), `${SETS} exports ${name}`);
-  for (const name of ["dismissMoved", "forgetDismissed", "tellsMoved"]) assert.match(edits, new RegExp(`export (?:async )?(?:function|const) ${name}\\b`), `${EDITS} exports ${name}`);
+  // Imported at run time (no storage here): the exports are the functions the scan below allows.
+  const savedStorage = (globalThis as Record<string, unknown>).localStorage;
+  (globalThis as Record<string, unknown>).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  try {
+    const sets = (await import("./keyboard-sets")) as Record<string, unknown>;
+    const edits = (await import("./keyboard-edits")) as Record<string, unknown>;
+    for (const name of ["pickSet", "forgetPick", "loadKeyboardSets", "applyKeyboardSetsAnswer", "restoreConfirmed", "activeSet", "keyboardSets"])
+      assert.equal(typeof sets[name], "function", `${SETS} exports ${name}`);
+    for (const name of ["dismissMoved", "forgetDismissed", "tellsMoved"]) assert.equal(typeof edits[name], "function", `${EDITS} exports ${name}`);
+  } finally {
+    if (savedStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+    else (globalThis as Record<string, unknown>).localStorage = savedStorage;
+  }
   const offenders: string[] = [];
   for (const file of productFiles()) {
     const path = rel(file);
@@ -61,14 +70,11 @@ test("the browser keys are named or opened only through their client sources acr
   }
   assert.deepEqual(offenders, [], "read, validate and write the browser keys through src/lib/keyboard-sets.ts or src/lib/keyboard-edits.ts; allow-list a file only with its why");
   // The stores' declared owners are those same modules, so the declarations and the scan agree.
-  const stores = readFileSync(join(ROOT, "shared/settings/stores.ts"), "utf8");
+  const { STORES } = (await import("../../shared/settings/stores")) as { STORES: Record<string, { owner: string }> };
   for (const [id, owner] of [
     ["browser-keyboard-set", SETS],
     ["browser-keyboard-keys", SETS],
     ["browser-keyboard-dismissed", EDITS],
-  ] as const) {
-    const at = stores.indexOf(`"${id}":`);
-    const block = stores.slice(at, at + 300);
-    assert.ok(at >= 0 && block.includes(`owner: "${owner}"`), `${id}'s owner is ${owner}`);
-  }
+  ] as const)
+    assert.equal(STORES[id]?.owner, owner, `${id}'s owner is ${owner}`);
 });

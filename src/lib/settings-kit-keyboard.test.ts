@@ -1,6 +1,6 @@
 import { dropScratchAgentDir } from "../../server/testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, test, describe } from "node:test";
 import { Hono } from "hono";
@@ -115,7 +115,7 @@ async function setup(init: { sets?: KSet[]; revision?: number; sequenceMs?: numb
 const field = (form: unknown, id: string) => (form as { field(id: never): { pick(v: unknown): void; value(): unknown } }).field(id as never);
 const render = (form: unknown) => html(form);
 
-test("request counts are today's (old KeyboardSettings at 4f9d988f9: onMount load() one GET, no poll while idle, pickSet sends nothing, saveKeyboardSets one PUT): one GET on open, idle sends nothing, a pick change stores this browser's pick with no request, a key edit sends one PUT at the revision read and the key table follows at once", async () => {
+test("request counts: one GET on open, idle sends nothing, a pick change stores this browser's pick with no request, a key edit sends one PUT at the revision read and the key table follows at once", async () => {
   const { s, form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
   assert.equal(s.gets, 1, "one GET on open");
   assert.equal(s.puts.length, 0);
@@ -469,9 +469,18 @@ test("KEY-029: the recorder cancels with Escape, moves on with Tab, keeps the fi
 });
 
 test("KEY-028: the key-recorder row's prompts are today's words (Press a key…, {first} then…, the waiting sentence)", async () => {
-  const kitRow = readFileSync("src/components/form/key-recorder.tsx", "utf8");
-  for (const words of ["No key", "Press a key…", "{first} then…", "Press a second key for a sequence, or Enter to keep {first}.", "Press the new key for {label}. Esc cancels."]) {
-    assert.ok(kitRow.includes(`"${words}"`), `the kit's key-recorder row says today's words: ${words}`);
+  // The kit's key-recorder module at run time: its exported default words are today's, and its rendered row says No key.
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const kitRow = (await importSsr(new URL("../components/form/key-recorder.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as { KEY_RECORDER_WORDS: Record<string, string> };
+  for (const [key, words] of [
+    ["noKey", "No key"],
+    ["pressKey", "Press a key…"],
+    ["then", "{first} then…"],
+    ["waiting", "Press a second key for a sequence, or Enter to keep {first}."],
+    ["prompt", "Press the new key for {label}. Esc cancels."],
+  ] as const) {
+    assert.equal(kitRow.KEY_RECORDER_WORDS[key], words, `the kit's key-recorder row says today's words: ${words}`);
   }
   const { s, form, sc } = await setup();
   const out = render(form);

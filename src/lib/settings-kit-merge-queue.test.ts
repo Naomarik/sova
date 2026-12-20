@@ -796,31 +796,38 @@ test("every temporary state resets on reopening, leaving and switching projects;
   l.dispose();
 });
 
-test("request counts match today's: one write and one re-read, and a project switch reads only the queue", async () => {
+test("one write and one re-read per save, and a project switch reads only the queue", async () => {
   const w = makeWorld();
   const { l } = await openLive(w);
   const since = (n: number) => w.calls.slice(n).map((c) => `${c.method} ${c.path}`);
-  // Save on This Computer: the write + the one re-read (no second queue read in front).
+  const status = "POST /api/project-services/merge.status";
+  const oneWriteThenReRead = (calls: readonly string[], write: string, what: string) => {
+    assert.deepEqual(calls.filter((c) => c !== status && c !== write), [], `${what}: no other request`);
+    assert.equal(calls.filter((c) => c === write).length, 1, `${what}: exactly one write`);
+    assert.equal(calls.filter((c) => c === status).length, 1, `${what}: the queue is read again once`);
+    assert.ok(calls.indexOf(write) < calls.indexOf(status), `${what}: the re-read follows the write`);
+  };
+  // Save on This Computer: the write, then the one re-read.
   let at = w.calls.length;
   l.pickLand("push-branch");
   l.setLandWhere("computer");
   await l.saveLandComputer();
-  assert.deepEqual(since(at), ["PUT /api/merge-queue/projects/prj_1/land-how", "POST /api/project-services/merge.status"], "Save on This Computer: 2 requests");
-  // Clear Override: the delete + the one re-read.
+  oneWriteThenReRead(since(at), "PUT /api/merge-queue/projects/prj_1/land-how", "Save on This Computer");
+  // Clear Override: the delete, then the one re-read.
   at = w.calls.length;
   await l.clearLandOverride();
-  assert.deepEqual(since(at), ["DELETE /api/merge-queue/projects/prj_1/land-how/override", "POST /api/project-services/merge.status"], "Clear Override: 2 requests");
-  // The own-confirm project save: the confirmed write + the one re-read.
+  oneWriteThenReRead(since(at), "DELETE /api/merge-queue/projects/prj_1/land-how/override", "Clear Override");
+  // The own-confirm project save: the confirmed write, then the one re-read.
   const f = l.forms();
   f.projectForm.field("merge-queue.squash").pick(true);
   await l.saveTrigger.press(() => Promise.resolve(true));
   at = w.calls.length;
   await l.confirmProjectSave();
-  assert.deepEqual(since(at), ["POST /api/merge-queue/projects/prj_1/settings", "POST /api/project-services/merge.status"], "Confirm the save: 2 requests");
+  oneWriteThenReRead(since(at), "POST /api/merge-queue/projects/prj_1/settings", "Confirm the save");
   // Switching projects with nothing staged reads only the other project's queue (the list is already loaded).
   at = w.calls.length;
   await l.pickProject("prj_2");
-  assert.deepEqual(since(at), ["POST /api/project-services/merge.status"], "project switch: 1 request");
+  assert.deepEqual(since(at), [status], "project switch: only the queue read, no list reload");
   l.dispose();
 });
 

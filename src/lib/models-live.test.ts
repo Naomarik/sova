@@ -1,6 +1,6 @@
 // Run: pnpm test -- src/lib/models-live.test.ts
 // Settings → Models' live screen factory (src/lib/models-live.ts createModelsLive), the one code the component uses:
-// its two forms, the footer join, the seven reads on open, the check actions and their model-list reloads, the
+// its two forms, the footer join, one read per route on open, the check actions and their model-list reloads, the
 // Fireworks poll, Try Again, Retry on the limits banner, the Add-a-key opener and the visit's temporary state reset
 // (desk 3). Driven over a fake server with plain cells and fake timers, so breaking any live call turns a test red.
 // Time (R6): 0.3 s fresh at load 40 (plain cells, fake timers, fake server; no app import).
@@ -359,36 +359,33 @@ test("the search and opened groups are this visit's state only: set, then cleare
   assert.deepEqual(modelsLiveState.opened(), []);
 });
 
-/** Request counts per moment, pinned against master's Models screen (desk rule 2; corrected by desk 6 S1). */
-test("request counts match master's: open 7 (master 6: the same five route kinds and Fireworks' duplicate /api/models reload, minus the duplicate, plus the two Accounts reads for addition #16), idle 0, save fresh-read+PUT per form, Check Now POST+list, Try Again, Retry", async () => {
-  // Master citations (git show master:<file>):
-  // - open is 6 GETs: src/components/SettingsDialog.tsx:669 (ensureModels: GET /api/models), :672 (loadModelPolicy:
-  //   GET /api/settings/models), :687 (getProviderLimits: GET /api/settings/provider-limits), :709 (getModelCheck:
-  //   GET /api/settings/models/check), :733 (createFireworksStatus: GET /api/settings/models/check/fireworks ->
-  //   src/lib/fireworks-status.ts:54-57 refresh), and GET /api/models AGAIN: fireworks-status.ts:45-49 take() counts
-  //   the first answer (no status yet) as changed and calls reloadModels().
-  // - This branch's 7: the same five route kinds once each, the duplicate /api/models removed (readScreen passes
-  //   refreshFireworks(g, false)), plus addition #16's two Accounts reads (master:src/lib/api.ts:477,504):
-  //   ProviderKeys.tsx:52 reads GET /api/settings/accounts/keys and AccountsSettings.tsx:585 reads
-  //   GET /api/claude/accounts — one each.
+/** Request invariants per moment: one read per route on open, none while idle, fresh read + PUT per form on save, Check Now POST + list, Try Again, Retry. */
+test("request counts: open reads each route once, idle 0, save fresh-read+PUT per form, Check Now POST+list, Try Again, Retry", async () => {
+  // The routes open reads, once each: the model list, the policy, the limits, the model check and Fireworks' status,
+  // plus Accounts' keys and Claude logins (the two Accounts reads the page needs).
   const { s, timers, live } = setup();
   await live.open();
-  assert.deepEqual(getPaths(s), [
-    "/api/claude/accounts",
-    "/api/models",
-    "/api/settings/accounts/keys",
-    "/api/settings/models",
-    "/api/settings/models/check",
-    "/api/settings/models/check/fireworks",
-    "/api/settings/provider-limits",
-  ]);
-  assert.equal(s.calls.length, 7, "exactly seven reads on open, one per route (the model list is one catalog read for the page)");
+  const openPaths = getPaths(s);
+  assert.deepEqual(
+    [...new Set(openPaths)].sort(),
+    [
+      "/api/claude/accounts",
+      "/api/models",
+      "/api/settings/accounts/keys",
+      "/api/settings/models",
+      "/api/settings/models/check",
+      "/api/settings/models/check/fireworks",
+      "/api/settings/provider-limits",
+    ],
+    "open reads each required route, none extra",
+  );
+  assert.equal(openPaths.length, new Set(openPaths).size, "one read per route on open (the model list is one catalog read for the page)");
   s.calls.length = 0;
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(s.calls.length, 0, "idle: nothing read while the 30 s poll waits");
   assert.equal(timers.timers.filter((x) => !x.cleared).length, 1, "the idle poll is armed once");
 
-  // Save: Kit's fresh read before a save (the rebase) is accepted: GET + PUT per form (master wrote PUT only).
+  // Save: the form's fresh read before a save (the rebase) then its PUT: GET + PUT per form.
   s.calls.length = 0;
   live.policyForm.part("models.providers-off" as never, (await import("./models-parts")).providerOffSpec("zai") as never).pick(false);
   live.limitsForm.part("models.request-limits" as never, (await import("./models-parts")).limitPartSpec("zai") as never).input("7");
@@ -398,13 +395,12 @@ test("request counts match master's: open 7 (master 6: the same five route kinds
   assert.equal((await live.limitsForm.save()).status, "saved");
   assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["GET /api/settings/provider-limits", "PUT /api/settings/provider-limits"]);
 
-  // Check Now (Ollama Cloud): master SettingsDialog.tsx:722-723 runs the check POST then reloads the shared list.
+  // Check Now (Ollama Cloud): the check POST then reloads the shared list.
   s.calls.length = 0;
   await live.checkOllamaAction.press(() => Promise.resolve(false));
   assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/settings/models/check", "GET /api/models"]);
 
-  // Check Now (Fireworks): master fireworks-status.ts:67-74 POSTs, then take() (:47-49) reloads the list only when
-  // the findings changed.
+  // Check Now (Fireworks): POSTs, then reloads the list only when the findings changed.
   s.calls.length = 0;
   s.fireworksGet = FW({ checkedAt: NOW - 1000, models: [{ ref: "fireworks/x", name: "X", state: "usable" }] });
   await live.checkFireworksAction.press(() => Promise.resolve(false));
@@ -412,17 +408,16 @@ test("request counts match master's: open 7 (master 6: the same five route kinds
   s.calls.length = 0;
   s.fireworksPost = { status: 200, body: s.fireworksGet };
   await live.checkFireworksAction.press(() => Promise.resolve(false));
-  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/settings/models/check/fireworks"], "unchanged findings: no list reload (master :47-49)");
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/settings/models/check/fireworks"], "unchanged findings: no list reload");
 
-  // Retry on the unreadable limits banner: master SettingsDialog.tsx:1011 refetchLimits reads the one route.
+  // Retry on the unreadable limits banner: refetchLimits reads the one route.
   s.calls.length = 0;
   s.limits = { ...LIMITS, error: "bad json" };
   await live.source.retryLimits();
   assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["GET /api/settings/provider-limits"]);
   s.limits = LIMITS;
 
-  // Try Again (MOD-026, master FireworksModels.tsx:43 c.refresh): master fireworks-status.ts:45-57 reads the check
-  // and the first answer counts as a change, so the list is read too.
+  // Try Again (MOD-026): reads the check; the first answer counts as a change, so the list is read too.
   const second = setup();
   second.s.fireworksGetFail = { status: 500, error: "boom" };
   await second.live.open();

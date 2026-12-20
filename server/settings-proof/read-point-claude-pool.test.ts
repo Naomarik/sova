@@ -22,7 +22,6 @@ import { emptyDoc, newPoolLogin, parseDoc, reg, type PoolDoc, type PoolLogin } f
 import { PoolAgent, claudePoolInForce, poolDocPath, type ClaudePoolInForce } from "../claude-pool/agent";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
-import { reachableBody } from "./function-body.test.helper";
 
 type Id = keyof ClaudePoolInForce;
 const ID_KEEPER = "accounts.pool-keeper";
@@ -264,9 +263,25 @@ describe("the Claude login pool has one read point", () => {
   });
 
   test("PoolAgent.doc() answers through claudePoolInForce, never opening the file on its own", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "..", "server", "claude-pool", "agent.ts"), "utf8");
-    const body = reachableBody(source, "doc", ["claudePoolInForce"]);
-    assert.match(body, /claudePoolInForce\(/, "PoolAgent.doc() calls the read point");
-    assert.ok(!/readFileSync|JSON\.parse|readPoolDocument\(/.test(body), `PoolAgent.doc() opens no file itself or through a helper:\n${body}`);
+    const dir = freshDir();
+    const agent = poolAgentFor(dir);
+    try {
+      const docA: PoolDoc = { ...emptyDoc(), keeper: reg("dev-a", 1, "dev-a") };
+      const docB: PoolDoc = { ...docA, order: reg(["l-0000000a"], 2, "dev-a") };
+      writeFileSync(poolDocPath(dir), JSON.stringify(docA));
+      assert.deepEqual(agent.doc(), parseDoc(JSON.parse(JSON.stringify(docA))), "a valid file written behind the agent is what doc() answers");
+      assert.equal(agent.doc().keeper.value, claudePoolInForce(dir)[ID_KEEPER].value, "doc() answers the read point's value in force");
+      writeFileSync(poolDocPath(dir), JSON.stringify(docB));
+      assert.deepEqual(agent.doc(), parseDoc(JSON.parse(JSON.stringify(docB))), "a later write is seen at the next doc()");
+      // Divergent: the file holds a keeper and a later version the read point refuses, so it is in force as the default.
+      writeFileSync(poolDocPath(dir), JSON.stringify({ ...docB, keeper: reg("dev-a", 3, "dev-a"), version: 2 }));
+      assert.equal(claudePoolInForce(dir)[ID_KEEPER].why, "default");
+      assert.equal(claudePoolInForce(dir)[ID_KEEPER].value, null);
+      assert.deepEqual(agent.doc(), emptyDoc(), "doc() answers the read point's default, not the keeper the stored file names");
+      writeFileSync(poolDocPath(dir), "not json");
+      assert.deepEqual(agent.doc(), emptyDoc(), "an unreadable file is the default document, as the read point says");
+    } finally {
+      agent.stop();
+    }
   });
 });

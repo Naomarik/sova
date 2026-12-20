@@ -4,10 +4,8 @@
 // Read Their Notes as a confirm action, Cancel sending nothing), the built-in Release Notes as a fact disclosure
 // (Kit 87), Done as Kit 82's per-placement label, Update from on Kit 47's composite choice with its branch and release
 // parts, a failed action's reason surviving a re-read, per-item reset at the visit's end (Kit 92), and the open's
-// request count (today's own reads, read from the old screen at fcf3a3cae^: GeneralSettings.tsx's ContextApproval,
-// ChatStorage, AgentCpu, Server/Updates (one GET /api/updates through refreshUpdates) and ChatsFolderSetting's poll =
-// GET /api/settings, /api/settings/context-approval, /api/settings/agent-cpu, /api/updates, /api/chats-folder, then
-// every 30 s).
+// reads (one GET per server-backed form: /api/settings, /api/settings/context-approval, /api/settings/agent-cpu and
+// /api/updates; browser prefs stay in this browser).
 // Time (R6): 0.6-1.2 s fresh on a quiet machine: the screen's TSX compiled for Solid's SSR build (cached by content in
 // .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process.
 import assert from "node:assert/strict";
@@ -316,7 +314,11 @@ test("Restart Sova asks once with today's lines; Cancel sends nothing; Restart N
   await Promise.all(forms.map((f) => f.load()));
   const screen = helper.screenOver(forms, t);
   const page = () => render(forms, screen);
-  assert.equal(calls.length, 4, "open reads the four server-backed forms; browser prefs stay in this browser");
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${c.path}`).sort(),
+    ["GET /api/settings", "GET /api/settings/agent-cpu", "GET /api/settings/context-approval", "GET /api/updates"],
+    "open reads each of the four server-backed forms once; browser prefs stay in this browser",
+  );
   assert.match(page(), /data-item="general\.restart"/);
   assert.equal(page().includes("Restart Now"), false, "no confirm before the button is pressed");
   assert.equal(page().includes('data-item="general.restart#action"'), true);

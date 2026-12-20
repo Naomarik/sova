@@ -46,11 +46,18 @@ test("the scans read the forms they must refuse", () => {
   }
 });
 
-test("the browser keys are named or opened only through src/lib/theme.ts across the whole client tree", () => {
-  const source = readFileSync(join(ROOT, SOURCE), "utf8");
+test("the browser keys are named or opened only through src/lib/theme.ts across the whole client tree", async () => {
   // The source reads and writes all three stores and paints the window (`paint`), so the form and the proof call it.
-  for (const name of ["readThemeRecord", "setThemeMode", "setThemePick", "pickTheme", "setTypography", "setTextSize", "clearTypography", "refreshThemes", "applyStoredTheme"]) {
-    assert.match(source, new RegExp(`export (?:async )?(?:function|const) ${name}\\b`), `${SOURCE} exports ${name}`);
+  // Imported at run time (no storage here): the exports are the functions the scan below allows.
+  const savedStorage = (globalThis as Record<string, unknown>).localStorage;
+  (globalThis as Record<string, unknown>).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  try {
+    const source = (await import("./theme")) as Record<string, unknown>;
+    for (const name of ["readThemeRecord", "setThemeMode", "setThemePick", "pickTheme", "setTypography", "setTextSize", "clearTypography", "refreshThemes", "applyStoredTheme"])
+      assert.equal(typeof source[name], "function", `${SOURCE} exports ${name}`);
+  } finally {
+    if (savedStorage === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+    else (globalThis as Record<string, unknown>).localStorage = savedStorage;
   }
   const offenders: string[] = [];
   for (const file of productFiles()) {
@@ -62,9 +69,6 @@ test("the browser keys are named or opened only through src/lib/theme.ts across 
   }
   assert.deepEqual(offenders, [], "read, validate and write the browser keys through src/lib/theme.ts; allow-list a file only with its why");
   // The three stores' declared owner is that same module, so the declarations and the scan agree.
-  const stores = readFileSync(join(ROOT, "shared/settings/stores.ts"), "utf8");
-  for (const id of ["browser-theme", "browser-typography", "browser-text-size"]) {
-    const line = stores.split("\n").find((l) => l.includes(`"${id}":`)) ?? "";
-    assert.ok(line.includes('owner: "src/lib/theme.ts"'), `${id}'s owner is src/lib/theme.ts`);
-  }
+  const { STORES } = (await import("../../shared/settings/stores")) as { STORES: Record<string, { owner: string }> };
+  for (const id of ["browser-theme", "browser-typography", "browser-text-size"]) assert.equal(STORES[id]?.owner, SOURCE, `${id}'s owner is src/lib/theme.ts`);
 });

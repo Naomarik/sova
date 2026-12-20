@@ -5,13 +5,14 @@
 // factory and its JSX once (cached by content); the tests call the same bindings and form methods the buttons and rows
 // call.
 //
-// Request counts are today's (old files at 7e7ae9a80):
+// Request invariants the screen keeps (one read per route on open; a write sends its own request, not the whole
+// screen's reads; a pick stores this browser's choice only):
 // - ProviderKeys.tsx on mount: GET /api/settings/accounts/keys and GET /api/settings/accounts/antigravity; choosing a
 //   tab sends nothing (localStorage);
 // - AccountsSettings.tsx (Claude seen): GET /api/claude/accounts; ClaudeCliStatusLine: GET /api/settings/claude-status;
 //   a login's Use/Rename is one PATCH, Up/Down one PUT /api/claude/accounts/order (no read back on success; a failed
-//   `run` reads the accounts again); pool keeper/order/pin/return are one PUT/PATCH/POST then GET /api/claude/accounts
-//   (old `act`'s refetch); Add Login and Sign In Again POST /flow then GET accounts; Finish Sign-In POSTs /flow/code
+//   `run` reads the accounts again); pool keeper/order/pin/return are one PUT/PATCH/POST then GET /api/claude/accounts;
+//   Add Login and Sign In Again POST /flow then GET accounts; Finish Sign-In POSTs /flow/code
 //   then GET accounts; Cancel DELETEs /flow (its answer is the accounts info, no GET); a take-back POSTs then reads the
 //   accounts again (takeBacksEnded);
 // - OpenAiAccount.tsx on first open: GET /api/settings/accounts/openai and GET /api/insights/usage; start POSTs
@@ -581,7 +582,7 @@ test("Kit 123: the order list parts move accounts and logins and save the moved 
   assert.deepEqual(writes(two.srv)[0]!.body, { order: ["p-2", "p-free"] }, "the same pool order body as today");
 });
 
-test("request counts are today's: opening Claude reads keys, the Claude accounts, Antigravity and the CLI once; OpenAI adds its account and usage; Antigravity reads again; another parts reads nothing new", async () => {
+test("opening Claude reads keys, the Claude accounts, Antigravity and the CLI once; OpenAI adds its account and usage; Antigravity reads again; another part reads nothing new", async () => {
   const { srv, sc, live } = await setup({
     open: "claude",
     init: { usage: { id: "openai", state: "ok", windows: [], plan: "plus", auth: { kind: "oauth", source: "pi" } } },
@@ -636,9 +637,9 @@ test("choosing a part writes accounts.tab in this browser through the kit field 
   assert.deepEqual(sc.state.ui.claudeFlow[0](), { state: "waiting", url: "https://example" }, "folding a part drops no sign-in");
 });
 
-// D4 + D3: master stores accounts.tab only when the person picks a tab (ProviderKeys.tsx choose:69-76); a link asks
-// with setTab (:55-60) and the Antigravity-off snap calls setTab too, never storing. The first open uses the stored or
-// asked tab without rewriting the store; a click while the screen is still reading still remembers the part.
+// D4 + D3: accounts.tab is stored only when the person picks a tab; a link asks without storing and the Antigravity-off
+// snap opens Claude without storing. The first open uses the stored or asked tab without rewriting the store; a click
+// while the screen is still reading still remembers the part.
 test("D4/D3: a link-asked part and a non-remembering open never write accounts.tab; a user's open still stores it", async () => {
   stored.clear();
   stored.set("sova.settings.accountsTab", "deepseek");
@@ -689,7 +690,7 @@ test("D4/D3: a link-asked part and a non-remembering open never write accounts.t
   } finally {
     sc2.state.reset();
   }
-  // A click made while the screen is still reading still remembers the part (master's tabs are usable while loading).
+  // A click made while the screen is still reading still remembers the part (the tabs are usable while loading).
   stored.clear();
   const srv3 = makeServer();
   const live3 = createAccountsLive(plainCells);
@@ -700,8 +701,8 @@ test("D4/D3: a link-asked part and a non-remembering open never write accounts.t
   sc3.state.reset();
 });
 
-// R1: opening a provider fold while the screen is still reading must not repeat the initial reads (master's tabs
-// usable while loading keep keys / Claude / Antigravity at one read each). Reads are coalesced per endpoint.
+// R1: opening a provider fold while the screen is still reading must not repeat the initial reads (the tabs are
+// usable while loading and keep keys / Claude / Antigravity at one read each). Reads are coalesced per endpoint.
 test("R1: opening a part while the screen is still reading coalesces per endpoint: a key part adds no reads, and OpenAI adds only its own", async () => {
   const timing = { pollMs: 8, usageTryMs: 6, usageTries: 2, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 15 };
   const gated = (srv: Server) => {

@@ -46,9 +46,9 @@ test("the scans read the forms they must refuse", () => {
   for (const s of ["yourFrontDoor(state())", "frontDoor()", "frontDoorExclude"]) assert.equal(readsFrontDoor(s).length, 0, s);
 });
 
-test("the host name is read only through src/lib/mesh.ts's client source across the whole client tree", () => {
-  const source = readFileSync(join(ROOT, SOURCE), "utf8");
-  for (const name of ["selfNameOf", "selfName", "selfLabel"]) assert.match(source, new RegExp(`export (?:const ${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\})`), `${SOURCE} exports ${name}`);
+test("the host name is read only through src/lib/mesh.ts's client source across the whole client tree", async () => {
+  const source = (await import("./mesh")) as Record<string, unknown>;
+  for (const name of ["selfNameOf", "selfName", "selfLabel"]) assert.equal(typeof source[name], "function", `${SOURCE} exports ${name}`);
   const offenders: string[] = [];
   for (const file of productFiles()) {
     const path = rel(file);
@@ -71,9 +71,9 @@ test("the host name is read only through src/lib/mesh.ts's client source across 
   }
 });
 
-test("the front door is read only through src/lib/mesh-front-door.ts over the mesh state across the whole client tree", () => {
-  const doorSource = readFileSync(join(ROOT, DOOR_SOURCE), "utf8");
-  assert.match(doorSource, /export const yourFrontDoor\b/, `${DOOR_SOURCE} exports yourFrontDoor`);
+test("the front door is read only through src/lib/mesh-front-door.ts over the mesh state across the whole client tree", async () => {
+  const doorSource = (await import("./mesh-front-door")) as Record<string, unknown>;
+  assert.equal(typeof doorSource.yourFrontDoor, "function", `${DOOR_SOURCE} exports yourFrontDoor`);
   const offenders: string[] = [];
   for (const file of productFiles()) {
     const path = rel(file);

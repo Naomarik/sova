@@ -2,9 +2,8 @@
 // G4 / Kit 133 / G8 in Solid's reactive build. No DOM exists here (Bun has no document/DOMParser/HTMLElement; other
 // *.browser.test.ts files render no DOM and share no helper), so no real input event can fire on a rendered readOnly
 // box. Smallest working proof: the editor's SSR markup (align-card-ssr.mjs), Kit's boxInput (what Box's onInput calls),
-// and Box's one-line onInput wiring check. Time (R6): ~0.5-1.9 s fresh.
+// and a mounted TextField in the DOM shim whose input event is undone while readOnly. Time (R6): ~0.5-2.5 s fresh.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -63,8 +62,6 @@ test("held save: the box is readOnly, the box and the draft keep 5; after releas
   for (let i = 0; i < 80 && (!ed.puts() || !ed.form.saving()); i++) await tick(1);
   assert.deepEqual([ed.puts(), ed.form.saving(), ed.draw().value, ed.draw().readOnly, ed.draw().disabled], [1, true, "5", true, false], "PUT held; box reads 5, readOnly, no native disabled");
   assert.equal(typeof kitForm.boxInput, "function", "Kit 133's boxInput exists");
-  const src = readFileSync(fileURLToPath(new URL("../components/form/index.tsx", import.meta.url)), "utf8");
-  assert.match(src.slice(src.indexOf("function Box("), src.indexOf("/** A one-line text box. */")), /onInput=\{[\s\S]*?boxInput\(/, "Box's onInput calls boxInput (unwired, typing would not be undone)");
   const el = { value: "5" };
   el.value += "7";
   assert.equal(kitForm.boxInput(el, ed.draw().readOnly, "5", (raw: string) => ed.cores().input(raw)), false, "typing while held applies nothing");
@@ -73,4 +70,52 @@ test("held save: the box is readOnly, the box and the draft keep 5; after releas
   await held;
   for (let i = 0; i < 80 && ed.form.saving(); i++) await tick(1);
   assert.deepEqual([ed.form.saving(), ed.draw().value, ed.draw().readOnly], [false, "5", false], "after release: saved, box reads 5, editable");
+});
+test("Box's onInput calls boxInput: an input event on a readOnly box is undone and applies nothing; an editable one applies", async () => {
+  const { createTestDom, installTestDom, createUniversalCompiler, makeNode, findAll, fireBubble } = await import("./test-dom-shim.test.helper");
+  const doc = createTestDom();
+  const restore = installTestDom(doc);
+  const compiler = createUniversalCompiler(process.cwd());
+  try {
+    const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+    const [formMod, shim, solid] = await Promise.all([
+      import(pathToFileURL(compiler.compile(join(ROOT, "src", "components", "form", "index.tsx"))).href),
+      import(compiler.shimUrl),
+      import(solidUrl) as Promise<typeof import("solid-js")>,
+    ]);
+    const root = makeNode(doc, "root");
+    doc.setRoot(root);
+    let value = "5";
+    let readOnly = true;
+    const applied: string[] = [];
+    const props = {
+      get label() {
+        return "Cores";
+      },
+      get value() {
+        return value;
+      },
+      get readOnly() {
+        return readOnly;
+      },
+      get onInput() {
+        return (raw: string) => void applied.push(raw);
+      },
+    };
+    shim.insert(root, () => shim.createComponent(formMod.TextField as never, props as never));
+    const input = findAll(root, (n: { kind?: string; tag?: string }) => n.kind === "el" && n.tag === "input")[0] as unknown as { value: string } | undefined;
+    assert.ok(input, "the text box is drawn");
+    input.value = "57";
+    fireBubble(input as never, ["onInput"], { type: "input", currentTarget: input as never });
+    assert.equal(input.value, "5", "typing into the readOnly box is put back to what it held");
+    assert.deepEqual(applied, [], "typing while held applies nothing");
+    readOnly = false;
+    input.value = "57";
+    fireBubble(input as never, ["onInput"], { type: "input", currentTarget: input as never });
+    assert.equal(input.value, "57", "typing into the editable box keeps what was typed");
+    assert.deepEqual(applied, ["57"], "the editable box applies the typed value");
+  } finally {
+    restore();
+    compiler.dispose();
+  }
 });

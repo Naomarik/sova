@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import ts from "typescript";
 import { SCREENS, isSetting, type Screen } from "../../../shared/settings/declare";
 import type { Page } from "../../../shared/settings-kit";
 import { settingsList } from "../../../shared/settings/index";
@@ -124,12 +125,64 @@ test("FR-8: placedSettings is the settings Kit's sectionIds places on every page
   }
   // The frame's screen-chunk table loads a kit-drawn screen's page and hands the page's placed set over only while the
   // kit draws that screen: a hand-drawn screen's page is placeholders, and handing it over would say it places
-  // nothing. A screen that becomes kit-drawn adds its page import to its entry in the same change that adds it to
-  // KIT_DRAWN (this test names it).
-  const src = readFileSync(new URL("../../components/settings/screens.tsx", import.meta.url), "utf8");
+  // nothing. Read from the table's syntax tree: each entry imports its own page, and its spread `placed` is guarded
+  // by kitDraws("<screen>") over placedSettings(p.PAGE).
+  const table = new URL("../../components/settings/screens.tsx", import.meta.url);
+  const source = ts.createSourceFile(table.pathname, readFileSync(table, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let entries: ts.ObjectLiteralExpression | undefined;
+  const findTable = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "SCREEN_CHUNKS" && node.initializer && ts.isObjectLiteralExpression(node.initializer)) entries = node.initializer;
+    if (!entries) ts.forEachChild(node, findTable);
+  };
+  findTable(source);
+  assert.ok(entries, "screens.tsx has its SCREEN_CHUNKS table");
+  const entryOf = (screen: Screen): ts.Node => {
+    for (const p of entries!.properties) {
+      if (!ts.isPropertyAssignment(p)) continue;
+      const name = ts.isStringLiteralLike(p.name) ? p.name.text : ts.isIdentifier(p.name) ? p.name.text : undefined;
+      if (name === screen) {
+        const init = ts.isArrowFunction(p.initializer) || ts.isFunctionExpression(p.initializer) ? p.initializer.body : p.initializer;
+        return init;
+      }
+    }
+    assert.fail(`${screen}: no entry in SCREEN_CHUNKS`);
+  };
   for (const screen of SCREENS) {
-    const loadsPage = src.includes(`settings-pages/${screen}"`);
+    const entry = entryOf(screen);
+    let loadsPage = false;
+    let kitDrawsPlaced = false;
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.endsWith(`settings-pages/${screen}`))
+        loadsPage = true;
+      const unparenthesized = ts.isParenthesizedExpression(node) ? node.expression : null;
+      const spread = ts.isSpreadAssignment(node) ? node : null;
+      const expr = spread ? (ts.isParenthesizedExpression(spread.expression) ? spread.expression.expression : spread.expression) : unparenthesized;
+      if (
+        spread &&
+        expr &&
+        ts.isConditionalExpression(expr) &&
+        ts.isCallExpression(expr.condition) &&
+        ts.isIdentifier(expr.condition.expression) &&
+        expr.condition.expression.text === "kitDraws" &&
+        expr.condition.arguments[0] &&
+        ts.isStringLiteralLike(expr.condition.arguments[0]) &&
+        expr.condition.arguments[0].text === screen &&
+        ts.isObjectLiteralExpression(expr.whenTrue) &&
+        expr.whenTrue.properties.some(
+          (p) =>
+            ts.isPropertyAssignment(p) &&
+            ts.isIdentifier(p.name) &&
+            p.name.text === "placed" &&
+            ts.isCallExpression(p.initializer) &&
+            ts.isIdentifier(p.initializer.expression) &&
+            p.initializer.expression.text === "placedSettings",
+        )
+      )
+        kitDrawsPlaced = true;
+      ts.forEachChild(node, visit);
+    };
+    visit(entry);
     if (KIT_DRAWN.has(screen)) assert.ok(loadsPage, `${screen} is kit-drawn: its entry in screens.tsx must load its page for the head's placed set`);
-    if (loadsPage) assert.ok(src.includes(`kitDraws("${screen}")`), `${screen}: its entry hands the page's placed set only while kitDraws("${screen}") is true`);
+    assert.ok(kitDrawsPlaced, `${screen}: its entry hands the page's placed set over only while kitDraws("${screen}") is true`);
   }
 });

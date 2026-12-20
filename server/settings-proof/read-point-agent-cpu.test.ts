@@ -55,7 +55,16 @@ describe("general.agent-cpu's read point follows every write", () => {
   test("the store is the one the declarations name, its owner the read point's module", () => {
     assert.equal(DECL.store, "agent-cpu");
     assert.equal((STORES["agent-cpu"] as Store).owner, "server/agent-cpu.ts");
-    assert.match(readFileSync(join(import.meta.dirname, "..", "agent-cpu.ts"), "utf8"), /saved\(\): number \| null \{\s*return agentCpuInForce\(this\.file\(\)\)\["general\.agent-cpu"\]\.value;/, "AgentCpu.saved reads through the read point");
+    // saved() answers the read point's value in force: a file written behind the writer (no cpu.set) is what it
+    // returns, and a stored number the read point refuses (0) is off, as the read point says.
+    writeFileSync(FILE(), JSON.stringify({ maxCores: 2 }));
+    assert.equal(agentCpuInForce()[ID].value, 2);
+    assert.equal(cpu.saved(), 2, "saved() answers the read point's value in force");
+    // Divergent: the stored document holds 0, which the read point refuses as the default off.
+    writeFileSync(FILE(), JSON.stringify({ maxCores: 0 }));
+    assert.equal(JSON.parse(readFileSync(FILE(), "utf8")).maxCores, 0, "the stored document holds the refused number");
+    assert.deepEqual(agentCpuInForce()[ID], { value: null, why: "default", stored: undefined });
+    assert.equal(cpu.saved(), null, "saved() answers the read point's value in force, not the stored number it refuses");
   });
 
   for (const [a, b] of pairs([null, 1, 4]))

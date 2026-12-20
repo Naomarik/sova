@@ -6,7 +6,6 @@
 // compiler (align-card-ssr, no shared cache between processes) once per run; the live factory itself is plain cells
 // and a fake server.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { FireworksCheckStatus, ModelCheckStatus, ModelInfo } from "../../shared/protocol";
 import type { ProviderLimitsInfo } from "../../shared/provider-limits";
@@ -49,7 +48,7 @@ function fakeServer() {
   return { s, t };
 }
 
-test("visit end: Kit's endVisit with the page's actions clears a failed save's reason; leaving and reopening clears the screen's action reasons; PageView gets both actions and the list drawer", async () => {
+test("visit end: Kit's endVisit with the page's actions clears a failed save's reason; leaving and reopening clears the screen's action reasons", async () => {
   resetModelsState();
   const { s, t } = fakeServer();
   const live = createModelsLive({ transport: t, cells: plainCells, join: () => {}, now: () => NOW, setTimer: () => 0, clearTimer: () => {} });
@@ -84,11 +83,65 @@ test("visit end: Kit's endVisit with the page's actions clears a failed save's r
   assert.equal(modelsLiveState.checkError(), null);
   assert.equal(modelsLiveState.fireworksAskError(), null);
   assert.equal(modelsLiveState.fireworksLoadError(), null);
+});
 
-  // Wiring: ModelsPanel hands PageView its two actions and its row drawers (Kit 88/99/138).
-  const source = readFileSync(new URL("../components/ModelsSettings.tsx", import.meta.url), "utf8");
-  const panel = source.slice(source.indexOf("<PageView"));
-  assert.match(panel, /\bactions=\{MODELS_ACTIONS\}/, "PageView receives the page's actions (Kit's endVisit clears their errors and confirms)");
-  assert.match(panel, /\browDrawers=\{MODELS_ROW_DRAWERS\}/, "PageView receives the screen's row drawers (Kit item 138)");
-  assert.match(source, /export const MODELS_ACTIONS = \{\s*"models\.check-ollama": modelsLive\.checkOllamaAction,\s*"models\.check-fireworks": modelsLive\.checkFireworksAction,/);
+test("ModelsPanel hands PageView its actions and row drawers: the SSR render draws the loaded rows and actions, and its exports hold the live bindings", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).split("?")[0]!;
+    const method = init?.method ?? "GET";
+    if (url === "/api/settings/models") return Response.json(method === "PUT" ? JSON.parse(String(init?.body)) : POLICY);
+    if (url === "/api/settings/provider-limits") return Response.json(LIMITS);
+    if (url === "/api/models") return Response.json([MODEL]);
+    if (url === "/api/settings/models/check") return Response.json(CHECK);
+    if (url === "/api/settings/models/check/fireworks") return Response.json(FW);
+    if (url === "/api/settings/accounts/keys") return Response.json(KEYS);
+    if (url === "/api/claude/accounts") return Response.json(CLAUDE);
+    return new Response("no route", { status: 404 });
+  }) as typeof fetch;
+  try {
+    const { modelsLive } = await import("./models-draft");
+    await modelsLive.open();
+    const { renderToString } = await import("solid-js/web");
+    const mod = (await importSsr(new URL("../components/ModelsSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {
+      ModelsPanel(): unknown;
+      MODELS_ACTIONS: Record<string, unknown>;
+      MODELS_ROW_DRAWERS: { list?: unknown };
+    };
+    assert.equal(mod.MODELS_ACTIONS["models.check-ollama"], modelsLive.checkOllamaAction, "the screen's actions map holds the live Ollama check binding");
+    assert.equal(mod.MODELS_ACTIONS["models.check-fireworks"], modelsLive.checkFireworksAction, "the screen's actions map holds the live Fireworks check binding");
+    assert.equal(typeof mod.MODELS_ROW_DRAWERS.list, "function", "the screen's row drawers map holds the list drawer");
+    const out = renderToString((() => mod.ModelsPanel()) as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+    assert.ok(out.includes('data-item="frame:models#form"'), "the kit page is drawn");
+    assert.ok(out.includes('data-item="models.list"'), "the provider list is drawn");
+    assert.ok(out.includes('data-item="models.check-ollama"'), "the Ollama check row is drawn");
+    assert.ok(out.includes('data-item="models.check-fireworks"'), "the Fireworks check row is drawn");
+    // The props ModelsPanel hands PageView, read from its syntax tree.
+    const ts = (await import("typescript")).default;
+    const { readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const file = fileURLToPath(new URL("../components/ModelsSettings.tsx", import.meta.url));
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const handed: string[] = [];
+    const visit = (node: import("typescript").Node): void => {
+      if (
+        ts.isJsxAttribute(node) &&
+        ts.isIdentifier(node.name) &&
+        (node.name.text === "actions" || node.name.text === "rowDrawers") &&
+        node.initializer &&
+        ts.isJsxExpression(node.initializer) &&
+        node.initializer.expression &&
+        ts.isIdentifier(node.initializer.expression)
+      )
+        handed.push(`${node.name.text}=${node.initializer.expression.text}`);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    assert.ok(handed.includes("actions=MODELS_ACTIONS"), "PageView receives the page's actions (Kit's endVisit clears their errors and confirms)");
+    assert.ok(handed.includes("rowDrawers=MODELS_ROW_DRAWERS"), "PageView receives the screen's row drawers (Kit item 138)");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

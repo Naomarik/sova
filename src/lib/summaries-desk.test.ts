@@ -16,7 +16,7 @@
 // Time (R6): about 0.6 s fresh alone once the shared SSR compile cache is warm.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AutoTitleOutcome, DelegateOptions, SessionTitleSettings, SessionTitleSettingsInfo, SummarizerSettings, SummarizerSettingsInfo } from "../../shared/protocol";
 import type { SummariesModelList } from "./summaries-state";
@@ -400,7 +400,7 @@ test("the real SummariesSettings component hands PageView its forms, views, edit
   state.setSummariesModelList(list.port);
   await draft.openSummaries();
   const compUrl = pathToFileURL(compileSsr(fileURLToPath(new URL("../components/SummariesSettings.tsx", import.meta.url)))).href;
-  const comp = (await import(compUrl)) as { SummariesSettings(): unknown };
+  const comp = (await import(compUrl)) as { SummariesSettings(): unknown; SUMMARIES_OFFER: unknown; SUMMARIES_ACTIONS: Record<string, unknown> };
   const out = html(() => comp.SummariesSettings());
   assert.ok(out.includes('data-item="frame:summaries#form"'), "the kit page is drawn");
   assert.ok(out.includes('data-item="summaries.line-models#primary"'), "the summary line's primary model row is drawn");
@@ -408,12 +408,51 @@ test("the real SummariesSettings component hands PageView its forms, views, edit
   assert.ok(out.includes('data-item="summaries.long-titles"'), "the Long titles fact row is drawn (rowDrawers.fact)");
   assert.ok(out.includes('data-item="summaries.titles-primary#reset"'), "the Reset button is drawn (rowDrawers.reset)");
   assert.ok(out.includes('data-item="summaries.shorten-titles"'), "the Shorten ButtonRow is drawn");
-  // The offer and actions are handed to PageView (the row drawers' render above proves the props that throw when
-  // missing are passed; these two don't throw, so the component's source holds them).
-  const source = readFileSync(fileURLToPath(new URL("../components/SummariesSettings.tsx", import.meta.url)), "utf8");
-  assert.ok(source.includes("offer={SUMMARIES_OFFER}"), "PageView gets the screen's live offer read");
-  assert.ok(source.includes("actions={SUMMARIES_ACTIONS}"), "PageView gets the page's actions, so endVisit clears the Shorten error");
+  // The offer and actions the screen exports are the live module's own (the mounted test below proves PageView gets them).
+  assert.equal(comp.SUMMARIES_OFFER, draft.summariesOffer, "the exported offer is the live factory's read");
+  assert.equal(comp.SUMMARIES_ACTIONS["summaries.shorten-titles"], draft.shortenAction, "the exported actions hold the live Shorten binding");
   state.setSummariesModelList(null);
+});
+
+test("the mounted SummariesSettings hands PageView its live offer and actions: a failed options read draws the couldn't-check banner, and the visit's end clears the Shorten error", async () => {
+  server.s.summarizerFail = false;
+  server.s.titlesFail = false;
+  server.s.dryFail = null;
+  server.s.pressFail = null;
+  state.setSummariesModelList(null);
+  const { createTestDom, installTestDom, createUniversalCompiler, makeNode, findAll } = await import("./test-dom-shim.test.helper");
+  const doc = createTestDom();
+  const restore = installTestDom(doc);
+  const compiler = createUniversalCompiler(process.cwd());
+  try {
+    const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+    const [mod, shim, solid] = await Promise.all([
+      import(pathToFileURL(compiler.compile(join(import.meta.dirname, "..", "components", "SummariesSettings.tsx"))).href),
+      import(compiler.shimUrl),
+      import(solidUrl) as Promise<typeof import("solid-js")>,
+    ]);
+    const root = makeNode(doc, "root");
+    doc.setRoot(root);
+    let dispose!: () => void;
+    solid.createRoot((d) => {
+      dispose = d;
+      shim.insert(root, () => shim.createComponent(mod.SummariesSettings as never, {}));
+    });
+    const mark = (id: string) => findAll(root, (n: { kind?: string; props?: Record<string, unknown> }) => n.kind === "el" && n.props?.["data-item"] === id);
+    const end = Date.now() + 3000;
+    while (mark("summaries.titles-primary#options-unchecked").length === 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 5));
+    assert.ok(mark("summaries.titles-primary#options-unchecked").length > 0, "a failed delegate-options read draws the couldn't-check banner through the screen's live offer read");
+    server.s.pressFail = { status: 422, error: "The model couldn't answer" };
+    await draft.pressShorten();
+    assert.equal(draft.shortenAction.error()?.message, "The model couldn't answer");
+    dispose();
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+    assert.equal(draft.shortenAction.error(), null, "the mounted page's visit end cleared the Shorten error (PageView was handed the screen's actions)");
+  } finally {
+    server.s.pressFail = null;
+    restore();
+    compiler.dispose();
+  }
 });
 
 test("S1: the Long titles count draws before its hint, as master (SessionTitleSettings.tsx:221-225)", async () => {

@@ -13,7 +13,6 @@
 // Time (R6): 0.5-1.3 s fresh on a quiet machine, 2.0-2.3 s under load 85: the screen's TSX compiled for Solid's SSR
 // build (cached by content in .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import type { VoiceStatus } from "../../shared/protocol";
@@ -632,13 +631,15 @@ test("W4: reset() clears every other per-item field (targetModel, targetLabel, m
     // setupMode: the next default Setup press sends the GPU mode, not the CPU mode chosen before.
     await sc.actions["voice.setup"]!.press(() => Promise.resolve(true));
     assert.equal(installs.at(-1), JSON.stringify({ backend: "gpu" }), "reset clears setupMode: the default GPU mode is used");
-    // clipUpload and pendingClip are cleared by their own action's finally; their reset lines are checked from source.
-    const src = readFileSync(new URL("./voice-screen.tsx", import.meta.url), "utf8");
-    const body = /const resetItemState = \(\): void => \{([\s\S]*?)\n  \};/.exec(src)?.[1] ?? "";
-    assert.ok(body, "voice-screen's resetItemState is found");
-    for (const line of ["setClipUpload(null)", "setPendingClip(null)"]) {
-      assert.ok(body.includes(line), `resetItemState clears ${line} (its run's finally clears it too)`);
-    }
+    // clipUpload and pendingClip are cleared: with no clip kept, Test Microphone and Calibrate refuse and write nothing.
+    const beforeClipPresses = calls.length;
+    assert.equal((await sc.actions["voice.test-mic"]!.press(() => Promise.resolve(true))).status, "refused");
+    assert.equal((await sc.actions["voice.calibrate"]!.press(() => Promise.resolve(true))).status, "refused");
+    assert.deepEqual(
+      calls.slice(beforeClipPresses).filter((c) => c.startsWith("POST /api/voice/transcribe") || c.startsWith("PUT /api/voice/calibration/clips/")),
+      [],
+      "no pending clip is transcribed or uploaded after a reset",
+    );
   } finally {
     for (const [k, d] of Object.entries(saved)) {
       if (d) Object.defineProperty(g, k, d);

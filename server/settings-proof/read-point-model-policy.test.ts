@@ -20,7 +20,6 @@ import { isAction, isSetting, placesOf, settingsList, STORES, type Setting, type
 import type { ModelPolicy } from "../../shared/protocol";
 import { EMPTY_POLICY, modelAllowed, modelDenial, modelPolicyInForce, readModelPolicy, writeModelPolicy, type ModelPolicyInForce } from "../model-policy";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
-import { reachableBody } from "./function-body.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond, setAt } from "./read-point.test.helper";
 
 type Id = keyof ModelPolicyInForce;
@@ -254,11 +253,24 @@ describe("the model policy's read point says what is stored and why", () => {
 });
 
 describe("one reader in the owner: readModelPolicy goes through the read point (desk S1)", () => {
-  test("readModelPolicy opens no file itself or through a helper; it answers through modelPolicyInForce", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "..", "server", "model-policy.ts"), "utf8");
-    const body = reachableBody(source, "readModelPolicy", ["modelPolicyInForce"]);
-    assert.match(body, /modelPolicyInForce\(/, "readModelPolicy calls the read point");
-    assert.ok(!/readFileSync|JSON\.parse|\bread\(|\breadDoc\(/.test(body), `readModelPolicy opens no file itself or through a helper:\n${body}`);
+  test("readModelPolicy answers through modelPolicyInForce, seeing a file changed behind it afresh", () => {
+    rmSync(LEGACY(), { force: true });
+    const a = { version: 1, disabledProviders: ["anthropic"], disabledModels: ["anthropic/claude"], subagentDisabledProviders: ["zai"], subagentDisabledModels: ["zai/glm-5.3"] };
+    writeFileSync(FILE(), JSON.stringify(a));
+    for (const id of IDS) assert.deepEqual(readModelPolicy()[FIELD[id]], modelPolicyInForce()[id].value, `${FIELD[id]} answers the read point's value in force`);
+    assert.deepEqual(readModelPolicy(), { disabledProviders: a.disabledProviders, disabledModels: a.disabledModels, subagentDisabledProviders: a.subagentDisabledProviders, subagentDisabledModels: a.subagentDisabledModels });
+    writeFileSync(FILE(), JSON.stringify({ ...a, disabledProviders: ["openai"] }));
+    assert.deepEqual(readModelPolicy().disabledProviders, ["openai"], "a later write is seen at the next readModelPolicy()");
+    // Divergent: the stored file names a subagent provider list the read point refuses as stored, so nothing is off.
+    writeFileSync(FILE(), JSON.stringify({ version: 1, disabledProviders: "nope", subagentDisabledProviders: ["zai"] }));
+    assert.deepEqual(JSON.parse(readFileSync(FILE(), "utf8")), { version: 1, disabledProviders: "nope", subagentDisabledProviders: ["zai"] }, "the stored document names zai");
+    assert.deepEqual(readModelPolicy(), EMPTY_POLICY, "readModelPolicy answers the read point's default, not the refused stored list");
+    // Divergent: the primary file is missing and the old helpers file is inherited (value in force, nothing stored).
+    rmSync(FILE(), { force: true });
+    writeFileSync(LEGACY(), JSON.stringify(LEGACY_POLICY));
+    assert.equal(modelPolicyInForce()["models.subagent-providers-off"].stored, undefined);
+    assert.equal(modelPolicyInForce()["models.subagent-providers-off"].why, "inherited");
+    assert.deepEqual(readModelPolicy().subagentDisabledProviders, ["legacy-provider"], "readModelPolicy answers the inherited value in force");
   });
 });
 

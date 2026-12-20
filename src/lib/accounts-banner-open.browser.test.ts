@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import ts from "typescript";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const server = { loginKinds: "all" as "all" | "api-keys", accountsReads: 0 };
@@ -129,11 +130,24 @@ test("an already-open Accounts page takes a change saved elsewhere at the app's 
   }
 });
 
+/** Whether a `.tsx` module calls `name`, or calls it with `argCallee(...)` as its first argument, read from its syntax tree. */
+function callsFunction(file: URL, name: string, argCallee?: string): boolean {
+  const source = ts.createSourceFile(file.pathname, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) {
+      const arg = node.arguments[0];
+      if (argCallee === undefined || (arg && ts.isCallExpression(arg) && ts.isIdentifier(arg.expression) && arg.expression.text === argCallee)) found = true;
+    }
+    if (!found) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 test("Settings → Accounts follows the setting with these very reads", () => {
   // The rebuilt screen (src/components/AccountsSettings.tsx, src/lib/accounts-part-claude.tsx): the same follow and the
   // same banner drawn from keysOnlyNote over the pool the Claude part read (ACC-017).
-  const src = readFileSync(new URL("../components/AccountsSettings.tsx", import.meta.url), "utf8");
-  assert.match(src, /\n\s*followMeshSubscriptions\(\(\) => \{/, "the page re-reads its accounts when the setting changes");
-  const screen = readFileSync(new URL("./accounts-part-claude.tsx", import.meta.url), "utf8");
-  assert.match(screen, /keysOnlyNote\(pl\(\)\)/, "the banner is keysOnlyNote over the pool the page read");
+  assert.ok(callsFunction(new URL("../components/AccountsSettings.tsx", import.meta.url), "followMeshSubscriptions"), "the page re-reads its accounts when the setting changes");
+  assert.ok(callsFunction(new URL("./accounts-part-claude.tsx", import.meta.url), "keysOnlyNote", "pl"), "the banner is keysOnlyNote over the pool the page read");
 });

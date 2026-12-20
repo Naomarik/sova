@@ -4,7 +4,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, test } from "node:test";
+import ts from "typescript";
 import { createEffect, createRoot } from "solid-js";
 import type { ClaudeCatalogInfo, DelegateOptions } from "../../shared/protocol";
 import { mergeClaudeCatalog } from "../../pi-config/extensions/claude-code/catalog.ts";
@@ -165,7 +167,31 @@ test("readers on one screen share one delegate-options request; the last reader 
   await new Promise((r) => setTimeout(r, 0));
 });
 
-test("every screen with model rows reads them through the live list", () => {
+/** Whether a module calls `name` (read from its syntax tree, so formatting or a rename elsewhere doesn't break it). */
+function callsFunction(file: string, name: string): boolean {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) found = true;
+    if (!found) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+/** Whether a `.tsx` module draws the JSX component `name`. */
+function usesJsx(file: string, name: string): boolean {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName) && node.tagName.text === name) found = true;
+    if (!found) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+test("every screen with model rows reads them through the live list", async () => {
   const src = join(import.meta.dirname, "..");
   const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
@@ -173,9 +199,32 @@ test("every screen with model rows reads them through the live list", () => {
   });
   const direct = files(src).filter((f) => /\bgetDelegateOptions\b/.test(readFileSync(f, "utf8"))).map((f) => f.slice(src.length + 1)).sort();
   assert.deepEqual(direct, ["lib/api.ts", "lib/claude-catalog.ts"], "a screen that calls getDelegateOptions itself needs its tab reopened to see a new model");
-  // Profiles' rebuilt screen draws its model rows through the kit's ModelWorkerRow, whose worker core takes the shared
-  // live read (src/components/form/model-worker-core.tsx); the screen's own offer read is profiles-live's.
-  for (const screen of ["OverseerSettings", "SummariesSettings"])
-    assert.match(readFileSync(join(src, "components", `${screen}.tsx`), "utf8"), /= liveDelegateOptions\(\);/, screen);
-  assert.match(readFileSync(join(src, "lib", "profiles-worker-details.tsx"), "utf8"), /<ModelWorkerRow /, "Profiles rows take the kit's live delegate-options read");
+  // The screens' own offer reads follow the shared live read: Summaries exports the live module's own offer, Overseer's
+  // offer factory follows the live options' error and retry, and both components take liveDelegateOptions(); Profiles'
+  // rows are the kit's ModelWorkerRow over the shared read.
+  const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+  const server = (p: string) => pathToFileURL(join(ROOT, "node_modules", p)).href;
+  const resolveBare = (s: string) => (s === "solid-js" ? server("solid-js/dist/server.js") : s === "solid-js/web" ? server("solid-js/web/dist/server.js") : import.meta.resolve(s));
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const summariesMod = (await importSsr(new URL("../components/SummariesSettings.tsx", import.meta.url), resolveBare)) as { SUMMARIES_OFFER: unknown };
+  const summariesDraft = await import("./summaries-draft");
+  assert.equal(summariesMod.SUMMARIES_OFFER, summariesDraft.summariesOffer, "Summaries' exported offer is the live module's own read");
+  const overseerMod = (await importSsr(new URL("../components/OverseerSettings.tsx", import.meta.url), resolveBare)) as {
+    makeOverseerOffer(source: { form: () => { loaded: () => boolean; loadError: () => string | null } }, live: unknown): { failed: () => boolean; retry: () => void };
+  };
+  const options = Object.assign(() => undefined, { error: undefined as unknown });
+  let retries = 0;
+  const offer = overseerMod.makeOverseerOffer(
+    { form: () => ({ loaded: () => true, loadError: () => null }) },
+    [options, { refetch: () => void retries++ }] as never,
+  );
+  assert.equal(offer.failed(), false, "no options error: no couldn't-check banner");
+  options.error = new Error("down");
+  assert.equal(offer.failed(), true, "the options error shows the couldn't-check banner");
+  offer.retry();
+  assert.equal(retries, 1, "Check Again refetches the shared live read");
+  assert.ok(callsFunction(join(src, "components", "OverseerSettings.tsx"), "liveDelegateOptions"), "OverseerSettings takes the shared live delegate-options read");
+  assert.ok(callsFunction(join(src, "components", "SummariesSettings.tsx"), "liveDelegateOptions"), "SummariesSettings takes the shared live delegate-options read");
+  assert.ok(usesJsx(join(src, "lib", "profiles-worker-details.tsx"), "ModelWorkerRow"), "Profiles rows take the kit's live delegate-options read");
 });

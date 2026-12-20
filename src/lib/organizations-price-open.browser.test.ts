@@ -9,7 +9,6 @@
 // (the form's reset) reads nothing. The last test holds src/components/BatonSettings.tsx to these very reads.
 // Time (R6): well under a second.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { PricedPick } from "../../shared/project-assistant";
 import { priceLine } from "./assistant-price";
@@ -157,10 +156,46 @@ test("closing Settings (the form's reset) reads the price not again", async () =
   }
 });
 
-test("Settings → Hand-off defaults makes its price, opens and follows the saves with these very reads", () => {
-  const src = readFileSync(new URL("../components/BatonSettings.tsx", import.meta.url), "utf8");
-  assert.match(src, /createFact\(ORGANIZATIONS\["organizations\.assistant-price"\], readAssistantPrice, pageTransport, solidCells, \{\s*draft: priceDraft\(pick\(\)\),\s*failed: PRICE_READ_FAILED,\s*\}\)/, "the price fact, its draft word from the pick on screen and its own words for a failed read");
-  const section = src.slice(src.indexOf("export function BatonSettingsSection"));
-  assert.match(section, /\n\s*reloadPriceOnSave\(pick\(\), price\);/, "the page reads the price again after a save that changes the default");
-  assert.match(section, /onMount\(\(\) => \{\s*void organizationsForm\.load\(\);\s*void price\.reload\(\);\s*\}\);/, "on mount: the form's load and the price's read");
+test("Settings → Hand-off defaults makes its price, opens and follows the saves with these very reads", async () => {
+  const { createTestDom, installTestDom, createUniversalCompiler, makeNode, findAll, textOf } = await import("./test-dom-shim.test.helper");
+  const { pathToFileURL } = await import("node:url");
+  const { join } = await import("node:path");
+  const doc = createTestDom();
+  const restore = installTestDom(doc);
+  const compiler = createUniversalCompiler(process.cwd());
+  try {
+    const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+    const [mod, shim, solid] = await Promise.all([
+      import(pathToFileURL(compiler.compile(join(import.meta.dirname, "..", "components", "BatonSettings.tsx"))).href),
+      import(compiler.shimUrl),
+      import(solidUrl) as Promise<typeof import("solid-js")>,
+    ]);
+    const root = makeNode(doc, "root");
+    doc.setRoot(root);
+    let dispose!: () => void;
+    solid.createRoot((d) => {
+      dispose = d;
+      shim.insert(root, () => shim.createComponent(mod.BatonSettingsSection as never, {}));
+    });
+    const priceRow = () => findAll(root, (n: { kind?: string; props?: Record<string, unknown> }) => n.kind === "el" && n.props?.["data-item"] === "organizations.assistant-price")[0];
+    const until = async (what: string, ok: () => boolean): Promise<void> => {
+      const end = Date.now() + 3000;
+      while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 5));
+      assert.ok(ok(), what);
+    };
+    const initialPrice = priceLine(server.assistant as PricedPick | null);
+    await until("the mounted price row shows the saved default's price", () => !!priceRow() && textOf(priceRow() as never).includes(initialPrice));
+    // The screen follows a save that changes the default: its price fact reads the route again and the row shows it.
+    const nextModel = server.assistant?.model === "anthropic/claude-opus-5-5" ? "zai/glm-5.3" : "anthropic/claude-opus-5-5";
+    const nextPrice = nextModel === "anthropic/claude-opus-5-5" ? "$5 in / $25 out per million tokens" : "$1 in / $2 out per million tokens";
+    pick().pick({ model: nextModel });
+    await settle();
+    assert.deepEqual(await organizationsForm.save(), { status: "saved", notes: [] });
+    await until("the mounted price row shows the new default's price", () => !!priceRow() && textOf(priceRow() as never).includes(nextPrice));
+    dispose();
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  } finally {
+    restore();
+    compiler.dispose();
+  }
 });

@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import ts from "typescript";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const server = {
@@ -214,13 +215,22 @@ test("an already-open Accounts page follows changed subscriptions alone, without
   }
 });
 
+/** Whether a `.tsx` module calls `name`, read from its syntax tree (formatting or a rename elsewhere doesn't break it). */
+function callsFunction(file: URL, name: string): boolean {
+  const source = ts.createSourceFile(file.pathname, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) found = true;
+    if (!found) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 test("the Accounts screen's own modules use these follows", () => {
   // The rebuilt screen (src/components/AccountsSettings.tsx): the same four reads' follows, wired to its live parts.
-  const settings = readFileSync(new URL("../components/AccountsSettings.tsx", import.meta.url), "utf8");
-  assert.match(settings, /\n\s*followMeshHostName\(refetchClaude\);/);
-  assert.match(settings, /\n\s*followMeshSubscriptions\(\(\) => \{/);
-  assert.match(settings, /\n\s*followMeshLogins\(\(\) => \{/);
-  assert.match(settings, /\n\s*followAccountSetupSubscriptions\(\);/);
-  const setup = readFileSync(new URL("./account-setup.ts", import.meta.url), "utf8");
-  assert.match(setup, /followMeshSubscriptions\(\(\) => void readAccountSetup\(\)\)/);
+  const settings = new URL("../components/AccountsSettings.tsx", import.meta.url);
+  for (const name of ["followMeshHostName", "followMeshSubscriptions", "followMeshLogins", "followAccountSetupSubscriptions"])
+    assert.ok(callsFunction(settings, name), `AccountsSettings calls ${name}`);
+  assert.ok(callsFunction(new URL("./account-setup.ts", import.meta.url), "followMeshSubscriptions"), "account setup follows subscriptions");
 });

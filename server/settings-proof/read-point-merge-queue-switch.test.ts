@@ -19,7 +19,6 @@ import { servedKey } from "../merge-queue/served";
 import { projectKey } from "../merge-queue/store";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
 import { handEdit, importersOf, productSources, reachBeyond } from "./read-point.test.helper";
-import { reachableBody } from "./function-body.test.helper";
 
 type Id = keyof MergeQueueSwitchInForce;
 const ID = "merge-queue.on";
@@ -188,9 +187,21 @@ describe("the merge queue's switch has one read point", () => {
   });
 
   test("QueueSwitch.isOn answers through queueSwitchInForce, never opening the file on its own", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "..", "server", "merge-queue", "switch.ts"), "utf8");
-    const body = reachableBody(source, "isOn", ["queueSwitchInForce"]);
-    assert.match(body, /queueSwitchInForce\(/, "QueueSwitch.isOn calls the read point");
-    assert.ok(!/readFileSync|JSON\.parse|switchDoc\(/.test(body), `QueueSwitch.isOn opens no file itself or through a helper:\n${body}`);
+    const base = freshBase();
+    const root = freshRoot();
+    const sw = new QueueSwitch(base);
+    writeFileOf(base, root, JSON.stringify({ v: 1, on: false, at: "t1" }));
+    assert.equal(queueSwitchInForce(root, base)[ID].value, false);
+    assert.equal(sw.isOn(root), false, "isOn answers the read point's value in force");
+    writeFileOf(base, root, JSON.stringify({ v: 1, on: true, at: "t2" }));
+    assert.equal(queueSwitchInForce(root, base)[ID].value, true);
+    assert.equal(sw.isOn(root), true, "a later write to the same file is seen at the next isOn");
+    // Divergent: a refused version says off in the file, while the read point holds the default on.
+    writeFileOf(base, root, JSON.stringify({ v: 2, on: false, at: "t3" }));
+    assert.equal((JSON.parse(readFileSync(fileOf(base, root), "utf8")) as { on: boolean }).on, false, "the stored document says off");
+    assert.deepEqual(queueSwitchInForce(root, base)[ID], { value: true, why: "default", stored: undefined });
+    assert.equal(sw.isOn(root), true, "isOn answers the read point's default, not the refused stored off");
+    rmSync(fileOf(base, root));
+    assert.equal(sw.isOn(root), true, "no file: on");
   });
 });

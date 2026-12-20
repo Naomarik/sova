@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import ts from "typescript";
 import { CONTEXTS, isAction, isFact, SCREENS, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
 import { readParity } from "../../shared/settings/parity-files.test.helper";
@@ -19,6 +20,73 @@ const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = readRegistry("pending", "pending");
 const reviewedNone: string[] = readRegistry("none", "none");
 const reviewedRestarts: string[] = readRegistry("restart", "restart");
+
+interface ProveCall {
+  call: "proveOnePlace" | "proveOneEffect";
+  id: string;
+  context: string;
+  by: string;
+  /** The `why` of the proof's own `restart`, when it gives one. */
+  restart?: string;
+}
+
+/** Every proveOnePlace / proveOneEffect call a proof test file makes, read from its syntax tree: setting id, place, module, restart reason. */
+function proveCalls(file: URL): ProveCall[] {
+  const source = ts.createSourceFile(file.pathname, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const consts = new Map<string, ts.ObjectLiteralExpression>();
+  for (const st of source.statements) {
+    if (!ts.isVariableStatement(st)) continue;
+    for (const d of st.declarationList.declarations)
+      if (ts.isIdentifier(d.name) && d.initializer && ts.isObjectLiteralExpression(d.initializer)) consts.set(d.name.text, d.initializer);
+  }
+  /** A `satisfies` / `as` / parenthesized wrapper stripped. */
+  const unwrap = (e: ts.Expression): ts.Expression =>
+    ts.isSatisfiesExpression(e) || ts.isAsExpression(e) || ts.isParenthesizedExpression(e) ? unwrap(e.expression) : e;
+  /** The `why` a restart object literal gives, following its spread/identifier (e.g. `listenerRestart`). */
+  const whyOf = (expr: ts.Expression | undefined): string | undefined => {
+    if (!expr) return undefined;
+    expr = unwrap(expr);
+    if (ts.isIdentifier(expr)) return whyOf(consts.get(expr.text));
+    if (!ts.isObjectLiteralExpression(expr)) return undefined;
+    for (const p of expr.properties) {
+      if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "why" && ts.isStringLiteralLike(unwrap(p.initializer))) return (unwrap(p.initializer) as ts.StringLiteralLike).text;
+      if (ts.isSpreadAssignment(p) && ts.isIdentifier(unwrap(p.expression))) {
+        const why = whyOf(consts.get((unwrap(p.expression) as ts.Identifier).text));
+        if (why !== undefined) return why;
+      }
+    }
+    return undefined;
+  };
+  /** The `why` of the `restart` property in the call's proof object argument, if it has one. */
+  const restartWhyOf = (call: ts.CallExpression): string | undefined => {
+    for (const raw of call.arguments) {
+      const arg = unwrap(raw);
+      if (!ts.isObjectLiteralExpression(arg)) continue;
+      for (const p of arg.properties)
+        if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "restart") return whyOf(p.initializer);
+    }
+    return undefined;
+  };
+  const calls: ProveCall[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && (node.expression.text === "proveOnePlace" || node.expression.text === "proveOneEffect")) {
+      const [idArg, contextArg, byArg] = node.arguments;
+      const id =
+        idArg && ts.isElementAccessExpression(idArg) && ts.isIdentifier(idArg.expression) && idArg.expression.text === "SETTINGS" && idArg.argumentExpression && ts.isStringLiteralLike(idArg.argumentExpression)
+          ? idArg.argumentExpression.text
+          : undefined;
+      const context = contextArg && ts.isStringLiteralLike(contextArg) ? contextArg.text : undefined;
+      const by = byArg && ts.isStringLiteralLike(byArg) ? byArg.text : undefined;
+      if (id !== undefined && context !== undefined && by !== undefined) {
+        const restart = restartWhyOf(node);
+        calls.push({ call: node.expression.text, id, context, by, ...(restart !== undefined ? { restart } : {}) });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return calls;
+}
 
 test("every declaration but a read-only fact has a row, and no row names something undeclared", () => {
   const ids = settingsList().filter((d) => !isFact(d)).map((d) => d.id);
@@ -50,14 +118,22 @@ test("every place restarted before it is looked at with nothing stored is a revi
   const bound = Object.entries(rows).flatMap(([id, b]) => (!b || isPending(b) ? [] : restartPlaces(id, b)));
   assert.deepEqual(bound.filter((r) => !reviewedRestarts.includes(r)), [], "a restart not reviewed: list it in settings-proof/restart/<screen>.json, or make the place follow what it promises");
   // One proven in a test file of its own is checked there, by proveOnePlace; here it must be a place the binding sends
-  // there, whose file restarts with that reason word for word.
+  // there, whose own proof call restarts with that reason word for word.
   const root = new URL("../../", import.meta.url);
   const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b) : []));
+  const parsed = new Map<string, ProveCall[]>();
+  const callsOf = (file: string): ProveCall[] => {
+    let calls = parsed.get(file);
+    if (!calls) parsed.set(file, (calls = proveCalls(new URL(file, root))));
+    return calls;
+  };
   const usedThere = (r: string) =>
     elsewhere.some((e) => {
       const head = restartEntry(e.id, e.context, e.by, "");
       const file = new URL(e.file, root);
-      return r.startsWith(head) && existsSync(file) && readFileSync(file, "utf8").includes(`why: ${JSON.stringify(r.slice(head.length))}`);
+      if (!r.startsWith(head) || !existsSync(file)) return false;
+      const why = r.slice(head.length);
+      return callsOf(e.file).some((c) => c.id === e.id && c.context === e.context && c.by === e.by && c.restart === why);
     });
   assert.deepEqual(reviewedRestarts.filter((r) => !bound.includes(r) && !usedThere(r)), [], "listed, and no place restarts so: take it off settings-proof/restart/<screen>.json");
 });
@@ -92,10 +168,16 @@ test("a setting or button that asks first has its confirmation in today's Settin
 test("a place proven in a test file of its own is proven there: the file runs proveOnePlace (a button's: proveOneEffect) for exactly that setting, place and module", () => {
   const root = new URL("../../", import.meta.url);
   const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b).map((e) => ({ ...e, call: isActionBinding(b) ? "proveOneEffect" : "proveOnePlace" })) : []));
+  const parsed = new Map<string, ProveCall[]>();
+  const callsOf = (e: { file: string }): ProveCall[] => {
+    let calls = parsed.get(e.file);
+    if (!calls) parsed.set(e.file, (calls = proveCalls(new URL(e.file, root))));
+    return calls;
+  };
   const missing = elsewhere.filter((e) => {
     const file = new URL(e.file, root);
     if (!e.file.endsWith(".test.ts") || !existsSync(file)) return true;
-    return !readFileSync(file, "utf8").includes(`${e.call}(SETTINGS["${e.id}"], "${e.context}", "${e.by}",`);
+    return !callsOf(e).some((c) => c.call === e.call && c.id === e.id && c.context === e.context && c.by === e.by);
   });
   assert.deepEqual(missing.map((e) => `${e.id} × ${e.context} × ${e.by}: ${e.file}`), [], "named as proven in a test file that doesn't hold its proveOnePlace (or proveOneEffect) call");
 });

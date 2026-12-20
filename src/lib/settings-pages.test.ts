@@ -8,11 +8,12 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ROW_KINDS, type Page, type PageCondition, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
-import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
+import { declOf, isSetting, SETTINGS, settingsList } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
 import { FORMS, FORM_TO_COME } from "./settings-forms/index";
 import { FORM_TO_COME as FRAME_FORM_TO_COME } from "./settings/form-to-come";
 import { PAGES } from "./settings-pages/index";
+import { knownDeclaration } from "./settings-kit/declarations";
 import { rebuiltScreens, screenComponent } from "./settings-kit/rebuilt.test.helper";
 
 type Equal<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
@@ -678,10 +679,7 @@ test("every address a way in opens today is on its screen's page", () => {
 });
 
 test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an address alone opens", () => {
-  // Kit's forms index re-exports the frame's form-to-come module: one source, never a copy.
-  const index = readFileSync(join(import.meta.dirname, "settings-forms/index.ts"), "utf8");
-  assert.match(index, /export \{ FORM_TO_COME \} from "\.\.\/settings\/form-to-come";/, "settings-forms/index.ts must re-export FORM_TO_COME from ../settings/form-to-come");
-  assert.doesNotMatch(index, /profiles\.helpers/, "FORM_TO_COME's entries live in src/lib/settings/form-to-come.ts, never copied into the forms index");
+  // Kit's forms index re-exports the frame's form-to-come module: the same object, one source, never a copy.
   assert.equal(FORM_TO_COME, FRAME_FORM_TO_COME, "Kit's forms index and the frame's module are the same list");
   // The list is pinned: an entry added to escape the forms rule or the R1 render test fails here, and an entry taken
   // off (its form came) is a one-line edit of this list. Never add one without the main chat's word.
@@ -811,33 +809,15 @@ test("no kit product file reaches shared/settings/index at run time: a screen's 
 });
 
 test("each forms file with forms hands the kit its own screen's declarations, from its own file", () => {
+  // Importing the forms index loads each screen's forms file, whose knowDeclarations call hands the kit that screen's
+  // own declarations from shared/settings/<screen>.ts (never the full index): a screen's declaration the kit was
+  // never handed, or one handed as another object, fails here. (This file imports no all-declarations helper.)
   const bad: string[] = [];
   for (const s of SCREENS) {
     if ((FORMS[s] as readonly unknown[]).length === 0) continue;
-    const src = readFileSync(join(import.meta.dirname, "settings-forms", `${s}.ts`), "utf8");
-    const imp = new RegExp(`import \\{ (\\w+) \\} from "\\.\\./\\.\\./\\.\\./shared/settings/${s}";`).exec(src);
-    if (!imp) bad.push(`${s}: imports no declarations from shared/settings/${s}.ts`);
-    else if (!new RegExp(`knowDeclarations\\(${imp[1]}\\)`).test(src)) bad.push(`${s}: doesn't hand ${imp[1]} to knowDeclarations`);
+    for (const d of settingsList().filter((x) => x.id.startsWith(`${s}.`))) {
+      if (knownDeclaration(d.id) !== d) bad.push(`${s}: ${d.id} was not handed to the kit from shared/settings/${s}.ts`);
+    }
   }
   assert.deepEqual(bad, []);
-});
-
-test("item 186: every kit row or drawer that reads props.field follows the binding under it (followField/followBindings)", () => {
-  // Solid calls a component once: a row that reads props.field outside the follow helper keeps the first binding when a
-  // screen swaps the field under a mounted row (Profiles switching profile/new/duplicate, any per-item editor). The
-  // kit-wide DOM swap test (src/lib/settings-kit-field-swap.test.ts) proves each kind follows; this rule keeps a new row from
-  // reading props.field without the boundary. model-none and model-worker-core are drawn only inside ModelRowShell's
-  // followed drawing, so they need none of their own.
-  const dir = join(import.meta.dirname, "..", "components", "form");
-  const internal = new Set(["model-none.tsx", "model-worker-core.tsx", "follow-field.tsx"]);
-  const bad: string[] = [];
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith(".tsx")) continue;
-    const src = readFileSync(join(dir, f), "utf8");
-    if (internal.has(f)) continue;
-    if (/props\.field\b/.test(src) && !/followField\(props|followBindings\(props/.test(src)) bad.push(`${f}: reads props.field without followField/followBindings`);
-    if (f === "model-thinking.tsx" && !/followBindings\(props/.test(src)) bad.push(`${f}: reads props.model without followBindings`);
-    if (f === "reset-button.tsx" && !/followBindings\(props/.test(src)) bad.push(`${f}: reads props.fields without followBindings`);
-  }
-  assert.deepEqual(bad, [], "a row or drawer over a field must follow the binding swapped under it");
 });

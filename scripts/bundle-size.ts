@@ -16,7 +16,7 @@ import { SETTINGS_TABS as SCREENS, type SettingsTab as Screen } from "../shared/
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
 import { KIT_PAGES_FILE, loadKitPages, openableAddressesOf, type ScreenAddress } from "./settings-address-listing";
-import { generatedProofPath, GENERATED_PROOF_PATH, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_GENERATOR, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
+import { generatedProofPath, GENERATED_PROOF_PATH, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, sameClickTarget, splitRegistryKey, USER_ACTION_GENERATOR, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
 /** The measured first load on this branch (955,589 B gzipped) + 5%: 1,003,369 B. */
 export const FIRST_LOAD_LIMIT = 1_003_369;
@@ -594,6 +594,8 @@ async function checkGeneratedProofs(args: {
         const otherEntry = scan.marked.get(other)?.entry;
         if (!otherEntry || otherEntry.screen !== screen) {
           problems.push(`user-action registry entry "${item.key}" click.loads names "${other}", which is not a user-action import of screen "${screen}": list only other entries of the same screen this click legitimately loads too in ${USER_ACTION_IMPORTS_FILE}`);
+        } else if (!sameClickTarget(entry.click, otherEntry.click)) {
+          problems.push(`user-action registry entry "${item.key}" click.loads names "${other}", whose click target differs: list only entries sharing this click target in ${USER_ACTION_IMPORTS_FILE}`);
         }
       }
     }

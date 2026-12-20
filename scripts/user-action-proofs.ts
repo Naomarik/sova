@@ -147,11 +147,26 @@ export function proofFileText(spec: ProofSpec): string {
   return lines.join("\n");
 }
 
+/** Two click declarations name the same target (the same mark, or the same exact text). */
+export function sameClickTarget(a: ProofClick, b: ProofClick): boolean {
+  return (a.mark ?? null) === (b.mark ?? null) && (a.text ?? null) === (b.text ?? null);
+}
+
+/** Validates a world module's exported WORLD object (runtime, guard and writer use this one rule). */
+export function validateUserActionWorld(world: unknown, where: string): { fetch: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> } {
+  if (!world || typeof world !== "object" || Array.isArray(world)) throw new Error(`user-action world fixture "${where}" must export WORLD (an object with a fetch function)`);
+  const obj = world as Record<string, unknown>;
+  if (typeof obj.fetch !== "function") throw new Error(`user-action world fixture "${where}" WORLD must have a fetch function`);
+  if (obj.reset !== undefined && typeof obj.reset !== "function") throw new Error(`user-action world fixture "${where}" WORLD.reset must be a function when present`);
+  if (obj.setup !== undefined && typeof obj.setup !== "function") throw new Error(`user-action world fixture "${where}" WORLD.setup must be a function when present`);
+  return obj as never;
+}
+
 let worldImportSeq = 0;
 
-/** Loads and validates a world fixture module: it must be a *.test.helper.ts(x) file exporting WORLD with a fetch
-    function (and reset/setup functions when present). Used by the guard, the proof writer and the proof runner. */
-export async function loadUserActionWorld(sourceRoot: string, world: string): Promise<{ fetch: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> }> {
+/** Loads and validates a world fixture module from disk (the guard and the proof writer; the proof runner evaluates a
+    fresh copy inside each mount's realm instead). */
+export async function loadUserActionWorld(sourceRoot: string, world: string) {
   if (!USER_ACTION_WORLD_FILE.test(world)) throw new Error(`user-action world fixture "${world}" must be a *.test.helper.ts(x) test helper module`);
   const file = join(sourceRoot, world);
   if (!existsSync(file)) throw new Error(`user-action world fixture "${world}" does not exist under the source root`);
@@ -161,11 +176,5 @@ export async function loadUserActionWorld(sourceRoot: string, world: string): Pr
   } catch (err) {
     throw new Error(`user-action world fixture "${world}" could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
   }
-  const w = (mod as { WORLD?: unknown } | null)?.WORLD;
-  if (!w || typeof w !== "object" || Array.isArray(w)) throw new Error(`user-action world fixture "${world}" must export WORLD (an object with a fetch function)`);
-  const obj = w as Record<string, unknown>;
-  if (typeof obj.fetch !== "function") throw new Error(`user-action world fixture "${world}" WORLD must have a fetch function`);
-  if (obj.reset !== undefined && typeof obj.reset !== "function") throw new Error(`user-action world fixture "${world}" WORLD.reset must be a function when present`);
-  if (obj.setup !== undefined && typeof obj.setup !== "function") throw new Error(`user-action world fixture "${world}" WORLD.setup must be a function when present`);
-  return obj as never;
+  return validateUserActionWorld((mod as { WORLD?: unknown } | null)?.WORLD, world);
 }

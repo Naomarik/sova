@@ -1,33 +1,29 @@
 /**
  * The generated user-action proof tests' runner (test-only). It mounts a Settings screen at every openable address
- * the size guard lists, records which lazy chunks load through a loader hook in its chunk loader, and checks the
- * registry's contract:
+ * the size guard lists, records which lazy chunks load through the frozen test-only loader hook in its chunk loader,
+ * and checks the registry's contract:
  *   - no user-action chunk loads at an address its entry does not list (and none loads before its click when
  *     addresses is []);
- *   - performing the registry's declared click loads the chunk;
- *   - a marked import at module scope or one that runs at mount is caught by the mount pass (it loads at the plain
- *     open address, which no entry may list).
+ *   - a part that loads at a listed address is proven there without a click; otherwise the registry's declared click
+ *     target must load it;
+ *   - click targets resolve exactly (accessible name precedence: aria-labelledby, then aria-label, then text), must be
+ *     real enabled, visible controls, and the other user-action chunks the click loads must equal click.loads exactly.
  *
- * The screen's .tsx graph is compiled ONCE per run, but each mount evaluates a fresh module graph in its own temp
- * context (new compiled file URLs), so module state, lazy caches, navigation signals and localStorage reset per
- * address and per click proof. Every relative dynamic `import()` in the compiled graph goes through the frozen
- * test-only loader hook `globalThis.__sovaLoadChunk(key, modUrl, directUrl)` (checked unchanged after each mount and
- * click); `key` is the target source module relative to the source root. The world fixture is a *.test.helper.ts(x)
- * module exporting WORLD with a fetch function (no default fallback), loaded fresh and installed as fetch per mount.
- * Click targets match exactly (a mark, or exact text/aria-label), must be enabled and visible, and any other
- * user-action chunk the click loads must be listed in its click.loads. A part that loads at a listed address is
- * proven there without a click. No DOM or browser is needed.
+ * Each mount runs in its own node:vm realm with fresh globals, document (and document listeners), localStorage,
+ * timer queue (one-shot timeouts drained to completion, intervals fired once; runaway timers fail clearly) and a
+ * freshly evaluated world module and screen module graph; the compiled CJS/vm.Script code is cached once per run.
+ * No DOM or browser is needed.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadUserActionWorld, type ProofClick, type ProofSpec } from "../../../scripts/user-action-proofs";
+import vm from "node:vm";
+import { validateUserActionWorld, type ProofClick, type ProofSpec } from "../../../scripts/user-action-proofs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)?|\bimport\s+)(["'])([^"'\s]+)\2/g;
-const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", "/index.tsx", "/index.ts"];
+const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", ".json", "/index.tsx", "/index.ts"];
 const req = createRequire(import.meta.url);
 const esbuild = req(req.resolve("esbuild", { paths: [dirname(req.resolve("tsx"))] })) as { transformSync(src: string, opts: Record<string, unknown>): { code: string } };
 const viteSolid = dirname(req.resolve("vite-plugin-solid"));
@@ -62,11 +58,15 @@ export interface DomNode {
 export interface TestDom {
   activeElement: DomNode | null;
   body: DomNode;
+  documentElement?: DomNode;
   visibilityState: "visible" | "hidden";
+  title?: string;
   addEventListener(type: string, fn: unknown): void;
   removeEventListener(type: string, fn: unknown): void;
   setRoot(root: DomNode): void;
   root(): DomNode | null;
+  createElement(tag: string): DomNode;
+  createTextNode(text: string): DomNode;
   querySelector(sel: string): DomNode | null;
   querySelectorAll(sel: string): DomNode[];
   getElementById(id: string): DomNode | null;
@@ -99,19 +99,37 @@ const queryIn = (root: DomNode, sel: string): DomNode[] => {
   return scope;
 };
 
+const listenersOf = new WeakMap<TestDom, Map<string, Set<unknown>>>();
+
 export function createTestDom(): TestDom {
   let root: DomNode | null = null;
   const body: DomNode = { kind: "el", tag: "body", props: {}, children: [], parent: null, id: "" };
-  return {
+  const doc: TestDom = {
     activeElement: null,
     body,
+    documentElement: { kind: "el", tag: "html", props: {}, children: [body], parent: null, id: "" },
     visibilityState: "visible",
-    addEventListener() {},
-    removeEventListener() {},
+    title: "",
+    addEventListener(type, fn) {
+      let map = listenersOf.get(doc);
+      if (!map) listenersOf.set(doc, (map = new Map()));
+      let set = map.get(type);
+      if (!set) map.set(type, (set = new Set()));
+      set.add(fn);
+    },
+    removeEventListener(type, fn) {
+      listenersOf.get(doc)?.get(type)?.delete(fn);
+    },
     setRoot(r) {
       root = r;
     },
     root: () => root,
+    createElement(tag) {
+      return makeNode(doc, tag);
+    },
+    createTextNode(text) {
+      return { kind: "text", text: String(text), parent: null };
+    },
     querySelector(sel) {
       return root ? (queryIn(root, sel)[0] ?? null) : null;
     },
@@ -125,6 +143,7 @@ export function createTestDom(): TestDom {
       return found;
     },
   };
+  return doc;
 }
 
 export function makeNode(doc: TestDom, tag: string): DomNode {
@@ -171,28 +190,121 @@ export function findAll(root: DomNode, pred: (n: DomNode) => boolean): DomNode[]
   return out;
 }
 export const textOf = (node: DomNode): string => (node.kind === "text" ? node.text ?? "" : (node.children ?? []).map(textOf).join(""));
+const normText = (s: string): string => s.replace(/\s+/g, " ").trim();
+
+// Visibility and enabled rules (FR1-R5): style strings/objects/arrays, hidden, inert, aria-hidden; disabled in any
+// present/truthy form, aria-disabled, disabled fieldset outside its first legend.
+function styleText(style: unknown): string {
+  if (style == null) return "";
+  if (typeof style === "string") return style;
+  if (Array.isArray(style)) return style.map(styleText).join(";");
+  if (typeof style === "object") {
+    return Object.entries(style as Record<string, unknown>)
+      .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}:${typeof v === "string" || typeof v === "number" ? v : ""}`)
+      .join(";");
+  }
+  return "";
+}
+const hiddenOf = (node: DomNode): boolean => {
+  for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
+    const p = cur.props ?? {};
+    if (Object.hasOwn(p, "hidden") && p.hidden !== false && p.hidden !== undefined) return true;
+    if (Object.hasOwn(p, "inert") && p.inert !== false && p.inert !== undefined) return true;
+    const aria = p["aria-hidden"] ?? p.ariaHidden;
+    if (aria === true || String(aria ?? "").toLowerCase() === "true") return true;
+    const st = styleText(p.style).replace(/\s+/g, "").toLowerCase();
+    if (st.includes("display:none") || st.includes("visibility:hidden")) return true;
+    if (/(?:^|;)opacity:0(?:[;.]|$)/.test(st) || st.endsWith("opacity:0")) return true;
+  }
+  return false;
+};
+const presentTruthy = (v: unknown): boolean => v !== undefined && v !== null && v !== false;
+const ownDisabled = (n: DomNode): boolean => {
+  if (n.disabled === true) return true;
+  const p = n.props ?? {};
+  if (Object.hasOwn(p, "disabled") && presentTruthy(p.disabled)) return true;
+  const aria = p["aria-disabled"] ?? p.ariaDisabled;
+  return aria === true || String(aria ?? "").toLowerCase() === "true";
+};
+const disabledOf = (node: DomNode): boolean => {
+  if (ownDisabled(node)) return true;
+  for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
+    const p = cur.props ?? {};
+    const aria = p["aria-disabled"] ?? p.ariaDisabled;
+    if (aria === true || String(aria ?? "").toLowerCase() === "true") return true;
+    if (cur.tag === "fieldset" && (cur.disabled === true || (Object.hasOwn(p, "disabled") && presentTruthy(p.disabled)))) {
+      const legend = (cur.children ?? []).find((c) => c.kind === "el" && c.tag === "legend");
+      if (!legend || !containsNode(legend, node)) return true;
+    }
+  }
+  return false;
+};
+
+const CLICKABLE_ROLES = new Set(["button", "tab", "radio", "checkbox", "option", "menuitem", "switch"]);
+const isClickable = (n: DomNode): boolean =>
+  n.kind === "el" && ((n.tag === "button" || n.tag === "a" || n.tag === "label" || n.tag === "summary" || n.tag === "option") || ["input", "select", "textarea"].includes(n.tag ?? "") || CLICKABLE_ROLES.has(String(n.props?.role ?? "")));
+
+/** A real click target (FR1-R6): button, a[href], non-hidden input, or a keyboard-reachable role=button with a key handler. */
+const isRealControl = (n: DomNode): boolean => {
+  if (n.kind !== "el") return false;
+  const p = n.props ?? {};
+  if (n.tag === "button") return true;
+  if (n.tag === "a") return p.href !== undefined && p.href !== null && String(p.href).length > 0;
+  if (n.tag === "input") return String(p.type ?? "text").toLowerCase() !== "hidden";
+  if (String(p.role ?? "") === "button") {
+    const raw = p.tabindex ?? p.tabIndex;
+    const ti = typeof raw === "number" ? raw : Number(raw);
+    if (!Number.isFinite(ti) || ti < 0) return false;
+    return typeof p.onKeyDown === "function" || typeof p.onkeydown === "function" || typeof p.onKeyUp === "function" || typeof p.onkeyup === "function" || typeof p.onKeyPress === "function" || typeof p.onkeypress === "function";
+  }
+  return false;
+};
+
+/** The accessible name (FR1-R6): aria-labelledby, then aria-label, then text content. */
+const accessibleName = (root: DomNode, node: DomNode): string => {
+  const p = node.props ?? {};
+  const labelledby = p["aria-labelledby"] ?? p.ariaLabelledby;
+  if (typeof labelledby === "string" && labelledby.trim()) {
+    const ids = labelledby.trim().split(/\s+/);
+    const refs = findAll(root, (n) => n.kind === "el" && !!n.id && ids.includes(n.id));
+    if (refs.length) return normText(refs.map(textOf).join(" "));
+  }
+  const label = p["aria-label"] ?? p.ariaLabel;
+  if (typeof label === "string" && label.trim()) return normText(label);
+  return normText(textOf(node));
+};
 
 export function mouseClick(doc: TestDom, node: DomNode): void {
   if (disabledOf(node)) return;
   const root = doc.root();
   if (root && !containsNode(root, node)) return;
-  const fire = (names: string[], type: string): { defaultPrevented: boolean } => {
+  const fire = (names: string[], type: string): { defaultPrevented: boolean; stopped: boolean } => {
     let defaultPrevented = false;
+    let stopped = false;
     const ev: Record<string, unknown> = {
       type,
       target: node,
       get defaultPrevented() { return defaultPrevented; },
       preventDefault() { defaultPrevented = true; },
-      stopPropagation() {},
+      stopPropagation() { stopped = true; },
+      stopImmediatePropagation() { stopped = true; },
     };
-    for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
+    for (let cur: DomNode | null | undefined = node; cur && !stopped; cur = cur.parent ?? null) {
       ev.currentTarget = cur;
       for (const name of names) {
         const h = cur.props?.[name] as ((e: unknown) => void) | undefined;
         if (typeof h === "function") h(ev);
+        if (stopped) break;
       }
     }
-    return { defaultPrevented };
+    if (!stopped) {
+      const set = listenersOf.get(doc)?.get(type);
+      if (set) {
+        ev.currentTarget = doc;
+        for (const fn of [...set]) (fn as (e: unknown) => void)(ev);
+      }
+    }
+    return { defaultPrevented, stopped };
   };
   const down = fire(["onPointerDown", "onpointerdown"], "pointerdown");
   if (!down.defaultPrevented) node.focus?.();
@@ -201,65 +313,29 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
   fire(["onClick", "onclick"], "click");
 }
 
-const CLICKABLE = new Set(["button", "a", "label", "summary", "input", "select", "textarea", "option"]);
-const CLICKABLE_ROLES = new Set(["button", "tab", "radio", "checkbox", "option", "menuitem", "switch"]);
-const isClickable = (n: DomNode): boolean =>
-  n.kind === "el" && (CLICKABLE.has(n.tag ?? "") || CLICKABLE_ROLES.has(String(n.props?.role ?? "")) || typeof n.props?.onClick === "function");
-const disabledOf = (node: DomNode): boolean => {
-  for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
-    if (cur.disabled === true || cur.props?.disabled === true || cur.props?.["aria-disabled"] === "true" || cur.props?.["aria-disabled"] === true) return true;
-  }
-  return false;
-};
-const hiddenOf = (node: DomNode): boolean => {
-  for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
-    const p = cur.props ?? {};
-    if (p.hidden === true || p.hidden === "") return true;
-    const style = typeof p.style === "string" ? p.style : "";
-    if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(style)) return true;
-  }
-  return false;
-};
-const normText = (s: string): string => s.replace(/\s+/g, " ").trim();
-
-/** Resolves a click target strictly: an exact declared mark, or exact visible/accessible text (never a substring or
-    ancestor/descendant fallback), and it must be an enabled, visible control. */
+/** Resolves a click target strictly (FR1-R5/R6): exact mark or exact accessible name, a real control, enabled and visible. */
 const clickTargetOf = (root: DomNode, click: ProofClick): { node?: DomNode; error?: string } => {
-  let node: DomNode | undefined;
+  let matched: DomNode[];
   if (click.mark) {
-    const matched = findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === click.mark);
+    matched = findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === click.mark);
     if (matched.length === 0) return { error: `no element with the declared mark "${click.mark}"` };
     if (matched.length > 1) return { error: `the declared mark "${click.mark}" matches ${matched.length} elements (ambiguous)` };
-    node = matched[0]!;
-    if (!isClickable(node)) return { error: `the element marked "${click.mark}" (<${node.tag}>) is not a clickable control` };
   } else {
     const want = normText(click.text ?? "");
-    const matched = findAll(root, isClickable).filter((n) => normText(textOf(n)) === want || normText(String(n.props?.["aria-label"] ?? "")) === want);
-    if (matched.length === 0) return { error: `no control with exact text or aria-label "${want}"` };
-    if (matched.length > 1) return { error: `the declared text "${want}" matches ${matched.length} controls (ambiguous)` };
-    node = matched[0]!;
+    matched = findAll(root, isClickable).filter((n) => accessibleName(root, n) === want);
+    if (matched.length === 0) return { error: `no control with accessible name "${want}"` };
+    if (matched.length > 1) return { error: `the declared accessible name "${want}" matches ${matched.length} controls (ambiguous)` };
   }
+  const node = matched[0]!;
+  if (!isRealControl(node)) return { error: `the element ${JSON.stringify(click)} is not a real control (button, a[href], non-hidden input, or role=button with tabindex >= 0 and a key handler)` };
   if (disabledOf(node)) return { error: `the control ${JSON.stringify(click)} is disabled` };
   if (hiddenOf(node)) return { error: `the control ${JSON.stringify(click)} is hidden` };
   return { node };
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// The universal-renderer compiler with the test-only chunk loader hook.
+// The CJS compiler: esbuild + Babel once per source module, transformed to CJS and wrapped in a cached vm.Script.
 // ---------------------------------------------------------------------------------------------------------------
-
-interface CompiledModule {
-  id: number;
-  code: string;
-}
-
-interface ChunkCompiler {
-  shimUrl: string;
-  entryFile: string;
-  modules: Map<string, CompiledModule>;
-  instantiate(): { dir: string; entryUrl: string; ensure(key: string): string; dispose(): void };
-  dispose(): void;
-}
 
 let sharedShim: { out: string; shimUrl: string } | null = null;
 function shimDir(): { out: string; shimUrl: string } {
@@ -371,126 +447,332 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
   return sharedShim;
 }
 
-/** Compiles an entry bridge's static graph once and writes it into one temp context; relative dynamic imports are
-    compiled lazily on first load through `ensure(key)` and call the test-only loader hook
-    `globalThis.__sovaLoadChunk(key, fromUrl, directUrl)`. The screen's graph is therefore compiled once per run and
-    reused across all addresses. */
-function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot: string): ChunkCompiler {
-  const { out: SHIM_OUT, shimUrl } = shimDir();
-  const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
-  const storeUrl = new URL("./store.js", import.meta.resolve("solid-js/store")).href;
-  const stub = join(SHIM_OUT, "empty.mjs");
-  if (!existsSync(stub)) writeFileSync(stub, "export default {};\n");
-  const stubUrl = pathToFileURL(stub).href;
-  const sharedShimBase = pathToFileURL(SHIM_OUT).href;
-  const modules = new Map<string, CompiledModule>();
-  const byFile = new Map<string, number>();
+interface HostModules {
+  solid: Record<string, unknown>;
+  shim: Record<string, unknown>;
+  store: Record<string, unknown>;
+}
+
+interface Compiler {
+  readonly shimUrl: string;
+  readonly pendingByKey: Map<string, string>;
+  script(file: string): vm.Script;
+}
+
+function createCompiler(sourceRoot: string): Compiler {
+  const { shimUrl } = shimDir();
   const pendingByKey = new Map<string, string>();
-  let nextId = 0;
+  const scripts = new Map<string, vm.Script>();
   const keyOf = (file: string): string => relative(sourceRoot, file).split("\\").join("/");
-
-  const locate = (spec: string, from: string, dynamic: boolean): { id?: number; url?: string; key: string } => {
-    if (spec.endsWith(".css")) return { url: stubUrl, key: spec };
-    // The universal shim, the client Solid builds and the compiler itself are shared modules, never copied into a context.
-    if (spec.startsWith(sharedShimBase) || spec === solidUrl || spec === storeUrl) return { url: spec, key: spec };
-    if (spec === "solid-js/web") return { url: shimUrl, key: spec };
-    if (spec === "solid-js") return { url: solidUrl, key: spec };
-    if (spec === "solid-js/store") return { url: storeUrl, key: spec };
-    if (!spec.startsWith(".") && !spec.startsWith("/") && !spec.startsWith("file://")) return { url: import.meta.resolve(spec), key: spec };
-    let target: string | null = null;
-    if (spec.startsWith("file://")) target = fileURLToPath(spec);
-    else {
-      const base = spec.startsWith("/") ? spec : join(dirname(from), spec);
-      target = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile()) ?? null;
+  const resolveStatic = (from: string, spec: string): string | null => {
+    const clean = spec.split("?")[0]!;
+    if (!clean.startsWith(".") && !clean.startsWith("/") && !clean.startsWith("file://")) return null;
+    const base = clean.startsWith("file://") ? fileURLToPath(clean) : clean.startsWith("/") ? clean : join(dirname(from), clean);
+    for (const ext of EXTS) {
+      const file = base + ext;
+      if (existsSync(file) && statSync(file).isFile()) return file;
     }
-    if (!target) throw new Error(`user-action proof: ${spec} from ${from} not found`);
-    const key = keyOf(target);
-    if (dynamic) {
-      pendingByKey.set(key, target);
-      return { key };
-    }
-    return { id: compileFile(target), key };
+    return null;
   };
 
-  const compileSource = (file: string, src: string): string => {
+  const compileCjs = (file: string): string => {
+    const src = file.endsWith(".json") ? readFileSync(file, "utf8") : readFileSync(file, "utf8");
+    if (file.endsWith(".json")) return `module.exports = ${JSON.stringify(JSON.parse(src))};`;
     const isTsx = /\.(tsx|jsx)$/.test(file);
-    const ts = esbuild.transformSync(src, { loader: isTsx ? "tsx" : "ts", jsx: "preserve", target: "es2022" }).code;
-    const code = isTsx ? String(babel.transformSync(ts, { sourceType: "module", presets: [[solidPreset, { generate: "universal", moduleName: shimUrl }]], filename: file }).code) : ts;
-    return code;
-  };
-
-  const compileFile = (file: string, virtualSource?: string): number => {
-    const held = byFile.get(file);
-    if (held !== undefined) return held;
-    const id = nextId++;
-    byFile.set(file, id);
-    const src = virtualSource ?? (file.endsWith(".json") ? `export default ${JSON.stringify(JSON.parse(readFileSync(file, "utf8")))};` : readFileSync(file, "utf8"));
     let raw: string;
     try {
-      raw = file.endsWith(".json") || virtualSource !== undefined ? compileSource(file.replace(/\.json$/, ".ts"), src) : compileSource(file, src);
+      const ts = esbuild.transformSync(src, { loader: isTsx ? "tsx" : "ts", jsx: "preserve", target: "es2022", sourcefile: file }).code;
+      raw = isTsx ? String(babel.transformSync(ts, { sourceType: "module", presets: [[solidPreset, { generate: "universal", moduleName: shimUrl }]], filename: file }).code) : ts;
       raw = raw.replace(/\s+with\s*\{\s*type:\s*["']json["']\s*\}/g, "");
     } catch (err) {
       throw new Error(`user-action proof: could not compile ${file}: ${err instanceof Error ? err.message : String(err)}`);
     }
-    const rewritten = raw.replace(new RegExp(SPECIFIER.source, "g"), (match, head: string, quote: string, spec: string) => {
-      const isDynamic = /^import\s*\(/.test(head);
-      const target = locate(spec, file, isDynamic);
-      if (isDynamic) {
-        if (target.id !== undefined) {
-          const urlExpr = `new URL(${JSON.stringify(`./${target.id}.mjs`)}, import.meta.url).href`;
-          return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, ${urlExpr}, null`;
-        }
-        if (target.url!) return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, null, ${JSON.stringify(target.url)}`;
-        return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, import.meta.url, null`;
+    // Dynamic imports call the frozen loader hook; their targets are loaded fresh inside each mount's realm.
+    const rewritten = raw.replace(/import\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)?["']([^"']+)["']\s*\)/g, (_m, spec: string) => {
+      if (spec.startsWith(".")) {
+        const target = resolveStatic(file, spec);
+        if (!target) throw new Error(`user-action proof: dynamic import "${spec}" from ${file} not found`);
+        pendingByKey.set(keyOf(target), target);
+        return `globalThis.__sovaLoadChunk(${JSON.stringify(keyOf(target))})`;
       }
-      if (target.id !== undefined) return `${head}${quote}${`./${target.id}.mjs`}${quote}`;
-      return `${head}${quote}${target.url!}${quote}`;
+      pendingByKey.set(keyOf(spec), keyOf(spec));
+      return `globalThis.__sovaLoadChunk(${JSON.stringify(spec)})`;
     });
-    modules.set(file, { id, code: rewritten });
-    return id;
+    try {
+      return esbuild.transformSync(rewritten, { loader: "js", format: "cjs", target: "es2022", sourcefile: file }).code;
+    } catch (err) {
+      throw new Error(`user-action proof: could not make CJS of ${file}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   };
 
-  compileFile(entryPath, entrySource);
-  return {
-    shimUrl,
-    entryFile: entryPath,
-    modules,
-    instantiate() {
-      const dir = mkdtempSync(join(tmpdir(), "sova-ua-mount-"));
-      const written = new Set<number>();
-      const flush = (): void => {
-        for (const m of modules.values()) {
-          if (written.has(m.id)) continue;
-          writeFileSync(join(dir, `${m.id}.mjs`), m.code);
-          written.add(m.id);
-        }
-      };
-      flush();
-      writeFileSync(join(dir, "empty.mjs"), "export default {};\n");
-      const entryUrl = pathToFileURL(join(dir, `${byFile.get(entryPath)!}.mjs`)).href;
-      return {
-        dir,
-        entryUrl,
-        ensure(key: string): string {
-          const target = pendingByKey.get(key);
-          if (!target) throw new Error(`user-action proof: no dynamic target for "${key}" (was it compiled?)`);
-          const id = compileFile(target);
-          flush();
-          return pathToFileURL(join(dir, `${id}.mjs`)).href;
-        },
-        dispose: () => rmSync(dir, { recursive: true, force: true }),
-      };
-    },
-    dispose() {},
+  const scriptOf = (file: string): vm.Script => {
+    const held = scripts.get(file);
+    if (held) return held;
+    const code = compileCjs(file);
+    const script = new vm.Script(`(function(exports, require, module, __filename, __dirname){${code}\n})`, { filename: file });
+    scripts.set(file, script);
+    return script;
   };
+  return { shimUrl, pendingByKey, script: scriptOf };
 }
 
-const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+// ---------------------------------------------------------------------------------------------------------------
+// One mount's realm: fresh globals, document, localStorage, timer queue, world module and screen module graph.
+// ---------------------------------------------------------------------------------------------------------------
+
+const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+const storeUrl = new URL("./store.js", import.meta.resolve("solid-js/store")).href;
+
+class RealmResponse {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  private body: unknown;
+  constructor(body: unknown, init: { status?: number; statusText?: string } = {}) {
+    this.body = body;
+    this.status = init.status ?? 200;
+    this.ok = this.status >= 200 && this.status < 300;
+    this.statusText = init.statusText ?? "";
+  }
+  async json(): Promise<unknown> {
+    return typeof this.body === "string" ? JSON.parse(this.body) : this.body;
+  }
+  async text(): Promise<string> {
+    return typeof this.body === "string" ? this.body : JSON.stringify(this.body);
+  }
+  clone(): RealmResponse {
+    return new RealmResponse(this.body, { status: this.status, statusText: this.statusText });
+  }
+  static json(value: unknown, init?: { status?: number }): RealmResponse {
+    return new RealmResponse(value, init);
+  }
+}
+
+interface RealmTimers {
+  schedule(fn: (...args: unknown[]) => void, delay: unknown, args: unknown[], interval?: number): number;
+  clear(id: unknown): void;
+  drain(): Promise<void>;
+  pending(): number;
+}
+
+function createTimers(): RealmTimers {
+  interface Timer {
+    id: number;
+    fn: (...args: unknown[]) => void;
+    args: unknown[];
+    due: number;
+    interval?: number;
+    firedInterval?: boolean;
+  }
+  const timers = new Map<number, Timer>();
+  let nextId = 1;
+  let now = 0;
+  const schedule = (fn: (...args: unknown[]) => void, delay: unknown, args: unknown[], interval?: number): number => {
+    const id = nextId++;
+    const ms = Math.max(0, Number(delay) || 0);
+    timers.set(id, { id, fn, args, due: now + ms, ...(interval !== undefined ? { interval: Math.max(1, ms) } : {}) });
+    return id;
+  };
+  const clear = (id: unknown): void => {
+    timers.delete(Number(id));
+  };
+  const drain = async (): Promise<void> => {
+    const maxCallbacks = 300;
+    const horizon = 60_000;
+    let ran = 0;
+    for (;;) {
+      let next: Timer | null = null;
+      for (const t of timers.values()) {
+        if (t.interval !== undefined && t.firedInterval) continue;
+        if (!next || t.due < next.due || (t.due === next.due && t.id < next.id)) next = t;
+      }
+      if (!next || next.due > horizon) break;
+      if (++ran > maxCallbacks) {
+        throw new Error(`the mounted realm's timers did not settle after ${maxCallbacks} callbacks within ${horizon} ms (${timers.size} still pending)`);
+      }
+      now = Math.max(now, next.due);
+      if (next.interval !== undefined) next.firedInterval = true;
+      else timers.delete(next.id);
+      next.fn(...next.args);
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+    }
+  };
+  const pending = (): number => {
+    let n = 0;
+    for (const t of timers.values()) if (t.interval === undefined || !t.firedInterval) n++;
+    return n;
+  };
+  return { schedule, clear, drain, pending };
+}
+
+interface Realm {
+  readonly context: vm.Context;
+  readonly document: TestDom;
+  readonly recorded: Set<string>;
+  readonly hook: (key: string, ...rest: unknown[]) => Promise<unknown>;
+  readonly errors: string[];
+  readonly timers: RealmTimers;
+  readonly world: Record<string, unknown>;
+  readonly sandbox: Record<string, unknown>;
+  run(file: string): Record<string, unknown>;
+  dispose(): void;
+}
+
+function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: string; worldFile: string; worldLabel: string }): Realm {
+  const { compiler, host, worldFile, worldLabel } = args;
+  const doc = createTestDom();
+  const timers = createTimers();
+  const errors: string[] = [];
+  const recorded = new Set<string>();
+  const sandbox: Record<string, unknown> = {};
+  let worldObj: { fetch: (...a: unknown[]) => unknown; reset?: () => unknown; setup?: () => unknown } | null = null;
+  const hook = (key: string): Promise<unknown> => {
+    recorded.add(key);
+    try {
+      const target = compiler.pendingByKey.get(key);
+      if (!target) throw new Error(`no dynamic target for "${key}"`);
+      if (target.endsWith(".css")) return Promise.resolve({});
+      if (!target.startsWith("/") && !target.startsWith("file://")) {
+        if (target === "solid-js") return Promise.resolve(host.solid);
+        if (target === "solid-js/web") return Promise.resolve(host.shim);
+        if (target === "solid-js/store") return Promise.resolve(host.store);
+        return Promise.reject(new Error(`user-action proof: unsupported dynamic import "${key}"`));
+      }
+      return Promise.resolve(realm.run(target));
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  };
+  Object.defineProperty(sandbox, "__sovaLoadChunk", { value: hook, writable: false, configurable: true, enumerable: false });
+  const store = new Map<string, string>();
+  const localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, String(v)),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+  };
+  const fetchGlobal = async (input: unknown, init?: unknown): Promise<unknown> => {
+    if (!worldObj || typeof worldObj.fetch !== "function") throw new Error("the world has no fetch function");
+    return await worldObj.fetch(input, init);
+  };
+  const timerFns = {
+    setTimeout: (fn: (...a: unknown[]) => void, ms?: unknown, ...a: unknown[]) => timers.schedule(fn, ms, a),
+    clearTimeout: (id: unknown) => timers.clear(id),
+    setInterval: (fn: (...a: unknown[]) => void, ms?: unknown, ...a: unknown[]) => timers.schedule(fn, ms, a, 1),
+    clearInterval: (id: unknown) => timers.clear(id),
+    requestAnimationFrame: (fn: (t: number) => void) => timers.schedule((t: unknown) => fn(Number(t)), 16, []),
+    cancelAnimationFrame: (id: unknown) => timers.clear(id),
+    queueMicrotask: (fn: () => void) => void Promise.resolve().then(fn),
+  };
+  const win: Record<string, unknown> = {
+    document: doc,
+    localStorage,
+    location: { hash: "", href: "http://localhost/", pathname: "/", search: "" },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    navigator: { clipboard: { writeText: async () => undefined, readText: async () => "" }, userAgent: "user-action-proof" },
+    ...timerFns,
+    fetch: fetchGlobal,
+    addEventListener: (type: string, fn: unknown) => doc.addEventListener(type, fn),
+    removeEventListener: (type: string, fn: unknown) => doc.removeEventListener(type, fn),
+  };
+  win.window = win;
+  win.self = win;
+  Object.assign(sandbox, {
+    document: doc,
+    window: win,
+    self: win,
+    localStorage,
+    fetch: fetchGlobal,
+    ...timerFns,
+    console,
+    URL,
+    URLSearchParams,
+    Response: RealmResponse,
+    Request: globalThis.Request,
+    Headers: globalThis.Headers,
+    TextEncoder,
+    TextDecoder,
+    AbortController,
+    AbortSignal,
+    crypto: globalThis.crypto,
+    performance: globalThis.performance,
+    structuredClone: globalThis.structuredClone,
+    navigator: win.navigator,
+  });
+  const context = vm.createContext(sandbox);
+  const modules = new Map<string, { exports: Record<string, unknown> }>();
+  const realm: Realm = {
+    context,
+    document: doc,
+    recorded,
+    hook,
+    errors,
+    timers,
+    get world() {
+      return worldObj as Record<string, unknown>;
+    },
+    sandbox,
+    run(file: string): Record<string, unknown> {
+      const held = modules.get(file);
+      if (held) return held.exports;
+      const module = { exports: {} };
+      modules.set(file, module);
+      if (file.endsWith(".css")) return module.exports;
+      const factory = compiler.script(file).runInContext(context) as (exports: unknown, require: (spec: string) => unknown, module: { exports: Record<string, unknown> }, filename: string, dirname: string) => void;
+      const requireFrom = (from: string) => (spec: string): unknown => {
+        if (spec === "solid-js" || spec === solidUrl) return host.solid;
+        if (spec === "solid-js/web" || spec === compiler.shimUrl) return host.shim;
+        if (spec === "solid-js/store" || spec === storeUrl) return host.store;
+        if (spec.endsWith(".css")) return {};
+        const clean = spec.split("?")[0]!;
+        let target: string | null = null;
+        if (clean.startsWith("file://")) {
+          const path = fileURLToPath(clean);
+          if (path === fileURLToPath(compiler.shimUrl) || path === fileURLToPath(solidUrl)) return path === fileURLToPath(solidUrl) ? host.solid : host.shim;
+          if (path === fileURLToPath(storeUrl)) return host.store;
+          target = path;
+          if (!existsSync(target)) target = null;
+        } else if (clean.startsWith(".") || clean.startsWith("/")) {
+          const base = clean.startsWith("/") ? clean : join(dirname(from), clean);
+          for (const ext of EXTS) {
+            const f = base + ext;
+            if (existsSync(f) && statSync(f).isFile()) {
+              target = f;
+              break;
+            }
+          }
+        }
+        if (!target) throw new Error(`user-action proof: cannot resolve import "${spec}" from ${from}`);
+        if (target.endsWith(".css")) return {};
+        return realm.run(target);
+      };
+      factory.call(module.exports, module.exports, requireFrom(file), module, file, dirname(file));
+      return module.exports;
+    },
+    dispose() {
+      modules.clear();
+    },
+  };
+  const worldExports = realm.run(worldFile);
+  worldObj = validateUserActionWorld(worldExports.WORLD, worldLabel);
+  return realm;
+}
+
 const micro = () => new Promise<void>((r) => queueMicrotask(r));
-async function settle(): Promise<void> {
-  for (let i = 0; i < 4; i++) await micro();
-  await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
-  for (let i = 0; i < 4; i++) await micro();
+/** Settles a realm: flushes realm microtasks and drains its timer queue to completion (one-shot timers, and each
+    interval once), bounded with a clear failure. A host tick lets host-side fetch/Response promises land first. */
+async function settleRealm(realm: Realm): Promise<void> {
+  for (let round = 0; round < 3; round++) {
+    for (let i = 0; i < 8; i++) await micro();
+    await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
+    for (let i = 0; i < 8; i++) await micro();
+    await realm.timers.drain();
+    for (let i = 0; i < 8; i++) await micro();
+    if (round >= 1 && realm.timers.pending() === 0) break;
+  }
+  if (realm.timers.pending() > 0) await realm.timers.drain();
 }
 
 function openAddress(nav: Record<string, (...a: unknown[]) => unknown>, screen: string, address: string): void {
@@ -522,11 +804,8 @@ function openAddress(nav: Record<string, (...a: unknown[]) => unknown>, screen: 
 }
 
 /** Runs the proof: mounts the screen at every address in `spec.addresses`, then proves each entry (at a listed
-    address where it loads there without a click, else by performing its declared click). The screen graph is compiled
-    ONCE per run, but every mount evaluates a FRESH module graph in its own temp context (fresh signals, stores,
-    lazy caches, navigation and localStorage); the world fixture is validated and loaded fresh per mount, its fetch
-    function installed as global fetch, and its optional reset/setup called. The test-only loader hook is frozen and
-    checked unchanged after each mount/click. `entry` overrides the repo's screens.tsx bridge for unit tests. */
+    address where it loads there without a click, else by performing its declared click). Each mount gets a fresh
+    realm/module graph/document/timers/world; the compiled scripts are cached once per run. */
 export async function proveUserActions(
   spec: ProofSpec,
   opts: { sourceRoot?: string; entry?: { source: string; path: string } } = {},
@@ -537,78 +816,70 @@ export async function proveUserActions(
   const bridgeSource =
     opts.entry?.source ??
     `export * as nav from ${JSON.stringify(pathToFileURL(join(sourceRoot, "src/lib/settings-nav.ts")).href)};\nexport * as screens from ${JSON.stringify(pathToFileURL(join(sourceRoot, "src/components/settings/screens.tsx")).href)};\n`;
-  const compiler = createChunkCompiler(bridgeSource, opts.entry ? opts.entry.path : bridgePath, sourceRoot);
-  // Validate the world fixture and the entries' click.loads references before mounting anything.
-  try {
-    await loadUserActionWorld(sourceRoot, spec.world);
-  } catch (err) {
-    throw new Error(`user-action proof for ${spec.screen} failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
+  const compiler = createCompiler(sourceRoot);
+  const host: HostModules = {
+    solid: (await import(solidUrl)) as Record<string, unknown>,
+    shim: (await import(compiler.shimUrl)) as Record<string, unknown>,
+    store: (await import(storeUrl)) as Record<string, unknown>,
+  };
+  // The entry bridge is a virtual source module (not a file on disk).
+  const bridgeFile = opts.entry ? entryPath : bridgePath;
+  const originalScript = compiler.script;
+  const scriptCache = new Map<string, vm.Script>();
+  const scriptFor = (file: string): vm.Script => {
+    if (file !== bridgeFile) return originalScript(file);
+    let script = scriptCache.get(file);
+    if (!script) {
+      const code = compileBridge(compiler, bridgeSource, file, opts.entry !== undefined);
+      script = new vm.Script(`(function(exports, require, module, __filename, __dirname){${code}\n})`, { filename: file });
+      scriptCache.set(file, script);
+    }
+    return script;
+  };
+  const patched: Compiler = { shimUrl: compiler.shimUrl, pendingByKey: compiler.pendingByKey, script: scriptFor };
+  // Validate the registry's click.loads relations before mounting anything.
   const entryByKey = new Map(spec.entries.map((e) => [e.key, e] as const));
   for (const entry of spec.entries) {
     for (const other of entry.click.loads ?? []) {
-      if (!entryByKey.has(other)) throw new Error(`user-action proof for ${spec.screen} failed: entry "${entry.key}" click.loads names "${other}", which is not a user-action import in this proof`);
+      const otherEntry = entryByKey.get(other);
+      if (!otherEntry) throw new Error(`user-action proof for ${spec.screen} failed: entry "${entry.key}" click.loads names "${other}", which is not a user-action import in this proof`);
+      if ((entry.click.mark ?? null) !== (otherEntry.click.mark ?? null) || (entry.click.text ?? null) !== (otherEntry.click.text ?? null)) {
+        throw new Error(`user-action proof for ${spec.screen} failed: entry "${entry.key}" click.loads names "${other}", whose click target differs: list only entries sharing this click target`);
+      }
     }
   }
-  const doc = createTestDom();
-  const shim = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
-  const g = globalThis as Record<string, unknown>;
-  const priorDocument = g.document;
-  const priorFetch = g.fetch;
-  const priorLocal = Object.getOwnPropertyDescriptor(g, "localStorage");
-  const priorHook = Object.getOwnPropertyDescriptor(g, "__sovaLoadChunk");
-  g.document = doc;
-  let recorded = new Set<string>();
-  let activeEnsure: ((key: string) => string) | null = null;
-  const hook = (key: string, modUrl: string | null, directUrl: string | null) => {
-    recorded.add(key);
-    if (directUrl) return import(directUrl);
-    if (!activeEnsure) throw new Error(`user-action proof: loader hook called for "${key}" outside a mount`);
-    return import(activeEnsure(key));
-  };
-  Object.defineProperty(g, "__sovaLoadChunk", { value: hook, writable: false, configurable: true, enumerable: false });
-  let currentWorld: Awaited<ReturnType<typeof loadUserActionWorld>> | null = null;
-  g.fetch = (async (input: unknown, init?: unknown) => await currentWorld!.fetch(input, init)) as typeof fetch;
+  const worldFile = join(sourceRoot, spec.world);
+  if (!existsSync(worldFile)) throw new Error(`user-action proof for ${spec.screen} failed: user-action world fixture "${spec.world}" does not exist under the source root`);
+  const priorDocument = (globalThis as Record<string, unknown>).document;
   const failures: string[] = [];
-  let disposeActive: (() => Promise<void>) | null = null;
-  const noteHook = (): void => {
-    if (g.__sovaLoadChunk !== hook) failures.push(`the test-only loader hook globalThis.__sovaLoadChunk was replaced during the proof: a world or screen module must never replace it`);
+  let activeRealm: Realm | null = null;
+  const noteHook = (realm: Realm): void => {
+    const actual = vm.runInContext("globalThis.__sovaLoadChunk", realm.context);
+    if (actual !== realm.hook) failures.push(`the test-only loader hook globalThis.__sovaLoadChunk was replaced during the proof: a world or screen module must never replace it`);
   };
   const unmount = async (): Promise<void> => {
-    const dispose = disposeActive;
-    disposeActive = null;
-    if (dispose) await dispose();
+    const realm = activeRealm;
+    activeRealm = null;
+    if (!realm) return;
+    disposeMount?.(realm);
+    disposeMount = null;
+    await settleRealm(realm).catch(() => undefined);
+    noteHook(realm);
+    realm.dispose();
   };
-  const mount = async (address: string): Promise<{ root: DomNode }> => {
+  let disposeMount: ((realm: Realm) => void) | null = null;
+  const mount = async (address: string): Promise<{ realm: Realm; root: DomNode }> => {
     await unmount();
-    const world = await loadUserActionWorld(sourceRoot, spec.world);
-    await world.setup?.();
-    await world.reset?.();
-    currentWorld = world;
-    const store = new Map<string, string>();
-    Object.defineProperty(g, "localStorage", {
-      value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, String(v)), removeItem: (k: string) => void store.delete(k) },
-      writable: true,
-      configurable: true,
-      enumerable: false,
-    });
-    recorded = new Set<string>();
-    const context = compiler.instantiate();
-    activeEnsure = context.ensure;
-    let disposeMount: (() => void) | undefined;
-    const dispose = async (): Promise<void> => {
-      disposeMount?.();
-      disposeMount = undefined;
-      await settle();
-      noteHook();
-      activeEnsure = null;
-      context.dispose();
-    };
+    const realm = createRealm({ compiler: patched, host, sourceRoot, worldFile, worldLabel: spec.world });
+    activeRealm = realm;
+    (globalThis as Record<string, unknown>).document = realm.document;
     try {
-      const root = makeNode(doc, "root");
-      doc.setRoot(root);
-      doc.activeElement = null;
-      const mod = (await import(context.entryUrl)) as {
+      await (realm.world.setup as (() => unknown) | undefined)?.();
+      await (realm.world.reset as (() => unknown) | undefined)?.();
+      const root = makeNode(realm.document, "root");
+      realm.document.setRoot(root);
+      realm.document.activeElement = null;
+      const mod = realm.run(bridgeFile) as {
         nav?: Record<string, (...a: unknown[]) => unknown>;
         screens?: { screenChunks?: { load(screen: string): Promise<{ view(ctx: unknown): unknown }> } };
         mount?: (screen: string, address: string) => unknown;
@@ -616,20 +887,28 @@ export async function proveUserActions(
       const nav = mod.nav ?? {};
       const screens = mod.screens ?? {};
       openAddress(nav, spec.screen, address);
+      const render = host.shim.render as (code: () => unknown, node: DomNode) => () => void;
       if (screens.screenChunks?.load) {
         const chunk = await screens.screenChunks.load(spec.screen);
-        disposeMount = shim.render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
+        disposeMount = (r) => render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
+        // Render on the realm's document; render itself is the host universal renderer.
+        disposeMount = (() => {
+          const dispose = render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
+          return () => dispose();
+        })();
       } else if (typeof mod.mount === "function") {
-        disposeMount = shim.render(() => mod.mount!(spec.screen, address), root);
+        const dispose = render(() => mod.mount!(spec.screen, address), root);
+        disposeMount = () => dispose();
       } else {
         throw new Error(`the entry module exports neither screens.screenChunks nor mount`);
       }
-      await settle();
-      noteHook();
-      disposeActive = dispose;
-      return { root };
+      await settleRealm(realm);
+      noteHook(realm);
+      if (realm.errors.length) failures.push(...realm.errors.map((e) => `realm error at ${address}: ${e}`));
+      return { realm, root };
     } catch (err) {
-      await dispose();
+      realm.errors.push(err instanceof Error ? err.message : String(err));
+      await unmount();
       throw err;
     }
   };
@@ -637,9 +916,9 @@ export async function proveUserActions(
     const loadedAt = new Map<string, Set<string>>();
     for (const address of spec.addresses) {
       try {
-        await mount(address);
+        const { realm } = await mount(address);
         for (const entry of spec.entries) {
-          if (!recorded.has(entry.target)) continue;
+          if (!realm.recorded.has(entry.target)) continue;
           if (!entry.addresses.includes(address)) {
             failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded when mounted at ${address}, which is not in its addresses list (${entry.addresses.length ? entry.addresses.join(", ") : "[]: only its click may load it"})`);
           } else {
@@ -663,8 +942,8 @@ export async function proveUserActions(
       let lastDetail = "";
       for (const address of candidates) {
         try {
-          const { root } = await mount(address);
-          if (recorded.has(entry.target)) {
+          const { realm, root } = await mount(address);
+          if (realm.recorded.has(entry.target)) {
             if (entry.addresses.includes(address)) {
               proved = true;
               await unmount();
@@ -680,32 +959,42 @@ export async function proveUserActions(
             await unmount();
             continue;
           }
-          const before = new Set(recorded);
-          mouseClick(doc, found.node);
+          const before = new Set(realm.recorded);
+          mouseClick(realm.document, found.node);
           for (let i = 0; i < 200; i++) {
-            if (recorded.has(entry.target)) break;
+            if (realm.recorded.has(entry.target)) break;
             await micro();
             if (i % 20 === 19) await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
           }
-          await settle();
-          noteHook();
-          const loaded = recorded.has(entry.target);
+          await settleRealm(realm);
+          noteHook(realm);
+          const loaded = realm.recorded.has(entry.target);
           if (!loaded) {
             lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} did not load ${entry.target}`;
             await unmount();
             continue;
           }
-          const newly = [...recorded].filter((k) => !before.has(k));
-          const allowedTargets = new Set((entry.click.loads ?? []).map((k) => entryByKey.get(k)?.target).filter((t): t is string => !!t));
-          const unexpected = newly.filter((k) => k !== entry.target && !allowedTargets.has(k));
-          if (unexpected.length) {
-            const named = unexpected
-              .map((k) => {
-                const owners = spec.entries.filter((e) => e.target === k);
-                return owners.length ? `"${owners[0]!.key}" (${k})` : k;
-              })
-              .join(", ");
-            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} also loaded user-action chunk(s) ${named}, which are not in its click.loads: list them in "click": {"loads": [...]} if this click legitimately loads them, or fix the click target`;
+          const newly = [...realm.recorded].filter((k) => !before.has(k));
+          const extraTargets = new Set(newly.filter((k) => k !== entry.target));
+          const listedKeys = entry.click.loads ?? [];
+          const listedTargets = new Map(listedKeys.map((k) => [entryByKey.get(k)!.target, k] as const));
+          const unexpected = [...extraTargets].filter((t) => !listedTargets.has(t));
+          const notLoaded = [...listedTargets.entries()].filter(([t]) => !extraTargets.has(t));
+          if (unexpected.length || notLoaded.length) {
+            const parts: string[] = [];
+            if (unexpected.length) {
+              const named = unexpected
+                .map((k) => {
+                  const owners = spec.entries.filter((e) => e.target === k);
+                  return owners.length ? `"${owners[0]!.key}" (${k})` : k;
+                })
+                .join(", ");
+              parts.push(`also loaded user-action chunk(s) ${named} not listed in click.loads`);
+            }
+            if (notLoaded.length) {
+              parts.push(`click.loads listed ${notLoaded.map(([, key]) => `"${key}"`).join(", ")} but the click did not load ${notLoaded.length === 1 ? "it" : "them"}`);
+            }
+            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address}: ${parts.join("; ")} (click.loads must equal exactly the extra entries the click loads)`;
             await unmount();
             continue;
           }
@@ -723,12 +1012,16 @@ export async function proveUserActions(
     if (failures.length) throw new Error(`user-action proof for ${spec.screen} failed:\n- ${failures.join("\n- ")}`);
   } finally {
     await unmount().catch(() => undefined);
-    g.document = priorDocument;
-    g.fetch = priorFetch;
-    if (priorLocal) Object.defineProperty(g, "localStorage", priorLocal);
-    else delete g.localStorage;
-    if (priorHook) Object.defineProperty(g, "__sovaLoadChunk", priorHook);
-    else delete g.__sovaLoadChunk;
-    void relative;
+    (globalThis as Record<string, unknown>).document = priorDocument;
   }
+}
+
+/** Compiles the virtual bridge entry source to CJS (imports of repo files stay relative/absolute and resolve in the realm). */
+function compileBridge(compiler: Compiler, source: string, file: string, isFixture: boolean): string {
+  const ts = esbuild.transformSync(source, { loader: "ts", target: "es2022", sourcefile: file }).code;
+  const rewritten = ts.replace(/import\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)?["']([^"']+)["']\s*\)/g, (_m, spec: string) => `globalThis.__sovaLoadChunk(${JSON.stringify(spec)})`);
+  void compiler;
+  void file;
+  void isFixture;
+  return esbuild.transformSync(rewritten, { loader: "js", format: "cjs", target: "es2022", sourcefile: file }).code;
 }

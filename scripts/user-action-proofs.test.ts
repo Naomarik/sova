@@ -115,3 +115,25 @@ test("the writer rejects a world that exports no WORLD or a non-function fetch, 
   write("scripts/user-action-imports.json", JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", world: "src/lib/world-ok.test.helper.ts", addresses: [], click: { text: "Load", loads: ["src/lib/other.ts:./Other"] } } }));
   assert.ok((await buildProofFiles(root)).problems.some((p) => /click\.loads names "src\/lib\/other\.ts:\.\/Other", which is not a user-action import of screen "alignment"/.test(p)));
 });
+
+
+test("the writer rejects click.loads entries with a different click target", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ua-proofs-loads-"));
+  const write = (rel: string, text: string) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  write("src/components/Screen.tsx", 'const a = () => import(/* user-action */ "./A");\nconst b = () => import(/* user-action */ "./B");\nexport { a, b };\n');
+  write("src/components/A.tsx", "export const a = 1;\n");
+  write("src/components/B.tsx", "export const b = 1;\n");
+  write("src/lib/settings-pages/index.ts", 'export const PAGES = { alignment: { screen: "alignment", sections: [] } };\n');
+  write("src/lib/world.test.helper.ts", "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  write(
+    "scripts/user-action-imports.json",
+    JSON.stringify({
+      "src/components/Screen.tsx:./A": { screen: "alignment", world: "src/lib/world.test.helper.ts", addresses: [], click: { text: "A", loads: ["src/components/Screen.tsx:./B"] } },
+      "src/components/Screen.tsx:./B": { screen: "alignment", world: "src/lib/world.test.helper.ts", addresses: [], click: { text: "B" } },
+    }),
+  );
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /click\.loads names "src\/components\/Screen\.tsx:\.\/B", whose click target differs/.test(p)));
+});

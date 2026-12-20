@@ -600,6 +600,16 @@ test("world rules at the guard: a test-helper world must export WORLD with a fet
   await assert.rejects(measureSettings(noFetch, noFetch), /WORLD must have a fetch function/);
   const badLoads = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([], { click: { text: "Load", loads: ["src/components/AlignmentScreen.tsx:./Other"] } }) });
   await assert.rejects(measureSettings(badLoads, badLoads), /click\.loads names "src\/components\/AlignmentScreen\.tsx:\.\/Other", which is not a user-action import of screen "alignment"/);
+  const otherTarget = addressFixture({
+    source: 'const onAction = () => import(/* user-action */ "./Action");\nexport { onAction };\n',
+    registry: {
+      ...ALIGNMENT_CLICK_ENTRY([], { click: { text: "Load", loads: ["src/components/Action.tsx:./ActionSub"] } }),
+      "src/components/Action.tsx:./ActionSub": { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { text: "Other" } },
+    },
+  });
+  writeFileSync(join(otherTarget, "src", "components", "Action.tsx"), 'export const load = () => import(/* user-action */ "./ActionSub");\n');
+  await writeProofs(otherTarget).catch(() => undefined);
+  await assert.rejects(measureSettings(otherTarget, otherTarget), /click\.loads names "src\/components\/Action\.tsx:\.\/ActionSub", whose click target differs/);
 });
 
 test("EMPTY_SCREEN_CHUNKS / MISSING_SCREENS / MISSING_SCREEN_ENTRY and unlistable addresses fail closed", async () => {

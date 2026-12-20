@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
 import { addressesForScreens } from "./settings-address-listing";
-import { GENERATED_PROOF_PATH, generatedProofPath, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
+import { GENERATED_PROOF_PATH, generatedProofPath, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, sameClickTarget, splitRegistryKey, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
 /** Every generated proof file the registry calls for, by repo-relative path, plus any registry problem that stops it. */
 export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ files: Map<string, string>; problems: string[] }> {
@@ -53,6 +53,8 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
       const otherEntry = parsedEntries.get(other);
       if (!otherEntry || otherEntry.screen !== entry.screen) {
         problems.push(`user-action registry entry "${key}" click.loads names "${other}", which is not a user-action import of screen "${entry.screen}": list only other entries of the same screen this click legitimately loads too in ${USER_ACTION_IMPORTS_FILE}`);
+      } else if (!sameClickTarget(entry.click, otherEntry.click)) {
+        problems.push(`user-action registry entry "${key}" click.loads names "${other}", whose click target differs: list only entries sharing this click target in ${USER_ACTION_IMPORTS_FILE}`);
       }
     }
   }

@@ -6,4 +6,15 @@ import type { Context } from "../../../shared/settings";
 export const PARTS: Readonly<Record<string, readonly (readonly Context[])[]>> = {
   "accounts.claude-logins": [[], ["open-chats", "workers", "project-sessions", "search", "summaries", "usage", "server", "mesh"]],
   "accounts.claude-order": [[], ["open-chats", "workers", "project-sessions", "search", "summaries", "usage", "server", "mesh"]],
+  "accounts.add-login": [["accounts", "mesh", "new-chats"], []],
+  "accounts.sign-in-again": [["accounts"], []],
+  "accounts.clear-login": [["accounts"], []],
+  "accounts.remove-login": [["accounts", "mesh", "new-chats"], []],
+  "accounts.return-login": [["mesh"], []],
+  "accounts.take-back": [["mesh"], []],
+  "accounts.remove-key": [["models", "mesh"], []],
+  "accounts.test-key": [["accounts", "models", "decisions"], []],
+  "accounts.openai-sign-in": [["open-chats", "models"], []],
+  "accounts.openai-sign-out": [["open-chats", "models", "mesh"], []],
+  "accounts.antigravity-check": [["models"], []],
 };

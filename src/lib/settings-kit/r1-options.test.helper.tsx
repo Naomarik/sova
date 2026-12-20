@@ -4,7 +4,8 @@
 import type { FormBinding, FormRead, FormSpec, FormStatus, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "./form";
 
-import { TEST_BUTTON_DRAWER } from "./r1-kit-drawers.test.helper";
+import { TEST_BUTTON_DRAWER, TEST_GROUP_DRAWER, TEST_RESET_DRAWER } from "./r1-kit-drawers.test.helper";
+import { NEEDS_WRITE_BANNER_DRAWER } from "../../components/form/needs-write-banner";
 export const OPTIONS_WORDS = { readFailed: "Couldn't read the alignment settings." };
 export const OPTION_ROW_DRAWERS = { button: TEST_BUTTON_DRAWER };
 
@@ -180,3 +181,6 @@ export const STORED_STATES = {
     enter: async () => ({}),
   },
 };
+
+/** Item 50(b): the drawers R1's needs-write state passes (needs-write banner drawer + alignment's reset/group drawers). */
+export const NEEDS_WRITE_ROW_DRAWERS = { reset: TEST_RESET_DRAWER, group: TEST_GROUP_DRAWER, needsWrite: NEEDS_WRITE_BANNER_DRAWER };

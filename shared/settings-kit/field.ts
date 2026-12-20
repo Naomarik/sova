@@ -1044,6 +1044,19 @@ export interface ButtonItemDrawerProps {
 export type ButtonItemDrawer = (props: ButtonItemDrawerProps) => unknown;
 
 /**
+ * What PageView hands a screen's needs-write banner drawer (item 50(b)): the page's screen and its forms. The screen
+ * imports NEEDS_WRITE_BANNER_DRAWER (src/components/form/needs-write-banner.tsx) as PageView's `rowDrawers.needsWrite`;
+ * it draws one warn banner per form whose read says it needs a write (`form.needsWrite()`), above the sections under
+ * `frame:<screen>#needs-write`. PageView throws `PageView needs rowDrawers.needsWrite for page` when a form needs a
+ * write and no drawer is passed (never a silent blank).
+ */
+export interface NeedsWriteDrawerProps {
+  screen: Screen;
+  forms: readonly FormBinding<any>[];
+}
+export type NeedsWriteDrawer = (props: NeedsWriteDrawerProps) => unknown;
+
+/**
  * What PageView hands a screen's group drawer (item 68 trim): a page `group` item (its legend or switch head, hint,
  * optional fold and items) and the page as drawn. The screen's own module supplies GROUP_DRAWER
  * (src/components/form/group.tsx) as PageView's `rowDrawers.group`; PageView throws `PageView needs

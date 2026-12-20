@@ -130,7 +130,7 @@ export const PAGE = {
       fold: { summary: "Idea explorer, extra instructions, resume after a restart" },
       items: [
         {
-          group: "Idea explorer",
+          group: "Explorer",
           items: [
             { reset: ["overseer.explorer"], label: "Reset to Defaults", part: "overseer.explorer#reset" },
             { view: "explorer-about", parts: ["overseer.explorer#about"] },
@@ -154,7 +154,7 @@ export const PAGE = {
           ],
         },
         {
-          group: "Extra instructions",
+          group: "Instructions",
           items: [
             {
               row: "overseer.extra-instructions",

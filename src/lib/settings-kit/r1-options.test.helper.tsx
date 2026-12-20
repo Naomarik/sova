@@ -180,3 +180,12 @@ export const STORED_STATES = {
     enter: async () => ({}),
   },
 };
+
+/** Item 50: a named state whose read says the form needs a write (R1State.reads.needsWrite). */
+export const NEEDS_WRITE_STATES = {
+  "needs-write": {
+    shows: [],
+    reads: { "Align file": { needsWrite: "Your align file can't be read. Fix it or save it again." } },
+    enter: async () => ({}),
+  },
+};

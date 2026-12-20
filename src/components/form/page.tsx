@@ -666,6 +666,18 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
         </p>
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
+      {/* Item 50: a form whose read says it needs a write shows the screen's own reason above the sections. */}
+      <For each={view.forms}>
+        {(form) => (
+          <Show when={form.needsWrite()}>
+            {(reason) => (
+              <div data-item={`frame:${screen}#needs-write`}>
+                <Banner tone="warn" title={form.label} body={reason()} />
+              </div>
+            )}
+          </Show>
+        )}
+      </For>
       {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
         <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === firstShown() ? loading : undefined} />}</For>

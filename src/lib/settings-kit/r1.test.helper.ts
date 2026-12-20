@@ -149,6 +149,8 @@ export interface R1Bindings {
 export interface R1ReadPatch {
   /** Setting ids of that form whose value is stored but never read back (form.ts `FormRead.stored`). */
   stored?: readonly string[];
+  /** The read's reason the form needs a write as it stands (item 50, form.ts `FormRead.needsWrite`). */
+  needsWrite?: string;
 }
 
 /**
@@ -582,6 +584,7 @@ function patchedRead(spec: FormSpec<any>, patch: R1ReadPatch | undefined): FormR
   if (!patch) return base;
   const extra: Record<string, unknown> = {};
   if (patch.stored !== undefined) extra.stored = Object.fromEntries(patch.stored.map((id) => [id, true]));
+  if (patch.needsWrite !== undefined) extra.needsWrite = patch.needsWrite;
   return { ...base, ...extra };
 }
 function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }, patch?: R1ReadPatch): FormSpec<any> {
@@ -1254,9 +1257,9 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; needsWriteProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
   const { PageView, words, views, editors, rowDrawers, values, facts, actions, options, offer, probe, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; needsWriteProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
@@ -1301,7 +1304,7 @@ export async function drawNamedStates(
     );
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => ("running" in a && a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), slotProblems: actionErrorSlotProblems(out, Object.values(all)), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), slotProblems: actionErrorSlotProblems(out, Object.values(all)), needsWriteProblems: needsWriteProblems(page.screen, out, forms), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
   }
   return named;
 }
@@ -2406,6 +2409,23 @@ export function reorderProblems(screen: Screen, page: Page<Screen>, states: read
 }
 
 /**
+ * Item 50: the page draws one warn banner above the sections under `frame:<screen>#needs-write` for every form whose
+ * read says it needs a write, carrying that form's own reason; no banner for a form that needs no write (so the
+ * ordinary read state draws none). One line per problem.
+ */
+export function needsWriteProblems(screen: Screen, out: string, forms: readonly FormBinding<any>[]): string[] {
+  const problems: string[] = [];
+  const banners = elementsOf(out, `frame:${screen}#needs-write`);
+  const said = forms.filter((f) => f.needsWrite() !== null);
+  if (banners.length !== said.length) problems.push(`the page draws ${banners.length} needs-write banner(s) for ${said.length} form(s) that need a write`);
+  for (const f of said) {
+    const reason = f.needsWrite()!;
+    if (!banners.some((b) => textOf(b).includes(reason))) problems.push(`${f.label}'s needs-write banner doesn't say "${reason}"`);
+  }
+  return problems;
+}
+
+/**
  * Item 161: a button row placed with `errorPlacement: "slot"` draws no inline error; its binding's failure is drawn
  * by exactly one ActionErrorSlot for the same binding — an error banner (`.banner.banner-error`, role="alert") with
  * the action's own failure words, inside its mark `<id>#error`, not under the button (zero or two slots are red; the
@@ -2554,13 +2574,18 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const ready = render(readyForms);
     // Item 161: a slot-placed button row in the read render (where its action holds a failure) has exactly one slot.
     fail(actionErrorSlotProblems(ready, Object.values(actions ?? {})), `${screen}: action failures placed in a slot`);
+    // Item 50: the ordinary read state draws no needs-write banner (a form with a needsWrite read draws its own).
+    fail(needsWriteProblems(screen, ready, readyForms), `${screen}: needs-write banners`);
     const readingForms = makeForms(screen, {}, options);
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
     // Item 161: in a named failure state (checked as it is drawn, while that state's bindings hold their errors), a
     // button row placed with errorPlacement "slot" has one ActionErrorSlot drawing the failure once inside <id>#error.
-    for (const n of named) fail(n.slotProblems, `${screen}: state ${n.name}: action failures placed in a slot`);
+    for (const n of named) {
+      fail(n.slotProblems, `${screen}: state ${n.name}: action failures placed in a slot`);
+      fail(n.needsWriteProblems, `${screen}: state ${n.name}: needs-write banners`);
+    }
     // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
     // to it, in the read render or in a named state that shows the section (a section hidden by a condition is drawn
     // in its own route's state). An untitled section has no heading and needs none.

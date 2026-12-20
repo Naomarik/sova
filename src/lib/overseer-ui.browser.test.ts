@@ -102,6 +102,132 @@ afterEach(() => {
 const qaList = (form: FormBinding<any>): readonly { id: string; label: string; description: string; prompt: string }[] =>
   (form.field("overseer.quick-actions") as unknown as { value(): readonly { id: string; label: string; description: string; prompt: string }[] }).value();
 
+/** The accessible name a button is read with: its aria-label, else its visible words. */
+const accessibleName = (n: DomNode): string => String(n.props?.["aria-label"] ?? textOf(n)).trim();
+
+test("Remove carries the action's name as its accessible name (S1; master src/components/OverseerSettings.tsx:473)", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm();
+  fixture.bindTestSource(form);
+  shim.render(() => shim.createComponent(fixture.EditorMount, { form }), root);
+  await tick();
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[0]!);
+  await tick();
+  const remove = byMark(root, "overseer.quick-actions#remove")[0]!;
+  assert.equal(textOf(remove), "Remove", "its visible words stay today's Remove (master:473)");
+  assert.equal(accessibleName(remove), "Remove Get Things Moving", "its accessible name names the action (master:473)");
+  // The name follows the action's label as it is edited, as master's `Remove ${name()}` does.
+  typeText(doc.getElementById("setting-overseer.quick-actions#label-get-moving")!, "Get Things Moving Now");
+  await tick();
+  assert.equal(accessibleName(byMark(root, "overseer.quick-actions#remove")[0]!), "Remove Get Things Moving Now", "the name follows the edited label");
+});
+
+test("unlimited Notes each way draws an empty box that reads No limit and is off (B2; master: value \"\", placeholder \"No limit\")", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm();
+  const { source } = fixture.bindTestSource(form);
+  shim.render(() => shim.createComponent(fixture.PageMount, { form, source }), root);
+  await tick();
+  const box = doc.getElementById("setting-overseer.pair-notes") as DomNode | null;
+  assert.ok(box, "the Notes each way box is drawn");
+  assert.equal(box.value, "80", "before ∞ the box shows the saved 80");
+  const line = byMark(root, "overseer.pair-notes#unlimited")[0]!;
+  const inf = findAll(line, (n) => n.kind === "el" && n.tag === "button")[0]!;
+  mouseClick(doc, inf);
+  await tick();
+  assert.equal(inf.props?.["aria-pressed"], "true", "∞ is pressed");
+  assert.equal(box.value, "", "the box draws no number while Unlimited (master: value \"\")");
+  assert.equal(box.props?.["placeholder"], "No limit", "the box reads No limit while Unlimited");
+  assert.equal(box.disabled, true, "the box is disabled while Unlimited");
+  mouseClick(doc, inf);
+  await tick();
+  assert.equal(inf.props?.["aria-pressed"], "false", "∞ is released");
+  assert.equal(box.value, "80", "releasing ∞ brings the saved number back");
+});
+
+test("no per-message count and no running line while reading or after a failed read (B4)", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { t } = server();
+  // Reading: the form's read hasn't answered yet; the running count already has (with the server's cap 6).
+  const reading = createForm(OVERSEER_FORM, t, solidCells);
+  const readingSource = fixture.bindTestSource(reading, { info: null, autonomy: { running: 2, cap: 6, permits: [] } });
+  const dispose = shim.render(() => shim.createComponent(fixture.PageMount, { form: reading, source: readingSource.source }), root);
+  await tick();
+  assert.equal(byMark(root, "overseer.sessions-created#fold").length, 1, "the fold summary button is drawn while reading");
+  const readingText = textOf(root);
+  assert.ok(!readingText.includes("changed from default"), "no per-message count before the values are read");
+  assert.ok(!readingText.includes("All at default"), "no summary before the values are read");
+  assert.equal(byMark(root, "overseer.running-now").length, 0, "no running line before the settings are read");
+  assert.ok(!readingText.includes("Now:"), "no running sentence before the settings are read");
+  dispose();
+  // A failed read of the settings file: the form never loads, the page says it couldn't load, and neither line claims a value.
+  const failing: Transport = async (path, req) => {
+    if (path === SETTINGS_ROUTE && !req?.method) return Response.json({ error: "boom" }, { status: 500 });
+    if (path === NOTES_ROUTE && !req?.method) return Response.json({ text: "" });
+    return new Response("no route", { status: 404 });
+  };
+  const failed = createForm(OVERSEER_FORM, failing, solidCells);
+  await failed.load();
+  assert.notEqual(failed.loadError(), null, "the settings read failed");
+  const failedSource = fixture.bindTestSource(failed, { info: null, autonomy: { running: 2, cap: 6, permits: [] } });
+  const root2 = makeNode(doc, "root2");
+  doc.setRoot(root2);
+  shim.render(() => shim.createComponent(fixture.PageMount, { form: failed, source: failedSource.source }), root2);
+  await tick();
+  const failedText = textOf(root2);
+  assert.ok(failedText.includes("Couldn't load the Overseer settings."), "the page draws its one failed-read banner");
+  assert.ok(!failedText.includes("changed from default"), "no per-message count after a failed read");
+  assert.ok(!failedText.includes("All at default"), "no summary after a failed read");
+  assert.equal(byMark(root2, "overseer.running-now").length, 0, "no running line after a failed read");
+  assert.ok(!failedText.includes("Now:"), "no running sentence after a failed read");
+});
+
+test("the running line falls back to the server's running cap, as master does (B4; master src/components/OverseerSettings.tsx:263)", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm();
+  const { source } = fixture.bindTestSource(form, { autonomy: { running: 2, cap: 6, permits: [] } });
+  shim.render(() => shim.createComponent(fixture.PageMount, { form, source }), root);
+  await tick();
+  const line = () => textOf(byMark(root, "overseer.running-now")[0]!);
+  assert.equal(line(), "Now: 2 of 10 running.", "a valid field shows its own number");
+  // The field holds no valid number: the saved limit the server answered with (a.cap = 6) is the fallback, never a hard-coded 10.
+  typeText(doc.getElementById("setting-overseer.running-at-once")!, "");
+  await tick();
+  assert.equal(line(), "Now: 2 of 6 running.", "an invalid box falls back to the server's running cap (master:263)");
+  typeText(doc.getElementById("setting-overseer.running-at-once")!, "5");
+  await tick();
+  assert.equal(line(), "Now: 2 of 5 running.", "a valid typed limit shows the typed number");
+});
+
+test("the Advanced fold stays open after its explorer problem clears (S2; master's setAdvancedOpen(true) stays open)", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm();
+  // An invalid saved explorer row: a blocking problem inside Advanced opens the fold on its own (OVR-006).
+  (form.field("overseer.explorer") as unknown as { pick(v: unknown): void }).pick({ backend: "claude-code", model: "", effort: "medium" });
+  await tick();
+  const { source } = fixture.bindTestSource(form);
+  assert.equal(source.explorerNeeds(), true, "the explorer needs a model and an effort");
+  // The page's own derivation: openFolds is ["advanced"] while the explorer needs a model, else [].
+  shim.render(
+    () => shim.createComponent(fixture.PageMount, { form, source, folds: () => (source.explorerNeeds() ? ["advanced"] : []) }),
+    root,
+  );
+  await tick();
+  await tick();
+  const fold = () => findAll(root, (n) => n.kind === "el" && n.tag === "button" && String(n.props?.class ?? "").startsWith("fold-summary") && textOf(n).includes("Advanced"))[0]!;
+  const body = () => findAll(root, (n) => n.kind === "el" && n.props?.["class"] === "fold-body" && String(n.props?.id ?? "").includes("advanced"))[0];
+  assert.ok(fold(), "the Advanced fold summary is drawn");
+  assert.equal(fold().props?.["aria-expanded"], "true", "the blocking explorer row opens Advanced on its own");
+  assert.ok(body(), "the open fold mounts its body");
+  // Fix the explorer row: the problem clears, and the fold the problem opened stays open.
+  (form.field("overseer.explorer") as unknown as { pick(v: unknown): void }).pick({ backend: "claude-code", model: "claude-haiku-4-5", effort: "low" });
+  await tick();
+  await tick();
+  assert.equal(source.explorerNeeds(), false, "the explorer problem cleared");
+  assert.equal(fold().props?.["aria-expanded"], "true", "the fold stays open after its blocking problem clears (S2)");
+  assert.equal(body()?.props?.hidden, false, "its body stays shown");
+});
+
 test("the quick actions editor: Edit/Done and several open rows, Add focuses Label, Move Up and Remove act through the form; an invalid row opens and stays open", async () => {
   const { doc, root, fixture, shim } = await mountFixture();
   const { s, form } = await loadedForm();

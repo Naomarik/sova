@@ -13,12 +13,12 @@ import { AUTONOMY, INFO } from "./overseer-snapshot.test.helper";
 import { notesIssueOf } from "./overseer-form";
 
 /** A reactive source bound to the form (client Solid signals): the editor's and views' live reads under the DOM shim. */
-export function bindTestSource(form: FormBinding<any>, opts: { info?: typeof INFO | null } = {}): { source: OverseerSource; openSet: () => ReadonlySet<string> } {
+export function bindTestSource(form: FormBinding<any>, opts: { info?: typeof INFO | null; autonomy?: typeof AUTONOMY | null } = {}): { source: OverseerSource; openSet: () => ReadonlySet<string> } {
   const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
   const source: OverseerSource = {
     form: () => form,
     info: () => (opts.info === undefined ? INFO : opts.info),
-    autonomy: () => AUTONOMY,
+    autonomy: () => (opts.autonomy === undefined ? AUTONOMY : opts.autonomy),
     notesIssue: () => notesIssueOf(form.error()?.message),
     explorerNeeds: () => (form.problem() ?? "").includes("The idea explorer needs a model and an effort."),
     quickActionsOpen: () => open(),
@@ -43,18 +43,22 @@ export function EditorMount(props: { form: FormBinding<any> }) {
   return QuickActionsEditor({ fields, part, copy: QUICK_ACTIONS_COPY as never } as never);
 }
 
-export function PageMount(props: { form: FormBinding<any>; source: OverseerSource; openFolds?: readonly string[]; offerFromLive?: boolean }) {
+export function PageMount(props: { form: FormBinding<any>; source: OverseerSource; openFolds?: readonly string[]; folds?: () => readonly string[]; offerFromLive?: boolean }) {
   // The product's own offer read over the shared live options resource (src/lib/claude-catalog.ts):
   // makeOverseerOffer is what OverseerSettingsSection passes, never a copy of its rule.
   const offer = props.offerFromLive ? makeOverseerOffer(props.source, liveDelegateOptions()) : undefined;
-  return PageView({
+  const page: Record<string, unknown> = {
     page: PAGE,
     forms: [props.form],
     words: OVERSEER_WORDS,
-    views: makeOverseerViews(props.source) as never,
+    views: makeOverseerViews(props.source),
     editors: OVERSEER_EDITORS,
     rowDrawers: OVERSEER_ROW_DRAWERS,
     ...(offer ? { offer } : {}),
     ...(props.openFolds ? { openFolds: props.openFolds } : {}),
-  } as never);
+  };
+  // A reactive folds derivation, as the live section passes `openFolds={openFolds()}` from the form's own problem.
+  const folds = props.folds;
+  if (folds) Object.defineProperty(page, "openFolds", { get: () => folds(), enumerable: true });
+  return PageView(page as never);
 }

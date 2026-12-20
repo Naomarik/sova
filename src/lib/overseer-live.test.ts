@@ -239,6 +239,34 @@ test("a failed save keeps its reason and typed text; a partial save's reason sur
   assert.equal(notes.dirty(), true, "the notes edit stays");
 });
 
+test("a plain failed save re-reads both files after the failure, keeping its reason and draft (S4; master src/lib/overseer-draft.ts:242-249)", async () => {
+  const x = liveFor({ notes: "Old notes.\n" });
+  await x.live.open();
+  const limit = x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void; text(): string; dirty(): boolean };
+  const extra = x.live.form.field("overseer.extra-instructions") as unknown as { text(): string };
+  const notes = x.live.form.field("overseer.notes") as unknown as { text(): string };
+  limit.input("7");
+  x.s.failSettingsWrite = true;
+  // Meanwhile the files change elsewhere: the composer wrote extra instructions and the Overseer appended to its notes.
+  x.s.settings = { ...x.s.settings, extraSystemPrompt: "Changed elsewhere." };
+  x.s.notes = "Old notes.\nAppended elsewhere.\n";
+  const before = x.s.calls.length;
+  const failed = await x.live.form.save();
+  assert.equal(failed.status, "failed");
+  // Master refreshes the saved state after any failed save (overseer-draft.ts:242-249), not only after a partial one.
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(
+    x.s.calls.slice(before),
+    [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`],
+    "a plain failed save reads both files again after the failure (master src/lib/overseer-draft.ts:242-249)",
+  );
+  assert.deepEqual(x.live.form.error(), { message: "disk full", partial: false }, "the failure's reason survives the settle re-read");
+  assert.equal(limit.text(), "7", "the typed limit stays");
+  assert.equal(limit.dirty(), true, "the edit stays an edit");
+  assert.equal(extra.text(), "Changed elsewhere.", "an untouched field follows the settle re-read");
+  assert.equal(notes.text(), "Old notes.\nAppended elsewhere.\n", "the untouched notes follow the settle re-read");
+});
+
 test("the notes clash and merged-too-long warnings come from the form's own refusals and clear on the next edit", async () => {
   const clash = liveFor({ notes: "Old notes.\n" });
   await clash.live.open();

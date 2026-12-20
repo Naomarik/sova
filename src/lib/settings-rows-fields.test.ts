@@ -382,6 +382,12 @@ describe("part rows' errors (item 91)", () => {
     assert.equal(label.children.every((c) => c.tag === "#text"), true, "the label carries its words alone");
     const { rowNameOf } = await import("./settings-kit/r1.test.helper");
     assert.equal(rowNameOf(out, out), "Public address", "R1 names the part row by its label alone");
+    // R1 pins it: if Changed leaked into the label's words, R1's name check is red. The negative fixture mutates the
+    // render through the resolved label text only (no markup or class pattern).
+    const labelWords = d.text(label);
+    const leaked = out.replace(labelWords, `${labelWords} Changed Changed`);
+    assert.notEqual(leaked, out, "the negative fixture changes the render");
+    assert.equal(rowNameOf(leaked, leaked), "Public address Changed Changed", "R1 names the leak when Changed sits inside the label");
   });
 });
 

@@ -145,6 +145,12 @@ export interface R1Bindings {
   folds?: readonly string[];
 }
 
+/** A named state's read answer patch for one form (items 49(1), 50), by form label. */
+export interface R1ReadPatch {
+  /** Setting ids of that form whose value is stored but never read back (form.ts `FormRead.stored`). */
+  stored?: readonly string[];
+}
+
 /**
  * One named state of a screen, beyond the kit's own (read, reading, read failed, save failed, saving, saved in part).
  * R1 renders the page in it and checks it as it checks the read state.
@@ -152,6 +158,11 @@ export interface R1Bindings {
 export interface R1State {
   /** The parity targets drawn in this state: each must be found in it. An item only a state shows is found there. */
   shows: readonly string[];
+  /**
+   * Read answers the state's forms come from, by form label: merged into the in-memory read before load (item
+   * 49(1): a secret's `stored`; item 50: `needsWrite`). A form not named reads as before.
+   */
+  reads?: Readonly<Record<string, R1ReadPatch>>;
   /** Puts the screen in the state: starts from forms that are read (conditional rows shown); answers what to draw with. */
   enter(ctx: { forms: readonly FormBinding<any>[] }): R1Bindings | Promise<R1Bindings>;
   /**
@@ -565,12 +576,20 @@ export type WriteMode = "fail" | "partial" | "hang" | "notes";
 export const R1_READ_FAILED = "r1: the server could not answer";
 /** What the server says about a landed save in the saved-with-notes state. */
 export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
-function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
+/** The form's in-memory read answer with a named state's patch applied (item 49(1)). */
+function patchedRead(spec: FormSpec<any>, patch: R1ReadPatch | undefined): FormRead<any> {
+  const base = defaultsOf(spec);
+  if (!patch) return base;
+  const extra: Record<string, unknown> = {};
+  if (patch.stored !== undefined) extra.stored = Object.fromEntries(patch.stored.map((id) => [id, true]));
+  return { ...base, ...extra };
+}
+function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }, patch?: R1ReadPatch): FormSpec<any> {
   return {
     ...spec,
     read: (async () => {
       if (mode.read === "fail") throw new Error(R1_READ_FAILED);
-      return defaultsOf(spec);
+      return patchedRead(spec, patch);
     }) as FormSpec<any>["read"],
     write: (async (): Promise<WriteAnswer<any>> => {
       if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
@@ -592,10 +611,10 @@ function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = 
  * The render check's forms over these specs: each one in memory (fakeSpec), made with the screen's own options for it
  * (`R1Parts.options`), which see the whole list once made. Exported for the kit's own test of that wiring.
  */
-export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions): FormBinding<any>[] {
+export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions, reads?: Readonly<Record<string, R1ReadPatch>>): FormBinding<any>[] {
   const forms: FormBinding<any>[] = [];
   const all = (): readonly FormBinding<any>[] => forms;
-  for (const spec of specs) forms.push(recordParts(createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>));
+  for (const spec of specs) forms.push(recordParts(createForm(fakeSpec(spec, mode, reads?.[spec.label]), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>));
   return forms;
 }
 
@@ -1092,11 +1111,30 @@ export function isLocalButton(tag: string, registry: readonly LocalButtonEntry[]
   );
 }
 
-/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped). One tag each. */
+/**
+ * Item 171: whether a control is the kit fold drawer's exclusive summary (data-fold="exclusive", class fold-summary),
+ * usable while the page reads like master's Accounts tabs (ProviderKeys.tsx:104-128, :69-76). Accepted ONLY when
+ * src/components/form/fold-view.tsx literally draws that marker with the fold-summary class.
+ */
+function isExclusiveFoldSummary(tag: string, source: (file: string) => string | null = readLocalSource): boolean {
+  if (!/\sdata-fold="exclusive"/.test(tag) || !/\sclass="[^"]*\bfold-summary\b/.test(tag)) return false;
+  const text = source("src/components/form/fold-view.tsx") ?? "";
+  return text.includes('data-fold="exclusive"') && text.includes("fold-summary");
+}
+
+/** Controls left on before the page's read (item 145: registered view-only local buttons are skipped; item 171: the kit's exclusive fold summary, master's usable tab). One tag each. */
 export function beforeReadProblems(out: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): string[] {
   return controlsOf(out)
-    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source))
+    .filter((c) => !c.off && !isLocalButton(c.tag, registry, source) && !isExclusiveFoldSummary(c.tag, source))
     .map((c) => c.tag);
+}
+
+/**
+ * Item 171: an exclusive fold summary drawn while the page reads must stay usable (not disabled), as master's Accounts
+ * tabs are while loading (ProviderKeys.tsx:104-128). Each disabled exclusive summary tag, one line.
+ */
+export function exclusiveFoldProblems(out: string): string[] {
+  return [...out.matchAll(/<button\b[^>]*\sdata-fold="exclusive"[^>]*>/g)].map((m) => m[0]).filter((tag) => /\sdisabled(?:=""|\s|>|\/)/.test(tag));
 }
 
 /** Controls off while the page reads that don't name the page's "Not read yet." line (item 145: registered local buttons skipped). */
@@ -1227,7 +1265,7 @@ export async function drawNamedStates(
   // with no confirm open on the actions seen so far, as a fresh visit does.
   const seenActions: PageAction[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
-    const forms = formsOver(specs, {}, options);
+    const forms = formsOver(specs, {}, options, state.reads);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();
@@ -2628,6 +2666,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(readingRowProblems(readingOut, readingForms), `${screen}: rows not aria-busy while reading`);
     const undescribed = readingLineProblems(readingOut, lineId);
     fail(undescribed, `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
+    fail(exclusiveFoldProblems(readingOut), `${screen}: exclusive fold summaries off while reading (master's Accounts tabs stay usable while loading)`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     fail(elementsByClass(readingOut, "row-why"), `${screen}: rows draw their own why line while reading`);
     // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is

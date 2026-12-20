@@ -136,7 +136,7 @@ export function labelled(label: string, sentence: string): string {
  * A secret (a key, a token) is written, never read back: a read hands it its default, and its read point holds
  * nothing else. A read that hands one anything more is refused whole, in words naming the setting, never the value.
  */
-function secretRefused(decls: ReadonlyMap<string, Setting<unknown>>, fresh: { values: unknown; inForce?: unknown }): string | null {
+function secretRefused(decls: ReadonlyMap<string, Setting<unknown>>, fresh: { values: unknown; inForce?: unknown; stored?: unknown }): string | null {
   for (const [id, d] of decls) {
     if (d.secret !== true) continue;
     const v = (fresh.values as AnyValues)[id];
@@ -145,6 +145,12 @@ function secretRefused(decls: ReadonlyMap<string, Setting<unknown>>, fresh: { va
     if (!same(v, d.default) || (f && (!fine(f.value) || !fine(f.stored)))) {
       return `settings kit: ${id} is a secret: its read hands back its default, never what is stored`;
     }
+  }
+  // Item 49(1): a read may say a secret is stored without handing its value; only a declared secret of the form, and
+  // only `true`. Anything else is refused whole, as a secret's value would be.
+  for (const [id, flag] of Object.entries((fresh.stored as Record<string, unknown> | undefined) ?? {})) {
+    if (decls.get(id)?.secret !== true) return `settings kit: ${id} isn't a secret of this form: its read may not say it is stored`;
+    if (flag !== true) return `settings kit: ${id}'s stored marker must be true`;
   }
   return null;
 }
@@ -541,6 +547,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           text: () => typed.get()[id] ?? textOf(decl, draft.get()?.[id] ?? readValues()?.[id]),
           value: () => valueNow(id),
           saved: () => readValues()?.[id],
+          stored: () => read.get()?.stored?.[id as Ids] === true,
           inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]> | undefined,
           problem: () => problemOf(id),
           dirty: () => fieldDirty(id),
@@ -625,6 +632,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         text: () => typed.get()[key] ?? (() => { const v = readPart(wholeNow()); return v === null || v === undefined ? "" : String(v); })(),
         value: valueOf,
         saved: () => readPart(readValues()?.[id]),
+        stored: () => false, // FormRead.stored names settings only, never a part
         inForce,
         problem: () => partProblem(id, p),
         dirty: () => (partProblem(id, p) !== null ? true : read.get() !== null && !same(valueOf(), readPart(readValues()?.[id]))),

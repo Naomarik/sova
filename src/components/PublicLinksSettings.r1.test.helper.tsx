@@ -198,12 +198,15 @@ export const PUBLIC_LINKS_STATES = {
     {},
     routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" } as never)),
   ),
-  "a saved Cloudflare Account, its token failing to go": state(
-    ["public-links.remove-token", "public-links.remove-token#failed"],
-    { file: { version: 1, route: "account", account: { publicUrl: "https://share.example.com" } }, account: { hasToken: true }, share: { state: "configured", source: "account", publicUrl: "https://share.example.com" } },
-    routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" } as never)),
-    { actions: { "public-links.remove-token": failedAction("public-links.remove-token", "The token file is read-only. The token is unchanged.") } },
-  ),
+  "a saved Cloudflare Account, its token failing to go": {
+    ...state(
+      ["public-links.account-token", "public-links.remove-token", "public-links.remove-token#failed"],
+      { file: { version: 1, route: "account", account: { publicUrl: "https://share.example.com" } }, account: { hasToken: true }, share: { state: "configured", source: "account", publicUrl: "https://share.example.com" } },
+      routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" } as never)),
+      { actions: { "public-links.remove-token": failedAction("public-links.remove-token", "The token file is read-only. The token is unchanged.") } },
+    ),
+    reads: { "Public links": { stored: ["public-links.account-token"] } },
+  },
   "an address waiting for its Verify": state(["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"], {
     candidate: { route: "account", publicUrl: "https://share.example.com", savedAt: T0, failure: { reason: "It answered 502", at: T0 } },
   }),

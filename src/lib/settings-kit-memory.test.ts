@@ -238,13 +238,22 @@ test("the screen component passes PageView its row drawers and live offer; its h
   assert.ok(out.includes('data-local="Memory help tab UniiChat"'), "the UniiChat help tab carries its local button name");
   assert.ok(out.includes('data-local="Memory help tab Zoomable compaction"'), "the Zoomable help tab carries its local button name");
   const { setMemoryOfferOverride } = await import("./memory-screen");
-  setMemoryOfferOverride(true);
+  const { memoryForm } = await import("./memory-draft");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+    return url === "/api/settings/memory" ? Response.json(infoOf(defaults())) : Response.json({});
+  }) as typeof fetch;
   try {
+    await memoryForm.load();
+    setMemoryOfferOverride(true);
     const failed = html(() => screen.MemorySettings());
     assert.match(failed, /data-item="memory\.summarizer#options-unchecked"/, "the component hands PageView its live offer read: a failed offer draws the kit's banner");
     assert.ok(failed.includes("Couldn't check which models are offered."));
   } finally {
     setMemoryOfferOverride(null);
+    memoryForm.reset();
+    globalThis.fetch = realFetch;
   }
 });
 

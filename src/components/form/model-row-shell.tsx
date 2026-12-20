@@ -125,9 +125,14 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   const ctl = () => controlOff(field);
   const describedBy = rowDescribedBy(field, fid, why);
   const value = () => field.value() as unknown;
-  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked).
-  const on = () => value() !== null || choosing();
-  const showPicker = () => none === undefined || on();
+  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked). While the
+  // form still reads, the value is undefined (item 170): the none control draws unchecked / None with the picker
+  // hidden, matching master (no fallback control before the read lands: SummarizerSettings.tsx:139,154;
+  // SessionTitleSettings.tsx:99,147).
+  const on = () => (value() !== undefined && value() !== null) || choosing();
+  // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or cards) and
+  // NO picker, as master draws no fallback control before its read lands.
+  const showPicker = () => none === undefined || (field.form.loaded() && on());
   const choose = (which: "none" | "some") =>
     chooseNone(
       field as RowProps<unknown>["field"],
@@ -157,7 +162,7 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
     return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
   const head = () => {
-    if (none === undefined) return undefined;
+    if (none === undefined || !field.form.loaded()) return undefined;
     if (none.form === "switch") {
       const offId = `${fid}-off`;
       return (

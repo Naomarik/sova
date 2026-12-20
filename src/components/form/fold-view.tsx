@@ -41,9 +41,8 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   const blocking = (): boolean => fields().some((f) => f.shown() && f.problem() !== null);
   const isOpen = (): boolean => view.openFolds?.includes(props.id) === true || blocking() || (exclusive !== undefined ? fieldOpen() : localOpen());
   const openIt = (): void => {
-    if (exclusive !== undefined) {
-      if (!fieldOpen()) field()?.pick(exclusive.value as never);
-    } else setLocalOpen(true);
+    if (exclusive === undefined) setLocalOpen(true);
+    else if (!fieldOpen()) field()?.pick(exclusive.value as never);
   };
   const toggle = (): void => {
     if (exclusive !== undefined) {
@@ -65,48 +64,59 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   const mounted = (): boolean => isOpen() || seen();
   /** One of the screen's views for this fold (its suffix or status view): throws when the screen doesn't draw it. */
   const viewOf = (name: string): unknown => pageViewOf(screen, view.views, name, view.forms, () => view.forms.some((f) => !f.loaded() && f.loadError() === null));
-  const bodyId = `fold-${screen}-${props.id.replace(/[^\w-]/g, "-")}`;
+  const slug = props.id.replace(/[^\w-]/g, "-");
+  const bodyId = `fold-${screen}-${slug}`;
+  const where = <span class="sec-scope scope" data-when="">{props.where}</span>;
   const title = (): JSX.Element => (
-    <>
-      <Show
-        when={props.section?.title}
-        fallback={
-          <>
-            <span class={`legend${props.group?.legend === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.id.replace(/[^\w-]/g, "-")}-legend`}>
-              {props.group?.legend}
-            </span>
-            <span class="sec-scope scope" data-when="">
-              {props.where}
-            </span>
-          </>
-        }
-      >
-        {(t) => (
-          <>
-            <span class={`sec-title${t() === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.sectionId}-title`} data-item={`frame:${screen}#section-${props.sectionId}`} tabindex="-1">
-              {t()}
-              {props.section?.suffix !== undefined ? (viewOf(props.section.suffix) as unknown as JSX.Element) : null}
-            </span>
-            <span class="sec-scope scope" data-when="">
-              {props.where}
-            </span>
-          </>
-        )}
-      </Show>
-    </>
+    <Show
+      when={props.section?.title}
+      fallback={
+        <>
+          <span class={`legend${props.group?.legend === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${slug}-legend`}>
+            {props.group?.legend}
+          </span>
+          {where}
+        </>
+      }
+    >
+      {(t) => (
+        <>
+          <span class={`sec-title${t() === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.sectionId}-title`} data-item={`frame:${screen}#section-${props.sectionId}`} tabindex="-1">
+            {t()}
+            {props.section?.suffix !== undefined ? (viewOf(props.section.suffix) as unknown as JSX.Element) : null}
+          </span>
+          {where}
+        </>
+      )}
+    </Show>
   );
-  const summary = (cls: string): JSX.Element => (
-    <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} onClick={toggle}>
-      <span class="fold-twisty" aria-hidden="true">
-        {isOpen() ? "▾" : "▸"}
-      </span>
-      {title()}
-      <span class="fold-summary-text">{fold.summary}</span>
-      <Show when={fold.status !== undefined}>
-        <span class="fold-status">{viewOf(fold.status!) as unknown as JSX.Element}</span>
-      </Show>
-    </button>
-  );
+  // Item 171: a plain fold only shows or hides, so its summary is a registered view-only local button (data-local
+  // "Fold", LOCAL_BUTTONS) usable while the form reads. An exclusive fold's opening writes its choice field, so it is
+  // no local button: it carries data-fold="exclusive" and stays usable while reading like master's Accounts tabs
+  // (ProviderKeys.tsx:104-128). R1 skips an exclusive summary only when this file draws that marker with fold-summary.
+  const summary = (cls: string): JSX.Element => {
+    const body = (
+      <>
+        <span class="fold-twisty" aria-hidden="true">
+          {isOpen() ? "▾" : "▸"}
+        </span>
+        {title()}
+        <span class="fold-summary-text">{fold.summary}</span>
+        <Show when={fold.status !== undefined}>
+          <span class="fold-status">{viewOf(fold.status!) as unknown as JSX.Element}</span>
+        </Show>
+      </>
+    );
+    return exclusive === undefined ? (
+      <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} data-local="Fold" onClick={toggle}>
+        {body}
+      </button>
+    ) : (
+      <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} data-fold="exclusive" onClick={toggle}>
+        {body}
+      </button>
+    );
+  };
   const content = (rows: unknown): JSX.Element => (
     <>
       <Show when={props.section?.hint ?? props.group?.hint}>{(h) => <p class="field-hint fold-hint">{h()}</p>}</Show>

@@ -25,6 +25,11 @@ export interface LocalButtonEntry {
 
 export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   {
+    file: "src/components/form/fold-view.tsx",
+    name: "Fold",
+    why: "shows or hides a section; changes no setting, sends no write",
+  },
+  {
     file: "src/components/HelpPopover.tsx",
     name: "How memory works",
     why: "the ? opener of Memory's help card (MEM-003); a view-only control with no declared action, usable while the page reads or after a failed read",

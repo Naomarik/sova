@@ -101,7 +101,7 @@ export const PAGE = {
       when: { setting: "public-links.route", equals: "account" },
       items: [
         { editor: "account", settings: ["public-links.account"] },
-        { row: "public-links.account-token", copy: { placeholder: "Paste the token from the Cloudflare dashboard" } },
+        { row: "public-links.account-token", copy: { placeholder: "Paste the token from the Cloudflare dashboard", stored: "Token saved." } },
         { view: "account-token", parts: ["public-links.account-token#needed", "public-links.remove-token#failed"], actions: ["public-links.remove-token"] },
       ],
     },

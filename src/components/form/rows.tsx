@@ -531,6 +531,14 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
         )}
 <WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
+        {/* Item 49(1): a secret's stored line, while a value is kept and nothing is being typed; hidden once saved. */}
+        <Show when={field.decl.secret === true && field.stored() && !field.dirty() ? props.copy?.stored : undefined}>
+          {(line) => (
+            <span class="field-hint row-stored" data-item={`${id}#stored`}>
+              {line()}
+            </span>
+          )}
+        </Show>
       </div>
     </Show>
   );

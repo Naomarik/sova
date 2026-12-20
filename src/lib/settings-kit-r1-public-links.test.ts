@@ -27,7 +27,6 @@ await r1Render("public-links", {
     "PUB-058": { "Turning On…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-061": { "Copied the command.": "said by the app's toast after the copy (copyText), not on the page" },
     "PUB-062": { "Downloading…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
-    "PUB-067": { "Token saved.": "Kit item 49: the text row's stored-state line, waiting on Kit (the main chat's ruling 2: never hand-written)" },
     "PUB-069": { "Removing…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-090": { "Copied the step.": "said by the app's toast after the copy (copyText), not on the page" },
     "PUB-091": { "Hosts sending links here": "the section's own heading (the page's), over the list" },

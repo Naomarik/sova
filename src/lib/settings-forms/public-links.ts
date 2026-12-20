@@ -68,10 +68,15 @@ export const linkValuesOf = (f: PublicLinksFile): Values<LinkIds> => ({
 async function readLinks(t: Transport): Promise<FormRead<LinkIds>> {
   const info = await readRoute<PublicLinksInfo>(t, PUBLIC_LINKS_ROUTE);
   tokenHeld = !!info.account?.hasToken;
-  const read: FormRead<LinkIds> = { values: linkValuesOf(info.file) };
+  const read = readOf(info);
   ANSWERED.set(read, info);
   heard(info);
   return read;
+}
+
+/** The read's values plus the connector token's stored marker (the token is never handed back). */
+function readOf(info: PublicLinksInfo): FormRead<LinkIds> {
+  return { values: linkValuesOf(info.file), ...(info.account?.hasToken ? { stored: { "public-links.account-token": true } } : {}) };
 }
 
 /** The gateway as it is saved: the addresses as stored, the port and who may send links. */
@@ -135,7 +140,7 @@ async function writeLinks(t: Transport, next: Values<LinkIds>, fresh: FormRead<L
     : await route<PublicLinksInfo>(t, PUBLIC_LINKS_ROUTE);
   if (!answer.ok) return { ok: false, outcome: answer.outcome, message: answer.message, partial: !!token, ...(answer.status ? { status: answer.status } : {}) };
   tokenHeld = !!answer.body.account?.hasToken;
-  const read: FormRead<LinkIds> = { values: linkValuesOf(answer.body.file) };
+  const read = readOf(answer.body);
   ANSWERED.set(read, answer.body);
   heard(answer.body);
   return { ok: true, read };

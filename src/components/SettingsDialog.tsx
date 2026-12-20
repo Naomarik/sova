@@ -443,6 +443,10 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
         const section = document.getElementById(target);
         // The section may still come (a slow chunk or read): never give up on it.
         if (!section || !panel.contains(section)) return;
+        // A section drawn but not laid out yet (its part or lazy body has not shown it, e.g. Profiles' When a Chat
+        // Starts while Models is still the chosen part) is not an answer: wait for the mutation that shows it, so
+        // the heading can actually take focus instead of the ask settling on a display:none heading.
+        if (section.getClientRects().length === 0) return;
         const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
         if (row) {
           // An item hit whose row is drawn lands on that row, whatever kind of section it is in.

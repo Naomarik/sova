@@ -469,6 +469,55 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.ok(inRowTab.inRow, `Tab from the picked review row left it: ${JSON.stringify(inRowTab)}`);
   });
 
+  test("Profiles' When a Chat Starts section takes focus on its heading from its address and from a Find pick", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    const active = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id ?? "none");
+    const focused = (id: string) => until(`focus lands on ${id}`, () => page.evaluate((want) => document.activeElement?.id === want, id), 15_000, active);
+    // A fresh section address opens Profiles' Starts part; once its lazy body draws and shows the section, its heading takes focus.
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/profiles/section/starts`);
+    await dialog().waitFor({ timeout: 30_000 });
+    await until(
+      "Profiles' Starts part is selected and its section is drawn",
+      () =>
+        page.evaluate(() => {
+          const section = document.getElementById("settings-profiles-starts");
+          const tab = document.getElementById("profile-editor-tab-start");
+          return !!section && section.getClientRects().length > 0 && tab?.getAttribute("aria-selected") === "true";
+        }),
+      15_000,
+      active,
+    );
+    await focused("settings-profiles-starts-title");
+
+    // The Find box's section hit opens the same part from another screen and focuses the same heading.
+    await open("general");
+    await page.keyboard.press("/");
+    const box = page.locator("#settings-find-q");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("When a Chat Starts");
+    await until(
+      "the find box lists the When a Chat Starts section",
+      async () => (await page.locator(".settings-find-option .popover-item-label").allTextContents()).includes("When a Chat Starts"),
+      10_000,
+      async () => JSON.stringify(await page.locator(".settings-find-option").allTextContents()),
+    );
+    await page.keyboard.press("Enter");
+    await page.locator("#settings-panel-profiles .settings-page-title").waitFor({ timeout: 15_000 });
+    await until(
+      "the Find pick opens Profiles' Starts part and draws its section",
+      () =>
+        page.evaluate(() => {
+          const section = document.getElementById("settings-profiles-starts");
+          const tab = document.getElementById("profile-editor-tab-start");
+          return !!section && section.getClientRects().length > 0 && tab?.getAttribute("aria-selected") === "true";
+        }),
+      15_000,
+      active,
+    );
+    await focused("settings-profiles-starts-title");
+  });
+
   test("a headingless section is a destination: an item hit focuses its own row, while its section address focuses the first row", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
     // Alignment's untitled `defaults` section holds the reset action. A fixture first row injected ahead of it

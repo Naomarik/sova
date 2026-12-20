@@ -287,19 +287,20 @@ test("D1: provider folds are drawn and usable while the screen reads, and a dire
     await page.unroute("**/api/claude/accounts", delay);
     await page.unroute("**/api/settings/accounts/antigravity", delay);
   }
-  // A direct link at 390x844: the target fold is scrolled into the panel (the request waits until the fold exists).
+  // A direct link at 390x844: the target fold is scrolled into the panel (the request waits until the fold exists —
+  // Antigravity's fold only appears once its switch's delayed read lands and says on).
   await page.setViewportSize({ width: 390, height: 844 });
   try {
     await page.goto("about:blank");
-    await page.goto(`${s.base}/#/settings/accounts/other`);
-    await page.locator('[data-fold-group="providers-other"] .fold-summary').waitFor({ timeout: 15_000 });
+    await page.goto(`${s.base}/#/settings/accounts/antigravity`);
+    await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').waitFor({ timeout: 15_000 });
     const scrollState = () =>
       page.evaluate(() => {
         const panel = document.getElementById("settings-panel-accounts")!;
-        const fold = document.querySelector('[data-fold-group="providers-other"]')!;
+        const fold = document.querySelector('[data-fold-group="providers-antigravity"]')!;
         const p = panel.getBoundingClientRect();
         const f = fold.getBoundingClientRect();
-        return { scrollTop: panel.scrollTop, panelTop: p.top, panelBottom: p.bottom, foldTop: f.top, opened: document.querySelector('[data-fold-group="providers-other"] .fold-summary')?.getAttribute("aria-expanded") };
+        return { scrollTop: panel.scrollTop, panelTop: p.top, panelBottom: p.bottom, foldTop: f.top, opened: document.querySelector('[data-fold-group="providers-antigravity"] .fold-summary')?.getAttribute("aria-expanded") };
       });
     await until("the linked fold scrolls into the panel", async () => {
       const r = await scrollState();

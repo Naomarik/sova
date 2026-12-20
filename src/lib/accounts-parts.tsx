@@ -39,8 +39,13 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
     const real = tabF();
     return { ...real, value: openNow, pick: (v: string) => ctx.setOpenPart(isPart(v) ? v : null) };
   };
-  const viewForm = (): FormBinding<any> =>
-    ({ spec: { screen: "accounts", label: "Accounts", saves: "immediate", settings: ["accounts.tab"] }, field: () => openField() }) as unknown as FormBinding<any>;
+  // The kit's field binding carries its FormBinding at runtime (FieldBinding.form is typed only as FormStatus): the
+  // fold's status view checks the real form's loaded/loadError state (Kit 176), so present the real form with only
+  // its accounts.tab field replaced by the open-part adapter.
+  const viewForm = (): FormBinding<any> => {
+    const real = tabF().form as unknown as FormBinding<any>;
+    return { ...real, field: () => openField() } as unknown as FormBinding<any>;
+  };
   const reading = (): boolean => !tabF().form.loaded() && tabF().form.loadError() === null;
   const tabAtOnce = () => {
     const at = tabF().atOnce();

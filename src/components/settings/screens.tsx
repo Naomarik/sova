@@ -39,7 +39,11 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../ModelsSettings"), import("../../../shared/settings/models")]).then(([m, d]) => ({ view: () => <m.ModelsPanel />, decls: own(d.MODELS) })),
   // The logins and their standing are read when it opens, and closing Settings cancels a sign-in still waiting for its code.
   accounts: () =>
-    Promise.all([import("./AccountsScreen"), import("../../../shared/settings/accounts")]).then(([m, d]) => ({ view: () => <m.AccountsScreen />, decls: own(d.ACCOUNTS) })),
+    Promise.all([import("./AccountsScreen"), import("../../../shared/settings/accounts"), import("../../lib/settings-pages/accounts")]).then(([m, d, p]) => ({
+      view: () => <m.AccountsScreen />,
+      decls: own(d.ACCOUNTS),
+      ...(kitDraws("accounts") ? { placed: placedSettings(p.PAGE) } : {}),
+    })),
   // It reads its servers while it shows, and saves on its own.
   "mcp-servers": () =>
     Promise.all([import("../McpSettings"), import("../../../shared/settings/mcp-servers")]).then(([m, d]) => ({ view: () => <m.McpSettingsSection />, decls: own(d.MCP_SERVERS) })),
@@ -106,7 +110,11 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../KeyboardSettings"), import("../../../shared/settings/keyboard")]).then(([m, d]) => ({ view: () => <m.KeyboardSettingsSection />, decls: own(d.KEYBOARD) })),
   // The mesh settings are read when the tab opens.
   mesh: () =>
-    Promise.all([import("../MeshSettings"), import("../../../shared/settings/mesh")]).then(([m, d]) => ({ view: () => <m.MeshSettingsSection />, decls: own(d.MESH) })),
+    Promise.all([import("../MeshSettings"), import("../../../shared/settings/mesh"), import("../../lib/settings-pages/mesh")]).then(([m, d, p]) => ({
+      view: () => <m.MeshSettingsSection />,
+      decls: own(d.MESH),
+      ...(kitDraws("mesh") ? { placed: placedSettings(p.PAGE) } : {}),
+    })),
   // The setting is read when the tab opens. Not a mesh tab: a host that is its own gateway works with the mesh off.
   "public-links": () =>
     Promise.all([import("../PublicLinksSettings"), import("../../../shared/settings/public-links")]).then(([m, d]) => ({

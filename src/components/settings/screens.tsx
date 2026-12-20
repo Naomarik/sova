@@ -34,24 +34,23 @@ const own = (declared: Record<string, Decl>): readonly Decl[] => Object.values(d
  */
 export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChunk>>> = {
   general: () =>
-    Promise.all([import("../GeneralSettings"), import("../../../shared/settings/general")]).then(([m, d]) => ({ view: () => <m.GeneralPanel />, decls: own(d.GENERAL) })),
+    Promise.all([import("../GeneralSettings"), import("../../../shared/settings/general"), import("../../lib/settings-pages/general")]).then(([m, d, p]) => ({ view: () => <m.GeneralPanel />, decls: own(d.GENERAL), ...(kitDraws("general") ? { placed: placedSettings(p.PAGE) } : {}) })),
   models: () =>
-    Promise.all([import("../ModelsSettings"), import("../../../shared/settings/models")]).then(([m, d]) => ({ view: () => <m.ModelsPanel />, decls: own(d.MODELS) })),
+    Promise.all([import("../ModelsSettings"), import("../../../shared/settings/models"), import("../../lib/settings-pages/models")]).then(([m, d, p]) => ({ view: () => <m.ModelsPanel />, decls: own(d.MODELS), ...(kitDraws("models") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The logins and their standing are read when it opens, and closing Settings cancels a sign-in still waiting for its code.
   accounts: () =>
     Promise.all([import("./AccountsScreen"), import("../../../shared/settings/accounts")]).then(([m, d]) => ({ view: () => <m.AccountsScreen />, decls: own(d.ACCOUNTS) })),
   // It reads its servers while it shows, and saves on its own.
   "mcp-servers": () =>
-    Promise.all([import("../McpSettings"), import("../../../shared/settings/mcp-servers")]).then(([m, d]) => ({ view: () => <m.McpSettingsSection />, decls: own(d.MCP_SERVERS) })),
+    Promise.all([import("../McpSettings"), import("../../../shared/settings/mcp-servers"), import("../../lib/settings-pages/mcp-servers")]).then(([m, d, p]) => ({ view: () => <m.McpSettingsSection />, decls: own(d.MCP_SERVERS), ...(kitDraws("mcp-servers") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // It reads the search standing while it shows, and saves on its own.
   search: () =>
-    Promise.all([import("../SearchSettings"), import("../../../shared/settings/search")]).then(([m, d]) => ({ view: () => <m.SearchSettings />, decls: own(d.SEARCH) })),
+    Promise.all([import("../SearchSettings"), import("../../../shared/settings/search"), import("../../lib/settings-pages/search")]).then(([m, d, p]) => ({ view: () => <m.SearchSettings />, decls: own(d.SEARCH), ...(kitDraws("search") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The same: it reads its list while it shows, and saves on its own.
   extensions: () =>
-    Promise.all([import("../ExtensionsSettings"), import("../../../shared/settings/extensions")]).then(([m, d]) => ({
+    Promise.all([import("../ExtensionsSettings"), import("../../../shared/settings/extensions"), import("../../lib/settings-pages/extensions")]).then(([m, d, p]) => ({
       view: (ctx) => <m.ExtensionsSettingsSection onOpenServer={ctx.openGeneralServer} />,
-      decls: own(d.EXTENSIONS),
-    })),
+      decls: own(d.EXTENSIONS), ...(kitDraws("extensions") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // Both of its stores are read when it opens. Its page rides with the chunk, placing its settings for the head.
   alignment: () =>
     Promise.all([import("../AlignmentSettings"), import("../../../shared/settings/alignment"), import("../../lib/settings-pages/alignment")]).then(([m, d, p]) => ({
@@ -74,46 +73,44 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     })),
   // The devices and settings are read when it opens.
   notifications: () =>
-    Promise.all([import("../NotificationsSettings"), import("../../../shared/settings/notifications")]).then(([m, d]) => ({ view: () => <m.NotificationsSettings />, decls: own(d.NOTIFICATIONS) })),
+    Promise.all([import("../NotificationsSettings"), import("../../../shared/settings/notifications"), import("../../lib/settings-pages/notifications")]).then(([m, d, p]) => ({ view: () => <m.NotificationsSettings />, decls: own(d.NOTIFICATIONS), ...(kitDraws("notifications") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // Like Profiles: it asks the same backend discovery.
   decisions: () =>
-    Promise.all([import("../DecisionSettings"), import("../../../shared/settings/decisions")]).then(([m, d]) => ({ view: () => <m.DecisionSettingsSection />, decls: own(d.DECISIONS) })),
+    Promise.all([import("../DecisionSettings"), import("../../../shared/settings/decisions"), import("../../lib/settings-pages/decisions")]).then(([m, d, p]) => ({ view: () => <m.DecisionSettingsSection />, decls: own(d.DECISIONS), ...(kitDraws("decisions") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // Both of its stores are read when it opens.
   summaries: () =>
-    Promise.all([import("../SummariesSettings"), import("../../../shared/settings/summaries")]).then(([m, d]) => ({ view: () => <m.SummariesSettings />, decls: own(d.SUMMARIES) })),
+    Promise.all([import("../SummariesSettings"), import("../../../shared/settings/summaries"), import("../../lib/settings-pages/summaries")]).then(([m, d, p]) => ({ view: () => <m.SummariesSettings />, decls: own(d.SUMMARIES), ...(kitDraws("summaries") ? { placed: placedSettings(p.PAGE) } : {}) })),
   memory: () =>
-    Promise.all([import("../MemorySettings"), import("../../../shared/settings/memory")]).then(([m, d]) => ({ view: () => <m.MemorySettings />, decls: own(d.MEMORY) })),
+    Promise.all([import("../MemorySettings"), import("../../../shared/settings/memory"), import("../../lib/settings-pages/memory")]).then(([m, d, p]) => ({ view: () => <m.MemorySettings />, decls: own(d.MEMORY), ...(kitDraws("memory") ? { placed: placedSettings(p.PAGE) } : {}) })),
   organizations: () =>
-    Promise.all([import("../BatonSettings"), import("../../../shared/settings/organizations")]).then(([m, d]) => ({ view: () => <m.BatonSettingsSection />, decls: own(d.ORGANIZATIONS) })),
+    Promise.all([import("../BatonSettings"), import("../../../shared/settings/organizations"), import("../../lib/settings-pages/organizations")]).then(([m, d, p]) => ({ view: () => <m.BatonSettingsSection />, decls: own(d.ORGANIZATIONS), ...(kitDraws("organizations") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The project's queue is read when it opens.
   "merge-queue": () =>
-    Promise.all([import("../MergeQueueSettings"), import("../../../shared/settings/merge-queue")]).then(([m, d]) => ({
+    Promise.all([import("../MergeQueueSettings"), import("../../../shared/settings/merge-queue"), import("../../lib/settings-pages/merge-queue")]).then(([m, d, p]) => ({
       view: () => <m.MergeQueueSettingsSection project={settingsProject()} />,
-      decls: own(d.MERGE_QUEUE),
-    })),
+      decls: own(d.MERGE_QUEUE), ...(kitDraws("merge-queue") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The themes poll starts when this tab opens and stops with it, the lifecycle the settings dialog spec asks for.
   themes: () =>
-    Promise.all([import("../ThemesSettings"), import("../../../shared/settings/themes")]).then(([m, d]) => ({ view: () => <m.ThemesPanel />, decls: own(d.THEMES) })),
+    Promise.all([import("../ThemesSettings"), import("../../../shared/settings/themes"), import("../../lib/settings-pages/themes")]).then(([m, d, p]) => ({ view: () => <m.ThemesPanel />, decls: own(d.THEMES), ...(kitDraws("themes") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The keyboard sets are read again when it opens (lib/keyboard-sets).
   keyboard: () =>
-    Promise.all([import("../KeyboardSettings"), import("../../../shared/settings/keyboard")]).then(([m, d]) => ({ view: () => <m.KeyboardSettingsSection />, decls: own(d.KEYBOARD) })),
+    Promise.all([import("../KeyboardSettings"), import("../../../shared/settings/keyboard"), import("../../lib/settings-pages/keyboard")]).then(([m, d, p]) => ({ view: () => <m.KeyboardSettingsSection />, decls: own(d.KEYBOARD), ...(kitDraws("keyboard") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The mesh settings are read when the tab opens.
   mesh: () =>
-    Promise.all([import("../MeshSettings"), import("../../../shared/settings/mesh")]).then(([m, d]) => ({ view: () => <m.MeshSettingsSection />, decls: own(d.MESH) })),
+    Promise.all([import("../MeshSettings"), import("../../../shared/settings/mesh"), import("../../lib/settings-pages/mesh")]).then(([m, d, p]) => ({ view: () => <m.MeshSettingsSection />, decls: own(d.MESH), ...(kitDraws("mesh") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The setting is read when the tab opens. Not a mesh tab: a host that is its own gateway works with the mesh off.
   "public-links": () =>
-    Promise.all([import("../PublicLinksSettings"), import("../../../shared/settings/public-links")]).then(([m, d]) => ({
+    Promise.all([import("../PublicLinksSettings"), import("../../../shared/settings/public-links"), import("../../lib/settings-pages/public-links")]).then(([m, d, p]) => ({
       view: () => <m.PublicLinksSettingsSection />,
-      decls: own(d.PUBLIC_LINKS),
-    })),
+      decls: own(d.PUBLIC_LINKS), ...(kitDraws("public-links") ? { placed: placedSettings(p.PAGE) } : {}) })),
   outreach: () =>
-    Promise.all([import("../OutreachSettings"), import("../../../shared/settings/outreach")]).then(([m, d]) => ({ view: () => <m.OutreachSettingsSection />, decls: own(d.OUTREACH) })),
+    Promise.all([import("../OutreachSettings"), import("../../../shared/settings/outreach"), import("../../lib/settings-pages/outreach")]).then(([m, d, p]) => ({ view: () => <m.OutreachSettingsSection />, decls: own(d.OUTREACH), ...(kitDraws("outreach") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The voice status polls while it's open (every second while setup runs), and stops with it.
   voice: () =>
-    Promise.all([import("../VoiceSetup"), import("../../../shared/settings/voice")]).then(([m, d]) => ({ view: () => <m.VoiceSettingsSection />, decls: own(d.VOICE) })),
+    Promise.all([import("../VoiceSetup"), import("../../../shared/settings/voice"), import("../../lib/settings-pages/voice")]).then(([m, d, p]) => ({ view: () => <m.VoiceSettingsSection />, decls: own(d.VOICE), ...(kitDraws("voice") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The settings are read when the tab opens.
   experimental: () =>
-    Promise.all([import("../ExperimentalSettings"), import("../../../shared/settings/experimental")]).then(([m, d]) => ({ view: () => <m.ExperimentalSettings />, decls: own(d.EXPERIMENTAL) })),
+    Promise.all([import("../ExperimentalSettings"), import("../../../shared/settings/experimental"), import("../../lib/settings-pages/experimental")]).then(([m, d, p]) => ({ view: () => <m.ExperimentalSettings />, decls: own(d.EXPERIMENTAL), ...(kitDraws("experimental") ? { placed: placedSettings(p.PAGE) } : {}) })),
 };
 
 /** The screens' chunks, each loaded once; a failed one loads afresh on the next ask (Try Again, a hover). */

@@ -54,7 +54,10 @@ export function fixedSetup(run: () => DesignRunView): SetupDraft {
 export function DesignPicksSection(props: { setup: SetupDraft; run: DesignRunView; store: DesignStore; mode: "brief" | "fixed"; reasonElsewhere?: boolean }) {
   // On the brief, Start's own line says why it waits, so the section doesn't say it twice.
   const reason = () => (props.mode === "fixed" || props.reasonElsewhere ? null : designEffortReason(props.setup.draft()));
-  const note = () => (props.setup.saving() === "error" ? "This selection couldn't be saved. Your clicks are still here." : props.mode === "fixed" ? "The designs started with these. They can't change now." : (reason()?.sentence ?? ""));
+  // A run stopped before Start on the brief never started its designs: the note says so rather than claim they did.
+  const started = () => props.run.labels.length > 0 || !!props.run.brief?.startedAt;
+  const fixedNote = () => (started() ? "The designs started with these. They can't change now." : "The run stopped before the designs started. These can't change now.");
+  const note = () => (props.setup.saving() === "error" ? "This selection couldn't be saved. Your clicks are still here." : props.mode === "fixed" ? fixedNote() : (reason()?.sentence ?? ""));
   return (
     <section class="design-sect design-picks" aria-label="Models and directions" data-fixed={props.mode === "fixed" ? "" : undefined}>
       <div class="design-sect-label">

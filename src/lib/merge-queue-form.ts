@@ -7,7 +7,8 @@ import type { LandHow } from "../../shared/merge-queue";
 import type { MergeQueueSettings, MergeSettingsChange, ModelChoice, ScanLevel, ScanSetting } from "../../shared/merge-queue-settings";
 import type { PartSpec, Transport, Values } from "../../shared/settings-kit";
 import { PLACES, placeOf, type Place } from "../../shared/settings/store-shapes";
-import { isAction, isFact, isSetting, type Decl } from "../../shared/settings/declare";
+import { isAction, isFact, isSetting } from "../../shared/settings/decl-runtime";
+import type { Decl } from "../../shared/settings/declare";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { scanOf } from "./merge-queue-scan";
 

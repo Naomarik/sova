@@ -75,7 +75,6 @@ const REVIEWED: Record<string, string> = {
   "server/delegate.ts": "one worker backend's options: a pi model's id is its provider/id ref",
   "src/lib/delegate-form.ts": "one worker backend's options, as server/delegate.ts",
   "src/lib/decision-form.ts": "one worker backend's options, as server/delegate.ts",
-  "src/lib/overseer-draft.ts": "one worker backend's options, as server/delegate.ts",
   "pi-config/extensions/mode/routing.ts": "one worker backend's options, as server/delegate.ts",
   "pi-config/extensions/claude-code/provider/index.ts": "Claude Code's provider registering its own models",
   "pi-config/extensions/model-levels/core.ts": "one provider's overlay, searched within that provider",

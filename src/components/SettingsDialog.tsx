@@ -164,7 +164,8 @@ export function SettingsDialog(props: {
   /** A tab's accessible name when its text isn't enough: an update waiting, or unsaved changes beside it. */
   const tabLabel = (p: SettingsPage) => {
     const named = tabName(p.title, settingsAttention()[p.id]);
-    return named && unsavedTabs().has(p.id) ? `${named}, unsaved changes` : named;
+    // Spelled whole when unsaved: a name taken from the text would read "Mesh , unsaved changes" (the hidden span's gap).
+    return unsavedTabs().has(p.id) ? `${named ?? p.title}, unsaved changes` : named;
   };
   const step = (from: SettingsTab, delta: number) => {
     const next = RAIL[(RAIL.indexOf(from) + delta + RAIL.length) % RAIL.length] ?? from;

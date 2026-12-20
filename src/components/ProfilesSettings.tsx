@@ -203,7 +203,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
             );
           }}
         </Show>
-        <div data-item="profiles.yours#new">
+        <div data-item={groups().yours.some((r) => r.unsaved) ? "profiles.yours#new" : undefined}>
         <div class="button-row">
           <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName />
         </div>
@@ -450,6 +450,8 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
               >
                 <summary
                   class="button button-sm button-ghost"
+                  role="button"
+                  tabIndex={0}
                   onClick={(e) => {
                     e.preventDefault();
                     setMore(!profilesMoreOpenNow());

@@ -2,10 +2,6 @@
 // words, views, editors and actions, and supplies the named states built on the screen's own parts and fixtures.
 // Never shipped in the app chunk.
 import type { FormBinding } from "../../shared/settings-kit";
-import type { ProfilesListing } from "../../shared/profiles";
-import type { SubagentProfilesInfo, TeamsSetting } from "../../shared/subagent-profiles";
-import type { DelegateOptions, DelegateSettingsInfo, ModelInfo } from "../../shared/protocol";
-import type { TeamDefaultsInfo } from "../../shared/team-defaults";
 import type { R1State, R1States } from "../lib/settings-kit/r1.test.helper";
 import { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS } from "./ProfilesSettings";
 import { chatModelPart, rowsPart, libraryPart, namePart } from "../lib/profiles-parts";
@@ -20,6 +16,8 @@ import { MoreMenu } from "../lib/profiles-more";
 import { MODEL_REF_ROW_DRAWER } from "../components/form/model-ref";
 import { MODEL_WORKER_ROW_DRAWER } from "../components/form/model-worker";
 import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
+import { HELPER, ROW, USER_JOINED, BUILTIN_SESSION, BUILTIN_JOINED, PROJECT_JOINED, listingOf, libraryOf, PROFILES_R1_OPTIONS, PROFILES_R1_DELEGATE_SETTINGS, PROFILES_R1_TEAM_DEFAULTS, PROFILES_R1_MODELS } from "../lib/profiles-r1-fixtures.test.helper";
+export { HELPER, ROW, USER_JOINED, BUILTIN_SESSION, BUILTIN_JOINED, PROJECT_JOINED, listingOf, libraryOf, PROFILES_R1_OPTIONS, PROFILES_R1_DELEGATE_SETTINGS, PROFILES_R1_TEAM_DEFAULTS, PROFILES_R1_MODELS };
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
 
 export { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS };
@@ -28,162 +26,15 @@ export const PROFILES_ROW_DRAWERS = { model: MODEL_REF_ROW_DRAWER, modelWorker: 
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-export const HELPER = (over: Partial<Helpers> = {}): Helpers =>
-  ({
-    delegate: {
-      planning: { primary: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" }, fallback: null },
-      investigation: { primary: { backend: "pi", model: "zai/glm-5.3", effort: "medium" }, fallback: null },
-      routine: { primary: { backend: "pi", model: "zai/glm-5.3", effort: "low" }, fallback: { backend: "pi", model: "zai/glm-5.3", effort: "high" } },
-      complex: { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" }, fallback: null },
-    },
-    teams: {
-      coordinator: {
-        primary: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" },
-        fallback: null,
-        role: "Coordinator",
-        instructions: "",
-      },
-      monitor: {
-        primary: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" },
-        fallback: null,
-        role: "Monitor",
-        instructions: "",
-        contextPct: 80,
-        everyMinutes: 5,
-        usage: { enabled: true, pausePct: 90, resumeMarginMinutes: 30 },
-      },
-      handover: { retireTimeoutMinutes: 10 },
-    } as unknown as TeamsSetting,
-    members: null,
-    specWriter: { primary: { backend: "pi", model: "zai/glm-5.3", effort: "medium" }, fallback: null },
-    reviewer: { primary: { backend: "pi", model: "zai/glm-5.3", effort: "medium" }, fallback: null },
-    alignment: { eagerness: "eager", style: "simplified", visuals: true },
-    ...over,
-  }) as Helpers;
-
-export const ROW = (over: Partial<DraftRow> = {}): DraftRow => ({
-  key: "user:mine",
-  name: "Mine",
-  starts: { ...plainStarts(), mode: "normal", minorModes: ["align", "spec"], remove: ["web"], grant: ["sessions.read"], firstMessage: "Hello", overseerMayStart: true },
-  model: "claude-code-cli/claude-sonnet-5-5",
-  thinking: "low",
-  lib: "mine",
-  ...over,
-});
-
-export const USER_JOINED = {
-  key: "user:mine",
-  id: "mine",
-  kind: "pair",
-  group: "yours",
-  name: "Mine",
-  libraryId: "mine",
-  session: { id: "mine", label: "Mine", icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false, source: "user", key: "user:mine" },
-  footprint: "Sonnet 5.5 + glm-5.3",
-  providers: ["claude", "pi"],
-  helperRoles: 4,
-};
-
-export const BUILTIN_SESSION = {
-  id: "balanced",
-  label: "Balanced",
-  icon: "grid",
-  description: "",
-  remove: [],
-  grant: [],
-  singleton: false,
-  limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 },
-  overseerMayStart: false,
-  mode: "normal",
-  minorModes: ["align"],
-  model: "claude-code-cli/claude-sonnet-5-5",
-  thinking: "low",
-  source: "sova",
-  key: "sova:balanced",
-};
-
-export const BUILTIN_JOINED = {
-  key: "sova:balanced",
-  id: "balanced",
-  kind: "pair",
-  group: "builtin",
-  name: "Balanced",
-  libraryId: "balanced",
-  library: { id: "balanced", name: "Balanced", ...HELPER() },
-  session: BUILTIN_SESSION,
-  footprint: "Sonnet 5.5",
-  providers: ["claude"],
-  helperRoles: 3,
-};
-
-export const PROJECT_JOINED = {
-  key: "project:/work#team",
-  id: "team",
-  kind: "pair",
-  group: "project",
-  name: "Team",
-  footprint: "Opus 5.5",
-  providers: ["claude"],
-  helperRoles: 2,
-  approval: "needed",
-  session: { id: "team", label: "Team", icon: "grid", description: "", remove: [], grant: ["sessions.read", "sessions.message"], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true, source: "project", key: "project:/work#team" },
-};
-
-export function listingOf(over: Partial<ProfilesListing> = {}): ProfilesListing {
-  return {
-    builtins: [],
-    yours: [],
-    yoursFile: "/home/u/.pi/agent/sova/session-profiles.json",
-    project: { state: "ok", name: "Work", root: "/work", dir: "/work/.sova/profiles", profiles: [] },
-    problems: [],
-    hidden: [],
-    running: {},
-    joined: [USER_JOINED, PROJECT_JOINED, BUILTIN_JOINED] as never,
-    defaultProfile: { key: "user:mine", id: "mine", name: "Mine", chosen: true },
-    library: { file: "/home/u/.pi/agent/subagent-profiles.json" },
-    template: HELPER(),
-    ...over,
-  } as ProfilesListing;
-}
-
-export function libraryOf(over: Partial<SubagentProfilesInfo> = {}): SubagentProfilesInfo {
-  return {
-    settings: { version: 1, profiles: [] },
-    default: "off",
-    template: { ...HELPER(), id: "template", name: "Template" } as never,
-    profiles: [],
-    current: { id: null, name: "", source: "pick" },
-    file: "/home/u/.pi/agent/subagent-profiles.json",
-    ...over,
-  } as SubagentProfilesInfo;
-}
-
-const OPTIONS = {
-  backends: [
-    { id: "claude-code", label: "Claude Code", efforts: ["low", "medium", "high"], models: [{ id: "claude-sonnet-5-5", name: "Sonnet 5.5", efforts: ["low", "medium", "high"] }, { id: "claude-opus-5-5", name: "Opus 5.5", efforts: ["high"], denied: "Turned off for workers" }] },
-    { id: "pi", label: "pi", efforts: ["low", "medium", "high"], models: [{ id: "zai/glm-5.3", name: "glm-5.3", efforts: ["low", "medium", "high"] }] },
-  ],
-} as unknown as DelegateOptions;
-
-const DELEGATE_SETTINGS = { backends: OPTIONS.backends } as unknown as DelegateSettingsInfo;
-const TEAM_DEFAULTS = {
-  settings: { version: 1, coordinator: {}, monitor: {}, handover: { retireTimeoutMinutes: 10 } },
-  defaults: { version: 1, coordinator: {}, monitor: {}, handover: { retireTimeoutMinutes: 10 } },
-  stored: false,
-  backends: OPTIONS.backends,
-  file: "/home/u/.pi/agent/team-defaults.json",
-} as unknown as TeamDefaultsInfo;
-const MODELS = [{ ref: "claude-code-cli/claude-sonnet-5-5", provider: "claude-code-cli", id: "claude-sonnet-5-5", name: "Sonnet 5.5", thinkingLevels: ["low", "medium", "high"] }] as unknown as ModelInfo[];
-
 const DEFAULTS: ProfilesOverride = {
   listing: listingOf(),
   library: libraryOf(),
-  options: OPTIONS,
+  options: PROFILES_R1_OPTIONS,
   optionsLoading: false,
   optionsError: false,
-  delegateSettings: DELEGATE_SETTINGS,
-  teamDefaults: TEAM_DEFAULTS,
-  models: MODELS,
+  delegateSettings: PROFILES_R1_DELEGATE_SETTINGS,
+  teamDefaults: PROFILES_R1_TEAM_DEFAULTS,
+  models: PROFILES_R1_MODELS,
   claudeLastKnown: false,
   adversarialReview: false,
   picked: "user:mine",
@@ -203,8 +54,8 @@ function seed(form: FormBinding<any>, rows: DraftRow[], library: Record<string, 
 
 /** Seeds the kit's model and Delegate catalogues so the model rows draw their real options in a string render. */
 const seedCatalogs = async (): Promise<void> => {
-  await loadModels(async () => MODELS);
-  await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: DELEGATE_SETTINGS.backends } as never));
+  await loadModels(async () => PROFILES_R1_MODELS);
+  await loadDelegateCatalog(async () => PROFILES_R1_OPTIONS, async () => ({ backends: PROFILES_R1_DELEGATE_SETTINGS.backends } as never));
 };
 
 function state(shows: readonly string[], enter: (form: FormBinding<any>) => Partial<ProfilesOverride>): R1State {
@@ -522,7 +373,7 @@ export const PROFILES_STATES: R1States = {
       });
       withRow(forms[0]!, {}, { mine: empty });
       setProfilesOverride({ ...DEFAULTS, openRows: ["planning"] });
-      await loadDelegateCatalog(async () => undefined as never, async () => ({ backends: DELEGATE_SETTINGS.backends } as never));
+      await loadDelegateCatalog(async () => undefined as never, async () => ({ backends: PROFILES_R1_DELEGATE_SETTINGS.backends } as never));
       return {};
     },
   },

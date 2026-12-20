@@ -225,7 +225,7 @@ test("New Profile, Duplicate, Delete, Make Default and Reset stage through the f
   const { world, form, live } = await fresh();
   live.pick("user:mine");
   world.requests.length = 0;
-  editPart(form, "profiles.yours", "new").press();
+  await editPart(form, "profiles.yours", "new").press();
   const created = rowsOf(form).find((r) => r.key.startsWith("new:"));
   live.pick(created.key);
   assert.equal(profilesPickedNow()?.startsWith("new:"), true);
@@ -242,7 +242,7 @@ test("New Profile, Duplicate, Delete, Make Default and Reset stage through the f
   // Duplicate: "{name} copy", both halves, opens it, saves as a new profile.
   world.requests.length = 0;
   live.pick("user:mine");
-  editPart(form, "profiles.yours", "duplicate").press();
+  await editPart(form, "profiles.yours", "duplicate").press();
   const copy = rowsOf(form).find((r) => r.key.startsWith("new:") && r.name === "Mine copy");
   assert.ok(copy, "Mine copy staged");
   assert.notEqual(copy!.lib, "mine", "its own library half");
@@ -254,10 +254,10 @@ test("New Profile, Duplicate, Delete, Make Default and Reset stage through the f
   form.field("profiles.default" as never).pick("user:mine" as never);
   assert.equal(deleteRefusal(live.currentDraft(), "user:mine"), "Make another profile the default first.");
   live.pick("user:mine");
-  editPart(form, "profiles.yours", "delete").press();
+  await editPart(form, "profiles.yours", "delete").press();
   assert.ok(rowsOf(form).some((r) => r.key === "user:mine"), "Delete on the default stages nothing");
   live.pick("user:other");
-  editPart(form, "profiles.yours", "delete").press();
+  await editPart(form, "profiles.yours", "delete").press();
   live.pick(null);
   assert.ok(!rowsOf(form).some((r) => r.key === "user:other"));
   world.requests.length = 0;
@@ -273,7 +273,7 @@ test("New Profile, Duplicate, Delete, Make Default and Reset stage through the f
 test("Delete on a default the accounts give is allowed; deleting the chosen default waits for the new default to be written", async () => {
   const { world, form, live } = await fresh({ defaultProfile: { key: "user:other", id: "other", name: "Other", chosen: false, fromAccounts: true } });
   live.pick("user:other");
-  editPart(form, "profiles.yours", "delete").press();
+  await editPart(form, "profiles.yours", "delete").press();
   live.pick(null);
   assert.equal(profilesActionErrorNow(), null, "a default only the accounts give may be removed");
   world.requests.length = 0;
@@ -283,7 +283,7 @@ test("Delete on a default the accounts give is allowed; deleting the chosen defa
   const two = await fresh();
   two.form.field("profiles.default" as never).pick("user:other" as never);
   two.live.pick("user:mine");
-  editPart(two.form, "profiles.yours", "delete").press();
+  await editPart(two.form, "profiles.yours", "delete").press();
   two.live.pick(null);
   two.world.requests.length = 0;
   const out = await two.form.save();
@@ -327,7 +327,7 @@ test("a built-in profile's first change edits it in place, saves as a copy of yo
   assert.equal(edited.group, "yours");
   // Reset before saving: the built-in as it was read comes back, and the draft is clean again with no request.
   world.requests.length = 0;
-  editPart(form, "profiles.yours", "reset").press();
+  await editPart(form, "profiles.yours", "reset").press();
   assert.equal(form.dirty(), false);
   assert.equal(writes(world).length, 0, "reset is staged");
   assert.deepEqual(rowsOf(form).find((r) => r.key === "sova:balanced"), editableDraftOf(world.listing().joined ?? [], "user:mine").rows.find((r) => r.key === "sova:balanced"));
@@ -353,7 +353,7 @@ test("a built-in profile's first change edits it in place, saves as a copy of yo
   assert.deepEqual(after.builtin.map((r) => [r.key, r.editedBuiltin]), [["user:balanced", true]]);
   // Reset to Defaults on the saved copy: staged, saves as the server's reset, and the built-in is back in the draft.
   live.pick("user:balanced");
-  editPart(form, "profiles.yours", "reset").press();
+  await editPart(form, "profiles.yours", "reset").press();
   live.pick("sova:balanced");
   assert.equal(profilesPickedNow(), "sova:balanced");
   world.requests.length = 0;
@@ -368,7 +368,7 @@ test("New Profile from an open built-in copies the built-in's models and helpers
   const builtin = builtinOf();
   const { form, live } = await fresh({ joined: [...(listingOfBase() as any[]), builtin] as never });
   live.pick("sova:balanced");
-  editPart(form, "profiles.yours", "new").press();
+  await editPart(form, "profiles.yours", "new").press();
   const created = rowsOf(form).find((r) => r.key.startsWith("new:"))!;
   live.pick(created.key);
   assert.equal(created.name, "New profile");

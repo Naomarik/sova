@@ -1,8 +1,66 @@
 {
-  "src/lib/settings-forms/profiles.ts:../profiles-write": "src/lib/profiles-user-action.browser.test.ts",
-  "src/lib/profiles-lazy.tsx:./profiles-edit-helpers": "src/lib/profiles-user-action.browser.test.ts",
-  "src/lib/profiles-lazy.tsx:./profiles-more": "src/lib/profiles-user-action.browser.test.ts",
-  "src/lib/profiles-lazy.tsx:./profiles-edits": "src/lib/profiles-user-action.browser.test.ts",
-  "src/lib/profiles-lazy.tsx:./profiles-starts-body": "src/lib/profiles-user-action.browser.test.ts",
-  "src/lib/profiles-lazy.tsx:./profiles-worker-details": "src/lib/profiles-user-action.browser.test.ts"
+  "src/lib/profiles-lazy.tsx:./profiles-starts-body": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [
+      "#/settings/profiles/section/starts"
+    ],
+    "click": {
+      "text": "When a Chat Starts"
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-worker-details": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [
+      "#/settings/profiles/section/spec"
+    ],
+    "click": {
+      "text": "Planning"
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-edits": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "profiles.yours#new",
+      "loads": [
+        "src/lib/profiles-lazy.tsx:./profiles-edit-helpers",
+        "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects"
+      ]
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-edit-helpers": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "profiles.yours#new",
+      "loads": [
+        "src/lib/profiles-lazy.tsx:./profiles-edits",
+        "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects"
+      ]
+    }
+  },
+  "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "profiles.yours#new",
+      "loads": [
+        "src/lib/profiles-lazy.tsx:./profiles-edits",
+        "src/lib/profiles-lazy.tsx:./profiles-edit-helpers"
+      ]
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-more": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "More"
+    }
+  }
 }

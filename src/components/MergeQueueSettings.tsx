@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, lazy, onCleanup, onMount, type JSX } from "solid-js";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { CONTRACT_FILE } from "../../shared/project-contract";
-import { PLACES } from "../../shared/settings/stores";
+import { PLACES } from "../../shared/settings/store-shapes";
 import type { FormStatus, EditorProps, RowCopy, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { suggestionWords } from "../lib/merge-queue-requests";
 import { factSourceTag, hasOriginOf, sourceTagOf, type ProjectIds } from "../lib/merge-queue-form";

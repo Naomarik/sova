@@ -6,7 +6,7 @@ import { MERGE_LAND_HOWS, HOOK_TIMEOUT_MAX } from "../../shared/project-contract
 import type { LandHow } from "../../shared/merge-queue";
 import type { MergeQueueSettings, MergeSettingsChange, ModelChoice, ScanLevel, ScanSetting } from "../../shared/merge-queue-settings";
 import type { PartSpec, Transport, Values } from "../../shared/settings-kit";
-import { PLACES, STORES, type Place } from "../../shared/settings/stores";
+import { PLACES, placeOf, type Place } from "../../shared/settings/store-shapes";
 import { isAction, isFact, isSetting, type Decl } from "../../shared/settings/declare";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { scanOf } from "./merge-queue-scan";
@@ -150,7 +150,7 @@ export function sourceTagOfDecl(d: Decl): string | null {
   if (isFact(d) && d.source === "probe") return "Set by Sova";
   const store = isSetting(d) ? d.store : isAction(d) ? d.store : d.source === "probe" ? undefined : d.source;
   if (!store) return null;
-  const place: Place | undefined = STORES[store]?.place;
+  const place: Place | undefined = placeOf(store);
   if (!place) return null;
   return place === "project-file" ? "Project file" : PLACES[place];
 }
@@ -158,7 +158,7 @@ export function sourceTagOfDecl(d: Decl): string | null {
 /** Where a fact's value comes from, for its row's chip: Set by Sova for a probe, the store's place word otherwise. */
 export function factSourceTag(d: Decl): string {
   if (isFact(d) && d.source === "probe") return "Set by Sova";
-  if (isFact(d) && d.source !== "probe") return PLACES[STORES[d.source]?.place ?? "project-file"];
+  if (isFact(d) && d.source !== "probe") return PLACES[placeOf(d.source) ?? "project-file"];
   return sourceTagOfDecl(d) ?? "Set by Sova";
 }
 

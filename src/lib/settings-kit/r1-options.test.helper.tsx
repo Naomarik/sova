@@ -171,3 +171,12 @@ export const PARTIAL_BOTH_WORDS = Object.assign(
       : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged.", savePartial: "Align file was saved in part." },
   { readFailedPage: "Couldn't read the alignment settings." },
 );
+
+/** Item 49(1): a named state whose read says a secret is stored (the form's read patch, R1State.reads). */
+export const STORED_STATES = {
+  "secret-stored": {
+    shows: ["mcp-servers.secrets#stored"],
+    reads: { "MCP servers": { stored: ["mcp-servers.secrets"] } },
+    enter: async () => ({}),
+  },
+};

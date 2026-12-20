@@ -145,6 +145,12 @@ export interface R1Bindings {
   folds?: readonly string[];
 }
 
+/** A named state's read answer patch for one form (items 49(1), 50), by form label. */
+export interface R1ReadPatch {
+  /** Setting ids of that form whose value is stored but never read back (form.ts `FormRead.stored`). */
+  stored?: readonly string[];
+}
+
 /**
  * One named state of a screen, beyond the kit's own (read, reading, read failed, save failed, saving, saved in part).
  * R1 renders the page in it and checks it as it checks the read state.
@@ -152,6 +158,11 @@ export interface R1Bindings {
 export interface R1State {
   /** The parity targets drawn in this state: each must be found in it. An item only a state shows is found there. */
   shows: readonly string[];
+  /**
+   * Read answers the state's forms come from, by form label: merged into the in-memory read before load (item
+   * 49(1): a secret's `stored`; item 50: `needsWrite`). A form not named reads as before.
+   */
+  reads?: Readonly<Record<string, R1ReadPatch>>;
   /** Puts the screen in the state: starts from forms that are read (conditional rows shown); answers what to draw with. */
   enter(ctx: { forms: readonly FormBinding<any>[] }): R1Bindings | Promise<R1Bindings>;
   /**
@@ -565,12 +576,20 @@ export type WriteMode = "fail" | "partial" | "hang" | "notes";
 export const R1_READ_FAILED = "r1: the server could not answer";
 /** What the server says about a landed save in the saved-with-notes state. */
 export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
-function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
+/** The form's in-memory read answer with a named state's patch applied (item 49(1)). */
+function patchedRead(spec: FormSpec<any>, patch: R1ReadPatch | undefined): FormRead<any> {
+  const base = defaultsOf(spec);
+  if (!patch) return base;
+  const extra: Record<string, unknown> = {};
+  if (patch.stored !== undefined) extra.stored = Object.fromEntries(patch.stored.map((id) => [id, true]));
+  return { ...base, ...extra };
+}
+function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }, patch?: R1ReadPatch): FormSpec<any> {
   return {
     ...spec,
     read: (async () => {
       if (mode.read === "fail") throw new Error(R1_READ_FAILED);
-      return defaultsOf(spec);
+      return patchedRead(spec, patch);
     }) as FormSpec<any>["read"],
     write: (async (): Promise<WriteAnswer<any>> => {
       if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
@@ -592,10 +611,10 @@ function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = 
  * The render check's forms over these specs: each one in memory (fakeSpec), made with the screen's own options for it
  * (`R1Parts.options`), which see the whole list once made. Exported for the kit's own test of that wiring.
  */
-export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions): FormBinding<any>[] {
+export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions, reads?: Readonly<Record<string, R1ReadPatch>>): FormBinding<any>[] {
   const forms: FormBinding<any>[] = [];
   const all = (): readonly FormBinding<any>[] => forms;
-  for (const spec of specs) forms.push(recordParts(createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>));
+  for (const spec of specs) forms.push(recordParts(createForm(fakeSpec(spec, mode, reads?.[spec.label]), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>));
   return forms;
 }
 
@@ -1227,7 +1246,7 @@ export async function drawNamedStates(
   // with no confirm open on the actions seen so far, as a fresh visit does.
   const seenActions: PageAction[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
-    const forms = formsOver(specs, {}, options);
+    const forms = formsOver(specs, {}, options, state.reads);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();

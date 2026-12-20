@@ -3,7 +3,9 @@
 // through the form (kit PartPickButton for Add/Remove, kit ReorderButtons for Move Up/Down, the view-only local
 // Edit/Done), a blocking invalid row opening on its own (OVR-006, the kit fold rule), the section-head Reset to
 // Defaults buttons staging each group's defaults only (OVR-011/057/058), and the page's unmount clearing a failed
-// save's reason through the kit's endVisit. Time (R6): about 1 s fresh after the shared compile cache is warm.
+// save's reason through the kit's endVisit. Time (R6): measured 3.3 s fresh (cold shared compile cache: the universal
+// compiler compiles the DOM helper and the Solid modules) and about 1 s with the cache warm; over the 2 s unit target
+// only by the compiler's first compile, under the 5 s ceiling.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser");

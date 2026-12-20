@@ -3,7 +3,8 @@
 // closure (page, form, rows, section, section-where, action-state, declarations, held-state, editor), never a screen's
 // own modules that merely sit in the same built chunk (the Alignment pilot's fold-view, group, reset-button,
 // AlignmentSettings, its form) — each closure chunk's gzipped bytes are attributed to the modules its manifest module
-// list names, in proportion to each module's minified source size, so the shares add up to the chunk's size.
+// list names, in proportion to each module's minified source size, so the shares add up to the chunk's size. Report-only
+// by the user's ruling: over budget prints a warning line and passes; fail-closed structural checks still fail red.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -39,21 +40,27 @@ function scratch(files: Record<string, Buffer | string>, graph: Graph): { dir: s
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-function capturing<T>(fn: () => T): { result: T; errors: string[]; logs: string[] } {
+function capturing<T>(fn: () => T): { result: T; errors: string[]; warnings: string[]; logs: string[] } {
   const errors: string[] = [];
+  const warnings: string[] = [];
   const logs: string[] = [];
   const originalError = console.error;
+  const originalWarn = console.warn;
   const originalLog = console.log;
   console.error = (...args: unknown[]) => {
     errors.push(args.map(String).join(" "));
+  };
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(" "));
   };
   console.log = (...args: unknown[]) => {
     logs.push(args.map(String).join(" "));
   };
   try {
-    return { result: fn(), errors, logs };
+    return { result: fn(), errors, warnings, logs };
   } finally {
     console.error = originalError;
+    console.warn = originalWarn;
     console.log = originalLog;
   }
 }
@@ -79,16 +86,18 @@ test("item 175: the honest budget counts only modules reached from page.tsx's st
   }
 });
 
-test("item 175: a shared module still counts on its own — over budget fails naming the shared module and its size, never the screen drawer", () => {
+test("item 175: a shared module still counts on its own — over budget warns and passes (report-only), naming the shared module and its size, never the screen drawer", () => {
   const chunk = randomBytes(30_000);
   const { dir, cleanup } = scratch(
     { "page.js": chunk },
     { "/assets/page.js": { module: null, modules: [...SHARED, DRAWER], imports: [] } },
   );
   try {
-    const { result, errors } = capturing(() => sharedPageBudgetCheck(dir));
-    assert.equal(result, false, "the shared modules' shares are over 17 KB on their own, so the check fails");
-    const msg = errors.join("\n");
+    const { result, errors, warnings } = capturing(() => sharedPageBudgetCheck(dir));
+    assert.equal(result, true, "the shared modules' shares are over 17 KB on their own, but the budget is report-only and passes");
+    assert.deepEqual(errors, [], "an over-budget size is a warning, never an error");
+    const msg = warnings.join("\n");
+    assert.match(msg, /warning \(report-only by the user's ruling\)/, `prints a warning line: ${msg}`);
     assert.match(msg, /the shared page closure is \d+\.\d+ KB gzipped/, `names the total: ${msg}`);
     assert.match(msg, /src\/components\/form\/page\.tsx \d+\.\d+ KB \(\d+ bytes\)/, `names the shared page module and its size: ${msg}`);
     assert.match(msg, /src\/components\/form\/rows\.tsx \d+\.\d+ KB \(\d+ bytes\)/, `names the shared rows module and its size: ${msg}`);

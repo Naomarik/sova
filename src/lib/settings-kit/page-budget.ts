@@ -23,8 +23,11 @@
  * shared code from the budget. The closure lands on every rebuilt screen's open, so screen-only features are drawer
  * modules the screens using them import (items 138, 147), never code in the shared closure.
  *
- * The budget is 17 KB gzipped, its basis `13.87 KB measured on Kit with the honest module count (item 175: only
- * modules reached from page.tsx's static closure; the Alignment pilot's screen modules in the page chunk excluded; measures 13.85 KB after item 66's page.tsx compaction)`.
+ * The 17 KB gzipped budget is report-only by the user's ruling (page size is not a blocker): the check prints the
+ * closure's figures and, when over budget, a warning line, and passes. Its basis is `13.87 KB measured on Kit with
+ * the honest module count (item 175: only modules reached from page.tsx's static closure; the Alignment pilot's
+ * screen modules in the page chunk excluded; measures 13.85 KB after item 66's page.tsx compaction)`. The structural
+ * fail-closed checks above and the declare guard still fail the build.
  * Node only (the build's guard imports it; no app module does).
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -36,7 +39,8 @@ import { declareGuardCheck, SETTINGS_FRAME_MODULE as DECLARE_GUARD_FRAME_MODULE 
 
 /** The shared page module whose chunk anchors the budget. */
 export const SHARED_PAGE_MODULE = "src/components/form/page.tsx";
-/** The shared page closure's gzip budget (17 KB), recorded here and nowhere else. */
+/** The shared page closure's gzip budget (17 KB), recorded here and nowhere else. Report-only by the user's ruling
+ * (page size is not a blocker): over budget warns and never fails the build. */
 export const SHARED_PAGE_BUDGET_BYTES = 17 * 1024;
 /** Why the budget is 17 KB: the measured honest shared-module size, recorded here and nowhere else. */
 export const SHARED_PAGE_BUDGET_BASIS =
@@ -251,8 +255,8 @@ export function sharedPageClosureBytes(pieces: readonly SharedPagePiece[]): numb
   return pieces.reduce((total, piece) => total + piece.gzipBytes, 0);
 }
 
-/** Why the shared page closure over the recorded budget fails, naming every chunk of the closure with its size, the
- * shared modules and their sizes when given, and the total; null when it fits. */
+/** Why the shared page closure over the recorded report-only budget warns, naming every chunk of the closure with its
+ * size, the shared modules and their sizes when given, and the total; null when it fits. */
 export function sharedPageBudgetProblem(pieces: readonly SharedPagePiece[]): string | null {
   const total = sharedPageClosureBytes(pieces);
   if (total <= SHARED_PAGE_BUDGET_BYTES) return null;
@@ -271,11 +275,12 @@ export function sharedPageBudgetProblem(pieces: readonly SharedPagePiece[]): str
  * The build's check of the shared page closure against SHARED_PAGE_BUDGET_BYTES: reads dist/assets/sova-chunks.json,
  * finds every chunk of the closure, gzips each at level 9, attributes its bytes to the modules the manifest lists for
  * it, sums only the shared modules reached from page.tsx's own static import closure (item 175) and prints each
- * shared module's size and the total. Answers false (having printed why) when the closure is over budget, when the
- * manifest lists modules but holds no shared page chunk, when a closure chunk or one of its static imports is
- * missing, when the manifest is missing, when a module or the page module's source is missing, or when a shared module
- * reached from page.tsx isn't named by any closure chunk's module list; on a manifest whose chunks list no modules it
- * says the budget can't be checked and answers false.
+ * shared module's size and the total. Over budget it prints a warning line and still answers true: the budget is
+ * report-only by the user's ruling (page size is not a blocker) and never fails the build. It answers false (having
+ * printed why) only for structural failures: the manifest lists modules but holds no shared page chunk, a closure
+ * chunk or one of its static imports is missing, the manifest is missing or lists no modules, a module or the page
+ * module's source is missing, a shared module reached from page.tsx isn't named by any closure chunk's module list,
+ * or the declare guard fails.
  */
 export function sharedPageBudgetCheck(dist: string, root: string = REPO_ROOT): boolean {
   const manifest = join(dist, "assets", "sova-chunks.json");
@@ -349,9 +354,6 @@ export function sharedPageBudgetCheck(dist: string, root: string = REPO_ROOT): b
   // build with no frame chunk, and small fixtures without one aren't full builds).
   if (Object.values(graph).some((n) => n.module === DECLARE_GUARD_FRAME_MODULE || (n.modules ?? []).includes(DECLARE_GUARD_FRAME_MODULE)) && !declareGuardCheck(dist)) return false;
   const problem = sharedPageBudgetProblem(pieces);
-  if (problem) {
-    console.error(problem);
-    return false;
-  }
+  if (problem) console.warn(`warning (report-only by the user's ruling): ${problem}`);
   return true;
 }

@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FIND_FACTS_MODULE, FIRST_LOAD_LIMIT, SCREEN_SIZE_RULINGS, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, findFactsInFrame, findIndexFormProblems, fixtureInBuild, firstLoadFiles, laterLimitFor, measureFirstLoad, measureSettings, screenRulingProblems, settingsLimitProblems } from "./bundle-size.ts";
+import { FIND_FACTS_MODULE, FIRST_LOAD_LIMIT, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, findFactsInFrame, findIndexFormProblems, fixtureInBuild, firstLoadFiles, laterLimitFor, measureFirstLoad, measureSettings, reportSettingsSizeWarnings, settingsLimitProblems } from "./bundle-size.ts";
 import { buildProofFiles } from "./write-user-action-proofs.ts";
 
 function fixture() {
@@ -543,7 +543,7 @@ test("a user-action part listed for an address counts in that address's open clo
   assert.equal(address("#/settings/alignment/section/choices").gzip, screen.gzip, "addresses that mount nothing extra cost the screen's plain open");
 });
 
-test("an address over the screen's limit is red even when the screen's plain open fits", async () => {
+test("an address over the screen's limit is a report-only warning even when the screen's plain open fits", async () => {
   let seed = 88172645463325252n;
   let noise = "";
   for (let i = 0; i < 6000; i++) {
@@ -565,8 +565,14 @@ test("an address over the screen's limit is red even when the screen's plain ope
   const review = screen.addresses!.find((a) => a.address === "#/settings/alignment/section/review")!;
   assert.ok(screen.gzip < SETTINGS_LATER_LIMIT, "the screen's plain open fits under 40 KB");
   assert.ok(review.gzip > SETTINGS_LATER_LIMIT, "the address that mounts the big part goes over 40 KB");
-  const problems = settingsLimitProblems(load);
-  assert.ok(problems.some((p) => p.includes("screen alignment at #/settings/alignment/section/review") && p.includes("over the 40 KB limit")), problems.join("\n"));
+  const warnings = settingsLimitProblems(load);
+  assert.ok(warnings.some((p) => p.includes("screen alignment at #/settings/alignment/section/review") && p.includes("over the 40 KB limit")), warnings.join("\n"));
+  const printed: string[] = [];
+  assert.deepEqual(reportSettingsSizeWarnings(load, (line) => printed.push(line)), warnings);
+  assert.ok(
+    printed.some((line) => line.includes("warning") && line.includes("report-only") && line.includes("screen alignment at #/settings/alignment/section/review") && line.includes("over the 40 KB limit")),
+    printed.join("\n"),
+  );
 });
 
 test("a user-action entry's address must be an openable address of its screen, never a guess or the plain open", async () => {
@@ -722,7 +728,7 @@ test("a user-action entry registered without a screen list fails closed", async 
   await assert.rejects(measureSettings(root, root), /is registered, but the Settings screens' openable addresses could not be listed/);
 });
 
-test("ACCOUNTS_42_5_KB and the per-screen size rulings: accounts 43 KB passes, 44 KB fails; other screens stay 40 KB", () => {
+test("Settings size limits are report-only: the frame, screens at every address and the find index warn but pass, and accounts uses the 40 KB default", () => {
   const cost = (gzip: number) => ({ name: "n", files: ["f"], gzip });
   const screenLoad = (screen: string, address: string, kind: "screen" | "section" | "account" | "project", gzip: number) => ({
     name: `src/components/${screen}.tsx`,
@@ -735,26 +741,28 @@ test("ACCOUNTS_42_5_KB and the per-screen size rulings: accounts 43 KB passes, 4
   });
   const loadOf = (...later: unknown[]) => ({ frame: { name: "frame", files: [], gzip: 0 }, later }) as never;
   const kb425 = 42.5 * 1024;
-  assert.deepEqual(settingsLimitProblems(loadOf(screenLoad("accounts", "#/settings/accounts/claude", "account", kb425))), [], "accounts at 42.5 KB is under its 43 KB ruling");
-  const over = settingsLimitProblems(loadOf(screenLoad("accounts", "#/settings/accounts/claude", "account", 44 * 1024)));
-  assert.equal(over.length, 1);
-  assert.match(over[0]!, /screen accounts at #\/settings\/accounts\/claude is 44\.0 KB gzipped, over the 43 KB limit for screen accounts/);
-  const general = settingsLimitProblems(loadOf(screenLoad("general", "#/settings/general", "screen", kb425)));
-  assert.match(general[0]!, /over the 40 KB limit for screen general/);
-  assert.equal(laterLimitFor({ name: "src/components/AccountsSettings.tsx", screen: "accounts" }), 43 * 1024);
+  assert.equal(laterLimitFor({ name: "src/components/AccountsSettings.tsx", screen: "accounts" }), 40 * 1024);
   assert.equal(laterLimitFor({ name: "src/components/GeneralSettings.tsx", screen: "general" }), 40 * 1024);
   assert.equal(laterLimitFor({ name: "src/lib/settings/find-index.ts" }), 48 * 1024);
-  assert.deepEqual(SCREEN_SIZE_RULINGS.map((r) => [r.screen, r.limit]), [["accounts", 43 * 1024]]);
-  assert.deepEqual(screenRulingProblems(), []);
-  const bad = [
-    { screen: "general", limit: 43 * 1024, reason: "nope" },
-    { screen: "accounts", limit: 44 * 1024, reason: "wrong" },
-    { screen: "accounts", limit: 43 * 1024, reason: "again" },
-    { screen: "accounts", limit: 43 * 1024, reason: " " },
-  ];
-  const problems = screenRulingProblems(bad);
-  assert.ok(problems.some((p) => p.includes('for general (43 KB) is not authorized: only accounts (43 KB, user size ruling A)')), problems.join("\n"));
-  assert.ok(problems.some((p) => p.includes("for accounts is 44 KB, not its authorized 43 KB")), problems.join("\n"));
-  assert.ok(problems.some((p) => p.includes("for accounts is listed twice")), problems.join("\n"));
-  assert.ok(problems.some((p) => p.includes("for accounts has no reason")), problems.join("\n"));
+  const accountsOver = settingsLimitProblems(loadOf(screenLoad("accounts", "#/settings/accounts/claude", "account", kb425)));
+  assert.equal(accountsOver.length, 1);
+  assert.match(accountsOver[0]!, /screen accounts at #\/settings\/accounts\/claude is 42\.5 KB gzipped, over the 40 KB limit for screen accounts/);
+  const over = settingsLimitProblems(loadOf(screenLoad("accounts", "#/settings/accounts/claude", "account", 44 * 1024)));
+  assert.equal(over.length, 1);
+  assert.match(over[0]!, /screen accounts at #\/settings\/accounts\/claude is 44\.0 KB gzipped, over the 40 KB limit for screen accounts/);
+  const general = settingsLimitProblems(loadOf(screenLoad("general", "#/settings/general", "screen", kb425)));
+  assert.match(general[0]!, /over the 40 KB limit for screen general/);
+  const frame = settingsLimitProblems({ frame: { name: "frame", files: ["/assets/frame.js"], gzip: 21 * 1024 }, later: [] } as never);
+  assert.equal(frame.length, 1);
+  assert.match(frame[0]!, /the Settings frame is 21\.0 KB gzipped, over its 20 KB limit/);
+  const find = settingsLimitProblems(
+    loadOf({ name: "src/lib/settings/find-index.ts", files: ["/assets/find.js"], gzip: 49 * 1024, entry: cost(49 * 1024), onMount: cost(0) }),
+  );
+  assert.equal(find.length, 1);
+  assert.match(find[0]!, /the find box's index/);
+  assert.match(find[0]!, /over the 48 KB limit/);
+  const all: string[] = [];
+  const load = { frame: { name: "frame", files: ["/assets/frame.js"], gzip: 21 * 1024 }, later: [screenLoad("accounts", "#/settings/accounts/claude", "account", 44 * 1024)] } as never;
+  assert.equal(reportSettingsSizeWarnings(load, (line) => all.push(line)).length, 2);
+  assert.ok(all.every((line) => line.includes("warning") && line.includes("report-only by the user's ruling")), all.join("\n"));
 });

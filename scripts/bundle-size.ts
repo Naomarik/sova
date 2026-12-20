@@ -6,7 +6,13 @@
 //
 //   node --import tsx scripts/bundle-size.ts [dist]
 //
-// pnpm run build runs it after the app build; a first load over the limit fails the build.
+// pnpm run build runs it after the app build; a first load over FIRST_LOAD_LIMIT fails the build.
+// By the user's ruling (page size is not a blocker), the Settings frame limit, every Settings screen's
+// on-open size at every address (including the former accounts 43 KB allowance, now the 40 KB default) and
+// the find index limit are report-only: the figures are printed and an over-limit size
+// prints a warning but never fails the build. The structural checks (find-index form modules, declare.ts,
+// shared-page fail-closed checks, user-action registry and proofs, dynamic-import scanner, fixture and
+// fact-reader guards) still fail the build red.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 import ts from "typescript";
@@ -62,49 +68,25 @@ export function measureFirstLoad(dist: string): FirstLoad {
 }
 
 /** The Settings frame (the dialog's own chunk, what it imports that the first load doesn't hold, and their CSS),
-    gzipped: the head, rail, footer and find box's trigger, never a screen. */
+    gzipped: the head, rail, footer and find box's trigger, never a screen.
+    Report-only by the user's ruling (page size is not a blocker): an over-limit measurement warns, never fails. */
 export const SETTINGS_FRAME_LIMIT = 20 * 1024;
 /** Each chunk the frame loads later (a screen's panel, the find box's index), with what it imports that neither the
-    first load nor the frame holds, gzipped. */
+    first load nor the frame holds, gzipped. Report-only by the user's ruling: warns, never fails. */
 export const SETTINGS_LATER_LIMIT = 40 * 1024;
 /** The find box's index, loaded on the box's first open (or its trigger's hover or focus): every screen's declarations
     and Kit's pages, so it has a limit of its own. Measured as the files it adds, each gzipped on its own as it is
-    served (34 KB as one stream when this was set, 43 KB as its 34 files). */
+    served (34 KB as one stream when this was set, 43 KB as its 34 files). Report-only by the user's ruling: warns,
+    never fails. */
 export const SETTINGS_FIND_LIMIT = 48 * 1024;
 export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
-/** Named per-screen size rulings above SETTINGS_LATER_LIMIT: one screen only, with the user's choice and its reason.
-    User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what
-    loads on open is 43 KB. Every other screen stays at SETTINGS_LATER_LIMIT (40 KB). */
-export const SCREEN_SIZE_RULINGS: readonly { screen: string; limit: number; reason: string }[] = [
-  {
-    screen: "accounts",
-    limit: 43 * 1024,
-    reason: "User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what loads on open is 43 KB (ruling measured 42.05 KB = entry 27.79 + Claude closure 14.25; floor 19.64, kit page 15.03; the default Claude part is the heaviest).",
-  },
-];
-/** The only screen rulings authorized: another screen, or any other limit, is refused when the build is measured. */
-const AUTHORIZED_SCREEN_RULINGS: Readonly<Record<string, number>> = { accounts: 43 * 1024 };
 
-/** Problems with the per-screen size rulings: only the authorized ruling may go above the default limit, at its exact limit. */
-export function screenRulingProblems(rulings: readonly { screen: string; limit: number; reason: string }[] = SCREEN_SIZE_RULINGS): string[] {
-  const problems: string[] = [];
-  const seen = new Set<string>();
-  for (const r of rulings) {
-    if (seen.has(r.screen)) problems.push(`screen size ruling for ${r.screen} is listed twice`);
-    seen.add(r.screen);
-    const allowed = AUTHORIZED_SCREEN_RULINGS[r.screen];
-    if (allowed === undefined)
-      problems.push(`screen size ruling for ${r.screen} (${r.limit / 1024} KB) is not authorized: only accounts (43 KB, user size ruling A) may go above ${SETTINGS_LATER_LIMIT / 1024} KB; every other screen stays at ${SETTINGS_LATER_LIMIT / 1024} KB`);
-    else if (r.limit !== allowed) problems.push(`screen size ruling for ${r.screen} is ${r.limit / 1024} KB, not its authorized ${allowed / 1024} KB`);
-    if (!r.reason.trim()) problems.push(`screen size ruling for ${r.screen} has no reason`);
-  }
-  return problems;
-}
-
-/** The open-load limit for one later chunk (or one address of a screen): the find index's own, a named screen ruling's, else the default. */
+/** The report-only open-load label for one later chunk (or one address of a screen): the find index's own, else the
+    40 KB default. Every screen, including accounts, uses the 40 KB label now that per-screen rulings are report-only
+    and the user ruled page size is not a blocker. */
 export function laterLimitFor(chunk: { name: string; screen?: string }): number {
   if (chunk.name === SETTINGS_FIND_MODULE) return SETTINGS_FIND_LIMIT;
-  return (chunk.screen ? SCREEN_SIZE_RULINGS.find((r) => r.screen === chunk.screen)?.limit : undefined) ?? SETTINGS_LATER_LIMIT;
+  return SETTINGS_LATER_LIMIT;
 }
 /** The module the Settings frame's chunk is named for. */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
@@ -611,8 +593,6 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   const frameFiles = closure(root, first);
   const loaded = new Set([...first, ...frameFiles]);
   const moduleChunks = moduleChunksOf(graph);
-  const rulingProblems = screenRulingProblems();
-  if (rulingProblems.length) throw new Error(rulingProblems.join("; "));
   const scan = scanDynamic(graph, moduleChunks, sourceRoot);
   const problems = [...scan.problems, ...findIndexFormProblems(graph, first)];
   validateOnOpenGroups(scan, sourceRoot, problems);
@@ -793,9 +773,10 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   return { frame: cost(SETTINGS_FRAME_MODULE, frameFiles), later };
 }
 
-/** Every measured load over its limit: the frame, each later chunk that is no screen, and every openable address of a
-    screen (the plain open and each section, part route, account tab and project form must each fit the screen's
-    limit). Empty when everything fits. */
+/** Every measured load over its report-only limit: the frame, each later chunk that is no screen, and every openable
+    address of a screen (the plain open and each section, part route, account tab and project form). Empty when
+    everything fits. These are warning lines only: by the user's ruling (page size is not a blocker) they never fail
+    the build. */
 export function settingsLimitProblems(load: SettingsLoad): string[] {
   const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
   const kb1 = (n: number) => `${(n / 1024).toFixed(1)} KB`;
@@ -818,6 +799,14 @@ export function settingsLimitProblems(load: SettingsLoad): string[] {
     }
   }
   return problems;
+}
+
+/** Prints each report-only Settings size warning (by the user's ruling, page size is not a blocker: over-limit sizes
+    warn and never fail the build) and returns the warning lines. */
+export function reportSettingsSizeWarnings(load: SettingsLoad, warn: (line: string) => void = console.warn): string[] {
+  const warnings = settingsLimitProblems(load);
+  for (const warning of warnings) warn(`bundle-size: warning (report-only by the user's ruling): ${warning}`);
+  return warnings;
 }
 
 /** The find box's fact readers that ride in the Settings frame's static closure: the frame chunk and what it imports,
@@ -928,10 +917,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         console.log(`    address: ${c.screen ? `${c.screen} → ` : ""}${a.address} · ${kb1(a.gzip)} gzipped (${kb1(a.entry.gzip)} entry + ${kb1(a.onMount.gzip)} on mount) · ${a.files.length} files`);
       }
     }
-    for (const problem of settingsLimitProblems(settings)) {
-      console.error(`bundle-size: ${problem}`);
-      over = true;
-    }
+    reportSettingsSizeWarnings(settings);
   }
   const readers = findFactsInFrame(dist);
   if (readers.length) {

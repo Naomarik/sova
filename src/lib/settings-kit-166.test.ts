@@ -3,7 +3,8 @@
 // each chunk and shared module with its size in the message, so a split can never hide code. Item 175 counts only
 // the modules reached from page.tsx's own static import closure (a screen's own modules sitting in the page chunk
 // are excluded). Budget 17 KB (17 * 1024), basis "13.87 KB measured on Kit with the honest module count (item 175)",
-// recorded in src/lib/settings-kit/page-budget.ts.
+// recorded in src/lib/settings-kit/page-budget.ts. Report-only by the user's ruling: over budget prints a warning line
+// and passes; the fail-closed checks and the declare guard still fail red.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -35,16 +36,22 @@ function scratch(files: Record<string, Buffer | string>, graph: Graph): { dir: s
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-function capturing<T>(fn: () => T): { result: T; errors: string[] } {
+function capturing<T>(fn: () => T): { result: T; errors: string[]; warnings: string[] } {
   const errors: string[] = [];
+  const warnings: string[] = [];
   const original = console.error;
+  const originalWarn = console.warn;
   console.error = (...args: unknown[]) => {
     errors.push(args.map(String).join(" "));
   };
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(" "));
+  };
   try {
-    return { result: fn(), errors };
+    return { result: fn(), errors, warnings };
   } finally {
     console.error = original;
+    console.warn = originalWarn;
   }
 }
 
@@ -53,7 +60,7 @@ test("item 166: the budget is 17 KB with its basis recorded in page-budget.ts", 
   assert.match(SHARED_PAGE_BUDGET_BASIS, /13\.87 KB measured on Kit with the honest module count \(item 175/);
 });
 
-test("item 166: a split chunk holding rows is summed into the shared page closure, so an over-budget split fails (the page chunk alone is 4.6 KB)", () => {
+test("item 166: a split chunk holding rows is summed into the shared page closure, so an over-budget split warns and passes (report-only; the page chunk alone is 4.6 KB)", () => {
   const page = randomBytes(4700);
   const rows = randomBytes(13000);
   const pageGzip = gzipSync(page, { level: 9 }).length;
@@ -74,9 +81,11 @@ test("item 166: a split chunk holding rows is summed into the shared page closur
   try {
     // The old guard measured the page chunk alone: 4.6 KB passes it.
     assert.equal(sharedPageBudgetProblem([{ file: "/assets/page-small.js", gzipBytes: pageGzip }]), null);
-    const { result, errors } = capturing(() => sharedPageBudgetCheck(dir));
-    assert.equal(result, false, "the split chunk holding rows must be summed, so the closure is over 17 KB and fails");
-    const msg = errors.join("\n");
+    const { result, errors, warnings } = capturing(() => sharedPageBudgetCheck(dir));
+    assert.equal(result, true, "the split chunk holding rows is summed into the over-budget warning (report-only) and passes");
+    assert.deepEqual(errors, [], "an over-budget size is a warning, never an error");
+    const msg = warnings.join("\n");
+    assert.match(msg, /warning \(report-only by the user's ruling\)/, `prints a warning line: ${msg}`);
     assert.ok(msg.includes("/assets/page-small.js"), `names the page chunk: ${msg}`);
     assert.ok(msg.includes(`(${pageGzip} bytes)`), `names the page chunk's size: ${msg}`);
     assert.ok(msg.includes("/assets/rows-split.js"), `names the split chunk: ${msg}`);
@@ -176,6 +185,29 @@ test("item 166: the check sums deduped closure chunks (a chunk imported twice co
     assert.equal(result, true, `a drawer chunk loaded dynamically is not part of the closure; errors: ${errors.join(" ")}`);
   } finally {
     lazy.cleanup();
+  }
+});
+
+test("item 166: the declare guard still fails red through sharedPageBudgetCheck (not a report-only size check)", () => {
+  const declared = scratch(
+    { "page.js": randomBytes(1000), "frame.js": "x" },
+    {
+      "/assets/page.js": { module: null, modules: [...sharedPageSourceModules()], imports: [] },
+      "/assets/frame.js": {
+        module: "src/components/SettingsDialog.tsx",
+        modules: ["src/components/SettingsDialog.tsx", "shared/settings/declare.ts"],
+        imports: [],
+        dynamic: [],
+      },
+    },
+  );
+  try {
+    const { result, errors, warnings } = capturing(() => sharedPageBudgetCheck(declared.dir));
+    assert.equal(result, false, "declare.ts in the Settings frame chunk closure still fails the build red");
+    assert.match(errors.join("\n"), /shared\/settings\/declare\.ts must ship with no screen and not the Settings frame/);
+    assert.deepEqual(warnings, [], "the failure is not downgraded to a size warning");
+  } finally {
+    declared.cleanup();
   }
 });
 

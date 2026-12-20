@@ -4,7 +4,7 @@
 // `PageView needs rowDrawers.select for <id>` with no drawer; ChoiceRow throws if asked directly; R1 passes the
 // drawers); item 142's action-state split and row-confirm maker; and the shared page chunk's recorded 16 KB budget
 // check (src/lib/settings-kit/page-budget.ts, called by scripts/bundle-size.ts; item 166 sums the whole shared page
-// closure, 17 KB).
+// closure, 17 KB; report-only by the user's ruling: over budget warns and passes).
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -109,7 +109,7 @@ test("item 147: ChoiceRow itself draws static cards only and throws (no silent f
   assert.match(cards, /<label class="choice" data-item="organizations\.r147-pick#one"/);
 });
 
-test("item 147: the shared page closure's 17 KB budget is recorded in one place and its check fails naming each chunk and its size when over", () => {
+test("item 147: the shared page closure's 17 KB budget is recorded in one place and its check warns, naming each chunk and its size, when over (report-only)", () => {
   assert.equal(SHARED_PAGE_BUDGET_BYTES, 17 * 1024);
   const graph = {
     "/assets/index.js": { module: "index.html" },
@@ -124,13 +124,24 @@ test("item 147: the shared page closure's 17 KB budget is recorded in one place 
   assert.ok(msg.includes("/assets/page-abc.js 17.04 KB (17451 bytes)"), `names the chunk and its size: ${msg}`);
   assert.ok(msg.includes("17.04 KB gzipped (17451 bytes)"), `names the total: ${msg}`);
   assert.ok(msg.includes("17 KB"), `names the budget: ${msg}`);
-  // The check on a scratch dist: over-budget fails, under-budget passes, a manifest with no modules is not measured.
+  // The check on a scratch dist: over-budget warns and passes (report-only), under-budget passes, a manifest with no modules is not measured.
   const dir = mkdtempSync(join(tmpdir(), "kit-147-"));
   try {
     mkdirSync(join(dir, "assets"), { recursive: true });
     writeFileSync(join(dir, "assets", "page-big.js"), randomBytes(40_000));
     writeFileSync(join(dir, "assets", "sova-chunks.json"), JSON.stringify({ graph: { "/assets/page-big.js": { module: null, modules: sharedPageSourceModules() } } }));
-    assert.equal(sharedPageBudgetCheck(dir), false, "a big shared page chunk fails the check");
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(" "));
+    try {
+      assert.equal(sharedPageBudgetCheck(dir), true, "a big shared page chunk warns (report-only) and passes");
+    } finally {
+      console.warn = originalWarn;
+    }
+    const warning = warnings.join("\n");
+    assert.match(warning, /warning \(report-only by the user's ruling\)/, `prints a warning line: ${warning}`);
+    assert.ok(warning.includes("/assets/page-big.js"), `keeps the printed figures: ${warning}`);
+    assert.ok(warning.includes("17 KB"), `names the budget: ${warning}`);
     writeFileSync(join(dir, "assets", "page-big.js"), "x");
     assert.equal(sharedPageBudgetCheck(dir), true, "a small one passes");
     writeFileSync(join(dir, "assets", "sova-chunks.json"), JSON.stringify({ graph: { "/assets/page-big.js": { module: "src/x.ts" } } }));

@@ -17,4 +17,7 @@ await r1Render("profiles", {
   offer: "PROFILES_OFFER",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
+  unquoted: {
+    "PRF-002": { Profiles: "the footer's form name, drawn by the frame's footer, not the save-error banner; the partial sentence is checked inside #save-error" },
+  },
 });

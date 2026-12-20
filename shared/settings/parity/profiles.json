@@ -10,7 +10,7 @@
     "PRF-002": {
       "kind": "state",
       "text": "One form for all of your profiles, footer name \"Profiles\"; a save may write several files, and a failure after some landed reads \"<reason>. Your other changes were saved.\" (main-chat ruling al_1 q14: every screen\u2019s partial-save banner uses the Overseer sentence through Kit 72) \u2014 saves: footer; kept: computer, two files named at the screen's foot (session-profiles.json and ~a/subagent-profiles.json; the library half syncs to linked computers when sync is on), the default in ~a/subagent-profiles-default.json; a chat on a profile follows a change from its next turn, a new default from the next new chat; src/lib/profiles-draft.ts:103, :130, shared/sova-settings-reference.ts:79-80",
-      "to": "frame:profiles#form"
+      "to": "frame:profiles#save-error"
     },
     "PRF-003": {
       "kind": "warning",

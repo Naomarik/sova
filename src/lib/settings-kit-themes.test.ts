@@ -517,7 +517,7 @@ test("today's announcements follow every choice: Appearance, both font faces and
   // themes-screen.browser.test.ts).
 });
 
-test("a long unbroken theme name wraps and clamps to two lines inside Kit 146's card (Themes' card CSS)", async () => {
+test("a long unbroken theme name wraps and clamps to two lines inside Kit 146's card, through Kit's composite-grid rule", async () => {
   fresh();
   served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
   noteThemeList(served);
@@ -526,9 +526,11 @@ test("a long unbroken theme name wraps and clamps to two lines inside Kit 146's 
   const card = elementsOf(out, "themes.dark#dark")[0]!;
   assert.match(card, /class="choice composite-grid-card"/, "the name sits in Kit 146's choice card");
   assert.match(card, /<span class="choice-title"[^>]*>Dark<\/span>/, "the card title is Kit's choice-title element");
-  const css = readFileSync(new URL("../components/ThemesSettings.css", import.meta.url), "utf8");
-  const rule = /\.settings-modal\s+\.composite-grid-card\s+\.choice-title\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-  assert.ok(rule, "Themes' card CSS carries the title rule");
+  const themesCss = readFileSync(new URL("../components/ThemesSettings.css", import.meta.url), "utf8");
+  assert.ok(!/\.composite-grid-card\s+\.choice-title\s*\{/.test(themesCss), "Themes no longer carries its Kit 154 interim title rule: Kit's composite-grid.css owns it");
+  const kitCss = readFileSync(new URL("../components/form/composite-grid.css", import.meta.url), "utf8");
+  const rule = /\.settings-modal\s+\.composite-grid-card\s+\.choice-title\s*\{([^}]*)\}/.exec(kitCss)?.[1] ?? "";
+  assert.ok(rule, "Kit's composite-grid.css carries the title rule every card grid loads");
   assert.match(rule, /overflow-wrap:\s*anywhere/);
   assert.match(rule, /display:\s*-webkit-box/);
   assert.match(rule, /-webkit-box-orient:\s*vertical/);

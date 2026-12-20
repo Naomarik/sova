@@ -15,6 +15,7 @@ import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 import { delegateBackends, loadDelegateCatalog } from "../components/form/model-catalog";
 import { cacheModelPolicy, EMPTY_POLICY } from "./model-policy";
+import { overseerCopyProblems } from "./settings-kit/r1.test.helper";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -181,4 +182,39 @@ test("item 182: each offer's module graph reaches only its own part; the screens
   const coreSrc = read(core);
   assert.equal([...coreSrc.matchAll(/liveDelegateOptions\(\)/g)].length, 1, "one call, inside sharedRead's maker");
   assert.match(coreSrc, /sharedRead\(\(\) => liveDelegateOptions\(\)\)/);
+});
+
+test("item 182b: an overseer-offer row handed copy.none or copy.unusable fails closed at mount with a named error, and R1's page rule names it", async () => {
+  await seed();
+  const field = await bindForTest("overseer.explorer", { stored });
+  const base = { picker: "worker", offer: "overseer", words: OVERSEER_WORDS } as const;
+  const none = { form: "switch", label: "Fallback", offLine: "No fallback." } as const;
+  const unusable = { title: "No model can run.", body: "Nothing." } as const;
+  assert.throws(
+    () => html(() => offers.ModelWorkerOverseerRow({ field, copy: { ...base, none } as never })),
+    /model row overseer\.explorer: the overseer offer draws no copy\.none/,
+  );
+  assert.throws(
+    () => html(() => offers.ModelWorkerOverseerRow({ field, copy: { ...base, unusable } as never })),
+    /model row overseer\.explorer: the overseer offer draws no copy\.unusable/,
+  );
+  // The combined ModelRow dispatches offer: "overseer" to the same row and throws the same way.
+  assert.throws(
+    () => html(() => offers.ModelRow({ field, copy: { ...base, none } as never })),
+    /model row overseer\.explorer: the overseer offer draws no copy\.none/,
+  );
+  // A page row routed through the overseer drawer (R1's render path) fails closed the same way.
+  assert.throws(
+    () => html(() => offers.MODEL_WORKER_OVERSEER_DRAWER(drawerProps(field, { ...base, unusable } as never) as never) as unknown),
+    /model row overseer\.explorer: the overseer offer draws no copy\.unusable/,
+  );
+  // R1's page rule names the same error before any render.
+  const page = (copy: unknown) => ({ screen: "overseer", sections: [{ id: "s", items: [{ row: "overseer.explorer", copy }] }] }) as never;
+  assert.deepEqual(overseerCopyProblems("overseer", page(base)), []);
+  assert.deepEqual(overseerCopyProblems("overseer", page({ ...base, none })), ["model row overseer.explorer: the overseer offer draws no copy.none"]);
+  assert.deepEqual(overseerCopyProblems("overseer", page({ ...base, unusable })), ["model row overseer.explorer: the overseer offer draws no copy.unusable"]);
+  // The delegate row keeps both (no throw).
+  const delegate = html(() => offers.ModelWorkerRow({ field, copy: { picker: "worker", none, unusable } as never }));
+  assert.match(delegate, /data-item="overseer\.explorer#none"/);
+  assert.match(delegate, /#unusable/);
 });

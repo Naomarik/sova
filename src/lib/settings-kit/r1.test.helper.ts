@@ -1998,6 +1998,20 @@ export function switchListProblems(screen: Screen, states: readonly { out: strin
 }
 
 /** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's, a composite's editor root the composite's. */
+/** Item 182b: an overseer-offer row draws no copy.none or copy.unusable — a page declaring either fails closed (the
+ * drawer throws the same named error at mount). */
+export function overseerCopyProblems(screen: Screen, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const copy = it.copy as { offer?: string; none?: unknown; unusable?: unknown } | undefined;
+    if (copy?.offer !== "overseer") continue;
+    if (copy.none !== undefined) bad.push(`model row ${it.row}: the overseer offer draws no copy.none`);
+    if (copy.unusable !== undefined) bad.push(`model row ${it.row}: the overseer offer draws no copy.unusable`);
+  }
+  return bad;
+}
+
 export function rowNameProblems(out: string, forms: readonly FormBinding<any>[]): string[] {
   return drawnRows(out, forms).flatMap((r) => {
     const name = rowNameOf(r.el, out);
@@ -2686,6 +2700,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(actionErrorSlotProblems(ready, Object.values(actions ?? {})), `${screen}: action failures placed in a slot`);
     // Item 50: the ordinary read state draws no needs-write banner (a form with a needsWrite read draws its own).
     fail(needsWriteProblems(screen, ready, readyForms), `${screen}: needs-write banners`);
+    // Item 182b: an overseer-offer row declares no copy.none or copy.unusable (its drawer throws them at mount).
+    fail(overseerCopyProblems(screen, page), `${screen}: overseer-offer rows with copy.none or copy.unusable`);
     const readingForms = makeForms(screen, {}, options);
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.

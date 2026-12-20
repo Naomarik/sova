@@ -45,6 +45,9 @@ function WorkerLoadingLine(props: { id: string; field: RowProps<unknown>["field"
 /** The model row with the worker picker, the overseer offer (item 73): Delegate's options minus Opus 5, its loading/failed line and B3 gating, then the shared shell. */
 export function ModelWorkerOverseerRow<T>(props: ModelRowProps<T>) {
   const id = props.field.decl.id;
+  // Item 182b: the overseer offer draws no copy.none or copy.unusable — fail closed, naming the row, never drop them.
+  if (props.copy?.none !== undefined) throw new Error(`model row ${id}: the overseer offer draws no copy.none`);
+  if (props.copy?.unusable !== undefined) throw new Error(`model row ${id}: the overseer offer draws no copy.unusable`);
   const overseer = () => props.copy?.offer === "overseer";
   // Item 73: the overseer offer's backends line needs the screen's loading and failed words (plain data).
   if (overseer()) {

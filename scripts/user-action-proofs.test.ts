@@ -75,6 +75,10 @@ test("registry entries must be the generated-proof shape: screen, addresses and 
   assert.deepEqual(ok.problems, []);
   assert.deepEqual(ok.entry, { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } });
   assert.deepEqual(parseUserActionEntry(key, { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { text: " Open " } }).entry?.click, { text: "Open" });
+  assert.deepEqual(
+    parseUserActionEntry(key, { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { save: { edit: { setting: "alignment.review", value: true } }, loads: ["src/components/Screen.tsx:./Other"] } }).entry?.click,
+    { save: { edit: { setting: "alignment.review", value: true } }, loads: ["src/components/Screen.tsx:./Other"] },
+  );
   for (const [raw, pattern] of [
     ["src/user-action.test.ts", /is not the generated-proof shape/],
     [{ test: "src/user-action.test.ts", addresses: [] }, /is not the generated-proof shape/],
@@ -88,6 +92,11 @@ test("registry entries must be the generated-proof shape: screen, addresses and 
     [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [] }, /has no click target/],
     [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: {} }, /click must name exactly one target/],
     [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { mark: "m", text: "t" } }, /click must name exactly one target/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { mark: "m", save: { edit: { setting: "alignment.review", value: true } } } }, /click must name exactly one target/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { save: {} } }, /click\.save must carry \{ "edit"/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { save: { edit: { setting: "alignment.review" } } } }, /click\.save\.edit must carry a "value"/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { save: { edit: { setting: "alignment.review", value: true, extra: 1 } } } }, /click\.save must be exactly/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { save: { edit: { setting: " alignment.review ", value: true } } } }, /click\.save\.edit\.setting must be a declared setting id/],
   ] as const) {
     const res = parseUserActionEntry(key, raw);
     assert.ok(res.problems.some((p) => pattern.test(p)), `${JSON.stringify(raw)}: ${res.problems.join("; ")}`);
@@ -136,4 +145,81 @@ test("the writer rejects click.loads entries with a different click target", asy
     }),
   );
   assert.ok((await buildProofFiles(root)).problems.some((p) => /click\.loads names "src\/components\/Screen\.tsx:\.\/B", whose click target differs/.test(p)));
+});
+
+
+test("a save trigger's edit must name a setting declared on the screen with a value passing its declared rule", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ua-proofs-save-"));
+  const write = (rel: string, text: string) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  write("src/components/Screen.tsx", 'const load = () => import(/* user-action */ "./Part");\nexport { load };\n');
+  write("src/components/Part.tsx", "export const part = 1;\n");
+  write("src/lib/settings-pages/index.ts", 'export const PAGES = { alignment: { screen: "alignment", sections: [] } };\n');
+  write("src/lib/world.test.helper.ts", "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  const setEdit = (edit: { setting: string; value: unknown }) => {
+    write(
+      "scripts/user-action-imports.json",
+      JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", world: "src/lib/world.test.helper.ts", addresses: [], click: { save: { edit } } } }),
+    );
+  };
+  setEdit({ setting: "alignment.review", value: true });
+  const valid = await buildProofFiles(root);
+  assert.deepEqual(valid.problems, []);
+  assert.match(valid.files.get("src/lib/user-action-alignment.generated.test.ts")!, /"save": \{\s*"edit": \{\s*"setting": "alignment\.review",\s*"value": true/);
+  setEdit({ setting: "alignment.nope", value: true });
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /save edit for "alignment\.nope" on screen "alignment": setting is not declared on screen "alignment"/.test(p)));
+  setEdit({ setting: "profiles.default", value: "x" });
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /save edit for "profiles\.default" on screen "alignment": setting is not declared on screen "alignment"/.test(p)));
+  setEdit({ setting: "alignment.review", value: "yes" });
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /save edit for "alignment\.review" on screen "alignment": value does not pass its declared rule/.test(p)));
+  setEdit({ setting: "alignment.eagerness", value: "bogus" });
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /save edit for "alignment\.eagerness" on screen "alignment": value does not pass its declared rule.*declared choices/.test(p)));
+});
+
+test("the writer rejects click.loads entries whose save edit differs", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ua-proofs-saveloads-"));
+  const write = (rel: string, text: string) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  write("src/components/Screen.tsx", 'const a = () => import(/* user-action */ "./A");\nconst b = () => import(/* user-action */ "./B");\nexport { a, b };\n');
+  write("src/components/A.tsx", "export const a = 1;\n");
+  write("src/components/B.tsx", "export const b = 1;\n");
+  write("src/lib/settings-pages/index.ts", 'export const PAGES = { alignment: { screen: "alignment", sections: [] } };\n');
+  write("src/lib/world.test.helper.ts", "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  write(
+    "scripts/user-action-imports.json",
+    JSON.stringify({
+      "src/components/Screen.tsx:./A": { screen: "alignment", world: "src/lib/world.test.helper.ts", addresses: [], click: { save: { edit: { setting: "alignment.review", value: true } }, loads: ["src/components/Screen.tsx:./B"] } },
+      "src/components/Screen.tsx:./B": { screen: "alignment", world: "src/lib/world.test.helper.ts", addresses: [], click: { save: { edit: { setting: "alignment.review", value: false } } } },
+    }),
+  );
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /click\.loads names "src\/components\/Screen\.tsx:\.\/B", whose click target differs/.test(p)));
+});
+
+test("the writer validates every kind's malformed save values (model, list elements, null where forbidden)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ua-proofs-kinds-"));
+  const write = (rel: string, text: string) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  write("src/components/Screen.tsx", 'const load = () => import(/* user-action */ "./Part");\nexport { load };\n');
+  write("src/components/Part.tsx", "export const part = 1;\n");
+  write("src/lib/settings-pages/index.ts", 'export const PAGES = { decisions: { screen: "decisions", sections: [] }, accounts: { screen: "accounts", sections: [] }, memory: { screen: "memory", sections: [] } };\n');
+  write("src/lib/world.test.helper.ts", "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  const check = async (screen: string, setting: string, value: unknown, pattern: RegExp) => {
+    write(
+      "scripts/user-action-imports.json",
+      JSON.stringify({ "src/components/Screen.tsx:./Part": { screen, world: "src/lib/world.test.helper.ts", addresses: [], click: { save: { edit: { setting, value } } } } }),
+    );
+    const { problems } = await buildProofFiles(root);
+    assert.ok(problems.some((p) => pattern.test(p)), `${screen} ${setting}: ${problems.join("; ")}`);
+  };
+  await check("decisions", "decisions.fallback", 42, /model value must be a model object/);
+  await check("decisions", "decisions.fallback", "bogus", /model value must be a model object/);
+  await check("memory", "memory.summarizer", null, /null is not allowed/);
+  await check("accounts", "accounts.pool-order", [1, 2], /every list item must be a string/);
+  await check("decisions", "decisions.exclusions", ["/a", "x"], /full path/);
 });

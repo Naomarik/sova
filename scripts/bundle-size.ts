@@ -17,6 +17,7 @@ import { SETTINGS_TABS as SCREENS, type SettingsTab as Screen } from "../shared/
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
 import { sourceDynamicImports } from "./source-dynamic-imports";
+import { repoDeclarationsForScreen, validateSaveEdit } from "./save-trigger";
 import { KIT_PAGES_FILE, loadKitPages, openableAddressesOf, type ScreenAddress } from "./settings-address-listing";
 import { generatedProofPath, GENERATED_PROOF_PATH, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, sameClickTarget, splitRegistryKey, USER_ACTION_GENERATOR, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
@@ -362,6 +363,13 @@ function checkUserActionRegistry(scan: DynamicScan, sourceRoot: string, problems
     }
     const parsed = parseUserActionEntry(key, raw, SCREENS);
     problems.push(...parsed.problems);
+    if (parsed.entry?.click.save) {
+      const problem = validateSaveEdit(parsed.entry.screen, parsed.entry.click.save.edit, repoDeclarationsForScreen(parsed.entry.screen));
+      if (problem) {
+        problems.push(`user-action registry entry "${key}": ${problem}`);
+        continue;
+      }
+    }
     if (parsed.entry) marked.entry = parsed.entry;
   }
   for (const key of Object.keys(registry).sort()) {

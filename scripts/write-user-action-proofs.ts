@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
 import { addressesForScreens } from "./settings-address-listing";
+import { repoDeclarationsForScreen, validateSaveEdit } from "./save-trigger";
 import { GENERATED_PROOF_PATH, generatedProofPath, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, sameClickTarget, splitRegistryKey, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
 /** Every generated proof file the registry calls for, by repo-relative path, plus any registry problem that stops it. */
@@ -33,6 +34,13 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
     const parsed = parseUserActionEntry(key, registry[key]);
     problems.push(...parsed.problems);
     if (!parsed.entry) continue;
+    if (parsed.entry.click.save) {
+      const problem = validateSaveEdit(parsed.entry.screen, parsed.entry.click.save.edit, repoDeclarationsForScreen(parsed.entry.screen));
+      if (problem) {
+        problems.push(`user-action registry entry "${key}": ${problem}`);
+        continue;
+      }
+    }
     parsedEntries.set(key, parsed.entry);
     const split = splitRegistryKey(key);
     if (!split) {

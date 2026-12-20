@@ -24,7 +24,6 @@ await r1Render("public-links", {
     "PUB-037": { "Starting Chat…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-041": { "Verifying…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-042": { "Canceling…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
-    "PUB-054": { "Couldn't save visitor logging.": "Visitor logging's own save-failed title, drawn in that form's own failed save (R1's bannerProblems); its words: settings-kit-public-links \"each form's banners in its own words\"" },
     "PUB-058": { "Turning On…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-061": { "Copied the command.": "said by the app's toast after the copy (copyText), not on the page" },
     "PUB-062": { "Downloading…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },

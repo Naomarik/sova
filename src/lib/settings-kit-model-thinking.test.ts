@@ -10,16 +10,14 @@ import type { FormRead, FormSpec, Page, Transport, Values, WriteAnswer } from ".
 import type { ModelInfo } from "../../shared/protocol";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
-import { beforeReadProblems, changedRowProblems, elementsOf, loadR1Screen, readingLineProblems, readingRowProblems, rowNameProblems, saysQuote, savingControlProblems, stillBusyRows, textsOfMark, unreadProblems } from "./settings-kit/r1.test.helper";
+import { beforeReadProblems, changedRowProblems, loadR1Screen, readingLineProblems, readingRowProblems, rowNameProblems, saysQuote, savingControlProblems, stillBusyRows, textsOfMark, unreadProblems } from "./settings-kit/r1.test.helper";
+import { domOf, renderSsrHtml } from "./settings-rows-dom.test.helper";
 import { loadModels } from "./models";
 import "./settings-kit/all-declarations.test.helper";
 import { createTestDom, createUniversalCompiler, findAll, fireBubble, installTestDom, makeNode } from "./test-dom-shim.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const html = (f: () => unknown) =>
-  renderToString(f as never)
-    .replace(/ data-hk="[^"]*"/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
+const html = renderSsrHtml;
 
 const MODELS: ModelInfo[] = [
   { ref: "openai/gpt-5.2", provider: "openai", id: "gpt-5.2", favorite: false, thinkingLevels: ["off", "low", "medium", "high"] },
@@ -65,8 +63,6 @@ function mtForm(stored: { model: string | null; thinking: string | null }) {
   return { s, spec };
 }
 
-const selectOf = (out: string, id: string): string => (/<select\b[^>]*>/.exec(out) ?? [""])[0];
-
 test("item 69: PageView routes a modelThinking item to rowDrawers.modelThinking; missing throws naming the prop and the model setting", async () => {
   const { spec } = mtForm({ model: "openai/gpt-5.2", thinking: "high" });
   const form = createForm(spec, (async () => Response.json({})) as never, plainCells);
@@ -77,22 +73,26 @@ test("item 69: PageView routes a modelThinking item to rowDrawers.modelThinking;
     "no silent fallback: the missing drawer names the prop and the model setting",
   );
   const out = html(() => mt.PageView({ page: PAGE, forms: [form], words: mt.words, rowDrawers: mt.rowDrawers }));
+  const d = domOf(out);
   // Both settings' marks are drawn; their labels are the declarations'; the runnable models, grouped, no antigravity.
-  assert.match(out, /data-item="overseer\.model"/);
-  assert.match(out, /data-item="overseer\.thinking"/);
-  assert.match(out, /<label class="field-label" for="setting-overseer\.model">Model<\/label>/);
-  assert.match(out, /<label class="field-label" for="setting-overseer\.thinking">Thinking<\/label>/);
-  const mEl = elementsOf(out, "overseer.model")[0]!;
-  const tEl = elementsOf(out, "overseer.thinking")[0]!;
-  assert.match(mEl, /<option value>pi's default<\/option>/, "pi's default is the first model option");
-  assert.match(mEl, /<optgroup label="openai">/);
-  assert.match(mEl, /<optgroup label="zai">/);
-  assert.match(mEl, /<option value="openai\/gpt-5\.2" selected title="openai\/gpt-5\.2">openai\/gpt-5\.2<\/option>/);
-  assert.doesNotMatch(out, /antigravity|agy-1/, "models that can't run the Overseer are not offered");
-  assert.match(tEl, /<option value>Model default<\/option>/, "Model default is the first thinking option");
-  assert.match(tEl, /<option value="high" selected>high<\/option>/, "the stored level is selected");
+  const mEl = d.mark("overseer.model");
+  const tEl = d.mark("overseer.thinking");
+  assert.equal(d.labelText("setting-overseer.model"), "Model");
+  assert.equal(d.labelText("setting-overseer.thinking"), "Thinking");
+  const mSel = d.one("select", mEl);
+  const tSel = d.one("select", tEl);
+  const mOpts = d.options(mSel);
+  const tOpts = d.options(tSel);
+  assert.deepEqual([mOpts[0]!.value, mOpts[0]!.text, mOpts[0]!.selected], ["", "pi's default", false], "pi's default is the first model option");
+  assert.deepEqual(d.optgroups(mSel), ["openai", "zai"]);
+  const gpt = mOpts.find((o) => o.value === "openai/gpt-5.2")!;
+  assert.deepEqual([gpt.selected, gpt.title, gpt.text], [true, "openai/gpt-5.2", "openai/gpt-5.2"]);
+  assert.ok(!out.includes("antigravity") && !out.includes("agy-1"), "models that can't run the Overseer are not offered");
+  assert.deepEqual([tOpts[0]!.value, tOpts[0]!.text, tOpts[0]!.selected], ["", "Model default", false], "Model default is the first thinking option");
+  const high = tOpts.find((o) => o.value === "high")!;
+  assert.deepEqual([high.selected, high.text], [true, "high"], "the stored level is selected");
   // The hint is the row's line under the model mark (OVR-018).
-  assert.match(out, new RegExp(`data-item="overseer\\.model#applies"[\\s\\S]*?${HINT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  assert.ok(d.text(d.mark("overseer.model#applies")).includes(HINT));
   // R1's quote check for OVR-016 and OVR-017: every quoted word is inside its setting's mark.
   const parity = JSON.parse(readFileSync(new URL("../../shared/settings/parity/overseer.json", import.meta.url), "utf8")) as { items: Record<string, { text: string; to: string }> };
   for (const id of ["OVR-016", "OVR-017"] as const) {
@@ -109,20 +109,23 @@ test("item 69: a stored model the list doesn't hold is shown (not available) and
   const gForm = createForm(gone.spec, (async () => Response.json({})) as never, plainCells);
   await gForm.load();
   const out = html(() => mt.PageView({ page: PAGE, forms: [gForm], words: mt.words, rowDrawers: mt.rowDrawers }));
-  const mEl = elementsOf(out, "overseer.model")[0]!;
-  assert.match(mEl, /<option value="gone\/model-x" selected title="gone\/model-x">gone\/model-x \(not available\)<\/option>/, "the unlisted stored model stays listed and selected");
-  const tEl = elementsOf(out, "overseer.thinking")[0]!;
-  assert.match(tEl, /<option value selected>Model default<\/option>/, "no model chosen (or one with no levels) reads Model default");
-  assert.match(selectOf(tEl, "overseer.thinking"), /\sdisabled/, "Thinking is off when the model takes no levels");
-  assert.match(selectOf(tEl, "overseer.thinking"), /aria-disabled="true"/);
+  const d = domOf(out);
+  const mSel = d.one("select", d.mark("overseer.model"));
+  const goneOpt = d.options(mSel).find((o) => o.value === "gone/model-x")!;
+  assert.deepEqual([goneOpt.selected, goneOpt.title, goneOpt.text], [true, "gone/model-x", "gone/model-x (not available)"], "the unlisted stored model stays listed and selected");
+  const tSel = d.one("select", d.mark("overseer.thinking"));
+  const def = d.options(tSel)[0]!;
+  assert.deepEqual([def.value, def.text, def.selected], ["", "Model default", true], "no model chosen (or one with no levels) reads Model default");
+  assert.equal(d.disabled(tSel), true, "Thinking is off when the model takes no levels");
+  assert.equal(d.aria(tSel, "disabled"), "true");
   // A stored model with one level (openai/o-mini): Thinking is off too.
   const mini = mtForm({ model: "openai/o-mini", thinking: null });
   const miniForm = createForm(mini.spec, (async () => Response.json({})) as never, plainCells);
   await miniForm.load();
   const miniOut = html(() => mt.PageView({ page: PAGE, forms: [miniForm], words: mt.words, rowDrawers: mt.rowDrawers }));
-  assert.match(selectOf(elementsOf(miniOut, "overseer.thinking")[0]!, "overseer.thinking"), /\sdisabled/, "Thinking is off when the model takes one level");
+  assert.equal(domOf(miniOut).disabled(domOf(miniOut).one("select", domOf(miniOut).mark("overseer.thinking"))), true, "Thinking is off when the model takes one level");
   // A model with levels: Thinking is on.
-  assert.doesNotMatch(selectOf(elementsOf(out, "overseer.model")[0]!, "overseer.model"), /disabled/, "the model select stays usable");
+  assert.equal(d.disabled(mSel), false, "the model select stays usable");
 });
 
 function mountFixture() {

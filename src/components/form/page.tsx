@@ -191,7 +191,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   /**
    * Folds forced open by key (item 68): a folded section's id, or `<section id>/<index>` for a folded group. R1's
    * named states pass the folds their open state draws; a screen rarely needs it.
@@ -234,21 +234,30 @@ function Row(props: {
   page?: RowDrawerProps["page"];
 }): JSX.Element {
   const kind = props.field.decl.kind;
-  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown } | undefined;
-  // The rows the screen draws itself: model and list rows (item 138); a number row with ∞ Unlimited or an after view
-  // (items 70/71); a choice drawn as a select or with options from another setting's live value (items 24/142/147).
-  // Without the screen's drawer PageView throws naming the prop and the setting, never drawing a silent blank row.
-  const drawerKey =
-    kind === "model" || kind === "list"
-      ? kind
-      : kind === "number" && (copy?.unlimited || copy?.after)
-        ? "number"
-        : kind === "choice" && (copy?.as === "select" || (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined)
-          ? "select"
-          : "";
-  if (drawerKey !== "") {
-    const Drawer = drawerOf(props.drawers, drawerKey as "model", props.field.decl.id) as unknown as Component<RowDrawerProps>;
+  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; picker?: string } | undefined;
+  // The rows the screen draws itself: model rows (items 138/158/168: a model row routes by copy.picker to modelWorker
+  // or modelPick, falling back to model; none of them throws naming rowDrawers.model), list rows (138), a number row
+  // with ∞ Unlimited or an after view (items 70/71), and a choice drawn as a select or with options from another
+  // setting's live value (items 24/142/147). Without the screen's drawer PageView throws naming the prop and the
+  // setting, never drawing a silent blank row.
+  let drawer: RowDrawer | undefined;
+  if (kind === "model") {
+    drawer =
+      copy?.picker === "worker"
+        ? (props.drawers?.modelWorker ?? props.drawers?.model)
+        : copy?.picker === "pick"
+          ? (props.drawers?.modelPick ?? props.drawers?.model)
+          : props.drawers?.model;
+    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${props.field.decl.id}`);
+  } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after))) {
+    drawer = drawerOf(props.drawers, (kind === "number" ? "number" : "list") as "list", props.field.decl.id) as RowDrawer;
+  } else if (kind === "choice" && (copy?.as === "select" || (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
+    drawer = drawerOf(props.drawers, "select", props.field.decl.id) as RowDrawer;
+  }
+  if (drawer !== undefined) {
+    const Drawer = drawer as unknown as Component<RowDrawerProps>;
     return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
+  }
   }
   const p = props as never;
   switch (kind) {

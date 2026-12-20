@@ -8,11 +8,40 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { Locator, Page, Route } from "playwright-core";
 import { formsBrowser, until } from "./forms-browser.test.helper";
 
 const h = formsBrowser();
 
 const ID = "l-000000b1";
+
+/** Two animation frames: layout and reactive effects from an interaction have run — no fixed sleep guessing at speed. */
+const frames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
+/** A request the test itself makes and awaits after an interaction: writes its handlers and reactive effects issue
+    are sent before this request, so once it answers the log covers them without a blind sleep. */
+const marker = async (page: Page) => {
+  const status = await page.evaluate(async () => (await fetch("/api/health")).status);
+  assert.equal(status, 200, "the marker request answered");
+};
+
+/** Settles after an interaction: two frames, a marker request, two frames. */
+const settled = async (page: Page) => {
+  await frames(page);
+  await marker(page);
+  await frames(page);
+};
+
+/** The copy contract for a promised sentence: polled and asserted once here; elsewhere the test asserts state
+    (roles, aria attributes, disabled) or a key word instead of repeating the sentence. */
+const copyIs = (loc: Locator, want: string, what: string) =>
+  until(
+    what,
+    async () => ((await loc.innerText()) ?? "").replace(/\s+/g, " ").trim() === want,
+    15_000,
+    async () => `read "${((await loc.innerText().catch(() => "?")) ?? "").replace(/\s+/g, " ").trim()}"`,
+  );
 
 test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter saves and closes, blank, too-long; per-item reset across a part switch", { skip: h.skip, timeout: 180_000 }, async () => {
   const { s, page } = h;
@@ -117,7 +146,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   await page.locator(".accounts-rename .field-error", { hasText: "Login name can be at most 80 characters." }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Save Name" }).isDisabled(), true, "Save Name waits while the name is too long");
   await box.press("Enter");
-  await page.waitForTimeout(150);
+  await settled(page);
   assert.equal(labelWrites().length, 0, "a too-long name sends nothing");
   assert.equal(await box.count(), 1, "the too-long box stays open");
   await box.press("Escape");
@@ -131,7 +160,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
   await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await box.count(), 0, "the rename box is closed after the round trip");
-  assert.equal(await row.locator(".accounts-login-name").innerText(), "Work");
+  await copyIs(row.locator(".accounts-login-name"), "Work", "the row still shows the login's name Work");
   await openRename();
   assert.equal(await box.inputValue(), "Work", "the abandoned rename text is gone after the round trip");
   await box.press("Escape");
@@ -170,11 +199,17 @@ test("B2: a typed key is not sent by a part switch, its failed save error clears
   page.on("request", onReq);
   const checkedRow = { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "unchecked", checkable: true, providerEnabled: true, lastCheck: { at: Date.UTC(2026, 0, 6), result: "accepted" } };
   await page.route("**/api/settings/accounts/keys/anthropic/test", (route) => route.fulfill({ json: checkedRow }));
+  // The row checks its saved key once on opening; wait for that answer before the log starts at empty.
+  const firstOpenCheck = page
+    .waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/settings/accounts/keys/anthropic/test", { timeout: 30_000 })
+    .then((res) => res.ok())
+    .catch(() => false);
   await page.goto("about:blank");
   await page.goto(`${s.base}/#/settings/accounts/claude`);
   const keyRow = page.getByTestId("key-row-anthropic");
   await keyRow.waitFor();
-  await page.waitForTimeout(300);
+  assert.equal(await firstOpenCheck, true, "the first-open key check was answered");
+  await frames(page);
   writes.length = 0;
   await keyRow.locator('[data-local="Replace Key"]').click();
   const box = keyRow.locator('input[type="password"]');
@@ -183,7 +218,7 @@ test("B2: a typed key is not sent by a part switch, its failed save error clears
   writes.length = 0;
   await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
   await until("DeepSeek opened", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true");
-  await page.waitForTimeout(100);
+  await settled(page);
   assert.equal(writes.length, 0, "the part switch sends no key PUT and no other write");
   await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
   await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
@@ -197,7 +232,8 @@ test("B2: a typed key is not sent by a part switch, its failed save error clears
   await keyRow.getByRole("button", { name: "Save" }).click();
   const errLine = keyRow.locator('[data-item="accounts.api-keys#action-failed"]');
   await errLine.waitFor();
-  assert.equal(await errLine.innerText(), "The server isn't reachable.");
+  assert.equal(await errLine.getAttribute("role"), "alert", "the failed key save shows as an alert");
+  await copyIs(errLine, "The server isn't reachable.", "the failed key save shows the server's reason");
   assert.equal(writes.filter((w) => w.method === "PUT" && w.path === "/api/settings/accounts/keys/anthropic").length, 1);
   writes.length = 0;
   await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
@@ -205,7 +241,7 @@ test("B2: a typed key is not sent by a part switch, its failed save error clears
   await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
   await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await keyRow.locator('[data-item="accounts.api-keys#action-failed"]').count(), 0, "the failed key error is gone after the switch");
-  await page.waitForTimeout(100);
+  await settled(page);
   assert.equal(writes.length, 0, "the switch does not retry the failed PUT");
   await page.unroute("**/api/settings/accounts/keys/anthropic");
   await page.unroute("**/api/settings/accounts/keys/anthropic/test");
@@ -279,24 +315,43 @@ test("D1: provider folds are drawn and usable while the screen reads, a fold cli
   };
   page.on("request", onReq);
   const readCount = (p: string) => gets.filter((x) => x === p).length;
-  const delay = async (route: import("playwright-core").Route) => {
-    await new Promise((r) => setTimeout(r, 1500));
-    try {
-      await route.continue();
-    } catch {
-      // The test ended (or the route was removed) while the delayed request was still pending.
-    }
+  // Deferred read gate: each routed read waits on this scenario's promise; release() resolves it and each handler
+  // continues its own route (and any request arriving after release continues at once), so no request is stranded.
+  const gate = () => {
+    let open!: () => void;
+    const wait = new Promise<void>((resolve) => (open = resolve));
+    const pending: Route[] = [];
+    let released = false;
+    return {
+      handler: async (route: Route) => {
+        if (released) return void (await route.continue().catch(() => {}));
+        pending.push(route);
+        await wait;
+        pending.splice(pending.indexOf(route), 1);
+        await route.continue().catch(() => {});
+      },
+      heldPaths: () => pending.map((r) => new URL(r.request().url()).pathname),
+      release: () => {
+        released = true;
+        open();
+      },
+    };
   };
-  await page.route("**/api/settings/accounts/keys", delay);
-  await page.route("**/api/claude/accounts", delay);
-  await page.route("**/api/settings/accounts/antigravity", delay);
+  const READ_PATHS = ["/api/claude/accounts", "/api/settings/accounts/antigravity", "/api/settings/accounts/keys"];
+  let current = gate();
+  const readGate = (route: Route) => current.handler(route);
+  await page.route("**/api/settings/accounts/keys", readGate);
+  await page.route("**/api/claude/accounts", readGate);
+  await page.route("**/api/settings/accounts/antigravity", readGate);
   try {
     // Scenario 1: a key fold (DeepSeek) opened while keys / Claude / Antigravity are still in flight.
     gets = [];
     await page.goto("about:blank");
     await page.goto(`${s.base}/#/settings/accounts/claude`);
     await page.locator('[data-testid="accounts-panel"]').waitFor();
-    // The reads are still delayed: the seven folds (Antigravity waits for its switch's read) are drawn, visible and enabled.
+    await until("the three initial reads are held in flight", async () => READ_PATHS.every((p) => current.heldPaths().includes(p)), 10_000, async () => current.heldPaths().join(", "));
+    await until("the seven folds are drawn while the reads are held", async () => (await page.locator("#settings-panel-accounts .fold-summary").count()) === 7, 10_000);
+    // The reads are still in flight: the seven folds (Antigravity waits for its switch's read) are drawn, visible and enabled.
     const reading = await foldsOf(page);
     assert.deepEqual(reading.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `while reading the seven folds are drawn: ${JSON.stringify(reading)}`);
     assert.deepEqual(reading.filter((f) => !f.visible), [], `every fold summary is visible while reading: ${JSON.stringify(reading)}`);
@@ -304,30 +359,37 @@ test("D1: provider folds are drawn and usable while the screen reads, a fold cli
     // Usable while reading: opening DeepSeek works before the reads land, and repeats no endpoint read (R1).
     await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
     await until("DeepSeek opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
+    assert.deepEqual([...current.heldPaths()].sort(), READ_PATHS, "opening DeepSeek while reading adds no read (the three initial reads are still held)");
+    current.release();
     await until("the delayed reads land and Antigravity joins the folds", async () => (await page.locator("#settings-panel-accounts .fold-summary").count()) === 8, 15_000);
     await until("status marks draw once the read lands", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
-    await page.waitForTimeout(150);
+    await settled(page);
     assert.equal(readCount("/api/settings/accounts/keys"), 1, `DeepSeek while reading: keys read once (saw ${JSON.stringify(gets)})`);
     assert.equal(readCount("/api/claude/accounts"), 1, `DeepSeek while reading: Claude accounts read once (saw ${JSON.stringify(gets)})`);
     assert.equal(readCount("/api/settings/accounts/antigravity"), 1, `DeepSeek while reading: Antigravity read once (saw ${JSON.stringify(gets)})`);
     assert.equal(readCount("/api/settings/accounts/openai"), 0, `DeepSeek while reading: no OpenAI read (saw ${JSON.stringify(gets)})`);
     // Scenario 2: OpenAI opened while keys / Claude / Antigravity are still in flight adds only its own read.
     gets = [];
+    current = gate();
     await page.goto("about:blank");
     await page.goto(`${s.base}/#/settings/accounts/claude`);
     await page.locator('[data-testid="accounts-panel"]').waitFor();
+    await until("scenario 2: the three initial reads are held in flight", async () => READ_PATHS.every((p) => current.heldPaths().includes(p)), 10_000, async () => current.heldPaths().join(", "));
     await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
     await until("OpenAI opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
+    assert.deepEqual([...current.heldPaths()].sort(), READ_PATHS, "the three held reads stay in flight while OpenAI opens");
+    current.release();
     await until("the delayed reads land and status marks draw", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
-    await page.waitForTimeout(150);
+    await settled(page);
     assert.equal(readCount("/api/settings/accounts/keys"), 1, `OpenAI while reading: keys read once (saw ${JSON.stringify(gets)})`);
     assert.equal(readCount("/api/claude/accounts"), 1, `OpenAI while reading: Claude accounts read once (saw ${JSON.stringify(gets)})`);
     assert.equal(readCount("/api/settings/accounts/antigravity"), 1, `OpenAI while reading: Antigravity read once (saw ${JSON.stringify(gets)})`);
     assert.equal(readCount("/api/settings/accounts/openai"), 1, `OpenAI while reading: OpenAI read once (saw ${JSON.stringify(gets)})`);
   } finally {
-    await page.unroute("**/api/settings/accounts/keys", delay);
-    await page.unroute("**/api/claude/accounts", delay);
-    await page.unroute("**/api/settings/accounts/antigravity", delay);
+    current.release();
+    await page.unroute("**/api/settings/accounts/keys", readGate);
+    await page.unroute("**/api/claude/accounts", readGate);
+    await page.unroute("**/api/settings/accounts/antigravity", readGate);
     page.off("request", onReq);
   }
   // A direct link at 390x844: the target fold is scrolled into the panel (the request waits until the fold exists —
@@ -494,9 +556,10 @@ async function dialogVisible(page: import("playwright-core").Page): Promise<bool
   return page.locator(".settings-modal").isVisible();
 }
 
-// D5: the inline button-links (Mesh settings, Open Models, Fireworks Try Again/Open Models) reach 44 px on a phone,
-// across default, OpenAI-open, provider-off, mesh-shared, confirm and Fireworks-failure states; desktop stays inline.
-test("D5: inline button-links are 44 px on a phone across the states and desktop keeps its inline size", { skip: h.skip, timeout: 180_000 }, async () => {
+// D5: the inline button-links (Mesh settings, Open Models, Fireworks Try Again/Open Models) and the provider fold
+// summaries reach 44 px on a phone, across default, OpenAI-open, provider-off, mesh-shared, confirm and Fireworks-failure
+// states, each fold summary's content centred in it; desktop keeps its inline button-link size.
+test("D5: inline button-links and fold summaries are 44 px on a phone across the states and desktop keeps its inline size", { skip: h.skip, timeout: 180_000 }, async () => {
   const { s, page } = h;
   const errors: string[] = [];
   const onErr = (e: Error) => errors.push(e.message);
@@ -521,9 +584,39 @@ test("D5: inline button-links are 44 px on a phone across the states and desktop
       }
       return out;
     });
+  const foldTargets = () =>
+    page.evaluate(() => {
+      const panel = document.getElementById("settings-panel-accounts")!;
+      const out: { name: string; w: number; h: number; alignItems: string; outside: boolean; offCentre: number }[] = [];
+      for (const el of [...panel.querySelectorAll(".fold-summary")]) {
+        const b = el as HTMLElement;
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        const kids = [...b.children].map((c) => c.getBoundingClientRect()).filter((q) => q.width > 0 && q.height > 0);
+        const top = Math.min(...kids.map((q) => q.top));
+        const bottom = Math.max(...kids.map((q) => q.bottom));
+        out.push({
+          name: (b.innerText || b.getAttribute("data-fold-group") || b.textContent || "?").replace(/\s+/g, " ").trim().slice(0, 40),
+          w: r.width,
+          h: r.height,
+          alignItems: cs.alignItems,
+          outside: kids.length === 0 || top < r.top - 0.5 || bottom > r.bottom + 0.5,
+          offCentre: Math.abs((top + bottom) / 2 - (r.top + r.bottom) / 2),
+        });
+      }
+      return out;
+    });
   const sweep = async (state: string) => {
     const under = await under44();
     assert.deepEqual(under, [], `${state}: targets under 44 px on a phone: ${JSON.stringify(under)}`);
+    // Every provider fold summary is a >= 44 px target on the phone with its content vertically centred (computed
+    // style + measured box): the 44 px phone rule the fold stylesheet promises, checked as rendered geometry.
+    const folds = await foldTargets();
+    assert.ok(folds.length >= 7, `${state}: the phone sweep measured the provider fold summaries: ${JSON.stringify(folds)}`);
+    assert.deepEqual(folds.filter((f) => f.h < 44 || f.w < 44), [], `${state}: a fold summary is under 44 px on a phone: ${JSON.stringify(folds)}`);
+    assert.deepEqual(folds.filter((f) => f.alignItems !== "center"), [], `${state}: a fold summary's content is not centred (align-items): ${JSON.stringify(folds)}`);
+    assert.deepEqual(folds.filter((f) => f.outside), [], `${state}: a fold summary's content overflows its box: ${JSON.stringify(folds)}`);
+    assert.deepEqual(folds.filter((f) => !(f.offCentre <= 1.5)), [], `${state}: a fold summary's content is off centre: ${JSON.stringify(folds)}`);
   };
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -560,7 +653,7 @@ test("D5: inline button-links are 44 px on a phone across the states and desktop
     });
     const phoneMesh = await (async () => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(100);
+      await frames(page);
       return page.locator('[data-item="accounts.api-keys#shared"] .button-link').evaluate((el) => {
         const r = el.getBoundingClientRect();
         return { w: Math.round(r.width), h: Math.round(r.height) };

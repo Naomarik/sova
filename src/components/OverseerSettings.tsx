@@ -1,6 +1,6 @@
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 import { DEFAULT_CAPS } from "../../shared/overseer-limits";
-import type { EditorProps, FormBinding } from "../../shared/settings-kit";
+import type { EditorProps, FormBinding, OfferRead } from "../../shared/settings-kit";
 import { OVERSEER } from "../../shared/settings/overseer";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { tildePath } from "../lib/format";
@@ -190,6 +190,19 @@ export const OVERSEER_ROW_DRAWERS = {
 };
 
 /**
+ * The page's offer read over the worker row's shared options read (Kit 107/73): the couldn't-check banner and Check
+ * Again follow the same live read the row lists from, once the form is read without a load error. The page and the
+ * DOM test both build it here, so neither keeps a copy of the rule.
+ */
+export function makeOverseerOffer(live: ReturnType<typeof liveDelegateOptions>): OfferRead {
+  const [workerOptions, { refetch }] = live;
+  return {
+    failed: () => overseerSource.form().loaded() && overseerSource.form().loadError() === null && workerOptions.error !== undefined,
+    retry: () => void refetch(),
+  };
+}
+
+/**
  * Settings → Overseer (§app.settings-dialog/overseer): how forward the Overseer is, the model and thinking it runs
  * on, its limits, quick actions, standing notes and the advanced idea explorer, extra instructions and resume switch.
  * Drawn by the Settings kit from its page (src/lib/settings-pages/overseer.ts) over its one staged form
@@ -197,13 +210,8 @@ export const OVERSEER_ROW_DRAWERS = {
  * time the screen opens: a clean form starts from what's saved, a form holding edits rebases on the read.
  */
 export function OverseerSettingsSection() {
-  // The worker row's live options read is shared with the page's offer read (src/lib/claude-catalog.ts): one GET,
-  // and the couldn't-check banner and Check Again follow the same read the row lists from (Kit 107/73).
-  const [workerOptions, { refetch: refetchWorkerOptions }] = liveDelegateOptions();
-  const offer = {
-    failed: () => overseerSource.form().loaded() && overseerSource.form().loadError() === null && workerOptions.error !== undefined,
-    retry: () => void refetchWorkerOptions(),
-  };
+  // The worker row's live options read is shared with the page's offer read (src/lib/claude-catalog.ts): one GET.
+  const offer = makeOverseerOffer(liveDelegateOptions());
   onMount(() => void overseerLive.open());
   onCleanup(() => overseerLive.close());
   // A blocking problem inside Advanced (the explorer needs a model and an effort) opens the folded section, as today

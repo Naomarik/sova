@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProviderKeyRow, ProviderKeysInfo } from "../../shared/protocol";
-import { chipOf, createReveal, initialAccountTab, lastCheckedText, maskKey, removeConfirmText, removeDetail, removeQuestion, REVEAL_MS, sourceText, tabMark } from "./provider-keys";
+import { chipOf, initialAccountTab, removeConfirmText, removeDetail, removeQuestion, tabMark } from "./provider-keys";
+import { createReveal, lastCheckedText, maskKey, REVEAL_MS, sourceText } from "./provider-keys-row";
 
 const NOW = Date.UTC(2026, 10, 5, 12, 0, 0);
 const row = (over: Partial<ProviderKeyRow> = {}): ProviderKeyRow => ({

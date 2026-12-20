@@ -49,8 +49,8 @@ async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keys
   const res = await env.request("/api/settings/accounts/openai");
   if (!res.ok) throw new Error(`the ChatGPT row answered ${res.status}`);
   const row = (await res.json()) as OpenAiAccountInfo;
-  // The words the row shows, as the page builds them from it (src/lib/openai-login.ts: the intro, the section's note).
-  const { introText, sectionNote } = await import("../../../src/lib/openai-login");
+  // The words the row shows, as the page builds them from it (src/lib/openai-login-view.ts: the intro, the section's note).
+  const { introText, sectionNote } = await import("../../../src/lib/openai-login-view");
   return {
     sharesSignIns: row.meshSharesLogins,
     keysOnly: row.apiKeysOnly,

@@ -46,6 +46,7 @@ export const REQUIRED_WORLD_HOOKS: Partial<Record<Screen, readonly { part: numbe
 export const PROOF_PART_FILES: Partial<Record<Screen, readonly string[]>> = {
   general: ["general.test.ts", "general-summary.test.ts", "general-chat-homes.test.ts", "general-context-approval.test.ts", "general-context-projects.test.ts"],
   profiles: ["profiles.test.ts", "profiles-projects.test.ts", "profiles-chats.test.ts"],
+  accounts: ["accounts.test.ts", "accounts-claude.test.ts"],
   outreach: ["outreach.test.ts", "outreach-overseer.test.ts"],
   memory: ["memory.test.ts", "memory-overseer.test.ts", "memory-project-overseer.test.ts"],
   "merge-queue": ["merge-queue.test.ts", "merge-queue-settings.test.ts", "merge-queue-landing.test.ts"],

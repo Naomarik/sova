@@ -237,6 +237,9 @@ export async function bHoldsLogin(env: ProofEnv, dir: string, provider: string):
   return (await bLogin(env, dir, provider)) !== null;
 }
 
+/** b's sync instance per login peer folder: started once and synced again at each look (its sidecar and records shared). */
+const bSyncs = new Map<string, { sync: import("../../sync/logins").CredentialSync }>();
+
 /** bHoldsLogin's sync, answering b's entry for `provider` after it (its auth.json's), or null. */
 export async function bLogin(env: ProofEnv, dir: string, provider: string): Promise<Record<string, unknown> | null> {
   const { CredentialSync } = await import("../../sync/logins");
@@ -245,7 +248,7 @@ export async function bLogin(env: ProofEnv, dir: string, provider: string): Prom
   const { classifyPiEntry } = await import("../../sync/logins-stores");
   type Rec = { meta?: Parameters<typeof admissible>[0]; tombstone?: Parameters<typeof admissible>[1] };
   const key = `pi:${provider}`;
-  for (const until = Date.now() + 5_000; ; await new Promise((r) => setTimeout(r, 50))) {
+  for (const until = Date.now() + 5_000; ; await new Promise((r) => setTimeout(r, 10))) {
     const rec = (await fromB<{ entries: Record<string, Rec> }>(env, "GET", "/api/peer/credentials/manifest")).entries[key];
     const here = (JSON.parse(readOr(join(env.agentDir, "auth.json")) ?? "{}") as Record<string, Record<string, unknown>>)[provider];
     // The entry the file holds now, as this host's sync reads it (its fingerprint), or none.
@@ -255,19 +258,19 @@ export async function bLogin(env: ProofEnv, dir: string, provider: string): Prom
     if (Date.now() > until) throw new Error(`this host's login sync never caught up with its auth.json for ${key}: ${JSON.stringify(rec)}`);
   }
   const auth = join(dir, "auth.json");
-  const b = new CredentialSync({ hostId: B.id, stores: [new PiAuthStore(auth)], sidecarPath: join(dir, "login-sync.json"), log: () => {} });
-  await b.start();
-  try {
-    const state = await b.syncWith({
-      id: "a",
-      manifest: () => fromB(env, "GET", "/api/peer/credentials/manifest"),
-      entry: (k) => fromB(env, "GET", `/api/peer/credentials/entry?key=${encodeURIComponent(k)}`),
-      push: (body) => fromB(env, "POST", "/api/peer/credentials/push", body),
-    });
-    if (state.state !== "ok") throw new Error(`b's exchange with this host: ${JSON.stringify(state)}`);
-  } finally {
-    b.stop();
+  let b = bSyncs.get(dir)?.sync;
+  if (!b) {
+    b = new CredentialSync({ hostId: B.id, stores: [new PiAuthStore(auth)], sidecarPath: join(dir, "login-sync.json"), log: () => {} });
+    await b.start();
+    bSyncs.set(dir, { sync: b });
   }
+  const state = await b.syncWith({
+    id: "a",
+    manifest: () => fromB(env, "GET", "/api/peer/credentials/manifest"),
+    entry: (k) => fromB(env, "GET", `/api/peer/credentials/entry?key=${encodeURIComponent(k)}`),
+    push: (body) => fromB(env, "POST", "/api/peer/credentials/push", body),
+  });
+  if (state.state !== "ok") throw new Error(`b's exchange with this host: ${JSON.stringify(state)}`);
   return (JSON.parse(readOr(auth) ?? "{}") as Record<string, Record<string, unknown>>)[provider] ?? null;
 }
 

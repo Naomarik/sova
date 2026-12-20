@@ -39,7 +39,11 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../ModelsSettings"), import("../../../shared/settings/models"), import("../../lib/settings-pages/models")]).then(([m, d, p]) => ({ view: () => <m.ModelsPanel />, decls: own(d.MODELS), ...(kitDraws("models") ? { placed: placedSettings(p.PAGE) } : {}) })),
   // The logins and their standing are read when it opens, and closing Settings cancels a sign-in still waiting for its code.
   accounts: () =>
-    Promise.all([import("./AccountsScreen"), import("../../../shared/settings/accounts")]).then(([m, d]) => ({ view: () => <m.AccountsScreen />, decls: own(d.ACCOUNTS) })),
+    Promise.all([import("./AccountsScreen"), import("../../../shared/settings/accounts"), import("../../lib/settings-pages/accounts")]).then(([m, d, p]) => ({
+      view: () => <m.AccountsScreen />,
+      decls: own(d.ACCOUNTS),
+      ...(kitDraws("accounts") ? { placed: placedSettings(p.PAGE) } : {}),
+    })),
   // It reads its servers while it shows, and saves on its own.
   "mcp-servers": () =>
     Promise.all([import("../McpSettings"), import("../../../shared/settings/mcp-servers"), import("../../lib/settings-pages/mcp-servers")]).then(([m, d, p]) => ({ view: () => <m.McpSettingsSection />, decls: own(d.MCP_SERVERS), ...(kitDraws("mcp-servers") ? { placed: placedSettings(p.PAGE) } : {}) })),

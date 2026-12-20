@@ -59,7 +59,7 @@ export const ACCOUNTS = screen("accounts", {
     store: "browser-accounts-tab",
     key: "",
     save: "immediate",
-    followers: [{ context: "page", when: "at-once", note: "the tab Accounts opens on when no link names one", by: ["src/components/ProviderKeys.tsx"] }],
+    followers: [{ context: "page", when: "at-once", note: "the tab Accounts opens on when no link names one", by: ["src/lib/settings-forms/accounts.ts", "src/lib/accounts-parts.tsx", "src/lib/accounts-screen.tsx"] }],
   }),
   "accounts.claude-logins": setting<unknown[]>({
     id: "accounts.claude-logins",

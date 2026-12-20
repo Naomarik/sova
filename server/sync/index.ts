@@ -112,6 +112,15 @@ export interface SyncRuntime {
   extensions: ExtensionSync | null;
 }
 
+/**
+ * Test knob: SOVA_SYNC_SETTLE_MS shortens the debounce on store changes and onward sync (a few ms in a proof
+ * that saves and reads back through a peer); unset, the real 500 ms.
+ */
+function settleMs(env: NodeJS.ProcessEnv = process.env): number | undefined {
+  const n = Number(env.SOVA_SYNC_SETTLE_MS);
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+}
+
 /** Where this host's stores live; read at mesh start. Tests pass scratch paths. */
 export interface SyncPaths {
   agentDir: () => string;
@@ -154,6 +163,7 @@ export function mountSync(app: Hono, mesh: MeshApi, paths: SyncPaths = defaultPa
       enabled: loginsOn,
       loginKinds,
       shares: (peerId, key) => sharesWith(mesh, peerId, "sync.logins") && sharesLogin(mesh, peerId, key),
+      ...(settleMs() ? { debounceMs: settleMs() } : {}),
     });
     rt.credentials = sync;
     void sync

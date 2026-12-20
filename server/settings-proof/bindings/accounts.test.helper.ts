@@ -14,6 +14,11 @@ import { heldByB, inPoolAsBPulls, POOL_BINDINGS } from "./accounts-pool.test.hel
 import { bAsks, bHoldsLogin, bLogin, loginPeer, meshWorld } from "./mesh-peer.test.helper";
 import { MODELS_CHECK_PROOF } from "./models.test.helper";
 
+// Test knob: this device's login sync settles a store change in 20 ms instead of the product's 500 ms debounce, so a
+// place that reads through a peer after each save waits for the catch-up rather than the debounce (no behaviour change:
+// server/sync/index.ts settleMs reads SOVA_SYNC_SETTLE_MS).
+process.env.SOVA_SYNC_SETTLE_MS ??= "20";
+
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
 
@@ -84,7 +89,7 @@ const REMOVE_KEY: ActionBinding = {
         await meshWorld(env);
         const res = await env.request(KEYS, json("PUT", { key: "gsk-proof-key-one" }));
         if (!res.ok) throw new Error(`the key wasn't saved: ${await res.text()}`);
-        return loginPeer();
+        return (keysPeer ??= loginPeer());
       },
       observe: (dir, env) => bHoldsLogin(env, dir as string, PROVIDER),
       before: true,
@@ -95,7 +100,7 @@ const REMOVE_KEY: ActionBinding = {
   // The screen's step: Remove on the key's row shows src/lib/provider-keys.ts's question, for the row and the mesh's
   // sharing as GET /api/settings/accounts/keys reads them, above Cancel and Remove Key; only Remove Key sends the press.
   confirm: {
-    seam: "src/lib/provider-keys.ts removeConfirmText (src/components/ProviderKeys.tsx shows it) → DELETE /api/settings/accounts/keys/:provider on Remove Key",
+    seam: "src/lib/provider-keys.ts removeConfirmText (src/lib/accounts-key-row.tsx shows it) → DELETE /api/settings/accounts/keys/:provider on Remove Key",
     step: async (answer, env) => {
       const { removeConfirmText } = await import("../../../src/lib/provider-keys");
       const info = (await (await env.request("/api/settings/accounts/keys")).json()) as { rows: { provider: string; name: string; envSet: boolean; envName?: string }[]; meshSharesLogins: boolean };
@@ -142,7 +147,8 @@ async function checkedChip(env: ProofEnv): Promise<string> {
 }
 /** The decision providers' watch (server/decide-availability.ts, as server/index.ts starts it), started after arrange. */
 let watching: { heard: number; stop(): void } | null = null;
-const HEARD_WITHIN_MS = 1_000;
+/** How long a look waits for the watch to hear nothing before reading the quiet as "not heard" (one timer, no poll). */
+const QUIET_MS = 250;
 const TEST_KEY: ActionBinding = {
   press: async (env) => {
     const was = globalThis.fetch;
@@ -179,15 +185,17 @@ const TEST_KEY: ActionBinding = {
         watching?.stop();
         const { watchDecisionProviders } = await import("../../decide-availability");
         const { stateRoot } = await import("../../state-root");
-        const w = { heard: 0, stop: () => {} };
-        w.stop = watchDecisionProviders({ agentDir: env.agentDir, stateRoot: stateRoot() }, () => void w.heard++, { settleMs: 50 });
+        const w = { heard: 0, stop: () => {}, heared: null as Promise<void> | null };
+        w.heared = new Promise<void>((resolve) => {
+          w.stop = watchDecisionProviders({ agentDir: env.agentDir, stateRoot: stateRoot() }, () => { w.heard++; resolve(); }, { settleMs: 50 });
+        });
         watching = w;
         return w;
       },
-      // Heard within a second, else not heard; a watch that heard is done.
+      // Waited on the watch's own callback, else one quiet window (no polling); a watch that heard is done.
       observe: async (h) => {
-        const w = h as { heard: number; stop(): void };
-        for (const until = Date.now() + HEARD_WITHIN_MS; !w.heard && Date.now() < until; ) await new Promise((r) => setTimeout(r, 25));
+        const w = h as { heard: number; stop(): void; heared: Promise<void> | null };
+        if (!w.heard) await Promise.race([w.heared ?? Promise.resolve(), new Promise((r) => setTimeout(r, QUIET_MS))]);
         if (w.heard) w.stop();
         return w.heard > 0;
       },
@@ -202,9 +210,10 @@ const TEST_KEY: ActionBinding = {
 };
 
 /**
- * The tab Accounts opens on, at the page: chosen as the screen's tab buttons save it (src/components/ProviderKeys.tsx
- * `choose`: this browser's storage under the page's own key), and read as the screen reads it when it opens with no
- * link naming a tab (its storedTab, then src/lib/provider-keys.ts initialAccountTab).
+ * The tab Accounts opens on, at the page: chosen as the screen's provider parts save it (src/lib/accounts-parts.tsx
+ * draws the folded groups over accounts.tab; opening one goes through src/lib/accounts-screen.tsx setOpenPart and
+ * src/lib/settings-forms/accounts.ts stores it in this browser under the page's own key), and read as the screen reads
+ * it when it opens with no link naming a tab (its storedTab, then src/lib/provider-keys.ts initialAccountTab).
  */
 const TAB = {
   "accounts.tab": {
@@ -215,7 +224,7 @@ const TAB = {
     },
     places: {
       page: {
-        seam: "src/components/ProviderKeys.tsx (Accounts opening with no tab named): src/lib/provider-keys.ts initialAccountTab over the stored tab",
+        seam: "src/lib/settings-forms/accounts.ts storedTab / src/lib/accounts-parts.tsx (Accounts opening with no tab named, its folded provider groups over accounts.tab): src/lib/provider-keys.ts initialAccountTab over the stored tab",
         observe: async () => {
           const { ACCOUNT_TAB_STORAGE, initialAccountTab } = await import("../../../src/lib/provider-keys");
           return initialAccountTab(null, localStorage.getItem(ACCOUNT_TAB_STORAGE));
@@ -266,7 +275,10 @@ async function chip(): Promise<Pick | null> {
 /** A chat page kept open before a save: a chat made as the page makes one, held, its tabs' claude_login messages heard. */
 type OpenPage = { said: () => Pick | null | undefined; heard: Set<() => void> };
 let pages = 0;
+/** One open page per proof process, reused across saves: it was open before every save, so each save must tell it. */
+let openOne: OpenPage | undefined;
 async function openPage(env: ProofEnv): Promise<OpenPage> {
+  if (openOne) return openOne;
   const cwd = join(env.agentDir, "proof-logins-cwd");
   mkdirSync(cwd, { recursive: true });
   const res = await env.request("/api/sessions", json("POST", { cwd }));
@@ -283,7 +295,7 @@ async function openPage(env: ProofEnv): Promise<OpenPage> {
       for (const fn of heard) fn();
     },
   } as never);
-  return { said: () => last, heard };
+  return (openOne = { said: () => last, heard });
 }
 /**
  * The chip that page shows now: the last claude_login it was told, once it is what a chat with no login recorded is on
@@ -793,10 +805,12 @@ const OPENAI_SIGN_IN: ActionBinding = {
   // As the tab presses it (src/lib/api.ts startOpenAiLogin), then OpenAI approves the code and the tab's poll
   // (getOpenAiLogin) reads the flow's end.
   press: async (env) => {
+    // Approved before the code is asked for, so pi's first token poll completes the sign-in (no 1 s device poll).
+    signedOutOfOpenAi(env);
+    writeFileSync(approveFile(env), "yes");
     const res = await env.request(`${OPENAI}/login`, { method: "POST" });
     if (!res.ok) return res;
-    writeFileSync(approveFile(env), "yes");
-    for (const until = Date.now() + 20_000; Date.now() < until; await new Promise((r) => setTimeout(r, 100))) {
+    for (const until = Date.now() + 20_000; Date.now() < until; await new Promise((r) => setTimeout(r, 25))) {
       const flow = (await (await env.request(`${OPENAI}/login`)).json()) as { state?: string; error?: string } | null;
       if (flow?.state === "done") return res;
       if (flow?.state === "failed") return new Response(JSON.stringify({ error: flow.error }), { status: 500 });
@@ -817,6 +831,7 @@ const OPENAI_SIGN_IN: ActionBinding = {
     {
       what: "a second Sign In while one waits for its code",
       send: async (env) => {
+        rmSync(approveFile(env), { force: true });
         const first = await env.request(`${OPENAI}/login`, { method: "POST" });
         if (!first.ok) throw new Error(`the first sign-in didn't start: ${first.status} ${await first.text()}`);
         try {
@@ -847,7 +862,7 @@ const OPENAI_SIGN_OUT: ActionBinding = {
       arrange: async (env) => {
         await meshWorld(env);
         await signedInToOpenAi(env);
-        return loginPeer();
+        return (keysPeer ??= loginPeer());
       },
       observe: (dir, env) => bHoldsLogin(env, dir as string, "openai-codex"),
       before: true,
@@ -858,6 +873,7 @@ const OPENAI_SIGN_OUT: ActionBinding = {
     {
       what: "Sign Out while a sign-in waits for its code",
       send: async (env) => {
+        rmSync(approveFile(env), { force: true });
         const flow = await env.request(`${OPENAI}/login`, { method: "POST" });
         if (!flow.ok) throw new Error(`the sign-in didn't start: ${flow.status} ${await flow.text()}`);
         try {

@@ -14,6 +14,7 @@ import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point
 import { join } from "node:path";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { accountsTabInForce } from "../../src/lib/provider-keys";
 import { memoryInForce } from "../memory/settings";
 import { batonInForce } from "../baton-settings";
 import { meshInForce } from "../mesh/peers";
@@ -88,6 +89,8 @@ export const READ_POINTS: ReadPoints = {
   updates: { by: "server/updates/state.ts#updatesInForce", read: () => updatesInForce() },
   // Default sender, added numbers, labels, accept-from, pause all sending and each organization's sender: one fresh read of the file.
   outreach: { by: "server/outreach/settings.ts#outreachInForce", read: () => outreachInForce() },
+  // Settings → Accounts' browser tab preference: this browser's stored part, read from localStorage.
+  "browser-accounts-tab": { by: "src/lib/provider-keys.ts#accountsTabInForce", read: () => accountsTabInForce() },
   // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
   auth: { by: "server/harness/pi/sign-in.ts#authInForce", read: () => authInForce() },
   // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
@@ -164,6 +167,4 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),
-  // A browser localStorage store owned by src/lib: its setting is read by the screen's kit row, not a server read point.
-  "browser-accounts-tab": "browser store: read by the screen's kit row",
 };

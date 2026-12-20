@@ -96,9 +96,7 @@ test("every exemption still matches a control (one that matches none comes off t
  * off the list it is a rebuilt screen and must have no bypass.
  */
 const R1_BASELINE: Record<string, number> = {
-  "src/components/AccountsSettings.tsx": 7,
   "src/components/McpServerRow.tsx": 4,
-  "src/components/ProviderKeys.tsx": 3,
   "src/components/settings/QueueSwitch.tsx": 1,
 };
 

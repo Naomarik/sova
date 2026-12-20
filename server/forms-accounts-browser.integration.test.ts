@@ -1,0 +1,566 @@
+// Run: pnpm test:int -- server/forms-accounts-browser.integration.test.ts
+// Settings → Accounts' rename box and per-item reset, in a real Chrome against a hermetic server: opening Rename
+// focuses and selects the current name, shows it as the placeholder; Escape and Cancel discard the typed draft (a
+// later Use toggle sends no stale label); Enter saves once and closes the box, the row's name shows and focus returns
+// to Rename; blank clears the label; a too-long name stays red and sends nothing; a confirm, the rename box and its
+// typed text do not survive switching parts away and back. The login is created through the stand-in claude.
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { formsBrowser, until } from "./forms-browser.test.helper";
+
+const h = formsBrowser();
+
+const ID = "l-000000b1";
+
+test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter saves and closes, blank, too-long; per-item reset across a part switch", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  // Seed one named login on this computer (no mesh, no real login or ~/.pi); the agent's own claude-projects/
+  // keeps the stand-in's login directory links out of the sentinel home.
+  mkdirSync(join(s.agentDir, "claude-projects"), { recursive: true });
+  writeFileSync(join(s.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins: [{ id: ID, label: "Work", addedAt: Date.UTC(2026, 0, 5), enabled: true, device: null, identity: { accountUuid: "u-work", email: "work@example.com" } }], devices: {} }));
+  // A saved Anthropic key so the shared key row draws its saved state (with Remove); its first-open check is answered here.
+  writeFileSync(join(s.agentDir, "auth.json"), JSON.stringify({ anthropic: { type: "api_key", key: "sk-ant-test-1234" } }));
+  const checkedRow = { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "unchecked", checkable: true, providerEnabled: true, lastCheck: { at: Date.UTC(2026, 0, 6), result: "accepted" } };
+  await page.route("**/api/settings/accounts/keys/anthropic/test", (route) => route.fulfill({ json: checkedRow }));
+  page.on("pageerror", (err) => console.error("PAGEERROR:", err.message));
+  const id = ID;
+
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  page.on("request", (req) => {
+    const u = new URL(req.url());
+    if (req.method() !== "GET") writes.push({ method: req.method(), path: u.pathname, body: req.postData() ? JSON.parse(req.postData()!) : undefined });
+  });
+  const labelWrites = () => writes.filter((w) => w.method === "PATCH" && w.path === `/api/claude/accounts/${id}` && !!w.body && typeof w.body === "object" && "label" in w.body);
+  const row = page.locator(`[data-login="${id}"]`);
+  const box = page.locator(".accounts-rename input");
+  const renameButton = row.locator('[data-local="Rename Login"]');
+  const openRename = async () => {
+    await renameButton.click();
+    await box.waitFor();
+  };
+  const closeRename = async () => {
+    await box.waitFor({ state: "detached" });
+  };
+
+  await page.goto("about:blank");
+  await page.goto(`${s.base}/#/settings/accounts/claude`);
+  await renameButton.waitFor();
+
+  // B1: opening Rename focuses the input, selects the current name, and uses the current name as its placeholder.
+  await openRename();
+  assert.equal(await box.inputValue(), "Work");
+  assert.equal(await box.getAttribute("placeholder"), "Work", "the placeholder is the login's current name, not 'Work of <email>'");
+  assert.equal(await box.evaluate((el) => document.activeElement === el), true, "the input is focused on open");
+  assert.deepEqual(await box.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd]), [0, 4], "the current name is selected on open");
+
+  // B3/B4: Escape discards the typed draft: reopening shows Work and a later Use toggle sends no stale label.
+  await box.fill("Temp");
+  await box.press("Escape");
+  await closeRename();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-local")), "Rename Login", "focus returns to Rename");
+  assert.equal(labelWrites().length, 0, "Escape sends nothing");
+  await openRename();
+  assert.equal(await box.inputValue(), "Work", "the cancelled draft is discarded");
+  await box.press("Escape");
+  await closeRename();
+  writes.length = 0;
+  const use = row.locator(".accounts-login-toggle input");
+  const on = await use.isChecked();
+  await row.locator(".accounts-login-toggle").click();
+  await until("the Use switch saved", async () => (await use.isChecked()) !== on && (await use.isEnabled()));
+  assert.deepEqual(writes.map((w) => `${w.method} ${w.path} ${JSON.stringify(w.body)}`), [`PATCH /api/claude/accounts/${id} ${JSON.stringify({ enabled: !on })}`], "the Use toggle sends no abandoned label");
+
+  // A1 Cancel also discards typed text.
+  await openRename();
+  await box.fill("Typed");
+  await page.locator('.accounts-rename [data-local="Cancel Rename"]').click();
+  await closeRename();
+  assert.equal(labelWrites().length, 0, "Cancel sends nothing");
+  await openRename();
+  assert.equal(await box.inputValue(), "Work", "Cancel discards the typed draft");
+  await box.press("Escape");
+  await closeRename();
+
+  // B6: Enter saves once and closes the box; the row's name shows and focus returns to Rename.
+  writes.length = 0;
+  await openRename();
+  await box.fill("New Work");
+  await box.press("Enter");
+  await closeRename();
+  await until("the new name shows", async () => (await row.locator(".accounts-login-name").innerText()) === "New Work");
+  assert.deepEqual(labelWrites().map((w) => w.body), [{ label: "New Work" }], "one PATCH carries the new label");
+  assert.equal(writes.length, 1, "Enter sends one write only");
+  await until("focus returns to Rename", async () => await page.evaluate(() => document.activeElement?.getAttribute("data-local") === "Rename Login"));
+
+  // B8: a blank name clears the label (label: null) and closes the box.
+  writes.length = 0;
+  await openRename();
+  await box.fill("");
+  await box.press("Enter");
+  await closeRename();
+  await until("the cleared name shows", async () => (await row.locator(".accounts-login-name").innerText()) !== "New Work");
+  assert.deepEqual(labelWrites().map((w) => w.body), [{ label: null }], "blank clears the label");
+  assert.equal(writes.length, 1);
+  await until("focus returns to Rename after a blank save", async () => await page.evaluate(() => document.activeElement?.getAttribute("data-local") === "Rename Login"));
+  await openRename();
+  await box.fill("Work");
+  await box.press("Enter");
+  await closeRename();
+  await until("the name shows again", async () => (await row.locator(".accounts-login-name").innerText()) === "Work");
+
+  // B7: too-long names stay red, Save Name waits, Enter sends nothing and keeps the box open.
+  writes.length = 0;
+  await openRename();
+  await box.fill("x".repeat(81));
+  await page.locator(".accounts-rename .field-error", { hasText: "Login name can be at most 80 characters." }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Save Name" }).isDisabled(), true, "Save Name waits while the name is too long");
+  await box.press("Enter");
+  await page.waitForTimeout(150);
+  assert.equal(labelWrites().length, 0, "a too-long name sends nothing");
+  assert.equal(await box.count(), 1, "the too-long box stays open");
+  await box.press("Escape");
+  await closeRename();
+
+  // C4: the rename box and its typed text do not survive switching parts away and back.
+  await openRename();
+  await box.fill("Typed");
+  await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+  await until("OpenAI opened", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  assert.equal(await box.count(), 0, "the rename box is closed after the round trip");
+  assert.equal(await row.locator(".accounts-login-name").innerText(), "Work");
+  await openRename();
+  assert.equal(await box.inputValue(), "Work", "the abandoned rename text is gone after the round trip");
+  await box.press("Escape");
+  await closeRename();
+
+  // C3: the Remove Login confirm does not survive the round trip.
+  await row.getByRole("button", { name: /^Remove / }).click();
+  await row.locator(".confirm").waitFor();
+  await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+  await until("OpenAI opened", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  assert.equal(await row.locator(".confirm").count(), 0, "the Remove Login confirm is closed after the round trip");
+
+  // C2: the Remove Key confirm does not survive the round trip.
+  const keyRow = page.getByTestId("key-row-anthropic");
+  await keyRow.getByRole("button", { name: "Remove" }).click();
+  await keyRow.locator(".confirm").waitFor();
+  await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+  await until("OpenAI opened", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  assert.equal(await keyRow.locator(".confirm").count(), 0, "the Remove Key confirm is closed after the round trip");
+  await page.unroute("**/api/settings/accounts/keys/anthropic/test");
+});
+
+test("B2: a typed key is not sent by a part switch, its failed save error clears, and the box is empty on return", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  const onReq = (req: import("playwright-core").Request) => {
+    if (req.method() !== "GET") writes.push({ method: req.method(), path: new URL(req.url()).pathname, body: req.postData() ? JSON.parse(req.postData()!) : undefined });
+  };
+  page.on("request", onReq);
+  const checkedRow = { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "unchecked", checkable: true, providerEnabled: true, lastCheck: { at: Date.UTC(2026, 0, 6), result: "accepted" } };
+  await page.route("**/api/settings/accounts/keys/anthropic/test", (route) => route.fulfill({ json: checkedRow }));
+  await page.goto("about:blank");
+  await page.goto(`${s.base}/#/settings/accounts/claude`);
+  const keyRow = page.getByTestId("key-row-anthropic");
+  await keyRow.waitFor();
+  await page.waitForTimeout(300);
+  writes.length = 0;
+  await keyRow.locator('[data-local="Replace Key"]').click();
+  const box = keyRow.locator('input[type="password"]');
+  await box.waitFor();
+  await box.fill("sk-ant-unsaved-key");
+  writes.length = 0;
+  await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
+  await until("DeepSeek opened", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.waitForTimeout(100);
+  assert.equal(writes.length, 0, "the part switch sends no key PUT and no other write");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await keyRow.locator('[data-local="Replace Key"]').click();
+  await box.waitFor();
+  assert.equal(await box.inputValue(), "", "the key box is empty when you return");
+  // A failed Save Key (500) shows its error; a part switch clears it and sends no retry PUT.
+  await page.route("**/api/settings/accounts/keys/anthropic", (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 500, json: { error: "The server isn't reachable." } }) : route.continue()));
+  await box.fill("sk-ant-bad-key");
+  writes.length = 0;
+  await keyRow.getByRole("button", { name: "Save" }).click();
+  const errLine = keyRow.locator('[data-item="accounts.api-keys#action-failed"]');
+  await errLine.waitFor();
+  assert.equal(await errLine.innerText(), "The server isn't reachable.");
+  assert.equal(writes.filter((w) => w.method === "PUT" && w.path === "/api/settings/accounts/keys/anthropic").length, 1);
+  writes.length = 0;
+  await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
+  await until("DeepSeek opened", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+  await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
+  assert.equal(await keyRow.locator('[data-item="accounts.api-keys#action-failed"]').count(), 0, "the failed key error is gone after the switch");
+  await page.waitForTimeout(100);
+  assert.equal(writes.length, 0, "the switch does not retry the failed PUT");
+  await page.unroute("**/api/settings/accounts/keys/anthropic");
+  await page.unroute("**/api/settings/accounts/keys/anthropic/test");
+  page.off("request", onReq);
+  page.off("pageerror", onErr);
+  assert.deepEqual(errors, []);
+});
+
+test("B1: opening OpenAI or Antigravity first draws its body from Claude and from a direct hash, with no loading crash", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  const onSettings = await fetch(`${s.base}/api/settings`, { method: "PUT", headers: { "x-sova-token": s.token, "content-type": "application/json" }, body: JSON.stringify({ experimental: { antigravity: true } }) });
+  assert.ok(onSettings.ok, `experimental.antigravity on: ${onSettings.status}`);
+  const open = async (part: "openai" | "antigravity", fromClaude: boolean) => {
+    await page.goto("about:blank");
+    if (fromClaude) {
+      await page.goto(`${s.base}/#/settings/accounts/claude`);
+      await page.locator('[data-fold-group="providers-claude"] .fold-summary').waitFor();
+      await page.locator(`[data-fold-group="providers-${part}"] .fold-summary`).click();
+    } else await page.goto(`${s.base}/#/settings/accounts/${part}`);
+    const body = page.locator(`.accounts-part-body[data-part="${part}"]`);
+    await body.locator(part === "openai" ? '[data-testid="key-row-openai"]' : '[data-item="accounts.antigravity"]').waitFor();
+    assert.equal(await page.locator(`[data-fold-group="providers-${part}"] .accounts-part-loading`).count(), 0, `${part}: no Loading… fallback remains`);
+  };
+  await open("openai", true);
+  await open("openai", false);
+  await open("antigravity", true);
+  await open("antigravity", false);
+  page.off("pageerror", onErr);
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+const putSettings = async (s: { base: string; token: string }, body: unknown): Promise<void> => {
+  const res = await fetch(`${s.base}/api/settings`, { method: "PUT", headers: { "x-sova-token": s.token, "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.ok(res.ok, `PUT /api/settings ${JSON.stringify(body)}: ${res.status}`);
+};
+
+const foldsOf = (page: import("playwright-core").Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("#settings-panel-accounts .fold-summary")].map((b) => {
+      const r = b.getBoundingClientRect();
+      const cs = getComputedStyle(b);
+      return {
+        name: (b.querySelector(".fold-summary-text")?.textContent ?? "").trim(),
+        open: b.getAttribute("aria-expanded") === "true",
+        disabled: (b as HTMLButtonElement).disabled,
+        visible: r.width > 0 && r.height > 0 && !(b as HTMLButtonElement).hidden && cs.display !== "none" && cs.visibility !== "hidden",
+      };
+    }),
+  );
+
+const storedTab = (page: import("playwright-core").Page) => page.evaluate(() => localStorage.getItem("sova.settings.accountsTab"));
+
+// D1 + R1: the folds are drawn, visible and usable while the screen is reading, opening a part while the reads are
+// pending repeats no endpoint read (coalesced per endpoint, as on master), and a direct link at phone width scrolls
+// its fold into the panel once the fold exists.
+test("D1: provider folds are drawn and usable while the screen reads, a fold click while reading reads each endpoint once, and a direct link at phone width scrolls its fold into view", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  await putSettings(s, { experimental: { antigravity: true } });
+  const tracked = ["/api/settings/accounts/keys", "/api/claude/accounts", "/api/settings/accounts/antigravity", "/api/settings/accounts/openai"];
+  let gets: string[] = [];
+  const onReq = (req: import("playwright-core").Request) => {
+    if (req.method() !== "GET") return;
+    const p = new URL(req.url()).pathname;
+    if (tracked.includes(p)) gets.push(p);
+  };
+  page.on("request", onReq);
+  const readCount = (p: string) => gets.filter((x) => x === p).length;
+  const delay = async (route: import("playwright-core").Route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      await route.continue();
+    } catch {
+      // The test ended (or the route was removed) while the delayed request was still pending.
+    }
+  };
+  await page.route("**/api/settings/accounts/keys", delay);
+  await page.route("**/api/claude/accounts", delay);
+  await page.route("**/api/settings/accounts/antigravity", delay);
+  try {
+    // Scenario 1: a key fold (DeepSeek) opened while keys / Claude / Antigravity are still in flight.
+    gets = [];
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    await page.locator('[data-testid="accounts-panel"]').waitFor();
+    // The reads are still delayed: the seven folds (Antigravity waits for its switch's read) are drawn, visible and enabled.
+    const reading = await foldsOf(page);
+    assert.deepEqual(reading.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `while reading the seven folds are drawn: ${JSON.stringify(reading)}`);
+    assert.deepEqual(reading.filter((f) => !f.visible), [], `every fold summary is visible while reading: ${JSON.stringify(reading)}`);
+    assert.deepEqual(reading.filter((f) => f.disabled), [], "no fold summary is disabled while reading");
+    // Usable while reading: opening DeepSeek works before the reads land, and repeats no endpoint read (R1).
+    await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').click();
+    await until("DeepSeek opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
+    await until("the delayed reads land and Antigravity joins the folds", async () => (await page.locator("#settings-panel-accounts .fold-summary").count()) === 8, 15_000);
+    await until("status marks draw once the read lands", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    await page.waitForTimeout(150);
+    assert.equal(readCount("/api/settings/accounts/keys"), 1, `DeepSeek while reading: keys read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/claude/accounts"), 1, `DeepSeek while reading: Claude accounts read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/antigravity"), 1, `DeepSeek while reading: Antigravity read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/openai"), 0, `DeepSeek while reading: no OpenAI read (saw ${JSON.stringify(gets)})`);
+    // Scenario 2: OpenAI opened while keys / Claude / Antigravity are still in flight adds only its own read.
+    gets = [];
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    await page.locator('[data-testid="accounts-panel"]').waitFor();
+    await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+    await until("OpenAI opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
+    await until("the delayed reads land and status marks draw", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    await page.waitForTimeout(150);
+    assert.equal(readCount("/api/settings/accounts/keys"), 1, `OpenAI while reading: keys read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/claude/accounts"), 1, `OpenAI while reading: Claude accounts read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/antigravity"), 1, `OpenAI while reading: Antigravity read once (saw ${JSON.stringify(gets)})`);
+    assert.equal(readCount("/api/settings/accounts/openai"), 1, `OpenAI while reading: OpenAI read once (saw ${JSON.stringify(gets)})`);
+  } finally {
+    await page.unroute("**/api/settings/accounts/keys", delay);
+    await page.unroute("**/api/claude/accounts", delay);
+    await page.unroute("**/api/settings/accounts/antigravity", delay);
+    page.off("request", onReq);
+  }
+  // A direct link at 390x844: the target fold is scrolled into the panel (the request waits until the fold exists —
+  // Antigravity's fold only appears once its switch's delayed read lands and says on).
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/antigravity`);
+    await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').waitFor({ timeout: 15_000 });
+    const scrollState = () =>
+      page.evaluate(() => {
+        const panel = document.getElementById("settings-panel-accounts")!;
+        const fold = document.querySelector('[data-fold-group="providers-antigravity"]')!;
+        const p = panel.getBoundingClientRect();
+        const f = fold.getBoundingClientRect();
+        return { scrollTop: panel.scrollTop, panelTop: p.top, panelBottom: p.bottom, foldTop: f.top, opened: document.querySelector('[data-fold-group="providers-antigravity"] .fold-summary')?.getAttribute("aria-expanded") };
+      });
+    await until("the linked fold scrolls into the panel", async () => {
+      const r = await scrollState();
+      return r.scrollTop > 0 && r.opened === "true" && r.foldTop >= r.panelTop - 4 && r.foldTop < r.panelBottom;
+    }, 10_000, async () => JSON.stringify(await scrollState()));
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
+  page.off("pageerror", onErr);
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+// D2: Escape on the Remove Key, Remove Login and Sign Out confirms closes only the confirm (Settings stays open) and
+// returns focus to its opener; Escape with no confirm still closes Settings.
+test("D2: Escape closes only the Remove Key, Remove Login and Sign Out confirms and returns focus to their opener", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const id = "l-000000b2";
+  mkdirSync(join(s.agentDir, "claude-projects"), { recursive: true });
+  writeFileSync(join(s.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins: [{ id, label: "Work", addedAt: Date.UTC(2026, 0, 5), enabled: true, device: null, identity: { accountUuid: "u-work2", email: "work@example.com" } }], devices: {} }));
+  writeFileSync(join(s.agentDir, "auth.json"), JSON.stringify({ anthropic: { type: "api_key", key: "sk-ant-test-1234" } }));
+  const checkedRow = { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "unchecked", checkable: true, providerEnabled: true, lastCheck: { at: Date.UTC(2026, 0, 6), result: "accepted" } };
+  await page.route("**/api/settings/accounts/keys/anthropic/test", (route) => route.fulfill({ json: checkedRow }));
+  const openaiJson = { signedIn: true, email: "user@example.com", codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null };
+  await page.route("**/api/settings/accounts/openai", (route) => (route.request().method() === "GET" ? route.fulfill({ json: openaiJson }) : route.fulfill({ json: { ...openaiJson, signedIn: false, email: undefined } })));
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  const dialogVisible = () => page.locator(".settings-modal").isVisible();
+  const checkEscape = async (label: string, opener: import("playwright-core").Locator, confirm: import("playwright-core").Locator) => {
+    await opener.click();
+    await confirm.waitFor({ state: "visible", timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await until(`${label}: Escape closes the confirm`, async () => (await confirm.count()) === 0, 5_000);
+    assert.equal(await dialogVisible(), true, `${label}: Settings stays open after Escape on the confirm`);
+    assert.equal(await opener.evaluate((el) => document.activeElement === el), true, `${label}: focus returns to its opener`);
+  };
+  try {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    const keyRow = page.getByTestId("key-row-anthropic");
+    await keyRow.waitFor({ timeout: 15_000 });
+    const loginRow = page.locator(`[data-login="${id}"]`);
+    await loginRow.waitFor({ timeout: 15_000 });
+    // Remove Key: the confirm's Escape closes only the confirm; focus goes back to Remove.
+    await checkEscape("Remove Key", keyRow.locator('[data-row="accounts.remove-key"] button').first(), keyRow.locator(".confirm"));
+    // Remove Login: likewise, focus back to its Remove button.
+    await checkEscape("Remove Login", loginRow.locator('[data-row="accounts.remove-login"] button').first(), loginRow.locator(".confirm"));
+    // Sign Out of OpenAI: opening the OpenAI part draws its signed-in row with Sign Out; Escape closes only its confirm.
+    await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+    const signOut = page.locator('[data-row="accounts.openai-sign-out"] button').first();
+    await signOut.waitFor({ timeout: 15_000 });
+    await checkEscape("Sign Out of OpenAI", signOut, page.locator('[data-row="accounts.openai-sign-out"] .confirm'));
+    // Escape with no confirm open still closes Settings.
+    await page.keyboard.press("Escape");
+    await until("Escape with no confirm closes Settings", async () => !(await dialogVisible()), 5_000);
+  } finally {
+    await page.unroute("**/api/settings/accounts/keys/anthropic/test");
+    await page.unroute("**/api/settings/accounts/openai");
+    page.off("pageerror", onErr);
+  }
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+// D3 + D4: Antigravity is listed only while Experimental's Antigravity switch is on (ACC-001) and the stored
+// accounts.tab preference is never rewritten by a first open, a switch-off snap or a link while Accounts is open;
+// only a user's open stores it (master ProviderKeys.tsx:55-60 setTab vs :69-76 choose).
+test("D3/D4: Antigravity is listed only with its switch on without rewriting the stored accounts.tab, and a link while open does not store it", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  try {
+    // Switch off, stored antigravity: seven folds, no Antigravity fold or mark, stored preference left antigravity, Claude open.
+    await putSettings(s, { experimental: { antigravity: false } });
+    await page.goto(`${s.base}/`);
+    await page.evaluate(() => localStorage.setItem("sova.settings.accountsTab", "antigravity"));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("switch off: seven folds with statuses drawn", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 7, 15_000);
+    const offFolds = await foldsOf(page);
+    assert.deepEqual(offFolds.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `switch off: no Antigravity fold: ${JSON.stringify(offFolds)}`);
+    assert.equal(await page.locator('[data-fold-group="providers-antigravity"]').count(), 0, "switch off: no Antigravity fold element");
+    assert.equal(await page.locator('#settings-panel-accounts .accounts-part-mark[aria-label^="Antigravity"]').count(), 0, "switch off: no Antigravity mark or stale Signed in");
+    assert.equal(await page.locator("#settings-panel-accounts").innerText().then((t) => t.includes("Antigravity")), false, "switch off: Antigravity is not named in the panel");
+    assert.deepEqual(offFolds.filter((f) => f.open).map((f) => f.name), ["Claude"], "switch off: the stored antigravity opens Claude");
+    assert.equal(await storedTab(page), "antigravity", "switch off: the stored accounts.tab stays antigravity");
+    // Switch on: eight folds, Antigravity present, and the stored antigravity now opens it (still stored antigravity).
+    await putSettings(s, { experimental: { antigravity: true } });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("switch on: eight folds with statuses drawn", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal((await foldsOf(page)).length, 8, "switch on: eight folds including Antigravity");
+    assert.equal(await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').getAttribute("aria-expanded"), "true", "switch on: the stored antigravity opens Antigravity");
+    assert.equal(await storedTab(page), "antigravity", "switch on: the stored antigravity is still untouched");
+    // D4: stored deepseek; a link to antigravity while Accounts is open opens Antigravity but leaves the stored tab deepseek.
+    await page.evaluate(() => localStorage.setItem("sova.settings.accountsTab", "deepseek"));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("stored deepseek opens DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await storedTab(page), "deepseek");
+    await page.evaluate(() => {
+      location.hash = "#/settings/accounts/antigravity";
+    });
+    await until("the link opens Antigravity while Accounts is open", async () => (await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').getAttribute("aria-expanded")) === "true", 10_000);
+    assert.equal(await dialogVisible(page), true, "the link keeps Settings open");
+    assert.equal(await storedTab(page), "deepseek", "a link while Accounts is open does not overwrite the stored accounts.tab");
+    // Closing and reopening plainly opens DeepSeek again from the untouched stored preference.
+    await page.keyboard.press("Escape");
+    await until("Settings closes", async () => !(await dialogVisible(page)), 5_000);
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("the plain reopen opens the stored DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await storedTab(page), "deepseek", "the stored preference is still deepseek after the plain reopen");
+    // R3(a): a COLD #/settings/accounts/antigravity link with stored deepseek opens Antigravity without storing it;
+    // a plain reopen afterwards still opens DeepSeek from the untouched stored preference.
+    await page.keyboard.press("Escape");
+    await until("Settings closes after the plain reopen", async () => !(await dialogVisible(page)), 5_000);
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/antigravity`);
+    await until("the cold Antigravity link opens Antigravity", async () => (await page.locator('[data-fold-group="providers-antigravity"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await dialogVisible(page), true, "the cold link opens Settings");
+    assert.equal(await storedTab(page), "deepseek", "a cold Antigravity link keeps the stored accounts.tab");
+    await page.keyboard.press("Escape");
+    await until("Settings closes after the cold link", async () => !(await dialogVisible(page)), 5_000);
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts`);
+    await until("a plain reopen after the cold link opens the stored DeepSeek", async () => (await page.locator('[data-fold-group="providers-deepseek"] .fold-summary').getAttribute("aria-expanded")) === "true" && (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);
+    assert.equal(await storedTab(page), "deepseek", "the stored preference is still deepseek after the cold link and plain reopen");
+  } finally {
+    page.off("pageerror", onErr);
+  }
+  assert.deepEqual(errors, [], "no page errors");
+});
+
+async function dialogVisible(page: import("playwright-core").Page): Promise<boolean> {
+  return page.locator(".settings-modal").isVisible();
+}
+
+// D5: the inline button-links (Mesh settings, Open Models, Fireworks Try Again/Open Models) reach 44 px on a phone,
+// across default, OpenAI-open, provider-off, mesh-shared, confirm and Fireworks-failure states; desktop stays inline.
+test("D5: inline button-links are 44 px on a phone across the states and desktop keeps its inline size", { skip: h.skip, timeout: 180_000 }, async () => {
+  const { s, page } = h;
+  const errors: string[] = [];
+  const onErr = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onErr);
+  const NOW = Date.UTC(2026, 0, 6);
+  const rows = [
+    { provider: "anthropic", name: "Anthropic", tab: "claude", saved: true, last4: "1234", source: "saved", envSet: false, status: "connected", checkable: true, providerEnabled: true, lastCheck: { at: NOW, result: "accepted" } },
+    { provider: "openai", name: "OpenAI", tab: "openai", saved: true, last4: "5678", source: "saved", envSet: false, status: "connected", checkable: true, providerEnabled: false, lastCheck: { at: NOW, result: "accepted" } },
+    { provider: "fireworks", name: "Fireworks", tab: "fireworks", saved: true, last4: "9999", source: "saved", envSet: false, status: "connected", checkable: true, providerEnabled: true, lastCheck: { at: NOW, result: "accepted" } },
+  ];
+  await page.route("**/api/settings/accounts/keys", (route) => route.fulfill({ json: { rows, others: [], revealAllowed: true, meshSharesLogins: true, signIns: { claude: true, openai: false } } }));
+  await page.route("**/api/settings/models/check/fireworks", (route) => route.fulfill({ status: 500, json: { error: "RAW_FIREWORKS_500" } }));
+  const under44 = () =>
+    page.evaluate(() => {
+      const panel = document.getElementById("settings-panel-accounts")!;
+      const out: { tag: string; text: string; cls: string; w: number; h: number }[] = [];
+      for (const el of [...panel.querySelectorAll("button, a[href]")]) {
+        const h = el as HTMLElement;
+        const r = h.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.height < 44 || r.width < 44) out.push({ tag: el.tagName, text: (h.innerText || h.getAttribute("data-local") || "").trim().slice(0, 40), cls: String(h.className), w: Math.round(r.width), h: Math.round(r.height) });
+      }
+      return out;
+    });
+  const sweep = async (state: string) => {
+    const under = await under44();
+    assert.deepEqual(under, [], `${state}: targets under 44 px on a phone: ${JSON.stringify(under)}`);
+  };
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    await until("Claude drew its mesh-shared key row", async () => (await page.locator('[data-item="accounts.api-keys#shared"] .button-link').count()) === 1, 15_000);
+    await sweep("default (mesh-shared Claude key row)");
+    // OpenAI open: its switched-off provider note draws Open Models, and its key row draws Mesh settings too.
+    await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
+    await page.locator('[data-item="accounts.api-keys#provider-off"] .button-link').waitFor({ timeout: 15_000 });
+    await sweep("OpenAI open (provider-off Open Models + mesh-shared)");
+    // Fireworks open: the failed check line draws Try Again and Open Models.
+    await page.locator('[data-fold-group="providers-fireworks"] .fold-summary').click();
+    await page.locator('[data-item="accounts.test-key#fireworks-check"] .button-link').first().waitFor({ timeout: 15_000 });
+    await until("Fireworks failure line draws Try Again", async () => (await page.locator('[data-item="accounts.test-key#fireworks-check"] .button-link').count()) === 2, 15_000);
+    await sweep("Fireworks failure (Try Again + Open Models)");
+    // Confirm open on Claude: Remove Key's confirm, still all targets at least 44 px.
+    await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
+    const keyRow = page.getByTestId("key-row-anthropic");
+    await keyRow.locator('[data-row="accounts.remove-key"] button').first().click();
+    await keyRow.locator(".confirm").waitFor({ timeout: 10_000 });
+    await sweep("Remove Key confirm open");
+    await keyRow.locator(".confirm button.button-ghost").click();
+    await until("the confirm closes", async () => (await keyRow.locator(".confirm").count()) === 0, 5_000);
+    // Desktop: the 19 px inline button-link is unchanged (the 44 px rule is phone-only).
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    const mesh = page.locator('[data-item="accounts.api-keys#shared"] .button-link');
+    await mesh.waitFor({ timeout: 15_000 });
+    const desktop = await mesh.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height) };
+    });
+    const phoneMesh = await (async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(100);
+      return page.locator('[data-item="accounts.api-keys#shared"] .button-link').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      });
+    })();
+    assert.ok(desktop.h < 44, `desktop keeps the inline size, not the 44 px phone target: ${JSON.stringify(desktop)}`);
+    assert.ok(phoneMesh.h >= 44 && phoneMesh.w >= 44, `phone Mesh settings is at least 44 px: ${JSON.stringify(phoneMesh)}`);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.unroute("**/api/settings/accounts/keys");
+    await page.unroute("**/api/settings/models/check/fireworks");
+    page.off("pageerror", onErr);
+  }
+  assert.deepEqual(errors, [], "no page errors");
+});

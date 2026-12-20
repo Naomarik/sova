@@ -129,5 +129,51 @@
         }
       }
     }
+  },
+  "src/lib/settings-forms/accounts.ts:../accounts-write": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Move own@example.com up"
+    }
+  },
+  "src/lib/accounts-slice-claude.ts:./accounts-claude-actions": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Add Login",
+      "loads": [
+        "src/lib/accounts-lazy.tsx:./accounts-claude-flow"
+      ]
+    }
+  },
+  "src/lib/accounts-slice-keys.ts:./accounts-key-actions": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Show"
+    }
+  },
+  "src/lib/accounts-lazy.tsx:./accounts-claude-flow": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Add Login",
+      "loads": [
+        "src/lib/accounts-slice-claude.ts:./accounts-claude-actions"
+      ]
+    }
+  },
+  "src/lib/accounts-lazy.tsx:./accounts-rename-box": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Rename Work of work@example.com"
+    }
   }
 }

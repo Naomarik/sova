@@ -54,10 +54,15 @@ interface Addressed {
   addresses?: readonly string[];
 }
 
-/** A setting's row; its control is chosen by the declaration's kind. A choice's row must give its options' words. */
+/**
+ * A setting's row; its control is chosen by the declaration's kind. A choice's row must give its options' words.
+ * `facts` (item 172): the declared read-only facts whose marks the row's `copy.after` slot draws (Overseer's
+ * "Now: <running> running." under its number row), each counted for the section the row is placed in; R1 checks each
+ * declared fact's mark is drawn inside the row, and that no other fact's mark is.
+ */
 export type RowItem<S extends Screen> = {
   [I in SettingIdsOf<S>]: (IsChoice<ValueOf<I>> extends true ? { row: I; copy: RowCopy<ValueOf<I>> } : { row: I; copy?: RowCopy<ValueOf<I>> }) & Addressed;
-}[SettingIdsOf<S>];
+}[SettingIdsOf<S>] & { facts?: readonly IdsOfKind<S, "fact">[] };
 
 /** A page item, in the order it is drawn. */
 export type PageItem<S extends Screen> =

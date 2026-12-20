@@ -55,6 +55,12 @@ export const VIEW_ACTION_OTHER: Page<"general"> = { screen: "general", sections:
 export const EDITOR_ACTION_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["general.check-now"] }] }] };
 // @ts-expect-error a view's facts are its screen's declared facts, never a setting
 export const VIEW_FACT_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version", "general.summary-line"] }] }] };
+// Item 172: a row declares the facts its copy.after slot draws (its screen's declared facts only).
+export const ROW_FACTS: Page<"summaries"> = { screen: "summaries", sections: [{ id: "x", items: [{ row: "summaries.titles-fallback", facts: ["summaries.long-titles"] }] }] };
+// @ts-expect-error a row's facts are its screen's declared facts, never a setting
+export const ROW_FACT_SETTING: Page<"summaries"> = { screen: "summaries", sections: [{ id: "x", items: [{ row: "summaries.titles-fallback", facts: ["summaries.titles-fallback"] }] }] };
+// @ts-expect-error a row's facts are its own screen's declared facts, never another screen's
+export const ROW_FACT_OTHER: Page<"summaries"> = { screen: "summaries", sections: [{ id: "x", items: [{ row: "summaries.titles-fallback", facts: ["general.version"] }] }] };
 // @ts-expect-error a form of Alignment's names only Alignment's settings
 export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, settings: ["general.recent-count"] };
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };

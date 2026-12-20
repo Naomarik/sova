@@ -1417,6 +1417,12 @@ export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<S
   const draws = (out: string, mark: string) => out.includes(`data-item="${mark}"`);
   const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
   for (const it of flat(items)) {
+    if ("row" in it) {
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      const drawn = (out: string) => elementsOf(out, it.row as string).join("\n");
+      for (const f of declaredFacts) if (!states.some((out) => draws(drawn(out), f))) problems.push(`row ${it.row}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`row ${it.row}: draws fact ${f}, which it doesn't declare (facts)`);
+    }
     if ("editor" in it) {
       // The Editor host's marker element wraps everything the editor draws: R1 checks the editor's declared actions
       // and facts against this drawn region (item 99's growth), not the union of its settings' marks.
@@ -2507,7 +2513,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
     // Item 80: an editor declares the actions it draws, a view the facts; each direction is checked in every state.
     const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, ...partialStates.map((p) => p.out), savedWithNotes, ...named.map((n) => n.out)]);
-    fail(itemProblems, `${screen}: editors' actions and views' facts that don't match what they draw`);
+    fail(itemProblems, `${screen}: editors' actions, views' and rows' facts that don't match what they draw`);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
     const switchLists = new Set(switchListsOf(screen));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));

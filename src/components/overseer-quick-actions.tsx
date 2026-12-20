@@ -35,7 +35,13 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
   const fid = `setting-${field.decl.id}`;
   const described = (extra?: string) => [readingId(field), field.dirty() && changedId(fid), extra].filter(Boolean).join(" ") || undefined;
   const reorderCopy = (): ReorderCopy => (props.copy?.["overseer.quick-actions#move"] as ReorderCopy | undefined) ?? FALLBACK_REORDER;
-  const removeLabel = (): string => (typeof props.copy?.remove === "string" ? props.copy.remove : "Remove");
+  // Desk 6 S1 (Kit's item template): the page's Remove copy is an item template ("Remove {name}"); the visible words
+  // stay the word before the placeholder ("Remove") and its accessible name is the template filled with the action's
+  // name ("Remove Get Things Moving", master src/components/OverseerSettings.tsx:473).
+  const removeCopy = (): string => (typeof props.copy?.remove === "string" ? props.copy.remove : "Remove {name}");
+  const removeVisible = (): string => removeCopy().replace(/\{[^{}]+\}.*$/, "").trim() || removeCopy();
+  const removeName = (item: string): string => removeCopy().replace(/\{[^{}]+\}/g, () => item);
+  const removeHasItem = (): boolean => /\{[^{}]+\}/.test(removeCopy());
   const addLabel = (): string => (typeof props.copy?.add === "string" ? props.copy.add : "Add Quick Action");
 
   // Add opens the new empty row and puts focus in its Label (OVR-042); Remove drops the row's open state and retires
@@ -142,7 +148,8 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                         field={field}
                         part="remove"
                         value={list().filter((x) => x.id !== id)}
-                        label={removeLabel()}
+                        label={removeVisible()}
+                        {...(removeHasItem() ? { name: removeName(name()) } : {})}
                       />
                     </div>
                   </div>

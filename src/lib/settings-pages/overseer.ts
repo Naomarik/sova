@@ -103,7 +103,7 @@ export const PAGE = {
           settings: ["overseer.quick-actions"],
           copy: {
             "overseer.quick-actions#move": { up: "Move Up", down: "Move Down", upName: "Move {item} up", downName: "Move {item} down" },
-            remove: "Remove",
+            remove: "Remove {name}",
             add: "Add Quick Action",
           },
         },

@@ -62,5 +62,18 @@
     "click": {
       "text": "More"
     }
+  },
+  "src/lib/settings-forms/profiles.ts:../profiles-write": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "save": {
+        "edit": {
+          "setting": "profiles.default",
+          "value": "mine"
+        }
+      }
+    }
   }
 }

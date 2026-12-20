@@ -77,6 +77,20 @@ test("profiles: user-action chunks load only at their listed addresses or after 
         }
       },
       {
+        "key": "src/lib/settings-forms/profiles.ts:../profiles-write",
+        "spec": "../profiles-write",
+        "target": "src/lib/profiles-write.ts",
+        "addresses": [],
+        "click": {
+          "save": {
+            "edit": {
+              "setting": "profiles.default",
+              "value": "mine"
+            }
+          }
+        }
+      },
+      {
         "key": "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects",
         "spec": "./composite-edit-effects",
         "target": "src/lib/settings-kit/composite-edit-effects.ts",

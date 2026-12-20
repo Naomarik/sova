@@ -14,6 +14,8 @@ import { pickWithModel } from "../../lib/model-pick";
 import { THINKING_LEVELS } from "../../../shared/profiles.ts";
 import { Select } from "./index";
 import { ModelRowShell, type ModelRowProps } from "./model-row-shell";
+import { NONE_SUPPORT } from "./model-none";
+import { UnusableBanner } from "./model-unusable";
 import { ensureModelCatalogue, providerGroups, providerOf } from "./model-catalog";
 
 /**
@@ -136,6 +138,8 @@ export function ModelPickRow<T>(props: ModelRowProps<T>) {
     mergeProps(props, {
       kind: "pick",
       Picker: PickPicker,
+      none: NONE_SUPPORT,
+      unusable: UnusableBanner,
       retryCatalog: () => {
         void loadModels().catch(() => undefined);
         void loadModelPolicy().catch(() => undefined);

@@ -15,6 +15,8 @@ import { claudeName as claudeModelName } from "../../../pi-config/extensions/cla
 import { Select } from "./index";
 import { controlOff } from "./rows";
 import { ModelRowShell, type ModelRowProps } from "./model-row-shell";
+import { NONE_SUPPORT } from "./model-none";
+import { UnusableBanner } from "./model-unusable";
 import { ensureModelCatalogue, providerGroups, providerOf } from "./model-catalog";
 
 /**
@@ -143,6 +145,8 @@ export function ModelRefRow<T>(props: ModelRowProps<T>) {
     mergeProps(props, {
       kind: "ref",
       Picker: RefPicker,
+      none: NONE_SUPPORT,
+      unusable: UnusableBanner,
       retryCatalog: () => {
         void loadModels().catch(() => undefined);
         void loadModelPolicy().catch(() => undefined);

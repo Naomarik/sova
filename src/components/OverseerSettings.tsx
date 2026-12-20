@@ -21,7 +21,7 @@ import { PageView, type FormWords } from "./form/page";
 import { FOLD_DRAWER } from "./form/fold";
 import { GROUP_DRAWER } from "./form/group";
 import { MODEL_THINKING_DRAWER } from "./form/model-thinking";
-import { MODEL_WORKER_ROW_DRAWER } from "./form/model-worker";
+import { MODEL_WORKER_OVERSEER_DRAWER as MODEL_WORKER_ROW_DRAWER } from "./form/model-worker-overseer";
 import { NUMBER_ROW_DRAWER } from "./form/number-row";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
 import { QuickActionsEditor } from "./overseer-quick-actions";

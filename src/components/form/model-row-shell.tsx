@@ -1,16 +1,17 @@
 /**
- * Settings kit (items 138/158/168/163): the model row's shared shell (RowFrame, none choice/switch, legend, problems,
- * lines, refusal and unchecked banner, chooseNone/fillNoneSeed), split from the pickers so a screen loads only the
- * picker it draws: ModelRefRow (src/components/form/model-ref.tsx), ModelWorkerRow (model-worker.tsx) and
- * ModelPickRow (model-pick.tsx). ModelRow (model-row.tsx) keeps the combined entry for existing screens and tests.
- * Own module, never the shared page chunk.
+ * Settings kit (items 138/158/168/163/182): the model row's shared shell (RowFrame, legend, problems, lines, refusal
+ * and unchecked banner), split from the pickers so a screen loads only the picker it draws: ModelRefRow
+ * (src/components/form/model-ref.tsx), ModelWorkerRow (model-worker.tsx) and ModelPickRow (model-pick.tsx). The
+ * worker picker's offers live in their own modules (model-worker-core.tsx and model-worker-{background,overseer}.tsx);
+ * a row that may hold none hands its control's drawing in (ModelRowShell's `none`, model-none.tsx NONE_SUPPORT), so a
+ * row without none (Overseer's explorer row) never loads it. ModelRow (model-row.tsx) keeps the combined entry for
+ * existing screens and tests. Own module, never the shared page chunk.
  */
-import { createEffect, createSignal, For, onMount, Show, type Component, type JSX } from "solid-js";
-import type { ModelNoneSeed, OptionCopy, RowCopy, RowProps } from "../../../shared/settings-kit";
-import { fillTemplate } from "../../lib/settings-kit/action-state";
-import { checkAgain } from "./model-catalog";
-import { AtOnceLines, ChangedMark, checkboxChange, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
-import { Banner } from "../ui";
+import { createEffect, createSignal, onMount, Show, type Component, type JSX } from "solid-js";
+import type { ModelNoneSeed, RowCopy, RowProps } from "../../../shared/settings-kit";
+import { sentence } from "../../lib/settings-kit/action-state";
+import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
+import type { WorkerPickerHooks } from "./model-worker-core";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -55,10 +56,6 @@ function RowFrame(props: {
   );
 }
 
-/** A reason as one sentence: closed with a period unless it already ends in one (or "?"). */
-const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
-
-
 /**
  * A model row's own props over its field and copy: the page draws it with `{ field, copy }`; a screen's own editor
  * drawing ModelRow directly may pass these too.
@@ -80,6 +77,30 @@ export interface ModelRowProps<T> extends RowProps<T> {
   retryOptions?: () => void;
 }
 
+/** A model row's "none" head (switch or cards), as its own module (model-none.tsx) draws it. */
+export interface NoneHeadProps {
+  field: RowProps<any>["field"];
+  id: string;
+  fid: string;
+  /** The row's copy, carrying `none` (the head is only drawn while `none` is declared). */
+  copy: RowCopy<any>;
+  /** Whether a model is held or the person is choosing one (the switch is on, the cards on "A model"). */
+  on: () => boolean;
+  /** The row's description ids (reading line, why, problem, failed save, changed, hint). */
+  describedBy: () => string;
+  choose(which: "none" | "some"): void;
+}
+
+/** What a row that may hold none hands ModelRowShell as its `none` prop (model-none.tsx NONE_SUPPORT). */
+export interface NoneSupport {
+  /** Draws the row's none switch or cards above the picker. */
+  Head: (props: NoneHeadProps) => JSX.Element;
+  /** Choosing "none" or "some" (chooseNone in model-none.tsx). */
+  choose(field: RowProps<any>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void, seed?: unknown): void;
+  /** A declared none seed's templates filled from the row's values map (fillNoneSeed in model-none.tsx). */
+  seed(id: string, seed: ModelNoneSeed | undefined, values: Readonly<Record<string, string>> | undefined): Record<string, string> | undefined;
+}
+
 export interface ModelRowShellProps<T> extends ModelRowProps<T> {
   /** The picker this row draws (ModelRefRow passes "ref", ModelWorkerRow "worker", ModelPickRow "pick"). */
   kind: "worker" | "pick" | "ref";
@@ -87,6 +108,8 @@ export interface ModelRowShellProps<T> extends ModelRowProps<T> {
   Picker: Component<any>;
   /** The worker picker's live options read (passed by ModelWorkerRow). */
   live?: unknown;
+  /** A worker picker's offer hooks (the worker offer row passes its own option builders). */
+  workerHooks?: WorkerPickerHooks;
   /** A worker picker without the Effort select (item 61). */
   noEffort?: boolean;
   /** A worker picker's offer mode (item 61/73). */
@@ -102,6 +125,11 @@ export interface ModelRowShellProps<T> extends ModelRowProps<T> {
   retryCatalog?: () => void;
   /** Runs once mounted: reads the picker's catalogue/policy. */
   ensureOnMount?: () => void;
+  /** The none control's drawing and rules (model-none.tsx NONE_SUPPORT); left out (Overseer's explorer row), the row
+   * draws no none control. */
+  none?: NoneSupport;
+  /** copy.unusable's warn banner (SUM-019, model-unusable.tsx UnusableBanner); left out, the row draws none. */
+  unusable?: (props: { id: string; copy?: RowCopy<unknown> }) => JSX.Element | undefined;
 }
 
 export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
@@ -125,7 +153,6 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const off = () => field.disabled() !== null;
-  const ctl = () => controlOff(field);
   const describedBy = rowDescribedBy(field, fid, why);
   const value = () => field.value() as unknown;
   // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked). While the
@@ -136,21 +163,22 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or cards) and
   // NO picker, as master draws no fallback control before its read lands.
   const showPicker = () => (none === undefined || (field.form.loaded() && on())) && !props.hidePicker;
-  const choose = (which: "none" | "some") =>
-    chooseNone(
+  const choose = (which: "none" | "some") => {
+    const support = props.none;
+    if (!support) return;
+    support.choose(
       field as RowProps<unknown>["field"],
       which,
       setChoosing,
-      which === "some" ? fillNoneSeed(id, none?.seed, props.values?.(field.value() as T)) : undefined,
+      which === "some" ? support.seed(id, none?.seed, props.values?.(field.value() as T)) : undefined,
     );
-  // copy.unusable: the plain-data warning state (SUM-019), drawn under the row while the screen passes it.
-  const unusable = () => copy()?.unusable;
+  };
   // copy.unchecked: the warn banner while the options list couldn't be read and the value isn't none.
   const unchecked = () => copy()?.unchecked;
   const optionsFailed = () => props.optionsFailed === true || props.liveFailed?.() === true;
   const uncheckedNow = () => (optionsFailed() && on() ? unchecked() : undefined);
   const retryOptions = () => {
-    if (props.retryOptions) return checkAgain(props.retryOptions);
+    if (props.retryOptions) return props.retryOptions();
     props.retryCatalog?.();
   };
   // copy.refused: the server's reason and the row's words while a refused save names this setting (or, on a part
@@ -165,79 +193,8 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
     return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
   const head = () => {
-    if (none === undefined || !field.form.loaded()) return undefined;
-    if (none.form === "switch") {
-      const offId = `${fid}-off`;
-      return (
-        <div class="row-none">
-          <label class="toggle toggle-switch spread" data-item={`${id}#none`}>
-            <span class="toggle-text">
-              <span class="toggle-title">{none.label}</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={on()}
-              disabled={ctl().disabled}
-              aria-disabled={ctl().ariaDisabled}
-              aria-describedby={[describedBy(), !on() && offId].filter(Boolean).join(" ") || undefined}
-              onClick={(e) => {
-                if (ctl().ignore) e.preventDefault();
-              }}
-              onChange={(e) =>
-                void checkboxChange(e.currentTarget, on(), ctl().ignore, () => choose(e.currentTarget.checked ? "some" : "none"))
-              }
-            />
-            <span class="toggle-box" aria-hidden="true" />
-          </label>
-          <Show when={!on()}>
-            <p class="field-hint row-off" id={offId}>
-              {none.offLine}
-            </p>
-          </Show>
-        </div>
-      );
-    }
-    const cards: readonly { key: "none" | "some"; words: OptionCopy; part: string }[] = [
-      { key: "none", words: none.none, part: none.none.part ?? "none" },
-      { key: "some", words: none.some, part: none.some.part ?? "model" },
-    ];
-    return (
-      <div class="choices row-none" role="radiogroup" aria-label={field.decl.label}>
-        <For each={cards}>
-          {(o) => {
-            const oid = `${fid}-${o.key}`;
-            const radioDescribedBy = [readingId(field), o.words.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined;
-            return (
-              <label class="choice" data-item={`${id}#${o.part}`}>
-                <input
-                  type="radio"
-                  name={`${fid}-none`}
-                  checked={o.key === "none" ? !on() : on()}
-                  disabled={ctl().disabled}
-                  aria-disabled={ctl().ariaDisabled}
-                  aria-labelledby={`${oid}-title`}
-                  aria-describedby={radioDescribedBy}
-                  onClick={(e) => {
-                    if (ctl().ignore) e.preventDefault();
-                  }}
-                  onChange={(e) =>
-                    void checkboxChange(e.currentTarget, o.key === "none" ? !on() : on(), ctl().ignore, () => choose(o.key))
-                  }
-                />
-                <span class="toggle-box" aria-hidden="true" />
-                <span class="choice-text">
-                  <span class="choice-title" id={`${oid}-title`}>
-                    {o.words.label}
-                  </span>
-                  <Show when={o.words.hint}>{(h) => <span class="choice-desc" id={`${oid}-desc`}>{h()}</span>}</Show>
-                </span>
-              </label>
-            );
-          }}
-        </For>
-      </div>
-    );
+    if (none === undefined || !field.form.loaded() || props.none === undefined) return undefined;
+    return props.none.Head({ field: field as RowProps<unknown>["field"], id, fid, copy: copy()!, on, describedBy, choose });
   };
   const Picker = props.Picker;
   return (
@@ -258,13 +215,7 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
         after={
           <>
             {props.pickerAfter?.()}
-            <Show when={unusable()}>
-              {(u) => (
-                <div data-item={`${u().of ?? id}#unusable`}>
-                  <Banner tone="warn" title={u().title} body={u().body} />
-                </div>
-              )}
-            </Show>
+            <Show when={props.unusable && copy()?.unusable}>{props.unusable!({ id, copy: copy() as RowCopy<unknown> | undefined })}</Show>
             <Show when={uncheckedNow()}>
               {(u) => <UncheckedBanner id={id} copy={u()} failed retry={retryOptions} disabled={off()} describedBy={readingId(field) || undefined} />}
             </Show>
@@ -287,41 +238,10 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
           live={props.live}
           noEffort={props.noEffort}
           offer={props.offer}
+          hooks={props.workerHooks}
         />
       </RowFrame>
     </Show>
   );
-}
-
-/**
- * A switch-form none's seed filled from the row's values map (item 163), or undefined when it declares none: each
- * field is a 101 template (`{backend}` from the screen's values map); `model` and `effort` left out are "". A missing
- * placeholder throws naming the setting and the seed field.
- */
-export function fillNoneSeed(id: string, seed: ModelNoneSeed | undefined, values: Readonly<Record<string, string>> | undefined): Record<string, string> | undefined {
-  if (seed === undefined) return undefined;
-  return {
-    backend: fillTemplate(id, seed.backend, values, "seed backend"),
-    model: fillTemplate(id, seed.model ?? "", values, "seed model"),
-    effort: fillTemplate(id, seed.effort ?? "", values, "seed effort"),
-  };
-}
-
-/**
- * Choosing "none" or a model in a row that may hold none (`copy.none`): `"none"` (the None card, or a switch turned
- * off) picks null when the draft holds a model, and stages nothing when it already holds none; `"some"` (the "A
- * model" card, or the switch turned on) starts choosing — the picker shows and the value stays null until a whole
- * model is picked (with a declared switch `seed`, item 163, that filled choice is staged at once). The row's switch
- * on is `value !== null || choosing`.
- */
-export function chooseNone(field: RowProps<unknown>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void, seed?: unknown): void {
-  if (choice === "some") {
-    // Stage the seed before opening the picker, so its first draw reads the seeded backend.
-    if (seed !== undefined) field.pick(seed as never);
-    setChoosing(true);
-    return;
-  }
-  setChoosing(false);
-  if (field.value() !== null) field.pick(null);
 }
 

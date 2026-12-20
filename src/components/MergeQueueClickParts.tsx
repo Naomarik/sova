@@ -12,7 +12,7 @@ import { ButtonRow } from "./form/button-row";
 import { createActionPart } from "../lib/settings-kit/action-part";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
-import { ModelRow } from "./form/model-row";
+import { ModelPickRow as ModelRow } from "./form/model-pick";
 import { MergeQueueKeepItChoice } from "./MergeQueueKeepItChoice";
 import * as S from "../lib/merge-queue-state";
 import { switchBusyNow } from "../lib/merge-queue-state-lazy";

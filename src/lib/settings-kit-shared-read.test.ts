@@ -31,7 +31,7 @@ test("rows on one screen share one read; the last row to go disposes of it; the 
 });
 
 test("the model row reads the live list only through the shared read", () => {
-  const src = readFileSync(join(import.meta.dirname, "..", "components", "form", "model-worker.tsx"), "utf8");
+  const src = readFileSync(join(import.meta.dirname, "..", "components", "form", "model-worker-core.tsx"), "utf8");
   const calls = [...src.matchAll(/liveDelegateOptions\(\)/g)].length;
   assert.equal(calls, 1, "one call, inside sharedRead's maker");
   assert.match(src, /sharedRead\(\(\) => liveDelegateOptions\(\)\)/, "the whole ResourceReturn is shared, so the unchecked banner's retry can refetch the same read");

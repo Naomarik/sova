@@ -30,6 +30,9 @@ import { sameClickTarget, validateUserActionWorld, type ProofClick, type ProofSp
 import { validateSaveEdit } from "../../../scripts/save-trigger";
 import type { Decl } from "../../../shared/settings/declare";
 import { sourceDynamicImports } from "../../../scripts/source-dynamic-imports";
+import { contains, findAll, makeBaseNode, queryIn, textOf, universalShimSource, walkDom, type DomNode } from "../test-dom-shim.test.helper";
+export type { DomNode } from "../test-dom-shim.test.helper";
+export { findAll, textOf } from "../test-dom-shim.test.helper";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", ".json", "/index.tsx", "/index.ts"];
@@ -43,27 +46,8 @@ const solidPreset = req(req.resolve("babel-preset-solid", { paths: [viteSolid] }
 // The shimmed DOM (adapted from src/lib/test-dom-shim.test.helper.ts; test-only, no layout or real browser APIs).
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface DomNode {
-  kind: "el" | "text";
-  tag?: string;
-  text?: string;
-  props?: Record<string, unknown>;
-  children?: DomNode[];
-  parent?: DomNode | null;
-  id?: string;
-  value?: string;
-  disabled?: boolean;
-  selectionStart?: number;
-  selectionEnd?: number;
-  focus?: () => void;
-  select?: () => void;
-  contains?: (other: DomNode | null) => boolean;
-  querySelector?: (sel: string) => DomNode | null;
-  scrollIntoView?: () => void;
-  setAttribute?: (name: string, value: unknown) => void;
-  getAttribute?: (name: string) => unknown;
-}
-
+/** The document object the shimmed nodes and the compiled screen see as `document` (this realm's own document adds
+ *  documentElement/title and node factories to the generic shim's document). */
 export interface TestDom {
   activeElement: DomNode | null;
   body: DomNode;
@@ -80,33 +64,6 @@ export interface TestDom {
   querySelectorAll(sel: string): DomNode[];
   getElementById(id: string): DomNode | null;
 }
-
-const containsNode = (root: DomNode | null | undefined, node: DomNode | null | undefined): boolean => {
-  for (let cur = node ?? null; cur; cur = cur.parent ?? null) if (cur === root) return true;
-  return false;
-};
-const walkDom = (node: DomNode, f: (n: DomNode) => void): void => {
-  f(node);
-  for (const c of node.children ?? []) walkDom(c, f);
-};
-const matchPart = (n: DomNode, part: string): boolean => {
-  if (n.kind !== "el") return false;
-  const m = /^\[data-item="([^"]+)"\](?:\s+([a-z]+))?$/.exec(part.trim());
-  if (m) return n.props?.["data-item"] === m[1] && (!m[2] || n.tag === m[2]);
-  if (part.startsWith("#")) return n.id === part.slice(1);
-  return n.tag === part.trim();
-};
-const queryIn = (root: DomNode, sel: string): DomNode[] => {
-  const parts = sel.trim().split(/\s+/);
-  let scope: DomNode[] = [root];
-  for (const part of parts) {
-    const next: DomNode[] = [];
-    for (const s of scope) walkDom(s, (node) => { if (node !== s && matchPart(node, part)) next.push(node); });
-    if (!next.length) return [];
-    scope = next;
-  }
-  return scope;
-};
 
 const listenersOf = new WeakMap<TestDom, Map<string, Set<unknown>>>();
 
@@ -156,49 +113,14 @@ export function createTestDom(): TestDom {
 }
 
 export function makeNode(doc: TestDom, tag: string): DomNode {
-  const n: DomNode = {
-    kind: "el",
-    tag,
-    props: {},
-    children: [],
-    parent: null,
-    id: "",
-    value: "",
-    disabled: false,
-    selectionStart: 0,
-    selectionEnd: 0,
-    setAttribute(name, value) {
-      n.props![name] = value;
-      if (name === "id") n.id = String(value);
-    },
-    getAttribute(name) {
-      return n.props?.[name] ?? null;
-    },
-    focus() {
-      if (n.disabled) return;
-      doc.activeElement = n;
-    },
-    select() {
-      n.selectionStart = 0;
-      n.selectionEnd = String(n.value ?? "").length;
-    },
-    contains(other) {
-      return containsNode(n, other);
-    },
-    querySelector(sel) {
-      return queryIn(n, sel)[0] ?? null;
-    },
-    scrollIntoView() {},
+  const n = makeBaseNode(tag);
+  n.focus = () => {
+    if (n.disabled) return;
+    doc.activeElement = n;
   };
   return n;
 }
 
-export function findAll(root: DomNode, pred: (n: DomNode) => boolean): DomNode[] {
-  const out: DomNode[] = [];
-  walkDom(root, (n) => { if (pred(n)) out.push(n); });
-  return out;
-}
-export const textOf = (node: DomNode): string => (node.kind === "text" ? node.text ?? "" : (node.children ?? []).map(textOf).join(""));
 const normText = (s: string): string => s.replace(/\s+/g, " ").trim();
 
 // Visibility and enabled rules (FR1-R5): style strings/objects/arrays, hidden, inert, aria-hidden; disabled in any
@@ -243,7 +165,7 @@ const disabledOf = (node: DomNode): boolean => {
     if (aria === true || String(aria ?? "").toLowerCase() === "true") return true;
     if (cur.tag === "fieldset" && (cur.disabled === true || (Object.hasOwn(p, "disabled") && presentTruthy(p.disabled)))) {
       const legend = (cur.children ?? []).find((c) => c.kind === "el" && c.tag === "legend");
-      if (!legend || !containsNode(legend, node)) return true;
+      if (!legend || !contains(legend, node)) return true;
     }
   }
   return false;
@@ -293,7 +215,7 @@ const accessibleName = (root: DomNode, node: DomNode): string => {
 export function mouseClick(doc: TestDom, node: DomNode): void {
   if (disabledOf(node)) return;
   const root = doc.root();
-  if (root && !containsNode(root, node)) return;
+  if (root && !contains(root, node)) return;
   const fire = (names: string[], type: string): { defaultPrevented: boolean; stopped: boolean } => {
     let defaultPrevented = false;
     let stopped = false;
@@ -324,7 +246,7 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
   };
   const down = fire(["onPointerDown", "onpointerdown"], "pointerdown");
   if (!down.defaultPrevented) node.focus?.();
-  if (root && !containsNode(root, node)) return;
+  if (root && !contains(root, node)) return;
   fire(["onPointerUp", "onpointerup"], "pointerup");
   const click = fire(["onClick", "onclick"], "click");
   // Native checkbox/radio activation: the click toggles the box and fires change/input unless prevented (the rows'
@@ -481,96 +403,10 @@ function shimDir(): { out: string; shimUrl: string } {
   const shim = join(OUT, "universal-shim.mjs");
   writeFileSync(
     shim,
-    `import { createRenderer } from ${JSON.stringify(universalUrl)};
-import { createMemo, untrack, Show as SShow, For as SFor, Switch as SSwitch, Match as SMatch, Index as SIndex } from ${JSON.stringify(solidUrl)};
-const g = globalThis;
-const contains = (root, node) => { for (let c = node; c; c = c.parent) if (c === root) return true; return false; };
-const walk = (n, f) => { f(n); for (const c of n.children ?? []) walk(c, f); };
-const matchSel = (n, part) => {
-  if (n.kind !== "el") return false;
-  const m = /^\\[data-item="([^"]+)"\\](?:\\s+([a-z]+))?$/.exec(part.trim());
-  if (m) return n.props["data-item"] === m[1] && (!m[2] || n.tag === m[2]);
-  if (part.startsWith("#")) return n.id === part.slice(1);
-  return n.tag === part.trim();
-};
-const find = (root, sel) => {
-  const parts = sel.trim().split(/\\s+/);
-  let scope = [root];
-  for (const part of parts) {
-    const next = [];
-    for (const s of scope) walk(s, (n) => { if (n !== s && matchSel(n, part)) next.push(n); });
-    if (!next.length) return null;
-    scope = next;
-  }
-  return scope[0] ?? null;
-};
-const mk = (tag) => ({
-  kind: "el", tag, props: {}, children: [], parent: null, id: "", value: "", disabled: false,
-  selectionStart: 0, selectionEnd: 0,
-  setAttribute(name, value) { this.props[name] = value; if (name === "id") this.id = String(value); },
-  getAttribute(name) { return this.props[name] ?? null; },
-  focus() { if (this.disabled) return; const doc = g.document; if (doc) doc.activeElement = this; },
-  select() { this.selectionStart = 0; this.selectionEnd = String(this.value ?? "").length; },
-  contains(other) { return contains(this, other); },
-  querySelector(sel) { return find(this, sel); },
-  scrollIntoView() {},
-});
-const remove = (node) => {
-  const doc = g.document;
-  if (doc && doc.activeElement && contains(node, doc.activeElement)) doc.activeElement = null;
-  if (!node.parent) return;
-  const i = node.parent.children.indexOf(node);
-  if (i >= 0) node.parent.children.splice(i, 1);
-  node.parent = null;
-};
-const renderer = createRenderer({
-  createElement: (tag) => mk(tag),
-  createTextNode: (text) => ({ kind: "text", text: String(text), parent: null }),
-  isTextNode: (n) => n.kind === "text",
-  replaceText: (n, v) => { n.text = String(v); },
-  insertNode(parent, node, anchor) {
-    if (node.parent) remove(node);
-    node.parent = parent;
-    if (anchor === undefined || anchor === null) parent.children.push(node);
-    else {
-      const i = parent.children.indexOf(anchor);
-      if (i < 0) parent.children.push(node); else parent.children.splice(i, 0, node);
-    }
-  },
-  removeNode: (parent, node) => remove(node),
-  setProperty(node, name, value) {
-    node.props[name] = value;
-    if (name === "id") node.id = value == null ? "" : String(value);
-    if (name === "value") node.value = value == null ? "" : String(value);
-    if (name === "disabled") node.disabled = !!value;
-  },
-  getParentNode: (n) => n.parent,
-  getFirstChild: (n) => n.children[0] ?? null,
-  getNextSibling(n) {
-    const p = n.parent; if (!p) return null;
-    const i = p.children.indexOf(n); return p.children[i + 1] ?? null;
-  },
-});
-export const { render, insert, spread, createElement, createTextNode, insertNode, setProp, mergeProps, effect, memo, createComponent, use } = renderer;
-export const Show = SShow, For = SFor, Switch = SSwitch, Match = SMatch, Index = SIndex;
-export const Dynamic = (props) => {
-  const component = createMemo(() => props.component);
-  return createMemo(() => {
-    const c = component();
-    if (typeof c === "function") return untrack(() => c(props));
-    const el = createElement(c);
-    spread(el, () => { const rest = {}; for (const k in props) if (k !== "component") rest[k] = props[k]; return rest; }, false);
-    return el;
-  });
-};
-export const isServer = false;
-export const style = (node, value) => { node.props.style = value; };
-export const className = (node, value) => { node.props.class = value; };
-export const classList = (node, value) => { node.props.classList = value; };
-export const setAttribute = (node, name, value) => { node.props[name] = value; if (name === "id") node.id = String(value); };
-export const setAttributeNS = (node, name, value) => { node.props[name] = value; };
-export const setBoolAttribute = (node, name, value) => { node.props[name] = value; };
-`,
+    universalShimSource(
+      { universalUrl, solidUrl },
+      { dynamicDocument: true, fullNodeApi: false, resetRootOnRender: false, syncSelectValue: false, showFromWeb: false, portal: false },
+    ),
   );
   sharedShim = { out: OUT, shimUrl: pathToFileURL(shim).href };
   return sharedShim;

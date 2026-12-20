@@ -1,6 +1,7 @@
 // Run: pnpm test -- src/lib/merge-queue-checks-focus.browser.test.ts (Solid's reactive build).
-// Settings → Merge Queue's check rows unit DOM case (Solid's universal renderer over the shared shim in
-// src/lib/test-dom-shim.test.helper.ts — plain nodes, focus/selection, real mouse order, no browser or layout):
+// Settings → Merge Queue's check rows unit DOM case (Solid's universal renderer over the shared unit DOM shim in
+// src/lib/test-dom-shim.test.helper.ts — plain nodes, focus/selection, real mouse order, no browser or layout): this
+// is a shim unit test under --conditions=browser, never real-browser or Chrome coverage:
 // picking a check's when-it-runs option keeps the chosen radio as the same focused element, and Escape from it
 // reaches the dialog's Escape handler (the close prompt), as on master. Before the rows are keyed by check id,
 // <For each={visible()}> recreates them on a pick, dropping focus to BODY so Escape never reaches the modal.

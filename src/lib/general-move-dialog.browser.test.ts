@@ -1,6 +1,7 @@
 // Run: pnpm test -- src/lib/general-move-dialog.browser.test.ts (Solid's reactive build).
-// Settings → General's Move chats dialog unit DOM case (Solid's universal renderer over the shared shim in
-// src/lib/test-dom-shim.test.helper.ts — plain nodes, focus, no browser or layout): Change… mounts the real
+// Settings → General's Move chats dialog unit DOM case (Solid's universal renderer over the shared unit DOM shim in
+// src/lib/test-dom-shim.test.helper.ts — plain nodes, focus, no browser or layout; a shim unit test under
+// --conditions=browser, never real-browser or Chrome coverage): Change… mounts the real
 // MoveDialog and FolderPicker with the chats folder's parent already set, so the picker asks for that parent
 // (as on master), never Home with no path. Before the dialog state is set before opening it, setDialogOpen
 // mounts FolderPicker while dialogFolder is still "", and FolderPicker reads props.start once.

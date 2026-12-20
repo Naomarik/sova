@@ -4,7 +4,8 @@
 // or on mount at the way-in addresses that open them directly (the Starts section address
 // #/settings/profiles/section/starts, and the Spec writer address #/settings/profiles/section/spec).
 // Mounts the real screen (ProfilesSettingsSection) through Solid's universal renderer over the shared unit DOM shim
-// (src/lib/test-dom-shim.test.helper.ts): opening Profiles loads neither module; clicking the When a Chat Starts tab
+// (src/lib/test-dom-shim.test.helper.ts) — a shim unit test under --conditions=browser, never real-browser or Chrome
+// coverage: opening Profiles loads neither module; clicking the When a Chat Starts tab
 // loads its body with focus staying on the tab; clicking back to Models and toggling the Planning row loads the worker
 // details with aria-expanded true and focus staying on the toggle; mounting at the Spec address loads the details on
 // open. Frame's Kit 119 case covers browser focus.

@@ -1,5 +1,6 @@
 // Run: pnpm test -- src/lib/overseer-ui.browser.test.ts (Solid's reactive build; unit DOM shim, no Chrome).
-// Overseer's real screen pieces under the shared unit DOM shim (no Chrome): the G3 Quick actions editor's controls
+// Overseer's real screen pieces under the shared unit DOM shim (a shim unit test under --conditions=browser, never
+// real-browser or Chrome coverage): the G3 Quick actions editor's controls
 // through the form (kit PartPickButton for Add/Remove, kit ReorderButtons for Move Up/Down, the view-only local
 // Edit/Done), a blocking invalid row opening on its own (OVR-006, the kit fold rule), the section-head Reset to
 // Defaults buttons staging each group's defaults only (OVR-011/057/058), and the page's unmount clearing a failed

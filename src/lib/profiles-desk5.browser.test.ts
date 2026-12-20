@@ -1,6 +1,7 @@
 // Run: pnpm test -- src/lib/profiles-desk5.browser.test.ts
 // Desk 5 regression tests through the real Profiles screen (ProfilesSettingsSection) over the shared unit DOM shim
-// (src/lib/test-dom-shim.test.helper.ts):
+// (src/lib/test-dom-shim.test.helper.ts) — a shim unit test under --conditions=browser, never real-browser or Chrome
+// coverage (real focus/typing/layout live in the server/*-browser.integration.test.ts Chrome files):
 // B1 switching/New/Duplicate rebind the editor and focus the real name input; B2 Starts address, Find pick and later
 // hash asks select their part; B3 Approve needs a project folder; B4 a failed Hide/Approve reason is drawn once;
 // B5 Try Again redoes every screen read and clears the options banner; B6 open reads each of the 6 routes once (no

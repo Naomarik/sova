@@ -1,7 +1,8 @@
 // Run: pnpm test -- src/lib/themes-screen.browser.test.ts (Solid's reactive build).
 // Settings → Themes' card-grid DOM cases in the unit tier (no new Chrome file; the slow forms group doesn't grow):
 // the real page, editors and Kit 146 CompositeGrid are compiled for Solid's universal renderer over the shared unit
-// DOM shim (src/lib/test-dom-shim.test.helper.ts; its header notes the limits), with a minimal documentElement for
+// DOM shim (src/lib/test-dom-shim.test.helper.ts; its header notes the limits) — shim unit tests under
+// --conditions=browser, never real-browser or Chrome coverage — with a minimal documentElement for
 // the theme painter. A click picks once (one `sova:theme` store write); Left/Right wrap over usable cards; Home/End
 // reach the first and last usable card; broken cards stay listed disabled with their reason and are skipped; the body
 // carries the 5 swatches and the Aa 0x1F sample in the theme's own faces; every THM mark is present. Up/Down step one

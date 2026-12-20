@@ -1,6 +1,7 @@
 // Run: pnpm test -- src/lib/keyboard-screen.browser.test.ts (Solid's reactive build).
-// Settings → Keyboard unit DOM cases (Solid's universal renderer over the shared shim in
-// src/lib/test-dom-shim.test.helper.ts — plain nodes, focus/selection, real mouse order, no browser or layout):
+// Settings → Keyboard unit DOM cases (Solid's universal renderer over the shared unit DOM shim in
+// src/lib/test-dom-shim.test.helper.ts — plain nodes, focus/selection, real mouse order, no browser or layout; a shim
+// unit test under --conditions=browser, never real-browser or Chrome coverage):
 // K1 the naming form opens focused with its text selected, typing works, Enter only submits from the box, Enter on
 // Cancel creates nothing, Escape cancels; S3 Reset All Keys focuses its kit confirm on open and Undo after
 // confirming, and Cancel returns focus to its opener; K2 key rows keep the same element across a search keystroke

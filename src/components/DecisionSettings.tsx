@@ -26,6 +26,7 @@ import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
 import { LIST_ROW_DRAWER } from "./form/list-row";
+import { BUTTON_ITEM_DRAWER } from "./form/button-item";
 import { ModelRow } from "./form/model-row";
 import { PageView, type MultiFormWords } from "./form/page";
 import { ButtonRow, readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
@@ -422,8 +423,8 @@ export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = decisi
 /** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
 export { DECISIONS_FORM_OPTIONS };
 
-/** The row drawers PageView needs for the page's own rows (Kit item 138): Folders is a `list` row. */
-export const DECISIONS_ROW_DRAWERS = { list: LIST_ROW_DRAWER };
+/** The row drawers PageView needs for the page's own rows (Kit items 138/68): Folders is a `list` row and Test Decisions a `button` item. */
+export const DECISIONS_ROW_DRAWERS = { list: LIST_ROW_DRAWER, button: BUTTON_ITEM_DRAWER };
 
 /**
  * Settings → Decisions (§app.decisions): who answers the small yes/no and pick-one questions behind "needs you"

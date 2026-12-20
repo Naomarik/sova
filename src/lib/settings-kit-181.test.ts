@@ -64,3 +64,9 @@ test("item 181: no screen or kit file imports ButtonRow, ConfirmBox or ConfirmOp
   walk(join(ROOT, "src"));
   assert.deepEqual(offenders, []);
 });
+
+test("item 181: DecisionSettings draws its worker picker from model-worker.tsx, never the combined model-row entry", () => {
+  const src = read("src/components/DecisionSettings.tsx");
+  assert.match(src, /import \{ ModelWorkerRow as ModelRow \} from "\.\/form\/model-worker";/, "DecisionSettings imports only the worker picker row");
+  assert.doesNotMatch(src, /from "\.\/form\/model-row"/, "DecisionSettings loads no model-ref or model-pick picker on open");
+});

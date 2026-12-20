@@ -27,7 +27,7 @@ import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
 import { LIST_ROW_DRAWER } from "./form/list-row";
 import { BUTTON_ITEM_DRAWER } from "./form/button-item";
-import { ModelRow } from "./form/model-row";
+import { ModelWorkerRow as ModelRow } from "./form/model-worker";
 import { PageView, type MultiFormWords } from "./form/page";
 import { readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
 import { ButtonRow } from "./form/button-row";

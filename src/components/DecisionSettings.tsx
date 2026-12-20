@@ -354,7 +354,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
           Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
         </p>
-        <ModelRow field={field} copy={{ picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } }} />
+        <ModelRow field={field} copy={{ picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } }} />
         <Show when={choice() && failed()}>
           <div data-item="decisions.fallback#options-unchecked">
             <Banner

@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FIND_FACTS_MODULE, FIRST_LOAD_LIMIT, SCREEN_SIZE_RULINGS, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, findFactsInFrame, fixtureInBuild, firstLoadFiles, laterLimitFor, measureFirstLoad, measureSettings, screenRulingProblems, settingsLimitProblems } from "./bundle-size.ts";
+import { FIND_FACTS_MODULE, FIRST_LOAD_LIMIT, SCREEN_SIZE_RULINGS, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, findFactsInFrame, findIndexFormProblems, fixtureInBuild, firstLoadFiles, laterLimitFor, measureFirstLoad, measureSettings, screenRulingProblems, settingsLimitProblems } from "./bundle-size.ts";
 import { buildProofFiles } from "./write-user-action-proofs.ts";
 
 function fixture() {
@@ -147,6 +147,19 @@ test("the Settings frame guard catches find-facts readers in its static closure,
   good.graph["/assets/frame.js"]!.dynamic.push("/assets/find-facts.js");
   writeFileSync(join(lazy, "assets", "sova-chunks.json"), JSON.stringify(good));
   assert.deepEqual(findFactsInFrame(lazy), [], "a chunk the frame loads by import() is not in its closure");
+});
+
+test("the find index's built closure must hold no src/components/form/** module", () => {
+  assert.deepEqual(findIndexFormProblems(JSON.parse(readFileSync(join(settingsFixture(), "assets", "sova-chunks.json"), "utf8")).graph), [], "a clean build's find index holds no form-kit module");
+  const dist = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }>;
+  };
+  manifest.graph["/assets/find-index.js"] = { module: "src/lib/settings/find-index.ts", modules: ["src/lib/settings/find-index.ts"], imports: ["/assets/find-part.js"], dynamic: [], css: [] };
+  manifest.graph["/assets/find-part.js"] = { module: null, modules: ["src/lib/settings/find-core.ts", "src/components/form/page.tsx"], imports: [], dynamic: [], css: [] };
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  assert.match(findIndexFormProblems(manifest.graph).join(" "), /find box's index chunk .* statically loads Settings form-kit module\(s\) src\/components\/form\/page\.tsx/);
+  assert.deepEqual(findIndexFormProblems(manifest.graph, new Set(["/assets/find-part.js"])), [], "form modules already on the first load are not added by the find index");
 });
 
 test("a screen's open cost adds every recursive on-mount import() chunk, each file counted once", async () => {

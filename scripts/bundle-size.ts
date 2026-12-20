@@ -722,7 +722,7 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   const rulingProblems = screenRulingProblems();
   if (rulingProblems.length) throw new Error(rulingProblems.join("; "));
   const scan = scanDynamic(graph, moduleChunks, sourceRoot);
-  const problems = [...scan.problems];
+  const problems = [...scan.problems, ...findIndexFormProblems(graph, first)];
   validateOnOpenGroups(scan, sourceRoot, problems);
   checkUserActionRegistry(scan, sourceRoot, problems);
   const hasPages = existsSync(join(sourceRoot, KIT_PAGES_FILE));
@@ -949,6 +949,31 @@ export function findFactsInFrame(dist: string): string[] {
   };
   visit(root);
   return [...found];
+}
+
+/** The find box's index chunk and every chunk it statically imports: none may hold a module under
+    src/components/form/ (the Kit page/rows/editor), so opening find never loads Kit page code. */
+export function findIndexFormProblems(
+  graph: Readonly<Record<string, { module: string | null; modules?: readonly string[]; imports: readonly string[] }>>,
+  alreadyLoaded: ReadonlySet<string> = new Set(),
+): string[] {
+  const root = Object.keys(graph).find((f) => graph[f]!.module === SETTINGS_FIND_MODULE);
+  if (!root) return [];
+  const seen = new Set<string>();
+  const found = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file) || alreadyLoaded.has(file)) return;
+    seen.add(file);
+    const node = graph[file];
+    if (!node) return;
+    for (const module of [node.module, ...(node.modules ?? [])]) {
+      if (module && module.startsWith("src/components/form/")) found.add(module);
+    }
+    for (const next of node.imports) visit(next);
+  };
+  visit(root);
+  if (found.size === 0) return [];
+  return [`the find box's index chunk (${root}) statically loads Settings form-kit module(s) ${[...found].sort().join(", ")}: the find index must not load Kit page or component code`];
 }
 
 /** The typing fixture (server/typing-fixture/) is test-only: it must never ride in the app's build, behind a flag

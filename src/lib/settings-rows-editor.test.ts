@@ -17,6 +17,7 @@ const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const host = await importSsr(new URL("../components/form/editor.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const buttons = await importSsr(new URL("../components/form/button-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)

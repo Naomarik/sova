@@ -10,7 +10,7 @@
 import { Show, type JSX } from "solid-js";
 import type { RowConfirmBinding, RowConfirmCopy } from "../../../shared/settings-kit";
 import { fillConfirmName } from "../../lib/settings-kit/action-state";
-import { ConfirmBox } from "./rows";
+import { ConfirmBox } from "./button-row";
 
 export interface RowConfirmProps {
   /** The declaration's confirm, made by createRowConfirm (keyboard.sets' confirmBy). */

@@ -7,7 +7,8 @@ import { PROJECT_IDS, projectChangesOf, type ProjectIds } from "../lib/merge-que
 import { hasOriginOf } from "../lib/merge-queue-form";
 import { changeLines, saveConfirmWords } from "../lib/merge-queue-settings";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
-import { ButtonRow, readLineId } from "./form/rows";
+import { readLineId } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { createActionPart } from "../lib/settings-kit/action-part";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";

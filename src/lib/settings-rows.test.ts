@@ -17,7 +17,8 @@ import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
-const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const rows = await importSsr(new URL("./settings-kit/rows-and-buttons.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const buttons = rows;
 const factRow = await importSsr(new URL("./settings-kit/page-rows.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
@@ -644,7 +645,7 @@ describe("button row", () => {
   });
 
   test("default: the declared label on a button with its parity mark, and its hint", async () => {
-    const out = html(() => rows.ButtonRow({ action: action(), hint: "Asks Sova about updates now." }));
+    const out = html(() => buttons.ButtonRow({ action: action(), hint: "Asks Sova about updates now." }));
     assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>/);
     assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*>Check Now<\/button>/);
     assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
@@ -654,25 +655,25 @@ describe("button row", () => {
   });
 
   test("running: the button waits, says it is busy, and is aria-disabled (not natively disabled) so focus stays (item 119)", async () => {
-    const out = html(() => rows.ButtonRow({ action: action({ running: () => true }) }));
+    const out = html(() => buttons.ButtonRow({ action: action({ running: () => true }) }));
     assert.equal(attr(out, "button", "aria-disabled"), "true");
     assert.ok(!hasDisabled(out, "button"), "no native disabled while its own press runs");
     assert.equal(attr(out, "button", "aria-busy"), "true");
   });
 
   test("a failed press's words are shown on the row", async () => {
-    const out = html(() => rows.ButtonRow({ action: action({ error: () => ({ message: "Couldn't check for updates. Nothing changed.", partial: false }) }) }));
+    const out = html(() => buttons.ButtonRow({ action: action({ error: () => ({ message: "Couldn't check for updates. Nothing changed.", partial: false }) }) }));
     assert.match(out, /<span class="field-error" role="alert">Couldn't check for updates\. Nothing changed\.<\/span>/);
   });
 
   test("disabled with why: the button waits, its reason its accessible description only (no visible line, so no layout shift)", async () => {
-    const out = html(() => rows.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
+    const out = html(() => buttons.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(out, "button"));
     assert.equal(attr(out, "button", "aria-describedby"), "action-general.check-now-why");
     assert.match(out, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/, "the reason is drawn for screen readers only");
     assert.doesNotMatch(out, /class="field-hint row-why"/, "no visible line");
     // A button held because another action runs: off, and its reason is the description alone.
-    const held = html(() => rows.ButtonRow({ action: action({ disabled: () => "Another action is running." }) }));
+    const held = html(() => buttons.ButtonRow({ action: action({ disabled: () => "Another action is running." }) }));
     assert.ok(hasDisabled(held, "button"));
     assert.equal(attr(held, "button", "aria-describedby"), "action-general.check-now-why");
     assert.match(held, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Another action is running\.<\/span>/);
@@ -686,7 +687,7 @@ describe("button row", () => {
         screen: "general",
         reading: () => reading,
         get children() {
-          return rows.ButtonRow({ action: a });
+          return buttons.ButtonRow({ action: a });
         },
       }),
     );
@@ -717,19 +718,19 @@ describe("button row", () => {
       plainCells,
       { busy: "Asking…", hidden: () => hidden },
     );
-    assert.match(html(() => rows.ButtonRow({ action: made })), />Test Decisions<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: made })), />Test Decisions<\/button>/);
     const pressed = made.press(async () => true);
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(made.running(), true);
-    const busy = html(() => rows.ButtonRow({ action: made }));
+    const busy = html(() => buttons.ButtonRow({ action: made }));
     assert.match(busy, />Asking…<\/button>/);
     assert.doesNotMatch(busy, /Test Decisions<\/button>/);
     release();
     await pressed;
     hidden = true;
-    assert.equal(html(() => rows.ButtonRow({ action: made })), "", "left out: nothing drawn");
+    assert.equal(html(() => buttons.ButtonRow({ action: made })), "", "left out: nothing drawn");
     // A button with no busy words keeps its label while it runs.
-    assert.match(html(() => rows.ButtonRow({ action: action({ running: () => true }) })), />Check Now<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: action({ running: () => true }) })), />Check Now<\/button>/);
   });
 
   test("a button that is on while the page reads doesn't wait", async () => {
@@ -738,14 +739,14 @@ describe("button row", () => {
   });
 
   test("item 82: a per-placement label is the button's visible words and its accessible name (Manage office, Retry, Shortening 37 titles…)", async () => {
-    const placed = html(() => rows.ButtonRow({ action: action(), label: "Manage office" }));
+    const placed = html(() => buttons.ButtonRow({ action: action(), label: "Manage office" }));
     assert.match(placed, />Manage office<\/button>/);
     assert.equal(attr(placed, "button", "aria-label"), undefined, "the visible label is the name already");
     assert.doesNotMatch(placed, />Check Now<\/button>/);
     assert.match(placed, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"/, "the declaration's mark stays on the row root");
     assert.equal(attr(placed, "button", "data-item"), undefined, "the opener has no part mark by default");
     // A later render reads the label again (a view hands it the current words, e.g. "Shortening <n> titles…").
-    assert.match(html(() => rows.ButtonRow({ action: action(), label: "Shortening 37 titles…" })), />Shortening 37 titles…<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: action(), label: "Shortening 37 titles…" })), />Shortening 37 titles…<\/button>/);
     // Label and busy words: the screen's busy word still wins while the action runs.
     const t: Transport = async () => Response.json({});
     let release!: () => void;
@@ -758,27 +759,27 @@ describe("button row", () => {
     );
     const pressed = made.press(async () => true);
     await new Promise((r) => setTimeout(r, 0));
-    assert.match(html(() => rows.ButtonRow({ action: made, label: "Manage office" })), />Asking…<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: made, label: "Manage office" })), />Asking…<\/button>/);
     release();
     await pressed;
   });
 
   test("item 78: a per-row accessible name sets aria-label while the visible label stays the declaration's", async () => {
-    const out = html(() => rows.ButtonRow({ action: action(), name: "Remove Notes" }));
+    const out = html(() => buttons.ButtonRow({ action: action(), name: "Remove Notes" }));
     assert.match(out, />Check Now<\/button>/);
     assert.equal(attr(out, "button", "aria-label"), "Remove Notes");
     // With a placement label too, the name still wins the accessible name.
-    const both = html(() => rows.ButtonRow({ action: action(), label: "Manage", name: "Manage office" }));
+    const both = html(() => buttons.ButtonRow({ action: action(), label: "Manage", name: "Manage office" }));
     assert.match(both, />Manage<\/button>/);
     assert.equal(attr(both, "button", "aria-label"), "Manage office");
   });
 
   test("item 90: look destructive and quiet draw only base.css's button-destructive and button-ghost classes", async () => {
-    const plain = html(() => rows.ButtonRow({ action: action() }));
+    const plain = html(() => buttons.ButtonRow({ action: action() }));
     assert.equal(attr(plain, "button", "class"), "button");
-    const destructive = html(() => rows.ButtonRow({ action: action(), look: "destructive" }));
+    const destructive = html(() => buttons.ButtonRow({ action: action(), look: "destructive" }));
     assert.equal(attr(destructive, "button", "class"), "button button-destructive");
-    const quiet = html(() => rows.ButtonRow({ action: action(), look: "quiet" }));
+    const quiet = html(() => buttons.ButtonRow({ action: action(), look: "quiet" }));
     assert.equal(attr(quiet, "button", "class"), "button button-ghost");
     // The look leaves the mark, the label and the hint as they were.
     assert.match(destructive, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"/);
@@ -786,7 +787,7 @@ describe("button row", () => {
   });
 
   test("item 95: a button's title is plain data, drawn as the button's title attribute", async () => {
-    const out = html(() => rows.ButtonRow({ action: action(), title: "Check which updates this source offers now" }));
+    const out = html(() => buttons.ButtonRow({ action: action(), title: "Check which updates this source offers now" }));
     assert.equal(attr(out, "button", "title"), "Check which updates this source offers now");
     assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"/);
     // Its name stays its label: a tooltip is not a name.
@@ -802,7 +803,7 @@ describe("confirm options", () => {
   ];
 
   test("each option is a checkbox labelled with the declared words, inside label.confirm-option marked <id>#<key>, checked by default or the value given", async () => {
-    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const out = html(() => buttons.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
     const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
     assert.equal(boxes.length, 2, `one label per option: ${out}`);
     assert.match(boxes[0]!, /^<label class="confirm-option" data-item="extensions\.remove#delete-data">/);
@@ -812,21 +813,21 @@ describe("confirm options", () => {
     assert.match(boxes[1]!, /^<label class="confirm-option" data-item="extensions\.remove#keep-copy">/);
     assert.match(boxes[1]!, /checked/, "checked by its default");
     assert.match(boxes[1]!, /Keep a copy/);
-    const changed = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: { "delete-data": true, "keep-copy": false }, onChange: () => {} }));
+    const changed = html(() => buttons.ConfirmOptions({ id: "extensions.remove", options, values: { "delete-data": true, "keep-copy": false }, onChange: () => {} }));
     assert.match(changed, /data-item="extensions\.remove#delete-data"><input[^>]*checked/, "the value given wins over the default");
     assert.doesNotMatch(changed.match(/<label class="confirm-option" data-item="extensions\.remove#keep-copy">[\s\S]*?<\/label>/)![0]!, /checked/, "and can turn a default off");
-    const waiting = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
+    const waiting = html(() => buttons.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
     const waitingBoxes = waiting.match(/<input\b[^>]*type="checkbox"[^>]*>/g) ?? [];
     assert.equal(waitingBoxes.length, 2, "busy: two option boxes");
     for (const box of waitingBoxes) {
       assert.match(box, /\saria-disabled="true"/, `busy: every box waits, drawn aria-disabled: ${box}`);
       assert.doesNotMatch(box, /\sdisabled(?=[\s/>])/, `busy: no native disabled (focus stays): ${box}`);
     }
-    assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
+    assert.equal(html(() => buttons.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
   });
 
   test("item 116: each option is one whole-row label.confirm-option (the phone tap target) wrapping only its checkbox and its .confirm-option-label words, in that order", async () => {
-    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const out = html(() => buttons.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
     const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
     assert.equal(boxes.length, 2, `one label per option: ${out}`);
     for (const [i, box] of boxes.entries()) {
@@ -849,7 +850,7 @@ describe("confirm options", () => {
       effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
     });
     const made = createAction(probe, async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
-    const out = html(() => rows.ButtonRow({ action: made }));
+    const out = html(() => buttons.ButtonRow({ action: made }));
     assert.match(out, />Remove<\/button>/);
     assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
   });
@@ -956,7 +957,7 @@ describe("confirms (item 65, 101, 110)", () => {
     const confirmAction = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
     // A named state opens the confirm on the binding: press with an ask that waits.
     void action.press(() => new Promise<ConfirmAnswer>(() => {}));
-    const plain = html(() => rows.ButtonRow({ action }));
+    const plain = html(() => buttons.ButtonRow({ action }));
     assert.match(plain, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm">/);
     assert.ok(plain.includes("<p>First line.</p><p>Second line.</p>"), "every line of the question is drawn inside the group");
     assert.match(plain, /data-item="general\.probe-confirm-lines#now"[^>]*>Restart Sova<\/button>/);
@@ -964,7 +965,7 @@ describe("confirms (item 65, 101, 110)", () => {
     assert.doesNotMatch(plain, /check-now/);
     // confirmCopy: own button words and part names; confirmAction as its own ButtonRow inside the group.
     const out = html(() =>
-      rows.ButtonRow({ action, confirmCopy: { confirm: "Restart Now", cancel: "Dismiss", parts: { question: "confirm-back", yes: "back-now" } }, confirmAction }),
+      buttons.ButtonRow({ action, confirmCopy: { confirm: "Restart Now", cancel: "Dismiss", parts: { question: "confirm-back", yes: "back-now" } }, confirmAction }),
     );
     assert.match(out, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm-back">/);
     assert.match(out, /data-item="general\.probe-confirm-lines#back-now"[^>]*>Restart Now<\/button>/);
@@ -973,7 +974,7 @@ describe("confirms (item 65, 101, 110)", () => {
     assert.equal([...out.matchAll(/<button\b/g)].length, 4, "trigger, yes, cancel and the confirmAction's own button");
     // Closed before any press: no confirm is drawn.
     const closed = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { question: () => ["First line."] });
-    assert.doesNotMatch(html(() => rows.ButtonRow({ action: closed })), /class="confirm"/);
+    assert.doesNotMatch(html(() => buttons.ButtonRow({ action: closed })), /class="confirm"/);
   });
 
   test("item 110: a gated confirm draws one labelled input marked <id>#input; the confirm button is off until the box is exactly the word (case-sensitive, untrimmed)", async () => {
@@ -981,19 +982,19 @@ describe("confirms (item 65, 101, 110)", () => {
     const action = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
     void action.press(() => new Promise<ConfirmAnswer>(() => {}));
     const yesOf = (out: string) => /<button\b[^>]*data-item="general\.probe-gate#now"[^>]*>/.exec(out)?.[0] ?? "";
-    let out = html(() => rows.ButtonRow({ action }));
+    let out = html(() => buttons.ButtonRow({ action }));
     assert.match(out, /<div data-item="general\.probe-gate#input">/);
     assert.match(out, /<div data-item="general\.probe-gate#input">[\s\S]*?<label[^>]*>Type UNLINK to confirm<\/label>/);
     assert.match(out, /<div data-item="general\.probe-gate#input">[\s\S]*?<input\b/);
     assert.match(yesOf(out), /\sdisabled/, "empty: the confirm button is off");
     for (const wrong of ["unlink", "UNLINK ", " UNLINK", "UNLINK!"]) {
       action.input(wrong);
-      out = html(() => rows.ButtonRow({ action }));
+      out = html(() => buttons.ButtonRow({ action }));
       assert.match(yesOf(out), /\sdisabled/, `"${wrong}" must keep the confirm button off`);
       assert.ok(out.includes(`value="${wrong}"`), `the box keeps what was typed: ${wrong}`);
     }
     action.input("UNLINK");
-    out = html(() => rows.ButtonRow({ action }));
+    out = html(() => buttons.ButtonRow({ action }));
     assert.doesNotMatch(yesOf(out), /\sdisabled/, "the exact word turns the confirm button on");
     assert.match(out, /data-item="general\.probe-gate#cancel"[^>]*>Cancel<\/button>/);
   });
@@ -1136,7 +1137,7 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
       typed: () => "",
       input: () => {},
     };
-    const gateOut = html(() => rows.ButtonRow({ action: runningGate as never }));
+    const gateOut = html(() => buttons.ButtonRow({ action: runningGate as never }));
     const gateInput = /<input[^>]*id="general\.probe-gate-133-gate"[^>]*>/.exec(gateOut)?.[0] ?? "";
     assert.match(gateInput, /\sreadonly\b/i, "the gate box is readOnly while the action runs");
     assert.match(gateInput, /\saria-disabled="true"/, "the gate box is aria-disabled while the action runs");
@@ -1146,7 +1147,7 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     const decl = SETTINGS["outreach.reconnect"];
     let ran = 0;
     const action = createAction(decl, async () => (ran++, { status: "saved", notes: [] }), (async () => Response.json({})) as Transport, plainCells, { question: () => null });
-    const before = html(() => rows.ButtonRow({ action }));
+    const before = html(() => buttons.ButtonRow({ action }));
     assert.match(before, />Reconnect Now<\/button>/);
     assert.doesNotMatch(before, /class="confirm"|role="group"/, "no confirm is drawn before the press");
     let asked = 0;
@@ -1154,7 +1155,7 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.deepEqual(out, { status: "saved", notes: [] });
     assert.equal(asked, 0, "the builder answered null: nothing asked");
     assert.equal(ran, 1, "the press ran");
-    const after = html(() => rows.ButtonRow({ action }));
+    const after = html(() => buttons.ButtonRow({ action }));
     assert.doesNotMatch(after, /class="confirm"|role="group"/, "no confirm was opened");
     assert.equal(action.asking(), null);
   });
@@ -1163,7 +1164,7 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     const { elementsOf, textOf } = await import("./settings-kit/r1.test.helper");
     const action = createAction(SETTINGS["outreach.unlink"], async () => ({ status: "saved", notes: [] }), (async () => new Response("{}")) as Transport, plainCells);
     void action.press(() => new Promise<ConfirmAnswer>(() => {}));
-    const out = html(() => rows.ButtonRow({ action }));
+    const out = html(() => buttons.ButtonRow({ action }));
     const marked = elementsOf(out, "outreach.unlink");
     assert.equal(marked.length, 1, "the action's mark is drawn once, on the row root");
     assert.match(marked[0]!, /^<div\b[^>]*class="field row-button"[^>]*>/, "the root carries the action's mark");
@@ -1172,7 +1173,7 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.ok(inside.includes("Unlinking logs this device out of WhatsApp"), "the confirm's question sits inside the same action mark (OUT-073)");
     const opener = /<button\b[^>]*>/.exec(marked[0]!)?.[0] ?? "";
     assert.doesNotMatch(opener, /data-item=/, "the opener has no mark of its own by default");
-    const withPart = html(() => rows.ButtonRow({ action, part: "open" }));
+    const withPart = html(() => buttons.ButtonRow({ action, part: "open" }));
     assert.match(withPart, /<button[^>]*data-item="outreach\.unlink#open"[^>]*>Unlink Number<\/button>/);
     assert.equal(elementsOf(withPart, "outreach.unlink").length, 1, "the root keeps the action's mark");
   });
@@ -1314,10 +1315,10 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
       typed: () => "",
       input: () => {},
     });
-    const running = html(() => rows.ButtonRow({ action: a({ running: () => true }) }));
+    const running = html(() => buttons.ButtonRow({ action: a({ running: () => true }) }));
     assert.equal(attr(running, "button", "aria-disabled"), "true");
     assert.ok(!hasDisabled(running, "button"), "no native disabled while its own press runs");
-    const declared = html(() => rows.ButtonRow({ action: a({ disabled: () => "Updates are off on this computer." }) }));
+    const declared = html(() => buttons.ButtonRow({ action: a({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(declared, "button"));
     assert.equal(attr(declared, "button", "aria-disabled"), undefined);
   });
@@ -1334,16 +1335,16 @@ describe("part action row (item 52)", () => {
 
   test("ButtonRow over an ActionPartBinding: the part's mark <action id>#<key>, its declared label, busy word, disabled why and refusal", async () => {
     const part = createActionPart(withParts, "cancel", async () => ({ status: "refused", message: "Nothing was canceled.", partial: false }), noTransport, plainCells, { busy: "Canceling…" });
-    const out = html(() => rows.ButtonRow({ action: part } as never));
+    const out = html(() => buttons.ButtonRow({ action: part } as never));
     assert.match(out, /<div class="field row-button" data-row="general\.check-now#cancel" data-item="general\.check-now#cancel"[^>]*>/);
     assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*>Cancel<\/button>/);
     assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
     // A refused press draws the reason on the part's row, as for a declared action.
     await part.press(async () => true);
-    assert.match(html(() => rows.ButtonRow({ action: part } as never)), /<span class="field-error" role="alert">Nothing was canceled\.<\/span>/);
+    assert.match(html(() => buttons.ButtonRow({ action: part } as never)), /<span class="field-error" role="alert">Nothing was canceled\.<\/span>/);
     // Disabled says why for screen readers only.
     const off = createActionPart(withParts, "cancel", async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { disabled: () => "Already canceled." });
-    const offOut = html(() => rows.ButtonRow({ action: off } as never));
+    const offOut = html(() => buttons.ButtonRow({ action: off } as never));
     assert.ok(hasDisabled(offOut, "button"));
     assert.match(offOut, /<span class="visually-hidden row-why" id="action-general\.check-now#cancel-why">Already canceled\.<\/span>/);
     // Running: its busy word, aria-busy and aria-disabled without native disabled (item 119).
@@ -1354,7 +1355,7 @@ describe("part action row (item 52)", () => {
       return { status: "saved", notes: [] };
     }, noTransport, plainCells, { busy: "Canceling…" });
     const p = running.press(async () => true);
-    const busyOut = html(() => rows.ButtonRow({ action: running } as never));
+    const busyOut = html(() => buttons.ButtonRow({ action: running } as never));
     assert.match(busyOut, /<button[^>]*aria-disabled="true"[^>]*aria-busy="true"[^>]*>Canceling…<\/button>/);
     assert.ok(!hasDisabled(busyOut, "button"), "no native disabled while its own press runs");
     release();
@@ -1362,7 +1363,7 @@ describe("part action row (item 52)", () => {
     // A part with its own question draws its inline confirm with the part's marks (<base>#<key>#confirm/#now/#cancel).
     const retry = createActionPart(withParts, "retry", async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
     void retry.press(() => new Promise<ConfirmAnswer>(() => {}));
-    const confirmOut = html(() => rows.ButtonRow({ action: retry } as never));
+    const confirmOut = html(() => buttons.ButtonRow({ action: retry } as never));
     assert.match(confirmOut, /<div class="confirm" role="group" aria-label="Try Again\?" data-item="general\.check-now#retry#confirm">/);
     assert.match(confirmOut, /<p>Try again\?<\/p>/);
     assert.match(confirmOut, /data-item="general\.check-now#retry#now"[^>]*>Try Again<\/button>/);

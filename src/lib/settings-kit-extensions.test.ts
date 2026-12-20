@@ -22,6 +22,7 @@ import { EXTENSIONS_FORM, installedChanges, installedEntries, installedValueOf, 
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const rowComponents = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const buttons = await importSsr(new URL("../components/form/button-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const html = (f: () => unknown) =>
   renderToString(f as never)
     .replace(/ data-hk="[^"]*"/g, "")

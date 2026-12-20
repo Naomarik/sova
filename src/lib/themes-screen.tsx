@@ -18,7 +18,7 @@ import { CompositeGrid } from "../components/form/composite-grid";
 import { FACT_ROW_DRAWER } from "../components/form/fact-row";
 import { BUTTON_ITEM_DRAWER } from "../components/form/button-item";
 import type { FormWords } from "../components/form/page";
-import { ButtonRow } from "../components/form/rows";
+import { ButtonRow } from "../components/form/button-row";
 import { TypographyPreview } from "../components/TypographySection";
 import { Banner, Chip, CopyButton, Icon } from "../components/ui";
 import { tildePath } from "./format";

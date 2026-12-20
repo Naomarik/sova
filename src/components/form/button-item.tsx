@@ -7,7 +7,7 @@
  */
 import type { JSX } from "solid-js";
 import type { ButtonItemDrawerProps } from "../../../shared/settings-kit";
-import { ButtonRow } from "./rows";
+import { ButtonRow } from "./button-row";
 
 export function ButtonItem(props: ButtonItemDrawerProps): JSX.Element {
   return <ButtonRow action={props.action} hint={props.hint} />;

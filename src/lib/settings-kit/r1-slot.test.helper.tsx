@@ -3,7 +3,7 @@
 // mark and words. Its variants drop the slot (zero) or draw two (two), which R1 must refuse.
 import { GENERAL } from "../../../shared/settings/general";
 import { ActionErrorSlot } from "../../components/form/action-error-slot";
-import { ButtonRow } from "../../components/form/rows";
+import { ButtonRow } from "../../components/form/button-row";
 import { createAction } from "./actions";
 import { plainCells } from "./cells";
 import { TEST_GROUP_DRAWER, TEST_RESET_DRAWER } from "./r1-kit-drawers.test.helper";

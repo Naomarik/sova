@@ -24,6 +24,7 @@ const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const ssr = (url: URL) => importSsr(url, (s: string) => import.meta.resolve(s));
 const rows = await ssr(new URL("../components/form/rows.tsx", import.meta.url));
+const buttons = await ssr(new URL("../components/form/button-row.tsx", import.meta.url));
 const selectRow = await ssr(new URL("../components/form/choice-select.tsx", import.meta.url));
 const optionsFromRow = await ssr(new URL("../components/form/choice-options-from.tsx", import.meta.url));
 const cardsRow = await ssr(new URL("../components/form/choice-cards.tsx", import.meta.url));

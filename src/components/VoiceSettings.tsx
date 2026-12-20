@@ -21,10 +21,7 @@ const LIVE = voiceScreen([_form], pageTransport, solidCells, {
   status: voiceStatus,
   statusError: voiceStatusError,
   adopt: adoptVoice,
-  refresh: async () => {
-    await refreshVoice();
-    return voiceStatus();
-  },
+  refresh: () => refreshVoice().then(voiceStatus),
   log: () => voiceLog(),
 });
 

@@ -29,7 +29,8 @@ import { createExtensionsScreen, type ExtensionsViewSource, type FolderAdd, type
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/extensions";
 import { copyText, home } from "../lib/ui-state";
-import { ButtonRow, ConfirmOptions, readingId, rowReading, SwitchRow } from "./form/rows";
+import { readingId, rowReading, SwitchRow } from "./form/rows";
+import { ButtonRow, ConfirmOptions } from "./form/button-row";
 import { PageView, type FormWords } from "./form/page";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, CopyButton, trapFocus } from "./ui";

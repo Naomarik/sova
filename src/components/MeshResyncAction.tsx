@@ -8,7 +8,7 @@ import type { ActionBinding } from "../../shared/settings-kit";
 import type { Cells } from "../lib/settings-kit/cells";
 import { onMount } from "solid-js";
 import { makeMeshResyncAction, type MeshResyncActionProps } from "../lib/mesh-resync-action";
-import { ButtonRow } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 
 export function MeshResyncAction(props: MeshResyncActionProps & { label: string; onAction?: (action: ActionBinding) => void; cells?: Cells }) {
   const action = makeMeshResyncAction(props, undefined, props.cells);

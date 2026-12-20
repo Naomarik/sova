@@ -21,6 +21,7 @@ const { renderToString } = await import("solid-js/web");
 const ssr = (url: URL) => importSsr(url, (s: string) => import.meta.resolve(s));
 const sheet = await ssr(new URL("./settings-kit/action-error-fixture.test.helper.tsx", import.meta.url));
 const rows = await ssr(new URL("../components/form/rows.tsx", import.meta.url));
+const buttons = await ssr(new URL("../components/form/button-row.tsx", import.meta.url));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -62,7 +63,7 @@ test("item 161: no error draws no slot and no banner; without errorPlacement the
   assert.match(cleanOut, /data-error-placement="slot"/);
   assert.doesNotMatch(cleanOut, /#error|banner-error|role="alert"|field-error/, "no empty banner or mark while the action has no error");
   const action = await failed();
-  const inline = html(() => rows.ButtonRow({ action, label: "Resync Desk" }));
+  const inline = html(() => buttons.ButtonRow({ action, label: "Resync Desk" }));
   assert.match(inline, /<span class="field-error" role="alert">No resync recipe for Desk on This host\.<\/span>/, "left out, the error stays under the button as today");
   assert.doesNotMatch(inline, /data-error-placement="slot"/);
   assert.deepEqual(actionErrorSlotProblems(inline, [action]), [], "a default button row is not a slot-placed one");

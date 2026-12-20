@@ -19,7 +19,7 @@ import {
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PAGE } from "../lib/settings-pages/search";
 import { copyText } from "../lib/ui-state";
-import { ButtonRow } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { PageView, type FormWords } from "./form/page";
 import { Banner } from "./ui";
 import "./SearchSettings.css";

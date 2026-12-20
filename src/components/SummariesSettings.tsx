@@ -23,7 +23,8 @@ import { FALLBACK_SWITCH, SUMMARY_FALLBACK_PART, SUMMARY_PRIMARY_PART } from "..
 import { summarizerIssue } from "../lib/summarizer-form";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords, type MultiFormWords, type OfferRead } from "./form/page";
-import { rowBusy, SwitchRow, ButtonRow } from "./form/rows";
+import { rowBusy, SwitchRow } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { ModelWorkerRow, MODEL_WORKER_ROW_DRAWER } from "./form/model-worker";
 import { FACT_ROW_DRAWER } from "./form/fact-row";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";

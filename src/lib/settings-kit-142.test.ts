@@ -26,6 +26,7 @@ const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const ssr = (url: URL) => importSsr(url, (s: string) => import.meta.resolve(s));
 const rows = await ssr(new URL("../components/form/rows.tsx", import.meta.url));
+const buttons = await ssr(new URL("../components/form/button-row.tsx", import.meta.url));
 const optionsFromRow = await ssr(new URL("../components/form/choice-options-from.tsx", import.meta.url));
 const cardsRow = await ssr(new URL("../components/form/choice-cards.tsx", import.meta.url));
 const rowConfirm = await ssr(new URL("../components/form/row-confirm.tsx", import.meta.url));
@@ -105,11 +106,11 @@ describe("item 142(2): part labels as plain-data templates and declared variants
     assert.equal(make(solo, "go", { place: "Archive" }).decl.label, "Go to Archive");
     // The filled words are drawn by ButtonRow, icon and small look from the part copy too.
     const reset = make(KEYBOARD["keyboard.sets"], "reset", { default: "Alt+N" });
-    const out = html(() => rows.ButtonRow({ action: reset }));
+    const out = html(() => buttons.ButtonRow({ action: reset }));
     assert.match(out, /<button[^>]*class="button button-sm"[^>]*>/);
     assert.match(out, /> ?Back to Alt\+N<\/button>/);
     assert.match(out, /<span class="icon icon-sm"[^>]*aria-hidden="true"/);
-    assert.match(html(() => rows.ButtonRow({ action: make(KEYBOARD["keyboard.sets"], "reset") })), /> ?Reset<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: make(KEYBOARD["keyboard.sets"], "reset") })), /> ?Reset<\/button>/);
   });
 
   test("R1 checks the drawn name equals the filled template or a declared variant, and a placement label can't override it", () => {
@@ -230,11 +231,11 @@ describe("item 142(4): an opt-in focusable declared-disabled ButtonRow", () => {
       return { status: "saved", notes: [] };
     }, noTransport, plainCells, { disabled: () => "Only set left: it can't be deleted." });
     // Left out: the native disabled attribute as before.
-    const native = html(() => rows.ButtonRow({ action: off }));
+    const native = html(() => buttons.ButtonRow({ action: off }));
     assert.ok(hasDisabled(native, "button"));
     assert.equal(attr(native, "button", "aria-disabled"), undefined);
     // Opt-in: focusable — no native disabled, aria-disabled, the declared reason described.
-    const focusable = html(() => rows.ButtonRow({ action: off, focusableWhenDisabled: true }));
+    const focusable = html(() => buttons.ButtonRow({ action: off, focusableWhenDisabled: true }));
     assert.ok(!hasDisabled(focusable, "button"), "stays focusable: no native disabled");
     assert.equal(attr(focusable, "button", "aria-disabled"), "true");
     assert.equal(attr(focusable, "button", "aria-describedby"), `action-${decl.id}-why`);
@@ -355,11 +356,11 @@ describe("item 142(5): optionsFrom — a choice's options from another setting's
 describe("item 142(6): look \"primary\" on a ButtonRow and a part's copy", () => {
   test("ButtonRow look primary draws button-primary beside button and its size; a part's declared look applies and a placement's overrides it", async () => {
     const actionBinding = createAction(KEYBOARD["keyboard.new-set"], saved, noTransport, plainCells);
-    const out = html(() => rows.ButtonRow({ action: actionBinding, label: "Create Set", look: "primary", size: "sm" }));
+    const out = html(() => buttons.ButtonRow({ action: actionBinding, label: "Create Set", look: "primary", size: "sm" }));
     assert.match(out, /<button[^>]*class="button button-primary button-sm"[^>]*>Create Set<\/button>/);
     const part = createActionPart(partAction([{ key: "go", label: "Go", look: "primary" }]), "go", saved, noTransport, plainCells);
-    assert.match(html(() => rows.ButtonRow({ action: part })), /<button[^>]*class="button button-primary"[^>]*>Go<\/button>/);
-    assert.match(html(() => rows.ButtonRow({ action: part, look: "quiet" })), /<button[^>]*class="button button-ghost"[^>]*>Go<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: part })), /<button[^>]*class="button button-primary"[^>]*>Go<\/button>/);
+    assert.match(html(() => buttons.ButtonRow({ action: part, look: "quiet" })), /<button[^>]*class="button button-ghost"[^>]*>Go<\/button>/);
   });
 });
 

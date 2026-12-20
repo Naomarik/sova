@@ -22,7 +22,8 @@ import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
 import { GROUP_DRAWER } from "./form/group";
-import { ButtonRow, rowBusy, SwitchRow, TextRow } from "./form/rows";
+import { rowBusy, SwitchRow, TextRow } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { Chip, CopyButton } from "./ui";
 import "./NotificationsSettings.css";
 

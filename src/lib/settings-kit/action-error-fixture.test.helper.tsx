@@ -3,7 +3,7 @@
 // the .banner-error inside .modal-body, the Resync button in .modal-foot).
 import type { ButtonBinding } from "../../../shared/settings-kit";
 import { ActionErrorSlot } from "../../components/form/action-error-slot";
-import { ButtonRow } from "../../components/form/rows";
+import { ButtonRow } from "../../components/form/button-row";
 
 export function SheetFixture(props: { action: ButtonBinding }) {
   return (

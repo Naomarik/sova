@@ -42,7 +42,8 @@ import { createMcpServersScreen, type FormKeyEvent, type McpViewSource } from ".
 import { createKeyedRows } from "../lib/mcp-servers-rows";
 import { PAGE } from "../lib/settings-pages/mcp-servers";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
-import { AtOnceLines, ButtonRow, TextRow, SwitchRow, readingId, rowBusy } from "./form/rows";
+import { AtOnceLines, TextRow, SwitchRow, readingId, rowBusy } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { PageView, type MultiFormWords } from "./form/page";
 import { Chip, Icon } from "./ui";
 import "./McpServersSettings.css";

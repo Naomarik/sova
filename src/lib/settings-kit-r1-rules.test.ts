@@ -84,6 +84,7 @@ test("R1 reads a box's placeholder as drawn text: a quote of it is said inside t
   const { importSsr } = await import("./align-card-ssr.mjs");
   const { renderToString } = await import("solid-js/web");
   const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const buttons = await importSsr(new URL("../components/form/button-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
   const lists = await importSsr(new URL("../components/form/list-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
   const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const key = await bindForTest("decisions.jev-key", {});
@@ -214,6 +215,7 @@ test("R1: a form not read draws no problem: the kit's boxes, reading or after a 
   const { importSsr } = await import("./align-card-ssr.mjs");
   const { renderToString } = await import("solid-js/web");
   const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const buttons = await importSsr(new URL("../components/form/button-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
   const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   // A number whose rule refuses an empty box, and a text whose rule needs a name: each box is empty while unread.
   const number = await bindForTest("organizations.messages-max", { loaded: false });

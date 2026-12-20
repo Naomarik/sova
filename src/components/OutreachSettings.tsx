@@ -30,7 +30,8 @@ import { createOutreachScreen, offWhen, useOutreachScreen, type OutreachActionKe
 import { PAGE } from "../lib/settings-pages/outreach";
 import { PageView, type FormWords } from "./form/page";
 import { CompositeChoice, type CompositeOption } from "./form/composite-choice";
-import { ButtonRow, ChoiceRow, SwitchRow, TextRow } from "./form/rows";
+import { ChoiceRow, SwitchRow, TextRow } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { Banner, Chip } from "./ui";
 
 /** The words Outreach's form failures are said in: today's two sentences; one banner for the page names the same line. */

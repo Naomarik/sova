@@ -32,7 +32,8 @@ import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding
 import { KeyRecorderRow, type KeyRecorderConfirm } from "../components/form/key-recorder";
 import { RowConfirm } from "../components/form/row-confirm";
 import { ChoiceOptionsFromRow } from "../components/form/choice-options-from";
-import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
+import { readLineId, rowBusy } from "../components/form/rows";
+import { ButtonRow } from "../components/form/button-row";
 import { SearchField, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
 import { formatChord } from "./key-bindings";

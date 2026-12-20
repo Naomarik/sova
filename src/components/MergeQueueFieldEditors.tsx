@@ -9,7 +9,8 @@ import { scanInEffectWords, SCAN_HINT, SCAN_LABEL, SCAN_LEVELS } from "../lib/me
 import { HOW_HINT, HOW_LABEL, inEffectWords, signInWords, suggestionWords } from "../lib/merge-queue-requests";
 import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRow, type ChecksValue } from "../lib/merge-queue-form";
 import { modelWords } from "../lib/merge-queue-words";
-import { ButtonRow, ChoiceRow, rowBusy, ChangedMark } from "./form/rows";
+import { ChoiceRow, rowBusy, ChangedMark } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
 import { NumberRow, SwitchRow } from "./form/rows";
 import { createActionPart } from "../lib/settings-kit/action-part";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";

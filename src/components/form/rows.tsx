@@ -1,6 +1,6 @@
 /**
- * Settings kit rows (gate G1): switch, choice, number, text, fact and button, each over a declared
- * handle from shared/settings-kit/field.ts.
+ * Settings kit rows (gate G1): switch, choice, number, text and fact, each over a declared
+ * handle from shared/settings-kit/field.ts. Buttons and confirms live in ./button-row.tsx.
  *
  * A row never holds its own copy of the value. It reads the label, rule, choices and hint from the
  * declaration and the page's copy (`RowCopy`), and what is typed, the value, the problem, changed,
@@ -18,15 +18,8 @@
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
  * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
  */
-import { createContext, createSignal, For, Show, useContext, type JSX } from "solid-js";
+import { createContext, For, Show, type JSX } from "solid-js";
 import type {
-  ActionBinding,
-  ButtonBinding,
-  ButtonRowProps,
-  ConfirmAnswer,
-  ConfirmAsk,
-  ConfirmOptionAsk,
-  ConfirmQuestion,
   FieldBinding,
   RowBinding,
   OptionCopy,
@@ -35,12 +28,10 @@ import type {
   SaveOutcome,
   UncheckedCopy,
 } from "../../../shared/settings-kit";
-import type { ConfirmGate } from "../../../shared/settings/declare";
-import { actionLook, fillConfirmName, sentence } from "../../lib/settings-kit/action-state";
+import { sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
-import { NumberField, TextArea, TextField } from "./index";
-import { Banner, Icon } from "../ui";
-import type { IconName } from "../../lib/icon-names";
+import { changedId, checkboxChange, NumberField, readLineId, TextArea, TextField } from "./index";
+import { Banner } from "../ui";
 
 /** A choice value as its copy key: "eager", "30", "null". */
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
@@ -66,12 +57,6 @@ export function ChangedMark(props: { fid: string }) {
     </>
   );
 }
-
-/** The id of a row's Changed word, for its control's aria-describedby. */
-export const changedId = (fid: string): string => `${fid}-changed`;
-
-/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
-export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
 
 /**
  * The page's reading state for rows that have no form of their own (a button row): its screen, for the line's id,
@@ -161,18 +146,7 @@ export function controlOff(field: RowBinding<any>): ControlOff {
   return { disabled: true, ariaDisabled: undefined, ignore: true };
 }
 
-/**
- * A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
- * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change.
- */
-export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
-  if (ignore) {
-    box.checked = was;
-    return false;
-  }
-  apply();
-  return true;
-}
+export { changedId, checkboxChange, readLineId };
 
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
 export const atOnceFailure = (field: RowBinding<any>): string | null => {
@@ -544,53 +518,6 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
   );
 }
 
-/** A confirm option's props: the action whose question is open, the options offered, and their values. */
-export interface ConfirmOptionsProps {
-  /** The action's id: each option's mark is `<id>#<key>` (EXT-069: `extensions.remove#delete-data`). */
-  id: string;
-  /** The options the ask offered (ConfirmOptionAsk: key, label, default). */
-  options: readonly ConfirmOptionAsk[];
-  /** Each option's value by key; a key left out is its `default`. */
-  values: Readonly<Record<string, boolean>>;
-  /** A checkbox changed. */
-  onChange(key: string, on: boolean): void;
-  /** While the action runs or the screen is busy: the boxes wait. */
-  disabled?: boolean;
-}
-
-/**
- * The checkboxes a button's confirm asks beside its question. ButtonRow draws them inline, and a screen that shows
- * its own confirm draws them the same way (its `ask` answers `{ yes, options }` from them), so no rebuilt screen
- * draws a raw checkbox. Each is labelled with its declared words, inside `<label class="confirm-option">` carrying
- * `data-item="<action id>#<key>"`, checked by `default` (or the value given).
- */
-export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
-  return (
-    <Show when={props.options.length}>
-      <div class="confirm-options">
-        <For each={props.options}>
-          {(o) => (
-            <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
-              <input
-                type="checkbox"
-                checked={props.values[o.key] ?? o.default}
-                aria-disabled={props.disabled ? "true" : undefined}
-                onClick={(e) => {
-                  if (props.disabled) e.preventDefault();
-                }}
-                onChange={(e) =>
-                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
-                }
-              />
-              <span class="confirm-option-label">{o.label}</span>
-            </label>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
-}
-
 /** A model list's "couldn't check" banner (item 107, contract change 13): plain words in `copy`, drawn under
  * `<id>#options-unchecked` while `failed`, its Check Again calling `retry` exactly once per press. A model row draws it
  * over its `copy.unchecked`; the Editor host draws an editor's over the editor item's `copy.unchecked`.
@@ -620,244 +547,3 @@ export function UncheckedBanner(props: { id: string; copy: UncheckedCopy; failed
   );
 }
 
-/**
- * A button row's extra declared action inside an open confirm (item 65: General's "Read Their Notes"): drawn as its
- * own ButtonRow with its own mark and label from its declaration; its own ask is skipped (it runs where the confirm
- * already is), and it is off while it or the confirm's action runs.
- */
-function confirmActionOf(binding: ActionBinding, parent: ButtonBinding): ActionBinding {
-  return {
-    decl: binding.decl,
-    press: () => binding.press(async () => true),
-    running: () => binding.running(),
-    error: () => binding.error(),
-    disabled: () => binding.disabled() ?? (parent.running() ? "Saving…" : null),
-    asking: () => binding.asking(),
-    typed: () => binding.typed(),
-    input: (raw: string) => binding.input(raw),
-  };
-}
-
-/**
- * One confirm group, drawn by a ButtonRow's inline confirm and by a row-raised confirm (RowConfirm, item 142): the
- * question's lines, the gate's input (item 110), the declared options' checkboxes (item 62), the yes and Cancel
- * buttons, and an optional declared action inside it (confirmAction). Marks: the group `<id>#<question part>` (default
- * "confirm"), yes `<id>#<yes part>` (default "now"), Cancel `<id>#<cancel part>` (default "cancel"), an optional wrapper
- * around the buttons `<id>#<actions part>`; the gate input `<id>#input`.
- */
-export interface ConfirmBoxParts {
-  question?: string;
-  yes?: string;
-  cancel?: string;
-  actions?: string;
-}
-
-export interface ConfirmBoxProps {
-  /** The declaration's id: every mark starts with it. */
-  id: string;
-  /** What is asked now: the question (one line or several), offered options, gate and declared name. */
-  ask: ConfirmAsk;
-  /** The yes button's visible words (the action's label, a placement's confirm word, a row's judge word). */
-  confirmLabel: string;
-  /** The Cancel button's words; left out, "Cancel". */
-  cancelLabel?: string;
-  /** The group's accessible name (already resolved from placement or declaration). */
-  groupName: string;
-  parts?: ConfirmBoxParts;
-  /** The gate's text now and its input handler (item 110). */
-  typed?: string;
-  onTyped?: (raw: string) => void;
-  /** Off while the action runs (the yes waits, its presses ignored). */
-  busy?: boolean;
-  /** A declared action drawn inside the confirm (ButtonRow's confirmAction). */
-  renderExtra?: () => JSX.Element;
-  extraBeforeCancel?: boolean;
-  /** Answered: yes with every option's value and the gate's text; false on Cancel. */
-  onAnswer(answer: ConfirmAnswer): void;
-}
-
-export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
-  const a = props.ask;
-  const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
-  const questionLines = (): readonly string[] => (typeof a.question === "string" ? [a.question] : a.question);
-  const gateOpen = (): boolean => a.gate !== undefined && (props.typed ?? "") !== a.gate.word;
-  const chosenOptions = (): Record<string, boolean> => Object.fromEntries(a.options.map((o) => [o.key, chosen()[o.key] ?? o.default]));
-  const reply = (yes: boolean) => {
-    if (props.busy) return;
-    if (yes && gateOpen()) return;
-    props.onAnswer(yes ? { yes: true, options: chosenOptions(), ...(a.gate ? { typed: props.typed ?? "" } : {}) } : false);
-  };
-  return (
-    <div class="confirm" role="group" aria-label={props.groupName} data-item={`${props.id}#${props.parts?.question ?? "confirm"}`}>
-      <For each={questionLines()}>{(line) => <p>{line}</p>}</For>
-      <Show when={a.gate}>
-        {(g) => (
-          <div data-item={`${props.id}#input`}>
-            <TextField
-              id={`${props.id}-gate`}
-              label={g().label}
-              value={props.typed ?? ""}
-              onInput={(v) => {
-                if (!props.busy) props.onTyped?.(v);
-              }}
-              aria-disabled={props.busy ? "true" : undefined}
-              readOnly={props.busy ? true : undefined}
-            />
-          </div>
-        )}
-      </Show>
-      <ConfirmOptions
-        id={props.id}
-        options={a.options}
-        values={chosen()}
-        onChange={(key, on) => setChosen((c) => ({ ...c, [key]: on }))}
-        disabled={props.busy}
-      />
-      <div class="confirm-actions" data-item={props.parts?.actions !== undefined ? `${props.id}#${props.parts.actions}` : undefined}>
-        <button
-          type="button"
-          class="button"
-          data-item={`${props.id}#${props.parts?.yes ?? "now"}`}
-          disabled={gateOpen()}
-          aria-disabled={props.busy || gateOpen() ? "true" : undefined}
-          onClick={() => reply(true)}
-        >
-          {props.confirmLabel}
-        </button>
-        <Show when={props.extraBeforeCancel === true}>{props.renderExtra?.()}</Show>
-        <button type="button" class="button button-ghost" data-item={`${props.id}#${props.parts?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
-          {props.cancelLabel ?? "Cancel"}
-        </button>
-      </div>
-      <Show when={props.extraBeforeCancel !== true}>{props.renderExtra?.()}</Show>
-    </div>
-  );
-}
-
-/**
- * A button: its declared label, pressed through the binding (which asks the declaration's question
- * first, through the inline confirm below, with its declared options beside it), saying when it is
- * running, why it can't be pressed, and why the last press failed.
- */
-export function ButtonRow(props: ButtonRowProps) {
-  const action: ButtonBinding = props.action;
-  const id = action.decl.id;
-  let answer: ((reply: ConfirmAnswer) => void) | null = null;
-  // The open confirm lives on the binding (item 65): createAction sets asking() before calling this ask, clears it on
-  // the answer, a cancel and the visit's end; a named state opens it by calling action.press with an ask that waits.
-  const ask = (_q: ConfirmQuestion, _options: readonly ConfirmOptionAsk[], _gate?: ConfirmGate) =>
-    new Promise<ConfirmAnswer>((resolve) => {
-      answer = resolve;
-    });
-  const asking = () => action.asking();
-  const press = () => {
-    void action.press(ask);
-  };
-  // While its page reads and it is off, it waits as a field row does: it names the page's one "Not read yet." line,
-  // draws no why line of its own, and its row is busy until the read ends.
-  const page = useContext(PageReading);
-  const reading = () => page !== null && page.reading() && action.disabled() !== null;
-  const why = () => (reading() ? null : action.disabled());
-  const whyId = `action-${id}-why`;
-  // What it says while it runs, and whether the screen leaves it out now (createAction's options).
-  const look = actionLook(action);
-  // Its visible words (item 82: a per-placement label), its accessible name (item 78: a per-row name) and its look
-  // (item 90: base.css classes only; item 142 adds "primary"). Read on each render, so a view's live label words change.
-  const label = (): string => props.label ?? action.decl.label;
-  const name = (): string => props.name ?? label();
-  // Item 139: the button's icon and small look, from the placement or the part declaration (placement wins); item 142:
-  // the look too.
-  const declLook = (): { icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" } =>
-    action.decl as unknown as { icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" };
-  const icon = (): string | undefined => props.icon ?? declLook().icon;
-  const iconSmall = (): boolean => props.iconSmall ?? declLook().iconSmall ?? false;
-  const size = (): "sm" | undefined => props.size ?? declLook().size;
-  const lookName = (): "destructive" | "quiet" | "primary" | undefined => props.look ?? declLook().look;
-  const lookClass = (): string =>
-    `${lookName() === "destructive" ? " button-destructive" : lookName() === "quiet" ? " button-ghost" : lookName() === "primary" ? " button-primary" : ""}${size() === "sm" ? " button-sm" : ""}`;
-  // Item 142: a button off for a declared reason may opt to stay focusable (aria-disabled, the reason described, presses
-  // ignored as item 119 does); left out, it keeps the native disabled attribute.
-  const declaredOff = (): boolean => action.disabled() !== null;
-  const focusableOff = (): boolean => props.focusableWhenDisabled === true && declaredOff();
-  return (
-    <Show when={!look.hidden()}>
-      <div class="field row-button" data-row={id} data-item={id} data-error-placement={props.errorPlacement} aria-busy={reading() ? "true" : undefined}>
-        <div class="cluster">
-          <button
-            type="button"
-            class={`button${lookClass()}`}
-            data-item={props.part ? `${id}#${props.part}` : undefined}
-            title={props.title}
-            aria-label={props.name}
-            disabled={declaredOff() && !focusableOff()}
-            aria-disabled={focusableOff() || (action.disabled() === null && action.running()) ? "true" : undefined}
-            aria-busy={action.running() ? "true" : undefined}
-            aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
-            onClick={() => {
-              if (action.disabled() !== null || action.running()) return;
-              press();
-            }}
-          >
-            <Show when={icon()}>{(name) => <Icon name={name() as IconName} small={iconSmall()} />}</Show>
-            {icon() !== undefined ? " " : null}
-            {action.running() && look.busy ? look.busy : label()}
-          </button>
-        </div>
-        <Show when={props.hint}>
-          <span class="field-hint row-hint">{props.hint}</span>
-        </Show>
-        <Show when={asking()}>
-          {(a) => {
-            const parts = () => props.confirmCopy?.parts;
-            // Item 131: the confirm group's accessible name — this placement's plain-data name (its {…} filled from the
-            // action's values), else the declaration's filled confirmName, else `${name}?` as before.
-            const groupName = (): string => {
-              const own = props.confirmCopy?.name;
-              if (own !== undefined) return fillConfirmName(action, own);
-              const declared = a().name;
-              return declared !== undefined ? declared : `${name()}?`;
-            };
-            const Extra = () => <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>;
-            return (
-              <ConfirmBox
-                id={id}
-                ask={a()}
-                confirmLabel={props.confirmCopy?.confirm ?? label()}
-                cancelLabel={props.confirmCopy?.cancel}
-                groupName={groupName()}
-                parts={parts()}
-                typed={action.typed()}
-                onTyped={(raw) => {
-                  if (!action.running()) action.input(raw);
-                }}
-                busy={action.running()}
-                renderExtra={props.confirmAction ? Extra : undefined}
-                extraBeforeCancel={props.confirmActionBeforeCancel === true}
-                onAnswer={(reply) => {
-                  const resolve = answer;
-                  answer = null;
-                  resolve?.(reply);
-                }}
-              />
-            );
-          }}
-        </Show>
-        {/* Item 161: errorPlacement "slot" leaves the failure to the screen's ActionErrorSlot (marked <id>#error). */}
-        <Show when={props.errorPlacement === "slot" ? null : action.error()}>
-          {(err) => (
-            <span class="field-error" role="alert">
-              {err().message}
-            </span>
-          )}
-        </Show>
-        <Show when={why()}>
-          {(w) => (
-            <span class="visually-hidden row-why" id={whyId}>
-              {w()}
-            </span>
-          )}
-        </Show>
-      </div>
-    </Show>
-  );
-}

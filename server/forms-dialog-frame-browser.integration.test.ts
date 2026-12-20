@@ -1473,6 +1473,26 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
   });
 
+  test("Keyboard keeps keys beside their descriptions on wide rows and above them on narrow ones", async () => {
+    await open("keyboard");
+    const row = page.locator("#settings-panel-keyboard .kb-row").first();
+    await row.waitFor();
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await row.evaluate((el) => {
+        const key = el.querySelector("button")!.getBoundingClientRect();
+        const hint = el.querySelector(".row-hint")!.getBoundingClientRect();
+        const panel = el.closest(".settings-panel")!;
+        return { width: innerWidth, height: el.clientHeight, tap: key.height, beside: key.left >= hint.right, above: key.bottom <= hint.top, overflow: panel.scrollWidth - panel.clientWidth };
+      });
+      assert.equal(m.width, width);
+      assert.equal(m.overflow, 0);
+      assert.ok(m.tap >= 44);
+      if (width === 1440) assert.ok(m.beside && m.height <= 64, `one compact row: ${JSON.stringify(m)}`);
+      else assert.ok(m.above);
+    }
+  });
+
   test("Keyboard's Delete Set confirm takes its own full-width row below the set actions, with its card border", async () => {
     await page.setViewportSize({ width: 900, height: 700 });
     await page.goto("about:blank");

@@ -72,6 +72,40 @@ const openProject = async (): Promise<void> => {
 };
 
 describe("Settings → Merge Queue in the browser", { timeout: 240_000, skip }, () => {
+  test("the project picker and landing cards use all the space not taken by Proposed changes", async () => {
+    await openProject();
+    const bounds = () => panel().evaluate((el) => {
+      const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+      return {
+        width: innerWidth,
+        available: box(".settings-page").width,
+        project: box(".mqs-project select").width,
+        card: box(".mq-landhow .choice").width,
+        proposed: box('[data-section="proposed"]').width,
+        overflow: el.scrollWidth - el.clientWidth,
+      };
+    });
+    const toggle = panel().locator('[data-item="merge-queue.squash"] label.toggle');
+    for (const width of [1440, 900, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      const m = await bounds();
+      assert.equal(m.width, width);
+      assert.equal(m.proposed, 0);
+      assert.equal(m.overflow, 0);
+      for (const w of [m.card, m.project]) assert.ok(Math.abs(m.available - w) <= 1, `no unused column: ${JSON.stringify(m)}`);
+      await toggle.click();
+      await panel().locator(".mq-proposed").waitFor();
+      const staged = await bounds();
+      assert.equal(staged.overflow, 0);
+      assert.ok(staged.proposed > 0);
+      if (width === 1440) assert.ok(staged.card + staged.proposed <= m.available, "space for a separate summary");
+      else assert.equal(staged.card, m.card, "a stacked summary leaves the form full width");
+      await toggle.click();
+      await panel().locator(".mq-proposed").waitFor({ state: "hidden" });
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+  });
+
   test("Confirm the save sends one request with today's body and commits the merge section", async () => {
     await openProject();
     const before = Number(execFileSync("git", ["-C", root, "rev-list", "--count", "master"], { encoding: "utf8" }).trim());
@@ -195,7 +229,8 @@ describe("Settings → Merge Queue in the browser", { timeout: 240_000, skip }, 
         async () =>
           page.evaluate(() => {
             const p = document.querySelector("#settings-panel-merge-queue .settings-page");
-            return !!p && !p.querySelector('[aria-busy="true"]') && !/Not read yet\./.test(p.textContent ?? "");
+            return !!p && !p.matches('[aria-busy="true"]') && !p.querySelector('[aria-busy="true"]') &&
+              !p.querySelector('[data-item="frame:merge-queue#loading"]') && !/Not read yet\./.test(p.textContent ?? "");
           }),
         15_000,
         () =>

@@ -162,6 +162,27 @@ test("the find index's built closure must hold no src/components/form/** module"
   assert.deepEqual(findIndexFormProblems(manifest.graph, new Set(["/assets/find-part.js"])), [], "form modules already on the first load are not added by the find index");
 });
 
+test("the size guard validates a save trigger's declared setting and rule", async () => {
+  const entry = (edit: { setting: string; value: unknown }) => ({
+    "src/components/AlignmentScreen.tsx:./Action": {
+      screen: "alignment",
+      world: "src/lib/alignment-world.test.helper.ts",
+      addresses: [],
+      click: { save: { edit } },
+    },
+  });
+  const badSetting = addressFixture({ source: MARKED_SOURCE, registry: entry({ setting: "alignment.nope", value: true }) });
+  await assert.rejects(
+    measureSettings(badSetting, badSetting),
+    /user-action registry entry "src\/components\/AlignmentScreen\.tsx:\.\/Action": save edit for "alignment\.nope" on screen "alignment": setting is not declared on screen "alignment"/,
+  );
+  const badValue = addressFixture({ source: MARKED_SOURCE, registry: entry({ setting: "alignment.review", value: "yes" }) });
+  await assert.rejects(
+    measureSettings(badValue, badValue),
+    /save edit for "alignment\.review" on screen "alignment": value does not pass its declared rule/,
+  );
+});
+
 test("measureSettings enforces the find-index guard over the build graph", async () => {
   const dist = settingsFixture();
   const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {
@@ -586,7 +607,7 @@ test("a user-action registry entry must name its screen, its addresses and exact
   const cases: [Record<string, unknown>, RegExp][] = [
     [{ addresses: [], click: { text: "Load" } }, /has no screen: name the Settings screen it belongs to/],
     [{ screen: "alignment", click: { text: "Load" } }, /addresses must be a list of openable address hashes/],
-    [{ screen: "alignment", addresses: [] }, /has no click target: add "click": \{ "mark": "<data-item mark>" \} or \{ "text": "<visible label>" \}/],
+    [{ screen: "alignment", addresses: [] }, /has no click target: add "click": \{ "mark": "<data-item mark>" \}, \{ "text": "<visible label>" \} or \{ "save": \{ "edit": \{ "setting": "<declared setting id>", "value": <a valid value> \} \} \}/],
     [{ screen: "alignment", addresses: [], click: {} }, /click must name exactly one target/],
     [{ screen: "alignment", addresses: [], click: { mark: "m", text: "t" } }, /click must name exactly one target/],
     [{ screen: "bogus", addresses: [], click: { text: "Load" } }, /names screen "bogus", which is not one of the Settings screens/],

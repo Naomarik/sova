@@ -23,7 +23,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
-import { validateUserActionWorld, type ProofClick, type ProofSpec } from "../../../scripts/user-action-proofs";
+import { sameClickTarget, validateUserActionWorld, type ProofClick, type ProofSpec } from "../../../scripts/user-action-proofs";
+import { validateSaveEdit } from "../../../scripts/save-trigger";
+import type { Decl } from "../../../shared/settings/declare";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", ".json", "/index.tsx", "/index.ts"];
@@ -314,6 +316,108 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
   if (root && !containsNode(root, node)) return;
   fire(["onPointerUp", "onpointerup"], "pointerup");
   fire(["onClick", "onclick"], "click");
+}
+
+/** Fires a DOM event's handlers from `node` upward, with currentTarget set at each node (test DOM only). */
+function fireDomEvent(node: DomNode, names: readonly string[], extra: Record<string, unknown> = {}): void {
+  let stopped = false;
+  const ev: Record<string, unknown> = {
+    type: names[names.length - 1],
+    target: node,
+    ...extra,
+    defaultPrevented: false,
+    preventDefault() {},
+    stopPropagation() {
+      stopped = true;
+    },
+    stopImmediatePropagation() {
+      stopped = true;
+    },
+  };
+  for (let cur: DomNode | null | undefined = node; cur && !stopped; cur = cur.parent ?? null) {
+    ev.currentTarget = cur;
+    for (const name of names) {
+      const h = cur.props?.[name] as ((e: unknown) => void) | undefined;
+      if (typeof h === "function") h(ev);
+      if (stopped) break;
+    }
+  }
+}
+
+const rowKeyOf = (value: unknown): string => (value === null ? "null" : String(value));
+
+/** Edits a declared setting through its row's own real control handler (the page's form binding), never a store write. */
+function editRowValue(root: DomNode, setting: string, decl: Decl, value: unknown): { ok: true } | { ok: false; error: string } {
+  if (decl.kind === "action" || decl.kind === "fact") return { ok: false, error: `setting "${setting}" is a ${decl.kind}, not an editable setting` };
+  const rows = findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === setting);
+  const row = rows.find((r) =>
+    findAll(r, (n) => n.kind === "el" && ["input", "select", "textarea", "button"].includes(n.tag ?? "")).length > 0,
+  );
+  if (!row) return { ok: false, error: `no row with data-item "${setting}" carrying a control` };
+  if (hiddenOf(row)) return { ok: false, error: `the row for "${setting}" is hidden` };
+  const controls = findAll(row, (n) => n.kind === "el" && ["input", "select", "textarea"].includes(n.tag ?? "") && !hiddenOf(n));
+  if (!controls.length) {
+    const buttons = findAll(row, (n) => n.kind === "el" && n.tag === "button" && !hiddenOf(n) && !disabledOf(n));
+    if (buttons.length === 1) {
+      const button = buttons[0]!;
+      fireDomEvent(button, ["onClick", "onclick"], { target: button });
+      return { ok: true };
+    }
+    return { ok: false, error: `the row for "${setting}" draws no control${buttons.length ? ` (${buttons.length} buttons, ambiguous)` : ""}` };
+  }
+  const enabled = controls.filter((n) => !disabledOf(n));
+  if (!enabled.length) return { ok: false, error: `the control for "${setting}" is disabled or hidden` };
+  const setChecked = (node: DomNode, checked: boolean) => {
+    (node as unknown as Record<string, unknown>).checked = checked;
+    fireDomEvent(node, ["onChange", "onchange"], { checked });
+  };
+  if (decl.kind === "switch") {
+    const boxes = enabled.filter((n) => n.tag === "input" && (String(n.props?.type ?? "").toLowerCase() === "checkbox" || String(n.props?.role ?? "") === "switch"));
+    if (boxes.length !== 1) return { ok: false, error: `the row for "${setting}" draws ${boxes.length} switch controls` };
+    if (typeof value !== "boolean") return { ok: false, error: `switch edit value for "${setting}" must be true or false` };
+    setChecked(boxes[0]!, value);
+    return { ok: true };
+  }
+  if (decl.kind === "choice") {
+    const key = rowKeyOf(value);
+    const radios = enabled.filter((n) => n.tag === "input" && String(n.props?.type ?? "").toLowerCase() === "radio");
+    if (radios.length) {
+      const match = radios.find((n) => String(n.props?.value ?? n.value ?? "") === key);
+      if (!match) return { ok: false, error: `no choice control for value ${JSON.stringify(value)} in row "${setting}"` };
+      setChecked(match, true);
+      return { ok: true };
+    }
+    const select = enabled.find((n) => n.tag === "select");
+    if (select) {
+      select.value = key;
+      fireDomEvent(select, ["onChange", "onchange"], { value: key });
+      return { ok: true };
+    }
+    return { ok: false, error: `the row for "${setting}" draws no choice control` };
+  }
+  if (decl.kind === "number" || decl.kind === "text") {
+    const box = enabled.find((n) => n.tag === "input" || n.tag === "textarea");
+    if (!box) return { ok: false, error: `the row for "${setting}" draws no box` };
+    const scale = "scale" in decl && typeof (decl as { scale?: unknown }).scale === "number" ? (decl as { scale: number }).scale : 1;
+    const raw = decl.kind === "number" ? (typeof value === "number" ? String(value / scale) : String(value)) : value === null ? "" : String(value);
+    box.value = raw;
+    fireDomEvent(box, ["onInput", "oninput"], { value: raw });
+    return { ok: true };
+  }
+  const control = enabled[0]!;
+  if (control.tag === "select") {
+    control.value = rowKeyOf(value);
+    fireDomEvent(control, ["onChange", "onchange"], { value: control.value });
+    return { ok: true };
+  }
+  if (control.tag === "input" && ["checkbox", "radio"].includes(String(control.props?.type ?? "").toLowerCase())) {
+    setChecked(control, Boolean(value));
+    return { ok: true };
+  }
+  const raw = value === null || value === undefined ? "" : String(value);
+  control.value = raw;
+  fireDomEvent(control, ["onInput", "oninput"], { value: raw });
+  return { ok: true };
 }
 
 /** Resolves a click target strictly (FR1-R5/R6): exact mark or exact accessible name, a real control, enabled and visible. */
@@ -890,13 +994,14 @@ export async function proveUserActions(
     for (const other of entry.click.loads ?? []) {
       const otherEntry = entryByKey.get(other);
       if (!otherEntry) throw new Error(`user-action proof for ${spec.screen} failed: entry "${entry.key}" click.loads names "${other}", which is not a user-action import in this proof`);
-      if ((entry.click.mark ?? null) !== (otherEntry.click.mark ?? null) || (entry.click.text ?? null) !== (otherEntry.click.text ?? null)) {
+      if (!sameClickTarget(entry.click, otherEntry.click)) {
         throw new Error(`user-action proof for ${spec.screen} failed: entry "${entry.key}" click.loads names "${other}", whose click target differs: list only entries sharing this click target`);
       }
     }
   }
   const worldFile = join(sourceRoot, spec.world);
   if (!existsSync(worldFile)) throw new Error(`user-action proof for ${spec.screen} failed: user-action world fixture "${spec.world}" does not exist under the source root`);
+  const draftFile = existsSync(join(sourceRoot, "src/lib/settings-draft.ts")) ? join(sourceRoot, "src/lib/settings-draft.ts") : join(REPO_ROOT, "src/lib/settings-draft.ts");
   const priorDocument = (globalThis as Record<string, unknown>).document;
   const failures: string[] = [];
   let activeRealm: Realm | null = null;
@@ -943,7 +1048,7 @@ export async function proveUserActions(
     }
     realm.dispose();
   };
-  const mount = async (address: string): Promise<{ realm: Realm; root: DomNode }> => {
+  const mount = async (address: string): Promise<{ realm: Realm; root: DomNode; decls: readonly Decl[] }> => {
     await unmount();
     const realm = createRealm({ compiler: patched, host, sourceRoot, worldFile, worldLabel: spec.world });
     activeRealm = realm;
@@ -964,8 +1069,10 @@ export async function proveUserActions(
       const screens = mod.screens ?? {};
       openAddress(nav, spec.screen, address);
       const render = host.shim.render as (code: () => unknown, node: DomNode) => () => void;
+      let decls: readonly Decl[] = [];
       if (screens.screenChunks?.load) {
-        const chunk = await screens.screenChunks.load(spec.screen);
+        const chunk = (await screens.screenChunks.load(spec.screen)) as { view(ctx: unknown): unknown; decls?: readonly Decl[] };
+        decls = Array.isArray(chunk.decls) ? chunk.decls : [];
         disposeMount = (r) => render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
         // Render on the realm's document; render itself is the host universal renderer.
         disposeMount = (() => {
@@ -981,7 +1088,7 @@ export async function proveUserActions(
       await settleRealm(realm);
       noteHook(realm);
       if (realm.errors.length) failures.push(...realm.errors.map((e) => `realm error at ${address}: ${e}`));
-      return { realm, root };
+      return { realm, root, decls };
     } catch (err) {
       realm.errors.push(err instanceof Error ? err.message : String(err));
       await unmount();
@@ -1011,6 +1118,94 @@ export async function proveUserActions(
     }
     const plain = `#/settings/${spec.screen}`;
     for (const entry of spec.entries) {
+      if (entry.click.save) {
+        const edit = entry.click.save.edit;
+        const candidates = [plain, ...entry.addresses.filter((a) => a !== plain)];
+        let proved = false;
+        let lastDetail = "";
+        for (const address of candidates) {
+          try {
+            const { realm, root, decls } = await mount(address);
+            const validation = validateSaveEdit(spec.screen, edit, decls);
+            if (validation) {
+              lastDetail = validation;
+              await unmount();
+              continue;
+            }
+            if (realm.recorded.has(entry.target)) {
+              lastDetail = `user-action chunk "${entry.key}" (${entry.target}) loaded at ${address} before Save Changes`;
+              await unmount();
+              continue;
+            }
+            const decl = decls.find((d) => d.id === edit.setting)!;
+            const edited = editRowValue(root, edit.setting, decl, edit.value);
+            if (!edited.ok) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address}: ${edited.error}`;
+              await unmount();
+              continue;
+            }
+            for (let i = 0; i < 8; i++) await micro();
+            if (realm.recorded.has(entry.target)) {
+              lastDetail = `user-action chunk "${entry.key}" (${entry.target}) loaded on the edit at ${address} before Save Changes`;
+              await unmount();
+              continue;
+            }
+            const draftMod = realm.run(draftFile) as { dirtyForms?: () => unknown[]; saveAllDrafts?: () => Promise<unknown> };
+            if (typeof draftMod.dirtyForms !== "function" || typeof draftMod.saveAllDrafts !== "function") {
+              lastDetail = `settings-draft (${draftFile}) does not export dirtyForms and saveAllDrafts for the footer's Save Changes`;
+              await unmount();
+              continue;
+            }
+            const dirty = draftMod.dirtyForms();
+            if (!Array.isArray(dirty) || dirty.length === 0) {
+              lastDetail = `editing ${JSON.stringify(edit)} at ${address} did not put a form in the footer's dirty list`;
+              await unmount();
+              continue;
+            }
+            const beforeSave = new Set(realm.recorded);
+            await draftMod.saveAllDrafts();
+            await settleRealm(realm);
+            noteHook(realm);
+            if (!realm.recorded.has(entry.target)) {
+              lastDetail = `pressing Save Changes (settings-draft saveAllDrafts) at ${address} after editing ${JSON.stringify(edit)} did not load ${entry.target}`;
+              await unmount();
+              continue;
+            }
+            const newly = [...realm.recorded].filter((k) => !beforeSave.has(k));
+            const extraTargets = new Set(newly.filter((k) => k !== entry.target));
+            const listedKeys = entry.click.loads ?? [];
+            const listedTargets = new Map(listedKeys.map((k) => [entryByKey.get(k)!.target, k] as const));
+            const unexpected = [...extraTargets].filter((t) => !listedTargets.has(t));
+            const notLoaded = [...listedTargets.entries()].filter(([t]) => !extraTargets.has(t));
+            if (unexpected.length || notLoaded.length) {
+              const parts: string[] = [];
+              if (unexpected.length) {
+                const named = unexpected
+                  .map((k) => {
+                    const owners = spec.entries.filter((e) => e.target === k);
+                    return owners.length ? `"${owners[0]!.key}" (${k})` : k;
+                  })
+                  .join(", ");
+                parts.push(`also loaded user-action chunk(s) ${named} not listed in click.loads`);
+              }
+              if (notLoaded.length) {
+                parts.push(`click.loads listed ${notLoaded.map(([, key]) => `"${key}"`).join(", ")} but the save did not load ${notLoaded.length === 1 ? "it" : "them"}`);
+              }
+              lastDetail = `pressing Save Changes at ${address} after editing ${JSON.stringify(edit)}: ${parts.join("; ")} (click.loads must equal exactly the extra entries the save loads)`;
+              await unmount();
+              continue;
+            }
+            proved = true;
+            await unmount();
+            break;
+          } catch (err) {
+            lastDetail = `pressing Save Changes after editing ${JSON.stringify(edit)} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`;
+            await unmount();
+          }
+        }
+        if (!proved) failures.push(`user-action import "${entry.key}": ${lastDetail}`);
+        continue;
+      }
       // A part legitimately loaded at one of its listed addresses is proven there, without a click.
       if (entry.addresses.length > 0 && (loadedAt.get(entry.key)?.size ?? 0) > 0) continue;
       const candidates = [plain, ...entry.addresses.filter((a) => a !== plain)];

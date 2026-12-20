@@ -5,14 +5,15 @@
 // and rejects a marked import at module scope or one that runs at mount.
 // Time: ~2-3 s fresh: each fixture compiles its small Solid .tsx graph once per test (Babel + esbuild).
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { proveUserActions } from "./user-action-proof.test.helper";
 import type { ProofEntry } from "../../../scripts/user-action-proofs";
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const NAV = resolve(dirname(fileURLToPath(import.meta.url)), "../settings-nav.ts");
 const ADDRESSES = ["#/settings/alignment", "#/settings/alignment/section/review"];
 
@@ -538,4 +539,140 @@ function Probe() {
 `,
   });
   await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [] }, { sourceRoot: cleared.root, entry: cleared.entry });
+});
+
+
+/** A real Kit form and real footer save-all path in a fixture tree: the edit goes through a row control bound to
+    `createForm`'s field, the Save goes through settings-draft's `saveAllDrafts`, and the write imports the marked
+    save-part in the mode under test (eager at mount, never, or inside the save's write). */
+function saveFixture(mode: "eager" | "never" | "save") {
+  const root = mkdtempSync(join(tmpdir(), "ua-proof-save-"));
+  mkdirSync(join(root, "src/lib"), { recursive: true });
+  writeFileSync(join(root, "world.test.helper.ts"), "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  writeFileSync(join(root, "save-part.tsx"), "export const apply = (v: boolean) => v;\n");
+  writeFileSync(
+    join(root, "src/lib/settings-draft.ts"),
+    `const forms = [];
+export function joinFooter(form) { forms.push(form); return () => {}; }
+export function dirtyForms() { return forms.filter((f) => f.dirty()); }
+export async function saveAllDrafts() {
+  const fs = dirtyForms();
+  const done = await Promise.all(fs.map(async (f) => ({ f, out: await f.save() })));
+  return { saved: done.filter((d) => d.out && d.out.status === "saved").map((d) => d.f), failed: done.filter((d) => d.out && (d.out.status === "failed" || d.out.status === "refused")).map((d) => d.f) };
+}
+`,
+  );
+  const formUrl = pathToFileURL(join(ROOT, "src/lib/settings-kit/form.ts")).href;
+  const declUrl = pathToFileURL(join(ROOT, "src/lib/settings-kit/declarations.ts")).href;
+  const solidUrl = pathToFileURL(join(ROOT, "src/lib/settings-kit/solid.ts")).href;
+  const mountLoad = mode === "eager" ? 'void import(/* user-action */ "./save-part"); ' : "";
+  const writeBody =
+    mode === "never"
+      ? 'return { ok: true, read: { values: { "alignment.review": next["alignment.review"] } } };'
+      : 'const mod = await import(/* user-action */ "./save-part");\n        return { ok: true, read: { values: { "alignment.review": mod.apply(next["alignment.review"]) } } };';
+  const probe = `import { onMount } from "solid-js";
+import { createForm } from ${JSON.stringify(formUrl)};
+import { knowDeclarations } from ${JSON.stringify(declUrl)};
+import { solidCells } from ${JSON.stringify(solidUrl)};
+import { joinFooter } from "./src/lib/settings-draft";
+
+const DECL = {
+  id: "alignment.review",
+  kind: "switch",
+  label: "Adversarial review",
+  words: ["review"],
+  aliases: [],
+  default: false,
+  store: "web",
+  key: "alignment.review",
+  save: "staged",
+  followers: [],
+};
+knowDeclarations({ "alignment.review": DECL });
+const transport = async () => Response.json({});
+const form = createForm(
+  {
+    screen: "alignment",
+    label: "Alignment",
+    save: "staged",
+    settings: ["alignment.review"],
+    read: async () => ({ values: { "alignment.review": false } }),
+    write: async (t, next) => {
+        ${writeBody}
+    },
+  },
+  transport,
+  solidCells,
+);
+joinFooter(form);
+function View() {
+  const field = form.field("alignment.review");
+  onMount(() => { ${mountLoad}void form.load(); });
+  return (
+    <div data-item="alignment.review">
+      <input type="checkbox" role="switch" checked={field.value() === true} onChange={(e) => field.pick(e.currentTarget.checked)} />
+    </div>
+  );
+}
+export const screenChunks = { load: async () => ({ view: () => <View />, decls: [DECL] }) };
+`;
+  writeFileSync(join(root, "screens.tsx"), probe);
+  const entrySource = `export * as nav from ${JSON.stringify(NAV)};\nexport * as screens from "./screens.tsx";\n`;
+  return { root, entry: { source: entrySource, path: join(root, "entry.ts") } };
+}
+
+function saveEntry(edit: { setting: string; value: unknown }, extra: Partial<ProofEntry> = {}): ProofEntry {
+  return {
+    key: "screens.tsx:./save-part",
+    spec: "./save-part",
+    target: "save-part.tsx",
+    addresses: [],
+    click: { save: { edit } },
+    ...extra,
+  };
+}
+
+test("FR-4 save trigger: the edit goes through the row's form binding and the footer's save-all path, and the chunk loads AT Save", async () => {
+  const f = saveFixture("save");
+  await proveUserActions(
+    { screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [saveEntry({ setting: "alignment.review", value: true })] },
+    { sourceRoot: f.root, entry: f.entry },
+  );
+});
+
+test("FR-4 red fixtures: a chunk the save path loads eagerly fails, and a save path that never loads the chunk fails", async () => {
+  const eager = saveFixture("eager");
+  await assert.rejects(
+    proveUserActions(
+      { screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [saveEntry({ setting: "alignment.review", value: true })] },
+      { sourceRoot: eager.root, entry: eager.entry },
+    ),
+    /loaded when mounted at #\/settings\/alignment|before Save Changes/,
+  );
+  const never = saveFixture("never");
+  await assert.rejects(
+    proveUserActions(
+      { screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [saveEntry({ setting: "alignment.review", value: true })] },
+      { sourceRoot: never.root, entry: never.entry },
+    ),
+    /pressing Save Changes .* did not load save-part\.tsx/,
+  );
+});
+
+test("FR-4 runtime validation: the save edit's setting must be declared on the screen and its value must pass its rule", async () => {
+  const f = saveFixture("save");
+  await assert.rejects(
+    proveUserActions(
+      { screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [saveEntry({ setting: "alignment.nope", value: true })] },
+      { sourceRoot: f.root, entry: f.entry },
+    ),
+    /save edit for "alignment\.nope" on screen "alignment": setting is not declared on screen "alignment"/,
+  );
+  await assert.rejects(
+    proveUserActions(
+      { screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [saveEntry({ setting: "alignment.review", value: "yes" })] },
+      { sourceRoot: f.root, entry: f.entry },
+    ),
+    /save edit for "alignment\.review" on screen "alignment": value does not pass its declared rule/,
+  );
 });

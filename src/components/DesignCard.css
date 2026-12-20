@@ -107,7 +107,17 @@
 .design-toggle-inline { justify-content: flex-start; }
 /* The model picker. Every row is one fixed height and every changing word is cut to one line, so a tick
    changes words, never sizes; opening a section, or searching, only adds or takes away what is below. */
-.design-pick-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); height: var(--control-md); }
+/* The Creative Director, Effort for All and Find a model. The effort menu's trigger is one width whatever it says, so
+   a pick never moves the search beside it. */
+.design-pick-bar { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); gap: var(--space-3); height: var(--control-md); }
+.design-pick-effort { display: flex; align-items: center; min-width: 0; }
+.design-pick-effort-button { width: 9.5rem; justify-content: space-between; }
+.design-pick-effort-button .action-menu-text { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Past Setup the Creative Director's model is shown, not offered: a name, no menu. */
+.design-pick-coord-fixed { flex: 1 1 0; min-width: 0; font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* After Start Creative Director, the picks as a section of the card. Once the designs start its controls are drawn
+   disabled: the rows still open on a click, to read. */
+.design-picks-note { margin-top: var(--space-1); }
 /* Models: one closed row (the designers, the Creative Director under them, the count); open, its panel holds the
    Creative Director menu and Find a model on a quiet band, then the providers, then one quiet line. */
 .design-section-head.design-models-head { height: auto; min-height: 56px; }
@@ -129,7 +139,8 @@
 .design-pick-coord-button .action-menu-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .design-model-search { min-width: 0; margin: 0; gap: 0; }
 @container design-card (max-width: 480px) {
-  .design-pick-bar { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--control-md) var(--control-md); height: calc(2 * var(--control-md) + var(--space-2)); gap: var(--space-2); }
+  .design-pick-bar { grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: var(--control-md) var(--control-md); height: calc(2 * var(--control-md) + var(--space-2)); gap: var(--space-2); }
+  .design-pick-coord { grid-column: 1 / -1; }
   /* A phone keeps the names and drops the count, and lets the names take up to 3 lines, each designer whole. */
   .design-models-count { display: none; }
   .design-section-open.design-models-open { grid-template-columns: minmax(0, 1fr) 16px; }
@@ -194,17 +205,21 @@
 .transcript-wrap[data-design-pinned] > .jump-latest,
 .transcript-wrap[data-design-pinned] > .chat-wait-note,
 .transcript-wrap[data-design-pinned] > .focus-toggle { translate: 0 calc(-1 * var(--design-pinned-h, 0px)); }
-/* After Start: the Creative Director's status and the way into its chat. One height whatever it says. */
+/* After Start: the Creative Director's status and the way into its chat. One height whatever it says: with no note the
+   name and its status sit alone on the centre line, with one the two lines centre together. */
 .design-run-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: var(--space-3); min-height: 68px; box-sizing: border-box; }
 .design-run-foot-line { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .design-run-foot-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; }
 .design-run-foot-name .chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .design-run-foot-note { height: 18px; line-height: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .design-run-foot-note p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.design-run-foot-note[data-empty] { display: none; }
 .design-run-chat { flex: none; }
 @container design-card (max-width: 600px) {
   .design-run-foot { flex-direction: column; align-items: stretch; gap: var(--space-2); }
   .design-run-chat { width: 100%; }
+  /* Stacked, the note's line keeps its room, so a note coming never moves the button. */
+  .design-run-foot-note[data-empty] { display: block; }
 }
 .design-setup-summary { display: flex; flex-direction: column; justify-content: center; font-size: var(--fs-caption); line-height: var(--lh-caption); min-width: 0; flex: 1 1 0; }
 .design-setup-summary > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

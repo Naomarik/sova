@@ -155,7 +155,7 @@ const kept = new Map<string, SetupOpenState>();
 /**
  * A card's open rows, kept by `key` (a run and where its pickers are drawn) for as long as the page is up: the card is
  * drawn again when it moves down the chat (a chat's change to it), and it opens as it was left. `modelsOpen` is where
- * the Models row starts the first time (open behind the brief's Change).
+ * the Models row starts the first time.
  */
 export function setupOpenState(key: string, modelsOpen = false): SetupOpenState {
   const held = kept.get(key);

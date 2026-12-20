@@ -10,7 +10,7 @@ import type { DesignOpener } from "../lib/design-history";
 import { createPageSlots } from "../lib/design-page-slots";
 import { designPageText, type DesignStore } from "../lib/design-store";
 import { createDesignWaits } from "../lib/design-waits";
-import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
+import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designEffortWord, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
 import { DesignActionsMenu, designStatusTone, DesignTiles, designGrid, designWaiting, type DesignOpenTarget } from "./DesignCard";
 import { DesignCoordinatorPanel, DesignMessageBox } from "./DesignCoordinator";
 import { DesignSealedFrame, DesignStreamFrame } from "./DesignFrame";
@@ -192,8 +192,8 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
           <h2 class="design-open-title">{title()}</h2>
           <Show when={d()}>
             {(x) => (
-              <span class={`text-caption design-open-meta${actError() ? " field-error" : " text-muted"}`} role={actError() ? "alert" : undefined} title={headNote(x()) || designMeta(x())}>
-                {headNote(x()) || designMeta(x())}
+              <span class={`text-caption design-open-meta${actError() ? " field-error" : " text-muted"}`} role={actError() ? "alert" : undefined} title={headNote(x()) || designMeta(x(), undefined, designEffortWord(x(), props.store.view()))}>
+                {headNote(x()) || designMeta(x(), undefined, designEffortWord(x(), props.store.view()))}
                 <Show when={x().parents.length && !headNote(x())}> · {parentsLine(x().parents)}</Show>
               </span>
             )}

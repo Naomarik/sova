@@ -5,7 +5,7 @@ import type { DesignRecord, DesignSetup } from "../../shared/design";
 import { waitingSentence } from "../../shared/provider-limits";
 import type { LiveTool } from "./live";
 import { designFold, liveDesignCalls, newestDesignRows, normalizeDesignCard } from "./design-rows";
-import { designModelName, effortLabel, leftOutLine, leftOutSentence, modelsSummary, setEffort } from "./design-ui";
+import { designEffortWord, designModelName, effortAllMissing, effortForAll, effortLabel, leftOutLine, leftOutSentence, modelsSummary, setEffort, setEffortAll } from "./design-ui";
 import { batchLine, briefTitle, lookbookTitle, canShuffle, designSections, pairsLine, setCombine, shufflePairs, tickedLine, toggleLayout, searchModels, sectionSummary, designFixLine, designCanOpen, designHoldEnds, designIsBusy, designMeta, designOpenFollowsLive, designNoteLine, designUnchangedLine, designStatusWord, designQueuedLine, designReadsQueued, designWait, designWaitLine, designCanStop, designCanStartAgain, designsShown, designsRemoved, moveCoordinator, parentsLine, setupBlocked, setupCount, setupSummary, statusCounts, toggleDirection, toggleGroup, toggleModel } from "./design-ui";
 
 const m = (ref: string, design = true, coordinator = false) => ({ ref, name: ref, design, coordinator, vision: true, route: "tool" as const });
@@ -85,6 +85,55 @@ test("a Claude model reads by its catalog name on the card, any other by the nam
   // Found by either: the name shown or the id it stands for.
   assert.deepEqual(searchModels(card.models, "opus 5.5").map((x) => x.ref), ["claude-code-cli/claude-opus-5-5"]);
   assert.deepEqual(searchModels(card.models, "claude-opus").map((x) => x.ref), ["claude-code-cli/claude-opus-5-5"]);
+});
+
+test("a card that picks effort names every designer's level, Low included, and one not picked yet as such", () => {
+  const rows = [{ ...n("claude-code/opus", false, true), efforts: L }, { ...n("claude-code/sonnet"), efforts: L, effort: "low" }, { ...n("ollama-cloud/glm"), efforts: L }, n("zai/glm-5.3")];
+  const picked = setup({ pickEffort: true, models: rows });
+  assert.deepEqual(modelsSummary(picked).designerList, ["Sonnet 5.5 Low", "glm-5.3", "glm (no effort)"]);
+  assert.equal(designSections(picked.models, [], picked).find((x) => x.id === "claude")!.summary, "Sonnet 5.5 · Low");
+  assert.equal(designSections(picked.models, [], picked).find((x) => x.id === "ollama-cloud")!.summary, "glm · no effort");
+  // The same rows on an older card (no marker): absent reads as Low, and Low goes unnamed in a provider's row.
+  const older = setup({ models: rows });
+  assert.deepEqual(modelsSummary(older).designerList, ["Sonnet 5.5 Low", "glm-5.3", "glm Low"]);
+  assert.equal(designSections(older.models, [], older).find((x) => x.id === "ollama-cloud")!.summary, "glm");
+});
+
+test("Start Creative Director waits for every designer's effort on a card that picks it, and only there", () => {
+  const rows = [{ ...m("claude-code/opus", true, true), efforts: L }, { ...m("claude-code/sonnet"), efforts: L }, m("zai/glm-5.3")];
+  assert.equal(setupBlocked(setup({ pickEffort: true, models: rows })), "Pick an effort for 2 models.");
+  assert.equal(setupBlocked(setup({ pickEffort: true, models: setEffort(setup({ models: rows }), "claude-code/opus", "high").models })), "Pick an effort for Sonnet 5.5.");
+  assert.equal(setupBlocked(setup({ models: rows })), null, "an older card's absent effort is Low");
+  // The other reasons come first: an effort is the last thing Start waits for.
+  assert.equal(setupBlocked(setup({ pickEffort: true, models: rows, directions: [] })), "Pick at least 1 style.");
+});
+
+test("Effort for All sets each designer that takes the level, and says who doesn't", () => {
+  const rows = [{ ...m("claude-code/opus", false, true), efforts: L }, { ...m("claude-code/sonnet"), efforts: ["low", "high", "max"] }, { ...m("ollama-cloud/glm"), efforts: ["off", "high", "low"], effort: "high" }, m("zai/glm-5.3")];
+  const s = setup({ pickEffort: true, models: rows });
+  const menu = effortForAll(s);
+  assert.equal(menu.designers, 2, "only designers with efforts; a non-designer and a model with none don't count");
+  assert.deepEqual(menu.levels.map((l) => [l.level, l.missing]), [["off", ["Sonnet 5.5"]], ["low", []], ["high", []], ["max", ["ollama-cloud/glm"]]], "lowest first");
+  assert.equal(menu.shared, null, "one not picked");
+  const high = setEffortAll(s, "high");
+  assert.deepEqual(high.models.map((x) => x.effort), [undefined, "high", "high", undefined], "a non-designer keeps its own");
+  assert.equal(effortForAll(high).shared, "high");
+  assert.deepEqual(setEffortAll(high, "max").models.map((x) => x.effort), [undefined, "max", "high", undefined], "one that doesn't take it keeps what it had");
+  assert.equal(effortAllMissing([]), "");
+  assert.equal(effortAllMissing(["glm"]), "glm doesn't take it.");
+  assert.equal(effortAllMissing(["glm", "Sonnet 5.5"]), "glm and Sonnet 5.5 don't take it.");
+  assert.equal(effortAllMissing(["glm", "a", "b"]), "glm and 2 more don't take it.");
+});
+
+test("a design's tile names the effort it started with; an older one's absent effort is Low only where its model has a Low", () => {
+  const run = { id: "r1", setup: setup({ models: [{ ...m("claude-code/opus"), efforts: L }, m("zai/glm-5.3")] }) };
+  const view = { runs: [run] } as unknown as Parameters<typeof designEffortWord>[1];
+  const d = (over: Partial<DesignRecord>) => ({ runId: "r1", model: "claude-code/opus", ...over }) as DesignRecord;
+  assert.equal(designEffortWord(d({ effort: "xhigh" }), view), "Extra High");
+  assert.equal(designEffortWord(d({ effort: null }), view), null, "the model's own");
+  assert.equal(designEffortWord(d({}), view), "Low");
+  assert.equal(designEffortWord(d({ model: "zai/glm-5.3" }), view), null, "no effort to pick, so none to name");
+  assert.equal(designMeta({ ...d({ effort: "high" }), modelName: "Opus", status: "queued", versions: [] } as DesignRecord, undefined, "High"), "Opus 5.5 · High");
 });
 
 test("setting one model's effort changes that row only", () => {

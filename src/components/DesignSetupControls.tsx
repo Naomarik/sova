@@ -1,9 +1,9 @@
 import { createMemo, createSignal, createUniqueId, For, onMount, Show, type JSX } from "solid-js";
-import { designEffortOf, designHasEfforts, type DesignLinkUse, type DesignSetup } from "../../shared/design";
+import { designEffortReason, designHasEfforts, designRowEffort, type DesignLinkUse, type DesignSetup } from "../../shared/design";
 import type { DesignStore } from "../lib/design-store";
 import { coordinatorChangeLine } from "../lib/design-brief";
 import { designSectionOf } from "../../shared/design-models";
-import { canShuffle, designModelName, designSections, effortLabel, leftOutLine, modelsSummary, moveCoordinator, pairsLine, searchModels, setCombine, setEffort, shufflePairs, tickedLine, toggleDirection, toggleGroup, toggleLayout, toggleModel, type DesignRunView } from "../lib/design-ui";
+import { canShuffle, designModelName, designSections, effortAllMissing, effortForAll, effortLabel, leftOutLine, modelsSummary, moveCoordinator, pairsLine, searchModels, setCombine, setEffort, setEffortAll, setupCount, setupSummary, shufflePairs, tickedLine, toggleDirection, toggleGroup, toggleLayout, toggleModel, type DesignRunView } from "../lib/design-ui";
 import { createRequestEditor, setupOpenState, type RequestEditor, type SetupDraft, type SetupOpenState } from "../lib/design-setup-view";
 import { ActionMenu } from "./ActionMenu";
 import { Icon } from "./ui";
@@ -11,24 +11,77 @@ import { SearchField, Select, TextArea, Toggle } from "./form";
 
 export { createSetupDraft, type SetupDraft } from "../lib/design-setup-view";
 
-/** The models and directions, on Setup and behind the brief's Change: the same controls in both places. `openKey` keeps
-    which rows are open while the card is drawn again (a run and the place); `modelsOpen` is where Models starts. */
+/** How far a card's picks can still change. setup: everything; brief: all but the Creative Director, which has started
+    (from Start Creative Director until Start on the brief); fixed: nothing, the designs have started. */
+export type PicksMode = "setup" | "brief" | "fixed";
+
+/** The models and directions, on Setup, while the brief is prepared and on it, and read only once the designs start: the
+    same controls in every place. `openKey` keeps which rows are open while the card is drawn again (a run and the place). */
 export function DesignSetupPickers(props: {
   setup: SetupDraft;
   run: DesignRunView;
   store: DesignStore;
   openKey: string;
-  modelsOpen?: boolean;
+  mode?: PicksMode;
   /** The chat's coordinator now, provider/modelId, on a later run. */
   currentCoordinator?: string;
 }) {
-  const open = setupOpenState(props.openKey, props.modelsOpen);
+  const open = setupOpenState(props.openKey);
+  const mode = () => props.mode ?? "setup";
   return (
     <>
-      <DesignModelPicker setup={props.setup} run={props.run} store={props.store} open={open} currentCoordinator={props.currentCoordinator} />
-      <DesignDirectionPicker setup={props.setup} open={open} />
+      <DesignModelPicker setup={props.setup} run={props.run} store={props.store} open={open} mode={mode()} currentCoordinator={props.currentCoordinator} />
+      <DesignDirectionPicker setup={props.setup} open={open} fixed={mode() === "fixed"} />
     </>
   );
+}
+
+/** The key a run's picks keep their open rows under from Start Creative Director on: one key, so a row opened while the
+    brief is prepared is still open on the brief and once the designs start. */
+export const picksOpenKey = (runId: string): string => `${runId}:picks`;
+
+/** A card that can't change any more: the run's picks as they stand, with nothing to save. */
+export function fixedSetup(run: () => DesignRunView): SetupDraft {
+  return { draft: () => run().setup, saving: () => "", change: () => {}, flush: async () => {}, adopt: () => {} };
+}
+
+/**
+ * Models and Directions as a section of the card after Start Creative Director: the same closed rows as Setup, opening
+ * on a click, under the brief being prepared and on the brief; read only once the designs start. Its facts line says the
+ * plan's count, and under it why Start will wait (an effort not picked; not on the brief, whose Start line says it), or a
+ * save that failed.
+ */
+export function DesignPicksSection(props: { setup: SetupDraft; run: DesignRunView; store: DesignStore; mode: "brief" | "fixed"; reasonElsewhere?: boolean }) {
+  // On the brief, Start's own line says why it waits, so the section doesn't say it twice.
+  const reason = () => (props.mode === "fixed" || props.reasonElsewhere ? null : designEffortReason(props.setup.draft()));
+  const note = () => (props.setup.saving() === "error" ? "This selection couldn't be saved. Your clicks are still here." : props.mode === "fixed" ? "The designs started with these. They can't change now." : (reason()?.sentence ?? ""));
+  return (
+    <section class="design-sect design-picks" aria-label="Models and directions" data-fixed={props.mode === "fixed" ? "" : undefined}>
+      <div class="design-sect-label">
+        <h4 class="design-sect-title">Models and directions</h4>
+        <p class="text-caption text-muted design-sect-sub">{setupSummary(setupCount(props.setup.draft()))}</p>
+        <Show when={note()}>
+          <p class={`text-caption design-sect-sub design-picks-note${props.setup.saving() === "error" ? " field-error" : " text-muted"}`} role={props.setup.saving() === "error" ? "alert" : undefined}>
+            {note()}
+          </p>
+        </Show>
+      </div>
+      <div class="design-sect-main design-setup">
+        <DesignSetupPickers setup={props.setup} run={props.run} store={props.store} openKey={picksOpenKey(props.run.id)} mode={props.mode} />
+      </div>
+    </section>
+  );
+}
+
+/** Opens what holds Start for effort: the Models row and each provider with a designer not picked yet, then brings the
+    first such row into view. */
+export function showUnpickedEfforts(runId: string, setup: DesignSetup, root: ParentNode | undefined): void {
+  const open = setupOpenState(picksOpenKey(runId));
+  open.setModels(true);
+  const unpicked = designEffortReason(setup)?.refs ?? [];
+  const sections = new Set(unpicked.map((ref) => designSectionOf(ref).id));
+  for (const id of sections) if (!open.opened().has(id)) open.toggle(id);
+  queueMicrotask(() => (root?.querySelector("[data-effort-unpicked]") ?? root?.querySelector(".design-picks"))?.scrollIntoView({ block: "center", behavior: "smooth" }));
 }
 
 /** What do you want to design: the request's first 2 lines and Edit; the whole request opens in an editor of its own
@@ -149,9 +202,9 @@ function DirectionRow(props: { name: string; ticked: string; count: string; open
 }
 
 /** A press-to-tick chip: a plus while off, a check while on, in the same room either way. */
-function DirectionChip(props: { name: string; on: boolean; onChange(on: boolean): void }) {
+function DirectionChip(props: { name: string; on: boolean; disabled?: boolean; onChange(on: boolean): void }) {
   return (
-    <button type="button" class="button button-sm design-chip" aria-pressed={props.on ? "true" : "false"} onClick={() => props.onChange(!props.on)}>
+    <button type="button" class="button button-sm design-chip" aria-pressed={props.on ? "true" : "false"} disabled={props.disabled} onClick={() => props.onChange(!props.on)}>
       {props.name}
     </button>
   );
@@ -161,7 +214,7 @@ function DirectionChip(props: { name: string; on: boolean; onChange(on: boolean)
  * Style and Layout: 2 closed rows, then 1 fixed line for how they combine. A row opens below itself, so
  * nothing above it moves; the combine line keeps its one line and its Shuffle's room whatever is ticked.
  */
-function DesignDirectionPicker(props: { setup: SetupDraft; open: SetupOpenState }) {
+function DesignDirectionPicker(props: { setup: SetupDraft; open: SetupOpenState; fixed?: boolean }) {
   const draft = props.setup.draft;
   const change = props.setup.change;
   const opened = props.open.opened;
@@ -199,7 +252,7 @@ function DesignDirectionPicker(props: { setup: SetupDraft; open: SetupOpenState 
                   <span class="design-family-name">{f.name}</span>
                 </Show>
                 <div class="design-chips">
-                  <For each={f.styles}>{(name) => <DirectionChip name={name} on={styleOn(name)} onChange={(on) => change(toggleDirection(draft(), name, on))} />}</For>
+                  <For each={f.styles}>{(name) => <DirectionChip name={name} on={styleOn(name)} disabled={props.fixed} onChange={(on) => change(toggleDirection(draft(), name, on))} />}</For>
                 </div>
               </div>
             )}
@@ -208,7 +261,7 @@ function DesignDirectionPicker(props: { setup: SetupDraft; open: SetupOpenState 
         <Show when={layoutNames().length}>
           <DirectionRow name="Layout" ticked={tickedLine(layouts(), "Designer's Choice")} count={countOf(layouts())} open={opened().has("layout")} onToggle={() => toggleOpen("layout")} panelId={layoutId}>
             <div class="design-chips">
-              <For each={layoutNames()}>{(name) => <DirectionChip name={name} on={layoutOn(name)} onChange={(on) => change(toggleLayout(draft(), name, on))} />}</For>
+              <For each={layoutNames()}>{(name) => <DirectionChip name={name} on={layoutOn(name)} disabled={props.fixed} onChange={(on) => change(toggleLayout(draft(), name, on))} />}</For>
             </div>
           </DirectionRow>
         </Show>
@@ -216,17 +269,17 @@ function DesignDirectionPicker(props: { setup: SetupDraft; open: SetupOpenState 
       <Show when={layoutNames().length}>
         <div class="design-combine">
           <div class="design-combine-how" role="group" aria-label="How styles and layouts combine">
-            <button type="button" class="button button-sm" aria-pressed={combine() === "pair" ? "true" : "false"} disabled={!anyLayout()} onClick={() => change(setCombine(draft(), "pair"))}>
+            <button type="button" class="button button-sm" aria-pressed={combine() === "pair" ? "true" : "false"} disabled={props.fixed || !anyLayout()} onClick={() => change(setCombine(draft(), "pair"))}>
               Pair Up
             </button>
-            <button type="button" class="button button-sm" aria-pressed={combine() === "every" ? "true" : "false"} disabled={!anyLayout()} onClick={() => change(setCombine(draft(), "every"))}>
+            <button type="button" class="button button-sm" aria-pressed={combine() === "every" ? "true" : "false"} disabled={props.fixed || !anyLayout()} onClick={() => change(setCombine(draft(), "every"))}>
               Every Mix
             </button>
           </div>
           <span class="design-combine-pairs text-caption" classList={{ "text-muted": !anyLayout() }} title={line().full} role="status">
             {line().text}
           </span>
-          <button type="button" class="button button-ghost button-sm design-combine-shuffle" style={{ visibility: canShuffle(draft()) ? "visible" : "hidden" }} title="Deal the pairs again. The count stays." onClick={() => change(shufflePairs(draft()))}>
+          <button type="button" class="button button-ghost button-sm design-combine-shuffle" style={{ visibility: !props.fixed && canShuffle(draft()) ? "visible" : "hidden" }} title="Deal the pairs again. The count stays." onClick={() => change(shufflePairs(draft()))}>
             Shuffle
           </button>
         </div>
@@ -248,13 +301,14 @@ const EffortBolt = () => (
  * below itself, one full-width row each (its switch, its name, its effort menu at the right edge). Under the providers,
  * one quiet line names those left off and why, and the ones you hid, with Show.
  */
-function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store: DesignStore; open: SetupOpenState; currentCoordinator?: string }) {
+function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store: DesignStore; open: SetupOpenState; mode: PicksMode; currentCoordinator?: string }) {
+  const fixed = () => props.mode === "fixed";
   const draft = props.setup.draft;
   const change = props.setup.change;
   const hidden = createMemo(() => props.run.hiddenSections ?? [], undefined, { equals: (a, b) => a.join("\n") === b.join("\n") });
   const byRef = createMemo(() => new Map(draft().models.map((m) => [m.ref, m])));
   const shown = createMemo(() => draft().models.filter((m) => !hidden().includes(designSectionOf(m.ref).id)));
-  const sections = createMemo(() => designSections(draft().models, hidden()));
+  const sections = createMemo(() => designSections(draft().models, hidden(), draft()));
   // Keyed by id: a tick redraws a section's words, never its row, so focus and the open state stay put.
   const sectionIds = createMemo(() => sections().map((x) => x.id), undefined, { equals: (a, b) => a.join("\n") === b.join("\n") });
   const section = (id: string) => sections().find((x) => x.id === id);
@@ -263,7 +317,8 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
   const searching = () => !!query().trim();
   // While searching: each provider with a match, open, holding only what matched.
   const found = createMemo(() => new Set(searchModels(shown(), query()).map((m) => m.ref)));
-  const summary = createMemo(() => modelsSummary({ models: shown() }));
+  const summary = createMemo(() => modelsSummary({ models: shown(), pickEffort: draft().pickEffort }));
+  const forAll = createMemo(() => effortForAll({ models: shown(), pickEffort: draft().pickEffort }));
   const quiet = createMemo(() => leftOutLine(props.run));
   const coordinator = () => draft().models.find((m) => m.coordinator);
   const [hideError, setHideError] = createSignal("");
@@ -286,10 +341,12 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
 
   const Row = (p: { model: string }) => {
     const m = () => byRef().get(p.model);
+    // A level; null: the model's own (an older card's “Its Own”); undefined: not picked yet.
+    const level = () => designRowEffort(draft(), m()!);
     return (
       <Show when={m()}>
         {(model) => (
-          <li class="design-model-row">
+          <li class="design-model-row" data-effort-unpicked={model().design && level() === undefined ? "" : undefined}>
             <Toggle
               switch
               class="design-model-toggle"
@@ -306,6 +363,7 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
               }
               ariaLabel={`${designModelName(model())}: design`}
               checked={model().design}
+              disabled={fixed()}
               onChange={(on) => change(toggleModel(draft(), p.model, on))}
             />
             <Show when={designHasEfforts(model())}>
@@ -316,12 +374,13 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
                   selectClass="design-effort-select"
                   label={`Effort for ${designModelName(model())}`}
                   hideLabel
-                  value={designEffortOf(model()) ?? ""}
+                  value={level() ?? ""}
+                  disabled={fixed()}
                   options={[
-                    ...(designEffortOf(model()) === null ? [{ value: "", label: "Its Own" }] : []),
-                    ...(model().efforts ?? []).map((level) => ({ value: level, label: effortLabel(level) })),
+                    ...(level() === undefined ? [{ value: "", label: "Pick Effort" }] : level() === null ? [{ value: "", label: "Its Own" }] : []),
+                    ...(model().efforts ?? []).map((l) => ({ value: l, label: effortLabel(l) })),
                   ]}
-                  onChange={(level) => change(setEffort(draft(), p.model, level))}
+                  onChange={(l) => l && change(setEffort(draft(), p.model, l))}
                 />
               </span>
             </Show>
@@ -360,6 +419,15 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
             <div class="design-pick-bar">
               <div class="design-pick-coord">
                 <span class="design-pick-coord-label">Creative Director</span>
+                {/* Once it has started, its model is only shown: a menu here would seem to move it and snap back. */}
+                <Show
+                  when={props.mode === "setup"}
+                  fallback={
+                    <span class="design-pick-coord-fixed" title="The Creative Director keeps its model once it has started.">
+                      {coordinator() ? designModelName(coordinator()!) : "None"}
+                    </span>
+                  }
+                >
                 <ActionMenu
                   label={`Creative Director: ${coordinator() ? designModelName(coordinator()!) : "none"}`}
                   title="1 model coordinates the team. It can coordinate without designing."
@@ -398,6 +466,37 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
                     </For>
                   )}
                 </ActionMenu>
+                </Show>
+              </div>
+              {/* One menu sets every ticked designer's effort at once; a row can still differ. Its room is kept with none to set. */}
+              <div class="design-pick-effort">
+                <Show when={!fixed() && forAll().designers > 0}>
+                  <ActionMenu
+                    label={`Effort for all designers: ${forAll().shared ? effortLabel(forAll().shared!) : "not one level"}`}
+                    title="Sets every ticked designer at once. A row can still differ."
+                    text={forAll().shared ? `All ${effortLabel(forAll().shared!)}` : "Effort for All"}
+                    icon={null}
+                    align="start"
+                    ghost={false}
+                    class="design-pick-effort-button"
+                    menuName="Effort for all designers"
+                    returnFocus
+                  >
+                    {(api) => (
+                      <For each={forAll().levels}>
+                        {(l) => (
+                          <api.Item
+                            label={effortLabel(l.level)}
+                            aria={`${effortLabel(l.level)} for all designers`}
+                            checked={forAll().shared === l.level}
+                            description={effortAllMissing(l.missing) || undefined}
+                            onRun={() => change(setEffortAll(draft(), l.level))}
+                          />
+                        )}
+                      </For>
+                    )}
+                  </ActionMenu>
+                </Show>
               </div>
               <SearchField class="design-model-search" label="Find a model" placeholder="Find a model" spellcheck={false} value={query()} onInput={setQuery} />
             </div>
@@ -431,6 +530,7 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
                           ariaLabel={`${sec()!.name}: all designing`}
                           checked={sec()!.on === sec()!.count}
                           mixed={sec()!.on > 0 && sec()!.on < sec()!.count}
+                          disabled={fixed()}
                           onChange={(on) => change(toggleGroup(draft(), id, on))}
                         />
                       </div>
@@ -439,7 +539,7 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
                           <ul class="design-model-list" aria-label={`${sec()!.name} models`}>
                             <For each={refs()}>{(ref) => <Row model={ref} />}</For>
                           </ul>
-                          <Show when={!searching()}>
+                          <Show when={!searching() && !fixed()}>
                             <div class="design-provider-foot">
                               <button
                                 type="button"
@@ -470,7 +570,7 @@ function DesignModelPicker(props: { setup: SetupDraft; run: DesignRunView; store
                   </span>
                 </Show>
                 {quiet().text}
-                <Show when={quiet().hidden}>
+                <Show when={quiet().hidden && !fixed()}>
                   {quiet().text ? " " : ""}
                   {quiet().hidden} ·{" "}
                   <button type="button" class="design-models-show" data-holds-view="" onClick={() => void providers({ show: hidden() })}>

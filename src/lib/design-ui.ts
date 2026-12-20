@@ -1,6 +1,6 @@
 /** Pure derivations behind the Design card and the Gallery: no DOM, no Solid, so they are unit-tested. */
 import { designModelOrder, designSectionOf, type DesignSection } from "../../shared/design-models";
-import { designEffortOf, designHasEfforts, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
+import { designEffortOf, designEffortReason, designHasEfforts, designRowEffort, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
 import { waitingSentence, type ProviderWait } from "../../shared/provider-limits";
 import { fireworksModelName, namedModel } from "../../shared/fireworks";
 import { providerName } from "./cost-history";
@@ -41,16 +41,23 @@ export function effortLabel(level: string): string {
   return level ? level[0]!.toUpperCase() + level.slice(1) : level;
 }
 
-/** The effort a designing row names in a summary, or null for the default (low) or a model with none to pick. */
-const namedEffort = (m: DesignModelChoice): string | null => {
+/** What a designer's effort reads as on the card when it isn't picked yet. */
+export const NO_EFFORT = "no effort";
+
+/** The effort a designing row names in a provider's summary, or null for none to name: on an older card (no
+    `pickEffort`) the default (low) and a model with none to pick go unnamed; on a newer one every picked level is
+    named, and one not picked yet says so. */
+const namedEffort = (m: DesignModelChoice, card: Pick<DesignSetup, "pickEffort">): string | null => {
   if (!designHasEfforts(m)) return null;
-  const level = designEffortOf(m);
-  return level && level !== DESIGN_DEFAULT_EFFORT ? effortLabel(level) : null;
+  const level = designRowEffort(card, m);
+  if (level === undefined) return NO_EFFORT;
+  if (!level) return null;
+  return card.pickEffort || level !== DESIGN_DEFAULT_EFFORT ? effortLabel(level) : null;
 };
 
 /** The sections a setup's models fall into, in the picker's order; `hidden` sections (the user's) are left out.
-    A section's summary names each designing model, with its effort when that isn't Low ("Opus 5.5 · High"). */
-export function designSections(models: readonly DesignModelChoice[], hidden: readonly string[] = []): DesignSectionState[] {
+    A section's summary names each designing model, with its effort ("Opus 5.5 · High"; an older card leaves Low out). */
+export function designSections(models: readonly DesignModelChoice[], hidden: readonly string[] = [], card: Pick<DesignSetup, "pickEffort"> = {}): DesignSectionState[] {
   const out = new Map<string, DesignSectionState & { designing: string[] }>();
   for (const m of orderedModels(models)) {
     const sec = designSectionOf(m.ref);
@@ -60,7 +67,7 @@ export function designSections(models: readonly DesignModelChoice[], hidden: rea
     held.count++;
     if (m.design) {
       held.on++;
-      const effort = namedEffort(m);
+      const effort = namedEffort(m, card);
       held.designing.push(effort ? `${designModelName(m)} · ${effort}` : designModelName(m));
     }
     out.set(sec.id, held);
@@ -68,15 +75,19 @@ export function designSections(models: readonly DesignModelChoice[], hidden: rea
   return [...out.values()].map(({ designing, ...s }) => ({ ...s, summary: sectionSummary(designing) }));
 }
 
+/** A designer with its effort, as the closed Models row names it: "Opus 5.5 High", "Opus 5.5 (no effort)" while it
+    isn't picked, a model with no effort to pick by name alone. */
+export function designerWithEffort(m: DesignModelChoice, card: Pick<DesignSetup, "pickEffort">): string {
+  const level = designHasEfforts(m) ? designRowEffort(card, m) : null;
+  return level === undefined ? `${designModelName(m)} (${NO_EFFORT})` : level ? `${designModelName(m)} ${effortLabel(level)}` : designModelName(m);
+}
+
 /** The closed Models row: the designers by name, each with its effort ("Opus 5.5 High · glm-5.3 Low"; a model with no
     effort to pick by name alone), the Creative Director, and the count. */
-export function modelsSummary(setup: Pick<DesignSetup, "models">): { designers: string; designerList: string[]; coordinator: string; count: string } {
+export function modelsSummary(setup: Pick<DesignSetup, "models" | "pickEffort">): { designers: string; designerList: string[]; coordinator: string; count: string } {
   const designers = orderedModels(setup.models)
     .filter((m) => m.design)
-    .map((m) => {
-      const level = designHasEfforts(m) ? designEffortOf(m) : null;
-      return level ? `${designModelName(m)} ${effortLabel(level)}` : designModelName(m);
-    });
+    .map((m) => designerWithEffort(m, setup));
   const coordinator = setup.models.find((m) => m.coordinator);
   return {
     designers: designers.join(" · ") || "None designing",
@@ -90,6 +101,33 @@ export function modelsSummary(setup: Pick<DesignSetup, "models">): { designers: 
 /** One model row's effort: the level it runs at now. */
 export function setEffort(setup: DesignSetup, ref: string, effort: string): DesignSetup {
   return { ...setup, models: setup.models.map((m) => (m.ref === ref ? { ...m, effort } : m)) };
+}
+
+/** The levels, lowest first, that sort the set-all menu; a level a model names that isn't here goes last. */
+const EFFORT_ORDER = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/** The set-all effort menu: each level some designer takes, lowest first, with the designers that don't take it, and
+    the level every designer that takes efforts shares now (null: they differ, or one isn't picked). Designers with no
+    effort to pick don't count. */
+export function effortForAll(setup: Pick<DesignSetup, "models" | "pickEffort">): { levels: { level: string; missing: string[] }[]; shared: string | null; designers: number } {
+  const rows = orderedModels(setup.models).filter((m) => m.design && designHasEfforts(m));
+  const all = new Set(rows.flatMap((m) => m.efforts ?? []));
+  const rank = (l: string) => (EFFORT_ORDER.includes(l) ? EFFORT_ORDER.indexOf(l) : EFFORT_ORDER.length);
+  const levels = [...all].sort((a, b) => rank(a) - rank(b)).map((level) => ({ level, missing: rows.filter((m) => !(m.efforts ?? []).includes(level)).map(designModelName) }));
+  const now = new Set(rows.map((m) => designRowEffort(setup, m)));
+  const only = now.size === 1 ? [...now][0] : null;
+  return { levels, shared: typeof only === "string" ? only : null, designers: rows.length };
+}
+
+/** Set-all: every designer that takes this level runs at it; one that doesn't keeps what it had. */
+export function setEffortAll(setup: DesignSetup, level: string): DesignSetup {
+  return { ...setup, models: setup.models.map((m) => (m.design && (m.efforts ?? []).includes(level) ? { ...m, effort: level } : m)) };
+}
+
+/** The set-all row's note: who it leaves as they are ("Opus 5.5 doesn't take it."), or "". */
+export function effortAllMissing(names: readonly string[]): string {
+  if (!names.length) return "";
+  return names.length === 1 ? `${names[0]} doesn't take it.` : names.length === 2 ? `${names[0]} and ${names[1]} don't take it.` : `${names[0]} and ${names.length - 1} more don't take it.`;
 }
 
 const andList = (names: readonly string[]): string =>
@@ -240,7 +278,7 @@ export function setupBlocked(setup: DesignSetup): string | null {
   if (c.models === 0) return "Pick at least 1 model to design.";
   if (c.styles === 0) return "Pick at least 1 style.";
   if (!setup.models.some((m) => m.coordinator)) return "Pick a model to be the Creative Director.";
-  return null;
+  return designEffortReason(setup)?.sentence ?? null;
 }
 
 /** The card's title: the first line of the brief, short enough for a head. */
@@ -354,10 +392,21 @@ function shortCount(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }
 
-/** The line under a card's title: model, tokens so far, what it has cost. */
-export function designMeta(d: DesignRecord, liveChars?: number): string {
+/** The effort a design's session runs at, as its tile names it ("High"), or null when there is none to name. A design
+    keeps the level it started with; absent is an older one's Low, but only for a model its run's card lists with a Low
+    (a model with no effort to pick never had one). */
+export function designEffortWord(d: DesignRecord, view: Pick<DesignChatView, "runs"> | null | undefined): string | null {
+  if (typeof d.effort === "string") return d.effort && d.effort !== "off" ? effortLabel(d.effort) : null;
+  if (d.effort === null) return null;
+  const row = view?.runs.find((r) => r.id === d.runId)?.setup.models.find((m) => m.ref === d.model);
+  return row && (row.efforts ?? []).includes(DESIGN_DEFAULT_EFFORT) ? effortLabel(DESIGN_DEFAULT_EFFORT) : null;
+}
+
+/** The line under a card's title: model and its effort, tokens so far, what it has cost. */
+export function designMeta(d: DesignRecord, liveChars?: number, effort?: string | null): string {
   const tokens = d.usage?.output || (liveChars ? Math.round(liveChars / 3.6) : 0);
   const parts = [claudeModelName(d.model) ?? fireworksModelName(d.model) ?? (d.modelName || d.model)];
+  if (effort) parts.push(effort);
   if (tokens) parts.push(`${shortCount(tokens)} tokens`);
   // While a page is written its cost is an estimate; a model with no price shows none, never $0.
   if (d.live?.estimateUsd) parts.push(d.live.estimateUsd < 0.005 ? "under $0.01" : `about ${dollars(d.live.estimateUsd)}`);

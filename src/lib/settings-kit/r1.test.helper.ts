@@ -27,7 +27,7 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, ButtonItemDrawer, FactBinding, FactDrawer, FieldBinding, FoldDrawer, ModelThinkingDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, ButtonItemDrawer, DynamicChoice, FactBinding, FactDrawer, FieldBinding, FoldDrawer, ModelThinkingDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
@@ -204,7 +204,7 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
-    rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+    rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; choicesFrom?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
     openFolds?: readonly string[];
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
@@ -224,7 +224,7 @@ export interface R1Screen {
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
-  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; choicesFrom?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, PageAction>;
@@ -506,7 +506,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
   const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
   const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
-  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.modelWorker || rowDrawers.modelPick || rowDrawers.list || rowDrawers.select || rowDrawers.number || rowDrawers.modelThinking || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, modelWorker, modelPick, list, select, number, modelThinking, fact, fold, reset, group, button })`);
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.modelWorker || rowDrawers.modelPick || rowDrawers.list || rowDrawers.select || rowDrawers.choicesFrom || rowDrawers.number || rowDrawers.modelThinking || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, modelWorker, modelPick, list, select, choicesFrom, number, modelThinking, fact, fold, reset, group, button })`);
   const valuesRead = parts.values ? from(parts.values) : null;
   const values = valuesRead?.value as R1Screen["values"] | undefined;
   if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);
@@ -1412,6 +1412,68 @@ export function repairProblems(page: Page<Screen>, out: string): string[] {
   return problems;
 }
 
+/** One row whose options come from a page view (item 67): a page row's `copy.choicesFrom` or a composite part's `PartSpec.choicesFrom`. */
+export interface ChoicesFromTarget {
+  /** The row's mark: the setting id or the part's `<setting>#<key>`. */
+  id: string;
+  /** The view name its choices come from. */
+  name: string;
+  /** The row's draft/stored value now (undefined before a read). */
+  value: unknown;
+}
+
+/**
+ * Item 67: in a render where its row is drawn, a choicesFrom row draws exactly the named page view's choices — each
+ * under `<id>#<key>` carrying its label (and a card's hint) — and a stored value outside the list as one option
+ * marked `<id>#outside`, labelled by its own raw text and selected; a name the page draws as no view is a problem.
+ */
+export function choicesFromDrawnProblems(targets: readonly ChoicesFromTarget[], out: string, source: (name: string) => readonly DynamicChoice[] | null): string[] {
+  const problems: string[] = [];
+  for (const t of targets) {
+    const rowEl = elementsOf(out, t.id)[0];
+    if (!rowEl) continue;
+    const list = source(t.name);
+    if (list === null) {
+      problems.push(`${t.id}: names the choicesFrom view ${t.name}, which the page doesn't draw`);
+      continue;
+    }
+    const drawn = new Map<string, string>();
+    for (const card of elementsByClass(rowEl, "choice")) {
+      const mark = /\sdata-item="([^"]*)"/.exec(card)?.[1] ?? "";
+      if (mark.startsWith(`${t.id}#`)) drawn.set(mark.slice(t.id.length + 1), card);
+    }
+    for (const o of rowEl.matchAll(/<option\b[^>]*\sdata-item="([^"]*)"[^>]*>[\s\S]*?<\/option>/g)) {
+      if (o[1]!.startsWith(`${t.id}#`)) drawn.set(o[1]!.slice(t.id.length + 1), o[0]);
+    }
+    for (const ch of list) {
+      const key = ch.value === null ? "null" : String(ch.value);
+      const el = drawn.get(key);
+      if (!el) {
+        problems.push(`${t.id}#${key}: doesn't draw the choicesFrom view ${t.name}'s option "${ch.label}"`);
+        continue;
+      }
+      const said = textOf(el);
+      if (!said.includes(ch.label)) problems.push(`${t.id}#${key}: option says "${said}", not the view ${t.name}'s "${ch.label}"`);
+      if (ch.hint && !/^<option\b/.test(el) && !said.includes(ch.hint)) problems.push(`${t.id}#${key}: card doesn't carry its hint "${ch.hint}" from ${t.name}`);
+      drawn.delete(key);
+    }
+    const v = t.value;
+    if (v !== undefined && !list.some((ch) => Object.is(ch.value, v))) {
+      const raw = String(v);
+      const el = drawn.get("outside");
+      if (!el) problems.push(`${t.id}#outside: the stored value "${raw}" outside the view ${t.name}'s list isn't drawn`);
+      else {
+        if (!textOf(el).includes(raw)) problems.push(`${t.id}#outside: the value outside the list is labelled "${textOf(el)}", not its raw text "${raw}"`);
+        const selected = /^<option\b/.test(el) ? /\sselected(?:=""|\s|>)/.test(el.slice(0, el.indexOf(">"))) : /<input\b[^>]*\schecked(?:=""|\s|>)/.test(el);
+        if (!selected) problems.push(`${t.id}#outside: the stored value "${raw}" outside the list isn't selected`);
+        drawn.delete("outside");
+      }
+    }
+    for (const key of drawn.keys()) problems.push(`${t.id}#${key}: draws an option the view ${t.name} doesn't hold`);
+  }
+  return problems;
+}
+
 /**
  * Item 71: a number row's `after` names a view or fact the page draws, and the row's `<id>#after` mark carries that
  * view's or fact's text in every render where the row is drawn (an empty view draws an empty mark). A row hidden in
@@ -1570,6 +1632,7 @@ export function changedRowProblems(out: string, forms: readonly FormBinding<any>
 type OptionWords = { label?: string; hint?: string; part?: string };
 type ChoiceCopy = {
   choices?: Record<string, OptionWords | undefined>;
+  choicesFrom?: string;
   none?: { form?: "cards"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
   as?: string;
   hint?: string;
@@ -1661,6 +1724,17 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
         byMark.delete(key);
       }
       for (const key of byMark.keys()) problems.push(`${it.row}#${key}: draws an option the source ${of.setting} doesn't hold`);
+      continue;
+    }
+    // Item 67: a choice whose options come from a page view (`copy.choicesFrom`): its cards are the view's list
+    // (choicesFromDrawnProblems checks them); every radio inside is a card of this row.
+    if (d.kind === "choice" && copy?.choicesFrom !== undefined) {
+      const rowEl = elementsOf(ready, it.row as string)[0] ?? "";
+      if (copy.as === "select") continue;
+      for (const card of elementsByClass(rowEl, "choice")) {
+        const mark = /\sdata-item="([^"]*)"/.exec(card)?.[1];
+        if (mark && mark.startsWith(`${it.row}#`)) cards.push(card);
+      }
       continue;
     }
     if (d.kind === "model" && none?.form === "switch") {
@@ -2800,6 +2874,35 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       [...repairProblems(page as Page<Screen>, ready), ...named.flatMap((n) => repairProblems(page as Page<Screen>, n.out).map((p) => `state ${n.name}: ${p}`))],
       `${screen}: number rows whose repair mark is missing or drawn without repairOnBlur`,
+    );
+    // Item 67: a choice row's render-time choices (page row copy.choicesFrom or a part declared choicesFrom) are the
+    // named page view's own list, drawn with its labels; an outside stored value as raw text, selected.
+    const choiceSourceOf = (formsOf: readonly FormBinding<any>[], viewsOf: R1Screen["views"]) => (name: string): readonly DynamicChoice[] | null => {
+      const draw = viewsOf?.[name] as ((ctx: unknown) => unknown) | undefined;
+      if (!draw) return null;
+      const v = draw({ forms: formsOf, reading: () => false });
+      return Array.isArray(v) ? (v as readonly DynamicChoice[]) : null;
+    };
+    const choicesTargets = (formsOf: readonly FormBinding<any>[]): ChoicesFromTarget[] => {
+      const targets: ChoicesFromTarget[] = [];
+      for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+        if (!("row" in it)) continue;
+        const name = (it as { copy?: { choicesFrom?: unknown } }).copy?.choicesFrom;
+        if (typeof name !== "string") continue;
+        const form = formsOf.find((f) => (f.spec.settings as readonly string[]).includes(it.row as string));
+        targets.push({ id: it.row as string, name, value: form ? form.field(it.row as SettingOnlyId).value() : undefined });
+      }
+      for (const form of formsOf)
+        for (const id of form.spec.settings as readonly string[])
+          if (isComposite(id)) for (const p of partsOf(form, id)) if (p.decl.choicesFrom !== undefined) targets.push({ id: p.decl.id, name: p.decl.choicesFrom, value: p.value() });
+      return targets;
+    };
+    fail(
+      [
+        ...choicesFromDrawnProblems(choicesTargets(readyForms), ready, choiceSourceOf(readyForms, views)),
+        ...named.flatMap((n) => choicesFromDrawnProblems(choicesTargets(n.forms), n.out, choiceSourceOf(n.forms, n.views ?? views)).map((p) => `state ${n.name}: ${p}`)),
+      ],
+      `${screen}: choice rows whose choicesFrom view's choices aren't drawn as its list`,
     );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.

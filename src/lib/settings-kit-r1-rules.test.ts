@@ -1567,3 +1567,42 @@ test("item 66: R1 checks a number row's repair mark wraps its box only where cop
   assert.deepEqual(repairProblems(page(), row), [], "a row without repairOnBlur draws no repair mark");
   assert.deepEqual(repairProblems(repair, ""), [], "a row not drawn in this state is checked in its own state");
 });
+
+test("item 67: R1 checks a choice row's choicesFrom view's choices are the ones drawn, with labels, hint and an outside stored value raw and selected", async () => {
+  const { choicesFromDrawnProblems } = await import("./settings-kit/r1.test.helper");
+  const source = (name: string) => (name === "offers" ? [{ value: "pm", label: "Project manager", hint: "Plans as a PM." }, { value: "simplified", label: "Simplified" }] : null);
+  const card = (part: string, inner: string, checked = false) => `<label class="choice" data-item="alignment.style#${part}"><input type="radio"${checked ? " checked" : ""}><span class="choice-title">${inner}</span></label>`;
+  const row = (inner: string) => `<fieldset class="field row-choice" data-item="alignment.style">${inner}</fieldset>`;
+  const pmCard = card("pm", 'Project manager<span class="choice-desc">Plans as a PM.</span>', true);
+  const both = row(pmCard + card("simplified", "Simplified"));
+  const t = (value: unknown) => [{ id: "alignment.style", name: "offers", value }];
+  assert.deepEqual(choicesFromDrawnProblems(t("pm"), both, source), []);
+  assert.deepEqual(choicesFromDrawnProblems(t("simplified"), both, source), [], "every choice in the list is drawn; no outside option");
+  // Missing option and a card without its hint.
+  assert.deepEqual(choicesFromDrawnProblems(t("pm"), row(card("pm", "Project manager")), source), [
+    'alignment.style#pm: card doesn\'t carry its hint "Plans as a PM." from offers',
+    'alignment.style#simplified: doesn\'t draw the choicesFrom view offers\'s option "Simplified"',
+  ]);
+  // Wrong label and an extra option the view doesn't hold.
+  assert.deepEqual(choicesFromDrawnProblems(t("pm"), row(card("pm", "Wrong") + card("simplified", "Simplified") + card("bogus", "Bogus")), source), [
+    'alignment.style#pm: option says "Wrong", not the view offers\'s "Project manager"',
+    'alignment.style#pm: card doesn\'t carry its hint "Plans as a PM." from offers',
+    'alignment.style#bogus: draws an option the view offers doesn\'t hold',
+  ]);
+  // Missing view.
+  assert.deepEqual(choicesFromDrawnProblems([{ id: "alignment.style", name: "nope", value: "pm" }], both, source), ["alignment.style: names the choicesFrom view nope, which the page doesn't draw"]);
+  // A stored value outside the list: raw text, selected; missing, unselected or relabelled is red.
+  const pmCardOff = card("pm", 'Project manager<span class="choice-desc">Plans as a PM.</span>');
+  const outside = row(pmCardOff + card("simplified", "Simplified") + card("outside", "legacy", true));
+  assert.deepEqual(choicesFromDrawnProblems(t("legacy"), outside, source), []);
+  assert.deepEqual(choicesFromDrawnProblems(t("legacy"), row(pmCardOff + card("simplified", "Simplified")), source), ['alignment.style#outside: the stored value "legacy" outside the view offers\'s list isn\'t drawn']);
+  assert.deepEqual(choicesFromDrawnProblems(t("legacy"), outside.replace(" checked", ""), source), ['alignment.style#outside: the stored value "legacy" outside the list isn\'t selected']);
+  assert.deepEqual(choicesFromDrawnProblems(t("legacy"), outside.replace(">legacy<", ">Legacy label<"), source), ['alignment.style#outside: the value outside the list is labelled "Legacy label", not its raw text "legacy"']);
+  // A select row: options marked and selected.
+  const select = (inner: string) => row(`<select>${inner}</select>`);
+  const options = select('<option data-item="alignment.style#pm" selected>Project manager</option><option data-item="alignment.style#simplified">Simplified</option>');
+  assert.deepEqual(choicesFromDrawnProblems(t("pm"), options, source), []);
+  assert.deepEqual(choicesFromDrawnProblems(t("pm"), options.replace(" selected", ""), source), [], "a selected check is on cards; select rows are checked by option marks");
+  // A row not drawn in this render is checked in its own state.
+  assert.deepEqual(choicesFromDrawnProblems(t("pm"), "", source), []);
+});

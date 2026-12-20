@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormSpec, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type DynamicChoice, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormSpec, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
@@ -404,6 +404,24 @@ export const ROW_REPAIR_TEXT: RowCopy<string> = { repairOnBlur: { announce: "Rec
 export const ROW_REPAIR_FN: RowCopy<number> = { repairOnBlur: { announce: () => "Recent shows 5 sessions." } };
 // @ts-expect-error repairOnBlur needs its announce sentence
 export const ROW_REPAIR_NO_ANNOUNCE: RowCopy<number> = { repairOnBlur: {} };
+// Item 67: a choice row's options from a page view at render time (RowCopy.choicesFrom, plain data).
+export const ROW_CHOICES_FROM: RowCopy<"a" | "b"> = { choicesFrom: "sets" };
+export const ROW_CHOICES_FROM_WORDS: RowCopy<"a" | "b"> = { choicesFrom: "sets", choices: undefined };
+// @ts-expect-error a choice row gives choices or choicesFrom, never both
+export const ROW_CHOICES_FROM_BOTH: RowCopy<"a" | "b"> = { choicesFrom: "sets", choices: { a: { label: "A" }, b: { label: "B" } } };
+// @ts-expect-error a choice row without static choices needs choicesFrom
+export const ROW_CHOICES_FROM_EMPTY: RowCopy<"a" | "b"> = {};
+// @ts-expect-error choicesFrom names a view, never a function
+export const ROW_CHOICES_FROM_FN: RowCopy<"a" | "b"> = { choicesFrom: () => [] };
+export const DYNAMIC_CHOICE: DynamicChoice = { value: "v0.19.0", label: "v0.19.0", hint: "Newest." };
+export const DYNAMIC_CHOICE_NULL: DynamicChoice = { value: null, label: "None" };
+// @ts-expect-error a dynamic choice's label is words
+export const DYNAMIC_CHOICE_BAD: DynamicChoice = { value: "a", label: 3 };
+// Item 67: a choice part's options from a view at render time (PartSpec.choicesFrom), and a form's choicesFrom setting ids.
+export const PART_CHOICES_FROM: PartSpec<{ tag?: string }, string> = { key: "tag", label: "Release", kind: "choice", choices: [], choicesFrom: "release-choices" };
+export const SPEC_CHOICES_FROM: Pick<FormSpec<"alignment.eagerness">, "choicesFrom"> = { choicesFrom: ["alignment.eagerness"] };
+// @ts-expect-error choicesFrom names settings of this form
+export const SPEC_CHOICES_FROM_OTHER: Pick<FormSpec<"alignment.eagerness">, "choicesFrom"> = { choicesFrom: ["alignment.style"] };
 // Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
 export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
 // @ts-expect-error introView names a view, never a function

@@ -22,6 +22,7 @@ import { check, type Rule } from "../../../shared/form-rules";
 import type { PartPickButtonProps, RowBinding } from "../../../shared/settings-kit";
 import { same } from "../../lib/settings-kit/form";
 import { readingId } from "./rows";
+import { followField } from "./follow-field";
 
 type DeclLike = { id: string; label: string; kind: string; choices?: readonly unknown[]; rule?: Rule };
 
@@ -68,6 +69,9 @@ export function pickOff(field: RowBinding<any>, reason: string | null | undefine
 }
 
 export function PartPickButton<T>(props: PartPickButtonProps<T>): JSX.Element {
+  return followField(props, PartPickButtonFor);
+}
+function PartPickButtonFor<T>(props: PartPickButtonProps<T>): JSX.Element {
   const field = props.field;
   checkPick(field, props.value);
   const id = `${field.decl.id}#${props.part}`;

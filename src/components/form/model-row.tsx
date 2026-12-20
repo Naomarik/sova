@@ -15,6 +15,7 @@ import { ModelWorkerBackgroundRow, MODEL_WORKER_BACKGROUND_DRAWER } from "./mode
 import { ModelWorkerOverseerRow, MODEL_WORKER_OVERSEER_DRAWER } from "./model-worker-overseer";
 import { ModelPickRow, MODEL_PICK_ROW_DRAWER } from "./model-pick";
 import type { ModelRowProps } from "./model-row-shell";
+import { followField } from "./follow-field";
 
 export { ModelRefRow, MODEL_REF_ROW_DRAWER } from "./model-ref";
 export { ModelWorkerRow, MODEL_WORKER_ROW_DRAWER, workerModelPick, workerBackendPick } from "./model-worker";
@@ -28,6 +29,9 @@ export type { ModelRowProps as ModelRowPropsT } from "./model-row-shell";
 
 /** The model row: switch on `copy.picker` (worker | pick | ref) and, for a worker, on `copy.offer`; throws when a model row names no picker. */
 export function ModelRow<T>(props: ModelRowProps<T>) {
+  return followField(props, ModelRowFor);
+}
+function ModelRowFor<T>(props: ModelRowProps<T>) {
   const picker = props.copy?.picker;
   if (!picker) throw new Error(`settings kit: ${props.field.decl.id} is a model row with no picker (copy.picker: "worker" | "pick" | "ref")`);
   if (picker === "worker") {

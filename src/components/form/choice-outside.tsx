@@ -10,9 +10,13 @@ import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowB
 import { fillTemplate } from "../../lib/settings-kit/action-state";
 import { rowValue, keyOf } from "./rows";
 import { ChoiceSelectSurface, type ChoiceSelectRowProps, type ChoiceSelectOption } from "./choice-select";
+import { followField } from "./follow-field";
 
 /** The select row with the outside path (item 24): declared choices plus a stored outside value, its label and hint. */
 export function ChoiceOutsideRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
+  return followField(props, ChoiceOutsideRowFor);
+}
+function ChoiceOutsideRowFor<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
   const field = props.field as FieldBinding<T>;
   const id = field.decl.id;
   if ((field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined)
@@ -72,4 +76,14 @@ export function ChoiceOutsideRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element
 
 /** The outside select drawer PageView calls for a page select row whose copy has outside templates/order (item 24/144). */
 export const CHOICE_OUTSIDE_DRAWER: RowDrawer = (props: RowDrawerProps) =>
-  ChoiceOutsideRow({ field: props.field as RowBinding<unknown>, copy: props.copy, values: props.values });
+  ChoiceOutsideRow({
+    get field() {
+      return props.field as RowBinding<unknown>;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get values() {
+      return props.values;
+    },
+  });

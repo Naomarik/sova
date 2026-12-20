@@ -11,6 +11,7 @@
 import { Show, type JSX } from "solid-js";
 import type { PartSaveButtonProps, RowBinding } from "../../../shared/settings-kit";
 import { readingId } from "./rows";
+import { followField } from "./follow-field";
 
 /** Whether the button is off, its native/aria state, why it is off for screen readers, and whether a press is ignored. */
 export function saveOff(field: RowBinding<any>): { disabled: boolean; ariaDisabled: "true" | undefined; ignore: boolean; why: string | null } {
@@ -33,6 +34,9 @@ export function pressPartSave(field: RowBinding<any>, onSaved?: () => void): Pro
 }
 
 export function PartSaveButton<P>(props: PartSaveButtonProps<P>): JSX.Element {
+  return followField(props, PartSaveButtonFor);
+}
+function PartSaveButtonFor<P>(props: PartSaveButtonProps<P>): JSX.Element {
   const field = props.field;
   const state = () => saveOff(field);
   const why = () => state().why;

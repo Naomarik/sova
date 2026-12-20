@@ -21,6 +21,7 @@ import { orderedBackends, wordedOptions } from "./model-worker-words";
 import { NONE_SUPPORT } from "./model-none";
 import { UnusableBanner } from "./model-unusable";
 import type { ModelRowProps } from "./model-row-shell";
+import { followField } from "./follow-field";
 
 /**
  * Whether the global model policy turned this backend/model off (the same rule today's Summaries rows obey,
@@ -70,6 +71,9 @@ function backgroundOptions(options: DelegateOptions | undefined, choice: DraftCh
 
 /** The model row with the worker picker, the background offer (item 61): its words validation, policy reads and options, then the shared shell. */
 export function ModelWorkerBackgroundRow<T>(props: ModelRowProps<T>) {
+  return followField(props, ModelWorkerBackgroundRowFor);
+}
+function ModelWorkerBackgroundRowFor<T>(props: ModelRowProps<T>) {
   const id = props.field.decl.id;
   const background = () => props.copy?.offer === "background";
   // Item 61: a background offer needs the screen's own words for every mark (plain data, required with the offer).

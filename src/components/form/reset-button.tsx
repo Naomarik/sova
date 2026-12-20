@@ -12,12 +12,16 @@ import { Show, type JSX } from "solid-js";
 import type { ResetDrawerProps } from "../../../shared/settings-kit";
 import { same } from "../../lib/settings-kit/form";
 import { controlOff, readLineId, rowReading } from "./rows";
+import { followBindings } from "./follow-field";
 
 function allDefault(fields: ResetDrawerProps["fields"]): boolean {
   return fields.every((f) => f.problem() === null && f.value() !== undefined && same(f.value(), f.decl.default));
 }
 
 export function ResetButton(props: ResetDrawerProps): JSX.Element {
+  return followBindings(props, (p) => [p.fields], ResetButtonFor);
+}
+function ResetButtonFor(props: ResetDrawerProps): JSX.Element {
   const fields = props.fields;
   const ownSaving = (): boolean => !allDefault(fields) && fields.some((f) => controlOff(f).ariaDisabled === "true");
   const nativeOff = (): boolean => allDefault(fields) || fields.some((f) => controlOff(f).disabled);

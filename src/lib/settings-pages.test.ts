@@ -821,3 +821,23 @@ test("each forms file with forms hands the kit its own screen's declarations, fr
   }
   assert.deepEqual(bad, []);
 });
+
+test("item 186: every kit row or drawer that reads props.field follows the binding under it (followField/followBindings)", () => {
+  // Solid calls a component once: a row that reads props.field outside the follow helper keeps the first binding when a
+  // screen swaps the field under a mounted row (Profiles switching profile/new/duplicate, any per-item editor). The
+  // kit-wide DOM swap test (src/lib/settings-kit-186.test.ts) proves each kind follows; this rule keeps a new row from
+  // reading props.field without the boundary. model-none and model-worker-core are drawn only inside ModelRowShell's
+  // followed drawing, so they need none of their own.
+  const dir = join(import.meta.dirname, "..", "components", "form");
+  const internal = new Set(["model-none.tsx", "model-worker-core.tsx", "follow-field.tsx"]);
+  const bad: string[] = [];
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = readFileSync(join(dir, f), "utf8");
+    if (internal.has(f)) continue;
+    if (/props\.field\b/.test(src) && !/followField\(props|followBindings\(props/.test(src)) bad.push(`${f}: reads props.field without followField/followBindings`);
+    if (f === "model-thinking.tsx" && !/followBindings\(props/.test(src)) bad.push(`${f}: reads props.model without followBindings`);
+    if (f === "reset-button.tsx" && !/followBindings\(props/.test(src)) bad.push(`${f}: reads props.fields without followBindings`);
+  }
+  assert.deepEqual(bad, [], "a row or drawer over a field must follow the binding swapped under it");
+});

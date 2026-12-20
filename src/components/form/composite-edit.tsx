@@ -16,6 +16,7 @@ import { createEditPart, editOff, type EditPartOptions } from "../../lib/setting
 import { Icon } from "../ui";
 import type { IconName } from "../../lib/icon-names";
 import { readingId } from "./rows";
+import { followField } from "./follow-field";
 
 export interface CompositeEditButtonProps extends EditPartOptions {
   /** The composite setting's field binding the declared part belongs to. */
@@ -33,6 +34,9 @@ function lookClass(look: "destructive" | "quiet" | "primary" | undefined): strin
 }
 
 export function CompositeEditButton(props: CompositeEditButtonProps): JSX.Element {
+  return followField(props, CompositeEditButtonFor);
+}
+function CompositeEditButtonFor(props: CompositeEditButtonProps): JSX.Element {
   // The binding is made from the current props on each read, so a reactive value (the open row's key, a variant) is
   // read live; its declared label templates and effect body templates throw by name when a value is missing (101).
   const binding = () =>

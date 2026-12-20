@@ -16,6 +16,7 @@ import { delegateBackends, delegateBackendsFailed } from "./model-catalog";
 import { workerDrawer, workerRow, type WorkerPickerHooks } from "./model-worker-core";
 import { orderedBackends, wordedOptions } from "./model-worker-words";
 import type { ModelRowProps } from "./model-row-shell";
+import { followField } from "./follow-field";
 
 /** Claude Opus 5 — never offered for the overseer explorer (plain or `[1m]`, bare or as a pi ref's id; today's
  * src/lib/overseer-draft.ts NEVER_EXPLORER_MODEL); Opus 5.5 is a different id and stays. */
@@ -44,6 +45,9 @@ function WorkerLoadingLine(props: { id: string; field: RowProps<unknown>["field"
 
 /** The model row with the worker picker, the overseer offer (item 73): Delegate's options minus Opus 5, its loading/failed line and B3 gating, then the shared shell. */
 export function ModelWorkerOverseerRow<T>(props: ModelRowProps<T>) {
+  return followField(props, ModelWorkerOverseerRowFor);
+}
+function ModelWorkerOverseerRowFor<T>(props: ModelRowProps<T>) {
   const id = props.field.decl.id;
   // Item 182b: the overseer offer draws no copy.none or copy.unusable — fail closed, naming the row, never drop them.
   if (props.copy?.none !== undefined) throw new Error(`model row ${id}: the overseer offer draws no copy.none`);

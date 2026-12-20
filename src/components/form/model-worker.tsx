@@ -13,6 +13,7 @@ import { orderedBackends, wordedOptions } from "./model-worker-words";
 import { NONE_SUPPORT } from "./model-none";
 import { UnusableBanner } from "./model-unusable";
 import type { ModelRowProps } from "./model-row-shell";
+import { followField } from "./follow-field";
 
 export { workerModelPick, workerBackendPick } from "./model-worker-core";
 
@@ -25,6 +26,9 @@ const DELEGATE_HOOKS: WorkerPickerHooks = {
 
 /** The model row with the worker picker (item 158), the delegate offer: live options, plain-data words and copy.none, then the shared shell. */
 export function ModelWorkerRow<T>(props: ModelRowProps<T>) {
+  return followField(props, ModelWorkerRowFor);
+}
+function ModelWorkerRowFor<T>(props: ModelRowProps<T>) {
   return workerRow(props, { hooks: DELEGATE_HOOKS, none: NONE_SUPPORT, unusable: UnusableBanner });
 }
 

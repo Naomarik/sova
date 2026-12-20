@@ -16,6 +16,7 @@
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
 import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { followField } from "./follow-field";
 
 export interface CompositeOption<C> {
   /** Its parity part: `<id>#<key>`. */
@@ -91,6 +92,9 @@ function optionRuns<C>(options: readonly CompositeOption<C>[]): OptionRun<C>[] {
 }
 
 export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element {
+  return followField(props, CompositeChoiceFor);
+}
+function CompositeChoiceFor<C>(props: CompositeChoiceProps<C>): JSX.Element {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;

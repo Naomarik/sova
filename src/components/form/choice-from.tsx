@@ -11,6 +11,7 @@
 import { For, Show, type JSX } from "solid-js";
 import type { DynamicChoice, FieldBinding, OptionCopy, RowBinding, RowCopy, RowDrawer, RowDrawerProps } from "../../../shared/settings-kit";
 import { ChangedMark, ChoiceRow, controlOff, keyOf, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue } from "./rows";
+import { followField } from "./follow-field";
 
 /** One offered option: a DynamicChoice from the view, or the stored value outside its list (raw text, marked outside). */
 interface Offered {
@@ -27,6 +28,9 @@ export interface ChoiceFromRowProps<T> {
 
 /** The choice row over a page view's DynamicChoice list (item 67): cards, or a select with `copy.as: "select"`. */
 export function ChoiceFromRow<T>(props: ChoiceFromRowProps<T>): JSX.Element {
+  return followField(props, ChoiceFromRowFor);
+}
+function ChoiceFromRowFor<T>(props: ChoiceFromRowProps<T>): JSX.Element {
   const field = props.field as FieldBinding<T>;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -129,4 +133,14 @@ export function ChoiceFromRow<T>(props: ChoiceFromRowProps<T>): JSX.Element {
 
 /** The choicesFrom drawer PageView calls for a page choice row whose copy names a view (item 67). */
 export const CHOICE_FROM_DRAWER: RowDrawer = (props: RowDrawerProps) =>
-  ChoiceFromRow({ field: props.field as RowBinding<unknown>, copy: props.copy, page: props.page });
+  ChoiceFromRow({
+    get field() {
+      return props.field as RowBinding<unknown>;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get page() {
+      return props.page;
+    },
+  });

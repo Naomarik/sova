@@ -10,11 +10,15 @@ import type { FieldBinding, RowDrawer, RowDrawerProps, RowBinding } from "../../
 import { optionsFromKey, optionsFromLabel } from "../../lib/settings-kit/options-from";
 import { rowValue } from "./rows";
 import { ChoiceSelectSurface, type ChoiceSelectRowProps, type ChoiceSelectOption } from "./choice-select";
+import { followField } from "./follow-field";
 
 type SourceOf = { readonly setting: string; readonly key: string; readonly label: string };
 
 /** The optionsFrom choice row drawn as a select (item 142): options from the source setting's live value. */
 export function ChoiceOptionsFromRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
+  return followField(props, ChoiceOptionsFromRowFor);
+}
+function ChoiceOptionsFromRowFor<T>(props: ChoiceSelectRowProps<T>): JSX.Element {
   const field = props.field as FieldBinding<T>;
   const id = field.decl.id;
   const of = (): SourceOf | undefined => (field.decl as { optionsFrom?: SourceOf }).optionsFrom;
@@ -49,4 +53,14 @@ export function ChoiceOptionsFromRow<T>(props: ChoiceSelectRowProps<T>): JSX.Ele
 
 /** The optionsFrom select drawer PageView calls for a page select row whose setting declares optionsFrom (item 142). */
 export const CHOICE_OPTIONS_FROM_DRAWER: RowDrawer = (props: RowDrawerProps) =>
-  ChoiceOptionsFromRow({ field: props.field as RowBinding<unknown>, copy: props.copy, values: props.values });
+  ChoiceOptionsFromRow({
+    get field() {
+      return props.field as RowBinding<unknown>;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get values() {
+      return props.values;
+    },
+  });

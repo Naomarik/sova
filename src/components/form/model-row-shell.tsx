@@ -12,6 +12,7 @@ import type { ModelNoneSeed, RowCopy, RowProps } from "../../../shared/settings-
 import { sentence } from "../../lib/settings-kit/action-state";
 import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
 import type { WorkerPickerHooks } from "./model-worker-core";
+import { followField } from "./follow-field";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -133,6 +134,9 @@ export interface ModelRowShellProps<T> extends ModelRowProps<T> {
 }
 
 export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
+  return followField(props, ModelRowShellFor);
+}
+function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;

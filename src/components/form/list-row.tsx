@@ -17,6 +17,7 @@ import type { RowDrawer, RowProps } from "../../../shared/settings-kit";
 import { same } from "../../lib/settings-kit/form";
 import { boxInput } from "./index";
 import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { followField } from "./follow-field";
 
 /** The lines of a list row's textarea: each trimmed as Folders' rule reads them, blank lines dropped. */
 export const splitLines = (raw: string): string[] =>
@@ -26,6 +27,9 @@ export const splitLines = (raw: string): string[] =>
     .filter(Boolean);
 
 export function ListRow(props: RowProps<string[]>) {
+  return followField(props, ListRowFor);
+}
+function ListRowFor(props: RowProps<string[]>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;

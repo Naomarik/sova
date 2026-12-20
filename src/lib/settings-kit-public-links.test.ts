@@ -110,12 +110,24 @@ test("the route: only a changed route is sent, and over a setting that can't be 
   await form.save();
   assert.deepEqual(s.puts, ['links {"route":"off"}']);
   // Over a setting that can't be read (its effective route fails closed to off), the patch always carries the route.
-  // Gap (Kit): today's screen shows such a setting as unsaved at once, so Save rewrites it with no edit; a kit form is
-  // clean until an edit, so the first save comes with the user's first change (which on a broken setting always picks
-  // a route other than off for anything else to be sent).
+  // The read says needsWrite (item 50), so the form starts dirty and Save rewrites it with no edit too.
   const off = linkValuesOf({ version: 1, route: "off" });
   assert.deepEqual(linkPatch(off, off, true), { route: "off" }, "the chosen route is written though it equals the effective one");
   assert.deepEqual(linkPatch(off, off, false), {});
+});
+
+test("a setting that can't be read says needsWrite: dirty with no edit, Discard keeps it, and Save writes the route (PUB-049)", async () => {
+  const { s, form } = await loaded({ route: "off" }, { broken: true });
+  assert.equal(form.needsWrite(), "Your public links setup can't be read.");
+  assert.equal(form.dirty(), true, "the form starts dirty with the needs-write reason");
+  form.discard();
+  assert.equal(form.needsWrite(), "Your public links setup can't be read.", "Discard cannot clear the read's needs-write");
+  assert.equal(form.dirty(), true);
+  const out = await form.save();
+  assert.equal(out.status, "saved");
+  assert.deepEqual(s.puts, ['links {"route":"off"}'], "Save with no edit writes the effective route it shows (broken fails closed to off)");
+  assert.equal(form.needsWrite(), null, "the saved answer is no longer broken");
+  assert.equal(form.dirty(), false);
 });
 
 test("the gateway: addresses saved without their trailing slash (PUB-046); its accept list's order alone is no edit (PUB-048)", async () => {

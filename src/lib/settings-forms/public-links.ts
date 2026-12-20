@@ -74,9 +74,13 @@ async function readLinks(t: Transport): Promise<FormRead<LinkIds>> {
   return read;
 }
 
-/** The read's values plus the connector token's stored marker (the token is never handed back). */
+/** The read's values plus the connector token's stored marker (the token is never handed back) and, over a setup that can't be read, the reason it needs a write (kit item 50: today's screen shows it unsaved at once). */
 function readOf(info: PublicLinksInfo): FormRead<LinkIds> {
-  return { values: linkValuesOf(info.file), ...(info.account?.hasToken ? { stored: { "public-links.account-token": true } } : {}) };
+  return {
+    values: linkValuesOf(info.file),
+    ...(info.account?.hasToken ? { stored: { "public-links.account-token": true } } : {}),
+    ...(info.broken ? { needsWrite: "Your public links setup can't be read." } : {}),
+  };
 }
 
 /** The gateway as it is saved: the addresses as stored, the port and who may send links. */

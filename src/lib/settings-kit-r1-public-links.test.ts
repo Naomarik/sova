@@ -13,6 +13,7 @@ await r1Render("public-links", {
   views: "PUBLIC_LINKS_VIEWS",
   editors: "PUBLIC_LINKS_EDITORS",
   states: "PUBLIC_LINKS_STATES",
+  rowDrawers: "PUBLIC_LINKS_ROW_DRAWERS",
   // Behaviour-only items, no drawn element: each proven by its test (Kit item 53).
   provenBy: {
     "PUB-046": { file: "src/lib/settings-kit-public-links.test.ts", test: "the gateway: addresses saved without their trailing slash (PUB-046); its accept list's order alone is no edit (PUB-048)" },

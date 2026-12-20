@@ -21,6 +21,7 @@ import { closeSettings } from "../lib/settings-nav";
 import { copyText } from "../lib/ui-state";
 import { CompositeChoice, chooseComposite, type CompositeOption } from "./form/composite-choice";
 import { PageView, type MultiFormWords } from "./form/page";
+import { NEEDS_WRITE_BANNER_DRAWER } from "./form/needs-write-banner";
 import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { Banner, Chip, CopyButton } from "./ui";
@@ -895,6 +896,8 @@ function RoutedRow(props: { host: RoutedHost }) {
 }
 
 const SCREEN = screenOver([publicLinksForm, visitorLoggingForm]);
+/** The row drawers PageView needs: Kit 50(b)'s needs-write banner for a setting whose stored setup can't be read. */
+export const PUBLIC_LINKS_ROW_DRAWERS = { needsWrite: NEEDS_WRITE_BANNER_DRAWER };
 /** Public links' own parts, by the page's view names. */
 export const PUBLIC_LINKS_VIEWS = SCREEN.views;
 /** Public links' bespoke editors, by the page's editor names: each over the form its fields come from. */
@@ -921,6 +924,6 @@ export function PublicLinksSettingsSection() {
     void SCREEN.open();
   });
   onCleanup(() => SCREEN.close());
-  return <PageView page={PAGE} forms={[publicLinksForm, visitorLoggingForm]} words={PUBLIC_LINKS_WORDS} views={PUBLIC_LINKS_VIEWS} editors={PUBLIC_LINKS_EDITORS} />;
+  return <PageView page={PAGE} forms={[publicLinksForm, visitorLoggingForm]} words={PUBLIC_LINKS_WORDS} views={PUBLIC_LINKS_VIEWS} editors={PUBLIC_LINKS_EDITORS} rowDrawers={PUBLIC_LINKS_ROW_DRAWERS} />;
 }
 

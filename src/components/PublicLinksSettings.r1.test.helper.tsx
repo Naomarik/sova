@@ -126,7 +126,10 @@ export const PUBLIC_LINKS_STATES = {
   "share port closed": state(["public-links.route#not-listening", "public-links.route#port-closed"], {
     share: { state: "configured", source: "bound", publicUrl: "http://100.64.0.7:4802", listener: { host: "0.0.0.0", port: 4802, reason: "Port 4802 is in use." } },
   }),
-  "setup can't be read": state(["public-links.route#unreadable", "public-links.route#unreadable-save"], { broken: true, file: { version: 1, route: "off" } }),
+  "setup can't be read": {
+    ...state(["public-links.route#unreadable", "public-links.route#unreadable-save"], { broken: true, file: { version: 1, route: "off" } }),
+    reads: { "Public links": { needsWrite: "Your public links setup can't be read." } },
+  },
   off: state(["public-links.route#off"], { file: { version: 1, route: "off" }, share: { state: "off", source: "bound", publicUrl: null } }, routeTo("off")),
   "this host as the gateway, unreachable": state(
     [

@@ -1,7 +1,0 @@
-{
-  "none": [
-    "extensions.installed × extensions: a page asks the server at each request; nothing it holds from before the save serves the extension",
-    "extensions.installed × mesh: a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save",
-    "extensions.installed × open-chats: the chat looked at is itself one from before every save; a page holds no answer, it asks the route again (its cards' poll, src/lib/card-controls.ts)"
-  ]
-}

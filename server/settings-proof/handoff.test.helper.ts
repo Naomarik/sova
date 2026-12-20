@@ -94,8 +94,8 @@ export function diffPaths(a: unknown, b: unknown, at = ""): string[] {
 export const under = (path: string, prefixes: readonly string[]): boolean => prefixes.some((p) => path === p || path.startsWith(`${p}.`));
 
 const REPO = join(import.meta.dirname, "..", "..");
-/** The places whose proof is still to be bound (settings-proof/pending/<screen>.json, reviewed; only ever shrinks). */
-const PENDING: readonly string[] = readRegistry("pending", "pending");
+/** The places whose proof is still to be bound (settings-proof/pending.json, reviewed; only ever shrinks). */
+const PENDING: readonly string[] = readRegistry("pending");
 /** Plain JSON with the world's paths named, so a record never holds where this run's scratch dir happens to be. */
 export function normalized(v: unknown, world: HandOffWorld): Json {
   // The world's own roots, then this checkout (the code's own files a record names) and the run's home folder.
@@ -205,7 +205,7 @@ const CHECKS_ELSEWHERE: Partial<Record<SettingId, Elsewhere>> = {
 };
 
 /**
- * Where a setting no world of this tier can write is proven. `pending`: the line of settings-proof/pending/<screen>.json that
+ * Where a setting no world of this tier can write is proven. `pending`: the line of settings-proof/pending.json that
  * says its proof at the kind's contexts the file can't prove is still to be bound (the setting alone, or "<id> × <context>…");
  * the line must be there, and must go once the file proves them.
  */
@@ -470,7 +470,7 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
       if (!here.length) return assert.ok(existsSync(join(REPO, e!.provenIn)) && (screen || /proveOne(Place|Effect)\(SETTINGS\["/.test(readFileSync(join(REPO, e!.provenIn), "utf8"))), `${id}: ${e!.provenIn} is gone, or is neither its screen's proof nor a file of one-place proofs`);
       const unproven = here.filter((ctx) => !provesThere(id as SettingId, ctx, e!.provenIn));
       if (e!.pending) {
-        assert.ok(PENDING.includes(e!.pending), `${id}: "${e!.pending}" isn't in settings-proof/pending/<screen>.json: its place is bound now, so ${e!.provenIn} must prove it (take \`pending\` out)`);
+        assert.ok(PENDING.includes(e!.pending), `${id}: "${e!.pending}" isn't in settings-proof/pending.json: its place is bound now, so ${e!.provenIn} must prove it (take \`pending\` out)`);
         assert.ok(unproven.length > 0, `${id}: ${e!.provenIn} proves it at every context now: take \`pending\` out`);
         const covers = (ctx: string) => e!.pending === id || e!.pending === `${id} × ${ctx}` || e!.pending!.startsWith(`${id} × ${ctx} × `);
         assert.deepEqual(unproven.filter((ctx) => !covers(ctx)), [], `${id}: "${e!.pending}" doesn't cover these contexts`);

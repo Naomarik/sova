@@ -36,7 +36,7 @@ const ALLOW_SELF: Readonly<Record<string, string>> = {};
 const ALLOW_DOOR: Readonly<Record<string, string>> = {
   "src/components/MeshView.tsx": "only its prop `props.frontDoor`, which the card is handed from yourFrontDoor(state())",
   "src/lib/settings-forms/mesh.ts": "the Settings form's own GET/PUT /api/mesh/settings answer (its setting's value), never the page's mesh state",
-  "src/lib/mesh-details.ts": "a host's details row reads GET /api/mesh/details on its own: a pending place named in server/settings-proof/pending/mesh.json",
+  "src/lib/mesh-details.ts": "a host's details row reads GET /api/mesh/details on its own: a pending place named in server/settings-proof/pending.json",
 };
 
 test("the scans read the forms they must refuse", () => {

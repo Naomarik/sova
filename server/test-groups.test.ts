@@ -191,6 +191,22 @@ describe("what a landing runs", () => {
     for (const f of ["src/components/Sidebar.tsx", "pi-config/extensions/mode/routing.ts", "server/settings-proof/decisions.test.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("settings-sweeps"), f);
   });
 
+  test("the proof's reviewed lists trigger Chat processes (none, restart) and the start sweeps on pending", () => {
+    for (const f of ["server/settings-proof/none.json", "server/settings-proof/restart.json"]) {
+      assert.deepEqual(triggersHit([f]).trial, [f], `${f} triggers Chat processes`);
+      assert.ok(landing([f]).ran.includes("trial"), `${f} runs Chat processes at landing`);
+    }
+    const pending = "server/settings-proof/pending.json";
+    assert.deepEqual(triggersHit([pending])["settings-sweeps"], [pending], `${pending} triggers the start sweeps`);
+    assert.deepEqual(triggersHit([pending]).trial, [], `${pending} triggers no Chat processes (their proofs read none and restart)`);
+    const sweep = "server/settings-proof/handoff-chat.integration.test.ts";
+    for (const mode of ["landing", "changed"] as const) {
+      const r = selectFiles([sweep, everyday], [pending], { mode, closure: () => [] });
+      assert.ok(r.ran.includes("settings-sweeps"), `${pending} (${mode}) runs the start sweeps`);
+      assert.ok(r.files.includes(sweep), `${pending} (${mode}) selects the sweep`);
+    }
+  });
+
   test("a changed test file triggers only its own group, never the area it sits in", () => {
     assert.deepEqual(triggersHit(["server/team-inbox.test.ts"]).trial, []);
     assert.deepEqual(triggersHit([trial]).trial, [trial]);

@@ -72,9 +72,9 @@ export const GROUPS = [
       "server/memory/**",
       "pi-config/extensions/claude-code/**",
       "shared/memory.ts",
-      // The settings proof's split reviewed lists, read when the trial's proof checks call proveOnePlace.
-      "server/settings-proof/none/**",
-      "server/settings-proof/restart/**",
+      // The settings proof's reviewed lists, read when the trial's proof checks call proveOnePlace.
+      "server/settings-proof/none.json",
+      "server/settings-proof/restart.json",
       // And the proof's own machinery those checks run on: the engine and its helpers, the bindings, and the owners the
       // engine reads a save back through (a *.test.helper.ts is no test file to the runner, so nothing else triggers on it).
       "server/settings-proof/*.test.helper.ts",
@@ -291,10 +291,12 @@ export const GROUPS = [
       "server/overseer-run-note.ts",
       "server/align-settings.ts",
       "server/session-profile-routes.ts",
-      // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app.
+      // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app,
+      // and the pending list the sweeps' helper reads at load.
       "server/settings-proof/bindings/**",
       "server/settings-proof/engine.test.helper.ts",
       "server/settings-proof/harness.test.helper.ts",
+      "server/settings-proof/pending.json",
       // The sweeps' helpers: each kind's record and options, the generated test; their stand-in pi pieces (the
       // in-process subagents world, the Claude launch's context).
       "server/settings-proof/handoff*.test.helper.ts",

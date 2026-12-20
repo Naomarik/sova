@@ -14,6 +14,7 @@ import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-par
 import { readParity } from "../../shared/settings/parity-files.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, restartEntry, restartPlaces, type Bound } from "./engine.test.helper";
+import { PARTS, SCREEN_PROOFS } from "./parts.test.helper";
 import { readRegistry } from "./registry.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
@@ -190,8 +191,13 @@ test("a bound setting or button proves every button that sits as a part or a ste
 });
 
 test("a setting or button proven in parts holds its contexts in exactly one part, every split screen's bound buttons sit in exactly one part, and every part has proofs", async () => {
-  const { PARTS } = await import("./parts.test.helper");
   const { SETTINGS } = await import("../../shared/settings");
+  for (const screen of SCREENS) {
+    const meta = SCREEN_PROOFS[screen]!;
+    const ids = Object.keys(PARTS).filter((id) => id.startsWith(`${screen}.`));
+    if (meta.parts === "single") assert.deepEqual(ids, [], `${screen}: marked single, so no PARTS entries`);
+    else assert.deepEqual(ids.sort(), Object.keys(meta.parts).sort(), `${screen}: its PARTS entries are its metadata's split parts`);
+  }
   const byScreen = new Map<string, { id: string; parts: readonly (readonly string[])[] }[]>();
   for (const [id, parts] of Object.entries(PARTS)) {
     const decl = (SETTINGS as Record<string, Parameters<typeof followersOf>[0]>)[id];
@@ -225,20 +231,24 @@ test("a setting or button proven in parts holds its contexts in exactly one part
 });
 
 test("every screen in SCREENS and every part in its PARTS has a generated proof file, checked independently of the generator", async () => {
-  const { PARTS } = await import("./parts.test.helper");
   const { PROOF_PART_FILES } = await import("./proof-files.test.helper");
   const problems: string[] = [];
   for (const screen of SCREENS) {
-    const entries = Object.entries(PARTS).filter(([id]) => id.startsWith(`${screen}.`));
+    const meta = SCREEN_PROOFS[screen]!;
+    const entries = meta.parts === "single" ? [] : Object.entries(meta.parts);
+    if (meta.parts !== "single" && entries.length === 0) {
+      problems.push(`${screen}: marked split and has no PARTS entries`);
+      continue;
+    }
     const counts = [...new Set(entries.map(([, parts]) => parts.length))];
     if (counts.length > 1) {
       problems.push(`${screen}: its PARTS entries have different part counts (${counts.join(", ")})`);
       continue;
     }
-    const count = entries.length === 0 ? 1 : counts[0]!;
+    const count = meta.parts === "single" ? 1 : counts[0]!;
     const files = count === 1 ? [`${screen}.test.ts`] : (PROOF_PART_FILES[screen] ?? []);
     if (files.length !== count) {
-      problems.push(`${screen}: PARTS has ${count} part${count === 1 ? "" : "s"} and ${files.length} fixed proof file name${files.length === 1 ? "" : "s"} (PROOF_PART_FILES)`);
+      problems.push(`${screen}: SCREEN_PROOFS has ${count} part${count === 1 ? "" : "s"} and ${files.length} fixed proof file name${files.length === 1 ? "" : "s"} (PROOF_PART_FILES)`);
       continue;
     }
     for (let part = 0; part < count; part++) {
@@ -246,13 +256,15 @@ test("every screen in SCREENS and every part in its PARTS has a generated proof 
       if (!existsSync(join(import.meta.dirname, file))) problems.push(`${screen}: part ${part} has no generated proof file ${file}`);
     }
   }
-  assert.deepEqual(problems, [], "every screen and every PARTS part must have its generated proof file (checked from SCREENS and PARTS, not proofFileSpecs)");
+  assert.deepEqual(problems, [], "every screen and every PARTS part must have its generated proof file (checked from SCREENS and SCREEN_PROOFS, not proofFileSpecs)");
 });
 
 test("every required world hook is exported by its screen's world module", async () => {
   const { REQUIRED_WORLD_HOOKS } = await import("./proof-files.test.helper");
   const { pathToFileURL } = await import("node:url");
   const problems: string[] = [];
+  for (const screen of SCREENS.filter((s) => SCREEN_PROOFS[s]!.world === "required"))
+    if (!existsSync(join(import.meta.dirname, "worlds", `${screen}.test.helper.ts`))) problems.push(`${screen}: marked required world, and no world module worlds/${screen}.test.helper.ts`);
   for (const [screen, required] of Object.entries(REQUIRED_WORLD_HOOKS)) {
     const worldPath = join(import.meta.dirname, "worlds", `${screen}.test.helper.ts`);
     if (!existsSync(worldPath)) {
@@ -280,7 +292,27 @@ test("every required world hook is exported by its screen's world module", async
   assert.deepEqual(problems, [], "a required world hook is missing from its world module");
 });
 
-test("every screen proof file is generated from PARTS byte for byte; an edited file, dead condition, missing file, extra part or hand-written proof file is red", async () => {
+test("every screen's proof metadata matches the expected required worlds and setup kinds", () => {
+  const expectedWorlds = ["mcp-servers", "merge-queue", "outreach", "public-links"];
+  const expectedSetups: Readonly<Record<string, string>> = {
+    alignment: "offline-fetch",
+    decisions: "jev-stand-in",
+    experimental: "antigravity-status",
+    general: "offline-fetch",
+    memory: "offline-fetch",
+    models: "offline-fetch",
+    notifications: "push-service",
+    profiles: "offline-fetch",
+  };
+  assert.deepEqual(SCREENS.filter((s) => SCREEN_PROOFS[s]!.world === "required").sort(), [...expectedWorlds].sort(), "the screens whose generated proofs import a world module");
+  for (const screen of SCREENS) {
+    const meta = SCREEN_PROOFS[screen]!;
+    assert.equal(meta.world, expectedWorlds.includes(screen) ? "required" : "none", `${screen}: world marker`);
+    assert.equal(meta.setup, expectedSetups[screen] ?? "none", `${screen}: setup kind`);
+  }
+});
+
+test("every screen proof file is generated from SCREEN_PROOFS byte for byte; an edited file, dead condition, missing file, extra part or hand-written proof file is red", async () => {
   const { proofFileSpecs } = await import("./proof-files.test.helper");
   const specs = proofFileSpecs();
   const expected = new Set(specs.map((s) => s.file));
@@ -298,7 +330,7 @@ test("every screen proof file is generated from PARTS byte for byte; an edited f
     if (expected.has(f)) continue;
     const text = readFileSync(join(import.meta.dirname, f), "utf8");
     const m = /proveScreen(?:WithHooks)?\s*\(\s*["\x27]([a-z-]+)["\x27]/.exec(text);
-    if (/\bproveScreen(?:WithHooks)?\s*\(/.test(text)) problems.push(`${m ? `${m[1]}: ` : ""}unexpected hand-written proof file ${f}: every screen proof file must be generated from PARTS`);
+    if (/\bproveScreen(?:WithHooks)?\s*\(/.test(text)) problems.push(`${m ? `${m[1]}: ` : ""}unexpected hand-written proof file ${f}: every screen proof file must be generated from SCREEN_PROOFS`);
   }
-  assert.deepEqual(problems, [], "generated proof files drifted from PARTS, or a part has no generated file");
+  assert.deepEqual(problems, [], "generated proof files drifted from SCREEN_PROOFS, or a part has no generated file");
 });

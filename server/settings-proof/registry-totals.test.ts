@@ -5,12 +5,13 @@
 // what pending, none and restart hold is checked by bindings.test.ts both ways, and parity.test.ts checks the
 // inventory.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { SCREENS, STORE_IDS } from "../../shared/settings";
+import { SCREENS, STORE_IDS, type Screen } from "../../shared/settings";
 import { PARITY_FILE_SCREENS, parityFiles } from "../../shared/settings/parity-files.test.helper";
 import { localPartsFiles } from "../../shared/settings/action-parts.test.helper";
-import { partsFiles } from "./parts.test.helper";
+import { buildScreenProofs, SCREEN_PROOFS, type ScreenProof } from "./parts.test.helper";
 import { ownerFiles, storeOwnerFiles } from "../settings-owners.test.helper";
 import { NOT_PLACES_SCREENS, notPlacesFiles, readerFiles } from "../settings-readers/registry.test.helper";
 import { projectEntryFiles, readReferencesSnapshot, screenOnlyFiles, sovaEntryFiles } from "../../shared/settings/references-files.test.helper";
@@ -28,8 +29,24 @@ test("shared/settings/action-parts/local has one file per screen", () => {
   assert.deepEqual(localPartsFiles(), [...SCREENS].map((s) => `${s}.test.helper.ts`).sort());
 });
 
-test("server/settings-proof/parts has one file per screen", () => {
-  assert.deepEqual(partsFiles(), [...SCREENS].map((s) => `${s}.test.helper.ts`).sort());
+test("server/settings-proof's screen metadata covers its split parts and required worlds, and the folders hold exactly those files", () => {
+  assert.deepEqual(Object.keys(SCREEN_PROOFS), [...SCREENS]);
+  const split = SCREENS.filter((s) => SCREEN_PROOFS[s]!.parts !== "single").sort();
+  assert.deepEqual(readdirSync(join(import.meta.dirname, "parts")).sort(), split.map((s) => `${s}.test.helper.ts`));
+  const worlds = SCREENS.filter((s) => SCREEN_PROOFS[s]!.world === "required").sort();
+  assert.deepEqual(readdirSync(join(import.meta.dirname, "worlds")).sort(), worlds.map((s) => `${s}.test.helper.ts`));
+});
+
+test("the screen proof metadata fails closed on a missing, unknown or duplicate screen and on an unknown or duplicate part or marker", () => {
+  const base: ScreenProof = { parts: "single", world: "none", setup: "none" };
+  const entries = (overrides: Partial<Record<Screen, ScreenProof>>): [Screen, ScreenProof][] => SCREENS.map((screen) => [screen, overrides[screen] ?? base]);
+  assert.throws(() => buildScreenProofs([]), /has no metadata/);
+  assert.throws(() => buildScreenProofs([["bogus" as Screen, base]]), /unknown screen/);
+  assert.throws(() => buildScreenProofs([["general", base], ["general", base]]), /listed twice/);
+  assert.throws(() => buildScreenProofs(entries({ general: { parts: {}, world: "none", setup: "none" } })), /no PARTS entries/);
+  assert.throws(() => buildScreenProofs(entries({ general: { parts: { "accounts.add-login": [[]] }, world: "none", setup: "none" } })), /does not name one of its settings/);
+  assert.throws(() => buildScreenProofs(entries({ general: { parts: "single", world: "bogus" as never, setup: "none" } })), /unknown world marker/);
+  assert.throws(() => buildScreenProofs(entries({ general: { parts: "single", world: "none", setup: "bogus" as never } })), /unknown setup/);
 });
 
 test("server/settings-owners has one owner file per screen and one store file per store", () => {

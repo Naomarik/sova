@@ -245,6 +245,27 @@ test("the couldn't-check banner follows the worker row's live options read; Chec
   }
 });
 
+test("the page's offer failed flag waits for the form's read: no couldn't-check banner while reading or after a failed read", async () => {
+  const { fixture } = await mountFixture();
+  let loaded = false;
+  let err: string | null = null;
+  const form = { loaded: () => loaded, loadError: () => err } as unknown as FormBinding<any>;
+  const { source } = fixture.bindTestSource(form);
+  const live = [{ error: undefined as Error | undefined }, { refetch: () => {} }];
+  const offer = fixture.makeOverseerOffer(source, live as never);
+  assert.equal(offer.failed(), false, "before the form is read");
+  live[0].error = new Error("offline");
+  assert.equal(offer.failed(), false, "form not loaded yet");
+  loaded = true;
+  err = "boom";
+  assert.equal(offer.failed(), false, "the form's own read failed (one banner, the page's)");
+  err = null;
+  live[0].error = undefined;
+  assert.equal(offer.failed(), false, "options read healthy");
+  live[0].error = new Error("offline");
+  assert.equal(offer.failed(), true, "form read cleanly and the shared options read failed");
+});
+
 test("the page's unmount ends the visit: a failed save's reason clears while the draft stays (Kit item 92)", async () => {
   const { root, fixture, shim } = await mountFixture();
   const { s, form } = await loadedForm();

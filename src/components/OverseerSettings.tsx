@@ -194,10 +194,10 @@ export const OVERSEER_ROW_DRAWERS = {
  * Again follow the same live read the row lists from, once the form is read without a load error. The page and the
  * DOM test both build it here, so neither keeps a copy of the rule.
  */
-export function makeOverseerOffer(live: ReturnType<typeof liveDelegateOptions>): OfferRead {
+export function makeOverseerOffer(source: Pick<OverseerSource, "form">, live: ReturnType<typeof liveDelegateOptions>): OfferRead {
   const [workerOptions, { refetch }] = live;
   return {
-    failed: () => overseerSource.form().loaded() && overseerSource.form().loadError() === null && workerOptions.error !== undefined,
+    failed: () => source.form().loaded() && source.form().loadError() === null && workerOptions.error !== undefined,
     retry: () => void refetch(),
   };
 }
@@ -211,7 +211,7 @@ export function makeOverseerOffer(live: ReturnType<typeof liveDelegateOptions>):
  */
 export function OverseerSettingsSection() {
   // The worker row's live options read is shared with the page's offer read (src/lib/claude-catalog.ts): one GET.
-  const offer = makeOverseerOffer(liveDelegateOptions());
+  const offer = makeOverseerOffer(overseerSource, liveDelegateOptions());
   onMount(() => void overseerLive.open());
   onCleanup(() => overseerLive.close());
   // A blocking problem inside Advanced (the explorer needs a model and an effort) opens the folded section, as today

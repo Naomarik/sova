@@ -6,6 +6,7 @@ import { liveDelegateOptions } from "./claude-catalog";
 import { QuickActionsEditor } from "../components/overseer-quick-actions";
 import { PageView } from "../components/form/page";
 import { OVERSEER_EDITORS, OVERSEER_ROW_DRAWERS, OVERSEER_WORDS, makeOverseerOffer, makeOverseerViews } from "../components/OverseerSettings";
+export { makeOverseerOffer } from "../components/OverseerSettings";
 import { PAGE } from "./settings-pages/overseer";
 import { setOverseerSource, type OverseerSource } from "./overseer-screen";
 import { AUTONOMY, INFO } from "./overseer-snapshot.test.helper";
@@ -44,7 +45,7 @@ export function EditorMount(props: { form: FormBinding<any> }) {
 export function PageMount(props: { form: FormBinding<any>; source: OverseerSource; openFolds?: readonly string[]; offerFromLive?: boolean }) {
   // The product's own offer read over the shared live options resource (src/lib/claude-catalog.ts):
   // makeOverseerOffer is what OverseerSettingsSection passes, never a copy of its rule.
-  const offer = props.offerFromLive ? makeOverseerOffer(liveDelegateOptions()) : undefined;
+  const offer = props.offerFromLive ? makeOverseerOffer(props.source, liveDelegateOptions()) : undefined;
   return PageView({
     page: PAGE,
     forms: [props.form],

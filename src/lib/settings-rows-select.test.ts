@@ -18,7 +18,7 @@ import "./settings-kit/all-declarations.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-const selectRow = await importSsr(new URL("../components/form/choice-select.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const selectRow = await importSsr(new URL("../components/form/choice-outside.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -72,7 +72,7 @@ const optionMarks = (out: string): { mark: string; label: string; selected: bool
 test("item 24: a choice row drawn as a select lists its choices as <option>s marked <id>#<key> and draws the chosen option's hint under the box", async () => {
   const form = await formWith(128);
   const field = form.field(ID) as never;
-  const out = html(() => selectRow.ChoiceSelectRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
+  const out = html(() => selectRow.ChoiceOutsideRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
   assert.match(out, /<fieldset class="field row-choice row-select" data-item="memory\.size-uniichat"/);
   assert.ok(!out.includes('type="radio"'), "a select row draws no radio cards");
   const options = optionMarks(out);
@@ -84,7 +84,7 @@ test("item 24: a choice row drawn as a select lists its choices as <option>s mar
   assert.equal(hintOf(out), SIZE_LINES.uniichat(128), "the chosen option's plain-data hint is drawn under the box");
   // Picking another choice changes the chosen option and the hint that follows it.
   (form.field(ID) as { pick(v: unknown): void }).pick(64);
-  const after = html(() => selectRow.ChoiceSelectRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
+  const after = html(() => selectRow.ChoiceOutsideRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
   assert.deepEqual(
     optionMarks(after).filter((o) => o.selected).map((o) => o.mark),
     [`${ID}#64`],
@@ -93,7 +93,7 @@ test("item 24: a choice row drawn as a select lists its choices as <option>s mar
   // A chosen option with no hint falls back to the row's static hint.
   const bare = { as: "select" as const, hint: "Static line.", choices: { "16": { label: "Small" }, "32": { label: "Big" } } };
   const plain = await formWith(32);
-  assert.equal(hintOf(html(() => selectRow.ChoiceSelectRow({ field: plain.field(ID) as never, copy: { ...bare, choices: { 16: { label: "Small" }, 32: { label: "Big" } } } as never }))), "Static line.");
+  assert.equal(hintOf(html(() => selectRow.ChoiceOutsideRow({ field: plain.field(ID) as never, copy: { ...bare, choices: { 16: { label: "Small" }, 32: { label: "Big" } } } as never }))), "Static line.");
 });
 
 test("item 24 (MEM-015): each declared size's hint, and the outside size's label and hint (96 and 90), equal today's sizeLabel and SIZE_LINES.uniichat exactly", async () => {
@@ -101,12 +101,12 @@ test("item 24 (MEM-015): each declared size's hint, and the outside size's label
     const form = await formWith(n);
     const copy = memoryCopy();
     assert.equal((copy.choices as Record<string, { hint?: string }>)[String(n)]!.hint, SIZE_LINES.uniichat(n), `${n}: declared choice hint equals today's SIZE_LINES.uniichat`);
-    const out = html(() => selectRow.ChoiceSelectRow({ field: form.field(ID) as never, copy, values: VALUES[ID] }));
+    const out = html(() => selectRow.ChoiceOutsideRow({ field: form.field(ID) as never, copy, values: VALUES[ID] }));
     assert.equal(hintOf(out), SIZE_LINES.uniichat(n), `${n}: drawn hint equals today's sentence`);
   }
   for (const n of [96, 90]) {
     const form = await formWith(n);
-    const out = html(() => selectRow.ChoiceSelectRow({ field: form.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }));
+    const out = html(() => selectRow.ChoiceOutsideRow({ field: form.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }));
     const options = optionMarks(out);
     const outside = options.find((o) => o.mark === `${ID}#outside`);
     assert.ok(outside, `${n}: an outside stored size is listed as its own option`);
@@ -136,14 +136,14 @@ test("item 24: a missing template value throws naming the setting and placeholde
   const field = form.field(ID) as never;
   const copy = { ...memoryCopy(), outsideHint: "About {range} in {tokens} tokens ({missing})." };
   assert.throws(
-    () => html(() => selectRow.ChoiceSelectRow({ field, copy, values: VALUES[ID] })),
+    () => html(() => selectRow.ChoiceOutsideRow({ field, copy, values: VALUES[ID] })),
     /settings kit: memory\.size-uniichat's outside hint needs a value for \{missing\}: pass values/,
   );
   const noOutside = { as: "select" as const, choices: memoryCopy().choices } as RowCopy<number>;
-  assert.throws(() => html(() => selectRow.ChoiceSelectRow({ field, copy: noOutside })), /memory\.size-uniichat has a stored value outside its choices: give copy\.outside/);
+  assert.throws(() => html(() => selectRow.ChoiceOutsideRow({ field, copy: noOutside })), /memory\.size-uniichat has a stored value outside its choices: give copy\.outside/);
   // No outsideHint template: the row's static hint is drawn for the outside value.
   const noHint = { ...memoryCopy(), outsideHint: undefined, hint: "Static line." } as RowCopy<number>;
-  assert.equal(hintOf(html(() => selectRow.ChoiceSelectRow({ field, copy: noHint, values: VALUES[ID] }))), "Static line.");
+  assert.equal(hintOf(html(() => selectRow.ChoiceOutsideRow({ field, copy: noHint, values: VALUES[ID] }))), "Static line.");
 });
 
 test("item 24: R1 reads the screen's values export by name (R1Parts.values) and PageView passes it to a select row's outside templates", async () => {
@@ -176,7 +176,7 @@ test('item 144: copy.outsideOrder: "numeric" places a stored outside value in nu
   // 96 and 90 sit between 64 and 128: the outside option is drawn there, selected, labelled by the screen's outside template.
   for (const n of [96, 90]) {
     const form = await formWith(n);
-    const out = html(() => selectRow.ChoiceSelectRow({ field: form.field(ID) as never, copy: numeric, values: VALUES[ID] }));
+    const out = html(() => selectRow.ChoiceOutsideRow({ field: form.field(ID) as never, copy: numeric, values: VALUES[ID] }));
     assert.deepEqual(
       marksOf(out),
       ["16", "32", "64", "outside", "128", "256"].map((k) => `${ID}#${k}`),
@@ -191,21 +191,21 @@ test('item 144: copy.outsideOrder: "numeric" places a stored outside value in nu
   // 300 sorts after the last declared choice (256).
   const last = await formWith(300);
   assert.deepEqual(
-    marksOf(html(() => selectRow.ChoiceSelectRow({ field: last.field(ID) as never, copy: numeric, values: VALUES[ID] }))),
+    marksOf(html(() => selectRow.ChoiceOutsideRow({ field: last.field(ID) as never, copy: numeric, values: VALUES[ID] }))),
     ["16", "32", "64", "128", "256", "outside"].map((k) => `${ID}#${k}`),
     "300 sorts last",
   );
   // No outsideOrder (the default): the declared choices in declaration order, then the outside option (item 24 as before).
   const plain = await formWith(96);
   assert.deepEqual(
-    marksOf(html(() => selectRow.ChoiceSelectRow({ field: plain.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }))),
+    marksOf(html(() => selectRow.ChoiceOutsideRow({ field: plain.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }))),
     ["16", "32", "64", "128", "256", "outside"].map((k) => `${ID}#${k}`),
     "default appends the outside option",
   );
   // A declared stored value: the declared choices in their order, with no outside option, even with outsideOrder numeric.
   const declared = await formWith(128);
   assert.deepEqual(
-    marksOf(html(() => selectRow.ChoiceSelectRow({ field: declared.field(ID) as never, copy: numeric, values: VALUES[ID] }))),
+    marksOf(html(() => selectRow.ChoiceOutsideRow({ field: declared.field(ID) as never, copy: numeric, values: VALUES[ID] }))),
     SIZES.map((n) => `${ID}#${n}`),
     "declared 128: declared order only",
   );

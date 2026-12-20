@@ -773,7 +773,7 @@ export function ButtonRow(props: ButtonRowProps) {
   const focusableOff = (): boolean => props.focusableWhenDisabled === true && declaredOff();
   return (
     <Show when={!look.hidden()}>
-      <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
+      <div class="field row-button" data-row={id} data-item={id} data-error-placement={props.errorPlacement} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
@@ -834,7 +834,8 @@ export function ButtonRow(props: ButtonRowProps) {
             );
           }}
         </Show>
-        <Show when={action.error()}>
+        {/* Item 161: errorPlacement "slot" leaves the failure to the screen's ActionErrorSlot (marked <id>#error). */}
+        <Show when={props.errorPlacement === "slot" ? null : action.error()}>
           {(err) => (
             <span class="field-error" role="alert">
               {err().message}

@@ -3,10 +3,11 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
+import type { ActionErrorSlotProps } from "../components/form/action-error-slot";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -114,6 +115,8 @@ export const TEXT_HIDE_LABEL: RowCopy<string> = { hideLabel: true, hint: "Read b
 // @ts-expect-error hideLabel is only true
 const TEXT_HIDE_LABEL_FALSE: RowCopy<string> = { hideLabel: false };
 void TEXT_HIDE_LABEL_FALSE;
+// Item 164: a model row may hide its legend too (the none switch's label shows the row's name).
+export const MODEL_HIDE_LABEL: RowCopy<WorkerChoice | null> = { picker: "worker", hideLabel: true, none: { form: "switch", label: "Fallback", offLine: "No fallback." } };
 
 // Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
 // (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
@@ -251,6 +254,8 @@ export const ROW_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", n
 export const NONE_SEED_FN: ModelNoneSeed = { backend: (p: { backend: string }) => p.backend };
 // @ts-expect-error a seed's backend is a string template, never a number
 export const NONE_SEED_BAD_BACKEND: ModelNoneSeed = { backend: 1 };
+// Item 169: the CARDS none takes the same seed (a literal seed works: Decisions' fallbackOn(true) claude-code).
+export const ROW_CARDS_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } };
 // Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
 // the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
 export const EDIT_PART_VARIANTS: ActionPartSpec = {
@@ -274,6 +279,15 @@ export const EDIT_BUTTON_VARIANT: CompositeEditButtonProps["variant"] = "remove"
 // @ts-expect-error the screen passes a declared variant id: a misspelt one fails the type checker
 export const EDIT_BUTTON_VARIANT_BAD: CompositeEditButtonProps["variant"] = "remvoe";
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
+// Item 161 (contract field): a button row may route its failure to the screen's ActionErrorSlot instead of the row.
+export const BUTTON_ERROR_SLOT: ButtonRowProps = { action: null as never, errorPlacement: "slot" };
+// @ts-expect-error errorPlacement is only "slot" (the kit's ActionErrorSlot draws the failure there)
+const BUTTON_ERROR_OTHER: ButtonRowProps = { action: null as never, errorPlacement: "body" };
+void BUTTON_ERROR_OTHER;
+export const SLOT_PROPS: ActionErrorSlotProps = { action: null as never as ActionBinding };
+// @ts-expect-error a slot names the binding whose failure it draws
+const SLOT_NO_ACTION: ActionErrorSlotProps = {};
+void SLOT_NO_ACTION;
 export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
 export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();
 export const ROW_CONFIRM_ASK = (b: RowConfirmBinding): Promise<ConfirmAnswer> => b.ask(["Use it anyway?"]);
@@ -319,6 +333,11 @@ export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WO
 export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
 // @ts-expect-error a ref row's words are plain text, never a function
 export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+// Item 165 (contract field): a worker row's plain-data backend order (copy.words.backends), e.g. master's summary
+// line [claude-code, pi] (SummarizerSettings.tsx BACKENDS).
+export const MODEL_WORDS_BACKENDS: ModelWords = { choose: "Choose a model", backends: ["claude-code", "pi"] };
+// @ts-expect-error backends are plain backend ids (strings)
+export const MODEL_WORDS_BACKENDS_BAD: ModelWords = { backends: [1] };
 
 // Item 61: a worker picker without Effort (`effort: false`) and its background offer (`offer: "background"`), with the
 // screen's plain-data words (turnedOff for a model the global policy turned off; notVerified/notOffered/choose/checking).
@@ -364,6 +383,14 @@ export const ROW_UNLIMITED_TEXT: RowCopy<string | null> = { unlimited: { label: 
 export const ROW_UNLIMITED_MODEL: RowCopy<WorkerChoice | null> = { unlimited: { label: "Unlimited" } };
 // @ts-expect-error the button's words are plain data, never a function
 export const ROW_UNLIMITED_FN: RowCopy<number | null> = { unlimited: { label: () => "Unlimited" } };
+// Item 69 (change 66): one picker over a model setting and its thinking sibling (PageItem modelThinking).
+export const MODEL_THINKING_PAGE: Page<"overseer"> = { screen: "overseer", sections: [{ id: "model", title: "Model", items: [{ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: "Applies when the Overseer is idle." } } }] }] };
+// @ts-expect-error modelThinking.thinking names a setting of the same screen
+export const MODEL_THINKING_OTHER: Page<"overseer"> = { screen: "overseer", sections: [{ id: "model", items: [{ modelThinking: { model: "overseer.model", thinking: "alignment.review" } }] }] };
+// @ts-expect-error modelThinking.model names a setting of the same screen (the rule test holds it is a model setting)
+export const MODEL_THINKING_MODEL_OTHER: Page<"overseer"> = { screen: "overseer", sections: [{ id: "model", items: [{ modelThinking: { model: "alignment.style", thinking: "overseer.thinking" } }] }] };
+// @ts-expect-error a modelThinking copy's hint is plain words, never a function
+export const MODEL_THINKING_FN: ModelThinkingCopy = { hint: () => "Applies when the Overseer is idle." };
 // Item 71 (change 65): a number row's live after line names a page view or fact (RowCopy.after, plain data).
 export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
 // @ts-expect-error after names a view or fact, never a function

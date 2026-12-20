@@ -89,9 +89,9 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 }
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
-/** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
+/** The settings a page draws: its rows, its editors' settings and its model+thinking pairs (a reset only names them again). */
 const drawn = (s: Screen): string[] =>
-  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : []));
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : "modelThinking" in i ? [i.modelThinking.model, i.modelThinking.thinking] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -229,7 +229,7 @@ test("item 61: effort: false and offer belong only to a worker model row, and a 
   assert.deepEqual(bad, []);
 });
 
-/** Item 75: a row's `hideLabel` is plain `true` and only a text row has one. */
+/** Item 75 (extended by item 164): a row's `hideLabel` is plain `true` and only a text or model row has one. */
 function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
   const bad: string[] = [];
   for (const i of itemsOf(page)) {
@@ -238,17 +238,18 @@ function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
     if (copy?.hideLabel === undefined) continue;
     const kind = settingOf(i.row).kind;
     if (copy.hideLabel !== true) bad.push(`${screen}: ${i.row} asks for hideLabel: ${JSON.stringify(copy.hideLabel)} (only true is allowed)`);
-    if (kind !== "text") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text row's label hides)`);
+    if (kind !== "text" && kind !== "model") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text or model row's label hides)`);
   }
   return bad;
 }
 
-test("item 75: hideLabel is true and only on a text row", () => {
+test("item 75/164: hideLabel is true and only on a text or model row", () => {
   for (const s of SCREENS) assert.deepEqual(hideLabelProblems(s, pageOf(s)), [], `${s}: hideLabel`);
-  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  const page = (items: readonly unknown[], screen = "overseer") => ({ screen, sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
   assert.deepEqual(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: true } }])), []);
+  assert.deepEqual(hideLabelProblems("summaries", page([{ row: "summaries.titles-fallback", copy: { hideLabel: true } }], "summaries")), [], "a model row may hide its legend");
   assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: false } }])).some((x) => x.includes("only true")));
-  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text or model row")));
 });
 
 /** Item 70: `unlimited` is only on a number row, with a non-blank label. */
@@ -271,6 +272,31 @@ test("item 70: unlimited is only on a number row, with a label", () => {
   assert.deepEqual(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: "Unlimited: Notes each way, per pairing" } } }])), []);
   assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.auto-resume", copy: { unlimited: { label: "Unlimited" } } }])).some((x) => x.includes("only a number row")));
   assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: " " } } }])).some((x) => x.includes("no label")));
+});
+
+/** Item 69: a modelThinking item names a model setting and a choice/text sibling of its screen, with a non-blank hint. */
+function modelThinkingProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("modelThinking" in i)) continue;
+    const mt = i.modelThinking as { model?: string; thinking?: string; copy?: { hint?: unknown } };
+    const md = declOf(mt.model ?? "");
+    if (!md || !isSetting(md) || md.kind !== "model" || !(mt.model ?? "").startsWith(`${screen}.`)) bad.push(`${screen}: modelThinking's model ${String(mt.model)} isn't a model setting of ${screen}`);
+    const td = declOf(mt.thinking ?? "");
+    if (!td || !isSetting(td) || (td.kind !== "choice" && td.kind !== "text") || !(mt.thinking ?? "").startsWith(`${screen}.`)) bad.push(`${screen}: modelThinking's thinking ${String(mt.thinking)} isn't a choice or text setting of ${screen}`);
+    if (mt.copy?.hint !== undefined && (typeof mt.copy.hint !== "string" || !mt.copy.hint.trim())) bad.push(`${screen}: modelThinking's hint is blank`);
+  }
+  return bad;
+}
+
+test("item 69: modelThinking names a model setting and its choice/text thinking sibling of the screen", () => {
+  for (const s of SCREENS) assert.deepEqual(modelThinkingProblems(s, pageOf(s)), [], `${s}: modelThinking`);
+  const page = (item: unknown) => ({ screen: "overseer", sections: [{ id: "model", items: [item] }] }) as unknown as Page<Screen>;
+  assert.deepEqual(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: "Applies when the Overseer is idle." } } })), []);
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.auto-resume", thinking: "overseer.thinking" } })).some((x) => x.includes("isn't a model setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.auto-resume" } })).some((x) => x.includes("isn't a choice or text setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "alignment.style", thinking: "overseer.thinking" } })).some((x) => x.includes("isn't a model setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: " " } } })).some((x) => x.includes("hint is blank")));
 });
 
 /** Item 71: `after` is only on a number row and names a non-blank view or fact. */

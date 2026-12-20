@@ -153,3 +153,21 @@ export const PROBE_STATES = {
     },
   },
 };
+
+/** Item 153: per-form words where only the Review form (the second of two) declares a savePartial sentence. */
+export const PARTIAL_PER_FORM = Object.assign(
+  (form: FormStatus) =>
+    form.label === "Review"
+      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged.", savePartial: "Your review changes were saved." }
+      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged." },
+  { readFailedPage: "Couldn't read the alignment settings." },
+);
+
+/** Item 153: per-form words where both forms declare their own savePartial sentence. */
+export const PARTIAL_BOTH_WORDS = Object.assign(
+  (form: FormStatus) =>
+    form.label === "Review"
+      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged.", savePartial: "Review was saved in part." }
+      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged.", savePartial: "Align file was saved in part." },
+  { readFailedPage: "Couldn't read the alignment settings." },
+);

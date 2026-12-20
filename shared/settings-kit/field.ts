@@ -483,8 +483,13 @@ export interface EditPartBinding {
   readonly decl: EditPartDecl;
   /** Why it can't be pressed now (the screen's own reason, or its field's), or null. */
   disabled(): string | null;
-  /** Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off. */
-  press(): void;
+  /**
+   * Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off.
+   * Item 167 (change 78): a press loads the code it needs first (the kit's save-time effect store, a screen's own
+   * stage module) and stages once that load and the stage answer; it may answer a promise. A caller waits for it (the
+   * drawn button is aria-busy meanwhile and ignores a second press).
+   */
+  press(): void | Promise<void>;
 }
 
 /** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */
@@ -573,6 +578,13 @@ export interface ModelWords {
   failed?: string;
   /** An effort select's empty option when no effort is picked yet ("Choose"). */
   chooseEffort?: string;
+  /**
+   * A worker row's plain-data backend order (item 165, e.g. Summaries' summary line [claude-code, pi], master
+   * SummarizerSettings.tsx BACKENDS): the Backend select lists these ids first, in this order, and any backend the
+   * server lists that isn't named here follows in the server's order; a blank row starts on the first one. Plain
+   * data; left out, the server's own order.
+   */
+  backends?: readonly string[];
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
   /**
@@ -606,6 +618,20 @@ export interface ModelWords {
 export interface ModelRefPick {
   model: string | null;
   thinking?: string | null;
+}
+
+/**
+ * A model-and-thinking row's plain-data words (item 69, change 66; PageItem `modelThinking`): the hint line under the
+ * picker and the model-list words it uses (`ModelWords`: `keepOwn` for the first model option "pi's default",
+ * `effortDefault` for the first thinking option "Model default"). The two selects' labels are the declarations' own
+ * labels; the runnable-models filter (models that can run the Overseer) and the outside label "(not available)" are
+ * the kit's own, as the ref picker's. Plain data, no functions.
+ */
+export interface ModelThinkingCopy {
+  /** The hint under the picker (Overseer's "Applies when the Overseer is idle. ..."), marked `<model id>#applies`. */
+  hint?: string;
+  /** Plain-data words for the two selects' first options. */
+  words?: ModelWords;
 }
 
 /**
@@ -733,10 +759,12 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
-   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
-   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
-   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
-   * but a text row (rule test).
+   * A text or model row whose label is read aloud, not drawn (item 75, change 57; extended to model rows by item 164):
+   * the section heading or editor row already says it, or a model row's none switch repeats it as its own label
+   * ("Fallback"). A text box keeps its label as a visually hidden `<label>` tied to the box; a model row keeps its
+   * `<legend>` visually hidden so the row's accessible name stays the declaration's label and its name is drawn once
+   * visibly. Plain data, refused on any row but a text or model row (rule test; R1 checks both ways and that a
+   * model row's visible name is drawn once).
    */
   hideLabel?: true;
   /**
@@ -838,14 +866,25 @@ export type RowCopy<T> = {
       /**
        * A model setting that may hold none: how its row offers "none".
        * - `form: "cards"` (left out): the two cards: `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the
-       *   picker, nothing picked until a whole choice is (the row's own state).
+       *   picker, nothing picked until a whole choice is (the row's own state); a declared `seed` (item 169) stages
+       *   that filled choice at once, before the picker opens (Decisions' fallbackOn(true) literal claude-code).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
        *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
        *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
       none?:
-        | { form?: "cards"; none: OptionCopy; some: OptionCopy }
+        | {
+            form?: "cards";
+            none: OptionCopy;
+            some: OptionCopy;
+            /**
+             * Item 169: the model choice staged when "A model" is chosen, before the picker opens — the same
+             * ModelNoneSeed as the switch form: plain-data 101 templates filled from the row's `RowProps.values` map
+             * (literal strings work too; `model`/`effort` left out are ""). Only on a worker picker's none.
+             */
+            seed?: ModelNoneSeed;
+          }
         | {
             form: "switch";
             label: string;
@@ -919,6 +958,19 @@ export interface RowDrawerProps {
 }
 /** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's model-thinking drawer (item 69, change 66): the model setting's field and the
+ * thinking sibling's field, one picker writes both (`PageItem.modelThinking`), and the row's copy. The screen imports
+ * MODEL_THINKING_DRAWER (src/components/form/model-thinking.tsx) as PageView's `rowDrawers.modelThinking`; missing
+ * throws `PageView needs rowDrawers.modelThinking for <model id>`.
+ */
+export interface ModelThinkingDrawerProps {
+  model: FieldBinding<unknown>;
+  thinking: FieldBinding<unknown>;
+  copy?: ModelThinkingCopy;
+}
+export type ModelThinkingDrawer = (props: ModelThinkingDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;
@@ -1081,6 +1133,14 @@ export interface ButtonRowProps {
    * Left out, a declared-disabled button keeps the native `disabled` attribute as today.
    */
   focusableWhenDisabled?: boolean;
+  /**
+   * Where a failed press's words go (item 161): left out, under the button in the row as today (`.field-error`,
+   * `role="alert"`); `"slot"`, nowhere in the row — the screen draws the same binding's failure in its own place
+   * with ActionErrorSlot (src/components/form/action-error-slot.tsx, marked `<id>#error`), as Public links' resync
+   * sheet does inside its body. Plain data; R1 requires exactly one slot for a slot-placed button and the action's
+   * failure drawn once there (an error banner), never under the button. The button keeps focus either way.
+   */
+  errorPlacement?: "slot";
 }
 
 /**

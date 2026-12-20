@@ -15,6 +15,7 @@
  * `data-grid-option="<key>"`, its body wrapper the declared body mark with the option's declared sub-mark inside, and a
  * disabled option's content the declared broken mark. R1 checks them against the page editor's declared copy.
  */
+import "./composite-grid.css";
 import { For, Show, type JSX } from "solid-js";
 import type { CompositeGridCopy, FieldBinding } from "../../../shared/settings-kit";
 import { fillTemplate } from "../../lib/settings-kit/action-state";

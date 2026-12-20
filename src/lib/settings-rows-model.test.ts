@@ -172,6 +172,7 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     assert.equal(seeded.dirty(), true, "the seed is staged, not a half-made value");
     assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, { backend: "claude-code" }), { backend: "claude-code", model: "", effort: "" });
     assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "pi", model: "{m}", effort: "high" }, { m: "zai/glm-5.3" }), { backend: "pi", model: "zai/glm-5.3", effort: "high" });
+    assert.deepEqual(rows.fillNoneSeed("decisions.fallback", { backend: "claude-code" }, undefined), { backend: "claude-code", model: "", effort: "" }, "item 169: a literal seed needs no values map");
     assert.equal(rows.fillNoneSeed("memory.fallback", undefined, {}), undefined);
     assert.throws(() => rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, {}), /memory\.fallback's seed backend needs a value for \{backend\}/);
   });
@@ -184,6 +185,11 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     assert.match(out, /data-item="memory\.fallback#none"/);
     assert.throws(
       () => rows.ModelRow({ field, copy: { picker: "ref", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "pi" } } } }),
+      /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
+    );
+    // Item 169: the cards none carries the same seed and refuses another picker too.
+    assert.throws(
+      () => rows.ModelRow({ field, copy: { picker: "ref", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "pi" } } } }),
       /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
     );
   });

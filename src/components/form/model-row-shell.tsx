@@ -107,8 +107,9 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   const fid = `setting-${id}`;
   const copy = () => props.copy as RowCopy<T> | undefined;
   const none = copy()?.none;
-  // Item 163: a none seed stages a worker choice { backend, model, effort }; it is refused on another picker at render.
-  if (none?.form === "switch" && none.seed !== undefined && props.kind !== "worker") throw new Error(`settings kit: ${id} names a none seed but is a ${props.kind} row: a seed is for a worker picker`);
+  // Items 163/169: a none seed (switch or cards form) stages a worker choice { backend, model, effort }; it is refused
+  // on another picker at render.
+  if (none?.seed !== undefined && props.kind !== "worker") throw new Error(`settings kit: ${id} names a none seed but is a ${props.kind} row: a seed is for a worker picker`);
   const [choosing, setChoosing] = createSignal(props.startChoosing === true);
   // Back to what is read (a discard or a landed save): the start-choosing state ends, so a row holding none shows off.
   let wasDirty = false;
@@ -132,7 +133,7 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
       field as RowProps<unknown>["field"],
       which,
       setChoosing,
-      which === "some" ? fillNoneSeed(id, none?.form === "switch" ? none.seed : undefined, props.values?.(field.value() as T)) : undefined,
+      which === "some" ? fillNoneSeed(id, none?.seed, props.values?.(field.value() as T)) : undefined,
     );
   // copy.unusable: the plain-data warning state (SUM-019), drawn under the row while the screen passes it.
   const unusable = () => copy()?.unusable;

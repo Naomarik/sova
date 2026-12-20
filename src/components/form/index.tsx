@@ -6,7 +6,7 @@
 import { createEffect, createMemo, createUniqueId, For, type JSX, Show, splitProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { count, measured, problemOf, type Rule } from "../../../shared/form-rules";
-import type { ConfirmOptionAsk } from "../../../shared/settings-kit";
+import type { ConfirmOptionAsk, RowBinding } from "../../../shared/settings-kit";
 
 interface FieldProps {
   label: JSX.Element;
@@ -208,6 +208,40 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
     </Show>
   );
 }
+
+/**
+ * Whether the row is pinned: a setting declared `pinnedWhenOverridden` (or a part whose own read point says so) that
+ * its read point says is overridden. Its control is then off, it shows the value in force, and its why line carries
+ * `<id>#pinned`.
+ */
+export const rowPinned = (field: RowBinding<any>): boolean => {
+  const f = field.inForce();
+  if (f?.why !== "overridden") return false;
+  return "of" in field.decl ? true : field.decl.pinnedWhenOverridden === true;
+};
+
+/**
+ * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
+ * "Not read yet." once (PageView) and each control names that line as its description; the row draws nothing
+ * there, so it keeps its final height. The control is still off then (`field.disabled()` answers "Not read yet.").
+ * After a failed read the page's banner says why.
+ */
+export const rowWhy = (field: RowBinding<any>): (() => string | null) => () => (field.form.loaded() ? field.disabled() : null);
+
+/** Whether the row is unavailable on this computer: declared `available` and its condition doesn't hold now. */
+export const rowUnavailable = (field: RowBinding<any>): boolean => {
+  const a = (field.decl as { available?: { because: string } }).available;
+  return a !== undefined && field.form.loaded() && field.disabled() === a.because;
+};
+
+/** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
+export const rowReading = (field: RowBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
+
+/** The page's line, for a control's aria-describedby while its form reads; else nothing. */
+export const readingId = (field: RowBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
+
+/** A row's root while its form reads, and only then: busy, for screen readers only. */
+export const rowBusy = (field: RowBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
 
 /** A one-line text box. */
 export const TextField = (props: TextFieldProps) => <Box tag="input" {...props} />;

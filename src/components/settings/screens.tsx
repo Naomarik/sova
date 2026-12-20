@@ -2,6 +2,8 @@ import type { JSX } from "solid-js";
 import type { Decl } from "../../../shared/settings/declare";
 import { settingsProject, type SettingsTab } from "../../lib/settings-nav";
 import { chunkCache } from "../../lib/settings/chunk-cache";
+import { kitDraws } from "../../lib/settings/kit-drawn";
+import { placedSettings } from "../../lib/settings/screen-scope";
 
 /** What a screen's panel may need from the dialog around it. */
 export interface ScreenContext {
@@ -17,6 +19,9 @@ export interface ScreenContext {
 export interface ScreenChunk {
   view(ctx: ScreenContext): JSX.Element;
   decls: readonly Decl[];
+  /** The setting ids its page places, for a screen the kit draws (the head speaks only for the settings the screen
+      draws); absent when the screen is still drawn by hand, whose page places nothing. */
+  placed?: ReadonlySet<string>;
 }
 
 const own = (declared: Record<string, Decl>): readonly Decl[] => Object.values(declared);
@@ -47,17 +52,26 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
       view: (ctx) => <m.ExtensionsSettingsSection onOpenServer={ctx.openGeneralServer} />,
       decls: own(d.EXTENSIONS),
     })),
-  // Both of its stores are read when it opens.
+  // Both of its stores are read when it opens. Its page rides with the chunk, placing its settings for the head.
   alignment: () =>
-    Promise.all([import("../AlignmentSettings"), import("../../../shared/settings/alignment")]).then(([m, d]) => ({ view: () => <m.AlignmentSettings />, decls: own(d.ALIGNMENT) })),
+    Promise.all([import("../AlignmentSettings"), import("../../../shared/settings/alignment"), import("../../lib/settings-pages/alignment")]).then(([m, d, p]) => ({
+      view: () => <m.AlignmentSettings />,
+      decls: own(d.ALIGNMENT),
+      ...(kitDraws("alignment") ? { placed: placedSettings(p.PAGE) } : {}),
+    })),
   // The backend discovery (a Claude Code CLI call) for its Models part runs when the tab opens, not with the dialog.
   profiles: () =>
     Promise.all([import("../ProfilesSettings"), import("../../../shared/settings/profiles")]).then(([m, d]) => ({
       view: (ctx) => <m.ProfilesSettingsSection cwd={ctx.cwd} chatPath={ctx.chatPath} />,
       decls: own(d.PROFILES),
     })),
+  // Its page rides with the chunk (placeholder while drawn by hand): once the kit draws Overseer, the head reads what the page places.
   overseer: () =>
-    Promise.all([import("../OverseerSettings"), import("../../../shared/settings/overseer")]).then(([m, d]) => ({ view: () => <m.OverseerSettingsSection />, decls: own(d.OVERSEER) })),
+    Promise.all([import("../OverseerSettings"), import("../../../shared/settings/overseer"), import("../../lib/settings-pages/overseer")]).then(([m, d, p]) => ({
+      view: () => <m.OverseerSettingsSection />,
+      decls: own(d.OVERSEER),
+      ...(kitDraws("overseer") ? { placed: placedSettings(p.PAGE) } : {}),
+    })),
   // The devices and settings are read when it opens.
   notifications: () =>
     Promise.all([import("../PushSettings"), import("../../../shared/settings/notifications")]).then(([m, d]) => ({ view: () => <m.PushSettingsSection />, decls: own(d.NOTIFICATIONS) })),

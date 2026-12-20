@@ -382,11 +382,12 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     const s = chunk.state();
     return s.kind === "ready" ? s.value : null;
   };
-  /** Where the screen's settings are kept and how they save, when every one of them agrees (lib/settings/screen-scope).
+  /** Where the screen's settings are kept and how they save, when every setting the screen draws agrees
+      (lib/settings/screen-scope: a setting hidden now, or one its page doesn't place, never decides it).
       The place word is PLACES' own; whether a store syncs isn't shown at the head yet, so nothing reads the sync switch here. */
   const scope = createMemo((): ScreenScope => {
     const c = ready();
-    return c ? screenScope(id, () => false, c.decls) : {};
+    return c ? screenScope(id, () => false, c.decls, c.placed ? { placed: c.placed } : {}) : {};
   });
   onMount(() => {
     const quiet = () => {

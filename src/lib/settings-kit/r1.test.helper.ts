@@ -27,7 +27,7 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, ButtonItemDrawer, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, ButtonItemDrawer, FactBinding, FactDrawer, FieldBinding, FoldDrawer, ModelThinkingDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
@@ -191,7 +191,7 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
-    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+    rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
     openFolds?: readonly string[];
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
@@ -211,7 +211,7 @@ export interface R1Screen {
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, PageAction>;
@@ -493,7 +493,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
   const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
   const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
-  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.number || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, number, fact, fold, reset, group, button })`);
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.modelWorker || rowDrawers.modelPick || rowDrawers.list || rowDrawers.select || rowDrawers.number || rowDrawers.modelThinking || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, modelWorker, modelPick, list, select, number, modelThinking, fact, fold, reset, group, button })`);
   const valuesRead = parts.values ? from(parts.values) : null;
   const values = valuesRead?.value as R1Screen["values"] | undefined;
   if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);
@@ -1214,9 +1214,9 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[] }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
   const { PageView, words, views, editors, rowDrawers, values, facts, actions, options, offer, probe, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[] }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
@@ -1241,16 +1241,18 @@ export async function drawNamedStates(
     clearSpoken();
     const all = { ...actions, ...b.actions };
     for (const a of Object.values(b.actions ?? {})) seenActions.push(a);
+    const usedViews = b.views ?? views;
+    const usedFacts = { ...facts, ...b.facts };
     const out = html(() =>
       PageView({
         page,
         forms,
         words,
-        views: b.views ?? views,
+        views: usedViews,
         editors,
         ...(rowDrawers ? { rowDrawers } : {}),
           ...(values ? { values } : {}),
-        facts: { ...facts, ...b.facts },
+        facts: usedFacts,
         actions: all,
         ...(offer ? { offer } : {}),
         ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
@@ -1259,7 +1261,7 @@ export async function drawNamedStates(
     );
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => ("running" in a && a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all) });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
   }
   return named;
 }
@@ -1341,6 +1343,36 @@ export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: st
     }
     if (r.part !== undefined && !head.includes(`data-item="${r.part}"`)) problems.push(`${sec.id}: its head reset (${r.part}) isn't drawn inside the section head`);
     if (!textOf(head).includes(r.label)) problems.push(`${sec.id}: its head reset doesn't say "${r.label}" in the section head`);
+  }
+  return problems;
+}
+
+/**
+ * Item 71: a number row's `after` names a view or fact the page draws, and the row's `<id>#after` mark carries that
+ * view's or fact's text in every render where the row is drawn (an empty view draws an empty mark). A row hidden in
+ * this render is checked in its own state. Each problem is one line.
+ */
+export function afterProblems(screen: Screen, page: Page<Screen>, out: string, afterText: (name: string) => string | null): string[] {
+  const problems: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const name = (it as { copy?: { after?: unknown } }).copy?.after;
+    if (typeof name !== "string") continue;
+    if (!elementsOf(out, it.row as string).length) continue;
+    const expected = afterText(name);
+    if (expected === null) {
+      problems.push(`${it.row}: names the after view or fact ${name}, which the page doesn't draw`);
+      continue;
+    }
+    const el = elementsOf(out, `${it.row}#after`)[0];
+    if (!el) {
+      problems.push(`${it.row}: its after mark ${it.row}#after isn't drawn`);
+      continue;
+    }
+    const said = textOf(el);
+    const want = expected.trim();
+    if (want && !said.includes(want)) problems.push(`${it.row}: its after mark doesn't carry the view's text "${want}" (drew "${said}")`);
+    if (!want && said) problems.push(`${it.row}: its after view said nothing, but the after mark draws "${said}"`);
   }
   return problems;
 }
@@ -2533,6 +2565,20 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       [...sectionResetProblems(screen, page as Page<Screen>, ready), ...named.flatMap((n) => sectionResetProblems(screen, page as Page<Screen>, n.out).map((p) => `state ${n.name}: ${p}`))],
       `${screen}: section head resets missing from their section head`,
+    );
+    // Item 71: a number row's after mark carries the text of the view or fact it names.
+    const afterTextOf = (forms: readonly FormBinding<any>[], viewsOf: R1Screen["views"], factsOf: Readonly<Record<string, FactBinding>>) => (name: string): string | null => {
+      const draw = viewsOf?.[name] as ((ctx: unknown) => unknown) | undefined;
+      if (draw) return textOf(html(() => draw({ forms, reading: () => false })));
+      const fact = factsOf[name];
+      return fact ? fact.text() : null;
+    };
+    fail(
+      [
+        ...afterProblems(screen, page as Page<Screen>, ready, afterTextOf(readyForms, views, facts ?? {})),
+        ...named.flatMap((n) => afterProblems(screen, page as Page<Screen>, n.out, afterTextOf(n.forms, n.views ?? views, n.facts)).map((p) => `state ${n.name}: ${p}`)),
+      ],
+      `${screen}: number rows whose after mark doesn't carry its view's or fact's text`,
     );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.

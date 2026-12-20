@@ -89,9 +89,9 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 }
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
-/** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
+/** The settings a page draws: its rows, its editors' settings and its model+thinking pairs (a reset only names them again). */
 const drawn = (s: Screen): string[] =>
-  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : []));
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : "modelThinking" in i ? [i.modelThinking.model, i.modelThinking.thinking] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -271,6 +271,53 @@ test("item 70: unlimited is only on a number row, with a label", () => {
   assert.deepEqual(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: "Unlimited: Notes each way, per pairing" } } }])), []);
   assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.auto-resume", copy: { unlimited: { label: "Unlimited" } } }])).some((x) => x.includes("only a number row")));
   assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: " " } } }])).some((x) => x.includes("no label")));
+});
+
+/** Item 69: a modelThinking item names a model setting and a choice/text sibling of its screen, with a non-blank hint. */
+function modelThinkingProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("modelThinking" in i)) continue;
+    const mt = i.modelThinking as { model?: string; thinking?: string; copy?: { hint?: unknown } };
+    const md = declOf(mt.model ?? "");
+    if (!md || !isSetting(md) || md.kind !== "model" || !(mt.model ?? "").startsWith(`${screen}.`)) bad.push(`${screen}: modelThinking's model ${String(mt.model)} isn't a model setting of ${screen}`);
+    const td = declOf(mt.thinking ?? "");
+    if (!td || !isSetting(td) || (td.kind !== "choice" && td.kind !== "text") || !(mt.thinking ?? "").startsWith(`${screen}.`)) bad.push(`${screen}: modelThinking's thinking ${String(mt.thinking)} isn't a choice or text setting of ${screen}`);
+    if (mt.copy?.hint !== undefined && (typeof mt.copy.hint !== "string" || !mt.copy.hint.trim())) bad.push(`${screen}: modelThinking's hint is blank`);
+  }
+  return bad;
+}
+
+test("item 69: modelThinking names a model setting and its choice/text thinking sibling of the screen", () => {
+  for (const s of SCREENS) assert.deepEqual(modelThinkingProblems(s, pageOf(s)), [], `${s}: modelThinking`);
+  const page = (item: unknown) => ({ screen: "overseer", sections: [{ id: "model", items: [item] }] }) as unknown as Page<Screen>;
+  assert.deepEqual(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: "Applies when the Overseer is idle." } } })), []);
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.auto-resume", thinking: "overseer.thinking" } })).some((x) => x.includes("isn't a model setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.auto-resume" } })).some((x) => x.includes("isn't a choice or text setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "alignment.style", thinking: "overseer.thinking" } })).some((x) => x.includes("isn't a model setting")));
+  assert.ok(modelThinkingProblems("overseer", page({ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: " " } } })).some((x) => x.includes("hint is blank")));
+});
+
+/** Item 71: `after` is only on a number row and names a non-blank view or fact. */
+function afterCopyProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const after = (i.copy as { after?: unknown } | undefined)?.after;
+    if (after === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for after but it is a ${kind} (only a number row takes an after view)`);
+    if (typeof after !== "string" || !after.trim()) bad.push(`${screen}: ${i.row}'s after names no view or fact`);
+  }
+  return bad;
+}
+
+test("item 71: after is only on a number row and names a view or fact", () => {
+  for (const s of SCREENS) assert.deepEqual(afterCopyProblems(s, pageOf(s)), [], `${s}: after`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: "running-now" } }])), []);
+  assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.auto-resume", copy: { after: "running-now" } }])).some((x) => x.includes("only a number row")));
+  assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: " " } }])).some((x) => x.includes("names no view or fact")));
 });
 
 /** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */

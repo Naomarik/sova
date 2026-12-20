@@ -1553,3 +1553,17 @@ test("item 71: R1 checks a number row's after mark carries the text of the view 
   assert.deepEqual(afterProblems("overseer", page, row, () => ""), ['overseer.running-at-once: its after view said nothing, but the after mark draws "Now: 3 of 10 running."']);
   assert.deepEqual(afterProblems("overseer", page, "", text), [], "a row not drawn in this state is checked in its own state");
 });
+
+test("item 66: R1 checks a number row's repair mark wraps its box only where copy asks for repair on blur", async () => {
+  const { repairProblems } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: Record<string, unknown> = {}) => ({ screen: "general", sections: [{ id: "a", items: [{ row: "general.recent-count", copy }] }] }) as never;
+  const repair = page({ repairOnBlur: { announce: "Recent shows {n} sessions." } });
+  const row = '<div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div>';
+  const wrapped = '<div data-item="general.recent-count#repair"><div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div></div>';
+  assert.deepEqual(repairProblems(repair, wrapped), [], "the repair mark wraps the row's box");
+  assert.deepEqual(repairProblems(repair, row), ["general.recent-count: its repair mark general.recent-count#repair isn't drawn"]);
+  assert.deepEqual(repairProblems(repair, wrapped.replace("<input id=\"setting-general.recent-count\">", "")), ["general.recent-count: its repair mark general.recent-count#repair doesn't wrap its box"]);
+  assert.deepEqual(repairProblems(page(), wrapped), ["general.recent-count: draws a repair mark general.recent-count#repair but its copy has no repairOnBlur"]);
+  assert.deepEqual(repairProblems(page(), row), [], "a row without repairOnBlur draws no repair mark");
+  assert.deepEqual(repairProblems(repair, ""), [], "a row not drawn in this state is checked in its own state");
+});

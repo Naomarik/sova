@@ -829,3 +829,16 @@ test("item 124: a secret box over a part its immediate save didn't carry keeps w
   assert.equal(form.field(HOST).value(), draftBefore, "the draft is unchanged");
   assert.equal(part.dirty(), dirtyBefore, "the dirty state is unchanged");
 });
+
+test("desk 6 B2: a staged draft of null (Unlimited) wins over the read in field.text(); discarding brings the saved number back", async () => {
+  const field = await bindForTest("overseer.pair-notes", { stored: 80 });
+  assert.equal(field.text(), "80");
+  field.pick(null as never);
+  assert.ok(Object.is(field.value(), null), "the draft holds null (Unlimited)");
+  assert.equal(field.text(), "", "a staged null draft's text is blank, never the saved 80");
+  assert.ok(field.dirty(), "a staged null over a saved number is an edit");
+  assert.equal(field.saved(), 80, "the saved value is still 80");
+  field.form.discard();
+  assert.equal(field.text(), "80", "discarding brings the saved number back");
+  assert.ok(!field.dirty());
+});

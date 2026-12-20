@@ -65,6 +65,16 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   const mounted = (): boolean => isOpen() || seen();
   /** One of the screen's views for this fold (its suffix or status view): throws when the screen doesn't draw it. */
   const viewOf = (name: string): unknown => pageViewOf(screen, view.views, name, view.forms, () => view.forms.some((f) => !f.loaded() && f.loadError() === null));
+  /** Desk 6 B4: the fold's live status view is a summary of the settings its items draw; it is drawn only once those
+   * forms have read successfully (loaded with no read error), never while reading or after a failed read, when it
+   * would be built from defaults. Master gates its own live summary and running line on the settings read:
+   * OverseerSettings.tsx:255 `Show when={loaded() && d()}` (perMessageSummary at :350, runningNowLine at :263). */
+  const statusRead = (): boolean => {
+    const drawn = fields().map((f) => f.form);
+    const unique = [...new Set(drawn)];
+    const forms = unique.length > 0 ? unique : view.forms;
+    return forms.length > 0 && forms.every((f) => f.loaded() && f.loadError() === null);
+  };
   const slug = props.id.replace(/[^\w-]/g, "-");
   const bodyId = `fold-${screen}-${slug}`;
   const where = <span class="sec-scope scope" data-when="">{props.where}</span>;
@@ -103,7 +113,7 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
         </span>
         {title()}
         <span class="fold-summary-text">{fold.summary}</span>
-        <Show when={fold.status !== undefined}>
+        <Show when={fold.status !== undefined && statusRead()}>
           <span class="fold-status">{viewOf(fold.status!) as unknown as JSX.Element}</span>
         </Show>
       </>

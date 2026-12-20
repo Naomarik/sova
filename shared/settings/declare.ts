@@ -162,6 +162,8 @@ export interface Condition {
   variant?: true;
 }
 
+/** The helpers in this file are mirrored in shared/settings/decl-runtime.ts for the Settings frame (item 174);
+ * shared/settings/decl-runtime.test.ts pins the two equal over every declaration, so change both together. */
 /** A value's variant: an object of exactly one key is that key ({ via: {…} } is "via"); any other value is its own. */
 export const variantOf = (v: unknown): unknown => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return v;

@@ -233,30 +233,29 @@ function Row(props: {
   values?: (value: unknown) => Readonly<Record<string, string>>;
   page?: RowDrawerProps["page"];
 }): JSX.Element {
-  const kind = props.field.decl.kind;
-  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; picker?: string } | undefined;
+  const field = props.field;
+  const d = field.decl;
+  const id = d.id;
+  const kind = d.kind;
+  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; repairOnBlur?: unknown; picker?: string } | undefined;
   // The rows the screen draws itself: model rows (items 138/158/168: a model row routes by copy.picker to modelWorker
   // or modelPick, falling back to model; none of them throws naming rowDrawers.model), list rows (138), a number row
-  // with ∞ Unlimited or an after view (items 70/71), and a choice drawn as a select or with options from another
-  // setting's live value (items 24/142/147). Without the screen's drawer PageView throws naming the prop and the
-  // setting, never drawing a silent blank row.
+  // with ∞ Unlimited, an after view or repair on blur (items 70/71/66), and a choice drawn as a select or with options
+  // from another setting's live value (items 24/142/147). Without the screen's drawer PageView throws naming the prop
+  // and the setting, never drawing a silent blank row.
+  const drawers = props.drawers;
   let drawer: RowDrawer | undefined;
   if (kind === "model") {
-    drawer =
-      copy?.picker === "worker"
-        ? (props.drawers?.modelWorker ?? props.drawers?.model)
-        : copy?.picker === "pick"
-          ? (props.drawers?.modelPick ?? props.drawers?.model)
-          : props.drawers?.model;
-    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${props.field.decl.id}`);
-  } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after))) {
-    drawer = drawerOf(props.drawers, (kind === "number" ? "number" : "list") as "list", props.field.decl.id) as RowDrawer;
-  } else if (kind === "choice" && (copy?.as === "select" || (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
-    drawer = drawerOf(props.drawers, "select", props.field.decl.id) as RowDrawer;
+    drawer = copy?.picker === "worker" ? (drawers?.modelWorker ?? drawers?.model) : copy?.picker === "pick" ? (drawers?.modelPick ?? drawers?.model) : drawers?.model;
+    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${id}`);
+  } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after || copy?.repairOnBlur))) {
+    drawer = drawerOf(drawers, (kind === "number" ? "number" : "list") as "list", id) as RowDrawer;
+  } else if (kind === "choice" && (copy?.as === "select" || (d as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
+    drawer = drawerOf(drawers, "select", id) as RowDrawer;
   }
   if (drawer !== undefined) {
     const Drawer = drawer as unknown as Component<RowDrawerProps>;
-    return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
+    return <Drawer field={field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
   }
   const p = props as never;
   switch (kind) {
@@ -269,7 +268,7 @@ function Row(props: {
     case "text":
       return TextRow(p);
     default:
-      throw new Error(`settings kit: ${props.field.decl.id} is a ${kind}: an editor draws it, never a row`);
+      throw new Error(`settings kit: ${id} is a ${kind}: an editor draws it, never a row`);
   }
 }
 

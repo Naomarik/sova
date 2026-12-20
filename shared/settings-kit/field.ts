@@ -120,6 +120,15 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    * after the failed write. Plain data, no function.
    */
   dropLaterEditsOnFailure?: boolean;
+  /**
+   * Desk 6 S4 (Overseer): a write that fails outright (not a partial save) reads the form through its own `read` once
+   * more after the failure and settles as a partial save does — untouched fields follow what the server holds now,
+   * edits and typed text stay, and the save error and its banner stay until the next edit, discard or save; a failed
+   * re-read leaves the last read standing. Partial saves already re-read. Plain data, no function; only `true` (left
+   * out, a failed save sends nothing more). A screen declares it where its master refreshed saved state after any
+   * failed save (Overseer), so every screen keeps its master's request count on a failed save.
+   */
+  rereadAfterFailedSave?: true;
 }
 
 /**
@@ -755,6 +764,15 @@ export interface UnlimitedCopy {
 }
 
 /**
+ * A number row's repair on blur's words (item 66, General's Sessions in Recent GEN-004): the sentence announced when
+ * leaving a box whose text was invalid repaired it, with `{n}` replaced by the repaired value ("Recent shows {n}
+ * sessions."). Plain data.
+ */
+export interface RepairOnBlurCopy {
+  announce: string;
+}
+
+/**
  * The words a page adds to a declared row: the declaration has the label, never its hint or its options' words.
  * A setting whose value is a union of literals (a choice) must give every option's words; the type checker
  * holds it. `notes`: lines drawn under the row, each under its parity part ("profiles": the profile line).
@@ -927,6 +945,14 @@ export type RowCopy<T> = {
   : { none?: never }) &
   // Item 70 (change 62): a number setting that may hold null (Overseer's Notes each way) can offer ∞ Unlimited.
   ([T] extends [number | null] ? (null extends T ? { unlimited?: UnlimitedCopy } : { unlimited?: never }) : { unlimited?: never }) &
+  // Item 66: a number row's repair on blur, with the sentence it announces; refused on any other kind.
+  // On leaving a number box whose text is invalid, the screen's number drawer (NUMBER_ROW_DRAWER) repairs it to the
+  // nearest value the declaration's rule takes (a typed number rounded and clamped into the whole rule's min..max; the
+  // declaration's default, in the box's units, when the text states no number) through the same field binding (`input`:
+  // staged stages it, immediate saves it at once), and announces `announce` with `{n}` replaced by the repaired value.
+  // The invalid text stays while typing; only blur repairs; without it blur repairs nothing. The row draws its repair
+  // mark `<id>#repair` around its box. Plain data, number rows only (the rule test holds `announce` non-blank).
+  ([T] extends [never] ? { repairOnBlur?: never } : [T] extends [number | null] ? { repairOnBlur?: RepairOnBlurCopy } : { repairOnBlur?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */

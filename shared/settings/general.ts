@@ -5,7 +5,7 @@
  * buttons that move the chats folder, restart Sova and upgrade it.
  */
 import { agentCoresRule } from "../agent-cpu";
-import { action, fact, screen, setting } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
 
 /** A browser switch kept as the text "true" or "false" (its parse also takes the value itself). */
 const browserSwitch = (on: boolean) => (raw: unknown) => (raw === true || raw === "true" ? true : raw === false || raw === "false" ? false : on ? true : false);

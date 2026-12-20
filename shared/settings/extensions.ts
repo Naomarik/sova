@@ -7,7 +7,7 @@
  *   dialog, each trust tied to the approval it was given under (approving again turns it off).
  * - Approvals, keys and programs are the loader's own records, changed by the buttons below.
  */
-import { action, screen, setting } from "./declare";
+import { action, screen, setting } from "./decl-runtime";
 
 export const EXTENSIONS = screen("extensions", {
   "extensions.installed": setting<unknown[]>({

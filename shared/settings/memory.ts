@@ -6,7 +6,8 @@
  */
 import { MEMORY_TYPES } from "../memory";
 import { MEMORY_SIZE_MAX, MEMORY_SIZE_MIN, type MemoryType, type WorkerChoice } from "../protocol";
-import { fact, screen, setting, type Followers } from "./declare";
+import { fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** The summarizer runs in each chat with memory on, the Overseer and a project's overseer alike (one ChatMemory each). */
 const SUMMARIES: Followers = [

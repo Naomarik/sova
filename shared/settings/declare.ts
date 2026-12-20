@@ -380,7 +380,7 @@ export interface OptionsFrom {
 }
 
 /** A value of a setting as it is kept. */
-interface SettingSpec<T> extends Common {
+export interface SettingSpec<T> extends Common {
   kind: SettingKind;
   default: T;
   /** The shared rule both the form and the save check (shared/form-rules.ts, a shared/*-limits.ts table). */
@@ -506,7 +506,7 @@ export interface ConfirmGate {
 }
 
 /** A button: what it does is its effect on the places it names. */
-interface ActionSpec extends Common {
+export interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
   store?: StoreId;
   /** It asks first, in these words. */
@@ -529,7 +529,7 @@ interface ActionSpec extends Common {
 }
 
 /** A read-only fact the screen shows: where it comes from. */
-interface FactSpec extends Common {
+export interface FactSpec extends Common {
   /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
   source: StoreId | "probe";
   /**

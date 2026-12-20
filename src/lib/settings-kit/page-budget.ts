@@ -32,6 +32,7 @@ import { dirname, extname, join, normalize, relative, resolve, sep } from "node:
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { transformSync } from "esbuild";
+import { declareGuardCheck, SETTINGS_FRAME_MODULE as DECLARE_GUARD_FRAME_MODULE } from "./declare-guard";
 
 /** The shared page module whose chunk anchors the budget. */
 export const SHARED_PAGE_MODULE = "src/components/form/page.tsx";
@@ -343,6 +344,10 @@ export function sharedPageBudgetCheck(dist: string, root: string = REPO_ROOT): b
     .map((piece) => `${piece.file} ${(piece.gzipBytes / 1024).toFixed(2)} KB (${piece.modules?.map((m) => `${m.module} ${(m.bytes / 1024).toFixed(2)} KB`).join(", ")})`)
     .join(" + ");
   console.log(`shared page closure (${pieces.length} ${pieces.length === 1 ? "chunk" : "chunks"}, ${moduleCount} shared ${moduleCount === 1 ? "module" : "modules"}): ${(total / 1024).toFixed(2)} KB gzipped (budget ${SHARED_PAGE_BUDGET_BYTES / 1024} KB) · ${shown}`);
+  // Item 176: the same build guard entry point checks that shared/settings/declare.ts ships with no screen and not the
+  // Settings frame (only when the manifest holds the frame chunk; scripts/bundle-size.ts's frame guard fails a real
+  // build with no frame chunk, and small fixtures without one aren't full builds).
+  if (Object.values(graph).some((n) => n.module === DECLARE_GUARD_FRAME_MODULE) && !declareGuardCheck(dist)) return false;
   const problem = sharedPageBudgetProblem(pieces);
   if (problem) {
     console.error(problem);

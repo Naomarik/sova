@@ -7,7 +7,7 @@
 import { EXCLUSIONS_RULE, JEV_KEY_RULE, storedExclusions } from "../decision-limits";
 import { RECONCILE_DEFAULT } from "../decisions";
 import type { WorkerChoice } from "../protocol";
-import { action, fact, gating, screen, setting } from "./declare";
+import { action, fact, gating, screen, setting } from "./decl-runtime";
 
 const next = { context: "decisions", when: "next-check" } as const;
 const chain = { ...next, by: ["server/decide-runtime.ts"] } as const;

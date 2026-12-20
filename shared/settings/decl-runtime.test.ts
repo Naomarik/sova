@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as full from "./declare";
 import * as lite from "./decl-runtime";
-import { SETTINGS } from "./index";
+import { SETTINGS, settingsList } from "./index";
 
 test("decl-runtime's helpers agree with declare.ts's over every declaration (isSetting, isAction, isFact, placesOf)", () => {
   const all = [...Object.values(SETTINGS)];
@@ -29,4 +29,22 @@ test("decl-runtime's variantOf, conditionValue and searchLabelOf agree with decl
   for (const d of [{ label: "A" }, { label: "A", searchLabel: "B" }]) {
     assert.equal(lite.searchLabelOf(d), full.searchLabelOf(d));
   }
+});
+
+test("item 176: the runtime builders return the same objects declare.ts's validating factories build, over every declaration, and do no validation", async () => {
+  const all = settingsList();
+  assert.ok(all.length > 100, `expected every declared setting, action and fact, got ${all.length}`);
+  for (const d of all) {
+    const builtLite = lite.isSetting(d) ? lite.setting(d as never) : lite.isAction(d) ? lite.action(d as never) : lite.fact(d as never);
+    const builtFull = full.isSetting(d) ? full.setting(d as never) : full.isAction(d) ? full.action(d as never) : full.fact(d as never);
+    assert.deepEqual(builtLite, d, `${d.id}: the runtime builder rebuilt the same object`);
+    assert.deepEqual(builtFull, d, `${d.id}: declare.ts's validating factory built the same object`);
+    assert.ok(Object.isFrozen(builtLite) && Object.isFrozen(builtFull), `${d.id}: both freeze their object`);
+  }
+  // declare.ts still refuses a bad spec; the runtime builder does no validation (declare.ts's validation runs in tests).
+  const bad = { id: "nope", kind: "switch", label: "", default: false, store: "nowhere", key: "x", save: "staged", followers: [] };
+  assert.throws(() => full.setting(bad as never), /settings: "nope" isn't a declaration id/);
+  const built = lite.setting(bad as never);
+  assert.equal(built.id, "nope", "the runtime builder validates nothing; the test above validates every real declaration");
+  assert.equal((lite.screen("alignment" as never, { x: 1 } as never) as { x?: number }).x, 1, "the runtime screen() checks no key; declare.ts's screen() does");
 });

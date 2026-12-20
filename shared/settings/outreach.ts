@@ -5,7 +5,8 @@
  * at once. Each organization's own sender is picked on its page. The sender itself (a separate program) is linked,
  * paused, started and reconnected by the buttons; its WhatsApp keys are its own.
  */
-import { action, screen, setting, type Follower, type Followers } from "./declare";
+import { action, screen, setting } from "./decl-runtime";
+import type { Follower, Followers } from "./declare";
 
 /** A send reads the file whole when it runs: the sender it goes from, the number, and whether it may go at all. */
 const SEND: Follower = { context: "outreach", when: "next-send", note: "a gathering link's send: the sender it goes from, the number, and whether it may go", by: ["server/outreach/core.ts", "server/outreach/targets.ts", "server/outreach/senders.ts"] };

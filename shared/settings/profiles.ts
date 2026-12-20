@@ -14,7 +14,8 @@
  * shown, never kept here: editing a built-in one makes a profile of yours in its place, and a project's
  * is its own file, read-only.
  */
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** Where a profile's session half takes effect: a chat started on it, or picking it before its first message. */
 const STARTS: Followers = [

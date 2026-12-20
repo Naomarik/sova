@@ -8,7 +8,8 @@
 import { CAP_LABEL, CAP_RULES, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, EXTRA_PROMPT_RULE, NOTES_RULE, PAIR_NOTES_RULE, defaultExplorer } from "../overseer-limits";
 import type { MemoryType, OverseerCaps, OverseerProactivity, OverseerQuickAction, WorkerChoice } from "../protocol";
 import { check } from "../form-rules";
-import { fact, screen, setting, type Followers } from "./declare";
+import { fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** The Overseer itself, from its next turn: the loop and its prompt (server/overseer.ts). */
 const TURN: Followers = [{ context: "overseer", when: "next-turn", by: ["server/overseer.ts"] }];

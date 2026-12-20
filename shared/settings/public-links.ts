@@ -9,7 +9,8 @@
  */
 import { SHARE_PORT_DEFAULT } from "../public-links";
 import { INGRESS_PORT_RULE } from "../public-links-limits";
-import { action, screen, setting, type Follower } from "./declare";
+import { action, screen, setting } from "./decl-runtime";
+import type { Follower } from "./declare";
 
 /** Where a link minted here points, read from the effective setting at each mint. */
 const LINKS: Follower = { context: "public-links", when: "at-once", note: "where a link minted here points", by: ["server/share/share-state.ts"] };

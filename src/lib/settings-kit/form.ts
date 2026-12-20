@@ -15,7 +15,8 @@
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
  */
 import { check } from "../../../shared/form-rules";
-import { conditionValue, type Condition, type Setting } from "../../../shared/settings/declare";
+import { conditionValue } from "../../../shared/settings/decl-runtime";
+import type { Condition, Setting } from "../../../shared/settings/declare";
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";

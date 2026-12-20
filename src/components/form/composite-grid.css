@@ -1,0 +1,13 @@
+/* Settings kit (item 154): every card grid's title (CompositeGrid, src/components/form/composite-grid.tsx) wraps a
+   long, unbroken name inside its card and clamps it to two lines, clear of the selected card's check mark at the
+   top-right — the rule today's theme card and Themes' interim in ThemesSettings.css carried
+   (.settings-modal .composite-grid-card .choice-title). Loaded with the grid module only, so a screen without a card
+   grid carries none of it. */
+.settings-modal .composite-grid-card .choice-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding-right: var(--space-5);
+}

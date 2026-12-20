@@ -398,6 +398,16 @@ function Probe() { return <div><div role="button" onKeyDown={() => void loadClic
   await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: roleNoTabindex.root, entry: roleNoTabindex.entry }), /is not a real control/);
 });
 
+test("R6 a wrapping label names an input, and a checkbox click fires its change handler", async () => {
+  const f = fixture({
+    probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() { return <label><span>Load click part</span><input type="checkbox" onChange={(e) => { if (e.currentTarget.checked) void loadClick(); }} /></label>; }
+`,
+  });
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry });
+});
+
 test("R7 click.loads must equal exactly the extra entries the click loads and share its click target", async () => {
   const f = fixture({
     probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };

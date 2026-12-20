@@ -263,7 +263,7 @@ const isRealControl = (n: DomNode): boolean => {
   return false;
 };
 
-/** The accessible name (FR1-R6): aria-labelledby, then aria-label, then text content. */
+/** The accessible name (FR1-R6): aria-labelledby, then aria-label, then wrapping label, then text content. */
 const accessibleName = (root: DomNode, node: DomNode): string => {
   const p = node.props ?? {};
   const labelledby = p["aria-labelledby"] ?? p.ariaLabelledby;
@@ -274,7 +274,12 @@ const accessibleName = (root: DomNode, node: DomNode): string => {
   }
   const label = p["aria-label"] ?? p.ariaLabel;
   if (typeof label === "string" && label.trim()) return normText(label);
-  return normText(textOf(node));
+  const own = normText(textOf(node));
+  if (own) return own;
+  for (let cur: DomNode | null | undefined = node.parent; cur; cur = cur.parent ?? null) {
+    if (cur.kind === "el" && cur.tag === "label") return normText(textOf(cur));
+  }
+  return "";
 };
 
 export function mouseClick(doc: TestDom, node: DomNode): void {
@@ -313,7 +318,16 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
   if (!down.defaultPrevented) node.focus?.();
   if (root && !containsNode(root, node)) return;
   fire(["onPointerUp", "onpointerup"], "pointerup");
-  fire(["onClick", "onclick"], "click");
+  const click = fire(["onClick", "onclick"], "click");
+  // Native checkbox/radio activation: the click toggles the box and fires change/input unless prevented (the rows'
+  // aria-disabled click calls preventDefault, so nothing flips or saves).
+  const type = String(node.props?.type ?? "").toLowerCase();
+  if (node.tag === "input" && (type === "checkbox" || type === "radio") && !click.defaultPrevented) {
+    const box = node as DomNode & { checked?: boolean };
+    box.checked = type === "checkbox" ? !box.checked : true;
+    fire(["onChange", "onchange"], "change");
+    fire(["onInput", "oninput"], "input");
+  }
 }
 
 /** Resolves a click target strictly (FR1-R5/R6): exact mark or exact accessible name, a real control, enabled and visible. */
@@ -325,8 +339,10 @@ const clickTargetOf = (root: DomNode, click: ProofClick): { node?: DomNode; erro
     if (matched.length > 1) return { error: `the declared mark "${click.mark}" matches ${matched.length} elements (ambiguous)` };
   } else {
     const want = normText(click.text ?? "");
-    matched = findAll(root, isClickable).filter((n) => accessibleName(root, n) === want);
-    if (matched.length === 0) return { error: `no control with accessible name "${want}"` };
+    const named = findAll(root, isClickable).filter((n) => accessibleName(root, n) === want);
+    if (named.length === 0) return { error: `no control with accessible name "${want}"` };
+    matched = named.filter(isRealControl);
+    if (matched.length === 0) return { error: `the element ${JSON.stringify(click)} is not a real control (button, a[href], non-hidden input, or role=button with tabindex >= 0 and a key handler)` };
     if (matched.length > 1) return { error: `the declared accessible name "${want}" matches ${matched.length} controls (ambiguous)` };
   }
   const node = matched[0]!;
@@ -788,6 +804,14 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
               target = f;
               break;
             }
+          }
+        } else {
+          // A bare package import (a user-action chunk's own dependency, e.g. markdown-it in FolderViewer): load the
+          // installed module from the host, as Node/Bun resolves it.
+          try {
+            return req(clean);
+          } catch (err) {
+            throw new Error(`user-action proof: cannot resolve package import "${spec}" from ${from}: ${err instanceof Error ? err.message : String(err)}`);
           }
         }
         if (!target) throw new Error(`user-action proof: cannot resolve import "${spec}" from ${from}`);

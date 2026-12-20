@@ -173,6 +173,9 @@ test("every screen with model rows reads them through the live list", () => {
   });
   const direct = files(src).filter((f) => /\bgetDelegateOptions\b/.test(readFileSync(f, "utf8"))).map((f) => f.slice(src.length + 1)).sort();
   assert.deepEqual(direct, ["lib/api.ts", "lib/claude-catalog.ts"], "a screen that calls getDelegateOptions itself needs its tab reopened to see a new model");
-  for (const screen of ["ProfilesSettings", "OverseerSettings", "SummariesSettings"])
+  // Profiles' rebuilt screen draws its model rows through the kit's ModelWorkerRow, whose worker core takes the shared
+  // live read (src/components/form/model-worker-core.tsx); the screen's own offer read is profiles-live's.
+  for (const screen of ["OverseerSettings", "SummariesSettings"])
     assert.match(readFileSync(join(src, "components", `${screen}.tsx`), "utf8"), /= liveDelegateOptions\(\);/, screen);
+  assert.match(readFileSync(join(src, "lib", "profiles-worker-details.tsx"), "utf8"), /<ModelWorkerRow /, "Profiles rows take the kit's live delegate-options read");
 });

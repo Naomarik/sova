@@ -30,8 +30,8 @@ export const PAGE = {
     {
       id: "summarizer",
       title: "Summarizer",
+      reset: { settings: ["memory.summarizer", "memory.fallback"], label: "Reset to Defaults", part: "memory.summarizer#reset" },
       items: [
-        { reset: ["memory.summarizer", "memory.fallback"], label: "Reset to Defaults", part: "memory.summarizer#reset" },
         {
           row: "memory.summarizer",
           copy: {
@@ -56,8 +56,8 @@ export const PAGE = {
     {
       id: "summary-sizes",
       title: "Summary sizes",
+      reset: { settings: ["memory.size-uniichat", "memory.size-zoomable"], label: "Reset to Defaults", part: "memory.size-uniichat#reset" },
       items: [
-        { reset: ["memory.size-uniichat", "memory.size-zoomable"], label: "Reset to Defaults", part: "memory.size-uniichat#reset" },
         {
           row: "memory.size-uniichat",
           copy: {

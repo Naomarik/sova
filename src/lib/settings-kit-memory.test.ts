@@ -452,17 +452,16 @@ test("Reset to Defaults (summarizer) stages the primary and fallback's defaults 
   const { s, form } = await loaded({
     settings: { version: 1, summarizer: { primary: { backend: "pi", model: "proof-pi/other", effort: "low" }, fallback: { ...SONNET } }, sizes: { uniichat: 64, zoomable: 256 } },
   });
-  const items: readonly object[] = (PAGE.sections as readonly { items: readonly object[] }[]).flatMap((x) => x.items);
-  const resets = items.filter((i) => "reset" in i) as { reset: readonly string[]; part: string }[];
-  const summarizerReset = resets.find((r) => r.part === "memory.summarizer#reset")!;
-  const sizesReset = resets.find((r) => r.part === "memory.size-uniichat#reset")!;
-  for (const id of summarizerReset.reset) form.field(id as "memory.summarizer").toDefault();
+  const sections = PAGE.sections as readonly { reset?: { settings: readonly string[]; part?: string }; items: readonly object[] }[];
+  const summarizerReset = sections.find((x) => x.reset?.part === "memory.summarizer#reset")!.reset!;
+  const sizesReset = sections.find((x) => x.reset?.part === "memory.size-uniichat#reset")!.reset!;
+  for (const id of summarizerReset.settings) form.field(id as "memory.summarizer").toDefault();
   assert.deepEqual(
     ["memory.summarizer", "memory.fallback", "memory.size-uniichat", "memory.size-zoomable"].map((id) => form.field(id as "memory.summarizer").value()),
     [HAIKU, null, 64, 256],
   );
   assert.deepEqual(s.puts, [], "staged: nothing written until Save");
-  for (const id of sizesReset.reset) form.field(id as "memory.size-uniichat").toDefault();
+  for (const id of sizesReset.settings) form.field(id as "memory.size-uniichat").toDefault();
   assert.deepEqual(
     ["memory.size-uniichat", "memory.size-zoomable"].map((id) => form.field(id as "memory.size-uniichat").value()),
     [128, 32],

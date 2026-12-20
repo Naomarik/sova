@@ -1,8 +1,9 @@
 // Run: pnpm test -- src/lib/settings-kit-166.test.ts
-// Item 166: the shared page closure budget sums every chunk holding a module of the shared page closure (page, rows,
-// editor, section and the Kit modules they import statically), dedupes chunks and names each chunk and its size in
-// the message, so a split can never hide code. Budget 17 KB (17 * 1024), basis "16.48 KB measured with section on
-// integration (FR-3)", recorded in src/lib/settings-kit/page-budget.ts.
+// Item 166 + 175: the shared page closure budget sums every chunk holding shared page code, dedupes chunks and names
+// each chunk and shared module with its size in the message, so a split can never hide code. Item 175 counts only
+// the modules reached from page.tsx's own static import closure (a screen's own modules sitting in the page chunk
+// are excluded). Budget 17 KB (17 * 1024), basis "13.87 KB measured on Kit with the honest module count (item 175)",
+// recorded in src/lib/settings-kit/page-budget.ts.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -17,6 +18,7 @@ import {
   sharedPageClosureChunks,
   sharedPageMissingImports,
   sharedPageModule,
+  sharedPageSourceModules,
   SHARED_PAGE_BUDGET_BASIS,
   SHARED_PAGE_BUDGET_BYTES,
   SHARED_PAGE_MODULE,
@@ -48,7 +50,7 @@ function capturing<T>(fn: () => T): { result: T; errors: string[] } {
 
 test("item 166: the budget is 17 KB with its basis recorded in page-budget.ts", () => {
   assert.equal(SHARED_PAGE_BUDGET_BYTES, 17 * 1024);
-  assert.match(SHARED_PAGE_BUDGET_BASIS, /16\.48 KB measured with section on integration \(FR-3\)/);
+  assert.match(SHARED_PAGE_BUDGET_BASIS, /13\.87 KB measured on Kit with the honest module count \(item 175/);
 });
 
 test("item 166: a split chunk holding rows is summed into the shared page closure, so an over-budget split fails (the page chunk alone is 4.6 KB)", () => {
@@ -61,7 +63,11 @@ test("item 166: a split chunk holding rows is summed into the shared page closur
   const { dir, cleanup } = scratch(
     { "page-small.js": page, "rows-split.js": rows },
     {
-      "/assets/page-small.js": { module: null, modules: [SHARED_PAGE_MODULE], imports: ["/assets/rows-split.js"] },
+      "/assets/page-small.js": {
+        module: null,
+        modules: sharedPageSourceModules().filter((m) => m !== "src/components/form/rows.tsx"),
+        imports: ["/assets/rows-split.js"],
+      },
       "/assets/rows-split.js": { module: null, modules: ["src/components/form/rows.tsx"], imports: [] },
     },
   );
@@ -77,7 +83,8 @@ test("item 166: a split chunk holding rows is summed into the shared page closur
     assert.ok(msg.includes(`(${rowsGzip} bytes)`), `names the split chunk's size: ${msg}`);
     assert.ok(msg.includes(`(${pageGzip + rowsGzip} bytes)`), `names the summed total: ${msg}`);
     assert.ok(msg.includes("17 KB"), `names the 17 KB budget: ${msg}`);
-    assert.ok(msg.includes("16.48 KB measured with section on integration (FR-3)"), `names the basis: ${msg}`);
+    assert.ok(msg.includes("13.87 KB measured on Kit with the honest module count (item 175"), `names the basis: ${msg}`);
+    assert.ok(msg.includes("src/components/form/rows.tsx"), `names the split chunk's shared module: ${msg}`);
   } finally {
     cleanup();
   }
@@ -143,7 +150,11 @@ test("item 166: the check sums deduped closure chunks (a chunk imported twice co
   const twice = scratch(
     { "page.js": page, "section.js": section },
     {
-      "/assets/page.js": { module: null, modules: [SHARED_PAGE_MODULE], imports: ["/assets/section.js", "/assets/section.js"] },
+      "/assets/page.js": {
+        module: null,
+        modules: sharedPageSourceModules().filter((m) => m !== "src/lib/settings-kit/section.ts"),
+        imports: ["/assets/section.js", "/assets/section.js"],
+      },
       "/assets/section.js": { module: null, modules: ["src/lib/settings-kit/section.ts"], imports: ["/assets/page.js"] },
     },
   );
@@ -156,7 +167,7 @@ test("item 166: the check sums deduped closure chunks (a chunk imported twice co
   const lazy = scratch(
     { "page.js": randomBytes(1000), "drawer.js": randomBytes(40_000) },
     {
-      "/assets/page.js": { module: null, modules: [SHARED_PAGE_MODULE], imports: [], dynamic: ["/assets/drawer.js"] },
+      "/assets/page.js": { module: null, modules: sharedPageSourceModules(), imports: [], dynamic: ["/assets/drawer.js"] },
       "/assets/drawer.js": { module: null, modules: ["src/components/form/number-row.tsx"], imports: [] },
     },
   );

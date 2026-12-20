@@ -10,7 +10,8 @@
  *   login and logout (server/harness/pi/sign-in.ts). Login sync carries it to the mesh computers that get logins.
  * - Antigravity's status is asked of its own program; nothing here keeps it.
  */
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** Where a Claude login's registry is read again: each Claude process, and what shows which login runs. */
 const CLAUDE: Followers = [

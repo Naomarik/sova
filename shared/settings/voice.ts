@@ -5,7 +5,8 @@
  * the owner's own. Everything else on the screen is a button that does something on the host (set up, repair,
  * download, calibrate, delete) or what the host reports.
  */
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** The models the host may dictate with (server/voice/pins.ts CATALOG), the first the default. */
 export const VOICE_MODEL_IDS = [

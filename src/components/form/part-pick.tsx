@@ -3,7 +3,10 @@
  * value through its field binding (Voice's "Use This Model" picks voice.model, marked voice.model#choose), so the
  * form saves as usual. A press calls `field.pick(value)`: an immediate form writes at once, a staged form stages it.
  * Its mark `<field id>#<part>` is on the button; its words and accessible name are the plain-data `label` (`name`
- * names it when the label repeats), which R1 checks against the page editor's copy word.
+ * names it when the label repeats), which R1 checks against the page editor's copy word. The copy word (and `name`) may
+ * be a plain-data item template ("Remove {name}", "Edit {name}", desk 6 S1): the screen fills it per item from the
+ * item's own name, and the button draws and is named by the filled words; R1 accepts the copy word or its filled
+ * template, and any other text is red.
  *
  * A value the field refuses — not one of a choice's declared choices, the wrong type for a switch, text or number,
  * or failing the field's rule (the shared rule the server checks) — throws at render and on the press, so the button

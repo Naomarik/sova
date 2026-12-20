@@ -7,7 +7,7 @@
 import { MB, MESSAGES_DEFAULT, PHOTO_DEFAULTS, assistantPickOf } from "../baton";
 import { BATON_RULES, FILE_MB } from "../baton-limits";
 import type { ModelPick } from "../powers";
-import { fact, screen, setting } from "./declare";
+import { fact, screen, setting } from "./decl-runtime";
 
 /** Every place photos in gathering chats reach: the gathering model's loadout and its people's attach button, and the Project Assistant's. */
 const PHOTO_PLACES = [

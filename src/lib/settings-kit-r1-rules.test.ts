@@ -1007,6 +1007,40 @@ test("item 120: R1 checks a part-pick button's accessible name against the edito
   assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(raw)]), []);
 });
 
+test("desk 6 S1: R1 accepts a part-pick button named by the editor's plain-data item template filled in, and refuses any other text", async () => {
+  const { partPickProblems, filledTemplateMatches } = await import("./settings-kit/r1.test.helper");
+  assert.equal(filledTemplateMatches("Remove {name}", "Remove Get Things Moving"), true, "a {…} item template matches its filled words");
+  assert.equal(filledTemplateMatches("Remove {name}", "Remove"), false, "the placeholder must be filled");
+  assert.equal(filledTemplateMatches("Remove {name}", "Delete Get Things Moving"), false, "other text is not the template filled");
+  assert.equal(filledTemplateMatches("Remove {name}", "Remove {name}"), false, "the unfilled template doesn't match");
+  assert.equal(filledTemplateMatches("Use This Model", "Use This Model"), true, "a copy word with no placeholder is an exact match");
+  assert.equal(filledTemplateMatches("Use This Model", "Use Model"), false);
+  assert.equal(filledTemplateMatches("Enable <provider>", "Enable Some Provider"), true, "item 93's <…> templates still match");
+  const page = { screen: "overseer", sections: [{ id: "quick", items: [{ editor: "quick", settings: ["overseer.quick-actions"], copy: { remove: "Remove {name}", edit: "Edit {name}", done: "Done" } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="quick">${body}</div>`;
+  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+  // The filled template as visible text names the button (master's "Remove Get Things Moving").
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving"))]), []);
+  // Or as aria-label with short visible words.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#edit", "Edit", "Edit Get Things Moving"))]), []);
+  // A copy word with no placeholder still matches exactly.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#done", "Done"))]), []);
+  // Any other text is red, as is an unfilled template.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove"))]), [
+    'overseer.quick-actions#remove: named "Remove", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Delete Get Things Moving"))]), [
+    'overseer.quick-actions#remove: named "Delete Get Things Moving", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+  // The aria-label is the accessible name, not the visible text: an aria-label that isn't the template filled is red.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving", "Delete This One"))]), [
+    'overseer.quick-actions#remove: named "Delete This One", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving", "Remove {name}"))]), [
+    'overseer.quick-actions#remove: named "Remove {name}", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+});
+
 test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
   const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
@@ -1552,4 +1586,18 @@ test("item 71: R1 checks a number row's after mark carries the text of the view 
   assert.deepEqual(afterProblems("overseer", page, empty, () => ""), [], "a view that says nothing draws an empty after mark");
   assert.deepEqual(afterProblems("overseer", page, row, () => ""), ['overseer.running-at-once: its after view said nothing, but the after mark draws "Now: 3 of 10 running."']);
   assert.deepEqual(afterProblems("overseer", page, "", text), [], "a row not drawn in this state is checked in its own state");
+});
+
+test("item 66: R1 checks a number row's repair mark wraps its box only where copy asks for repair on blur", async () => {
+  const { repairProblems } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: Record<string, unknown> = {}) => ({ screen: "general", sections: [{ id: "a", items: [{ row: "general.recent-count", copy }] }] }) as never;
+  const repair = page({ repairOnBlur: { announce: "Recent shows {n} sessions." } });
+  const row = '<div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div>';
+  const wrapped = '<div data-item="general.recent-count#repair"><div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div></div>';
+  assert.deepEqual(repairProblems(repair, wrapped), [], "the repair mark wraps the row's box");
+  assert.deepEqual(repairProblems(repair, row), ["general.recent-count: its repair mark general.recent-count#repair isn't drawn"]);
+  assert.deepEqual(repairProblems(repair, wrapped.replace("<input id=\"setting-general.recent-count\">", "")), ["general.recent-count: its repair mark general.recent-count#repair doesn't wrap its box"]);
+  assert.deepEqual(repairProblems(page(), wrapped), ["general.recent-count: draws a repair mark general.recent-count#repair but its copy has no repairOnBlur"]);
+  assert.deepEqual(repairProblems(page(), row), [], "a row without repairOnBlur draws no repair mark");
+  assert.deepEqual(repairProblems(repair, ""), [], "a row not drawn in this state is checked in its own state");
 });

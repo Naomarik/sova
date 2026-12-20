@@ -4,7 +4,7 @@
  * each applied the moment it changes, followed by this browser's other open tabs and worn again before the next page's
  * first paint. The theme files themselves are this computer's (the themes folder), listed by the server.
  */
-import { action, fact, screen, setting } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
 import type { Followers } from "./declare";
 
 /** A theme pick as it is kept: the theme's id, its base, and its resolved tokens (a cache, so the pre-paint script can wear it). */

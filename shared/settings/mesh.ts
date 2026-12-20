@@ -4,7 +4,8 @@
  * The mesh runtime reads the file again after each save, so every place follows at once.
  */
 import { FRONT_DOOR_RULE, HOST_LABEL_RULE } from "../mesh-limits";
-import { fact, screen, setting, type Followers } from "./declare";
+import { fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /**
  * What syncing one category with peers reaches: the sync of its documents, both ways, what a Create chat is told, and its

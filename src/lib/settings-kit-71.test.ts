@@ -55,3 +55,33 @@ test("item 71: PageView routes a number row with copy.after to rowDrawers.number
   const words = [...ovr021.text.split(" — ")[0]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
   assert.ok(words.length > 0 && words.every((q) => saysQuote(q, texts)), `every OVR-021 quote is inside ${ovr021.to}: ${words}`);
 });
+
+test("desk 6 B4: a number row's after view is not drawn while its form is reading or after a failed read; once read it draws", async () => {
+  const page = {
+    screen: "overseer",
+    sections: [{ id: "overseer-limits", title: "Limits", items: [{ row: "overseer.running-at-once", copy: { after: "running-now" } }] }],
+  } as unknown as Page<"overseer">;
+  const t: Transport = async () => Response.json({});
+  const base: FormSpec<"overseer.running-at-once"> = {
+    screen: "overseer",
+    label: "Overseer",
+    save: "staged",
+    settings: ["overseer.running-at-once"],
+    read: async () => ({ values: { "overseer.running-at-once": 10 } as never }),
+    write: async (_t, next): Promise<WriteAnswer<"overseer.running-at-once">> => ({ ok: true, read: { values: next as never } }),
+  };
+  const unread = createForm(base, t, plainCells);
+  const out0 = html(() => num.PageView({ page, forms: [unread], words: num.words, views: num.views!, rowDrawers: num.rowDrawers }));
+  assert.match(out0, /<span class="row-after" data-item="overseer\.running-at-once#after"><\/span>/, "the after slot is empty while the form reads");
+  assert.doesNotMatch(out0, /data-item="overseer\.running-now"/, "no running-now line before the read");
+  const failed = createForm({ ...base, read: async () => { throw new Error("down"); } }, t, plainCells);
+  await failed.load();
+  assert.ok(!failed.loaded() && failed.loadError() !== null, "the read failed");
+  const out1 = html(() => num.PageView({ page, forms: [failed], words: num.words, views: num.views!, rowDrawers: num.rowDrawers }));
+  assert.match(out1, /<span class="row-after" data-item="overseer\.running-at-once#after"><\/span>/, "the after slot is empty after a failed read");
+  assert.doesNotMatch(out1, /data-item="overseer\.running-now"/, "no running-now line built from defaults after a failed read (master OverseerSettings.tsx:255, :263)");
+  const done = createForm(base, t, plainCells);
+  await done.load();
+  const out2 = html(() => num.PageView({ page, forms: [done], words: num.words, views: num.views!, rowDrawers: num.rowDrawers }));
+  assert.match(out2, /<span class="row-after" data-item="overseer\.running-at-once#after"><span data-item="overseer\.running-now">Now: 3 of 10 running\.<\/span><\/span>/, "the after view draws once the read lands");
+});

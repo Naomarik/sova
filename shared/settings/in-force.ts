@@ -14,7 +14,8 @@
  * Pure.
  */
 import { check, type Rule } from "../form-rules";
-import { oldKeyPath, type Setting } from "./declare";
+import { oldKeyPath } from "./decl-runtime";
+import type { Setting } from "./declare";
 import { STORES, type Store } from "./stores";
 
 export type InForceWhy = "unavailable" | "overridden" | "stored" | "fails-closed" | "inherited" | "default";

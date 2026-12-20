@@ -15,7 +15,8 @@
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
  */
 import { check } from "../../../shared/form-rules";
-import { conditionValue, type Condition, type Setting } from "../../../shared/settings/declare";
+import { conditionValue } from "../../../shared/settings/decl-runtime";
+import type { Condition, Setting } from "../../../shared/settings/declare";
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
@@ -215,6 +216,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
 
   const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
+  /** A setting's value for a rule or a line: the draft's entry when the draft has one (a staged null wins over the
+   * read, desk 6 B2), else the read's value — never `draft[id] ?? read[id]`, which drops a deliberate null. */
+  const draftOrRead = (id: string): unknown => {
+    const d = draft.get();
+    return d !== null && Object.hasOwn(d, id) ? d[id] : readValues()?.[id];
+  };
   /** A field's value now: what was typed, when it passes, else the draft. Undefined while what was typed fails. */
   const valueNow = (id: string): unknown => {
     const raw = typed.get()[id];
@@ -226,7 +233,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const optionsNow = (id: string): readonly unknown[] => {
     const d = decls.get(id)!;
     if (!d.optionsFrom) return d.choices ?? [];
-    const source = draft.get()?.[d.optionsFrom.setting] ?? readValues()?.[d.optionsFrom.setting];
+    const source = draftOrRead(d.optionsFrom.setting);
     return spec.optionsFrom!.options(d.optionsFrom, source);
   };
   /** The parts each composite's editor bound (`form.part`), in the order they were bound. */
@@ -265,7 +272,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
   const holds = (c: Condition | undefined): boolean => {
     if (!c) return true;
-    const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside ? opts.outside(c.setting) : undefined;
+    const v = decls.has(c.setting) ? draftOrRead(c.setting) : opts.outside ? opts.outside(c.setting) : undefined;
     return same(conditionValue(c, v), c.equals);
   };
   /**
@@ -298,7 +305,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
     return across ? labelled(spec.label, across) : null;
   };
-  const dirty = (): boolean => ids.some(fieldDirty);
+  /** Item 50: why the read says the form must be written before it can be used as it stands, or null. */
+  const needsWriteNow = (): string | null => read.get()?.needsWrite ?? null;
+  const dirty = (): boolean => ids.some(fieldDirty) || needsWriteNow() !== null;
 
   /**
    * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
@@ -373,6 +382,15 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     saving.set(true);
     error.set(null);
     landed.set(null);
+    /** Desk 6 S4: after a failed save that isn't partial, read once more when the form declares
+     * `rereadAfterFailedSave` (master's post-failure refresh): untouched fields follow the fresh read, edits and typed
+     * text stay, and the save error stays set (the page's banner keeps saying it); a failed re-read leaves the last
+     * read standing. */
+    const rereadAfterFailure = async (): Promise<void> => {
+      if (spec.rereadAfterFailedSave !== true || gen !== generation) return;
+      const now = await spec.read(transport).then(checked).catch(() => null);
+      if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
+    };
     try {
       const fresh = checked(await spec.read(transport));
       if (gen !== generation) return { status: "saved", notes: [] };
@@ -384,7 +402,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         return { status: "refused", message: lockedNow, partial: false };
       }
       const next = rebased(fresh, sent, base);
-      if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
+      // Item 50: a read that says the form needs a write is written even when its values equal the fresh read's.
+      if (fresh.needsWrite === undefined && ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
         u(() => settle(fresh, sent, typedAtStart, carried));
         landed.set([]);
         return { status: "saved", notes: [] };
@@ -403,11 +422,15 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         // the rest stay edits. A read that fails here leaves the last one.
         const now = await spec.read(transport).then(checked).catch(() => null);
         if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
+      } else {
+        // Desk 6 S4: a plain failed save re-reads only when the form's declaration asks for it (Overseer).
+        await rereadAfterFailure();
       }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
       if (gen === generation) error.set({ message, partial: false });
+      await rereadAfterFailure();
       return { status: "failed", message, partial: false };
     } finally {
       saving.set(false);
@@ -536,6 +559,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     screen: spec.screen,
     label: spec.label,
     saves: spec.save,
+    needsWrite: () => needsWriteNow(),
     field<I extends Ids>(id: I) {
       let f = fields.get(id);
       if (!f) {
@@ -544,7 +568,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         f = {
           decl,
           form,
-          text: () => typed.get()[id] ?? textOf(decl, draft.get()?.[id] ?? readValues()?.[id]),
+          text: () => typed.get()[id] ?? textOf(decl, draftOrRead(id)),
           value: () => valueNow(id),
           saved: () => readValues()?.[id],
           stored: () => read.get()?.stored?.[id as Ids] === true,
@@ -616,7 +640,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       partSpecs.get(id)!.set(p.key, p);
       const readPart = (whole: unknown): unknown => readPartOf(p, whole);
       const withPart = (whole: unknown, part: unknown): unknown => (p.toValue ? p.toValue(whole, part) : { ...((whole as AnyValues | null) ?? {}), [p.key]: part });
-      const wholeNow = (): unknown => draft.get()?.[id] ?? readValues()?.[id];
+      const wholeNow = (): unknown => draftOrRead(id);
       const set = (part: unknown) => draft.set({ ...draft.get()!, [id]: withPart(wholeNow(), part) });
       const inForce = () => p.inForce?.(field.inForce() as never) as ReturnType<PartBinding<unknown>["inForce"]>;
       const decl = { id: key, label: p.label, kind: p.kind, of: field.decl, ...(p.rule ? { rule: p.rule } : {}), ...(p.choices ? { choices: p.choices } : {}), ...(p.secret ? { secret: true } : {}) };

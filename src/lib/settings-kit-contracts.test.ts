@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormSpec, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
@@ -395,6 +395,15 @@ export const MODEL_THINKING_FN: ModelThinkingCopy = { hint: () => "Applies when 
 export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
 // @ts-expect-error after names a view or fact, never a function
 export const ROW_AFTER_FN: RowCopy<number> = { after: () => "Now: 3 of 10 running." };
+// Item 66: a number row's repair on blur, with the sentence it announces (RowCopy.repairOnBlur, plain data).
+export const ROW_REPAIR: RowCopy<number> = { repairOnBlur: { announce: "Recent shows {n} sessions." } };
+export const ROW_REPAIR_NULL: RowCopy<number | null> = { repairOnBlur: { announce: "Recent shows {n} sessions." } };
+// @ts-expect-error repairOnBlur is only on a number row (a text has no count to repair)
+export const ROW_REPAIR_TEXT: RowCopy<string> = { repairOnBlur: { announce: "Recent shows {n} sessions." } };
+// @ts-expect-error the announcement is plain words, never a function
+export const ROW_REPAIR_FN: RowCopy<number> = { repairOnBlur: { announce: () => "Recent shows 5 sessions." } };
+// @ts-expect-error repairOnBlur needs its announce sentence
+export const ROW_REPAIR_NO_ANNOUNCE: RowCopy<number> = { repairOnBlur: {} };
 // Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
 export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
 // @ts-expect-error introView names a view, never a function
@@ -456,3 +465,10 @@ test("the declarations registry takes a declaration again, and refuses another o
   assert.throws(() => knowDeclarations({ "alignment.style": imposter }), /alignment\.style was handed over already as another declaration/);
   assert.equal(knownDeclaration("alignment.style"), style, "the first stays");
 });
+
+// Desk 6 S4: FormSpec.rereadAfterFailedSave is plain data and only true.
+export const S4_FLAG: Pick<FormSpec<"alignment.eagerness">, "rereadAfterFailedSave"> = { rereadAfterFailedSave: true };
+// @ts-expect-error only true is accepted, never false
+export const S4_FALSE: Pick<FormSpec<"alignment.eagerness">, "rereadAfterFailedSave"> = { rereadAfterFailedSave: false };
+// @ts-expect-error plain data only, never a function
+export const S4_FN: Pick<FormSpec<"alignment.eagerness">, "rereadAfterFailedSave"> = { rereadAfterFailedSave: () => true };

@@ -95,6 +95,9 @@ export interface ModelRowShellProps<T> extends ModelRowProps<T> {
   pickerAfter?: () => JSX.Element | undefined;
   /** Whether the picker's live read failed (adds to optionsFailed for the unchecked banner). */
   liveFailed?: () => boolean;
+  /** Whether the picker is withheld for now (item B3: the worker row draws only its loading/failed line while the
+   * backends load or failed, as master's OverseerSettings.tsx:548-557 draws no selects then). */
+  hidePicker?: boolean;
   /** Re-reads the picker's catalogue/list for the unchecked banner's Check Again. */
   retryCatalog?: () => void;
   /** Runs once mounted: reads the picker's catalogue/policy. */
@@ -132,7 +135,7 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   const on = () => (value() !== undefined && value() !== null) || choosing();
   // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or cards) and
   // NO picker, as master draws no fallback control before its read lands.
-  const showPicker = () => none === undefined || (field.form.loaded() && on());
+  const showPicker = () => (none === undefined || (field.form.loaded() && on())) && !props.hidePicker;
   const choose = (which: "none" | "some") =>
     chooseNone(
       field as RowProps<unknown>["field"],

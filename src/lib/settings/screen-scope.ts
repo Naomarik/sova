@@ -6,7 +6,8 @@
  * and neither is a setting a change is saved to. Pure and DOM-free. It reads the declarations it is handed (a
  * screen's chunk brings its own), never the whole index, so the frame that draws the head stays small.
  */
-import { isSetting, type Decl, type Screen } from "../../../shared/settings/declare";
+import { isSetting } from "../../../shared/settings/decl-runtime";
+import type { Decl, Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import { saveWord, whereOf, type SaveWord, type WhereWord } from "./where-when";
 

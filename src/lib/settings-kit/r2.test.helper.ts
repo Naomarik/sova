@@ -28,6 +28,7 @@ import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shar
 import type { EditPartBinding, FieldBinding, FormBinding, FormSpec, Page, PageItem, PartBinding, PartSpec, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
+import { itemIdsOf } from "./section";
 import { createForm, type FormOptions } from "./form";
 import { createHeld } from "./held";
 import { clearEditEffects } from "./composite-edit";
@@ -1346,16 +1347,19 @@ export const R2_CHECKS: readonly R2Check[] = [
   },
 ];
 
-/** The settings a page draws as rows (inside groups too; a { switch } group's head draws its switch in the legend). */
+/**
+ * The settings a page draws as rows (inside groups too; a { switch } group's head draws its switch in the legend),
+ * read through the one shared itemIdsOf (item 172): a row's setting, a modelThinking picker's model and thinking
+ * settings, an editor's settings, rows' after facts and the like.
+ */
 export function drawnRows(page: Page<Screen>): Set<SettingOnlyId> {
   const out = new Set<SettingOnlyId>();
   const walk = (items: readonly PageItem<Screen>[]): void => {
     for (const item of items) {
-      if ("row" in item) out.add(item.row as SettingOnlyId);
-      else if ("group" in item) {
+      if ("group" in item) {
         if (typeof item.group === "object" && item.group !== null) out.add(item.group.switch as SettingOnlyId);
         walk(item.items);
-      }
+      } else for (const id of itemIdsOf(item)) out.add(id as SettingOnlyId);
     }
   };
   for (const section of page.sections) walk(section.items);

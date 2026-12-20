@@ -8,7 +8,8 @@
  *   again, read at each start of the server.
  * - Approvals (`<state>/mcp-trust.json`): a server runs nothing until its version is approved.
  */
-import { action, screen, setting, type Followers } from "./declare";
+import { action, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** Where a chat takes its servers: its list at its first message, and the setup card that shows it. */
 const CHAT_LIST: Followers = [

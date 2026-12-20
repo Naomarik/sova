@@ -10,7 +10,8 @@
  * compares both with Frame's functions over every declaration and screen.
  */
 import type { PageItem } from "../../../shared/settings-kit";
-import { isAction, isSetting, type Decl, type Screen } from "../../../shared/settings/declare";
+import { isAction, isSetting } from "../../../shared/settings/decl-runtime";
+import type { Decl, Screen } from "../../../shared/settings/declare";
 import { PLACES, whereKept, type Place, type SyncCategory } from "../../../shared/settings/store-shapes";
 import { sectionIds } from "./section";
 

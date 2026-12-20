@@ -411,7 +411,7 @@ export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, f
     // placeholder; else the page's placeholder. A secret's is always the page's.
     get placeholder() {
       const f = secret ? undefined : field.inForce();
-      return f?.why === "inherited" && f.value !== null && f.value !== undefined ? textOf(field.decl, f.value) : (copy as { placeholder?: string } | undefined)?.placeholder;
+      return f?.why === "inherited" && f.value != null ? textOf(field.decl, f.value) : (copy as { placeholder?: string } | undefined)?.placeholder;
     },
     rule: field.decl.rule,
     ...(after ? { after, afterClass: "num-line" } : {}),

@@ -28,6 +28,11 @@ function itemFields(view: FoldDrawerProps["view"], items: readonly unknown[]): F
   return out;
 }
 
+/** Item 177: a binding a drawer's read gate checks must be a real FormBinding (`loaded()`/`loadError()`), never a plain
+ * stand-in (e.g. a screen's fold adapter): fail at mount naming it, never later with "f.loaded is not a function". */
+const isFormBinding = (f: unknown): boolean =>
+  typeof f === "object" && f !== null && typeof (f as { loaded?: unknown }).loaded === "function" && typeof (f as { loadError?: unknown }).loadError === "function";
+
 export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; ask?: () => { tab: string; id: string } | null }): JSX.Element {
   const view = props.view;
   const screen = view.page.screen;
@@ -40,6 +45,22 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   const fieldOpen = (): boolean => exclusive !== undefined && field()?.value() === exclusive.value;
   const fields = (): readonly FieldBinding<unknown>[] => itemFields(view, items());
   const blocking = (): boolean => fields().some((f) => f.shown() && !!f.problem());
+  // Item 177: the status read gate (B4: forms' loaded()/loadError() and the reading line its views get) needs real
+  // FormBindings; a plain object handed in fails here at mount, named, rather than crashing later as "f.loaded is not
+  // a function" (Accounts' fold adapter did, before it spread the real form).
+  if (fold.status !== undefined) {
+    const bad = (what: string): never => {
+      throw new Error(`fold ${props.id}: ${what} is not a FormBinding (needs loaded/loadError)`);
+    };
+    if (!Array.isArray(view.forms)) bad("forms");
+    (view.forms as readonly unknown[]).forEach((f, i) => {
+      if (!isFormBinding(f)) bad(`forms[${i}]`);
+    });
+    for (const f of fields()) {
+      const name = (f as { decl?: { id?: string } }).decl?.id ?? "a field";
+      if (!isFormBinding((f as { form?: unknown }).form)) bad(`${name}'s form`);
+    }
+  }
   const isOpen = (): boolean => !!view.openFolds?.includes(props.id) || blocking() || (exclusive !== undefined ? fieldOpen() : localOpen());
   const openIt = (): void => {
     if (exclusive === undefined) setLocalOpen(true);

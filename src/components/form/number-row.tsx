@@ -44,10 +44,18 @@ export function repairNumberOnBlur(field: RowBinding<number | null>, copy: RowCo
   announce(repair.announce.replace(/\{n\}/g, String(n)));
 }
 
+/** Item 177: a binding a drawer's read gate checks must be a real FormBinding (`loaded()`/`loadError()`), never a plain
+ * stand-in: fail at mount naming it, never later with "... is not a function". */
+const isFormBinding = (f: unknown): boolean =>
+  typeof f === "object" && f !== null && typeof (f as { loaded?: unknown }).loaded === "function" && typeof (f as { loadError?: unknown }).loadError === "function";
+
 /** A number row over a number|null setting with its ∞ Unlimited button (item 70). */
 export function UnlimitedNumberRow(props: RowDrawerProps): JSX.Element {
   const field = props.field as RowBinding<number | null>;
   const copy = props.copy as RowCopy<number | null> | undefined;
+  // Item 177: the after-slot read gate (B4) reads field.form.loaded()/loadError(); a binding that isn't a real
+  // FormBinding fails here at mount, named, never later with "field.form.loaded is not a function".
+  if (copy?.after !== undefined && !isFormBinding(field.form)) throw new Error(`after ${field.decl.id}: field.form is not a FormBinding (needs loaded/loadError)`);
   const unlimited = copy?.unlimited;
   const repair = copy?.repairOnBlur;
   const id = field.decl.id;

@@ -107,6 +107,13 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    */
   optionsFrom?: FormOptionsFrom;
   /**
+   * Item 67: the choice settings of this form whose rows take their choices at render time from a page view
+   * (`RowCopy.choicesFrom`): their allowed picks are the live values the form's `FormOptions.choicesNow` answers for
+   * the setting's id; naming a setting that isn't a choice setting of this form, or making the form without
+   * `choicesNow`, throws (fail closed). Plain data, setting ids of this form.
+   */
+  choicesFrom?: readonly Ids[];
+  /**
    * A problem across its fields, or null: one sentence the person can act on ("The fallback is the same as the
    * primary."). Checked over the draft after every field's own rule passes; the form's problem is then
    * "{label}: {sentence}" and the save waits, as for a field's. The server refuses the same case in the same words.
@@ -284,6 +291,13 @@ export interface PartSpec<C, P> {
   kind: "text" | "number" | "switch" | "choice" | "list" | "model";
   rule?: Rule;
   choices?: readonly P[];
+  /**
+   * Item 67: a choice part whose options come at render time from a page view (General's release list): the view's
+   * name, whose value is `readonly DynamicChoice[]`. Its allowed picks are the live values the form's
+   * `FormOptions.choicesNow` answers for the part's binding id (`<setting>#<key>`); binding the part without
+   * `choicesNow` throws (fail closed). Plain data; only a choice part takes it.
+   */
+  choicesFrom?: string;
   /** A secret's box (a password box, never filled in). */
   secret?: true;
   /** The part in the whole value; default `whole?.[key]`. */
@@ -304,6 +318,8 @@ export interface PartDecl<P> {
   readonly kind: PartSpec<unknown, P>["kind"];
   readonly rule?: Rule;
   readonly choices?: readonly P[];
+  /** Item 67: the view name a choice part's options come from at render time. */
+  readonly choicesFrom?: string;
   readonly secret?: true;
   /** The composite setting it is part of. */
   readonly of: Setting<unknown>;
@@ -773,6 +789,18 @@ export interface RepairOnBlurCopy {
 }
 
 /**
+ * One option a choice row offers at render time (item 67, round 5 §67; General's "Update from" release list): its
+ * value (the setting's or part's own value, compared with Object.is), its visible label and an optional hint drawn as
+ * the option's description. Plain data: a page view named by a row's `copy.choicesFrom` (or a part's
+ * `PartSpec.choicesFrom`) answers `readonly DynamicChoice[]`.
+ */
+export interface DynamicChoice {
+  value: string | number | null;
+  label: string;
+  hint?: string;
+}
+
+/**
  * The words a page adds to a declared row: the declaration has the label, never its hint or its options' words.
  * A setting whose value is a union of literals (a choice) must give every option's words; the type checker
  * holds it. `notes`: lines drawn under the row, each under its parity part ("profiles": the profile line).
@@ -782,6 +810,18 @@ export type RowCopy<T> = {
   notes?: Readonly<Record<string, string>>;
   /** A number's unit after the box ("MB", "minutes"). */
   unit?: string;
+  /**
+   * Item 67: a choice row whose options come at render time (General's "Update from" release list): the
+   * name of a view on the page (PageView's `views`) whose value is `readonly DynamicChoice[]` ({ value, label,
+   * hint? }), drawn in place of `copy.choices` as the kit's radio cards (or the native select with `as: "select"`). A
+   * stored value outside the list adds one option labelled by its own raw text (never replaced), selected and kept;
+   * picking another releases it. A name the page doesn't draw throws naming the screen and the view; a bound fact's
+   * name is refused naming it. Plain data; a choice row gives exactly one of `choices` and `choicesFrom` (the type
+   * holds it; the rule test holds it is a choice row with a non-blank name, no static choices and no outside
+   * templates). Drawn by the screen's choicesFrom drawer (CHOICE_FROM_DRAWER, src/components/form/choice-from.tsx);
+   * its allowed picks are the form's `FormOptions.choicesNow` live values.
+   */
+  choicesFrom?: string;
   placeholder?: string;
   /**
    * A secret whose value is stored (item 49(1)): the screen's own line saying one is kept ("Token saved."), drawn
@@ -953,7 +993,9 @@ export type RowCopy<T> = {
   // The invalid text stays while typing; only blur repairs; without it blur repairs nothing. The row draws its repair
   // mark `<id>#repair` around its box. Plain data, number rows only (the rule test holds `announce` non-blank).
   ([T] extends [never] ? { repairOnBlur?: never } : [T] extends [number | null] ? { repairOnBlur?: RepairOnBlurCopy } : { repairOnBlur?: never }) &
-  (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
+  (IsChoice<T> extends true
+    ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy }; choicesFrom?: never } | { choicesFrom: string; choices?: never }
+    : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */
 export type IsChoice<T> = [T] extends [boolean] ? false : [Exclude<T, null>] extends [string | number] ? (string extends Exclude<T, null> ? false : number extends Exclude<T, null> ? false : true) : false;

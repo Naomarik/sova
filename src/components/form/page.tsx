@@ -102,9 +102,7 @@ export const readFailedCoverOf = (words: PageWords | undefined, failed: readonly
  * exactly one form's read failed, that form's own `readFailed` words (even on a page with several forms).
  */
 export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<any>[]): string =>
-  failed.length > 1
-    ? (readFailedPageOf(words) ?? formWordsFor(words, readFailedCoverOf(words, failed) ?? failed[0]!).readFailed)
-    : formWordsFor(words, failed[0]!).readFailed;
+  (failed.length > 1 ? readFailedPageOf(words) : undefined) ?? formWordsFor(words, readFailedCoverOf(words, failed) ?? failed[0]!).readFailed;
 
 /**
  * The failed-read banner's body: each failed form's unchanged words, once each — or only the covering form's sentence
@@ -135,8 +133,10 @@ export const readFailedBody = (w: ResolvedFormWords): string => w.readUnchanged;
  * that landed in part never says the saved setting is unchanged: it adds the form's `savePartial` sentence when it
  * has one, else the reason alone.
  */
-export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string =>
-  failure.partial ? (w.savePartial ? `${sentence(failure.message)} ${w.savePartial}` : sentence(failure.message)) : `${sentence(failure.message)} ${w.saveUnchanged}`;
+export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string => {
+  const s = sentence(failure.message);
+  return failure.partial ? (w.savePartial ? `${s} ${w.savePartial}` : s) : `${s} ${w.saveUnchanged}`;
+};
 
 /**
  * Whether the page draws a form's save-failed banner. An immediate form whose field rows already say how their own
@@ -192,7 +192,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer; needsWrite?: NeedsWriteDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; choicesFrom?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer; needsWrite?: NeedsWriteDrawer };
   /**
    * Folds forced open by key (item 68): a folded section's id, or `<section id>/<index>` for a folded group. R1's
    * named states pass the folds their open state draws; a screen rarely needs it.
@@ -210,7 +210,7 @@ const formOf = (forms: readonly FormBinding<any>[], id: string): FormBinding<any
 /** The field of `id` from the one form that holds it. */
 export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): FieldBinding<unknown> {
   const form = formOf(forms, id);
-  if (!form) throw new Error(`settings kit: ${id} is drawn but in none of the screen's forms`);
+  if (!form) throw new Error(`settings kit: ${id} is drawn but in none of its forms`);
   return form.field(id);
 }
 
@@ -238,7 +238,7 @@ function Row(props: {
   const d = field.decl;
   const id = d.id;
   const kind = d.kind;
-  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; repairOnBlur?: unknown; picker?: string } | undefined;
+  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; repairOnBlur?: unknown; choicesFrom?: unknown; picker?: string } | undefined;
   // The rows the screen draws itself: model rows (items 138/158/168: a model row routes by copy.picker to modelWorker
   // or modelPick, falling back to model; none of them throws naming rowDrawers.model), list rows (138), a number row
   // with ∞ Unlimited, an after view or repair on blur (items 70/71/66), and a choice drawn as a select or with options
@@ -248,11 +248,11 @@ function Row(props: {
   let drawer: RowDrawer | undefined;
   if (kind === "model") {
     drawer = copy?.picker === "worker" ? (drawers?.modelWorker ?? drawers?.model) : copy?.picker === "pick" ? (drawers?.modelPick ?? drawers?.model) : drawers?.model;
-    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${id}`);
+    drawer ??= drawerOf(drawers, "model", id);
   } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after || copy?.repairOnBlur))) {
     drawer = drawerOf(drawers, (kind === "number" ? "number" : "list") as "list", id) as RowDrawer;
-  } else if (kind === "choice" && (copy?.as === "select" || (d as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
-    drawer = drawerOf(drawers, "select", id) as RowDrawer;
+  } else if (kind === "choice" && (copy?.as === "select" || copy?.choicesFrom || (d as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
+    drawer = drawerOf(drawers, copy?.choicesFrom ? "choicesFrom" : "select", id) as RowDrawer;
   }
   if (drawer !== undefined) {
     const Drawer = drawer as unknown as Component<RowDrawerProps>;
@@ -269,7 +269,7 @@ function Row(props: {
     case "text":
       return TextRow(p);
     default:
-      throw new Error(`settings kit: ${id} is a ${kind}: an editor draws it, never a row`);
+      throw new Error(`settings kit: ${id} is a ${kind}: an editor draws it`);
   }
 }
 
@@ -354,7 +354,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     const Drawer = drawerOf(props.view.rowDrawers, "reset", item.part ?? item.label) as unknown as Component<ResetDrawerProps>;
     return addressed(<Drawer screen={props.view.page.screen} label={item.label} part={item.part} fields={item.reset.map((id) => fieldOf(forms, id))} />);
   }
-  throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit doesn't draw yet (${Object.keys(item)[0]})`);
+  throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit can't draw (${Object.keys(item)[0]})`);
 }
 
 /**

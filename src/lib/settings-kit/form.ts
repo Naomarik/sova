@@ -41,6 +41,12 @@ export interface FormOptions {
    * Every field is disabled with it; an edit held for the screen's own confirm (held.ts) won't open or send then.
    */
   locked?(): string | null;
+  /**
+   * Item 67: the live allowed values of a choice setting or part declared `choicesFrom` (the view's
+   * `DynamicChoice[]` mapped to its values), or undefined when this id's choices are static. Required when the form
+   * spec or a bound part declares `choicesFrom`; a pick outside the live list is refused in the field's own words.
+   */
+  choicesNow?(id: string): readonly (string | number | null)[] | undefined;
 }
 
 /**
@@ -64,17 +70,26 @@ export function same(a: unknown, b: unknown): boolean {
 
 /** A stored value as its box shows it: a number in the units it is typed in, blank for none. */
 export function textOf(decl: { readonly kind: string; readonly scale?: number }, value: unknown): string {
-  if (value === null || value === undefined) return "";
+  if (value == null) return "";
   if (decl.kind === "number" && typeof value === "number") return String(value / (decl.scale ?? 1));
   return typeof value === "string" ? value : String(value);
 }
+
+/** A ruleless whole number from a box's text, or the box's sentence. */
+const whole = (label: string, text: string): { ok: true; value: number } | { ok: false; message: string } =>
+  /^-?\d+$/.test(text) ? { ok: true, value: Number(text) } : { ok: false, message: `${label} must be a whole number.` };
+
+/** The one boolean-pick check both a switch setting and a switch part share. */
+const pickSwitch = (id: string, value: unknown): void => {
+  if (typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
+};
 
 /** What was typed into a setting's box, checked by its declared rule: the value to keep, or the rule's sentence. */
 export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; value: unknown } | { ok: false; message: string } {
   if (decl.kind === "number") {
     if (!decl.rule) {
-      const text = raw.trim();
-      return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) * (decl.scale ?? 1) } : { ok: false, message: `${decl.label} must be a whole number.` };
+      const r = whole(decl.label, raw.trim());
+      return r.ok ? { ok: true, value: r.value * (decl.scale ?? 1) } : r;
     }
     const r = check(decl.rule, raw);
     if (!r.ok) return r;
@@ -90,11 +105,7 @@ export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; val
 
 /** What was typed into a part of a composite, checked by the part's rule: the part's value, or the rule's sentence. */
 export function parsePart(spec: PartSpec<unknown, unknown>, raw: string): { ok: true; value: unknown } | { ok: false; message: string } {
-  if (spec.kind === "number") {
-    if (spec.rule) return check(spec.rule, raw);
-    const text = raw.trim();
-    return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) } : { ok: false, message: `${spec.label} must be a whole number.` };
-  }
+  if (spec.kind === "number") return spec.rule ? check(spec.rule, raw) : whole(spec.label, raw.trim());
   if (spec.kind === "text") return spec.rule ? check(spec.rule, raw) : { ok: true, value: raw };
   if (spec.kind === "list") throw new Error(`settings kit: the part ${spec.label} is a list: it is picked, not typed`);
   throw new Error(`settings kit: the part ${spec.label} is a ${spec.kind}: it is picked, not typed`);
@@ -104,8 +115,7 @@ export function parsePart(spec: PartSpec<unknown, unknown>, raw: string): { ok: 
 const typedFor = (key: string, id: string): boolean => key === id || key.startsWith(`${id}#`);
 /** Whether two typed records agree on everything typed for `id`. */
 function sameTyped(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>, id: string): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => typedFor(k, id)));
-  return [...keys].every((k) => a[k] === b[k]);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => !typedFor(k, id) || a[k] === b[k]);
 }
 
 /** Whether a field's read point pins it: declared `pinnedWhenOverridden` and overridden now. Its words, or null. */
@@ -169,8 +179,8 @@ export function clearFormSaveError(form: object): void {
 
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
-  if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
-  if (d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a declared setting`);
+  if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: call knowDeclarations`);
+  if (d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a setting`);
   return d as Setting<unknown>;
 };
 
@@ -181,14 +191,26 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     if (d.save !== spec.save) throw new Error(`settings kit: ${d.id} saves ${d.save}, but its form ${spec.label} saves ${spec.save}`);
     // Items 142/147: a choice's options come from another setting's live value in this same form, through the form's
     // own `optionsFrom` model (the shared page chunk carries none of the optionsFrom helpers).
-    if (d.optionsFrom !== undefined) {
+    if (d.optionsFrom) {
       if (!spec.optionsFrom) throw new Error(`settings kit: ${d.id} has optionsFrom: give its form optionsFrom`);
       if (!decls.has(d.optionsFrom.setting)) throw new Error(`settings kit: ${d.id}'s optionsFrom names ${d.optionsFrom.setting}, which isn't in its form ${spec.label}`);
     }
     for (const c of [d.visibleWhen, d.enabledWhen]) {
-      if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give the form outside`);
+      if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give outside`);
     }
     if (d.available && !opts.available) throw new Error(`settings kit: ${d.id} is available only when ${d.available.when} holds: give the form available`);
+  }
+  /** Item 67: the form's choicesNow, or the fail-closed throw naming the id that needs it. */
+  const need = (id: string): NonNullable<FormOptions["choicesNow"]> => {
+    if (!opts.choicesNow) throw new Error(`${id}: choicesNow`);
+    return opts.choicesNow;
+  };
+  // Item 67: a choice setting whose options come at render time (spec.choicesFrom) takes its live allowed values from
+  // the form's choicesNow; only a choice setting of this form may be named, and without the provider the form refuses
+  // to be made (fail closed).
+  for (const id of spec.choicesFrom ?? []) {
+    if (decls.get(id as string)?.kind !== "choice") throw new Error(`${id}: not a choice`);
+    need(id);
   }
 
   const read = cells.cell<FormRead<Ids> | null>(null);
@@ -207,6 +229,14 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   let generation = 0;
   const u = cells.untracked;
   const lockNow = (): string | null => opts.locked?.() ?? null;
+  /** A field or part's edit: ignored when locked or not read yet, else applied untracked on the draft. */
+  const edit = (fn: () => void): void => {
+    if (u(lockNow)) return;
+    u(() => {
+      if (draft.get() === null) return;
+      fn();
+    });
+  };
 
   /** A read as the form takes it: one that hands a secret more than its default throws (`secretRefused`). */
   const checked = (fresh: FormRead<Ids>): FormRead<Ids> => {
@@ -260,10 +290,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       // own words (the form's optionsFrom model says which); its default (none, when null) is always allowed.
       if (decl.optionsFrom && spec.optionsFrom && readValues() !== null) {
         const v = valueNow(id);
-        if (v !== undefined) {
-          const problem = spec.optionsFrom.problem(decl, v, optionsNow(id));
-          if (problem) return problem;
-        }
+        return (v === undefined ? null : spec.optionsFrom.problem(decl, v, optionsNow(id))) || null;
       }
       return null;
     }
@@ -386,9 +413,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
      * `rereadAfterFailedSave` (master's post-failure refresh): untouched fields follow the fresh read, edits and typed
      * text stay, and the save error stays set (the page's banner keeps saying it); a failed re-read leaves the last
      * read standing. */
+    const reread = () => spec.read(transport).then(checked).catch(() => null);
     const rereadAfterFailure = async (): Promise<void> => {
       if (spec.rereadAfterFailedSave !== true || gen !== generation) return;
-      const now = await spec.read(transport).then(checked).catch(() => null);
+      const now = await reread();
       if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
     };
     try {
@@ -420,7 +448,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (a.partial) {
         // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
         // the rest stay edits. A read that fails here leaves the last one.
-        const now = await spec.read(transport).then(checked).catch(() => null);
+        const now = await reread();
         if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
       } else {
         // Desk 6 S4: a plain failed save re-reads only when the form's declaration asks for it (Overseer).
@@ -534,7 +562,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /** An own-confirm form's public save sends nothing: its write is its hold's alone (createHeld below). */
   const publicSave =
     spec.save === "own-confirm"
-      ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: send it through its hold (createHeld), never form.save()`))
+      ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: use its hold`))
       : saveNow;
   /**
    * After a change: an immediate form saves it, when what was typed passes. Text typed into a box waits for its
@@ -564,7 +592,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       let f = fields.get(id);
       if (!f) {
         const decl = decls.get(id);
-        if (!decl) throw new Error(`settings kit: ${id} isn't in the form ${spec.label}`);
+        if (!decl) throw new Error(`settings kit: ${id} isn't in ${spec.label}`);
         f = {
           decl,
           form,
@@ -591,28 +619,24 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },
           input(raw: string) {
-            if (u(lockNow)) return;
-            u(() => {
-              if (draft.get() === null) return;
-              parseTyped(decl, raw); // a picked kind throws here: it has no box
+            edit(() => {
+              const p = parseTyped(decl, raw); // a picked kind throws here: it has no box
               typed.set({ ...typed.get(), [id]: raw });
-              const p = parseTyped(decl, raw);
               if (p.ok) draft.set({ ...draft.get()!, [id]: p.value });
             });
             changed(id, decl.kind === "text");
           },
           pick(value: unknown) {
-            if (u(lockNow)) return;
-            u(() => {
-              if (draft.get() === null) return;
-              if (decl.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
+            edit(() => {
+              if (decl.kind === "switch") pickSwitch(id, value);
               // Item 24: a select row showing a stored value outside its choices can re-pick that stored value.
               // Item 142: an optionsFrom choice's values are live, so any pick is accepted and its problem says when it
               // isn't in its source (the server refuses in the same words); a declared choice keeps refusing. `null` is
               // a value a setting whose default is none may hold.
               const savedNow = readValues()?.[id];
-              if (decl.kind === "choice" && !decl.optionsFrom && !decl.choices!.some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value)) && !same(decl.default, value)) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
-              if (decl.kind === "choice" && decl.optionsFrom && value === undefined) throw new Error(`settings kit: ${id} is a choice: pick a value`);
+              // Item 67: a setting declared choicesFrom (spec.choicesFrom) allows its form's live values (choicesNow).
+              if (decl.kind === "choice" && !decl.optionsFrom && !(spec.choicesFrom && spec.choicesFrom.includes(id) ? need(id)(id) ?? [] : decl.choices!).some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value)) && !same(decl.default, value)) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              if (decl.kind === "choice" && decl.optionsFrom && value === undefined) throw new Error(`settings kit: ${id}: pick a value`);
               const { [id]: _, ...rest } = typed.get();
               typed.set(rest);
               draft.set({ ...draft.get()!, [id]: value });
@@ -632,34 +656,35 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const field = form.field(id) as FieldBinding<unknown>;
       const p = pspec as unknown as PartSpec<unknown, unknown>;
       const key = `${id}#${p.key}`;
+      // Item 67: a choice part whose options come at render time (PartSpec.choicesFrom) needs the form's choicesNow.
+      if (p.choicesFrom) need(key);
       const known = partSpecs.get(id)?.get(p.key);
-      if (known && known !== p) throw new Error(`settings kit: ${key} is bound twice, with two specs: bind each part once`);
+      if (known && known !== p) throw new Error(`settings kit: ${key} is bound twice with two specs`);
       let b = partBindings.get(key);
       if (b) return b as PartBinding<P>;
       if (!partSpecs.has(id)) partSpecs.set(id, new Map());
       partSpecs.get(id)!.set(p.key, p);
-      const readPart = (whole: unknown): unknown => readPartOf(p, whole);
       const withPart = (whole: unknown, part: unknown): unknown => (p.toValue ? p.toValue(whole, part) : { ...((whole as AnyValues | null) ?? {}), [p.key]: part });
       const wholeNow = (): unknown => draftOrRead(id);
       const set = (part: unknown) => draft.set({ ...draft.get()!, [id]: withPart(wholeNow(), part) });
       const inForce = () => p.inForce?.(field.inForce() as never) as ReturnType<PartBinding<unknown>["inForce"]>;
-      const decl = { id: key, label: p.label, kind: p.kind, of: field.decl, ...(p.rule ? { rule: p.rule } : {}), ...(p.choices ? { choices: p.choices } : {}), ...(p.secret ? { secret: true } : {}) };
+      const decl = { id: key, label: p.label, kind: p.kind, of: field.decl, ...(p.rule ? { rule: p.rule } : {}), ...(p.choices ? { choices: p.choices } : {}), choicesFrom: p.choicesFrom, ...(p.secret ? { secret: true } : {}) };
       const valueOf = (): unknown => {
         const raw = typed.get()[key];
-        if (raw === undefined) return readPart(wholeNow());
+        if (raw === undefined) return readPartOf(p, wholeNow());
         const r = parsePart(p, raw);
         return r.ok ? r.value : undefined;
       };
       b = {
         decl,
         form,
-        text: () => typed.get()[key] ?? (() => { const v = readPart(wholeNow()); return v === null || v === undefined ? "" : String(v); })(),
+        text: () => typed.get()[key] ?? (() => { const v = readPartOf(p, wholeNow()); return v == null ? "" : String(v); })(),
         value: valueOf,
-        saved: () => readPart(readValues()?.[id]),
+        saved: () => readPartOf(p, readValues()?.[id]),
         stored: () => false, // FormRead.stored names settings only, never a part
         inForce,
         problem: () => partProblem(id, p),
-        dirty: () => (partProblem(id, p) !== null ? true : read.get() !== null && !same(valueOf(), readPart(readValues()?.[id]))),
+        dirty: () => partProblem(id, p) !== null || (read.get() !== null && !same(valueOf(), readPartOf(p, readValues()?.[id]))),
         shown: () => field.shown(),
         options: () => p.choices ?? [],
         disabled: () => {
@@ -675,29 +700,25 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         },
         written: () => writtenParts.get(id)?.has(p.key) === true,
         input(raw: string) {
-          if (u(lockNow)) return;
-          u(() => {
-            if (draft.get() === null) return;
-            parsePart(p, raw); // a picked kind throws here: it has no box
+          edit(() => {
+            const r = parsePart(p, raw); // a picked kind throws here: it has no box
             typed.set({ ...typed.get(), [key]: raw });
-            const r = parsePart(p, raw);
             if (r.ok) set(r.value);
           });
           changed(id, p.kind === "text");
         },
         pick(value: unknown) {
-          if (u(lockNow)) return;
-          u(() => {
-            if (draft.get() === null) return;
-            if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
+          edit(() => {
+            if (p.kind === "switch") pickSwitch(key, value);
             // Item 123: a list part is picked whole, never typed: its value is an array (ReorderButtons picks a moved order).
             if (p.kind === "list" && !Array.isArray(value)) throw new Error(`settings kit: ${key} is a list: pick a list`);
             // Item 113: a model part is picked whole from its live choice list: a ref string, null (none), or a model value object.
             if (p.kind === "model" && !(value === null || typeof value === "string" || (typeof value === "object" && !Array.isArray(value)))) throw new Error(`settings kit: ${key} is a model: pick a model`);
             // Item 24: a pick of the value already stored is accepted (a select showing an outside stored value).
             const savedWhole = readValues()?.[id];
-            const savedPart = readValues() !== null && savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;
-            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value)) && !(readValues() !== null && same(savedPart, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
+            const savedPart = savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;
+            // Item 67: a choice part declared choicesFrom allows its form's live values (choicesNow), never a stale list.
+            if (p.kind === "choice" && !(p.choicesFrom ? need(key)(key) ?? [] : p.choices ?? []).some((c) => same(c, value)) && !(readValues() !== null && same(savedPart, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
             const { [key]: _, ...rest } = typed.get();
             typed.set(rest);
             set(value);

@@ -39,10 +39,12 @@ const graphBase: NonNullable<GuardManifest["graph"]> = {
   "/assets/index.js": { module: "index.html", modules: ["src/App.tsx"], imports: [] },
   "/assets/decl-runtime.js": { module: null, modules: ["shared/settings/decl-runtime.ts"], imports: [] },
   [DECLARE]: { module: null, modules: [DECLARE_MODULE], imports: [] },
-  [FRAME]: { module: SETTINGS_FRAME_MODULE, modules: [SETTINGS_FRAME_MODULE], imports: ["/assets/decl-runtime.js"], dynamic: ["/assets/OverseerSettings.js", "/assets/overseer.js"] },
+  [FRAME]: { module: SETTINGS_FRAME_MODULE, modules: [SETTINGS_FRAME_MODULE], imports: ["/assets/decl-runtime.js"], dynamic: ["/assets/OverseerSettings.js", "/assets/overseer.js", "/assets/find-index.js", "/assets/read-settings-facts.js"] },
   "/assets/OverseerSettings.js": { module: "src/components/OverseerSettings.tsx", modules: ["src/components/OverseerSettings.tsx"], imports: ["/assets/decl-runtime.js"] },
   "/assets/overseer.js": { module: "shared/settings/overseer.ts", modules: ["shared/settings/overseer.ts"], imports: ["/assets/decl-runtime.js"] },
-  "/assets/find-index.js": { module: "src/lib/settings/find-index.ts", modules: ["src/lib/settings/find-index.ts"], imports: [DECLARE] },
+  "/assets/find-index.js": { module: "src/lib/settings/find-index.ts", modules: ["src/lib/settings/find-index.ts"], imports: ["/assets/decl-runtime.js"] },
+  // A fact reader is still a skipped later chunk (item 180: only the find box's index came off the skip list).
+  "/assets/read-settings-facts.js": { module: "src/lib/settings/read-settings-facts.ts", modules: ["src/lib/settings/read-settings-facts.ts"], imports: [DECLARE] },
 };
 
 test("item 176: the guard fails when declare.ts sits in a screen panel's or a screen declarations module's chunk closure, naming the screen chunk and the chunk that holds declare.ts", () => {
@@ -79,16 +81,31 @@ test("item 176: the guard fails when declare.ts is in the Settings frame's own c
   ]);
 });
 
-test("item 176: the guard passes when declare.ts is only in the find box's index (a later chunk, not a screen's on-open chunk) and names the screen chunks it checked", () => {
+test("item 176 + 180: the guard passes when declare.ts is only in a skipped fact reader, names the chunks it checked (the find box's index included), and FAILS when the find-index chunk carries declare.ts", () => {
   const manifest = { first: ["/assets/index.js"], graph: graphBase };
-  assert.deepEqual(declareGuardProblems(manifest), [], "declare.ts in find-index is not the frame's or a screen's closure");
+  assert.deepEqual(declareGuardProblems(manifest), [], "declare.ts in a skipped fact reader is not the frame's or a checked chunk's closure; find-index is clean");
   const { dir, cleanup } = scratch(manifest);
   try {
     const { result, errors, logs } = capturing(() => declareGuardCheck(dir));
     assert.equal(result, true, `clean manifest passes: ${errors.join(" ")}`);
-    assert.match(logs.join("\n"), /settings declare guard: shared\/settings\/declare\.ts is in no screen chunk closure \(2 screen chunks checked\) and not the Settings frame/);
+    assert.match(logs.join("\n"), /settings declare guard: shared\/settings\/declare\.ts is in no screen chunk closure \(3 screen chunks checked\) and not the Settings frame/);
   } finally {
     cleanup();
+  }
+  // Item 180, red first: the forced scenario Accounts reported — the find-index chunk statically carries declare.ts
+  // (through src/lib/settings/search.ts). The old guard skipped the find index and passed it; the new one fails it,
+  // naming the find-index chunk.
+  const forced = { ...graphBase, "/assets/find-index.js": { module: "src/lib/settings/find-index.ts", modules: ["src/lib/settings/find-index.ts", "src/lib/settings/search.ts"], imports: ["/assets/decl-runtime.js", DECLARE] } };
+  assert.deepEqual(declareGuardProblems({ first: ["/assets/index.js"], graph: forced }), [
+    `the screen chunk /assets/find-index.js (src/lib/settings/find-index.ts) loads ${DECLARE_MODULE} (in ${DECLARE})`,
+  ]);
+  const bad = scratch({ first: ["/assets/index.js"], graph: forced });
+  try {
+    const { result, errors } = capturing(() => declareGuardCheck(bad.dir));
+    assert.equal(result, false, "the forced find-index scenario fails the build guard");
+    assert.match(errors.join("\n"), /\/assets\/find-index\.js .* loads shared\/settings\/declare\.ts \(in \/assets\/declare\.js\)/);
+  } finally {
+    bad.cleanup();
   }
 });
 

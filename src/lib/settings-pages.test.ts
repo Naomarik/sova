@@ -367,6 +367,33 @@ function repairOnBlurProblems(screen: string, page: Page<Screen>): string[] {
   return bad;
 }
 
+/** Item 67: `choicesFrom` is only on a choice row, names a non-blank view, with no static choices or outside templates. */
+function choicesFromProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const copy = i.copy as { choicesFrom?: unknown; outside?: unknown; outsideHint?: unknown; outsideOrder?: unknown; choices?: Record<string, unknown> } | undefined;
+    const from = copy?.choicesFrom;
+    if (from === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "choice") bad.push(`${screen}: ${i.row} asks for choicesFrom but it is a ${kind} (only a choice row takes its choices from a view)`);
+    if (typeof from !== "string" || !from.trim()) bad.push(`${screen}: ${i.row}'s choicesFrom names no view`);
+    if (copy?.outside !== undefined || copy?.outsideHint !== undefined || copy?.outsideOrder !== undefined) bad.push(`${screen}: ${i.row} has outside templates beside choicesFrom (an outside value is labelled by its raw text)`);
+    if (copy?.choices !== undefined && Object.keys(copy.choices).length > 0) bad.push(`${screen}: ${i.row} has static choice words beside choicesFrom`);
+  }
+  return bad;
+}
+
+test("item 67: choicesFrom is only on a choice row, names a view, and takes no static choices or outside templates", () => {
+  for (const s of SCREENS) assert.deepEqual(choicesFromProblems(s, pageOf(s)), [], `${s}: choicesFrom`);
+  const page = (items: readonly unknown[]) => ({ screen: "alignment", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list" } }])), []);
+  assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.visuals", copy: { choicesFrom: "eager-list" } }])).some((x) => x.includes("only a choice row")));
+  assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: " " } }])).some((x) => x.includes("names no view")));
+  assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list", outside: "{x}" } }])).some((x) => x.includes("outside templates")));
+  assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list", choices: { eager: { label: "Eager" } } } }])).some((x) => x.includes("static choice words")));
+});
+
 test("item 66: repairOnBlur is only on a number row, with an announce sentence", () => {
   for (const s of SCREENS) assert.deepEqual(repairOnBlurProblems(s, pageOf(s)), [], `${s}: repairOnBlur`);
   const page = (items: readonly unknown[]) => ({ screen: "general", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
@@ -544,6 +571,12 @@ test("a choice row's words name exactly its declared choices", () => {
       // Item 142: a choice whose options come from another setting's live value names no static choice words.
       if (d.optionsFrom !== undefined) {
         if (words.length > 0) bad.push(`${s}: ${i.row} has static choice words [${words}], but its options come from ${d.optionsFrom.setting}`);
+        continue;
+      }
+      // Item 67: a choice whose options come from a page view at render time names no static choice words either.
+      const from = (i.copy as RowCopy<unknown> | undefined)?.choicesFrom;
+      if (from !== undefined) {
+        if (words.length > 0) bad.push(`${s}: ${i.row} has static choice words [${words}], but its options come from the view ${from}`);
         continue;
       }
       if (JSON.stringify(words) !== JSON.stringify(declared)) bad.push(`${s}: ${i.row} has words for [${words}], its choices are [${declared}]`);

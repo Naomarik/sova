@@ -144,7 +144,17 @@ const writes = (world: ReturnType<typeof listingFixture>) => world.requests.filt
 
 test("B6: opening Profiles reads each of the 6 routes once (no /api/settings, one /api/models) and the Reviewer row follows the app signal", async () => {
   const world = listingFixture();
-  const { root, dispose } = mount(world);
+  // Hold the model row's first /api/models just past the screen's own side reads so a missing shared in-flight read shows up as a second GET.
+  let firstModelsHeld = false;
+  const { root, dispose } = mount(world, {
+    onRequest: async (path) => {
+      if (path === "/api/models" && !firstModelsHeld) {
+        firstModelsHeld = true;
+        await tick(15);
+      }
+      return null;
+    },
+  });
   try {
     await until("Profiles loaded its editor", () => doc.getElementById("profile-editor-tab-start") !== null);
     await until("Profiles' reads landed", () => stateMod.profilesModelsNow() !== null && stateMod.profilesOptionsNow() !== undefined && stateMod.profilesDelegateSettingsNow() !== undefined && stateMod.profilesTeamDefaultsNow() !== undefined);

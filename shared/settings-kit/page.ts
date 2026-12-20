@@ -149,6 +149,14 @@ export interface Section<S extends Screen> {
   when?: PageCondition;
   /** Folded under its summary disclosure (item 68): the section's heading is its summary and its items its body. */
   fold?: FoldSpec<S>;
+  /**
+   * A Reset to Defaults button drawn in the section's head beside its title, in place of a reset item at the end (item
+   * 75, change 59): stages these settings' defaults through the same field bindings as a reset item (Save writes
+   * them), off while every setting named already holds its default or a save runs. Plain data; drawn by the screen's
+   * reset drawer (rowDrawers.reset, RESET_ITEM_DRAWER from src/components/form/reset-button.tsx) in the section's
+   * head, with the part's parity mark; without the drawer PageView throws naming the prop.
+   */
+  reset?: { settings: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> };
   items: readonly PageItem<S>[];
 }
 

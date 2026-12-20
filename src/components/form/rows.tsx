@@ -36,7 +36,7 @@ import type {
   UncheckedCopy,
 } from "../../../shared/settings-kit";
 import type { ConfirmGate } from "../../../shared/settings/declare";
-import { actionLook, fillConfirmName } from "../../lib/settings-kit/action-state";
+import { actionLook, fillConfirmName, sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
 import { Banner, Icon } from "../ui";
@@ -46,7 +46,7 @@ import type { IconName } from "../../lib/icon-names";
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
 /** The copy of a page's row, loosely, for the shared parts (hint, hints by state and notes, the row's title). */
-export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string; byState?: { readonly [K in string]?: string } };
+export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string; hideLabel?: true; byState?: { readonly [K in string]?: string } };
 
 /**
  * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
@@ -101,6 +101,12 @@ export const readingId = (field: RowBinding<any>): string | false => rowReading(
  */
 export function rowWhy(field: RowBinding<any>): () => string | null {
   return () => (field.form.loaded() ? field.disabled() : null);
+}
+
+/** A row's why line (off for a reason): its words under the row, marked `#pinned` or `#unavailable` when so. */
+export function WhyLine(props: { field: RowBinding<any>; fid: string }): JSX.Element {
+  const why = rowWhy(props.field);
+  return <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${props.fid}-why`} data-item={whyMark(props.field)}>{w()}</span>}</Show>;
 }
 
 /**
@@ -227,8 +233,6 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
   );
 }
 
-/** A reason as one sentence. */
-const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 /**
  * An immediate field's own save (`FieldBinding.atOnce`), drawn only on an immediate form's row: why its change didn't
@@ -290,33 +294,28 @@ export function SwitchRow(props: RowProps<boolean>) {
         <Show
           when={checkbox()}
           fallback={
-            <>
-              <label class="toggle toggle-switch spread">
-                <span class="toggle-text">
-                  <span class="toggle-title">{text()}</span>
-                </span>
-                {control("switch")}
-                <span class="toggle-box" aria-hidden="true" />
-              </label>
-              <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-            </>
+            <label class="toggle toggle-switch spread">
+              <span class="toggle-text">
+                <span class="toggle-title">{text()}</span>
+              </span>
+              {control("switch")}
+              <span class="toggle-box" aria-hidden="true" />
+            </label>
           }
         >
           {/* Today's Profiles checkbox (Toggle without switch): input, box, then its label beside it. */}
-          <>
-            <label class="toggle">
-              {control(undefined)}
-              <span class="toggle-box" aria-hidden="true" />
-              <span>{text()}</span>
-            </label>
-            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-          </>
+          <label class="toggle">
+            {control(undefined)}
+            <span class="toggle-box" aria-hidden="true" />
+            <span>{text()}</span>
+          </label>
         </Show>
+        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={rowValue(field) === true ? "on" : "off"} />
         </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -403,7 +402,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={stateKey()} />
         </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </fieldset>
     </Show>
@@ -433,6 +432,8 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     label,
     labelExtra,
     hint,
+    // Item 75: a text box whose label is read aloud only (the section heading or editor row already says it).
+    hideLabel: copy?.hideLabel,
     // A setting with nothing of its own here follows a wider value: the box shows that value, greyed, as its
     // placeholder; else the page's placeholder. A secret's is always the page's.
     get placeholder() {
@@ -485,7 +486,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
     <Show when={field.shown()}>
       <div class="row-number" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -529,7 +530,7 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
         ) : (
           <TextField {...box} onKeyDown={onKeyDown} />
         )}
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+<WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>

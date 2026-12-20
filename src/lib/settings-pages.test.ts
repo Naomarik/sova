@@ -229,6 +229,98 @@ test("item 61: effort: false and offer belong only to a worker model row, and a 
   assert.deepEqual(bad, []);
 });
 
+/** Item 75: a row's `hideLabel` is plain `true` and only a text row has one. */
+function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const copy = i.copy as (RowCopy<unknown> & { hideLabel?: unknown }) | undefined;
+    if (copy?.hideLabel === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (copy.hideLabel !== true) bad.push(`${screen}: ${i.row} asks for hideLabel: ${JSON.stringify(copy.hideLabel)} (only true is allowed)`);
+    if (kind !== "text") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text row's label hides)`);
+  }
+  return bad;
+}
+
+test("item 75: hideLabel is true and only on a text row", () => {
+  for (const s of SCREENS) assert.deepEqual(hideLabelProblems(s, pageOf(s)), [], `${s}: hideLabel`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: true } }])), []);
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: false } }])).some((x) => x.includes("only true")));
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
+});
+
+/** Item 75: a section's head reset names its screen's settings and a label; its mark, when given, is a reset mark. */
+function sectionResetProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const sec of page.sections) {
+    const r = (sec as { reset?: { settings?: readonly string[]; label?: string; part?: string } }).reset;
+    if (!r) continue;
+    if (!Array.isArray(r.settings) || r.settings.length === 0) bad.push(`${screen}: section ${sec.id}'s head reset names no settings`);
+    else
+      for (const id of r.settings) {
+        const d = declOf(id);
+        if (!d || !isSetting(d) || !id.startsWith(`${screen}.`)) bad.push(`${screen}: section ${sec.id}'s head reset names ${id}, which isn't a declared setting of ${screen}`);
+      }
+    if (typeof r.label !== "string" || !r.label.trim()) bad.push(`${screen}: section ${sec.id}'s head reset has no label`);
+    if (r.part !== undefined) bad.push(...resetProblems(screen, { label: r.label ?? "", part: r.part }));
+  }
+  return bad;
+}
+
+test("item 75: a section's head reset names its own settings and a label, and its mark is a reset mark when given", () => {
+  for (const s of SCREENS) assert.deepEqual(sectionResetProblems(s, pageOf(s)), [], `${s}: section head resets`);
+  const page = (reset: unknown) => ({ screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset, items: [] }] }) as unknown as Page<Screen>;
+  assert.deepEqual(sectionResetProblems("overseer", page({ settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" })), []);
+  assert.ok(sectionResetProblems("overseer", page({ settings: [], label: "Reset" })).some((x) => x.includes("names no settings")));
+  assert.ok(sectionResetProblems("overseer", page({ settings: ["alignment.eagerness"], label: "Reset" })).some((x) => x.includes("isn't a declared setting of overseer")));
+  assert.ok(sectionResetProblems("overseer", page({ settings: ["overseer.notes"], label: " " })).some((x) => x.includes("no label")));
+  assert.ok(sectionResetProblems("overseer", page({ settings: ["overseer.notes"], label: "Reset", part: "overseer.nothing#reset" })).some((x) => x.includes("which is no declared setting")));
+});
+
+test("item 156: Profiles' composite edit actions are declared parts of its composites, with what each stages and Reset's save effect", () => {
+  const partsOf = (id: string) => {
+    const d = declOf(id as never) as { parts?: readonly { key: string; label: string; variants?: readonly string[]; edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[] };
+    return (d.parts ?? [])
+      .filter((p) => p.edit !== undefined)
+      .map((p) => ({
+        mark: `${id}#${p.key}`,
+        label: p.label,
+        ...(p.variants !== undefined ? { variants: [...p.variants] } : {}),
+        stages: [...p.edit!.stages],
+        ...(p.edit!.effect !== undefined ? { effect: p.edit!.effect } : {}),
+      }));
+  };
+  assert.deepEqual(partsOf("profiles.yours"), [
+    { mark: "profiles.yours#new", label: "New Profile", stages: ["rows", "library"] },
+    { mark: "profiles.yours#duplicate", label: "Duplicate", stages: ["rows", "library"] },
+    {
+      mark: "profiles.yours#reset",
+      label: "Reset to Defaults",
+      stages: ["rows", "library"],
+      effect: { route: "/api/profiles/mine/delete", body: { key: "{key}", reset: true } },
+    },
+    { mark: "profiles.yours#delete", label: "Delete", stages: ["rows", "library"] },
+  ]);
+  assert.deepEqual(partsOf("profiles.helpers"), [
+    { mark: "profiles.helpers#fallback", label: "Add Fallback", variants: ["Remove Fallback"], stages: ["library"] },
+    { mark: "profiles.helpers#choose-helpers", label: "Choose Helpers", stages: ["rows", "library"] },
+    { mark: "profiles.helpers#choose-models", label: "Choose Models", stages: ["library"] },
+  ]);
+  // Every declared edit part in the settings belongs to a composite setting; an effect's route starts with "/".
+  const bad: string[] = [];
+  for (const d of Object.values(SETTINGS)) {
+    for (const p of (d as { parts?: readonly { key: string; edit?: { stages: readonly string[]; effect?: { route: string } } }[] }).parts ?? []) {
+      if (!p.edit) continue;
+      if ((d as { kind?: string }).kind !== "composite") bad.push(`${d.id}#${p.key} is an edit part of a ${String((d as { kind?: string }).kind)} setting`);
+      if (p.edit.stages.length === 0) bad.push(`${d.id}#${p.key} names no stages`);
+      if (p.edit.effect && !p.edit.effect.route.startsWith("/")) bad.push(`${d.id}#${p.key} has an effect route not starting with /`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
   const bad: string[] = [];
   const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>

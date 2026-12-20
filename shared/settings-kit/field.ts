@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
 import type { FoldSpec, Section } from "./page";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
@@ -442,6 +442,49 @@ export interface ActionPartBinding {
 /** What a button row is drawn over: a declared action or a part of one. */
 export type ButtonBinding = ActionBinding | ActionPartBinding;
 
+/**
+ * A composite edit action's handle (item 156), as a composite editor's button reads it: never an Action or a Setting.
+ * Its mark is `<setting id>#<key>` (e.g. profiles.yours#new, profiles.helpers#fallback); its words are the declaration's
+ * parts entry, its label or a declared variant filled from the binding's plain-data values (item 142). Its press stages
+ * a draft change through the composite's field binding (no server write); a declared effect runs at the form's save.
+ */
+export interface EditPartDecl {
+  readonly id: `${SettingOnlyId}#${string}`;
+  /** The composite setting the declared part belongs to. */
+  readonly of: Setting<unknown>;
+  /** Its visible words and accessible name, filled from the binding's plain-data values (142's rule). */
+  readonly label: string;
+  /** The declaration's part spec, plain data (stages and any declared server effect). */
+  readonly edit: EditActionSpec;
+  /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
+  readonly icon?: string;
+  /** Its icon drawn small (16px). */
+  readonly iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm`. */
+  readonly size?: "sm";
+  /** Its look beyond the plain `.button` (base.css `button-destructive` / `button-ghost` / `button-primary`). */
+  readonly look?: "destructive" | "quiet" | "primary";
+}
+
+/** A declared server effect a staged edit carries to the form's save (item 156): route, method and filled body. */
+export interface StagedEditEffect {
+  /** The composite setting whose staged draft value carries the effect (its value in `next` still equals the staged one). */
+  readonly setting: SettingOnlyId;
+  readonly route: string;
+  readonly method: "POST" | "PUT";
+  /** The body, its string templates filled from the binding's plain-data values; absent when the effect declares none. */
+  readonly body?: Record<string, string | number | boolean>;
+}
+
+/** A composite edit action's binding (item 156): made by createEditPart (src/lib/settings-kit/composite-edit.ts). */
+export interface EditPartBinding {
+  readonly decl: EditPartDecl;
+  /** Why it can't be pressed now (the screen's own reason, or its field's), or null. */
+  disabled(): string | null;
+  /** Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off. */
+  press(): void;
+}
+
 /** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */
 export interface RowConfirmCopy {
   /** The Cancel button's words; left out, "Cancel". */
@@ -676,6 +719,13 @@ export type RowCopy<T> = {
    * declaration's rule's own sentence (at most 100 folders, each starting with / or ~/) is the row's. Plain data.
    */
   lines?: { rows: number };
+  /**
+   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
+   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
+   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
+   * but a text row (rule test).
+   */
+  hideLabel?: true;
   /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A

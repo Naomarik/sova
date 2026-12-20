@@ -404,3 +404,22 @@ test("a part of a setting or action is declared with plain words: a part key, a 
   assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel", confirm: " " }] }), /has a blank confirm/);
   assert.throws(() => setting<unknown>({ ...settingBase, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
 });
+
+test("item 159: empty: false is only on a text with no rule: a field that cannot hold an empty value", () => {
+  const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+  const base = {
+    id: "decisions.empty-probe",
+    kind: "text" as const,
+    label: "Probe",
+    default: null,
+    store: "decisions" as const,
+    key: "emptyProbe",
+    save: "staged" as const,
+    followers: effects,
+  };
+  const ok = setting<string | null>({ ...base, empty: false });
+  assert.equal(ok.empty, false);
+  assert.throws(() => setting<string | null>({ ...base, rule: { kind: "text", label: "Probe", max: 20 }, empty: false }), /empty: false: only a text with no rule may refuse the empty value/);
+  assert.throws(() => setting<boolean>({ ...base, kind: "switch", default: false, empty: false } as never), /empty: false: only a text with no rule may refuse the empty value/);
+  assert.throws(() => setting<string | null>({ ...base, empty: true } as never), /only empty: false is allowed/);
+});

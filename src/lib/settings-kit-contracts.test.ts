@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
@@ -108,6 +108,11 @@ export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: 
 export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
 // @ts-expect-error the only switch form is "checkbox"
 export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
+// Item 75 (change 57): a text box whose label is read aloud, not drawn (RowCopy.hideLabel, plain data, only true).
+export const TEXT_HIDE_LABEL: RowCopy<string> = { hideLabel: true, hint: "Read before every decision." };
+// @ts-expect-error hideLabel is only true
+const TEXT_HIDE_LABEL_FALSE: RowCopy<string> = { hideLabel: false };
+void TEXT_HIDE_LABEL_FALSE;
 
 // Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
 // (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
@@ -224,6 +229,17 @@ export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", 
 // to stay focusable while declared-disabled; a field's options() answers its choice options; an optionsFrom choice
 // names its source setting's key and label fields.
 export const PART_VARIANTS: ActionPartSpec = { key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" };
+// Item 156: a composite setting's declared edit action (stages, plus a declared effect: route and plain-data body).
+export const EDIT_PART: ActionPartSpec = { key: "new", label: "New Profile", edit: { stages: ["rows", "library"] } };
+export const EDIT_PART_EFFECT: ActionPartSpec = {
+  key: "reset",
+  label: "Reset to Defaults",
+  edit: { stages: ["rows"], effect: { route: "/api/profiles/mine/delete", method: "PUT", body: { key: "{key}", reset: true } } },
+};
+// @ts-expect-error an effect body's values are plain data (string, number or boolean), never a function
+export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", body: { f: () => 1 } } } };
+// @ts-expect-error an effect's method is POST or PUT
+export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
@@ -307,6 +323,13 @@ export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+// Item 75b (change 59): a section's head reset (Section.reset) names its screen's settings, its label and its mark.
+export const SECTION_RESET: Page<"alignment"> = {
+  screen: "alignment",
+  sections: [{ id: "defaults", title: "Defaults", reset: { settings: ["alignment.eagerness", "alignment.style"], label: "Reset Alignment to Defaults", part: "alignment.reset" }, items: [] }],
+};
+// @ts-expect-error a head reset names only its screen's own settings
+export const SECTION_RESET_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "defaults", reset: { settings: ["general.recent-count"], label: "Reset to Defaults" }, items: [] }] };
 
 // Item 146: a card grid's declared copy (CompositeGridCopy): its marks, disabled reason/spoken plain words, and
 // declared sub-marks; the page editor's copy carries it under `grid`.

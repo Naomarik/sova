@@ -10,6 +10,7 @@ import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { optionsFromField, optionsFromProblem } from "./settings-kit/options-from";
+import { clearEditEffects, createEditPart, editEffects } from "./settings-kit/composite-edit";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { knowDeclarations } from "./settings-kit/declarations";
@@ -440,13 +441,16 @@ describe("R2 generator: edges from the declaration", () => {
     assert.equal(keeper.ownerParse, true);
     assert.equal(r2Exception(def), null, "a text with no rule is not exempt");
     assert.equal(r2Exception(keeper), null, "a text with no rule is not exempt");
-    assert.deepEqual(r2Edges(def), [{ input: "", probe: "", valid: true, value: null, why: 'typed ""' }], "no owner sample: only the empty box, which holds none");
+    assert.equal(def.empty, false, "profiles.default declares empty: false: the default profile cannot be unset");
+    assert.deepEqual(r2Edges(def), [], "profiles.default declares empty: false: no empty-box edge, and no owner sample without one");
     assert.deepEqual(
       r2Edges(def, ["mine", "off"]).filter((e) => e.valid).map((e) => [e.input, e.value]),
-      [["mine", "mine"], ["", null]],
-      "the owner's first sample is the typical value, saved before the default's empty box; later samples are not tried",
+      [["mine", "mine"]],
+      "the owner's first sample is the typical value; the empty box is left out (empty: false), later samples are not tried",
     );
     assert.deepEqual(r2Edges(keeper), [{ input: "", probe: "", valid: true, value: null, why: 'typed ""' }], "accounts.pool-keeper: the keeper device id is the mesh's, not a sample the owner lists; empty holds none");
+    const plain = setting<string | null>({ id: "organizations.r2-plain-text", kind: "text", label: "Plain text", default: null, ownerParse: true, store: "baton", key: "r2PlainText", save: "staged", followers });
+    assert.deepEqual(r2Edges(plain), [{ input: "", probe: "", valid: true, value: null, why: 'typed ""' }], "a ruleless text without empty: false keeps the empty-box edge");
   });
   test("a custom rule: valid and invalid probes are judged by the rule itself", () => {
     const edges = r2Edges(CUSTOM);
@@ -551,15 +555,15 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
     };
     return { ...w, transport, samplesOf: (id) => samples[id] ?? [], makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never };
   }
-  test("profiles.default: a typical value its owner declares saves and reads back; an empty box holds none, read from the owner; every check passes", async () => {
+  test("profiles.default (empty: false): its owner's typical value saves and reads back; no empty-box edge; every check passes", async () => {
     const writes: unknown[] = [];
     const world = realWorld([def], { [def.id]: ["mine", "off"] }, (_path, init) => {
       if (init?.method && init.method !== "GET") writes.push((JSON.parse(String(init.body)) as Record<string, unknown>)[def.id]);
     });
     const spec = stubSpec([def], "profiles", "Profiles");
     for (const c of R2_CHECKS) if (r2Applies(c, def, world)) await c.run(def, spec, world);
-    assert.deepEqual(writes, ["mine", null], "the typical value was saved, then the empty box (none); nothing for the later sample");
-    assert.equal(await world.readOwner(def.id as SettingOnlyId), null, "the owner reads none after the empty box");
+    assert.deepEqual(writes, ["mine"], "the typical value was saved; the empty box is refused by declaration (empty: false), nothing for the later sample");
+    assert.equal(await world.readOwner(def.id as SettingOnlyId), "mine", "the owner reads the saved default");
   });
   test("accounts.pool-keeper (ownerParse, no owner sample): the only edge is its empty box, matched to what its owner reads; every check passes", async () => {
     const writes: unknown[] = [];
@@ -992,6 +996,110 @@ describe("R2 generator: composite neighbours are seeded before the dependent edg
       assert.deepEqual(await world.readOwner(COMP_B.id as SettingOnlyId), SAMPLES[COMP_B.id]![0], "composite B holds its owner's sample");
       assert.equal(await world.readOwner(DEP.id as SettingOnlyId), null, "after the loop the dependent holds its last valid edge (none)");
     }
+  });
+});
+
+describe("R2 generator: composite edit actions (item 156)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  type EditDoc = { rows: { id: string; name: string }[]; library: Record<string, { id: string }> };
+  const EDIT_COMP = setting<EditDoc>({
+    id: "organizations.r2-edit",
+    kind: "composite",
+    label: "R2 edit",
+    default: { rows: [], library: {} },
+    store: "baton",
+    key: "r2Edit",
+    save: "staged",
+    followers: followers2,
+    parts: [
+      { key: "add", label: "New Profile", edit: { stages: ["rows"] } },
+      { key: "both", label: "Choose Helpers", edit: { stages: ["rows", "library"] } },
+      { key: "toggle", label: "Add Fallback", variants: ["Remove Fallback"], edit: { stages: ["library"] } },
+      { key: "reset", label: "Reset to Defaults", edit: { stages: ["rows"], effect: { route: "/api/r2/delete", body: { key: "{key}", reset: true } } } },
+      { key: "noop", label: "No Change", edit: { stages: ["rows"] } },
+    ],
+  });
+  knowDeclarations(Object.fromEntries([[EDIT_COMP.id, EDIT_COMP]]));
+  const stageOf = {
+    add: (doc: EditDoc) => ({ ...doc, rows: [...doc.rows, { id: "new", name: "New profile" }] }),
+    both: (doc: EditDoc) => ({ ...doc, rows: [...doc.rows, { id: "new", name: "New profile" }], library: { ...doc.library, new: { id: "new" } } }),
+    toggle: (doc: EditDoc) => ({ ...doc, library: doc.library.x ? (({ x: _, ...rest }) => rest)(doc.library) : { ...doc.library, x: { id: "x" } } }),
+    reset: (doc: EditDoc) => ({ ...doc, rows: doc.rows.filter((r) => r.id !== "a") }),
+    noop: (doc: EditDoc) => doc,
+  };
+  /** The stub world plus a request log, the declared effect's route answered, and the screen's edit-part bindings. */
+  function editWorld(opts: { stage?: Partial<Record<keyof typeof stageOf, (doc: EditDoc) => EditDoc>>; sendEffects?: boolean } = {}) {
+    const base = stubWorld([EDIT_COMP]);
+    base.seedStored!(EDIT_COMP, { rows: [{ id: "a", name: "A" }], library: {} });
+    const requests: { method: string; route: string; body?: unknown }[] = [];
+    const transport: Transport = async (path, init) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      requests.push({ method, route: path, ...(body !== undefined ? { body } : {}) });
+      if (path.startsWith("/api/r2/delete")) return Response.json({ ok: true });
+      return base.transport(path, init);
+    };
+    const spec: FormSpec<any> = {
+      ...stubSpec([EDIT_COMP], "organizations", "R2 edits"),
+      async write(t, next, fresh) {
+        if (opts.sendEffects !== false) for (const e of editEffects(next as Record<string, unknown>)) await t(e.route, { method: e.method, ...(e.body !== undefined ? { body: JSON.stringify(e.body) } : {}) });
+        return stubSpec([EDIT_COMP], "organizations", "R2 edits").write(t, next, fresh);
+      },
+    };
+    const world: R2World = {
+      ...base,
+      transport,
+      requests,
+      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
+      editParts: (_decl, form) => {
+        const field = form.field(EDIT_COMP.id as SettingOnlyId) as FieldBinding<unknown>;
+        return (EDIT_COMP.parts ?? []).map((p) =>
+          createEditPart(field, p.key, {
+            stage: (whole) => {
+              const doc = whole[EDIT_COMP.id] as EditDoc;
+              const fn = opts.stage?.[p.key as keyof typeof stageOf] ?? stageOf[p.key as keyof typeof stageOf]!;
+              const next = fn(doc);
+              return isDeepStrictEqual(next, doc) ? {} : { [EDIT_COMP.id]: next };
+            },
+            values: { key: "user:a" },
+          }),
+        );
+      },
+    };
+    return { world, spec, requests, base };
+  }
+  test("each declared edit part stages only its declared change (nothing else changes), an effect runs at save only, and a press staging nothing sends nothing", async () => {
+    clearEditEffects();
+    const { world, spec, requests } = editWorld();
+    await R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, spec, world);
+    const deletes = requests.filter((r) => r.route === "/api/r2/delete");
+    assert.equal(deletes.length, 1, "the reset part's declared effect ran once, at its save");
+    assert.equal(deletes[0]!.method, "POST");
+    assert.deepEqual(deletes[0]!.body, { key: "user:a", reset: true });
+    assert.deepEqual(await world.readOwner(EDIT_COMP.id as SettingOnlyId), {
+      rows: [{ id: "new", name: "New profile" }, { id: "new", name: "New profile" }],
+      library: { x: { id: "x" }, new: { id: "new" } },
+    });
+    // The check is red when a part stages a key its declaration doesn't name (all other parts unchanged).
+    const undeclared = editWorld({ stage: { add: (doc) => ({ ...stageOf.add(doc), library: { ...doc.library, extra: { id: "extra" } } }) } });
+    await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, undeclared.spec, undeclared.world), /#add: its press changed "library", which its declaration doesn't declare \(stages: rows\)/);
+    // Red when the save doesn't send the declared effect, and when a press sends a request before Save.
+    const silent = editWorld({ sendEffects: false });
+    await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, silent.spec, silent.world), /#reset: its declared effect POST \/api\/r2\/delete was sent 0 times at save \(expected once\)/);
+    clearEditEffects();
+    const pressSends = editWorld();
+    const origMake = pressSends.world.makeForm;
+    const sending: R2World = {
+      ...pressSends.world,
+      editParts: (d, f) => {
+        const parts = pressSends.world.editParts!(d, f);
+        const add = parts.find((p) => p.decl.id.endsWith("#add"))!;
+        return parts.map((p) => (p === add ? { ...p, press: () => { pressSends.world.transport("/api/r2/early", { method: "POST" }); p.press(); } } : p));
+      },
+      makeForm: origMake,
+    };
+    await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, pressSends.spec, sending), /#add: its press sent a request before Save/);
+    clearEditEffects();
   });
 });
 

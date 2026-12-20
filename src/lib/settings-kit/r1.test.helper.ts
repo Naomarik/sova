@@ -1322,6 +1322,30 @@ export function suffixProblems(page: Page<Screen>, out: string, viewText: (name:
 }
 
 /**
+ * Item 75: a section's head reset (`Section.reset`) is drawn inside that section's head (`.sec-head`), by the screen's
+ * reset drawer, with its part's parity mark (when given) and its label; a missing button or one outside the head is
+ * red. A section not drawn in this render (hidden by a condition) is checked in its own state.
+ */
+export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: string): string[] {
+  const problems: string[] = [];
+  for (const sec of page.sections) {
+    const r = sec.reset;
+    if (!r) continue;
+    const el = elementsByAttribute(out, "data-section", sec.id)[0];
+    if (!el) continue;
+    const at = el.indexOf('<div class="sec-head">');
+    const head = at < 0 ? "" : (elementAt(el, at) ?? "");
+    if (!head) {
+      problems.push(`${sec.id}: a section with a head reset draws no section head`);
+      continue;
+    }
+    if (r.part !== undefined && !head.includes(`data-item="${r.part}"`)) problems.push(`${sec.id}: its head reset (${r.part}) isn't drawn inside the section head`);
+    if (!textOf(head).includes(r.label)) problems.push(`${sec.id}: its head reset doesn't say "${r.label}" in the section head`);
+  }
+  return problems;
+}
+
+/**
  * Item 80's (and 99's) checks over a page's editors and views, from the renders of its states: an editor declares the
  * actions (`editor.actions`) and facts (`editor.facts`) it draws, and a view the facts (`view.facts`) and actions
  * (`view.actions`) it draws. Each declared
@@ -1794,6 +1818,31 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
     const name = rowNameOf(r.el, out);
     return name === r.t.binding.decl.label ? [] : [`${r.t.mark} is named "${name}", not "${r.t.binding.decl.label}"`];
   });
+}
+
+/**
+ * Item 75: a text row whose copy says `hideLabel` draws its label for screen readers only (visually hidden), never a
+ * visible `.field-label`; its accessible name stays the declaration's label (rowNameProblems checks that). A text row
+ * without `hideLabel` draws its label visibly, never hidden. Each problem is one line.
+ */
+export function hideLabelProblems(out: string, page: Page<Screen>): string[] {
+  const problems: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const d = declOf(it.row as string);
+    if (!d || !isSetting(d) || d.kind !== "text") continue;
+    const hide = (it as { copy?: { hideLabel?: unknown } }).copy?.hideLabel === true;
+    for (const el of elementsOf(out, it.row as string)) {
+      const labels = [...el.matchAll(/<label\b[^>]*>/g)].map((m) => m[0]);
+      const visuallyHidden = labels.some((l) => /\bvisually-hidden\b/.test(l));
+      const visible = labels.some((l) => !/\bvisually-hidden\b/.test(l));
+      if (hide) {
+        if (visible) problems.push(`${it.row}: a hideLabel text row draws a visible label`);
+        if (!visuallyHidden) problems.push(`${it.row}: a hideLabel text row keeps no visually-hidden label for its name`);
+      } else if (visuallyHidden) problems.push(`${it.row}: a text row without hideLabel draws its label visually hidden`);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -2454,6 +2503,16 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       ...named.flatMap((n) => rowNameProblems(n.out, n.forms).map((p) => `state ${n.name}: ${p}`)),
     ];
     fail(misnamed, `${screen}: rows whose name isn't their label`);
+    // Item 75: a hideLabel text row draws its label visually hidden and keeps its name; a visible label is red.
+    fail(
+      [...hideLabelProblems(ready, page as Page<Screen>), ...named.flatMap((n) => hideLabelProblems(n.out, page as Page<Screen>).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: text rows whose label is shown or hidden wrongly`,
+    );
+    // Item 75: each section's head reset is drawn inside its section head, with its mark and label.
+    fail(
+      [...sectionResetProblems(screen, page as Page<Screen>, ready), ...named.flatMap((n) => sectionResetProblems(screen, page as Page<Screen>, n.out).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: section head resets missing from their section head`,
+    );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.
     fail(

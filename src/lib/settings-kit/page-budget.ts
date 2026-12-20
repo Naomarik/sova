@@ -347,7 +347,7 @@ export function sharedPageBudgetCheck(dist: string, root: string = REPO_ROOT): b
   // Item 176: the same build guard entry point checks that shared/settings/declare.ts ships with no screen and not the
   // Settings frame (only when the manifest holds the frame chunk; scripts/bundle-size.ts's frame guard fails a real
   // build with no frame chunk, and small fixtures without one aren't full builds).
-  if (Object.values(graph).some((n) => n.module === DECLARE_GUARD_FRAME_MODULE) && !declareGuardCheck(dist)) return false;
+  if (Object.values(graph).some((n) => n.module === DECLARE_GUARD_FRAME_MODULE || (n.modules ?? []).includes(DECLARE_GUARD_FRAME_MODULE)) && !declareGuardCheck(dist)) return false;
   const problem = sharedPageBudgetProblem(pieces);
   if (problem) {
     console.error(problem);

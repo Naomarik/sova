@@ -108,6 +108,9 @@ export function laterLimitFor(chunk: { name: string; screen?: string }): number 
 }
 /** The module the Settings frame's chunk is named for. */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
+/** Whether a chunk holds the Settings frame module, named for it or folded into a shared chunk whose facade is another module. */
+const isSettingsFrameChunk = (node: { module: string | null; modules?: readonly string[] } | undefined): boolean =>
+  !!node && (node.module === SETTINGS_FRAME_MODULE || (node.modules ?? []).includes(SETTINGS_FRAME_MODULE));
 /** The find box's fact readers; the frame loads them lazily, so a screen's new probe-fact reader never grows its chunk. */
 export const FIND_FACTS_MODULE = "src/lib/settings/find-facts.ts";
 
@@ -582,7 +585,7 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   if (!existsSync(manifest)) return null;
   const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
   if (!graph) return null;
-  const root = Object.keys(graph).find((f) => graph[f]!.module === SETTINGS_FRAME_MODULE);
+  const root = Object.keys(graph).find((f) => isSettingsFrameChunk(graph[f]));
   if (!root) return null;
   const sizes = new Map<string, number>();
   const gz = (file: string) => {
@@ -824,7 +827,7 @@ export function findFactsInFrame(dist: string): string[] {
   if (!existsSync(manifest)) return [];
   const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
   if (!graph) return [];
-  const root = Object.keys(graph).find((f) => graph[f]!.module === SETTINGS_FRAME_MODULE);
+  const root = Object.keys(graph).find((f) => isSettingsFrameChunk(graph[f]));
   if (!root) return [];
   const seen = new Set<string>();
   const found = new Set<string>();

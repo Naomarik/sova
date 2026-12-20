@@ -106,6 +106,16 @@ test("no chunk graph, or no frame in it, is no answer rather than a frame of not
   assert.equal(await measureSettings(dist, dist), null);
 });
 
+test("the Settings frame is found by its modules list when its chunk has no facade module", async () => {
+  const dist = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as { graph: Record<string, { module: string | null; modules?: string[] }> };
+  manifest.graph["/assets/frame.js"]!.module = null;
+  manifest.graph["/assets/frame.js"]!.modules = ["src/lib/settings-draft.ts", SETTINGS_FRAME_MODULE];
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  const load = (await measureSettings(dist, dist))!;
+  assert.ok(load.frame.files.includes("/assets/frame.js"), "the frame chunk is measured by the module it holds");
+});
+
 test("the Settings limits: the frame's is under each later chunk's", () => {
   assert.ok(SETTINGS_FRAME_LIMIT > 0 && SETTINGS_FRAME_LIMIT < SETTINGS_LATER_LIMIT);
 });

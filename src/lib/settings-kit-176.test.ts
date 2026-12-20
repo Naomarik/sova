@@ -92,6 +92,25 @@ test("item 176: the guard passes when declare.ts is only in the find box's index
   }
 });
 
+test("item 176: the frame chunk is found by its modules list when Rollup leaves its facade null (the frame folds a shared chunk)", () => {
+  const folded = {
+    first: ["/assets/index.js"],
+    graph: {
+      ...graphBase,
+      [FRAME]: { module: null, modules: ["src/lib/settings-draft.ts", SETTINGS_FRAME_MODULE], imports: ["/assets/decl-runtime.js"], dynamic: ["/assets/OverseerSettings.js", "/assets/overseer.js"] },
+    },
+  };
+  assert.deepEqual(declareGuardProblems(folded), []);
+  const bad = {
+    ...folded,
+    graph: {
+      ...folded.graph,
+      [FRAME]: { ...folded.graph[FRAME], imports: ["/assets/decl-runtime.js", DECLARE] },
+    },
+  };
+  assert.deepEqual(declareGuardProblems(bad), [`the Settings frame's chunk closure loads ${DECLARE_MODULE} (in ${DECLARE})`]);
+});
+
 test("item 176: the guard fails closed on a missing manifest, a manifest with no modules, or a frame chunk that lists no dynamic imports", () => {
   const empty = mkdtempSync(join(tmpdir(), "kit-176-"));
   try {

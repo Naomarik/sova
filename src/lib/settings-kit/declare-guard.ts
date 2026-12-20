@@ -28,6 +28,9 @@ export interface GuardChunkNode {
   dynamic?: readonly string[];
 }
 
+/** Whether a chunk holds the Settings frame module, named for it or folded into a shared chunk whose facade is another module. */
+const isFrameChunk = (node: GuardChunkNode): boolean => node.module === SETTINGS_FRAME_MODULE || (node.modules ?? []).includes(SETTINGS_FRAME_MODULE);
+
 export interface GuardManifest {
   first?: readonly string[];
   graph?: Readonly<Record<string, GuardChunkNode>>;
@@ -41,7 +44,7 @@ export interface GuardManifest {
 export function declareGuardProblems(manifest: GuardManifest): string[] {
   const graph = manifest.graph ?? {};
   if (!Object.values(graph).some((n) => Array.isArray(n.modules))) return ["the chunk manifest lists no modules, so declare.ts can't be checked"];
-  const frame = Object.entries(graph).find(([, n]) => n.module === SETTINGS_FRAME_MODULE);
+  const frame = Object.entries(graph).find(([, n]) => isFrameChunk(n));
   if (!frame) return [];
   const [frameFile, frameNode] = frame;
   const first = new Set(manifest.first ?? []);
@@ -97,7 +100,7 @@ export function declareGuardCheck(dist: string): boolean {
   }
   const graph = manifest.graph ?? {};
   const first = new Set(manifest.first ?? []);
-  const frame = Object.entries(graph).find(([, n]) => n.module === SETTINGS_FRAME_MODULE);
+  const frame = Object.entries(graph).find(([, n]) => isFrameChunk(n));
   const checked = (frame?.[1].dynamic ?? []).filter((f) => {
     const node = graph[f];
     return !!node && !first.has(f) && !(node.module !== null && NON_SCREEN_LATER.has(node.module));

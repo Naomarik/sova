@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
@@ -346,6 +346,17 @@ export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+// Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
+export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
+// @ts-expect-error introView names a view, never a function
+export const PAGE_INTRO_VIEW_FN: Page<"alignment"> = { screen: "alignment", introView: () => "Hello.", sections: [] };
+// Item 75b (change 59): a section's head reset (Section.reset) names its screen's settings, its label and its mark.
+export const SECTION_RESET: Page<"alignment"> = {
+  screen: "alignment",
+  sections: [{ id: "defaults", title: "Defaults", reset: { settings: ["alignment.eagerness", "alignment.style"], label: "Reset Alignment to Defaults", part: "alignment.reset" }, items: [] }],
+};
+// @ts-expect-error a head reset names only its screen's own settings
+export const SECTION_RESET_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "defaults", reset: { settings: ["general.recent-count"], label: "Reset to Defaults" }, items: [] }] };
 
 // Item 146: a card grid's declared copy (CompositeGridCopy): its marks, disabled reason/spoken plain words, and
 // declared sub-marks; the page editor's copy carries it under `grid`.

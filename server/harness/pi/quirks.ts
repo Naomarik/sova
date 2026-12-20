@@ -805,6 +805,17 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     retireWhen: "pi lays a registered stream over a native provider instead of dropping it, or neither extension registers providers any more",
   },
   {
+    id: "P58",
+    name: "whole-read-overtaken",
+    kind: "ordering",
+    relies:
+      "A whole getAvailable() (no provider named) runs a pass over every provider and answers the list it leaves. A refresh of one provider started while that pass runs (refresh with providers, and a sign-in or sign-out, through refreshProviderAvailability) voids the pass, which then answers the list from before, without a sign-in or sign-out saved before the read began; so does a second whole read started meanwhile, for the first. installFireworks refreshes fireworks at each tick of its watch on the stored keys and sign-ins, so for up to a second after a change the model list could answer the old one. It runs every whole read on the queue all its own refreshes take (a sync, a chat opening on a model not offered, a key named by a variable asked for), one at a time, so none of them lands inside one and two whole reads never overlap. A refresh outside that queue still can (pi's own sign-in and sign-out, a provider an extension registers, Sova's refresh of the Claude Code provider), so a whole read in its turn reads pi's pass count, availabilityRefreshSeq, a field TypeScript marks private that a whole read bumps by one as it starts and each refresh of one provider bumps too, right after it starts and again when it ends: a read whose count moved runs again, up to 4 passes, then answers what pi has. With no such field, one pass.",
+    pi: ["ModelRuntime.getAvailable", "ModelRuntime.refresh", "ModelRuntime.refreshProviderAvailability", "ModelRuntime.queueAvailabilityRefresh", "ModelRuntime.availabilityRefreshSeq"],
+    where: [{ file: "server/harness/pi/fireworks.ts", symbol: "installFireworks" }],
+    canary: "P58 whole-read-overtaken: a whole getAvailable() that a refresh of one provider overtakes answers the list from before, a sign-in saved before the read began left out",
+    retireWhen: "pi runs a whole pass again when a refresh voided it, or answers its own pass",
+  },
+  {
     id: "T1",
     name: "scripted-model (test-only)",
     kind: "private-write",

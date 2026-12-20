@@ -1713,6 +1713,39 @@ describe("pi contract", () => {
     }
   });
 
+  test("P58 whole-read-overtaken: a whole getAvailable() that a refresh of one provider overtakes answers the list from before, a sign-in saved before the read began left out", async () => {
+    const at = join(dir, "p58");
+    mkdirSync(at, { recursive: true });
+    const save = (auth: object) => writeFileSync(join(at, "auth.json"), JSON.stringify(auth));
+    save({});
+    const runtime = await ModelRuntime.create({ authPath: join(at, "auth.json"), modelsPath: join(at, "models.json") });
+    // Held midway, so the refresh lands inside the whole pass every time.
+    const inner = (runtime as any).models;
+    const pass = inner.getAvailable.bind(inner);
+    let open = (): void => undefined;
+    inner.getAvailable = async (p?: string, o?: object) => {
+      if (p === undefined) await new Promise<void>((r) => (open = r));
+      return pass(p, o);
+    };
+    const signedIn = (l: readonly { provider: string }[]) => l.some((m) => m.provider === "deepseek");
+    save({ deepseek: { type: "api_key", key: "k" } });
+    const read = runtime.getAvailable();
+    await runtime.refresh({ allowNetwork: false, providers: ["fireworks"] });
+    open();
+    assert.ok(!signedIn(await read), "fixed?: a whole read another refresh overtakes answers its own pass; installFireworks' queue and its passes run again may go");
+    // What installFireworks reads to tell a voided pass: pi's pass count, a field TypeScript marks private.
+    const count = () => (runtime as any).availabilityRefreshSeq as unknown;
+    assert.equal(typeof count(), "number", "pi counts its passes in availabilityRefreshSeq");
+    const before = count() as number;
+    const again = runtime.getAvailable();
+    assert.equal(count(), before + 1, "a whole read bumps the count by one as it starts, before its first wait");
+    open();
+    assert.ok(signedIn(await again), "a whole read nothing overtakes has the sign-in");
+    assert.equal(count(), before + 1, "and nothing else moved it");
+    await runtime.refresh({ allowNetwork: false, providers: ["fireworks"] });
+    assert.notEqual(count(), before + 1, "a refresh of one provider moves the count");
+  });
+
   test("P49 session-id-in-file-name: create, an id minted in memory, and forkFrom name the file <timestamp>_<id>.jsonl in the folder given, the id being the header's, and touch no other folder", () => {
     const home = join(dir, "p49-home", "sessions");
     const id = SessionManager.inMemory(dir).getSessionId();

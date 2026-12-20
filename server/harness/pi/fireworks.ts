@@ -24,6 +24,8 @@ type StreamArgs = Parameters<Provider["streamSimple"]>;
 type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel" | "getModels" | "getAvailable" | "getAvailableSnapshot" | "registerProvider" | "getRegisteredProviderConfig" | "getRegisteredNativeProvider">;
 type StreamSimple = NonNullable<ProviderConfig["streamSimple"]>;
 
+/** The most passes one whole read of the available list runs, when refreshes outside its turn keep voiding them (P58). */
+const WHOLE_PASSES = 4;
 /** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
 const OURS = Symbol("sova.fireworks");
 /** offered: usable with the key in use. held: not offered, and a chat here is on it. standin: what a models.json entry inherits from. */
@@ -315,20 +317,45 @@ export async function installFireworks(runtime: Runtime, o: {
     rest.splice(at < 0 ? rest.length : at, 0, ...(offered(runtime.getModels(FIREWORKS_PROVIDER)) as unknown as T[]));
     return rest;
   };
+  // One at a time: this module's refreshes and every read of the whole list. pi lets a refresh of one provider void
+  // a whole read already running, which then answers the list from before, a sign-in or sign-out too (P58).
+  let chain: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = chain.then(work);
+    chain = run.catch(() => undefined);
+    return run;
+  };
   const available = runtime.getAvailable.bind(runtime);
   const snapshot = runtime.getAvailableSnapshot.bind(runtime);
+  // A refresh outside this queue (pi's own sign-in and sign-out, a provider registering itself, Sova's refresh of the
+  // Claude Code provider) can still void a whole read. pi counts its passes in a field TypeScript marks private, bumped
+  // as a pass starts and by each such refresh: a read whose count moved runs again, up to WHOLE_PASSES passes, then
+  // answers what pi has. With no such field, one pass (P58).
+  const passes = (): number | undefined => {
+    const n = (runtime as unknown as { availabilityRefreshSeq?: unknown }).availabilityRefreshSeq;
+    return typeof n === "number" ? n : undefined;
+  };
+  const whole = async (options: Parameters<typeof available>[1]) => {
+    for (let pass = 1; ; pass++) {
+      const read = available(undefined, options);
+      const mine = passes();
+      const list = await read;
+      if (mine === undefined || passes() === mine || pass >= WHOLE_PASSES) return list;
+    }
+  };
   runtime.getAvailable = async (provider, options) => {
-    const list = await available(provider, options);
+    const list = await (provider === undefined ? inTurn(() => whole(options)) : available(provider, options));
     return provider === undefined || provider === FIREWORKS_PROVIDER ? withCurrent(list) : list;
   };
   runtime.getAvailableSnapshot = () => withCurrent(snapshot());
 
-  const key = async (): Promise<string | null> => {
+  /** `load`: the refresh, run in its turn by a caller not already in one (P58). */
+  const keyBy = (load: () => Promise<void>) => async (): Promise<string | null> => {
     const now = keyWritten();
     if (now.kind !== "key") return null;
     // As written, which is what pi sends once it has loaded the file again; only a name it stands for is pi's to say.
     if (!now.raw.includes("$")) return now.raw;
-    if (handWritten().apiKey !== loadedKey) await refresh();
+    if (handWritten().apiKey !== loadedKey) await load();
     const value = (await runtime.getAuth(FIREWORKS_PROVIDER).catch(() => undefined))?.auth.apiKey || null;
     if (value) expanded.set(now.raw, value);
     return value;
@@ -344,15 +371,11 @@ export async function installFireworks(runtime: Runtime, o: {
     const now = handWritten();
     laid = { models: new Map([...before.models, ...now.models]), any: before.any || now.any };
   };
-  let chain: Promise<unknown> = Promise.resolve();
-  const sync = (): Promise<void> => {
-    const run = chain.then(async () => {
+  const sync = (): Promise<void> =>
+    inTurn(async () => {
       await refresh();
-      await key();
+      await keyBy(refresh)();
     });
-    chain = run.catch(() => undefined);
-    return run;
-  };
   await sync();
 
   const listFile = fireworksFile();
@@ -372,12 +395,12 @@ export async function installFireworks(runtime: Runtime, o: {
   watchFile(modelsFile, watching, onAuth);
 
   return {
-    key,
+    key: keyBy(() => inTurn(refresh)),
     sync,
     async hold(id) {
       if (!held.has(id)) {
         held.add(id);
-        await refresh();
+        await inTurn(refresh);
       }
       return (runtime.getModel(FIREWORKS_PROVIDER, id) as PiModel | undefined) ?? heldModel(id);
     },

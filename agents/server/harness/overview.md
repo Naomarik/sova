@@ -141,9 +141,13 @@ found so far (pi 1.5.2).
 - Provider sign-in: `ModelRuntime.login(provider, "oauth", AuthInteraction)` / `logout(provider)` store and
   remove in `<authPath>` under pi's lockfile lock. Settings → Accounts' OpenAI sign-in runs them on a
   throwaway runtime (`server/harness/pi/sign-in.ts`, the contract's `ProviderSignIn` in
-  `shared/harness-core.ts`, quirk P37) and answers pi's prompts itself. Another runtime's `getAvailable()`
-  re-reads the store, so `/api/models` sees the change at once; its `hasConfiguredAuth` snapshot only after
-  that call, which `server/openai-login.ts`'s caller makes after each change.
+  `shared/harness-core.ts`, quirk P37) and answers pi's prompts itself. Another runtime's whole `getAvailable()`
+  (no provider named) re-reads the store, so `/api/models` sees the change at once; its `hasConfiguredAuth`
+  snapshot only after that call, which `server/openai-login.ts`'s caller makes after each change. In pi a whole
+  read that another refresh overtakes (a refresh of one provider, pi's own sign-in or sign-out, a second whole
+  read) answers the list from before and leaves that snapshot old. `installFireworks` guards every whole read on the
+  shared runtime (quirk P58): it runs them one at a time with its own refreshes, and runs one again when pi's
+  pass count shows another refresh voided it, up to 4 passes.
 - Provider API keys: `ModelRuntime.login(provider, "api_key", …)` answered with the key at its one `secret`
   prompt, and `logout(provider)`, store and remove `{ type: "api_key", key }` the same way. Settings → Accounts'
   keys run them on a throwaway runtime over the agent dir's `models.json` too, so ollama-cloud is known

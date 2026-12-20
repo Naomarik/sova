@@ -66,7 +66,7 @@ test("new, duplicate, choose-helpers and fallback stage only their declared comp
         helpers: structuredClone(form.field("profiles.helpers" as never).value() as { library: Record<string, unknown> }),
       };
       const b = bindingOf(form, id, part.key);
-      b.press();
+      await b.press();
       const after = {
         yours: form.field("profiles.yours" as never).value() as { rows: Record<string, unknown>[] },
         helpers: form.field("profiles.helpers" as never).value() as { library: Record<string, unknown> },
@@ -93,11 +93,11 @@ test("new, duplicate, choose-helpers and fallback stage only their declared comp
         const addV = profilesEditParts(decl(id), form).find((p) => p.decl.id === `${id}#fallback` && p.decl.variant === "add")!;
         assert.ok(add && remove && addV, "fallback declares add and remove variant bindings");
         void add;
-        addV.press();
+        await addV.press();
         const mine = (form.field("profiles.helpers" as never).value() as any).library.mine as { delegate: { planning: { fallback: unknown } } };
         assert.ok(mine.delegate.planning.fallback, "the add variant sets the route's fallback");
         assert.deepEqual(changed, ["library"]);
-        remove.press();
+        await remove.press();
         assert.equal((form.field("profiles.helpers" as never).value() as any).library.mine.delegate.planning.fallback, null, "the remove variant clears it");
         continue;
       }
@@ -113,7 +113,7 @@ test("Reset stages removal and carries its declared effect to save once; unsaved
   const { world, form } = await loaded({ joined: [builtin, copy] as never, defaultProfile: { key: "user:mine", id: "mine", name: "Mine", chosen: true } }, "user:balanced");
   world.requests.length = 0;
   const reset = bindingOf(form, "profiles.yours", "reset");
-  reset.press();
+  await reset.press();
   assert.equal(writes(world).length, 0, "the press sends nothing");
   assert.ok(!(form.field("profiles.yours" as never).value() as any).rows.some((r: any) => r.key === "user:balanced"), "the saved copy row is gone from the draft");
   const next = { "profiles.yours": form.field("profiles.yours" as never).value(), "profiles.helpers": form.field("profiles.helpers" as never).value(), "profiles.default": form.field("profiles.default" as never).value() } as Record<string, unknown>;
@@ -129,7 +129,7 @@ test("Reset stages removal and carries its declared effect to save once; unsaved
   rows.find((r: any) => r.key === "sova:balanced").name = "Balanced edited";
   b2.form.part("profiles.yours" as never, (await import("./profiles-parts")).rowsPart() as never).pick(rows as never);
   const reset2 = bindingOf(b2.form, "profiles.yours", "reset");
-  reset2.press();
+  await reset2.press();
   assert.equal((b2.form.field("profiles.yours" as never).value() as any).rows.find((r: any) => r.key === "sova:balanced").name, "Balanced", "reset restores the built-in");
   b2.world.requests.length = 0;
   const out2 = await b2.form.save();
@@ -140,7 +140,7 @@ test("Reset stages removal and carries its declared effect to save once; unsaved
 test("Add Fallback leaves the slot empty: Save is held with Choose a model, then Choose an effort, then saves", async () => {
   const { form, world } = await loaded({}, "user:mine");
   const add = profilesEditParts(decl("profiles.helpers"), form).find((p) => p.decl.id === "profiles.helpers#fallback" && p.decl.variant === "add")!;
-  add.press();
+  await add.press();
   assert.equal(form.problem(), "Profiles: Choose a model.", "Add Fallback with no model chosen holds Save in slotIssue's words (master src/lib/delegate-form.ts:177)");
   assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
   assert.equal(writes(world).length, 0, "Save held: nothing written");
@@ -158,7 +158,7 @@ test("Add Fallback leaves the slot empty: Save is held with Choose a model, then
 test("Delete removes a non-default profile; Choose Models sets both team roles from the team defaults when teams is null", async () => {
   const { world, form } = await loaded({ defaultProfile: { key: "user:other", id: "other", name: "Other", chosen: true } }, "user:mine");
   world.requests.length = 0;
-  bindingOf(form, "profiles.yours", "delete").press();
+  await bindingOf(form, "profiles.yours", "delete").press();
   assert.equal(writes(world).length, 0);
   assert.ok(!(form.field("profiles.yours" as never).value() as any).rows.some((r: any) => r.key === "user:mine"), "delete removes the row from the draft");
 
@@ -168,7 +168,7 @@ test("Delete removes a non-default profile; Choose Models sets both team roles f
   lib.mine.teams = null;
   m.form.part("profiles.helpers" as never, libraryPart() as never).pick(lib as never);
   m.world.requests.length = 0;
-  bindingOf(m.form, "profiles.helpers", "choose-models").press();
+  await bindingOf(m.form, "profiles.helpers", "choose-models").press();
   assert.equal(writes(m.world).length, 0);
   const teams = (m.form.field("profiles.helpers" as never).value() as any).library.mine.teams;
   assert.equal(teams.coordinator.primary.model, "zai/glm-5.3", "coordinator takes the defaults");

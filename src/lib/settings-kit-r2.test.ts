@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { EditPartBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2RunsCheck, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { optionsFromField, optionsFromProblem } from "./settings-kit/options-from";
 import { clearEditEffects, createEditPart, editEffects } from "./settings-kit/composite-edit";
 import { plainCells } from "./settings-kit/cells";
@@ -1104,6 +1104,17 @@ describe("R2 generator: composite edit actions (item 156)", () => {
     };
     return { world, spec, requests, base };
   }
+  test("item 162: the edits check runs on a composite declaration whatever its exemption says", () => {
+    const edits = R2_CHECKS.find((c) => c.key === "edits")!;
+    const missing = R2_CHECKS.find((c) => c.key === "missing")!;
+    const yours = declOf("profiles.yours") as Setting<any>;
+    const world = stubWorld([yours]);
+    assert.equal(r2Exception(yours), "composite editor: hand-written over its field bindings (G3)");
+    assert.equal(r2RunsCheck(yours, edits, world), true, "an exempt composite's declared edit parts still get the edits check");
+    assert.equal(r2RunsCheck(yours, missing, world), false, "its other generated checks stay exempt");
+    const review = declOf("alignment.review") as Setting<any>;
+    assert.equal(r2RunsCheck(review, edits, stubWorld([review])), false, "a setting with no edit parts has no edits check");
+  });
   test("each declared edit part and each of its variants stages only its own declared change (nothing else changes), an effect runs at save only, and a press staging nothing sends nothing", async () => {
     clearEditEffects();
     const { world, spec, requests } = editWorld();
@@ -1157,6 +1168,87 @@ describe("R2 generator: composite edit actions (item 156)", () => {
     };
     await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, pressSends.spec, sending), /#add: its press sent a request before Save/);
     clearEditEffects();
+  });
+});
+
+describe("R2 generator: a part's declared stages across the form's composites (item 162)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  type PairDoc = { rows: { id: string }[]; library: Record<string, { id: string }> };
+  const CROSS_A = setting<PairDoc>({
+    id: "organizations.r2-cross-a",
+    kind: "composite",
+    label: "Cross a",
+    default: { rows: [], library: {} },
+    store: "baton",
+    key: "r2CrossA",
+    save: "staged",
+    followers: followers2,
+    parts: [
+      { key: "both", label: "Both sides", edit: { stages: ["rows", "library"] } },
+      { key: "only-rows", label: "Only rows", edit: { stages: ["rows"] } },
+    ],
+  });
+  const CROSS_B = setting<PairDoc>({
+    id: "organizations.r2-cross-b",
+    kind: "composite",
+    label: "Cross b",
+    default: { rows: [], library: {} },
+    store: "baton",
+    key: "r2CrossB",
+    save: "staged",
+    followers: followers2,
+  });
+  knowDeclarations({ [CROSS_A.id]: CROSS_A, [CROSS_B.id]: CROSS_B });
+  /** A world over both composites: the both-sides part changes its own rows and the other composite's library. */
+  function crossWorld(changeOtherOnOnlyRows: boolean) {
+    const base = stubWorld([CROSS_A, CROSS_B]);
+    base.seedStored!(CROSS_A, { rows: [{ id: "a" }], library: {} });
+    base.seedStored!(CROSS_B, { rows: [], library: {} });
+    const spec: FormSpec<any> = stubSpec([CROSS_A, CROSS_B], "organizations", "R2 cross composites");
+    const world: R2World = {
+      ...base,
+      makeForm: (s) => createForm(s as never, base.transport, plainCells) as FormBinding<any> as never,
+      editParts: (_decl, form) => {
+        const fa = form.field(CROSS_A.id as SettingOnlyId) as FieldBinding<PairDoc>;
+        const fb = form.field(CROSS_B.id as SettingOnlyId) as FieldBinding<PairDoc>;
+        return [
+          createEditPart(fa, "both", {
+            fields: [fb],
+            stage: (whole) => {
+              const a = whole[CROSS_A.id] as PairDoc;
+              const b = whole[CROSS_B.id] as PairDoc;
+              return {
+                [CROSS_A.id]: { ...a, rows: [...a.rows, { id: "x" }] },
+                [CROSS_B.id]: { ...b, library: { ...b.library, x: { id: "x" } } },
+              };
+            },
+          }),
+          createEditPart(fa, "only-rows", {
+            fields: [fb],
+            stage: (whole) => {
+              if (!changeOtherOnOnlyRows) return {};
+              const a = whole[CROSS_A.id] as PairDoc;
+              const b = whole[CROSS_B.id] as PairDoc;
+              return {
+                [CROSS_A.id]: { ...a, rows: [...a.rows, { id: "y" }] },
+                [CROSS_B.id]: { ...b, library: { ...b.library, y: { id: "y" } } },
+              };
+            },
+          }),
+        ];
+      },
+    };
+    return { world, spec };
+  }
+  test("a part whose declared stages include the other composite's key changes both and passes; an undeclared change on the other composite is still red", async () => {
+    const allowed = crossWorld(false);
+    await R2_CHECKS.find((c) => c.key === "edits")!.run(CROSS_A, allowed.spec, allowed.world);
+    assert.deepEqual(await allowed.world.readOwner(CROSS_B.id as SettingOnlyId), { rows: [], library: { x: { id: "x" } } }, "the other composite's declared library key was staged and saved");
+    const undeclared = crossWorld(true);
+    await assert.rejects(
+      R2_CHECKS.find((c) => c.key === "edits")!.run(CROSS_A, undeclared.spec, undeclared.world),
+      /organizations\.r2-cross-a#only-rows: its press changed organizations\.r2-cross-b's "library", which its declaration doesn't declare \(stages: rows\)/,
+    );
   });
 });
 

@@ -498,6 +498,15 @@ export function r2Applies(check: R2Check, decl: Setting<any>, world: R2World): b
   return check.applies(decl, world);
 }
 
+/**
+ * Whether the generated suite runs `check` on `decl` (item 162): a declaration exempt from its generated row checks
+ * still gets a check marked `regardlessOfExemption` (the edits check on a composite editor's declared edit parts).
+ */
+export function r2RunsCheck(decl: Setting<any>, check: R2Check, world: R2World): boolean {
+  if (r2Exception(decl) !== null && check.regardlessOfExemption !== true) return false;
+  return r2Applies(check, decl, world);
+}
+
 function applyEdge(field: FieldBinding<any> | PartBinding<any>, edge: R2Edge): void {
   if (edge.input !== undefined) field.input(edge.input);
   else field.pick(edge.pick);
@@ -807,6 +816,11 @@ export interface R2Check {
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
+  /**
+   * Item 162: this check runs even when `r2Exception` exempts the declaration (the edits check on a composite whose
+   * generated row checks are hand-written: its declared edit parts are still proven here).
+   */
+  regardlessOfExemption?: true;
 }
 
 /** The composite keys that differ between two values (item 156): ["*"] when a value isn't a plain object. */
@@ -1238,6 +1252,7 @@ export const R2_CHECKS: readonly R2Check[] = [
     key: "edits",
     title: (id) => `${id}: each declared edit part and each of its declared variants stages only its declared change, and a declared effect runs at save`,
     applies: (decl) => (decl.parts ?? []).some((p) => p.edit !== undefined),
+    regardlessOfExemption: true,
     async run(decl, spec, world) {
       const parts = (decl.parts ?? []).filter((p) => p.edit !== undefined);
       type Change = { mark: string; partMark: string; variant?: string; edit: NonNullable<ActionPartSpec["edit"]> };
@@ -1269,14 +1284,22 @@ export const R2_CHECKS: readonly R2Check[] = [
           await quiesce(form);
           assert.equal(world.requests?.length ?? 0, n0, `${mark}: its press sent a request before Save`);
           const after = f.value();
-          for (const sid of Object.keys(othersBefore)) {
-            assert.deepEqual(form.field(sid as SettingOnlyId).value(), othersBefore[sid], `${mark}: its press changed ${sid}; an edit stages only its declared composite parts`);
-          }
           const changed = changedKeys(before, after);
-          if (changed.length === 0) continue;
           for (const k of changed) {
             assert.ok(edit.stages.includes(k) || edit.stages.includes("*"), `${mark}: its press changed "${k}", which its declaration doesn't declare (stages: ${edit.stages.join(", ")})`);
           }
+          // Item 162: a part may declare its stages across the form's composites (Profiles' New, Duplicate, Reset,
+          // Delete and Choose Helpers change both their own rows and the other composite's library): an other
+          // setting may change only in keys the part declares (`stages`), and any undeclared key is red.
+          let otherChanges = 0;
+          for (const sid of Object.keys(othersBefore)) {
+            const otherKeys = changedKeys(othersBefore[sid], form.field(sid as SettingOnlyId).value());
+            otherChanges += otherKeys.length;
+            for (const k of otherKeys) {
+              assert.ok(edit.stages.includes(k) || edit.stages.includes("*"), `${mark}: its press changed ${sid}'s "${k}", which its declaration doesn't declare (stages: ${edit.stages.join(", ")})`);
+            }
+          }
+          if (changed.length === 0 && otherChanges === 0) continue;
           const out = await sendForm(form);
           assert.equal(out.status, "saved", `${mark}: saving its staged change answered ${shown(out)}`);
           const effect = edit.effect;
@@ -1384,6 +1407,13 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
   mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
   // The stub's pi models, so a generated worker/pick/ref sample is one the routes that check pi's list accept.
   writeFileSync(join(agentDir, "models.json"), JSON.stringify(r2PiModelsJson()));
+  // Item 162: Profiles' Reset to Defaults effect (POST /api/profiles/mine/delete {key, reset: true}) acts on a profile
+  // of yours that takes a built-in one's place (`replaces`), or the server answers 409: seed one in the scratch world.
+  if (specs.some((s) => (s.settings as readonly string[]).includes("profiles.yours"))) {
+    const stateDir = join(agentDir, "sova");
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(join(stateDir, "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "claude", label: "Claude", overseerMayStart: true }] }));
+  }
   if (needsClaudeGuard(specs)) {
     const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
     process.env.PATH = pathWithoutClaude();
@@ -1470,6 +1500,14 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
       // Missing really means missing: every file the store reads goes, its older fallback file too.
       const legacy = STORE_OWNERS[d.store]?.legacy;
       if (legacy) rmSync(join(agentDir, legacy.file), { force: true });
+      // Item 162: a store that mirrors this setting goes with it too (Profiles' default profile is mirrored into
+      // mode.json, defaults.json and subagent-profiles-default.json), or the server still derives the removed value
+      // from the mirror and the next save sends nothing.
+      for (const store of Object.values(STORES) as { file: string; mirror?: { of?: string } }[]) {
+        if (store.mirror?.of !== id) continue;
+        const file = r2StoreFile(agentDir, store.file, rowKey);
+        if (file) rmSync(file, { force: true });
+      }
     },
     samplesOf: (id) => ((OWNERS as Record<string, { samples?: unknown[] } | undefined>)[id]?.samples ?? []) as readonly unknown[],
     legacyOf: (decl) => STORE_OWNERS[decl.store]?.legacy ?? null,
@@ -1608,7 +1646,9 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
     test(`${screen}: every declared setting is drawn, and every drawn row has a generated suite or a named exemption`, () => {
       const undrawn = declared.filter((d) => !drawn(d.id) && r2Exception(d) === null).map((d) => d.id);
       assert.deepEqual(undrawn, [], `${screen}: settings declared with no row on its page and no exemption`);
-      const noForm = declared.filter((d) => drawn(d.id) && r2Exception(d) === null && !formOf(d.id)).map((d) => d.id);
+      const noForm = declared
+        .filter((d) => drawn(d.id) && !formOf(d.id) && (r2Exception(d) === null || (d.parts ?? []).some((p) => p.edit !== undefined)))
+        .map((d) => d.id);
       assert.deepEqual(noForm, [], `${screen}: drawn settings with no form (their save function is missing)`);
       const unknown = [...rows].filter((id) => !declOf(id)).map(String);
       assert.deepEqual(unknown, [], `${screen}: drawn rows that are no declared setting`);
@@ -1619,11 +1659,10 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
 
     for (const decl of declared) {
       if (!drawn(decl.id)) continue;
-      if (r2Exception(decl)) continue;
       const spec = formOf(decl.id);
       if (!spec) continue; // the coverage test names it
       for (const c of R2_CHECKS) {
-        if (!r2Applies(c, decl, world)) continue;
+        if (!r2RunsCheck(decl, c, world)) continue;
         test(c.title(decl.id as SettingOnlyId), async () => {
           await c.run(decl, spec, world);
         });

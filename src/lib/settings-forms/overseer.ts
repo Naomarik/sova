@@ -201,6 +201,9 @@ export const OVERSEER_FORM: FormSpec<Ids> & { readonly screen: "overseer" } = {
   read,
   write,
   check,
+  // Desk 6 S4: master refreshes both files after any failed save (src/lib/overseer-draft.ts:242-249), so a plain
+  // failed save keeps master's request count (GET, GET, PUT, GET, GET) and untouched fields follow the re-read.
+  rereadAfterFailedSave: true,
 };
 
 /** Settings → Overseer's forms (shared/settings-kit/field.ts `ScreenForm`). */

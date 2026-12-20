@@ -153,7 +153,10 @@ test("no per-message count and no running line while reading or after a failed r
   const readingSource = fixture.bindTestSource(reading, { info: null, autonomy: { running: 2, cap: 6, permits: [] } });
   const dispose = shim.render(() => shim.createComponent(fixture.PageMount, { form: reading, source: readingSource.source }), root);
   await tick();
-  assert.equal(byMark(root, "overseer.sessions-created#fold").length, 1, "the fold summary button is drawn while reading");
+  const fold = findAll(root, (n) => n.kind === "el" && n.tag === "button" && String(n.props?.class ?? "").startsWith("fold-summary") && textOf(n).includes("Per-message limits"))[0];
+  assert.ok(fold, "the fold summary button is drawn while reading (item 171: usable while the page reads)");
+  assert.equal(fold.props?.["aria-expanded"], "false", "closed while reading");
+  assert.equal(byMark(root, "overseer.sessions-created#fold").length, 0, "the live count is not drawn before the values are read");
   const readingText = textOf(root);
   assert.ok(!readingText.includes("changed from default"), "no per-message count before the values are read");
   assert.ok(!readingText.includes("All at default"), "no summary before the values are read");

@@ -415,6 +415,8 @@ describe("home binding", () => {
   };
   const reconnect = () => call<MeshInfo & { error?: string }>("POST", "/api/mesh/home");
   const realMachine = homeDeps.machine;
+  // Fix this host's machine id here, so the home-binding tests do not depend on the computer's own /etc/machine-id.
+  homeDeps.machine = () => "machine-here";
   after(() => {
     homeDeps.machine = realMachine;
     rmSync(peersFile(), { force: true });

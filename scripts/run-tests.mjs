@@ -155,6 +155,7 @@ const INTEGRATION_SUFFIX = ".integration.test.ts";
 const isIntegration = (f) => f.endsWith(INTEGRATION_SUFFIX);
 const GLOBS = [
   "shared/*.test.ts",
+  "shared/settings/*.test.ts",
   "scripts/*.test.ts",
   "scripts/merge-checks/*.test.ts",
   "server/*.test.ts",
@@ -173,6 +174,7 @@ const GLOBS = [
   "server/chat-runtime/*.test.ts",
   "server/projects/*.test.ts",
   "server/mesh/*.test.ts",
+  "server/settings-proof/*.test.ts",
   "server/networks/*.test.ts",
   "server/link-reach/*.test.ts",
   "server/sync/*.test.ts",
@@ -193,6 +195,7 @@ const GLOBS = [
   "src/*.test.ts",
   "src/commands/*.test.ts",
   "src/lib/voice/*.test.ts",
+  "src/lib/settings/**/*.test.ts",
   "src/vis/**/*.test.ts",
   // The model-levels core (builtins only) that Sova's pi adapter imports.
   "pi-config/extensions/model-levels/*.test.ts",

@@ -1,0 +1,18 @@
+import { joinFooter } from "./settings-draft";
+import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, GENERAL_FORM_OPTIONS, UPDATES_FORM } from "./settings-forms/general";
+import { createForm } from "./settings-kit/form";
+import { pageTransport, solidCells } from "./settings-kit/solid";
+
+/**
+ * Settings → General's forms (§app.settings-dialog/general), made by the Settings kit from their FormSpecs
+ * (src/lib/settings-forms/general.ts): this browser's four preferences, Chat homes, Context files and skills and
+ * Agents' CPU save immediately and never join the footer; Updates is the screen's one staged form ("Updates" in the
+ * footer), so it joins the footer and the close-hold once, here. Only the screen imports this module: the app's first
+ * load never carries the Settings draft registry.
+ */
+export const browserForm = createForm(BROWSER_FORM, pageTransport, solidCells);
+export const chatHomesForm = createForm(CHAT_HOMES_FORM, pageTransport, solidCells);
+export const contextForm = createForm(CONTEXT_FORM, pageTransport, solidCells);
+export const agentCpuForm = createForm(AGENT_CPU_FORM, pageTransport, solidCells, GENERAL_FORM_OPTIONS(AGENT_CPU_FORM, () => []));
+export const updatesForm = createForm(UPDATES_FORM, pageTransport, solidCells, GENERAL_FORM_OPTIONS(UPDATES_FORM, () => []));
+joinFooter(updatesForm);

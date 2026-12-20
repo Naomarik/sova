@@ -40,11 +40,57 @@ export const GROUPS = [
     title: "Chat processes",
     // The end-to-end trial: Sova and its chats started as real programs and driven from outside, so
     // what it reaches is never in its import closure.
-    files: ["server/chat-runtime/trial-*.integration.test.ts"],
+    files: [
+      "server/chat-runtime/trial-*.integration.test.ts",
+      "server/settings-proof/project-session-modes.integration.test.ts",
+      "server/settings-proof/team-role-fallback.integration.test.ts",
+      "server/settings-proof/experimental-teams.integration.test.ts",
+      "server/settings-proof/summaries-pi.integration.test.ts",
+      // Team Process's check of the summary line on a Claude login (arrives with its branch; the group matches files without it).
+      "server/settings-proof/claude-logins-summaries.integration.test.ts",
+      "server/overseer-memory-claude.integration.test.ts",
+    ],
     except: [],
     landing: "triggered",
     triggers: [
       "server/chat-runtime/**",
+      // The Settings proof's real-process check of the default profile's modes at a project's session starts.
+      "shared/settings/profiles.ts",
+      "server/default-profile.ts",
+      "server/mode-state.ts",
+      "server/project-coding-mode.ts",
+      "server/projects/runtime*.ts",
+      "server/profile-editor*.ts",
+      // And its check of a team role's fallback after start: the out-of-usage classifier, and the words the team's events read in.
+      "pi-config/extensions/provider-limits/**",
+      "server/reports.ts",
+      // And its check of the summary line's pi summarizer, and of the Overseer's memory switch with its conversation closed.
+      "shared/settings/summaries.ts",
+      "server/topic-outline-settings.ts",
+      "pi-config/extensions/topic-outline/**",
+      "shared/settings/overseer.ts",
+      "server/memory/**",
+      "pi-config/extensions/claude-code/**",
+      "shared/memory.ts",
+      // The settings proof's reviewed lists, read when the trial's proof checks call proveOnePlace.
+      "server/settings-proof/none.json",
+      "server/settings-proof/restart.json",
+      // And the proof's own machinery those checks run on: the engine and its helpers, the bindings, and the owners the
+      // engine reads a save back through (a *.test.helper.ts is no test file to the runner, so nothing else triggers on it).
+      "server/settings-proof/*.test.helper.ts",
+      "server/settings-proof/bindings/**",
+      "server/settings-owners/**",
+      "server/settings-owners.test.helper.ts",
+      // And its check of the summary line on a Claude login (server/topic-outline-settings.ts is listed above).
+      "pi-config/extensions/topic-outline/summarizers/**",
+      "pi-config/extensions/topic-outline/index.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "shared/settings/accounts.ts",
+      "server/claude-accounts.ts",
+      // And its check of Hand a chat's plan to its workers: the plan a worker starts with, asked of the chat's engine.
+      "shared/settings/experimental.ts",
+      "server/modes/engine*.ts",
+      "pi-config/extensions/mode/align*.ts",
       "scripts/chat-runtime-trial/**",
       "server/harness/**",
       "server/send-keys.ts",
@@ -65,7 +111,6 @@ export const GROUPS = [
       "scripts/fake-claude.mjs",
       "scripts/stop-chats.ts",
       "pi-config/extensions/subagents/**",
-      "pi-config/extensions/claude-code/**",
       "pi-config/extensions/btw/**",
       "pi-config/extensions/explain/**",
       "pi-config/extensions/compact-handoff/**",
@@ -149,7 +194,19 @@ export const GROUPS = [
       "shared/*-limits.ts",
       "server/forms-browser.test.helper.ts",
       "server/settings-browser-temp.test.helper.ts",
+      // The one Chrome file's typing check reads its test-only fixture page and the helper that bundles it.
+      "server/typing-fixture/**",
+      "server/typing-fixture-build.test.helper.ts",
       "src/components/*Settings*.tsx",
+      // The one Chrome file's own frame stylesheet and trap, and the find, kit, pages, forms and declarations it drives.
+      "src/components/*Settings*.css",
+      "src/lib/trap-focus.ts",
+      "src/lib/settings/**",
+      "src/lib/settings-kit/**",
+      "src/lib/settings-pages/**",
+      "src/lib/settings-forms/**",
+      "shared/settings/**",
+      "shared/settings-kit/**",
       // Settings' own parts whose names don't say so (wave 1 of the form kit).
       "src/components/HoursFields.tsx",
       "src/components/WorkerSlotRow.tsx",
@@ -157,7 +214,6 @@ export const GROUPS = [
       "src/components/VoiceSetup.tsx",
       "src/components/ProfileGrid.tsx",
       "src/components/ProfilePicker.tsx",
-      "src/components/McpAddServer.tsx",
       "src/components/McpServerRow.tsx",
       "src/components/settings/**",
       "src/lib/merge-queue-settings*.ts",
@@ -173,7 +229,6 @@ export const GROUPS = [
       "server/provider-limits.ts",
       "server/push-routes.ts",
       "server/push-store.ts",
-      "server/updates/routes.ts",
       "server/tours/browser.ts",
       ...TEST_SETUP,
       ...SELF,
@@ -206,6 +261,46 @@ export const GROUPS = [
       "server/archived-sessions.ts",
       "server/session-titles.ts",
       "server/signals-store.ts",
+      ...TEST_SETUP,
+      ...SELF,
+    ],
+  },
+  {
+    name: "settings-sweeps",
+    title: "Settings start records",
+    // Team Process's sweeps (R5 layer 1): every setting varied at each kind of start (a chat, a worker, a team member,
+    // a Claude Code launch, the Overseer) and the record compared; no process, but a record per setting.
+    files: ["server/settings-proof/handoff-*.integration.test.ts"],
+    except: [],
+    landing: "triggered",
+    triggers: [
+      // The declarations: a follower added or gone changes what each sweep may find.
+      "shared/settings/**",
+      // The start code: each kind's record function, the modules it carries (the kinds' HandOff `by` and `carries`), and
+      // what shapes a record beside them. The two pi-config extensions whole: a consumer can enter by any of their
+      // modules (subagents/teams.ts reaches a team member's record through index.ts), never only by the two named.
+      "pi-config/extensions/subagents/**",
+      "pi-config/extensions/claude-code/**",
+      "server/chat-manager.ts",
+      "server/default-start.ts",
+      "server/default-profile.ts",
+      "server/model-policy.ts",
+      "server/projects/folder-rule.ts",
+      "server/overseer.ts",
+      "server/overseer-store.ts",
+      "server/overseer-run-note.ts",
+      "server/align-settings.ts",
+      "server/session-profile-routes.ts",
+      // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app,
+      // and the pending list the sweeps' helper reads at load.
+      "server/settings-proof/bindings/**",
+      "server/settings-proof/engine.test.helper.ts",
+      "server/settings-proof/harness.test.helper.ts",
+      "server/settings-proof/pending.json",
+      // The sweeps' helpers: each kind's record and options, the generated test; their stand-in pi pieces (the
+      // in-process subagents world, the Claude launch's context).
+      "server/settings-proof/handoff*.test.helper.ts",
+      "server/settings-proof/tests/**",
       ...TEST_SETUP,
       ...SELF,
     ],

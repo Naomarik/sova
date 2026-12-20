@@ -1,0 +1,79 @@
+/**
+ * The server's binding of every declared setting (shared/settings/index.ts) to its proof: a table over
+ * every declaration id but the read-only facts, so a new declaration with no row fails the type check.
+ * A row is a binding (settings-proof/bindings/<screen>.test.helper.ts) or `pending` with why; the
+ * pending rows are counted by settings-proof/bindings.test.ts against a baseline that only shrinks.
+ * Buttons (actions) are proven by their effect, refusal and confirmation, and wait here as pending until
+ * their proof lands. Test code only: never shipped to the page.
+ */
+import type { Fact, SettingId, SETTINGS } from "../../shared/settings";
+import type { Bound } from "./engine.test.helper";
+import { DECISIONS_BINDINGS } from "./bindings/decisions.test.helper";
+import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
+import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
+import { PROFILES_ACTIONS, PROFILES_BINDINGS, PROFILES_LIBRARY_ACTIONS } from "./bindings/profiles.test.helper";
+import { PROFILES_YOURS_BINDINGS } from "./bindings/profiles-yours.test.helper";
+import { PROFILES_HELPERS_BINDINGS } from "./bindings/profiles-helpers.test.helper";
+import { ALIGNMENT_BINDINGS } from "./bindings/alignment.test.helper";
+import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
+import { MEMORY_BINDINGS } from "./bindings/memory.test.helper";
+import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
+import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
+import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
+import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
+import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
+import { THEMES_ACTIONS, THEMES_BINDINGS } from "./bindings/themes.test.helper";
+import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
+import { GENERAL_BINDINGS } from "./bindings/general.test.helper";
+import { VOICE_BINDINGS } from "./bindings/voice.test.helper";
+import { OUTREACH_BINDINGS } from "./bindings/outreach.test.helper";
+import { MCP_BINDINGS } from "./bindings/mcp-servers.test.helper";
+import { OUTREACH_ACTIONS } from "./bindings/outreach.test.helper";
+import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
+import { NOTIFICATIONS_ACTIONS, NOTIFICATIONS_BINDINGS } from "./bindings/notifications.test.helper";
+import { EXPERIMENTAL_BINDINGS } from "./bindings/experimental.test.helper";
+import { MODELS_ACTIONS, MODELS_BINDINGS } from "./bindings/models.test.helper";
+
+type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
+
+const pending = (why: string) => ({ pending: why });
+
+export const SERVER_BINDINGS: Table = {
+  ...ORGANIZATIONS_BINDINGS,
+  ...DECISIONS_BINDINGS,
+  ...OVERSEER_BINDINGS,
+  ...SUMMARIES_BINDINGS,
+  ...MEMORY_BINDINGS,
+  ...PROFILES_BINDINGS,
+  ...PROFILES_ACTIONS,
+  ...PROFILES_LIBRARY_ACTIONS,
+  ...PROFILES_YOURS_BINDINGS,
+  ...PROFILES_HELPERS_BINDINGS,
+  ...ALIGNMENT_BINDINGS,
+  ...SEARCH_BINDINGS,
+  ...EXTENSIONS_BINDINGS,
+  ...ACCOUNTS_BINDINGS,
+  ...MESH_BINDINGS,
+  ...PUBLIC_LINKS_BINDINGS,
+  ...THEMES_BINDINGS,
+  ...THEMES_ACTIONS,
+  ...KEYBOARD_BINDINGS,
+  ...GENERAL_BINDINGS,
+  ...MERGE_QUEUE_BINDINGS,
+  ...VOICE_BINDINGS,
+  ...OUTREACH_BINDINGS,
+  ...MCP_BINDINGS,
+  ...OUTREACH_ACTIONS,
+  ...MERGE_QUEUE_ACTIONS,
+  ...NOTIFICATIONS_BINDINGS,
+  ...NOTIFICATIONS_ACTIONS,
+  ...EXPERIMENTAL_BINDINGS,
+  ...MODELS_ACTIONS,
+  ...MODELS_BINDINGS,
+  "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
+  "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
+  "voice.setup": pending("a button: its effect and refusal"),
+  "voice.cancel-setup": pending("a button: its effect and refusal"),
+  "voice.repair": pending("a button: its effect and refusal"),
+  "voice.download-model": pending("a button: its effect and refusal"),
+};

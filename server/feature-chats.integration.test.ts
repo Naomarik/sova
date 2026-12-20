@@ -39,6 +39,8 @@ const fc = await import("./feature-chats");
 const { ownerAttention } = await import("./owner-attention");
 const { createShareApp } = await import("./share/routes");
 const { settled } = await import("./workspace-git");
+// A small message limit, copied into each chat as it starts, so a test can reach it.
+(await import("./baton-settings")).writeBatonSettings({ messagesMax: 2 });
 
 after(async () => {
   await disposeAllChats();
@@ -161,6 +163,15 @@ describe("feature request chats", () => {
     const home = (await (await get(`/api/i/${token}`)).json()) as { waiting: { conversation: string; feature?: boolean }[]; requests: { title: string; plan?: string }[] };
     assert.deepEqual(home.waiting.map((w) => [w.conversation, w.feature]), [[handle, true]]);
     assert.equal(home.requests.find((x) => x.title === "Online booking")?.plan, "planning");
+    // At its message limit the owner's next message is refused, as on a hand-off page (baton.ts budgetSpent); the
+    // count is put back for the tests after.
+    baton.noteMessage(sid, alp.id);
+    assert.deepEqual(baton.batonById(sid)!.row.budget, { messagesMax: 2, messagesUsed: 2 });
+    const spent = await post(`/api/i/${token}/c/${handle}/message`, { text: "One more." });
+    assert.equal(spent.status, 409);
+    // Its own words, said before the chat is opened (the statechart's lock would refuse it too, in others).
+    assert.deepEqual(await spent.json(), { code: "budget", error: "This chat has reached its message limit. The team has been told." });
+    assert.ok(baton.setBudgetUsed(sid, 1, 2));
   });
 
   test("Hide From is refused; only the owner agrees the plan; another holder's turn refuses the owner's message", async () => {

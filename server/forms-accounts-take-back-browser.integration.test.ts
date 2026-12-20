@@ -25,10 +25,11 @@ test("a moved login's row: absent with none moved, one take-back at a time with 
   const moved = page.getByTestId("claude-moved");
   await open();
   assert.equal(await moved.count(), 0);
-  assert.equal(await page.getByText("Logins moved to another Sova").count(), 0);
+  assert.equal(await page.getByRole("heading", { name: /logins moved/i }).count(), 0, "no moved-logins heading when none moved");
 
   writeFileSync(file, JSON.stringify({ version: 1, logins: { [ID]: { id: ID, email: "a@example.com", plan: "Pro", peer: "desk", peerLabel: "Desk", peerNode: "n-desk", at: Date.now(), group: "g" } } }));
   await open();
+  assert.equal(await page.getByRole("heading", { name: /logins moved/i }).count(), 1, "the moved-logins section is headed");
   assert.equal(await moved.getByText(/no longer linked/).count(), 1);
   assert.equal(await moved.getByRole("button").count(), 0, "no button that can only fail");
 
@@ -41,7 +42,9 @@ test("a moved login's row: absent with none moved, one take-back at a time with 
   const row = moved.locator(`[data-login="${ID}"]`);
   const button = row.getByRole("button");
   await button.click();
-  await until("it says it is working", async () => (await button.innerText()) === "Taking Back…" && (await button.getAttribute("aria-disabled")) === "true");
+  await until("it is working", async () => (await button.getAttribute("aria-busy")) === "true" && (await button.getAttribute("aria-disabled")) === "true" && (await row.getAttribute("aria-busy")) === "true");
+  // The busy sentence is asserted here once; the later busy checks assert the state (aria-busy/aria-disabled) only.
+  await until("the working button says it is taking back", async () => ((await button.innerText()) ?? "").replace(/\s+/g, " ").trim() === "Taking Back…");
   assert.equal(await row.getByText(/up to 3 minutes/).count(), 1);
   await button.click({ force: true });
   // Another change meanwhile: it saves, and its answer (which lists no moved login) leaves the row and its state.
@@ -49,13 +52,17 @@ test("a moved login's row: absent with none moved, one take-back at a time with 
   const on = await use.isChecked();
   await page.locator('[data-login="default"] .accounts-login-toggle').click();
   await until("the switch saved", async () => (await use.isChecked()) !== on && (await use.isEnabled()));
-  assert.equal(await button.innerText(), "Taking Back…");
+  assert.equal(await button.getAttribute("aria-busy"), "true", "still working after another change saved");
+  assert.equal(await button.getAttribute("aria-disabled"), "true", "still not pressable after another change saved");
+  assert.equal(await row.getAttribute("aria-busy"), "true", "the row stays busy after another change saved");
   await button.focus();
   await page.keyboard.press("Escape");
   await until("Settings closed", async () => (await moved.count()) === 0);
   await page.evaluate(() => void (location.hash = "#/settings/accounts/claude"));
   await moved.waitFor();
-  assert.equal(await button.innerText(), "Taking Back…", "still working once opened again");
+  assert.equal(await button.getAttribute("aria-busy"), "true", "still working once opened again");
+  assert.equal(await button.getAttribute("aria-disabled"), "true", "still not pressable once opened again");
+  assert.equal(await row.getAttribute("aria-busy"), "true", "the row stays busy once opened again");
   await button.click({ force: true });
   assert.equal(held.length, 1);
 

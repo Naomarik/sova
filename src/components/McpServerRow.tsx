@@ -19,8 +19,7 @@ import {
   stateTone,
   stateWord,
   UNPINNED,
-  WAITING_CHANGED,
-  WAITING_LEAD,
+  waitingLine,
 } from "../lib/mcp";
 import { clearWantedMcpRow, wantedMcpRow } from "../lib/mcp-link";
 import { Chip, Icon, trapFocus } from "./ui";
@@ -298,7 +297,7 @@ export function McpRow(props: {
         <div class="mcp-row-body">
           <Show when={waiting() && !refused()}>
             <div class="mcp-group">
-              <p class="mcp-line">{r().changed ? WAITING_CHANGED : WAITING_LEAD}</p>
+              <p class="mcp-line">{waitingLine(!!r().changed)}</p>
               <dl class="mcp-runs">
                 <Show when={r().entry.runs}>
                   {(x) => (

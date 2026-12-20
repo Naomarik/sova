@@ -7,6 +7,11 @@ import { bytes } from "./mesh-details";
 
 const [info, setInfo] = createSignal<ChatsFolderInfo | null>(null);
 export const chatsFolderInfo = info;
+/** Puts what the server answered as the folder's state now (the row's read; a render check's named state). */
+export const noteChatsFolder = (i: ChatsFolderInfo | null): void => void setInfo(i);
+
+/** Move Chats' question: the title of the dialog where the folder is chosen, above Move Chats and Cancel. */
+export const MOVE_CHATS_QUESTION = "Move your chats to this folder?";
 
 let inFlight: Promise<ChatsFolderInfo | null> | null = null;
 /** Read the folder again (the row, the dialog's progress, the chat list's warning share one answer). */

@@ -16,7 +16,7 @@ import {
   type OwnerRequestStatus,
 } from "../shared/project-assistant";
 import { attentionChanged } from "./attention-memo";
-import { assistantDefault } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 import { orgDir, OrgError, readIndex, readProjects } from "./orgs";
 
 /**
@@ -143,13 +143,13 @@ export function ownerOfConversation(orgId: string, sessionId: string): string | 
 /**
  * The one resolution every reader uses (§app.project-assistant/models): the project's override
  * (coding and gathering only, its powers' assistantModels), else the org's own pick, else the host's
- * default (Settings → Organizations). Null when none is set. `fallback` is the default as read now.
+ * default (Settings → Hand-off defaults). Null when none is set. `fallback` is the default as read now.
  */
 export function effectiveAssistantModel(
   orgId: string,
   kind: WorkKind,
   projectOverride?: WorkModels | null,
-  fallback: ModelPick | null = assistantDefault(),
+  fallback: ModelPick | null = batonInForce()["organizations.assistant-model"].value,
 ): { pick: ModelPick; source: AssistantModelSource } | null {
   const o = kind !== "reply" ? projectOverride?.[kind] : undefined;
   if (o) return { pick: o, source: "project" };

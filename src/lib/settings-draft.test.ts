@@ -1,17 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { MeshSettings, SummarizerSettings } from "../../shared/protocol";
-import { acceptMeshSave, meshChanges, meshDirty, meshDraft, meshDraftIssue, meshDraftOf, resetMeshDraft, sameMesh, setMeshDraft, setMeshSaved } from "./mesh-draft";
 import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEnabled, type ModelPolicy } from "./model-policy";
-import { createDraftStore, dirtyForms, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
-import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
+import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
-import "./decision-draft";
+import "./decisions-draft";
 import "./alignment-draft";
-import "./model-policy-draft";
+import "./mesh-draft";
+import "./models-draft";
 import "./overseer-draft";
 import "./profiles-draft";
-import "./summarizer-draft";
+import "./summaries-draft";
 
 interface Doc {
   a: number;
@@ -60,7 +58,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "alignment:Alignment", "profiles:Profiles", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Session titles", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");
@@ -71,13 +69,13 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
 test("dirtyForms names what holds edits; resetAllDrafts forgets every form", () => {
   resetAllDrafts();
   assert.deepEqual(dirtyForms(), []);
-  const saved: MeshSettings = { hostLabel: "laptop", sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null };
-  setMeshSaved(saved);
+  const s = createDraftStore<Doc, Doc>({ tab: "models", label: "Test Dirty", toDraft: (d) => ({ ...d }), same });
+  s.setSaved({ a: 1, b: 1 });
   assert.deepEqual(dirtyForms(), [], "loaded, unedited: nothing held");
-  setMeshDraft({ ...meshDraft()!, hostLabel: "desk" });
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Mesh"]);
+  s.setDraft({ a: 2, b: 1 });
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Test Dirty"]);
   resetAllDrafts();
-  assert.equal(meshDraft(), null);
+  assert.equal(s.draft(), null);
   assert.deepEqual(dirtyForms(), []);
 });
 
@@ -113,36 +111,30 @@ test("model policy: the same rules in any order or case; a rebase keeps the TUI'
   assert.deepEqual(rebasePolicy(off, p({ disabledModels: ["openai/a"] }), p({ disabledModels: ["openai/a"] })), off);
 });
 
-test("summaries: a slot the user left alone follows the file; Save waits for a whole, distinct chain", () => {
-  const haiku = { backend: "claude-code" as const, model: "haiku" };
-  const glm = { backend: "pi" as const, model: "zai/glm-5.3" };
-  const base: SummarizerSettings = { primary: haiku, fallback: null };
-  const fresh: SummarizerSettings = { primary: haiku, fallback: glm };
-  const mine: SummarizerSettings = { primary: { backend: "pi", model: "zai/glm-5.2" }, fallback: null };
-  assert.deepEqual(rebaseSummarizer(mine, base, fresh), { primary: mine.primary, fallback: glm });
-  assert.ok(sameSummarizer(rebaseSummarizer(base, base, fresh), fresh));
-  assert.ok(!summarizerComplete({ primary: { backend: "pi", model: "" }, fallback: null }), "a blank model");
-  assert.ok(!summarizerComplete({ primary: haiku, fallback: haiku }), "a fallback that is its own primary");
-  assert.ok(summarizerComplete({ primary: haiku, fallback: null }));
+
+
+test("the footer's forms follow the rail: Frame's page list order, then name within a screen", async () => {
+  const { PAGES } = await import("./settings/pages/index");
+  const rail = PAGES.map((p) => p.id as string);
+  const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
+  const order = real.map((f) => rail.indexOf(f.tab));
+  assert.ok(order.every((i) => i >= 0), `a form's tab isn't in the rail: ${real.map((f) => f.tab)}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), `forms not in rail order: ${real.map((f) => f.tab).join(", ")}`);
 });
 
-test("mesh: a save sends only the fields and sync categories that changed; a blank name can't be saved", () => {
-  const saved: MeshSettings = { hostLabel: "laptop", sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null, loginKinds: "all" };
-  const d = meshDraftOf(saved);
-  assert.deepEqual(meshChanges(d, saved), {});
-  assert.ok(sameMesh({ ...d, hostLabel: " laptop ", frontDoor: "  " }, saved), "spaces alone are no change");
-  assert.deepEqual(meshChanges({ ...d, hostLabel: " desk ", sync: { ...d.sync, themes: false } }, saved), { hostLabel: "desk", sync: { themes: false } });
-  assert.deepEqual(meshChanges({ ...d, frontDoor: "https://sova.example" }, saved), { frontDoor: "https://sova.example" });
-  assert.deepEqual(meshChanges({ ...d, loginKinds: "api-keys" }, saved), { loginKinds: "api-keys" });
-  assert.deepEqual(meshChanges(meshDraftOf({ ...saved, frontDoor: "https://x" }), { ...saved, frontDoor: "https://x" }), {});
-  assert.deepEqual(meshChanges({ ...meshDraftOf({ ...saved, frontDoor: "https://x" }), frontDoor: "" }, { ...saved, frontDoor: "https://x" }), { frontDoor: null }, "cleared: null");
-  assert.equal(meshDraftIssue({ ...d, hostLabel: "  " }), "This host needs a name.");
-  assert.equal(meshDraftIssue(d), null);
-  resetMeshDraft();
-  setMeshSaved(saved);
-  setMeshDraft({ ...meshDraft()!, hostLabel: "desk" });
-  assert.equal(meshDirty(), true);
-  acceptMeshSave({ ...saved, hostLabel: "desk" });
-  assert.equal(meshDirty(), false);
-  resetMeshDraft();
+test("the footer's words: each form named as unsaved, the last save confirmed, a failure beside a partial save, a problem, saving, and nothing", () => {
+  const form = (label: string) => ({ label });
+  const base = { saving: false, dirty: [], problem: null, failed: [], lastSaved: [] };
+  // The four screens whose save-and-reload browser cases retired (General's Updates, Alignment,
+  // Notifications, Public links' visitor logging): their footer words are the page model's, pure here.
+  for (const label of ["Updates", "Alignment", "Phone Notifications", "Visitor logging"]) {
+    assert.equal(footerStatus({ ...base, dirty: [form(label)] }), `Unsaved: ${label}`, label);
+    assert.equal(footerStatus({ ...base, lastSaved: [form(label)] }), `Saved ${label}.`, label);
+  }
+  assert.equal(footerStatus({ ...base, dirty: [form("Models"), form("Request limits")] }), "Unsaved: Models, Request limits", "forms in the order given");
+  assert.equal(footerStatus({ ...base, lastSaved: [form("Models")], failed: [form("Delegate")] }), "Saved Models; Delegate failed.");
+  assert.equal(footerStatus({ ...base, failed: [form("Delegate")] }), "Delegate failed.");
+  assert.equal(footerStatus({ ...base, saving: true, dirty: [form("Updates")], problem: "Updates: bad" }), "Saving…", "saving first");
+  assert.equal(footerStatus({ ...base, dirty: [form("Updates")], problem: "Updates: bad", failed: [form("Delegate")] }), "Updates: bad", "the first problem names what holds Save");
+  assert.equal(footerStatus(base), "", "nothing to say");
 });

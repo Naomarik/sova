@@ -1,0 +1,27 @@
+/* Settings → Themes' card grid (Kit 146's CompositeGrid, src/components/form/composite-grid.tsx): today's grid of
+   preview cards — as many columns as the panel fits (one at phone width), each card carrying the meta line, the
+   5-swatch strip and the Aa 0x1F sample in the theme's own faces. The kit's .choice rules draw the card's outline,
+   selected tint and radio dot; the broken file stays listed, dimmed and not clickable. */
+.settings-modal .composite-grid-list {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-items: start;
+}
+.settings-modal .composite-grid-card { align-items: flex-start; }
+.settings-modal .composite-grid-card .toggle-box { margin-top: 2px; }
+.settings-modal .composite-grid-broken { cursor: not-allowed; opacity: 0.6; }
+.settings-modal .choice-grid-body { display: flex; flex-direction: column; min-width: 0; width: 100%; }
+.settings-modal .settings-theme-card-body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; width: 100%; }
+
+/* The selected card's check mark (today's card and J): drawn through Kit 146's body slot when the option is the
+   list's checked one; positioned at the card's top-right like today's .settings-theme-check. */
+.settings-modal .composite-grid-card { position: relative; }
+.settings-modal .settings-theme-check {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent);
+  visibility: visible;
+  pointer-events: none;
+}

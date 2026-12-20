@@ -5320,6 +5320,39 @@ test("mode: pi and another backend's workers get the parent's worker prompt last
 	} finally { await h.close(); }
 });
 
+test("mode: each spawn asks for the worker modes again, so what changed since the last announcement reaches the next worker; with no one answering, the last announcement stands", async () => {
+	// What the engine would answer now: a setting saved since load (the plan hand-off's file) changes it, with no announcement.
+	const bus = eventBus();
+	let now: ModeWorkerEvent = SPEC_OFF;
+	let asked = 0;
+	bus.on(MODE_WORKER_DISCOVER_EVENT, (d: any) => { if (d?.version === 1) { asked++; bus.emit(MODE_WORKER_EVENT, now); } });
+	const h = harness(bus);
+	try {
+		await h.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(h.workers[0].systemPrompt, "BRIEF", "as announced at load");
+		now = SPEC_ON;
+		const before = asked;
+		await h.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(asked, before + 1, "asked once more, at the spawn");
+		assert.equal(h.workers[1].systemPrompt, `BRIEF\n\n${WORKER_BLOCK}`, "the answer given at the spawn, read before the batch takes its snapshot");
+		assert.equal(h.workers[0].systemPrompt, "BRIEF", "a running worker keeps what it started with");
+	} finally { await h.close(); }
+
+	// A plain pi terminal: nothing answers the ask, and each spawn takes the newest announcement, exactly as before.
+	const quiet = eventBus();
+	const asks: unknown[] = [];
+	quiet.on(MODE_WORKER_DISCOVER_EVENT, (d) => asks.push(d));
+	const q = harness(quiet);
+	try {
+		await q.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(q.workers[0].systemPrompt, "BRIEF", "no announcement: the brief alone");
+		quiet.emit(MODE_WORKER_EVENT, SPEC_ON);
+		await q.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(q.workers[1].systemPrompt, `BRIEF\n\n${WORKER_BLOCK}`, "the newest announcement");
+		assert.deepEqual(asks, [{ version: 1 }, { version: 1 }, { version: 1 }], "the same ask as at load, once per spawn: no new event or payload");
+	} finally { await q.close(); }
+});
+
 test("mode: the worker modes are asked for at load; a remote claude-code worker gets its brief, then the block", async () => {
 	const bus = eventBus();
 	let asked = 0;

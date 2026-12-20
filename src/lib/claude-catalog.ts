@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, on, type ResourceReturn } from "solid-js";
+import { createEffect, createResource, createRoot, createSignal, getOwner, on, onCleanup, type ResourceReturn } from "solid-js";
 import type { DelegateOptions } from "../../shared/protocol";
 import { mergeClaudeCatalog } from "../../pi-config/extensions/claude-code/catalog.ts";
 import { getClaudeCatalog, getDelegateOptions } from "./api";
@@ -21,12 +21,37 @@ export const LAST_KNOWN_LIST_LINE = "Showing the last known Claude models: Sova 
  * while the tab is open: when the Claude list changes it's read again and the rows take it in place,
  * never reading "Checking…" meanwhile, and a read that fails leaves the rows as they are. Call it in
  * a component's setup.
+ *
+ * One live read per mounted reader: every caller under a live owner (the kit's model rows, and a screen
+ * whose couldn't-check banner follows the same list) takes the same resource and makes one request;
+ * the last owner to go disposes of it, and the next screen reads afresh.
  */
+let sharedOptions: { resource: ResourceReturn<DelegateOptions>; holders: number; dispose: () => void } | null = null;
 export function liveDelegateOptions(): ResourceReturn<DelegateOptions> {
-  const resource = createResource(getDelegateOptions);
-  const { mutate } = resource[1];
-  createEffect(on(changes, () => void getDelegateOptions().then((next) => mutate(() => next), () => undefined), { defer: true }));
-  return resource;
+  if (!sharedOptions) {
+    let resource!: ResourceReturn<DelegateOptions>;
+    let dispose!: () => void;
+    createRoot((d) => {
+      dispose = d;
+      resource = createResource(getDelegateOptions);
+      const { mutate } = resource[1];
+      createEffect(on(changes, () => void getDelegateOptions().then((next) => mutate(() => next), () => undefined), { defer: true }));
+    });
+    sharedOptions = { resource, holders: 0, dispose };
+  }
+  const held = sharedOptions;
+  held.holders++;
+  if (getOwner()) {
+    onCleanup(() => {
+      if (sharedOptions !== held) return;
+      held.holders--;
+      if (held.holders === 0) {
+        sharedOptions = null;
+        held.dispose();
+      }
+    });
+  }
+  return held.resource;
 }
 
 /**

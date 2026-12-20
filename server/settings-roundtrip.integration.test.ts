@@ -279,7 +279,8 @@ const ROWS: Row[] = [
     name: "Mesh",
     get: "/api/mesh/settings",
     put: "/api/mesh/settings",
-    settingsOf: (r) => r,
+    // `inForce` is the row's read-only answer beside the settings (rule R3), not a saved field.
+    settingsOf: ({ inForce: _, ...r }) => r,
     expand: ["sync"],
     fields: {
       hostLabel: { value: "test-box" },

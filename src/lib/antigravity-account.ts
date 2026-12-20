@@ -1,8 +1,9 @@
 import { ANTIGRAVITY_MIN_VERSION, type AntigravityInfo, type AntigravityStatus, type AntigravityUsageBucket } from "../../shared/antigravity";
 import type { UsageWindow } from "../../shared/protocol";
-import type { Tone } from "../components/ui";
 import { meterReset } from "./insights";
 import { relativeTime } from "./format";
+import { antigravityChip } from "./antigravity-chip";
+export { antigravityChip };
 
 /**
  * Settings → Accounts → Antigravity's words (§app/antigravity-provider): what agy answered about itself, as a chip,
@@ -10,26 +11,6 @@ import { relativeTime } from "./format";
  */
 
 export const ANTIGRAVITY_INTRO = "Sova asks Google's Antigravity program (agy) whether you're signed in. It never reads the sign-in itself.";
-
-/** The tab's mark and the section's chip. */
-export function antigravityChip(status: AntigravityStatus | null | undefined): { text: string; tone: Tone | undefined } {
-  switch (status?.state) {
-    case "signed-in":
-      return { text: "Signed in", tone: "success" };
-    case "not-signed-in":
-      return { text: "Not signed in", tone: undefined };
-    case "not-installed":
-      return { text: "Not installed", tone: undefined };
-    case "too-old":
-      return { text: "Update Antigravity", tone: "warn" };
-    case "error":
-      return { text: "Couldn't check", tone: "error" };
-    case "off":
-      return { text: "Off", tone: undefined };
-    default:
-      return { text: "Not checked yet", tone: undefined };
-  }
-}
 
 /** The one line that says what to do, or null when nothing needs doing. Commands are marked with backticks. */
 export function antigravityLine(status: AntigravityStatus | null | undefined): string | null {

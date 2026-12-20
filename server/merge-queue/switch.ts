@@ -1,6 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
+import { inForce } from "../../shared/settings/in-force";
+import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import { servedKey } from "./served-key";
 import { projectKey } from "./store";
 import { stateRoot } from "../state-root";
@@ -11,7 +14,8 @@ import { stateRoot } from "../state-root";
  * effect at once and commits nothing. A project with no file is on: only turning it off writes one, and turning it
  * back on removes it.
  *
- * Only this server writes the file, so what it last wrote is kept in memory; the file is the answer after a restart.
+ * The file is the answer at every read: an edit made outside this server's QueueSwitch (a hand edit, another server
+ * on the same state root) is seen at the next read, not only after a restart.
  */
 
 export const SWITCH_FILE = "switch.json";
@@ -23,8 +27,33 @@ interface SwitchFile {
   at: string;
 }
 
+/** The switch document as the file holds it (parsed JSON), or undefined when missing or unreadable. */
+function switchDoc(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The switch file of `root` (a main checkout) under `base` (the queue's records folder). */
+const switchFileOf = (base: string, root: string): string => join(base, projectKey(servedKey(root)), SWITCH_FILE);
+
+/** Settings → Merge Queue's read point answer for a project's switch: its value, what is stored and why. */
+export type MergeQueueSwitchInForce = InForceOf<"merge-queue.on">;
+
+/**
+ * The one read point of Settings → Merge Queue's switch (rule R3): `merge-queue.on` from this computer's switch file
+ * (`<base>/<project key>/switch.json`), read afresh at every call through the shared in-force rule. No file, an
+ * unreadable or refused one, or a file holding no usable `on` holds the default on (true); a version 1 file saying
+ * on false or true is stored. QueueSwitch.isOn and offSince answer through the same read.
+ */
+export function queueSwitchInForce(root: string, base: string = join(stateRoot(), "merge-queue")): MergeQueueSwitchInForce {
+  const doc = switchDoc(switchFileOf(base, root));
+  return { "merge-queue.on": inForce(MERGE_QUEUE["merge-queue.on"], { doc }) };
+}
+
 export class QueueSwitch {
-  private readonly known = new Map<string, boolean>();
   constructor(
     /** The queue's records folder (`<state root>/merge-queue`). */
     private readonly base: string,
@@ -37,30 +66,14 @@ export class QueueSwitch {
 
   /** The merge queue of `root` (a main checkout) is switched on here. No file, or one that doesn't parse: on. */
   isOn(root: string): boolean {
-    const key = servedKey(root);
-    const hit = this.known.get(key);
-    if (hit !== undefined) return hit;
-    let on = true;
-    try {
-      const raw = JSON.parse(readFileSync(this.fileOf(key), "utf8")) as Partial<SwitchFile>;
-      on = !(raw?.v === 1 && raw.on === false);
-    } catch {
-      on = true;
-    }
-    this.known.set(key, on);
-    if (this.known.size > 500) for (const k of [...this.known.keys()].slice(0, 250)) this.known.delete(k);
-    return on;
+    return queueSwitchInForce(root, this.base)["merge-queue.on"].value;
   }
 
   /** When it was turned off (ISO 8601); undefined while on. */
   offSince(root: string): string | undefined {
     if (this.isOn(root)) return undefined;
-    try {
-      const raw = JSON.parse(readFileSync(this.fileOf(servedKey(root)), "utf8")) as Partial<SwitchFile>;
-      return typeof raw.at === "string" ? raw.at : undefined;
-    } catch {
-      return undefined;
-    }
+    const raw = switchDoc(this.fileOf(servedKey(root))) as Partial<SwitchFile> | undefined;
+    return typeof raw?.at === "string" ? raw.at : undefined;
   }
 
   /** Turn the queue of `root` on or off; true: it changed. */
@@ -76,13 +89,7 @@ export class QueueSwitch {
       writeFileSync(tmp, `${JSON.stringify(data)}\n`, { mode: 0o600 });
       renameSync(tmp, file);
     }
-    this.known.set(key, on);
     return true;
-  }
-
-  /** Forget what was read (tests; a state root moved). */
-  forget(): void {
-    this.known.clear();
   }
 }
 

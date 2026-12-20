@@ -3,6 +3,7 @@
 // be tested against the state it must NOT be said in — a button that offers to save what is already
 // saved is the case this exists to rule out.
 
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { ModeInfo, ProjectMinorInfo, ProjectMinorTool } from "../../shared/protocol";
 
 /** A mode as the footer reads it: this chat's, or the default's. The same three fields
@@ -40,7 +41,7 @@ export function savableMode(m: ShownMode): ShownMode {
 export const SCRATCH_FOOT_NOTE = "Scratch sessions start without Delegate, align and spec.";
 
 /** Where the default is chosen, named when this chat's profile isn't it. */
-export const CHOOSE_DEFAULT_NOTE = "Choose the default in Settings → Profiles.";
+export const CHOOSE_DEFAULT_NOTE = `Choose the default in ${settingsPath("profiles")}.`;
 
 /** What the foot knows about new chats, from the server's listing (`newChats`). */
 export interface FootFacts {

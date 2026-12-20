@@ -8,7 +8,7 @@ import type { WorkerSession } from "../../shared/chat-runtime";
 import { createSessionFile, mintSessionId, type NewSessionFile } from "../harness/pi/state";
 import { emitChatNews } from "../chat-home-events";
 import { sessionsChanged } from "../list-generation";
-import { chatHomesOn } from "../web-settings";
+import { webInForce } from "../web-settings";
 import { abandonNewHome, chatHome, ensureChatHome, hasHome, homeIdOfPath, homeSessionsDir, homesRoot, homesRootAvailable, isHomeSessionFile, noteHomeArrived } from "./root";
 import { appendChange } from "./changes";
 import { moveHold } from "./move-root";
@@ -22,7 +22,7 @@ export interface NewChatPlace {
  * A new chat's id and conversations folder: its home, made now, while the switch is on; null (pi's folder for its cwd,
  * as before homes) while it is off. `id`: a caller that minted the chat's id already.
  */
-export function newChatPlace(cwd: string, id?: string, on: boolean = chatHomesOn()): NewChatPlace | null {
+export function newChatPlace(cwd: string, id?: string, on: boolean = webInForce()["general.chat-homes"].value): NewChatPlace | null {
   if (!on || !homesRootAvailable()) return null;
   // While a Chats folder move runs, no chat is made in either folder (§app.chat-homes/chats-folder).
   const held = moveHold();
@@ -36,7 +36,7 @@ export function newChatPlace(cwd: string, id?: string, on: boolean = chatHomesOn
  * A new chat's session file (createSessionFile), in its own home while the switch is on. A home made for a file that
  * then fails is undone (abandonNewHome), so a refused or failed create leaves no empty home behind.
  */
-export function createNewChatFile(opts: Omit<NewSessionFile, "sessionsDir">, on: boolean = chatHomesOn()): { path: string; id: string } {
+export function createNewChatFile(opts: Omit<NewSessionFile, "sessionsDir">, on: boolean = webInForce()["general.chat-homes"].value): { path: string; id: string } {
   const place = newChatPlace(opts.cwd, opts.id, on);
   let made: { path: string; id: string };
   try {
@@ -76,7 +76,7 @@ export function registerArrivedHome(id: string): boolean {
 }
 
 /** For a fork: the folder for the fork's freshly minted id (its own home), or undefined while the switch is off. */
-export function newChatPlacer(on: boolean = chatHomesOn()): ((id: string) => string) | undefined {
+export function newChatPlacer(on: boolean = webInForce()["general.chat-homes"].value): ((id: string) => string) | undefined {
   if (!on || !homesRootAvailable()) return undefined;
   return (id) => {
     const held = moveHold();

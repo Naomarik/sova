@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { ChatClaudeLogin, ClaudeAccountsInfo, ClaudeLoginIdentity, ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
 import { accountGroups, loginName, type LoginFacts } from "./claude-login-groups";
 import { holderBlock } from "./claude-pool";
@@ -89,7 +90,7 @@ export function composerLogin(
   // Before the first record, the login may come from the chat's project or its organization (§app.claude-logins/project-login).
   const from = login.source === "project" ? "set for this project" : login.source === "org" ? "set for this project's organization" : "first ready on this device";
   const how = login.recorded ? "This chat runs on this Claude login" : `This chat starts on this Claude login (${from})`;
-  return { text, avatar, title: `${how}: ${who}. Order and standing: Settings → Accounts.`, label: `Claude login: ${text}`, pending: false };
+  return { text, avatar, title: `${how}: ${who}. Order and standing: ${settingsPath("accounts")}.`, label: `Claude login: ${text}`, pending: false };
 }
 
 // ---- The login panel (§app.claude-logins/switch-login) ------------------------------------------

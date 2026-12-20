@@ -3,6 +3,7 @@
 // action bumps `mergeChanged`, which the session view reads to reload the worktree rows and the tab
 // reads to read the queue again, so the modal, the pane and the tab agree.
 import { createSignal } from "solid-js";
+import { noteMergeChanged } from "./merge-queue-change";
 import type { MergeAnswer, MergeCard, MergeReport, ReviewCard as MergeReviewCard } from "../../shared/merge-queue";
 import type { VerbResult } from "../../shared/project-contract";
 import { fixFailure, type LandingRouteResult, runMergeVerb, startDryRun, stopDryRun } from "./api";
@@ -10,10 +11,7 @@ import type { MergeEntry, MergeQueueView } from "./merge-queue-types";
 import { cardActionRoute } from "./merge-queue-card";
 import { landAllBody } from "./land-all";
 
-const [changed, setChanged] = createSignal(0);
-/** Bumped after every action and on the feed's `merge_queue` frame: readers reload on it. */
-export const mergeChanged = changed;
-export const noteMergeChanged = () => setChanged((n) => n + 1);
+export { mergeChanged, noteMergeChanged } from "./merge-queue-change";
 
 const [feed, setFeed] = createSignal<{ project: string; view: MergeQueueView } | null>(null);
 /** The latest view the session feed pushed (`merge_queue`), for the tab of that project. */

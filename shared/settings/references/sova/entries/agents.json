@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 9,
+      "id": "agents.cpu-ceiling",
+      "index": "- agents.cpu-ceiling: Agents' CPU ceiling.",
+      "reference": "Agents' CPU ceiling (agents.cpu-ceiling): At most how many of this computer's cores all agents together may use: chats, their background jobs, project services and the merge queue's and releases' checks (with the page build after a landing). Linux and macOS, and only when Sova runs as its installed service; elsewhere the setting can't be changed.\nWhere: ~s/agent-cpu.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → General (Agents' CPU).\nPropose: {setting: \"sova\", id: \"agents.cpu-ceiling\", value: a whole number of cores, 1 to this computer's count, or null for no ceiling}\nNeeds the person's approval: never\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Agents' CPU ceiling",
+        "file": "~s/agent-cpu.json",
+        "summary": "At most how many of this computer's cores all agents together may use: chats, their background jobs, project services and the merge queue's and releases' checks (with the page build after a landing). Linux and macOS, and only when Sova runs as its installed service; elsewhere the setting can't be changed.",
+        "value": "a whole number of cores, 1 to this computer's count, or null for no ceiling",
+        "grant": null,
+        "sync": null,
+        "live": "at once",
+        "screen": "Settings → General (Agents' CPU)"
+      }
+    }
+  ]
+}

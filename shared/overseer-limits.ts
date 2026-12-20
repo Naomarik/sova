@@ -4,7 +4,8 @@
  * the same words (shared/form-rules.ts).
  */
 import type { TextRule, WholeRule } from "./form-rules";
-import type { OverseerCaps } from "./protocol";
+import type { OverseerCaps, OverseerQuickAction, WorkerChoice } from "./protocol";
+import { latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
 
 export const CAP_MAX = 1000;
 export const QUICK_ACTIONS_MAX = 12;
@@ -59,3 +60,24 @@ export const PAIR_NOTES_LABEL = {
 };
 export const PAIR_NOTES_RULE: WholeRule = { kind: "whole", label: PAIR_NOTES_LABEL.label, min: 1, max: PAIR_NOTES_MAX };
 export const EXTRA_PROMPT_RULE: TextRule = { kind: "text", label: "Extra instructions", max: EXTRA_PROMPT_MAX };
+
+/** The exploratory agent sova_idea `explore` launches: the Claude catalog's current Opus through Claude Code. */
+export const defaultExplorer = (): WorkerChoice => ({ backend: "claude-code", model: latestClaude("opus").id, effort: "medium" });
+
+/** The quick actions Sova ships (version 2 of the settings file). */
+export const DEFAULT_QUICK_ACTIONS: OverseerQuickAction[] = [
+  {
+    id: "get-moving",
+    label: "Get Things Moving",
+    description: "Every session stuck on a next step, checked now, on one card. Nothing is sent until you apply.",
+    prompt:
+      "Get things moving. Find every session from the last few days that is stuck on a next step: waiting on my go-ahead, ready to land, a failed check, a finished plan not yet built, a merge conflict, or an error that stopped its turn. Check each one now: its last reply, its branch and merge state, its last check (passed or failed, before or after the newest commit), and its open questions with their recommendations. Drop anything that has merged or moved on, and rebuild the card if a session changes while you work. Then give me one card, one row per session, under a section for why it is stuck: what it is, why it's stuck, and the exact message your Go sends. Default each row to your recommendation, and default risky ones (conflicts, publishing, failures unrelated to the work) to Not Yet. A row with a real choice gets its own options. Sessions that only wait on their own questions go in a list under the card with your recommendations, not on the card. Send nothing until I apply.",
+  },
+  {
+    id: "tidy",
+    label: "Tidy Up",
+    description: "Finished and stale sessions sorted onto one card to archive or keep. Nothing is archived until you apply.",
+    prompt:
+      "Tidy up. Look at every session started in Sova that isn't archived, and check each one now: its last reply, its branch and merge state, uncommitted changes, open questions, and whether anything is running in it. Sort them into sections. Done: the work merged, or the research or answer was delivered. Stale: it went nowhere (paused, no work done, idle with nothing built). Worth Keeping: unmerged work, uncommitted changes, open questions, or anything still running. Then give me one card, one row per session, under its section. Each row's note says what it was, what state it's in and why archiving fits, or, under Worth Keeping, what archiving would put at risk. Rows under Done and Stale default to Archive, rows under Worth Keeping to Keep. On a Done row whose work merged, offer Archive & Remove Worktree and default to it. Leave out sessions open in a terminal or working right now, and say how many you left out and why. Archive nothing until I apply.",
+  },
+];

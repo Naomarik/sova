@@ -7,6 +7,7 @@ import type { LinkInboxRecord, LinkMemberRef, LinkOffer, LinkOfferRecipient, Lin
 import type { MeshInfoView as MeshInfo } from "../../shared/mesh-access";
 import type { Tone } from "../components/ui";
 import { duration, thousands } from "./format";
+import { selfNameOf } from "./mesh";
 import { bytes } from "./mesh-details";
 
 /** Where the page reaches a member: `host` is a peer id of the host serving the page (null = the
@@ -58,7 +59,7 @@ export function linkHostLabel(
   mesh: Pick<MeshInfo, "self" | "peers"> | null | undefined,
 ): string {
   if (!row.self && mesh) {
-    if (mesh.self.nodeId && mesh.self.nodeId === row.nodeId) return mesh.self.label || mesh.self.hostname || row.hostLabel;
+    if (mesh.self.nodeId && mesh.self.nodeId === row.nodeId) return selfNameOf(mesh) || row.hostLabel;
     const peer = mesh.peers.find((p) => p.nodeId === row.nodeId);
     if (peer?.label) return peer.label;
   }

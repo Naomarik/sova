@@ -10,7 +10,8 @@ export const SHOW_SUMMARIES_KEY = "sova:show-summaries";
 /** On unless this browser stored exactly "false": anything else — missing, junk — is the default. */
 export const parseShowSummaries = (stored: string | null): boolean => stored !== "false";
 
-function readStored(): boolean {
+/** This browser's stored switch, read afresh from storage (never the signal): the form's read and a page's first load. */
+export function readShowSummaries(): boolean {
   try {
     return parseShowSummaries(readKey(localStorage, SHOW_SUMMARIES_KEY));
   } catch {
@@ -19,7 +20,7 @@ function readStored(): boolean {
   }
 }
 
-const [showSummaries, setShow] = createSignal(readStored());
+const [showSummaries, setShow] = createSignal(readShowSummaries());
 /** Read by the sidebar's rows; written only from the settings dialog spec's General tab. */
 export { showSummaries };
 

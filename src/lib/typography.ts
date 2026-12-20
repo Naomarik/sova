@@ -73,8 +73,11 @@ export const TYPOGRAPHY_KEY = "sova:typography";
 /** True when nothing is overridden: the theme's own faces are what's on screen. */
 export const isThemeDefault = (t: Typography): boolean => t.text === null && t.mono === null;
 
+/** A plain JSON object (not null, not an array). */
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
 /**
- * The stored string → a choice. Tolerant in the one direction that matters: anything that is not
+ * The stored string → a choice. Tolerant in the one direction that matters — anything that is not
  * an id from the catalogue reads as "no choice" for that kind, so a renamed or removed face, a
  * hand-edited value, or a stack string from some earlier idea can never reach a custom property.
  */
@@ -86,8 +89,8 @@ export function parseTypography(raw: string | null | undefined): Typography {
   } catch {
     return NO_TYPOGRAPHY;
   }
-  if (data === null || typeof data !== "object" || Array.isArray(data)) return NO_TYPOGRAPHY;
-  const v = data as Record<string, unknown>;
+  if (!isRecord(data)) return NO_TYPOGRAPHY;
+  const v = data;
   const pick = (kind: FontKind, value: unknown) => (typeof value === "string" ? (fontById(kind, value)?.id ?? null) : null);
   return { text: pick("text", v.text), mono: pick("mono", v.mono) };
 }
@@ -180,7 +183,7 @@ export function parseTextSize(raw: string | null | undefined): TextSize {
   return raw === "small" || raw === "large" || raw === "medium" ? raw : DEFAULT_TEXT_SIZE;
 }
 
-/** Null when there is nothing to store: Medium removes the key, as Theme default does for fonts. */
+/** Null when there is nothing to store: Medium removes the key, like Theme default does for fonts. */
 export const serializeTextSize = (size: TextSize): string | null => (size === DEFAULT_TEXT_SIZE ? null : size);
 
 /** Half-pixel rounding, as the tables above use. */

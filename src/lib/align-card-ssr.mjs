@@ -22,7 +22,7 @@ const babel = req(req.resolve("@babel/core", { paths: [viteSolid] }));
 const solid = req(req.resolve("babel-preset-solid", { paths: [viteSolid] }));
 
 // A specifier never holds whitespace: compiled template text such as `' from '` is not an import.
-const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\s]+)\2/g;
+const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*(?:\/\*\s*(?:user-action|on-open:\s*one-of\s+[\w.-]+)\s*\*\/\s*)?|\bimport\s+)(["'])([^"'\s]+)\2/g;
 const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", "/index.tsx", "/index.ts"];
 
 /**

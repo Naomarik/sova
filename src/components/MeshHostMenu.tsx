@@ -1,7 +1,7 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { fetchMeshResync } from "../lib/api";
 import { connectedCount, hostTone, openMeshDetails } from "../lib/mesh-details";
-import { meshPeers, meshState, peerReading, peerUnavailable, SELF_FILTER } from "../lib/mesh";
+import { meshPeers, selfLabel, SELF_FILTER, peerReading, peerUnavailable } from "../lib/mesh";
 import type { HostReading } from "../lib/mesh-compat";
 import { jobRunning, type MeshResync, RESYNC_POLL_MS, resyncNote, resyncView } from "../lib/mesh-resync";
 import { pollReads } from "../lib/request-gate";
@@ -35,7 +35,7 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
   let trigger!: HTMLButtonElement;
   let menu!: HTMLDivElement;
 
-  const selfName = () => meshState()?.self.label || meshState()?.self.hostname || "This host";
+  const selfName = () => selfLabel();
   const options = (): Option[] => [
     { value: null, label: "All hosts" },
     { value: SELF_FILTER, label: selfName(), state: "self" },

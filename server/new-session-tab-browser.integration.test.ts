@@ -158,6 +158,9 @@ before(async () => {
   await ctx.exposeBinding("nsHeard", ({ frame }, data: Record<string, unknown>) => void heard.push({ frame, data, at: Date.now() }));
   await ctx.addInitScript(OBSERVE);
   page = await ctx.newPage();
+  // Fake clock, flowing naturally: the ack-timeout tests advance it by exact amounts (runFor) instead of waiting
+  // out real 2 s limits.
+  await page.clock.install();
   if (keptTmpdir === undefined) delete process.env.TMPDIR;
   else process.env.TMPDIR = keptTmpdir;
 }, { timeout: 240_000 });
@@ -291,22 +294,22 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     const a = await startFromTab(true);
     assert.equal(a.result.data.ok, true, JSON.stringify(a.result.data));
     await ack(a.frame, "not-this-request");
-    // Shorter than the limit: what this proves is that nothing closes before the right ack.
-    await page.waitForTimeout(Math.max(0, a.result.at + 600 - Date.now()));
+    // 600 ms of page time, under the limit: what this proves is that nothing closes before the right ack.
+    await page.clock.runFor(600);
     assert.equal(await dialog().count(), 1, "still open, waiting for the ack");
     assert.equal((await mainButton().textContent())?.trim(), "Opening…");
     assert.equal(await mainButton().getAttribute("aria-busy"), "true");
     await ack(a.frame, a.result.data.id);
-    // Well inside what is left of the limit (about 1.4 s): the ack closed it, not the time limit.
+    // Well inside what is left of the limit: the ack closed it, not the time limit.
     await dialog().waitFor({ state: "detached", timeout: 800 });
     await until("the chat opened", async () => page.url().includes("#/s/"), 15_000);
 
     // Never acked: open while the limit runs, then closed and the chat opened anyway.
     const b = await startFromTab(true);
-    await page.waitForTimeout(Math.max(0, b.result.at + START_ACK_TIMEOUT_MS - 500 - Date.now()));
+    await page.clock.runFor(START_ACK_TIMEOUT_MS - 500);
     assert.equal(await dialog().count(), 1, "open until the limit");
+    await page.clock.runFor(600);
     await dialog().waitFor({ state: "detached", timeout: 10_000 });
-    assert.ok(Date.now() - b.result.at >= START_ACK_TIMEOUT_MS - 500);
     await until("the chat opened", async () => page.url().includes("#/s/"), 15_000);
   });
 
@@ -538,10 +541,13 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
       await own.locator("#start-here").click();
       await page.evaluate(() => (location.hash = "#/"));
       await until("left its page", async () => (await page.locator("iframe.ext-frame").count()) === 0);
+      const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/sessions" && r.request().method() === "POST", { timeout: 15_000 });
       release();
       await until("the session was made", async () => created, 15_000);
-      // From the answer, longer than the wait for an ack that can't come: a start that still opened would have by now.
-      await page.waitForTimeout(START_ACK_TIMEOUT_MS + 500);
+      await answered;
+      // Past the whole ack wait in page time: a start that still opened would have by now.
+      await page.clock.runFor(START_ACK_TIMEOUT_MS + 500);
+      await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
       assert.match(page.url(), /#\/$/, "the person stays where they went");
     } finally {
       await page.unroute(creates);
@@ -616,7 +622,8 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     await page.goto("about:blank");
     await page.goto(`${s.base}/#/settings/extensions`);
     await page.getByRole("button", { name: "Add Extension" }).click();
-    const pick = page.locator('[role="dialog"][aria-labelledby="ext-pick-title"]');
+    // The rebuilt Extensions screen draws the add flow inline: its folder step is a named group, not a dialog.
+    const pick = page.getByRole("group", { name: "Choose the extension's folder" });
     // It opens at home (the scratch root's home): up one folder to the scratch root.
     await pick.locator(".folder-picker").waitFor({ timeout: 15_000 });
     await pick.locator(`[role="option"][title="${join(s.scratch, "home")}"], .folder-crumb-current`).first().waitFor({ timeout: 15_000 });

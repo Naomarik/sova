@@ -138,6 +138,23 @@ describe("how it lands, at the queue", () => {
     }
   });
 
+  test("a save that changes How it lands on a request project origin serves still goes as its request; local main never moves", async () => {
+    const h = host();
+    const k = makeKit({ deps: h.deps });
+    try {
+      const q = await k.q();
+      h.setOrigin(k.repo.origin);
+      writeOverride(q.store.dir, "github-pr");
+      const before = k.repo.head();
+      const r = await q.saveSettings({ land: "local" });
+      assert.equal(r.state, "requested");
+      assert.equal(k.repo.head(), before, "local main never moves");
+      assert.match(sh(k.repo.origin, "show", `refs/heads/${q.lastSettingsPublish!.branch}:.sova/project.json`), /"version": 1/);
+    } finally {
+      await k.done();
+    }
+  });
+
   test("q7: a settings save on a request project goes as its own sova/settings-… request; local main never moves", async () => {
     const h = host();
     const k = makeKit({ deps: h.deps });

@@ -11,7 +11,7 @@ import { CLAUDE_CODE_PROVIDER, listedIsConnected } from "../shared/account-setup
 import { ANTIGRAVITY_PROVIDER, isRetiredGoogleProvider } from "../shared/antigravity";
 import { FIREWORKS_PROVIDER, fireworksModelName } from "../shared/fireworks";
 import { fireworksEntry, readFireworksFile } from "./fireworks/list-file";
-import { antigravityOn } from "./web-settings";
+import { webInForce } from "./web-settings";
 
 /** pi's cached remote catalogs (READ-ONLY): {[provider]: {models: [{id, contextWindow}]}}. */
 const MODELS_STORE_FILE = join(agentRoot(), "models-store.json");
@@ -42,7 +42,7 @@ export function forgetModelCaches(): void {
  * Settings → Experimental's switch is on; and a Claude model Claude Code no longer offers: old chats still open
  * on it, new choices can't pick it.
  */
-export function isOffered(m: { provider: string; id: string }, antigravity: () => boolean = antigravityOn): boolean {
+export function isOffered(m: { provider: string; id: string }, antigravity: () => boolean = () => webInForce()["experimental.antigravity"].value): boolean {
   if (isRetiredGoogleProvider(m.provider)) return false;
   if (m.provider === ANTIGRAVITY_PROVIDER) return antigravity();
   if (m.provider !== CLAUDE_CODE_PROVIDER || !claudeModel(m.id)) return true;

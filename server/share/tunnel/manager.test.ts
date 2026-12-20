@@ -293,6 +293,28 @@ test("Account: no token starts nothing; a token reaches only the unit's env; sys
   assert.equal(w.m.status(SHARE).state, "degraded");
 });
 
+test("Account: a new address saved while its tunnel runs is its address at the next demand, checked from outside, with no restart", async () => {
+  // cloudflared routes by its token (the dashboard names the hostname), so the running unit stays; what it says it
+  // runs for, and the outside check, follow the saved address (§mesh.tunnel/account: the state chip shows its Verify).
+  const token = "eyJhIjoi" + "w".repeat(60);
+  const w = world({ mode: "account", account: { token, publicUrl: "https://share.example.com" } });
+  const a = await up(w);
+  assert.deepEqual([a.state, a.origin, a.reason], ["up", "https://share.example.com", undefined]);
+  w.state.account = { token, publicUrl: "https://moved.example.com" };
+  w.state.verifyOk = false;
+  const checks = w.calls.filter((c) => c === "verify").length;
+  const s = await w.m.ensure(SHARE);
+  assert.deepEqual([s.state, s.origin, s.mode], ["up", "https://moved.example.com", "account"]);
+  assert.ok(s.reason?.startsWith(UNVERIFIED), `the new address's own check, failed: ${s.reason}`);
+  assert.ok(w.calls.filter((c) => c === "verify").length > checks, "checked from outside again");
+  assert.deepEqual([w.starts.length, w.stops.length], [1, 0], "the running tunnel kept: no restart, no dropped connection");
+  // The same address again: nothing to do.
+  w.state.verifyOk = true;
+  const again = w.calls.filter((c) => c === "verify").length;
+  await w.m.ensure(SHARE);
+  assert.equal(w.calls.filter((c) => c === "verify").length, again, "an unchanged address isn't checked again by a demand");
+});
+
 test("a start that fails is tried again at 30 s, 2 min and 10 min while wanted, then left to the next demand", async () => {
   const w = world();
   w.deps.driver = () => ({ ...(w.deps as any)._d, start: async () => { w.calls.push("start"); throw new Error("systemd-run failed"); }, stop: async () => {}, status: async () => ({ state: "missing", pid: null }), logs: async () => [] }) as unknown as Driver;

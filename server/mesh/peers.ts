@@ -5,7 +5,11 @@ import { dirname, join } from "node:path";
 import { PEER_ID_RE } from "../../shared/mesh-id";
 import { parseIp, relayAddress, relayBindAddress } from "../../shared/mesh-lan";
 import type { SyncCategory } from "../../shared/protocol";
+import { inForce } from "../../shared/settings/in-force";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
+import { MESH } from "../../shared/settings/mesh";
 import { stateRoot } from "../state-root";
+import { loginKindsPin } from "../sync/logins-merge";
 import { isLanNodeId, lanNodeId, parsePin } from "./lan-cert";
 
 // The mesh allowlist: `<state root>/peers.json`, curated by the user (by hand or through
@@ -106,7 +110,9 @@ export interface PeersConfig {
 export type PeersRead = { ok: true; config: PeersConfig } | { ok: false; error: string; missing?: true };
 
 /** Read per call, like every state path: PI_CODING_AGENT_DIR is what the tests move. */
-export const peersFile = (): string => join(stateRoot(), "peers.json");
+export const peersFile = (): string => peersFileIn(stateRoot());
+/** The file in another state folder (`<agent dir>/sova`): a copy's original, or another account's agent dir. */
+export const peersFileIn = (stateDir: string): string => join(stateDir, "peers.json");
 
 /** This machine's short hostname as a peer-id slug (the default self id). */
 export function defaultSelfId(): string {
@@ -332,23 +338,92 @@ function hostIds(v: unknown, name: string): string[] | { error: string } | undef
   return v as string[];
 }
 
-/** The file, parsed and validated. Missing → `missing: true`; anything else wrong → its reason. */
-export function readPeers(file = peersFile()): PeersRead {
+/** One read of the file: its parsed document (undefined when unreadable or not JSON) and its validated read. */
+export function readPeersFile(file = peersFile()): { read: PeersRead; doc: unknown } {
   let raw: string;
   try {
     raw = readFileSync(file, "utf8");
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { ok: false, error: "no peers.json", missing: true };
-    return { ok: false, error: `${file}: ${(err as Error).message}` };
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { read: { ok: false, error: "no peers.json", missing: true }, doc: undefined };
+    return { read: { ok: false, error: `${file}: ${(err as Error).message}` }, doc: undefined };
   }
   let json: unknown;
   try {
     json = JSON.parse(raw);
   } catch (err) {
-    return { ok: false, error: `${file}: not JSON (${(err as Error).message})` };
+    return { read: { ok: false, error: `${file}: not JSON (${(err as Error).message})` }, doc: undefined };
   }
   const v = validatePeers(json);
-  return "error" in v ? { ok: false, error: `${file}: ${v.error}` } : { ok: true, config: v.config };
+  return { read: "error" in v ? { ok: false, error: `${file}: ${v.error}` } : { ok: true, config: v.config }, doc: json };
+}
+
+/** The file, parsed and validated. Missing → `missing: true`; anything else wrong → its reason. */
+export function readPeers(file = peersFile()): PeersRead {
+  return readPeersFile(file).read;
+}
+
+/** Each of Settings → Mesh's seven settings in the `peers` store: value in force, what is stored and why. */
+export type MeshInForce = InForceOf<
+  | "mesh.host-name"
+  | "mesh.sync-settings"
+  | "mesh.sync-themes"
+  | "mesh.sync-extensions"
+  | "mesh.sync-logins"
+  | "mesh.subscriptions"
+  | "mesh.front-door"
+>;
+
+/** The file as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
+export function readPeersDoc(file = peersFile()): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The one read point of the `peers` store (rule R3): each of Settings → Mesh's seven settings, value in force, what is
+ * stored and why, read afresh from peers.json at every call. The owner's parse validates the whole document
+ * (`validatePeers`), so a missing, unreadable or refused file reads as no stored value (each setting's default, or the
+ * host id inherited for the name). SOVA_SYNC_LOGIN_KINDS overrides "Sync subscriptions to this host"; the stored
+ * value is kept as it is. `file` null: no file at all (the runtime while peers.json belongs to another folder or machine).
+ */
+export function meshInForce(file: string | null = peersFile()): MeshInForce {
+  return meshInForceOfDoc(file === null ? undefined : readPeersDoc(file));
+}
+
+/**
+ * The same seven settings in force over a document already read (the runtime's last good read, kept beside its peer
+ * list while peers.json is unusable): the owner's one parse and `inForce` rule, with SOVA_SYNC_LOGIN_KINDS read now.
+ */
+export function meshInForceOfDoc(doc: unknown): MeshInForce {
+  let c: PeersConfig | undefined;
+  if (doc !== undefined) {
+    const v = validatePeers(doc);
+    if (!("error" in v)) c = v.config;
+  }
+  return meshInForceOfConfig(doc, c);
+}
+
+/**
+ * The same seven settings in force over a document and its already-validated config (the runtime's last good read or
+ * a good read just made): one validation per read, with SOVA_SYNC_LOGIN_KINDS read now.
+ */
+export function meshInForceOfConfig(doc: unknown, c: PeersConfig | undefined): MeshInForce {
+  const parse = <T>(pick: (c: PeersConfig) => T) => (): T | undefined => (c ? pick(c) : undefined);
+  const inherited = { value: c?.self.id ?? defaultSelfId(), from: "this host's id, else this computer's host name" };
+  const pin = loginKindsPin();
+  const override = pin ? { value: pin, from: "Set by SOVA_SYNC_LOGIN_KINDS on this host." } : undefined;
+  return {
+    "mesh.host-name": inForce(MESH["mesh.host-name"], { doc, parse: parse((x) => x.self.label), inherited }),
+    "mesh.sync-settings": inForce(MESH["mesh.sync-settings"], { doc, parse: parse((x) => x.sync.settings) }),
+    "mesh.sync-themes": inForce(MESH["mesh.sync-themes"], { doc, parse: parse((x) => x.sync.themes) }),
+    "mesh.sync-extensions": inForce(MESH["mesh.sync-extensions"], { doc, parse: parse((x) => x.sync.extensions) }),
+    "mesh.sync-logins": inForce(MESH["mesh.sync-logins"], { doc, parse: parse((x) => x.sync.logins) }),
+    "mesh.subscriptions": inForce(MESH["mesh.subscriptions"], { doc, parse: parse((x) => x.loginKinds), ...(override ? { override } : {}) }),
+    "mesh.front-door": inForce(MESH["mesh.front-door"], { doc, parse: parse((x) => x.frontDoor) }),
+  };
 }
 
 /** Write the file atomically at 0600 (tmp + rename). The caller has validated `config`. */

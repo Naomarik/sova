@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 19,
+      "id": "overseer.global",
+      "index": "- overseer.global: The Overseer. Grant: It changes what the Overseer is told and may do.",
+      "reference": "The Overseer (overseer.global): The Overseer's model, extra instructions, proactivity, quick actions, limits and explorer.\nWhere: ~s/overseer.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Overseer.\nPropose: {setting: \"sova\", id: \"overseer.global\", value: {version: 1, model, thinking, extraSystemPrompt, proactivity, quickActions, caps, explorer}}\nNeeds the person's approval: It changes what the Overseer is told and may do.\nShows: its next turn.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "The Overseer",
+        "file": "~s/overseer.json",
+        "summary": "The Overseer's model, extra instructions, proactivity, quick actions, limits and explorer.",
+        "value": "{version: 1, model, thinking, extraSystemPrompt, proactivity, quickActions, caps, explorer}",
+        "grant": "It changes what the Overseer is told and may do.",
+        "sync": null,
+        "live": "its next turn",
+        "screen": "Settings → Overseer"
+      }
+    }
+  ]
+}

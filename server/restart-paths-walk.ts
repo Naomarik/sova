@@ -8,10 +8,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
-const TEST = /\.test\.[cm]?[jt]sx?$|\.fixture\.[cm]?[jt]sx?$/;
+/** Tests, their helpers (`*.test.helper.ts`: test support, loaded only by tests) and fixtures. */
+const TEST = /\.test\.[cm]?[jt]sx?$|\.test\.helper\.[cm]?[jt]sx?$|\.fixture\.[cm]?[jt]sx?$/;
 const SKIP_DIRS = new Set(["node_modules", "testing", "golden", "tests", "fixtures"]);
+/** Test-only folders whose name doesn't say test: `server/typing-fixture/` is the one Chrome file's fixture page,
+ *  bundled only by server/typing-fixture-build.test.helper.ts. Nothing the server runs imports it, and
+ *  scripts/bundle-size.ts's fixtureInBuild fails a production build that holds it. */
+const TEST_ONLY_DIRS = new Set(["server/typing-fixture"]);
 
-function sources(dir: string, out: string[] = []): string[] {
+function sources(repo: string, dir: string, out: string[] = []): string[] {
   let names: string[];
   try {
     names = readdirSync(dir);
@@ -27,7 +32,7 @@ function sources(dir: string, out: string[] = []): string[] {
       continue;
     }
     if (st.isDirectory()) {
-      if (!SKIP_DIRS.has(n)) sources(p, out);
+      if (!SKIP_DIRS.has(n) && !TEST_ONLY_DIRS.has(relative(repo, p).replace(/\\/g, "/"))) sources(repo, p, out);
     } else if (CODE.test(n) && !TEST.test(n) && !n.endsWith(".d.ts")) out.push(p);
   }
   return out;
@@ -168,7 +173,7 @@ export function serverImportedSrc(repo: string): string[] {
   const src = join(repo, "src") + "/";
   const seen = new Set<string>();
   const found = new Set<string>();
-  const stack = [...sources(join(repo, "server")), ...sources(join(repo, "shared"))];
+  const stack = [...sources(repo, join(repo, "server")), ...sources(repo, join(repo, "shared"))];
   while (stack.length) {
     const f = stack.pop()!;
     if (seen.has(f)) continue;

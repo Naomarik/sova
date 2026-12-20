@@ -2,6 +2,7 @@
 // entry, what a value may name, the version approved, trust, secrets, a row's state and a chat's list.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
@@ -16,7 +17,8 @@ const { fillValues, namedValues, unpinned } = await import("./values");
 const { versionOf } = await import("./fingerprint");
 const { approve, approvedVersions, forgetApprovals, isApproved, MCP_VERSIONS_KEPT } = await import("./trust");
 const { mcpSecretsDir, readSecret, removeServerSecrets, saveSecret, secretValues, withoutSecrets } = await import("./saved-values");
-const { changeRow, saveCheck, saveFailedCheck } = await import("./store");
+const { changeRow, readRow, saveCheck, saveFailedCheck } = await import("./store");
+const { stateRoot } = await import("../state-root");
 const { readyToRun, refusalOf, secretNames } = await import("./resolve");
 const { rowOfEntry, rowState } = await import("./rows");
 const { chatListOf, setupOf, workerListOf } = await import("./list");
@@ -189,6 +191,28 @@ describe("secrets", () => {
     assert.equal(readSecret(one, "other", "K"), undefined);
     removeServerSecrets(one, "s");
     assert.equal(readSecret(one, "s", "K"), undefined);
+  });
+
+  test("a failed Check's lines are scrubbed of an inherited value when saved, and the start reports the inherited value for that scrub", async () => {
+    const { checkServer } = await import("./check");
+    const e = ready(computer, "s-inherited", { command: "c", env: { K: "${K}" } });
+    putComputerEntry(e);
+    const inherited = "inherited-hunter2-value";
+    const savedEnv = process.env.K;
+    process.env.K = inherited;
+    let reported: string[] = [];
+    try {
+      await checkServer(computer, "s-inherited", async (r) => {
+        reported = r.values;
+        return { ok: false, errors: [`auth failed for ${inherited}`, "another line"] };
+      });
+    } finally {
+      if (savedEnv === undefined) delete process.env.K;
+      else process.env.K = savedEnv;
+    }
+    assert.ok(reported.includes(inherited), "readyToRun reports the inherited value so a Check's failure lines can be scrubbed");
+    assert.deepEqual(readRow(computer, "s-inherited").last?.errors, ["auth failed for [secret]", "another line"], "a failed Check's saved lines carry no inherited value");
+    assert.ok(!JSON.stringify(rowOfEntry(computer, e)).includes(inherited), "the row carries no inherited value either");
   });
 
   test("a row carries a secret's name and presence and never its value, in its error lines neither", () => {
@@ -409,5 +433,50 @@ describe("a tool row's name", () => {
     assert.equal(mcpToolOfRow("mcp__team__team_inbox", undefined, names), undefined, "not on this chat's list");
     assert.equal(mcpToolOfRow("mcp__sova__read", undefined), undefined);
     assert.equal(mcpToolOfRow("read", undefined), undefined);
+  });
+});
+
+describe("a row file holding values Sova never writes", () => {
+  /** The row's file, written as given (its place as the store names it: the owner and name, hashed). */
+  const writeRowFile = (name: string, value: unknown): string => {
+    const file = join(stateRoot(), "mcp", `${createHash("sha256").update(`computer\0${name}`).digest("hex").slice(0, 32)}.json`);
+    changeRow(computer, name, () => {});
+    assert.ok(statSync(file).isFile(), "the row's file is where the store keeps it");
+    writeFileSync(file, JSON.stringify(value));
+    return file;
+  };
+  const listed = (name: string) => {
+    const e = ready(computer, name, { command: "c" }, ["a", "b", "ab"]);
+    putComputerEntry(e);
+    return () => chatListOf({ project: null, checkout: checkout() }, {}, false).servers.find((s) => s.name === name)?.record.tools.map((t) => t.name);
+  };
+
+  test("switched-off tools that aren't a list of names read as none: never single characters, never a failed list", () => {
+    const tools = listed("s1");
+    const file = writeRowFile("s1", { settings: { newChats: true, offTools: "ab" }, versions: readRow(computer, "s1").versions });
+    assert.deepEqual(readRow(computer, "s1").settings.offTools, []);
+    assert.deepEqual(tools(), ["a", "b", "ab"]);
+    writeFileSync(file, JSON.stringify({ settings: { newChats: true, offTools: 5 }, versions: JSON.parse(readFileSync(file, "utf8")).versions }));
+    assert.deepEqual(readRow(computer, "s1").settings.offTools, []);
+    assert.deepEqual(tools(), ["a", "b", "ab"]);
+    writeFileSync(file, JSON.stringify({ settings: { newChats: true, offTools: ["ab", 3] }, versions: JSON.parse(readFileSync(file, "utf8")).versions }));
+    assert.deepEqual(readRow(computer, "s1").settings.offTools, []);
+  });
+
+  test("a New Chats that isn't true or false reads as on", () => {
+    for (const v of ["no", 0, null]) {
+      writeRowFile("s2", { settings: { newChats: v, offTools: [] }, versions: [] });
+      assert.equal(readRow(computer, "s2").settings.newChats, true, JSON.stringify(v));
+    }
+    writeRowFile("s2", { settings: { newChats: false, offTools: ["x"] }, versions: [] });
+    assert.deepEqual(readRow(computer, "s2").settings, { newChats: false, offTools: ["x"] });
+  });
+
+  test("records and the last Check that aren't usable read as none, and reading never rewrites the file", () => {
+    const file = writeRowFile("s3", { settings: "x", versions: "x", last: 7 });
+    const before = readFileSync(file, "utf8");
+    const row = readRow(computer, "s3");
+    assert.deepEqual(row, { settings: { newChats: true, offTools: [] }, versions: [] });
+    assert.equal(readFileSync(file, "utf8"), before);
   });
 });

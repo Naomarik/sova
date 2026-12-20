@@ -27,13 +27,26 @@ const setModels = (host: string | null | undefined, update: (list: ModelInfo[] |
 /** The cache as it stands: null before the first successful load. */
 export const modelList = (host?: string | null): ModelInfo[] | null => lists().get(keyOf(host)) ?? null;
 
+const inFlight = new Map<string, Promise<ModelInfo[]>>();
 /** Re-fetches and replaces the cache. Rejects like `listModels`; the cache is left untouched.
-    A favorite toggle still in flight wins over the fetched value, which may predate its write. */
-export async function loadModels(fetchList?: () => Promise<ModelInfo[]>, host?: string | null): Promise<ModelInfo[]> {
-  let next = await (fetchList ?? (() => listModels(host)))();
-  for (const [key, t] of toggles) if (key.host === keyOf(host)) next = withFavorite(next, key.ref, t.want);
-  setModels(host, () => next);
-  return next;
+    A favorite toggle still in flight wins over the fetched value, which may predate its write. Concurrent calls for
+    the same host share the one request, so a screen's own read and a row mounting together make one GET. */
+export function loadModels(fetchList?: () => Promise<ModelInfo[]>, host?: string | null): Promise<ModelInfo[]> {
+  const k = keyOf(host);
+  const running = inFlight.get(k);
+  if (running) return running;
+  const p = (async () => {
+    let next = await (fetchList ?? (() => listModels(host)))();
+    for (const [key, t] of toggles) if (key.host === k) next = withFavorite(next, key.ref, t.want);
+    setModels(host, () => next);
+    return next;
+  })();
+  inFlight.set(k, p);
+  const clear = () => {
+    if (inFlight.get(k) === p) inFlight.delete(k);
+  };
+  p.then(clear, clear);
+  return p;
 }
 
 /** `list` with one ref's favorite flag set; untouched entries (and an unchanged list) keep identity. */

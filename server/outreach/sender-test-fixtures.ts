@@ -34,12 +34,14 @@ const { ipcSessions } = await load("ipc.mjs");
  * unless `paired: false`. Every number exists except `absent` (digits); each send's receipts are
  * delivered, then read. A link waits for the test: `qr` issues a QR, `scan` is the phone linking.
  */
-export function inProcessSender(o: { env: NodeJS.ProcessEnv; absent?: string[]; paired?: boolean; me?: string }) {
-  // No gap between sends (3 s by default); the hour and day limits stay.
-  const config = resolveConfig({ ...o.env, SOVA_WA_LIMITS: "0/20/60" });
+export function inProcessSender(o: { env: NodeJS.ProcessEnv; absent?: string[]; paired?: boolean; me?: string; limits?: string }) {
+  // No gap between sends (3 s by default); the hour and day limits stay, unless `limits` ("gap/hour/day") says others.
+  const config = resolveConfig({ ...o.env, SOVA_WA_LIMITS: o.limits ?? "0/20/60" });
   const absent = new Set(o.absent ?? []);
   const receipts: Array<() => void> = [];
   let current: Handlers | null = null;
+  /** Whether the connection now is a link's, waiting for the phone. */
+  let linkOpen = false;
   let paired = o.paired ?? true;
   let n = 0;
   const driver = {
@@ -50,6 +52,7 @@ export function inProcessSender(o: { env: NodeJS.ProcessEnv; absent?: string[]; 
     },
     async open({ link, handlers }: { link?: boolean; handlers: Handlers }) {
       current = handlers;
+      linkOpen = !!link;
       const alive = () => current === handlers;
       // A link waits for `qr` / `scan`; saved credentials open at once.
       if (!link) setImmediate(() => alive() && (paired ? handlers.onOpen(o.me ?? "15550000123") : handlers.onQr("unexpected")));
@@ -119,6 +122,8 @@ export function inProcessSender(o: { env: NodeJS.ProcessEnv; absent?: string[]; 
       current?.onClose(515, "restart required");
     },
     isPaired: () => paired,
+    /** A link is waiting for the phone (its QR or pairing code shown). */
+    linking: () => current !== null && linkOpen,
     /** Let every receipt of the sends so far arrive, in order. */
     flushReceipts: () => {
       for (const r of receipts.splice(0)) r();

@@ -1,129 +1,61 @@
-import { createEffect, createResource, onMount, Show } from "solid-js";
-import { BATON_RULES } from "../../shared/baton-limits";
-import { getBatonSettings } from "../lib/api";
-import { batonDraft, batonSaved, batonSaveError, batonSaving as saving, samePick, setBatonDraft, setBatonSaved, type BatonDraft } from "../lib/baton-settings-draft";
-import { ensureModels, modelByRef, modelList } from "../lib/models";
-import { ensureModelPolicy, modelEnabled, modelPolicy } from "../lib/model-policy";
-import { priceLine } from "./OwnerCardAssistant";
-import { ModelPickButton, pickLabel } from "./ModelPickButton";
-import { NumberField, Toggle } from "./form";
-import { Banner } from "./ui";
+import { onMount } from "solid-js";
+import { ORGANIZATIONS } from "../../shared/settings/organizations";
+import { organizationsForm } from "../lib/baton-settings-draft";
+import { assistantWarning, PRICE_READ_FAILED, priceDraft, readAssistantPrice, reloadPriceOnSave } from "../lib/organizations-assistant";
+import { PAGE } from "../lib/settings-pages/organizations";
+import { createFact } from "../lib/settings-kit/facts";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
+import { PageView, type FormWords } from "./form/page";
+import { FACT_ROW_DRAWER } from "./form/fact-row";
+import { MODEL_PICK_ROW_DRAWER } from "./form/model-pick";
 import "./BatonSettings.css";
-import { RetryButton, sentence } from "./WorkerSlotRow";
+
+/** The words Hand-off defaults' form failures are said in. */
+export const ORGANIZATIONS_WORDS: FormWords = { readFailed: "Couldn't load the hand-off settings." };
+
+const pick = () => organizationsForm.field("organizations.assistant-model");
 
 /**
- * Settings → Organizations: the message limit a new hand-off session starts with (a start may set
- * its own; the operator extends one that reaches it), photos and files in gathering chats
- * (§app.baton/images), and the Project Assistant's default model (§app.project-assistant/models),
- * every organization's unless it picks its own. Host state, saved by the dialog's footer
- * (baton-settings-draft.ts holds the save and its error).
+ * Hand-off defaults' own part that saves nothing: the default's warning (src/lib/organizations-assistant.ts), a polite
+ * status, empty while none applies, so a warning that appears is read out.
+ */
+export const ORGANIZATIONS_VIEWS = {
+  "assistant-warning": () => (
+    <p class="field-hint settings-assistant-warn" role="status" data-item="organizations.assistant-model#warning">
+      {assistantWarning(pick().value()?.model) ?? ""}
+    </p>
+  ),
+};
+
+/**
+ * The default's price (ORG-018), the declared fact: the saved pick's price line, read from the hand-off settings' own
+ * route; while the pick on screen differs from the saved one, that its price shows once saved (a draft has none yet);
+ * a failed read says so in the screen's words, never the server's text.
+ * Read again whenever the tab opens, whenever a save changes the default, and when the form's read lands after a
+ * failed one (Try Again).
+ */
+const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, {
+  draft: priceDraft(pick()),
+  failed: PRICE_READ_FAILED,
+});
+export const ORGANIZATIONS_FACTS = { "organizations.assistant-price": price };
+
+/** The page's row drawers (Kit items 68/138/147/151/168): the slim pick model row and the declared price fact, imported here so their code lands in this screen's chunk. */
+export const ORGANIZATIONS_ROW_DRAWERS = { modelPick: MODEL_PICK_ROW_DRAWER, fact: FACT_ROW_DRAWER };
+
+/**
+ * Settings → Hand-off defaults (tab id `organizations`, §app.settings-dialog/organizations): the defaults a new
+ * hand-off session starts with, photos and files in gathering chats, and the Project Assistant's default model. Drawn
+ * by the Settings kit from its page (src/lib/settings-pages/organizations.ts) over its one staged form
+ * (baton-settings-draft.ts), so every control is a kit row over a field binding. Read when the tab opens (the panel
+ * is mounted only while its tab is): a clean form starts from what's saved, a form holding edits keeps them and
+ * rebases on the read.
  */
 export function BatonSettingsSection() {
-  const [info, { refetch }] = createResource(getBatonSettings);
-  createEffect(() => {
-    const i = info.error ? undefined : info();
-    if (i) setBatonSaved(i);
-  });
-  // The default's warnings read the model list and Settings → Models, as the picker does.
+  reloadPriceOnSave(pick(), price);
   onMount(() => {
-    void ensureModels().catch(() => {});
-    void ensureModelPolicy().catch(() => {});
+    void organizationsForm.load();
+    void price.reload();
   });
-  /** Why the picked default won't answer or can't see photos, in the order that matters. */
-  const assistantWarning = (): string | null => {
-    const ref = batonDraft()?.assistant?.model;
-    if (!ref || !modelList()) return null;
-    const m = modelByRef(ref);
-    if (!m) return "This host can't run this model: organizations that follow it aren't ready.";
-    const policy = modelPolicy();
-    if (policy && !modelEnabled(policy, ref)) return "Settings → Models turned this model off: organizations that follow it aren't ready.";
-    if (m.input && !m.input.includes("image")) return "This model can't see photos: owners who follow it won't get an attach button.";
-    return null;
-  };
-  /** The saved default's price; an unsaved pick says it shows once saved. */
-  const assistantPrice = (): string | null => {
-    const d = batonDraft()?.assistant;
-    if (!d) return null;
-    const s = batonSaved()?.assistant;
-    return s && samePick(s, d) ? priceLine(s) : "Its price shows once saved.";
-  };
-  const edit = (patch: Partial<BatonDraft>) => {
-    const d = batonDraft();
-    if (d) setBatonDraft({ ...d, ...patch });
-  };
-  /** Photo boxes are off while photos are; an accessor, so a draft edit never rebuilds the box (and steals its focus). */
-  const photosOff = () => !batonDraft()?.photosOn;
-  /** A number box; its range is its hint, and its rule's sentence when it is out of it. */
-  const box = (key: keyof typeof BATON_RULES, label: string, opts: { hint?: string; off?: () => boolean } = {}) => {
-    const r = BATON_RULES[key];
-    return (
-      <NumberField
-        label={label}
-        hint={opts.hint ?? `${r.min}–${r.max}`}
-        rule={r}
-        value={batonDraft()?.[key] ?? ""}
-        disabled={saving() || !!opts.off?.()}
-        onInput={(v) => edit({ [key]: v })}
-      />
-    );
-  };
-  return (
-    <section class="settings-delegate" aria-labelledby="settings-orgs-title">
-      <div class="settings-type-head">
-        <h3 class="settings-type-title" id="settings-orgs-title">
-          Hand-off sessions
-        </h3>
-      </div>
-      <p class="settings-intro">
-        How many messages a hand-off session takes in, from everyone, before it comes back to you. A session can set its own
-        when you start it, and you can extend one that reaches its limit.
-      </p>
-      <Show when={info.error}>
-        <Banner tone="error" title="Couldn't load the hand-off settings." body="Nothing was changed." action={<RetryButton label="Try Again" onClick={() => void refetch()} />} />
-      </Show>
-      <Show when={batonDraft() !== null}>
-        {box("messagesMax", "Message limit", { hint: "New sessions only; sessions already started keep theirs." })}
-        <h4 class="settings-type-title" id="settings-orgs-photos">
-          Photos in gathering chats
-        </h4>
-        <Toggle switch label="People can send photos" checked={batonDraft()?.photosOn ?? true} disabled={saving()} onChange={(on) => edit({ photosOn: on })} />
-        <div class="orgs-fields" role="group" aria-labelledby="settings-orgs-photos">
-          {box("perMessage", "Per message", { off: photosOff })}
-          {box("mb", "Largest photo (MB)", { off: photosOff })}
-          {box("perConversation", "Per conversation", { off: photosOff })}
-        </div>
-        <p class="field-hint">Applies to every gathering session on this host, from its next message.</p>
-        <h4 class="settings-type-title" id="settings-orgs-files">
-          Files in gathering chats
-        </h4>
-        <div class="orgs-fields" role="group" aria-labelledby="settings-orgs-files">
-          {box("fileMb", "Largest file (MB)")}
-        </div>
-        <p class="field-hint">Applies to gathering sessions that take files, from the next upload.</p>
-        <h4 class="settings-type-title" id="settings-orgs-assistant">
-          Project Assistant
-        </h4>
-        <div class="field" role="group" aria-labelledby="settings-orgs-assistant-label">
-          <span class="field-label" id="settings-orgs-assistant-label">
-            Default model
-          </span>
-          <div class="settings-assistant-default">
-            <Show when={batonDraft()?.assistant}>{(p) => <span class="settings-assistant-value">{pickLabel(p())}</span>}</Show>
-            <ModelPickButton
-              id="settings-assistant-default"
-              label={batonDraft()?.assistant ? "Change" : "Choose Model"}
-              ariaLabel={batonDraft()?.assistant ? "Change the Project Assistant's default model" : undefined}
-              value={batonDraft()?.assistant ?? null}
-              disabled={saving()}
-              onPick={(pick) => edit({ assistant: pick })}
-            />
-          </div>
-          <Show when={assistantPrice()}>{(t) => <span class="field-hint">{t()}</span>}</Show>
-          <span class="field-hint">Every organization uses it unless it picks its own.</span>
-          <Show when={assistantWarning()}>{(w) => <span class="field-hint settings-assistant-warn">{w()}</span>}</Show>
-        </div>
-        <Show when={batonSaveError()}>{(e) => <Banner tone="error" title="Couldn't save the message limit." body={`${sentence(e().message)} Your saved limit is unchanged.`} />}</Show>
-      </Show>
-    </section>
-  );
+  return <PageView page={PAGE} forms={[organizationsForm]} words={ORGANIZATIONS_WORDS} views={ORGANIZATIONS_VIEWS} facts={ORGANIZATIONS_FACTS} rowDrawers={ORGANIZATIONS_ROW_DRAWERS} />;
 }

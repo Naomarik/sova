@@ -13,15 +13,23 @@ import { fileURLToPath } from "node:url";
  */
 const components = join(dirname(fileURLToPath(import.meta.url)), "..", "components");
 
-/** SettingsDialog.tsx, every component it imports, and everything under components/settings/. */
+/** SettingsDialog.tsx, everything under components/settings/ (the screens' chunk table among them), every component
+    those import, statically or by import(), and every component those import in turn (General's sections through
+    GeneralSettings.tsx). */
 function settingsFiles(): string[] {
   const dialog = join(components, "SettingsDialog.tsx");
-  const files = new Set([dialog]);
-  for (const m of readFileSync(dialog, "utf8").matchAll(/from "\.\/([\w/-]+)"/g)) {
-    const f = resolve(components, `${m[1]}.tsx`);
-    if (existsSync(f)) files.add(f);
+  const imported = (from: string) =>
+    [...readFileSync(from, "utf8").matchAll(/(?:from |import\()"(\.\.?\/[\w/-]+)"/g)]
+      .map((m) => resolve(dirname(from), `${m[1]}.tsx`))
+      .filter((f) => f.startsWith(components) && existsSync(f));
+  const roots = [dialog, ...readdirSync(join(components, "settings")).filter((f) => f.endsWith(".tsx")).map((f) => join(components, "settings", f))];
+  const files = new Set(roots);
+  for (const r of roots) {
+    for (const f of imported(r)) {
+      files.add(f);
+      for (const g of imported(f)) files.add(g);
+    }
   }
-  for (const f of readdirSync(join(components, "settings"))) if (f.endsWith(".tsx")) files.add(join(components, "settings", f));
   return [...files];
 }
 

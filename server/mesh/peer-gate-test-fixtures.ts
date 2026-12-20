@@ -16,14 +16,15 @@ export interface PeerCall {
 export function inProcessPeerGate(deps: GateDeps, identify: Identify) {
   const gate = new PeerGate(deps);
   const server = gate.server(identify);
-  const call = (method: string, path: string, body?: string): Promise<PeerCall> =>
+  // `headers`: what the caller's request carries besides its body's type (a peer's own call states its wire numbers).
+  const call = (method: string, path: string, body?: string, headers: Record<string, string> = {}): Promise<PeerCall> =>
     new Promise((resolve, reject) => {
       const req = request(
         {
           host: "peer",
           path,
           method,
-          headers: body ? { "content-type": "application/json" } : {},
+          headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers },
           createConnection: () => {
             const [client, served] = duplexPair();
             Object.assign(served, { remoteAddress: undefined, remotePort: undefined, setTimeout: () => served, setNoDelay: () => served, setKeepAlive: () => served, ref: () => served, unref: () => served });

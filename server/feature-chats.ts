@@ -1,7 +1,7 @@
 import { OPERATOR, type BatonSession } from "../shared/baton";
 import { isRequestClosed, type FeatureChatRecord, type OwnerRequest } from "../shared/project-assistant";
 import type { ModelPick } from "../shared/powers";
-import { allBatons, batonById, closeBaton, createBaton, noteMessage, sessionPathOf, undoNote } from "./baton";
+import { allBatons, batonById, budgetSpent, closeBaton, createBaton, noteMessage, sessionPathOf, undoNote } from "./baton";
 import { acquireChatHandle } from "./chat-handle";
 import { handleOf } from "./person-links";
 import { refreshShare } from "./share/hub";
@@ -303,7 +303,7 @@ export async function sendOwnerFeatureMessage(orgId: string, personId: string, h
   if (text.length > FEATURE_TEXT_MAX) throw new OrgError(`Messages are limited to ${FEATURE_TEXT_MAX} characters.`, 400, "too-long");
   if (text.startsWith("/")) throw new OrgError("Messages can't start with /.", 400, "bad-request");
   if (!isOpen(row)) throw new OrgError("This chat has ended.", 409, "closed");
-  if (row.budget.messagesUsed >= row.budget.messagesMax) throw new OrgError("This chat has reached its message limit. The team has been told.", 409, "budget");
+  if (budgetSpent(row)) throw new OrgError("This chat has reached its message limit. The team has been told.", 409, "budget");
   if (row.holder !== personId) throw new OrgError("Someone else has this chat right now. You can read along.", 409, "not-holder");
   let chat;
   try {

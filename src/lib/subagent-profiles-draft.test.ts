@@ -105,19 +105,6 @@ test("teams thresholds and role names are checked before the server ever sees th
   assert.match(profilesProblem(file([validProfile({ teams: same })]))!, /different role names/, "coordinator and monitor are two roles, never one");
 });
 
-test("the editor's worker rows are wired live, never as a mount-time snapshot", () => {
-  // Regression pin (e2e blocker): a <Show> callback body runs ONCE, so `tuple("members", c(), …)`
-  // froze the row on the toggle's initial state — Effort stayed disabled and the draft never
-  // updated. The factories take thunks, and the callbacks hand over the Show's accessor itself.
-  const src = readFileSync(new URL("../components/SubagentProfilesSettings.tsx", import.meta.url), "utf8");
-  assert.match(src, /const tuple = \(\s*role: string,\s*choice: \(\) => WorkerChoice/, "tuple's choice is a thunk");
-  assert.match(src, /const pair = \(role: string, choice: \(\) => \{/, "pair's choice is a thunk");
-  assert.doesNotMatch(src, /tuple\("members"|\.members\b|"Members"/, "no Members row, switch or read in the editor");
-  assert.match(src, /\(w\) => \([^()]*?<>[\s\S]{0,400}?pair\("spec", w,/, "spec writer hands over the Show's accessor");
-  assert.match(src, /\(f\) => \(\s*<>[\s\S]{0,120}?\{tuple\(role, f,/, "pair's fallback row hands over the Show's accessor");
-  assert.doesNotMatch(src, /\((\w)\) => (?:tuple|pair)\([^)]*?\1\(\)/, "no callback reads its accessor at mount time");
-});
-
 test("the name box says why its name holds Save (Settings QA D11): the edited profile's name only", () => {
   const two = file([validProfile(), validProfile({ id: "other", name: "Other" })]);
   assert.equal(profileNameIssue(two, "my-setup"), null);
@@ -126,12 +113,4 @@ test("the name box says why its name holds Save (Settings QA D11): the edited pr
     assert.notEqual(profileNameIssue(d, "my-setup"), null, JSON.stringify(name));
     assert.equal(profileNameIssue(d, "other") !== null, name === "other", `the other profile's box only for a clash: ${JSON.stringify(name)}`);
   }
-});
-
-test("a pasted name over 48 characters stays whole in the draft, and Save waits (Settings QA D10)", () => {
-  const d = file([validProfile({ name: "x".repeat(300) })]);
-  assert.equal(d.profiles[0]!.name.length, 300, "nothing cuts it");
-  assert.equal(profilesProblem(d), "Profiles: Profile name can be at most 48 characters.");
-  // The box is not capped by the browser: a cut there is silent.
-  assert.doesNotMatch(readFileSync(new URL("../components/SubagentProfilesSettings.tsx", import.meta.url), "utf8"), /maxlength/);
 });

@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import type { OrgSenderView } from "../../shared/outreach";
 import { getOrgSender, numberWords, putOrgSender } from "../lib/outreach";
@@ -50,9 +51,9 @@ export function OrgWhatsAppCard(props: { orgId: string; remoteHost: string | nul
         </Show>
         <Show when={v()}>
           {(o) => (
-            <Show when={!o().off} fallback={<p class="orgs-line">Outreach is off on this host: set it up in Settings → Outreach.</p>}>
+            <Show when={!o().off} fallback={<p class="orgs-line">Outreach is off on this host: set it up in {settingsPath("outreach")}.</p>}>
               <Show when={o().gone}>
-                {(gone) => <Banner tone="warn" title={`The number this organization picked (${gone().replace(/^(local|peer):/, "")}) is gone from Settings → Outreach, so its messages go from the default, ${numberWords(o().default ?? { label: "This host" })}.`} />}
+                {(gone) => <Banner tone="warn" title={`The number this organization picked (${gone().replace(/^(local|peer):/, "")}) is gone from ${settingsPath("outreach")}, so its messages go from the default, ${numberWords(o().default ?? { label: "This host" })}.`} />}
               </Show>
               <label class="field">
                 <span class="field-label">Sends from</span>

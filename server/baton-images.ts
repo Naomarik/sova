@@ -7,7 +7,7 @@ import type { HEntry } from "../shared/harness";
 import { findTmpImagePaths } from "../shared/tmp-paths";
 import { sessionAttachmentsDir, sniffImageMime } from "./attachments";
 import { batonById, sessionPathOf } from "./baton";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce, batonValues } from "./baton-settings";
 import { chatHandle, getModelRuntime } from "./chat-handle";
 import { readBranch } from "./harness/pi/reader";
 import { stateRoot } from "./state-root";
@@ -450,7 +450,7 @@ export async function sessionSeesImages(row: BatonSession, dir: string, branch?:
 }
 
 /** What a writing link may send now: the photo limits, or null (photos off, or a model without vision). */
-export async function photosFor(row: BatonSession, dir: string, settings: BatonPhotoSettings = readBatonSettings().photos, branch?: readonly HEntry[]): Promise<BatonPhotoSettings | null> {
+export async function photosFor(row: BatonSession, dir: string, settings: BatonPhotoSettings = batonValues(batonInForce()).photos, branch?: readonly HEntry[]): Promise<BatonPhotoSettings | null> {
   if (!settings.enabled) return null;
   return (await sessionSeesImages(row, dir, branch)) ? settings : null;
 }

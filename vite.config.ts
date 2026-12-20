@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 import solid from "vite-plugin-solid";
 import { FRAME_HOST_HTML, FRAME_HOST_NAME } from "./shared/vis-frame-host";
 import { prepaintScript } from "./src/lib/theme-prepaint";
 import { stampWorker } from "./scripts/sw-stamp";
+import { deriveKitPageClosure, kitPageImportFor } from "./scripts/kit-page-chunk";
 
 // The API server this dev server proxies to. `pnpm run dev:server` defaults to 4800; a second
 // checkout (git worktree) or a hermetic/experimental server runs elsewhere (PORT=4810 with
@@ -32,10 +33,35 @@ function vendorChunk(id: string): string | undefined {
 }
 
 /**
+ * Keeps the Settings kit's shared page code in one chunk (scripts/kit-page-chunk.ts): a module outside
+ * form/page.tsx's closure that imports a shared Kit module also gets a side-effect import of page.tsx, so
+ * Rollup's normal chunking keeps page, rows, editor and the Kit modules they share together without assigning
+ * a manual chunk. Do not switch this to output.manualChunks: measured on trunk, a manual chunk for the
+ * closure absorbs page.tsx's first-load dependencies (form/index, ui, api, auth, …) and first load becomes
+ * 1019 KB; adding onlyExplicitManualChunks keeps kit-page to its modules but hoists form/index out of the
+ * entry, making first load 974 KB (+3 KB); and assigning first-path modules to a manual "index" chunk wraps
+ * the entry in an extra chunk (+226 B). The transform leaves first load and the frame untouched.
+ */
+const sharedKitPage = (): Plugin => {
+  const closure = deriveKitPageClosure(resolve(import.meta.dirname));
+  return {
+    name: "sova-shared-kit-page",
+    enforce: "pre",
+    transform(code, id) {
+      const spec = kitPageImportFor(closure, id, code);
+      return spec ? { code: `import ${JSON.stringify(spec)};\n${code}`, map: null } : null;
+    },
+  };
+};
+
+/**
  * The app build's own asset list, unhashed beside the build: `chunks` is every client JS/CSS file
  * (the service worker seeds its cache from it at install, lazy screens included), and `first` is
  * the first-load set (the entry, every chunk it statically imports and their CSS). The size guard
- * measures `first`, so vendor splitting cannot hide bytes from it.
+ * measures `first`, so vendor splitting cannot hide bytes from it. `graph` is each JS chunk's source modules (the one
+ * it is named for, when it has one, repo-relative, and every repo module it holds repo-relative in `modules`), the
+ * chunks it imports statically and by import(), and its CSS: the size guard follows it to measure the Settings frame
+ * and each chunk the frame loads later, and to see any module the build must not hold.
  */
 const CLIENT_ASSETS_FILE = "assets/sova-chunks.json";
 const clientAssets = (): Plugin => ({
@@ -60,10 +86,38 @@ const clientAssets = (): Plugin => ({
       .filter((f) => f.type === "chunk" || f.fileName.endsWith(".css"))
       .map((f) => `/${f.fileName}`)
       .sort();
+    // A chunk of CSS alone (a module that only imports a stylesheet) is dropped by Vite after this hook: the graph
+    // leaves it out and gives its stylesheet to each chunk that imports it.
+    const cssOf = (f: { viteMetadata?: { importedCss?: Set<string> } }) => [...(f.viteMetadata?.importedCss ?? [])];
+    const repoModule = (id: string): string | null => {
+      if (id.startsWith("\0")) return null;
+      const clean = id.split("?")[0]!;
+      const rel = relative(process.cwd(), clean).replace(/\\/g, "/");
+      if (!rel || rel.startsWith("../") || rel === ".." || rel.startsWith("node_modules/") || rel.includes("/node_modules/")) return null;
+      return rel;
+    };
+    const pureCss = new Set(
+      Object.values(bundle)
+        .filter((f) => f.type === "chunk" && Object.keys(f.modules).length > 0 && Object.keys(f.modules).every((id) => /\.css($|\?)/.test(id)))
+        .map((f) => f.fileName),
+    );
+    const graph: Record<string, { module: string | null; modules: string[]; imports: string[]; dynamic: string[]; css: string[] }> = {};
+    for (const f of Object.values(bundle)) {
+      if (f.type !== "chunk" || pureCss.has(f.fileName)) continue;
+      const css = new Set(cssOf(f));
+      for (const i of f.imports) if (pureCss.has(i)) for (const c of cssOf(bundle[i] as never)) css.add(c);
+      graph[`/${f.fileName}`] = {
+        module: f.facadeModuleId ? relative(process.cwd(), f.facadeModuleId).replace(/\\/g, "/") : null,
+        modules: [...new Set(Object.keys(f.modules).map(repoModule).filter((m): m is string => m !== null))].sort(),
+        imports: f.imports.filter((i) => !pureCss.has(i)).map((i) => `/${i}`),
+        dynamic: f.dynamicImports.filter((i) => !pureCss.has(i)).map((i) => `/${i}`),
+        css: [...css].map((c) => `/${c}`),
+      };
+    }
     this.emitFile({
       type: "asset",
       fileName: CLIENT_ASSETS_FILE,
-      source: JSON.stringify({ first: [...first].sort(), chunks }, null, 2),
+      source: JSON.stringify({ first: [...first].sort(), chunks, graph }, null, 2),
     });
   },
 });
@@ -173,7 +227,7 @@ const themePrepaint: Plugin = {
 };
 
 const app = defineConfig({
-  plugins: [solid(), themePrepaint, clientAssets(), swStamp()],
+  plugins: [sharedKitPage(), solid(), themePrepaint, clientAssets(), swStamp()],
   build: { rollupOptions: { output: { manualChunks: vendorChunk } } },
   server: {
     proxy: {

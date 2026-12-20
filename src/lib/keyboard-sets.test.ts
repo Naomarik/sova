@@ -1,7 +1,9 @@
 // Settings → Keyboard's edits to the keyboard sets document (src/lib/keyboard-edits.ts), in-process: every edit keeps
 // the document one the server accepts, a recorded key is judged before anything changes, and the set edits keep their
 // rules (a copy of the set in force, names unique, the last set stays). Which set is in force is the browser's pick
-// (keyboard-sets-saving.test.ts); here every reading names it: "laptop" unless said.
+// (keyboard-client-source.test.ts and the kit tests); here every reading names it: "laptop" unless said.
+// Time (R6): 3.7-5.2 s fresh at load 40-79 (about 0.5 s quiet; the rest is machine contention): pure module edits and
+// recording judgments, no app, browser or SSR compile.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { KEY_DEFAULTS } from "../../shared/key-defaults";
@@ -402,4 +404,11 @@ describe("editing and caret keys (the recorder's refusals and warnings, the row'
     assert.equal(rowNote(keyRow("chat.focus"), "Alt+J", true), "Not while typing in a text box.");
     assert.equal(rowNote(keyRow("chat.focus"), null, true), null);
   });
+});
+
+test("the page saves its keys through the form only: the dead save path is not exported", async () => {
+  const mod = await import("./keyboard-sets");
+  for (const name of ["saveKeyboardSets", "saveWithUndo", "undoReset", "KeyboardSaveError"]) assert.equal(name in mod, false, `${name} is gone (the form is the one save path)`);
+  const edits = await import("./keyboard-edits");
+  assert.equal("resetAllSaved" in edits, false, "resetAllSaved is gone (Reset All Keys saves through the form)");
 });

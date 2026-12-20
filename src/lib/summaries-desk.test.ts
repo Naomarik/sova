@@ -242,7 +242,6 @@ test("Try Again redoes every read the screen does on open that failed (both form
   server.s.calls.length = 0;
   pageMod.tryAgainFailed(forms)();
   await until(() => draft.summariesForm.loaded() && draft.titlesForm.loaded() && state.longCountNow() === 2, "Try Again recovered the forms and the count");
-  await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(
     methodsOf(server.s),
     ["GET /api/settings/models", "GET /api/settings/session-titles", "GET /api/settings/summarizer", "POST /api/sessions/shorten-titles"],

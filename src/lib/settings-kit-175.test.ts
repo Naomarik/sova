@@ -1,6 +1,6 @@
 // Run: pnpm test -- src/lib/settings-kit-175.test.ts
 // Item 175: the honest shared page budget counts only the Kit modules reached from page.tsx's own static import
-// closure (page, form, rows, section, section-where, action-state, declarations, held-state, editor), never a screen's
+// closure (page, form, rows, follow-field, section, section-where, action-state, declarations, held-state, editor), never a screen's
 // own modules that merely sit in the same built chunk (the Alignment pilot's fold-view, group, reset-button,
 // AlignmentSettings, its form) — each closure chunk's gzipped bytes are attributed to the modules its manifest module
 // list names, in proportion to each module's minified source size, so the shares add up to the chunk's size. Report-only
@@ -21,6 +21,7 @@ type Graph = Record<string, budget.ChunkNodeForBudget>;
  * on the old whole-chunk measure before item 175's exports exist). */
 const SHARED = [
   "src/components/form/editor.tsx",
+  "src/components/form/follow-field.tsx",
   "src/components/form/page.tsx",
   "src/components/form/rows.tsx",
   "src/lib/settings-kit/action-state.ts",

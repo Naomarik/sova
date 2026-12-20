@@ -1,5 +1,7 @@
 import { createSignal, lazy, onCleanup, Show, Suspense } from "solid-js";
 import { Portal } from "solid-js/web";
+import type { ActionBinding } from "../../shared/settings-kit";
+import type { Cells } from "../lib/settings-kit/cells";
 import { fetchMesh, fetchMeshResync } from "../lib/api";
 import { setMeshState } from "../lib/mesh";
 import { jobRunning, jobText, type MeshResync, RESYNC_POLL_MS, sheetText, tailLines } from "../lib/mesh-resync";
@@ -10,14 +12,16 @@ import { Banner, trapFocus } from "./ui";
 // Styles: src/mesh.css (see MeshHostMenu.tsx for why they are not imported here).
 
 const LazyMeshResyncAction = lazy(() => import("./MeshResyncAction").then((m) => ({ default: m.MeshResyncAction })));
+const LazyActionErrorSlot = lazy(() => import("./form/action-error-slot").then((m) => ({ default: m.ActionErrorSlot })));
 
 /**
  * The resync confirm sheet (§mesh.peers/resync): what the host gets and what its restart stops (a
  * warning, never a refusal), then the job as it runs. A modal that becomes a bottom sheet at folded
  * width. It re-reads /api/mesh/resync while a job runs and not otherwise.
  */
-export function MeshResyncSheet(props: { hostId: string; info: MeshResync; onChanged(info: MeshResync): void; onClose(): void }) {
+export function MeshResyncSheet(props: { hostId: string; info: MeshResync; onChanged(info: MeshResync): void; onClose(): void; cells?: Cells }) {
   const [info, setInfo] = createSignal(props.info);
+  const [action, setAction] = createSignal<ActionBinding | null>(null);
   const host = () => info().hosts.find((h) => h.id === props.hostId);
   // The job view once one started here, or when one was already running for this host.
   const [following, setFollowing] = createSignal(jobRunning(host()?.job));
@@ -92,6 +96,7 @@ export function MeshResyncSheet(props: { hostId: string; info: MeshResync; onCha
                       <Banner tone="warn" title={t().running} />
                     </Show>
                     <p class="mesh-resync-note">{t().job}</p>
+                    <Show when={action()}>{(a) => <Suspense fallback={null}><LazyActionErrorSlot action={a()} /></Suspense>}</Show>
                   </>
                 }
               >
@@ -136,7 +141,7 @@ export function MeshResyncSheet(props: { hostId: string; info: MeshResync; onCha
                   Cancel
                 </button>
                 <Suspense fallback={null}>
-                  <LazyMeshResyncAction hostId={props.hostId} commit={props.info.self.commit} label={t().action} onStarted={onStarted} />
+                  <LazyMeshResyncAction hostId={props.hostId} commit={props.info.self.commit} label={t().action} onStarted={onStarted} onAction={setAction} cells={props.cells} />
                 </Suspense>
               </>
             )}

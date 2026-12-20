@@ -424,7 +424,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           return (
             <div class="stack-2 public-links-address-view">
               <dl class="public-links-address" data-item="public-links.route#address">
-                <dt>Address</dt>
+                <dt class="visually-hidden">Address</dt>
                 <dd>
                   <Show when={i().share.publicUrl} fallback={<span class="text-muted">None</span>}>
                     {(u) => <code class="text-mono public-links-url">{u()}</code>}

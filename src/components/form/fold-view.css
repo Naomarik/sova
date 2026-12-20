@@ -1,11 +1,28 @@
-/* Settings kit (item 171b): every fold summary (a plain fold's section or group summary, and an exclusive group's
-   summary) is at least the 44 px phone tap target while the Settings modal is narrow, its content kept centred in a
-   flex row summary (Accounts' provider parts). Loaded with the fold module (fold-view.tsx) only, so every screen with
-   folds gets it and the shared JS carries none of it. */
-@media (max-width: 767px) {
-  .settings-modal .fold-summary,
-  .settings-modal .fold-summary.group-fold {
-    min-height: var(--tap-min);
-    align-items: center;
-  }
+/* Registered summaries are buttons, including when a section rather than a provider owns the fold. */
+.settings-modal .fold-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--tap-min);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+.settings-modal .fold-summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.fold-summary .sec-scope:empty { display: none; }
+.fold-summary .fold-twisty { color: var(--color-ink-muted); }
+.fold-summary:hover .fold-twisty { color: var(--color-ink); }
+.fold-summary .fold-status,
+.fold-summary .sec-title:not(.visually-hidden) ~ .fold-summary-text {
+  color: var(--color-ink-2);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-regular);
 }

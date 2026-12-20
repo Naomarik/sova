@@ -162,6 +162,7 @@ export function makeMemoryViews(source: MemoryViewSource) {
   return {
     "how-it-works": () => (
       <span class="memory-settings-title" data-item="memory.how-it-works#open">
+        <span class="field-hint">Compare the UniiChat and Zoomable memory types.</span>
         <MemoryHelp saved={source.savedType()} />
       </span>
     ),

@@ -43,18 +43,21 @@ details.models-provider > summary::-webkit-details-marker { display: none; }
 
 .models-group-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .models-models { margin: 0; padding: 0; border-left: var(--stroke-thin) solid var(--color-border); list-style: none; }
+.models-editor { --models-enabled: 84px; --models-columns: minmax(0, 1fr) var(--models-enabled) 100px 112px; }
 .models-editor .model-policy-head {
   position: static;
   margin: 0 0 var(--space-1);
-  grid-template-columns: minmax(0, 1fr) 72px 88px 72px;
+  grid-template-columns: var(--models-columns);
+  gap: var(--space-2);
+  padding-right: calc(var(--space-3) + var(--stroke-thin));
 }
 .models-model-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 88px 72px;
+  grid-template-columns: var(--models-columns);
   gap: var(--space-1) var(--space-2);
   align-items: center;
   min-height: var(--tap-min);
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0 var(--space-1) var(--space-2);
 }
 .models-model-row > .row-switch { min-width: 0; justify-content: center; padding: 0; margin: 0; min-height: var(--tap-min); }
 .models-no-limit { display: block; }
@@ -66,8 +69,25 @@ details.models-provider > summary::-webkit-details-marker { display: none; }
 .models-skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
 
 @container settings-panel (min-width: 620px) {
-  /* The column heads name the model row's switches: their short labels stay for screen readers only. */
-  .models-model-row .row-switch .toggle-title,
+  /* All columns share a right edge: expanded providers already have this inset on .disc-body. */
+  .models-provider-static .models-item-head { padding-inline: var(--space-2) calc(var(--space-3) + var(--stroke-thin)); }
+  .models-item-head { display: grid; grid-template-columns: var(--models-columns); gap: var(--space-2); }
+  .models-item-head .models-limit-cell { min-width: 0; width: 100%; }
+  .models-item-head .row-number .field { gap: 0; }
+  .models-item-head .row-number .field-error { margin-top: var(--space-1); }
+  .models-item-head .row-switch:first-child { grid-column: 1 / span 2; }
+  .models-editor .models-item-head .row-switch:first-child .toggle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--models-enabled);
+    gap: var(--space-2);
+  }
+  .models-item-head .toggle-box { justify-self: center; }
+  .models-editor .models-item-head .row-switch:nth-child(2) .toggle,
+  .models-editor .models-model-row .toggle { justify-content: center; }
+  /* The column heads name the controls; retain the full labels for screen readers. */
+  .models-item-head .row-switch:nth-child(2) .toggle-text,
+  .models-item-head .row-number .field-label,
+  .models-model-row .row-switch .toggle-text,
   .models-model-row .row-switch .row-why {
     position: absolute;
     width: 1px;
@@ -84,9 +104,6 @@ details.models-provider > summary::-webkit-details-marker { display: none; }
   .models-editor .model-policy-head { display: none; }
   .models-model-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-left: var(--space-2); }
   .models-no-limit { display: none; }
-}
-
-@media (max-width: 767px) {
   .models-item-head { flex-direction: column; }
   .models-item-head > .row-switch, .models-limit-cell { flex: 1 1 auto; width: 100%; }
 }

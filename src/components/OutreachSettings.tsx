@@ -250,7 +250,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
             </Show>
             <p class="settings-intro" data-item="outreach.sender#history-warning">
               Links you send stay in your own WhatsApp chat history:{" "}
-              anyone with your phone can open them. Installing a sender: <code>docs/outreach/whatsapp.md</code>.
+              anyone with your phone can open them. Installing a sender: <span class="text-mono">docs/outreach/whatsapp.md</span>.
             </p>
           </>
         )}
@@ -420,7 +420,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
                 <div class="sender-add stack-2" data-item="outreach.numbers">
                   <span class="field-label">Add a Number</span>
                   <p class="field-hint" data-item="outreach.numbers#about">
-                    Another sender on this host, one number each: its own SOVA_WA_HOME and socket. The guide to running a second number: <code>docs/outreach/whatsapp.md</code>.
+                    Another sender on this host, one number each: its own SOVA_WA_HOME and socket. The guide to running a second number: <span class="text-mono">docs/outreach/whatsapp.md</span>.
                   </p>
                   <TextRow field={withProblem(staged.part("outreach.numbers", NEW_NAME), nameIssue)} copy={{ placeholder: "sales" }} />
                   <TextRow field={withProblem(staged.part("outreach.numbers", NEW_SOCKET), socketIssue)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />

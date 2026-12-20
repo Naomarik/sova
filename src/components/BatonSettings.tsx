@@ -34,7 +34,7 @@ export const ORGANIZATIONS_VIEWS = {
  * Read again whenever the tab opens, whenever a save changes the default, and when the form's read lands after a
  * failed one (Try Again).
  */
-const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, {
+const price = createFact(ORGANIZATIONS["organizations.assistant-price"], async (t) => (await readAssistantPrice(t)) ?? "No default model chosen.", pageTransport, solidCells, {
   draft: priceDraft(pick()),
   failed: PRICE_READ_FAILED,
 });

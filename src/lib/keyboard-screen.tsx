@@ -31,7 +31,7 @@ import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPi
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, RowConfirmBinding, Transport } from "../../shared/settings-kit";
 import { KeyRecorderRow, type KeyRecorderConfirm } from "../components/form/key-recorder";
 import { RowConfirm } from "../components/form/row-confirm";
-import { ChoiceSelectRow } from "../components/form/choice-select";
+import { ChoiceOptionsFromRow } from "../components/form/choice-options-from";
 import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
 import { SearchField, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
@@ -629,7 +629,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
         return a?.state === "failed" ? null : a;
       },
     };
-    return <ChoiceSelectRow field={row as FieldBinding<KeyboardSetPick | null>} copy={{ as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." }} />;
+    return <ChoiceOptionsFromRow field={row as FieldBinding<KeyboardSetPick | null>} copy={{ as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." }} />;
   };
 
   const renderNotices = (): JSX.Element => (

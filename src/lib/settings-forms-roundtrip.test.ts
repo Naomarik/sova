@@ -82,12 +82,11 @@ const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
+await import("./overseer-draft");
 await import("./summaries-draft");
 await import("./baton-settings-draft");
 await import("./decisions-draft");
 await import("./memory-draft");
-const overseer = await import("./overseer-draft");
-const { PAIR_NOTES_MAX } = await import("../../shared/overseer-limits");
 const profiles = await import("./profiles-draft");
 /** The first library half's id in the Profiles draft. */
 const lib0 = (d: Json): string => Object.keys(d.library)[0]!;
@@ -167,13 +166,6 @@ const form = (label: string) => {
   return f;
 };
 
-const overseerCaps = Object.fromEntries(
-  overseer.CAP_KEYS.map((k) => [
-    `settings.caps.${k}`,
-    { valid: num(7), invalid: [typed(""), typed("1e"), typed("a5"), typed("-1"), typed("1.5"), num(1001)] } satisfies Field,
-  ]),
-);
-
 const ROWS: Row[] = [
   {
     label: "Profiles",
@@ -194,47 +186,6 @@ const ROWS: Row[] = [
       },
     },
   },
-  {
-    label: "Overseer",
-    load: async () => {
-      const [info, notes] = await Promise.all([api.getOverseerSettings(), api.getOverseerNotes()]);
-      overseer.setOverseerSaved({ settings: info.settings, notes: notes.text });
-    },
-    draft: () => overseer.overseerDraft(),
-    setDraft: overseer.setOverseerDraft,
-    expand: ["settings", "settings.caps", "settings.explorer"],
-    fields: {
-      "settings.version": { fixed: "the file's version" },
-      "settings.model": { valid: "claude-code-cli/claude-sonnet-5-5" },
-      "settings.thinking": { valid: "high" },
-      "settings.extraSystemPrompt": { valid: "Be brief.", invalid: [long(8001)] },
-      "settings.proactivity": { valid: "brief" },
-      "settings.quickActions": {
-        valid: (cur: Json) => [{ ...cur[0], label: "Moving" }, ...cur.slice(1)],
-        invalid: [
-          (cur: Json) => [{ ...cur[0], label: long(41) }, ...cur.slice(1)],
-          (cur: Json) => [{ ...cur[0], description: long(121) }, ...cur.slice(1)],
-          (cur: Json) => [{ ...cur[0], prompt: long(2001) }, ...cur.slice(1)],
-          (cur: Json) => [...cur, ...Array.from({ length: 13 - cur.length }, (_, i) => ({ id: `custom-${i + 1}`, label: `A${i}`, description: "", prompt: "Go." }))],
-        ],
-      },
-      ...overseerCaps,
-      // Unlimited (null, its ∞) round-trips in its own test below.
-      "settings.pairNotesEachWay": { valid: num(7), invalid: [typed(""), typed("1e"), typed("a5"), typed("0"), typed("1.5"), num(1001)] },
-      "settings.explorer.backend": { valid: "pi", with: { "settings.explorer.model": "ollama-cloud/deepseek-v4.1-flash", "settings.explorer.effort": "high" } },
-      "settings.explorer.model": { valid: "zai/glm-5.3" },
-      "settings.explorer.effort": { valid: "low" },
-      notes: { valid: "Keep it short.\n", invalid: [long(8001)] },
-    },
-    defaults: async () => (await api.getOverseerSettings()).defaults,
-    resets: [
-      { name: "Limits", apply: overseer.resetLimits, spoil: { "settings.caps.createPerTurn": typed("") } },
-      { name: "Limits, over a half-typed box", apply: overseer.resetLimits, spoil: { "settings.caps.archivesPerTurn": typed("1e") } },
-      { name: "Limits, over a bad note limit", apply: overseer.resetLimits, spoil: { "settings.pairNotesEachWay": typed("0") } },
-      { name: "Quick actions", apply: overseer.resetQuickActions, spoil: { "settings.quickActions": (cur: Json) => [{ ...cur[0], label: long(41) }, ...cur.slice(1)] } },
-      { name: "Idea explorer", apply: overseer.resetExplorer },
-    ],
-  },
 ];
 
 describe("the table covers every Save-gated form and every field of each", () => {
@@ -243,6 +194,7 @@ describe("the table covers every Save-gated form and every field of each", () =>
     // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
     assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Overseer"), "Overseer is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Hand-off defaults"), "Hand-off defaults is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Decisions"), "Decisions is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Memory"), "Memory is the kit's");
@@ -359,8 +311,6 @@ interface NumberBox {
   reset?: string;
 }
 const NUMBER_BOXES: NumberBox[] = [
-  ...overseer.CAP_KEYS.map((k): NumberBox => ({ label: "Overseer", path: `settings.caps.${k}`, max: overseer.CAP_MAX, reset: "Limits" })),
-  { label: "Overseer", path: "settings.pairNotesEachWay", max: PAIR_NOTES_MAX, reset: "Limits" },
 ];
 
 describe("every number box: each raw string stays as typed, is a problem, and clears", () => {
@@ -479,31 +429,4 @@ describe("Profiles: every team number inside a profile's library half", () => {
       }
     });
   }
-});
-
-// Notes each way, per pairing: its ∞ saves Unlimited (null), which reads back as null, and Limits'
-// Reset to Defaults releases it to the default.
-describe("Overseer: notes each way per pairing, Unlimited", () => {
-  test("∞ saves null, a fresh read holds null, and Reset to Defaults puts back the default", async () => {
-    resetAllDrafts();
-    const row = ROWS.find((r) => r.label === "Overseer")!;
-    await row.load();
-    const f = form("Overseer");
-    row.setDraft(patched(row.draft(), { "settings.pairNotesEachWay": null }));
-    assert.equal(f.problem(), null);
-    assert.equal(f.dirty(), true);
-    assert.equal(await f.save(), "saved");
-    assert.equal(f.error(), null);
-    f.reset();
-    await row.load();
-    assert.equal(at(row.draft(), "settings.pairNotesEachWay"), null, "a fresh read holds Unlimited");
-    const defaults = await row.defaults!();
-    row.setDraft(overseer.resetLimits(clone(row.draft()), defaults));
-    assert.equal(at(row.draft(), "settings.pairNotesEachWay"), String(defaults.pairNotesEachWay));
-    assert.equal(await f.save(), "saved");
-    f.reset();
-    await row.load();
-    assert.equal(at(row.draft(), "settings.pairNotesEachWay"), String(defaults.pairNotesEachWay), "a fresh read holds the default again");
-    f.discard();
-  });
 });

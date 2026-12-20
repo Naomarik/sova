@@ -75,7 +75,7 @@ async function refused(box: ReturnType<Page["locator"]>, text: string, label: st
 /** A checkbox, or a Settings kit switch row (role="switch", src/components/form/rows.tsx): either is checked or not. */
 const checkbox = (label: string | RegExp) => dialog().getByRole("checkbox", { name: label }).or(dialog().getByRole("switch", { name: label }));
 const box = (sel: string) => dialog().locator(sel);
-/** A group's Reset to Defaults: in the Overseer group's fieldset, else beside its section heading. */
+/** A group's Reset to Defaults: beside its section heading. */
 const resetIn = (heading: string) =>
   dialog().locator(`fieldset:has(> legend:text-is("${heading}")), .settings-type-head:has(h3:text-is("${heading}"))`).getByRole("button", { name: "Reset to Defaults" }).first();
 /** A switch: the box is drawn by its label (visually hidden), so it is clicked through it. */
@@ -88,67 +88,6 @@ async function setSwitch(label: string | RegExp, on: boolean): Promise<void> {
 }
 
 describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout: 280_000, skip }, () => {
-  test("Overseer: a limit up to 1000 saves (D1); a half-typed or too-large box stays red as typed (D2); over-long notes wait (D5); Reset to Defaults recovers", async () => {
-    const cap = () => box("#overseer-cap-concurrentSessions");
-    await open("overseer", cap);
-    await cap().fill("600");
-    await save("Overseer");
-    await open("overseer", cap);
-    assert.equal(await cap().inputValue(), "600");
-    for (const t of ["", "1e", "-5", "1.5", "1001", "a5"]) await refused(cap(), t, "Overseer");
-    for (const t of ["-3", "2.5", "1e"]) await refused(cap(), t, "Overseer", true);
-    // The co-worker's report: Reset to Defaults over a red box leaves no red box and saves.
-    await resetIn("Limits").click();
-    await until("Reset to Defaults clears every red box", async () => (await dialog().locator('[aria-invalid="true"]').count()) === 0);
-    assert.equal(await cap().inputValue(), "10");
-    await save("Overseer");
-    await open("overseer", cap);
-    assert.equal(await cap().inputValue(), "10");
-    assert.equal(await resetIn("Limits").isDisabled(), true, "Limits' Reset to Defaults is enabled at the defaults (D4)");
-    await refused(box("#overseer-notes"), "n".repeat(8001), "Overseer");
-  });
-
-  test("Overseer on the form kit: each bad box shows one sentence in the shared words, long text keeps whole with its 'n / most', a quick action saves and reloads", async () => {
-    const cap = () => box("#overseer-cap-concurrentSessions");
-    await open("overseer", cap);
-    for (const [t, how] of [["a5", "keys"], ["-", "keys"], ["1e", "fill"], ["", "fill"], ["1001", "paste"]] as const) {
-      await typeInto(cap(), t, how);
-      assert.equal(await isRed(cap(), t, "Running at once"), "Running at once must be a whole number from 0 to 1,000.");
-      assert.equal(await saveButton().isDisabled(), true, `Save Changes is enabled over "${t}"`);
-    }
-    await typeInto(cap(), "12", "keys");
-    await until("a valid limit clears its red", async () => (await cap().getAttribute("aria-invalid")) === null);
-    // A new quick action: a pasted 41-character label stays whole, red, counted; blank says it can't be.
-    await dialog().getByRole("button", { name: "Add Quick Action" }).click();
-    const label = () => dialog().locator('input[id^="overseer-qa-label-"]').last();
-    const n = Number((await label().getAttribute("id"))!.split("-").pop()) + 1;
-    await typeInto(label(), "L".repeat(41), "paste");
-    assert.equal(await isRed(label(), "L".repeat(41), "quick action label"), `Quick action ${n}'s label can be at most 40 characters.`);
-    assert.equal(await page.locator(`#${await label().getAttribute("id")}-count`).textContent(), "41 / 40");
-    assert.equal(await saveButton().isDisabled(), true);
-    await typeInto(label(), "", "fill");
-    assert.equal(await isRed(label(), "", "quick action label"), `Quick action ${n}'s label can't be empty.`);
-    await typeInto(label(), "Ship it", "keys");
-    const prompt = () => box(`#overseer-qa-prompt-${n - 1}`);
-    await typeInto(prompt(), "Land what's ready.", "fill");
-    // Notes and extra instructions over 8,000: whole, red, counted; Save waits.
-    for (const id of ["#overseer-notes", "#overseer-extra-prompt"]) {
-      if (id === "#overseer-extra-prompt") await dialog().locator(".overseer-advanced > summary").click();
-      await typeInto(box(id), "n".repeat(8001), "paste");
-      await isRed(box(id), "n".repeat(8001), id);
-      assert.equal(await page.locator(`${id}-count`).textContent(), "8,001 / 8,000");
-      assert.equal(await saveButton().isDisabled(), true, `Save Changes is enabled over ${id} at 8,001`);
-      await typeInto(box(id), "", "fill");
-    }
-    await save("Overseer");
-    await open("overseer", cap);
-    assert.equal(await cap().inputValue(), "12");
-    assert.equal(await dialog().locator('input[id^="overseer-qa-label-"]').count(), 0, "a saved quick action reopens folded");
-    await dialog().getByRole("button", { name: "Edit Ship it" }).click();
-    assert.equal(await label().inputValue(), "Ship it");
-    assert.equal(await prompt().inputValue(), "Land what's ready.");
-  });
-
   test("Profiles: a pasted 60-character name stays whole and red with its count, Save waits, and shortening it clears that (D10)", async () => {
     // The Subagents tab's rows are Profiles' Models part now (§chat.subagent-profiles/settings).
     const row = (name: string) => box(".profiles-pick").filter({ hasText: name });
@@ -195,8 +134,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
 
   test("every box this file drives keeps its element and focus while typed key by key (a rebuilt box loses every key after the first: W1-D1)", async () => {
     const boxes: [string, string, () => ReturnType<Page["locator"]>][] = [
-      ["overseer", "Running at once", () => box("#overseer-cap-concurrentSessions")],
-      ["overseer", "Standing notes", () => box("#overseer-notes")],
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
       ["general", "Sessions in Recent", () => box('[id="setting-general.recent-count"]')],
       ["decisions", "Exclusions", () => box("#setting-decisions.exclusions")],

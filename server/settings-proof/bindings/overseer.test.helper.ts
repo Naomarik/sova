@@ -191,20 +191,29 @@ async function aWorker(env: ProofEnv) {
   const { procs, handles } = fakeWorkerProcs();
   const dir = join(env.agentDir, "proof-workers", String(++made));
   mkdirSync(dir, { recursive: true });
-  const reg = new WorkerRegistry(procs as never, { dir: () => join(dir, "workers"), openParent: async () => {}, logResume: () => {} });
+  const logged: (string | undefined)[] = [];
+  const listeners: (() => void)[] = [];
+  const onLogged = () => listeners.splice(0).forEach((r) => r());
+  const reg = new WorkerRegistry(procs as never, { dir: () => join(dir, "workers"), openParent: async () => {}, logResume: (_args, why) => (logged.push(why), onLogged()) });
   const ref = await reg.start({
     key: `proof:${made}`,
     spec: { kind: "worker", parent: { sessionId: "sid", path: join(dir, "parent.jsonl"), workerId: "ag_01" }, cwd: dir, model: "zai/glm-5.3", thinking: "low", builtins: null, extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true },
     session: { new: { dir: join(dir, "sessions") } },
     task: null,
   } as never);
-  return { reg, ref, handles };
+  return { reg, ref, handles, logged, listeners };
 }
-/** That worker's process died mid-run: is it reopened and told to continue? */
+/** That worker's process died mid-run: is it reopened and told to continue? Waits for the registry's own resume
+    log (its last step, or the refusal's synchronous one), never a poll: the resume is over when it is logged. */
 async function workerResumed(w: Awaited<ReturnType<typeof aWorker>>): Promise<boolean> {
   const before = w.handles.length;
+  const loggedBefore = w.logged.length;
+  const settled = new Promise<void>((resolve) => {
+    if (w.logged.length > loggedBefore) resolve();
+    else w.listeners.push(resolve);
+  });
   w.reg.died({ chatId: w.ref.chatId, sessionPath: w.ref.sessionFile, unit: "u", cause: "crashed", exit: null, signal: "KILL", logTail: [], at: new Date().toISOString() } as never, { since: Date.now() - 1000 } as never);
-  for (let i = 0; i < 20 && !(w.handles[before]?.calls.includes("send") ?? false); i++) await new Promise((r) => setTimeout(r, 1));
+  await Promise.race([settled, new Promise<void>((r) => setTimeout(r, 200))]);
   return w.handles.slice(before).some((h) => h.calls.includes("markResuming") && h.calls.includes("send"));
 }
 
@@ -222,6 +231,17 @@ export interface Conversation {
   spawns: { backend: unknown; model: unknown; effort: unknown }[];
 }
 let calls = 0;
+/**
+ * One conversation per proof env, reused for Overseer's own places: each tool call reads the settings afresh and
+ * userMessage renews the per-message budget, so a conversation kept from the first save makes every later check
+ * go through the same open chat (it proves more, not less: a value cached at the conversation's start fails).
+ */
+const conversationByEnv = new WeakMap<ProofEnv, Promise<Conversation>>();
+function conversationFor(env: ProofEnv): Promise<Conversation> {
+  let c = conversationByEnv.get(env);
+  if (!c) conversationByEnv.set(env, (c = aConversation(env)));
+  return c;
+}
 export async function aConversation(env: ProofEnv): Promise<Conversation> {
   const ov = await import("../../overseer");
   ov.setOverseerDispatch(async (route, init) => {
@@ -301,6 +321,19 @@ const ACTS = {
   // sent through the Overseer's request port, which the proof's dispatch answers and nothing runs.
   ext: async (c: Conversation) => (await anExtension(), toolCall(c, "sova_ext", { op: "run", command: "ext.proof-ext.ping" })),
 };
+
+/**
+ * An explorer launched before the save: the choice the Overseer's sova_idea explore gave agent_spawn at its launch
+ * (the worker hand-off seam). A saved change reaches explorers started after it, never one already launched.
+ */
+async function launchedExplorer(env: ProofEnv): Promise<WorkerChoice> {
+  const c = await conversationFor(env);
+  await userMessage(c);
+  await ACTS.explore(c);
+  const spawn = c.spawns.at(-1);
+  if (!spawn) throw new Error("sova_idea explore spawned no explorer");
+  return { backend: spawn.backend as WorkerChoice["backend"], model: spawn.model as string, effort: spawn.effort as string };
+}
 let extWritten = false;
 async function anExtension(): Promise<void> {
   if (extWritten) return;
@@ -352,15 +385,16 @@ async function aTarget(c: Conversation): Promise<string> {
 /** A per-message limit, proven by how many such acts one message from the person lets through. */
 function capBinding(key: keyof OverseerSettings["caps"], act: (c: Conversation) => Promise<string>, tool: string): SettingBinding<number> {
   return {
-    values: [2, 3],
+    // The declaration's own edges (0 and 1,000) are tried too; 1 proves the limit is the value saved, not just on/off.
+    values: [1],
     save: (v, env) => saveForm(env, (s) => (s.caps[key] = v)),
     places: {
       overseer: {
         seam: `server/overseer.ts its host's caps() → server/overseer-tools.ts TurnLimits.take, in ${tool}`,
-        observe: async (env) => actsBeforeLimit(await aConversation(env), act),
+        observe: async (env) => actsBeforeLimit(await conversationFor(env), act),
         expect: (v: number) => Math.min(v, MOST),
         // A conversation open before the save goes by the new limit from the person's next message.
-        opened: { take: aConversation, observe: (h) => actsBeforeLimit(h as Conversation, act) },
+        opened: { take: conversationFor, observe: (h) => actsBeforeLimit(h as Conversation, act) },
       },
     },
   };
@@ -653,7 +687,7 @@ export const OVERSEER_BINDINGS = {
     },
   },
   "overseer.pair-notes": {
-    values: [2, 3, null],
+    values: [2, null],
     save: (v, env) => saveForm(env, (s) => (s.pairNotesEachWay = v)),
     places: {
       "open-chats": {
@@ -733,19 +767,20 @@ export const OVERSEER_BINDINGS = {
   "overseer.gatherings-started": capBinding("gatherPerTurn", ACTS.gather, "sova_gather start"),
   "overseer.extension-commands": capBinding("extRunsPerTurn", ACTS.ext, "sova_ext run"),
   "overseer.running-at-once": {
-    values: [2, 3],
+    // The declaration's own edges (0 and 1,000) are tried too; 1 proves the free-slot count is the value saved.
+    values: [1],
     save: (v, env) => saveForm(env, (s) => (s.caps.concurrentSessions = v)),
     places: {
       // A new session needs a free slot: with N running, the next start is refused.
       overseer: {
         seam: "server/overseer.ts its host's caps() and runningStarted() → server/overseer-tools.ts TurnLimits.reserveRun, in sova_create_session",
         observe: async (env) => {
-          const c = await aConversation(env);
+          const c = await conversationFor(env);
           return runningWhenRefused(env, async () => (await userMessage(c), !/at once/.test(await ACTS.create(c))));
         },
         expect: (v: number) => Math.min(v, MOST),
         opened: {
-          take: aConversation,
+          take: conversationFor,
           observe: (h, env) => runningWhenRefused(env, async () => (await userMessage(h as Conversation), !/at once/.test(await ACTS.create(h as Conversation)))),
         },
       },
@@ -766,15 +801,17 @@ export const OVERSEER_BINDINGS = {
     save: (v, env) => saveForm(env, (s) => (s.explorer = v)),
     places: {
       workers: {
-        seam: "server/overseer.ts its host's explorer() → server/overseer-idea-tools.ts sova_idea explore → agent_spawn",
+        seam: "server/overseer.ts its host's explorer() → server/overseer-idea-tools.ts sova_idea explore → agent_spawn: the launch arguments a new explorer worker gets (and keeps)",
         observe: async (env) => {
-          const c = await aConversation(env);
+          const c = await conversationFor(env);
           await userMessage(c);
           await ACTS.explore(c);
           return c.spawns.at(-1) ?? null;
         },
         expect: (v: WorkerChoice) => ({ backend: v.backend, model: v.model, effort: v.effort }),
-        opened: { pending: "an explorer already launched keeps the choice it was launched with: its worker isn't driven here" },
+        // An explorer launched before the save keeps the launch arguments it was given (next-worker: new workers
+        // only): the saved change reaches explorers started after it, never one already running.
+        opened: { take: (env) => launchedExplorer(env), observe: async (h) => ({ ...(h as WorkerChoice) }) },
       },
     },
   },

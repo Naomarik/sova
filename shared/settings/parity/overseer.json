@@ -40,7 +40,7 @@
     "OVR-008": {
       "kind": "warning",
       "text": "Notes clash: \"The Overseer rewrote its standing notes while you were editing them, so your notes weren't saved. Your edit is still in the box: Save Changes again replaces the Overseer's version, and Cancel drops your edit, so the Overseer's version shows the next time you open Settings\" — saves: n/a; kept: n/a; src/lib/overseer-draft.ts:217",
-      "to": "overseer.notes#clash"
+      "to": "frame:overseer#save-error"
     },
     "OVR-009": {
       "kind": "warning",
@@ -54,7 +54,7 @@
     },
     "OVR-011": {
       "kind": "button",
-      "text": "\"Reset to Defaults\" in the head of Limits, Quick actions and Idea explorer: fills that group with its defaults in the unsaved form only; greyed out while the group already holds its defaults or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
+      "text": "\"Reset to Defaults\" in the head of Quick actions: fills the group with its defaults in the unsaved form only; greyed out while the group already holds its defaults or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
       "to": "overseer.quick-actions#reset"
     },
     "OVR-012": {
@@ -204,7 +204,7 @@
     },
     "OVR-041": {
       "kind": "button",
-      "text": "\"Move Up\" (disabled on the first), \"Move Down\" (disabled on the last), \"Remove\" (no confirm) — saves: footer; kept: same; src/components/OverseerSettings.tsx:452-478",
+      "text": "\"Move Up\" (disabled on the first), \"Move Down\" (disabled on the last) — saves: footer; kept: same; src/components/OverseerSettings.tsx:452-467",
       "to": "overseer.quick-actions#move"
     },
     "OVR-042": {
@@ -281,6 +281,21 @@
       "kind": "state",
       "text": "Save preserves newer composer model and notes added by Overseer; applies each edited limit separately — saves: footer; kept: computer; src/lib/overseer-draft.test.ts:120",
       "to": "frame:overseer#form"
+    },
+    "OVR-057": {
+      "kind": "button",
+      "text": "\"Reset to Defaults\" in the head of Limits: fills the group (all nine limits and Notes each way) with its defaults in the unsaved form only; greyed out while the group already holds its defaults or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
+      "to": "overseer.running-at-once#reset"
+    },
+    "OVR-058": {
+      "kind": "button",
+      "text": "\"Reset to Defaults\" in the head of Idea explorer: fills the worker row with its default in the unsaved form only; greyed out while it already holds its default or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
+      "to": "overseer.explorer#reset"
+    },
+    "OVR-059": {
+      "kind": "button",
+      "text": "\"Remove\" (no confirm) — saves: footer; kept: same; src/components/OverseerSettings.tsx:469-478",
+      "to": "overseer.quick-actions#remove"
     }
   },
   "dropped": {}

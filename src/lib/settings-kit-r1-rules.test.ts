@@ -1564,6 +1564,44 @@ test("item 171: beforeReadProblems skips an exclusive fold summary only when fol
   assert.deepEqual(exclusiveFoldProblems(exclusive), []);
 });
 
+test("item 185: foldSummaryProblems names every declared fold whose summary is missing or disabled while reading (folded sections and groups, plain or exclusive, nested groups at their data-fold-group path), and skips a section hidden by its own conditions", async () => {
+  const { declaredFoldsOf, foldSummaryProblems } = await import("./settings-kit/r1.test.helper");
+  const page = {
+    screen: "alignment",
+    sections: [
+      {
+        id: "a",
+        fold: { summary: "Alpha" },
+        items: [{ group: "Inner", fold: { summary: "Inner", exclusive: { field: "alignment.style", value: "pm" } }, items: [{ group: "Nested", fold: { summary: "Nested" }, items: [] }] }],
+      },
+      { id: "b", fold: { summary: "Beta" }, when: { setting: "alignment.style", equals: "pm" }, items: [] },
+    ],
+  } as never;
+  assert.deepEqual(
+    declaredFoldsOf(page).map((f) => `${f.kind}:${f.where}:${f.sectionId}:${f.exclusive}`),
+    ["section:a:a:false", "group:a/0:a:true", "group:a/0.0:a:false", "section:b:b:false"],
+    "declared folds: folded sections and groups in page order, nested groups at their data-fold-group path",
+  );
+  const section = (id: string, summary: string, attrs: string, extra = "") =>
+    `<section class="sec" data-section="${id}"><div class="sec-head"><button type="button" class="fold-summary sec-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></div>${extra}</section>`;
+  const group = (path: string, summary: string, attrs: string) =>
+    `<fieldset class="field row-group fold-group" data-fold-group="${path}"><legend class="legend"><button type="button" class="fold-summary group-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></legend></fieldset>`;
+  const good = section("a", "Alpha", 'data-local="Fold"') + group("a/0", "Inner", 'data-fold="exclusive"') + group("a/0.0", "Nested", 'data-local="Fold"');
+  assert.deepEqual(foldSummaryProblems(page, good, new Set(["b"])), [], "every declared summary present and usable passes; the hidden section b is skipped");
+  assert.deepEqual(
+    foldSummaryProblems(page, good).map((p) => p.split(":")[0]),
+    ['fold "Beta" (b)'],
+    "without the hidden skip, the conditioned folded section is named as missing",
+  );
+  assert.deepEqual(foldSummaryProblems(page, "", new Set(["b"])).map((p) => p.split(":")[0]), ['fold "Alpha" (a)', 'fold "Inner" (a/0)', 'fold "Nested" (a/0.0)'], "a hidden folds render names every fold it hides");
+  const plainOff = good.replace('class="fold-summary sec-fold" data-local="Fold"', 'class="fold-summary sec-fold" data-local="Fold" disabled');
+  assert.deepEqual(foldSummaryProblems(page, plainOff, new Set(["b"])).map((p) => p.split(":")[0]), ['fold "Alpha" (a)'], "a disabled plain fold summary is red, naming the fold");
+  const exclusiveOff = good.replace('class="fold-summary group-fold" data-fold="exclusive"', 'class="fold-summary group-fold" data-fold="exclusive" disabled');
+  assert.deepEqual(foldSummaryProblems(page, exclusiveOff, new Set(["b"])).map((p) => p.split(":")[0]), ['fold "Inner" (a/0)'], "a disabled exclusive fold summary is red, naming the fold");
+  const wrongWords = good.replace('<span class="fold-summary-text">Nested</span>', '<span class="fold-summary-text">Other</span>');
+  assert.ok(foldSummaryProblems(page, wrongWords, new Set(["b"])).some((p) => p.startsWith('fold "Nested" (a/0.0)') && p.includes("doesn't say")), "a summary that doesn't say the fold's words is red");
+});
+
 test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", async () => {
   const { sectionResetProblems } = await import("./settings-kit/r1.test.helper");
   const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;

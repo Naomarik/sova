@@ -23,11 +23,11 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { conditionValue, type Decl, type Screen } from "../../../shared/settings/declare";
+import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, ButtonItemDrawer, DynamicChoice, FactBinding, FactDrawer, FieldBinding, FoldDrawer, ModelThinkingDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, NeedsWriteDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, ButtonItemDrawer, DynamicChoice, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldSpec, ModelThinkingDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, NeedsWriteDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
@@ -39,6 +39,7 @@ import { plainCells } from "./cells";
 import { createForm, same, type ScreenFormOptions } from "./form";
 import { createHeld } from "./held";
 import { knownDeclaration } from "./declarations";
+import { pageConditionHolds, sectionState, type SectionWorld } from "./section";
 import type { OfferRead } from "../../components/form/model-catalog";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -1137,6 +1138,106 @@ export function beforeReadProblems(out: string, registry: readonly LocalButtonEn
  */
 export function exclusiveFoldProblems(out: string): string[] {
   return [...out.matchAll(/<button\b[^>]*\sdata-fold="exclusive"[^>]*>/g)].map((m) => m[0]).filter((tag) => /\sdisabled(?:=""|\s|>|\/)/.test(tag));
+}
+
+/** One fold a page declares: a folded section (`fold` on the section) or a folded group (`fold` on a group item). */
+export interface DeclaredFold {
+  /** Where the page declares it: a section's id, or a group's path as `data-fold-group` names it (`<section id>/<index>`, nested `<path>.<index>`). */
+  where: string;
+  kind: "section" | "group";
+  /** The section holding it: a folded section is its own id. */
+  sectionId: string;
+  summary: string;
+  exclusive: boolean;
+}
+
+/** Item 185: every fold a page declares, in page order: folded sections and folded group items (groups opened, nested ones included). */
+export function declaredFoldsOf(page: Page<Screen>): DeclaredFold[] {
+  const out: DeclaredFold[] = [];
+  const walk = (items: readonly PageItem<Screen>[], pathAt: (i: number) => string, sectionId: string): void => {
+    items.forEach((it, i) => {
+      if (!("group" in it)) return;
+      const where = pathAt(i);
+      const fold = (it as { fold?: FoldSpec<Screen> }).fold;
+      if (fold) out.push({ where, kind: "group", sectionId, summary: fold.summary, exclusive: fold.exclusive !== undefined });
+      walk(it.items, (j) => `${where}.${j}`, sectionId);
+    });
+  };
+  for (const sec of page.sections) {
+    if (sec.fold) out.push({ where: sec.id, kind: "section", sectionId: sec.id, summary: sec.fold.summary, exclusive: sec.fold.exclusive !== undefined });
+    walk(sec.items, (i) => `${sec.id}/${i}`, sec.id);
+  }
+  return out;
+}
+
+/**
+ * Item 185 (desk 4 D7): every fold the page declares must have its summary PRESENT while the page reads and usable (not
+ * disabled), as master's Accounts tabs stay on screen and usable while loading (ProviderKeys.tsx:104-128). Item 171's
+ * `exclusiveFoldProblems` only checks disabled attributes on summaries that exist, so a screen hiding its folds while
+ * reading passed vacuously. A missing summary is one problem naming the fold (its words and where the page declares
+ * it). A folded section that draws nothing in this render by its own conditions (`hiddenSections`) is checked in its
+ * own state, not here.
+ */
+export function foldSummaryProblems(page: Page<Screen>, out: string, hiddenSections: ReadonlySet<string> = new Set()): string[] {
+  const problems: string[] = [];
+  for (const fold of declaredFoldsOf(page)) {
+    if (hiddenSections.has(fold.sectionId)) continue;
+    const label = `fold "${fold.summary}" (${fold.where})`;
+    const host = fold.kind === "section" ? elementsByAttribute(out, "data-section", fold.where)[0] : elementsByAttribute(out, "data-fold-group", fold.where)[0];
+    const button = host === undefined ? undefined : elementsByClass(host, "fold-summary")[0];
+    if (!button) {
+      problems.push(`${label}: its summary isn't drawn while reading (every declared fold's summary stays present and usable while reading, as master's Accounts tabs do)`);
+      continue;
+    }
+    const tag = /^<button\b[^>]*>/.exec(button)?.[0] ?? "";
+    if (/\sdisabled(?:=""|\s|>|\/)/.test(tag)) {
+      problems.push(`${label}: its summary is disabled while reading (every declared fold's summary stays usable while reading, as master's Accounts tabs do)`);
+      continue;
+    }
+    if (!textOf(button).includes(fold.summary)) problems.push(`${label}: its summary doesn't say "${fold.summary}" while reading (drew "${textOf(button)}")`);
+  }
+  return problems;
+}
+
+/**
+ * Item 185: the page's sections that draw nothing while these forms read, from the same `sectionState` PageView reads:
+ * a section whose own `when` fails or whose every declared item is hidden now. A folded section there is not a missing
+ * fold summary: it is checked in its own state.
+ */
+function hiddenSectionsOf(
+  page: Page<Screen>,
+  forms: readonly FormBinding<any>[],
+  facts: Readonly<Record<string, FactBinding>> | undefined,
+  actions: Readonly<Record<string, PageAction>> | undefined,
+  probe: ((id: string) => unknown) | undefined,
+): Set<string> {
+  const formOf = (id: string): FormBinding<any> | undefined => forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+  const valueOf = (id: string): unknown => {
+    const form = formOf(id);
+    return form ? form.field(id as SettingOnlyId).value() : probe?.(id);
+  };
+  const shownDecl = (decl: { visibleWhen?: Condition }): boolean => {
+    const c = decl.visibleWhen;
+    if (!c) return true;
+    const form = formOf(c.setting);
+    if (!form) return true;
+    const field = form.field(c.setting as SettingOnlyId);
+    return field.shown() && same(conditionValue(c, field.value()), c.equals);
+  };
+  const world: SectionWorld = {
+    holds: (when) => pageConditionHolds(when, valueOf(when.setting)),
+    shown: (id) => {
+      const form = formOf(id);
+      if (form) return form.field(id as SettingOnlyId).shown();
+      const fact = facts?.[id];
+      if (fact) return shownDecl(fact.decl);
+      const action = actions?.[id];
+      if (action) return shownDecl("of" in action.decl ? action.decl.of : action.decl);
+      return true;
+    },
+    unavailable: () => null,
+  };
+  return new Set(page.sections.filter((s) => sectionState(s, world).hidden !== undefined).map((s) => s.id));
 }
 
 /** Controls off while the page reads that don't name the page's "Not read yet." line (item 145: registered local buttons skipped). */
@@ -2713,6 +2814,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(overseerCopyProblems(screen, page), `${screen}: overseer-offer rows with copy.none or copy.unusable`);
     const readingForms = makeForms(screen, {}, options);
     const readingOut = render(readingForms);
+    const readingHidden = hiddenSectionsOf(page, readingForms, facts, actions, probe);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
     // Item 161: in a named failure state (checked as it is drawn, while that state's bindings hold their errors), a
@@ -2827,6 +2929,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const undescribed = readingLineProblems(readingOut, lineId);
     fail(undescribed, `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
     fail(exclusiveFoldProblems(readingOut), `${screen}: exclusive fold summaries off while reading (master's Accounts tabs stay usable while loading)`);
+    fail(foldSummaryProblems(page, readingOut, readingHidden), `${screen}: declared fold summaries missing or disabled while reading (every declared fold's summary stays present and usable while reading)`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     fail(elementsByClass(readingOut, "row-why"), `${screen}: rows draw their own why line while reading`);
     // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is

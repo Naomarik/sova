@@ -95,8 +95,13 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
       </Show>
     </>
   );
-  const summary = (cls: string): JSX.Element => (
-    <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} onClick={toggle}>
+  // Item 171: a plain fold only shows or hides, so its summary is a registered view-only local button (data-local
+  // "Fold", LOCAL_BUTTONS) usable while the form reads. An exclusive fold's opening writes its choice field, so it is
+  // no local button: it carries data-fold="exclusive" and stays usable while reading like master's Accounts tabs
+  // (ProviderKeys.tsx:104-128 draw the tab buttons with no disabled; choose() at :69-76 applies at once). R1's
+  // before-read check skips an exclusive summary only when this file draws that marker with class fold-summary.
+  const summaryBody = (
+    <>
       <span class="fold-twisty" aria-hidden="true">
         {isOpen() ? "▾" : "▸"}
       </span>
@@ -105,8 +110,18 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
       <Show when={fold.status !== undefined}>
         <span class="fold-status">{viewOf(fold.status!) as unknown as JSX.Element}</span>
       </Show>
-    </button>
+    </>
   );
+  const summary = (cls: string): JSX.Element =>
+    exclusive === undefined ? (
+      <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} data-local="Fold" onClick={toggle}>
+        {summaryBody}
+      </button>
+    ) : (
+      <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} data-fold="exclusive" onClick={toggle}>
+        {summaryBody}
+      </button>
+    );
   const content = (rows: unknown): JSX.Element => (
     <>
       <Show when={props.section?.hint ?? props.group?.hint}>{(h) => <p class="field-hint fold-hint">{h()}</p>}</Show>

@@ -396,6 +396,18 @@ test("D2: Escape closes only the Remove Key, Remove Login and Sign Out confirms 
     const signOut = page.locator('[data-row="accounts.openai-sign-out"] button').first();
     await signOut.waitFor({ timeout: 15_000 });
     await checkEscape("Sign Out of OpenAI", signOut, page.locator('[data-row="accounts.openai-sign-out"] .confirm'));
+    // Escape with focus on the footer's Close (outside the panel) still closes only the confirm and returns focus
+    // to its opener: Kit 187's window-capture handler owns it (the old panel-local handler missed this focus).
+    await signOut.click();
+    const signOutConfirm = page.locator('[data-row="accounts.openai-sign-out"] .confirm');
+    await signOutConfirm.waitFor({ state: "visible", timeout: 10_000 });
+    const footerClose = page.locator(".settings-foot").getByRole("button", { name: "Close", exact: true });
+    await footerClose.focus();
+    assert.equal(await footerClose.evaluate((el) => document.activeElement === el), true, "focus is on the footer Close");
+    await page.keyboard.press("Escape");
+    await until("footer-focused Escape closes the confirm", async () => (await signOutConfirm.count()) === 0, 5_000);
+    assert.equal(await dialogVisible(), true, "Settings stays open after Escape on the footer Close");
+    assert.equal(await signOut.evaluate((el) => document.activeElement === el), true, "focus returns to Sign Out after footer-focused Escape");
     // Escape with no confirm open still closes Settings.
     await page.keyboard.press("Escape");
     await until("Escape with no confirm closes Settings", async () => !(await dialogVisible()), 5_000);

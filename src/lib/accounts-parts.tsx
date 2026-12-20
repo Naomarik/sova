@@ -53,30 +53,6 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
   /** D3 (ACC-001): Antigravity is listed only while Experimental's Antigravity switch is on (master's tabs filter);
    * while the switch is unread or off it draws no fold and no stale status mark. */
   const shownParts = (): readonly AccountPart[] => ACCOUNT_PARTS.filter((part) => part !== "antigravity" || live.anti.get()?.enabled === true);
-  /** D2: Escape on an open kit confirm inside the panel closes ONLY that confirm and returns focus to the row button
-   * that opened it (never the Settings dialog); the same stopPropagation/cancel shape as Merge Queue's turn-off
-   * confirm (src/lib/merge-queue-keys.ts), applied at the panel that owns every Accounts confirm. Known limit until
-   * Kit 187 owns Escape in ConfirmBox for every screen: this handler hears only keys inside the panel, so with focus
-   * outside it (for example the footer's Close button) Escape still closes Settings; Accounts drops this handler then. */
-  const escapeConfirm = (e: KeyboardEvent): void => {
-    if (e.key !== "Escape") return;
-    const target = e.target as Element | null;
-    const panel = e.currentTarget as HTMLElement | null;
-    if (!panel || typeof panel.querySelector !== "function") return;
-    const closest = (el: Element | null | undefined, sel: string): HTMLElement | null =>
-      el && typeof (el as Element).closest === "function" ? ((el as Element).closest(sel) as HTMLElement | null) : null;
-    const confirm = closest(target, ".confirm") ?? closest(target, "[data-row]")?.querySelector<HTMLElement>(".confirm") ?? panel.querySelector<HTMLElement>(".confirm");
-    if (!confirm) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const row = closest(confirm, "[data-row]");
-    const trigger = row?.querySelector<HTMLButtonElement>(".cluster > button") ?? null;
-    const cancel = confirm.querySelector<HTMLButtonElement>('button[data-item$="#cancel"]') ?? confirm.querySelector<HTMLButtonElement>(".confirm-actions .button-ghost");
-    cancel?.click();
-    const back = (): void => trigger?.focus();
-    if (typeof queueMicrotask === "function") queueMicrotask(back);
-    else setTimeout(back, 0);
-  };
   const tabRow = (part: AccountPart): { tone: ChipTone; words: string } => {
     if (part === "antigravity") {
       const c = antigravityChip(live.anti.get()?.status);
@@ -107,7 +83,6 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
       aria-labelledby="accounts-tab-label"
       aria-busy={!tabF().form.loaded() && tabF().form.loadError() === null ? "true" : undefined}
       aria-describedby={tabF().dirty() ? "accounts-tab-changed" : undefined}
-      onKeyDown={escapeConfirm}
     >
       <span class="visually-hidden" id="accounts-tab-label">
         Provider

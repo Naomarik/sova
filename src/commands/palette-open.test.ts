@@ -1,18 +1,18 @@
-// How the command palette opens (§app.command-palette/opening): a composer's "+" opens it on that
-// composer's own chat at Actions, with its button to return focus to; Ctrl/⌘+K opens it on the chat
-// on screen at All, and closes it when it's open.
+// How the command palette opens (§app.command-palette/opening): Ctrl/⌘+K opens it on the chat on
+// screen at All, and closes it when it's open; the rename key opens it on a chat's title field. A
+// composer's "+" opens its own menu (lib/plus-menu), never the palette.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closePalette, onPaletteDismiss, openPalette, openPaletteFrom, paletteRequest, togglePalette } from "./palette-open";
+import { closePalette, onPaletteDismiss, openPalette, paletteRequest, togglePalette } from "./palette-open";
 
-test("each '+' opens it on its own chat at Actions, and closing clears it", () => {
+test("an opening names its chat, focus target and tab; a later one replaces it, and closing clears it", () => {
   closePalette();
   assert.equal(paletteRequest(), null);
-  const one = { id: "composer-menu-trigger-p1" } as unknown as HTMLElement;
-  const two = { id: "composer-menu-trigger-p2" } as unknown as HTMLElement;
-  openPaletteFrom("/s/pane-2.jsonl", two);
+  const one = { id: "one" } as unknown as HTMLElement;
+  const two = { id: "two" } as unknown as HTMLElement;
+  openPalette({ path: "/s/pane-2.jsonl", trigger: two, tab: "actions" });
   assert.deepEqual(paletteRequest(), { path: "/s/pane-2.jsonl", trigger: two, tab: "actions" });
-  openPaletteFrom("/s/pane-1.jsonl", one);
+  openPalette({ path: "/s/pane-1.jsonl", trigger: one, tab: "actions" });
   assert.deepEqual(paletteRequest(), { path: "/s/pane-1.jsonl", trigger: one, tab: "actions" });
   closePalette();
   assert.equal(paletteRequest(), null);

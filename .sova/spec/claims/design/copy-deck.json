@@ -69,7 +69,8 @@
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
-      "src/components/ComposerMenu.tsx"
+      "src/components/ComposerMenu.tsx",
+      "src/lib/plus-menu.ts"
     ],
     "about": [
       "§chat.composer/composer-flyout"

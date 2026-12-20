@@ -19,7 +19,9 @@
       "server/drafts.ts",
       "src/components/CommandPalette.tsx",
       "src/commands/composers.ts",
-      "src/commands/app-keys.ts"
+      "src/commands/app-keys.ts",
+      "src/components/ComposerMenu.tsx",
+      "src/lib/plus-menu.ts"
     ],
     "agreed": {
       "by": "naomarik",

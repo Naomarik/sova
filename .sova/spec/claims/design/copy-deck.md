@@ -287,10 +287,11 @@ What an extension's controls say is the extension's own. These are the words Sov
 
 | Where | Copy |
 |---|---|
-| Trigger | `aria-label`: More Actions · `title`: More Actions (Ctrl+K), the key as the key table has it (§app.keyboard/hover-text) |
-| Trigger opens | the command palette on its Actions tab, on this chat: search "Search sessions, projects, views and actions" (§app.command-palette/opening); `aria-haspopup="dialog"` |
-| Palette's chat actions (among the Actions, §app.command-palette/rows) | Attach images · Hide tool calls (hidden: Show tool calls) · Hide thinking (hidden: Show thinking) · Playbooks |
-| Chat actions, off | the composer's own reason · Playbooks with no Sova chat: Only a chat open in Sova can send a playbook. · no message box: This chat has no message box on screen. (§app.command-palette/disabled) |
+| Trigger | `aria-label`: More Actions · `title`: More Actions, no key (§app.keyboard/hover-text) · `aria-haspopup="menu"` |
+| Trigger opens | the flyout's plus panel, right above the `plus`, on this chat (§chat.composer/composer-flyout) |
+| Plus panel `aria-label` | More actions |
+| Plus panel rows, in order | Attach images · Playbooks · divider · Hide tool calls · Hide thinking (checkboxes: a tick while hidden; the words never change) |
+| Plus rows, off (the reason under the label) | Attach images and Playbooks: the composer's own reason · Playbooks with no Sova chat: Only a chat open in Sova can send a playbook. (§app.command-palette/disabled) · the Hide rows are never off |
 | Model panel `aria-label` | Model and thinking |
 | Model panel summary (its first line) | {model} · {backend} · {effort}, e.g. Opus 5.5 · claude-code-cli · high (no effort choice: {model} · {backend}) |
 | Model panel rows | Model · the Thinking group |

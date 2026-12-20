@@ -161,10 +161,10 @@
   },
   "§app.keyboard/hover-text": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "987cf320209da20f1c70ce9ded4d8f54655beeaa6e8539074b20b1e1538f5dc6",
-    "wordsSha256": "eb4f109d0a0af245056cf3fbcad1252e868806dd5d5b129c92e370d571cb7c3e",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
+    "recordSha": "f53a2aa3b68760c4c408034e312d6dcddd9e52920637820e9bbc94a604c336f9",
+    "wordsSha256": "e9b07a52413a0d922aa7c5a8da68d8f8979fb7a0718e35c2e7afcbd42721c309",
     "files": [
       {
         "path": "src/commands/keys.test.ts",
@@ -179,12 +179,12 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/components/SessionDetails.tsx",
@@ -194,17 +194,17 @@
       {
         "path": "src/components/SessionPane.tsx",
         "state": "present",
-        "sha256": "8518f57e66e5661894578f79099658fcfd6322d67fb06c90db4c908873cedc1b"
+        "sha256": "92c34e4e798bb5687fd05bd3b8f6d8c5b9ee133cc3cb918e2843710c3832520a"
       },
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+        "sha256": "580ec81883d5506910799989a93ccf46de78d847d11d49ba14b852d56cc9f44e"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+        "sha256": "ed0befa69d67e96da35e1716bd063cc593cdb7020fbf866797c0c71ab74aa3e5"
       },
       {
         "path": "src/components/WorktreesControl.tsx",
@@ -220,9 +220,14 @@
         "path": "src/lib/key-bindings.ts",
         "state": "present",
         "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/plus-menu.ts",
+        "state": "present",
+        "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84"
       }
     ],
-    "note": "Read at c887c4c5c: withKey (keys.ts:311) gives '{text} ({key})' from the set in force; Sidebar's New Session has aria-label 'New Session' and aria-keyshortcuts=keyAria('session.new') (ariaShortcut, key-bindings.test); checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md confirmed Alt+N there. Following a rebind wasn't driven."
+    "note": "ComposerMenu.tsx at 9314ac7b8: the trigger's title is PLUS_COPY.trigger 'More Actions' with no withKey; withKey import dropped. Other rows of the table untouched."
   },
   "§app.keyboard/navigation": {
     "by": "the user (Land)",

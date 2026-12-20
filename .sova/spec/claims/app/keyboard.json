@@ -76,7 +76,8 @@
       "src/components/SessionDetails.tsx",
       "src/components/WorktreesControl.tsx",
       "src/lib/key-bindings.ts",
-      "src/lib/key-bindings.test.ts"
+      "src/lib/key-bindings.test.ts",
+      "src/lib/plus-menu.ts"
     ],
     "requires": [
       "§app.keyboard/table"

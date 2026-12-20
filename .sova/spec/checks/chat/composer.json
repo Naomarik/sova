@@ -1,15 +1,15 @@
 {
   "§chat.composer/anatomy": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "51678d6cbbebcab715d546a66a765bbb154b21002c0e0d956bd6a0b04c5fa250",
-    "wordsSha256": "a361d7d43cb7dc2df7c7658eaaefb919482720dadeb97bcd340169b62edbeecb",
+    "wordsSha256": "0294eb98a3fa37136a8c85296ff3d93af34c0972046be521c03ef9f09111d493",
     "files": [
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
       },
       {
         "path": "src/commands/keys.ts",
@@ -19,17 +19,17 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -59,7 +59,7 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
         "path": "src/design/voice.css",
@@ -77,14 +77,14 @@
         "sha256": "44ff7c90f9ad692ac95a7f9c525e61d2890f09c7459027d6a2ec1170890fdc9f"
       }
     ],
-    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; ComposerMenu.tsx:398 titles the plus 'More Actions' + palette.open's key; Composer.tsx:1555 adds the model key to the indicator's title."
+    "note": "ComposerMenu.tsx at 9314ac7b8 renders the trigger with id composer-menu-trigger, aria-label and title 'More Actions', aria-haspopup=menu, aria-controls on the flyout and aria-expanded; the popover also holds the plus panel; matches the markup comment."
   },
   "§chat.composer/behavior": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "9f47c2f9b8e93122cfbe604b1e2ed4b04d0c25f34a7151eee4995eb341fb61a3",
-    "wordsSha256": "b6b9c97459bd6ea339784e22bc680df5f89b46b25ab4fd225e3b7e1ad0bced5f",
+    "wordsSha256": "27b68da20365941ba7afb6cbfcf3fb25daa0cb04685deb7b727a2e2deb694cb1",
     "files": [
       {
         "path": "server/chat-manager.ts",
@@ -104,17 +104,17 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -207,19 +207,19 @@
         "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
       }
     ],
-    "note": "Read Composer.tsx: the accessible name uses the readable name and the hover text the full ref. model-names.test.ts asserts the short name. No test covers the accessible name. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "The model indicator still anchors and toggles its own panel; the + now opens its own plus panel (ComposerMenu.tsx plusOpen only counts the plus panel anchored to the trigger), so the sentence contrasting the two holds."
   },
   "§chat.composer/composer-flyout": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "9828d0ff313d4d7275572d3afb4f9350eaf504c6764c646a57a21764f3e39d31",
-    "wordsSha256": "d29489a5b090709d73ffc36a4f712f38e5788c5158658daf5819f749c2f8248d",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
+    "recordSha": "bf74449a6e425b44d1d917391baae3178fbad8cc98663d34b905a24e2d5d3023",
+    "wordsSha256": "3f70bc63e67ee522a07214f066c543487f196e54ab9b438b8c006cc6e7d94795",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8c2a19437820926fd295d91301222ae2865964c01979731273109baec119bd76"
+        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
       },
       {
         "path": "server/chat-manager.ts",
@@ -229,7 +229,7 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "7a8f6a3d355e88964a9c5b9c0e19324fecac17413afc18d1a0951c284fbe3de4"
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
       },
       {
         "path": "server/sandbox-state.ts",
@@ -239,7 +239,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
+        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
       },
       {
         "path": "src/commands/keys.ts",
@@ -249,22 +249,22 @@
       {
         "path": "src/commands/palette-open.ts",
         "state": "present",
-        "sha256": "156def2f2183d4e0e5dad426610aa62b857dc0d537bfddefa09d9d1293ca5179"
+        "sha256": "6bb5b22977f96b556c6304b5dba4a1b07aaa081206622400c0ac17a96aac190b"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -284,7 +284,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "0274d6a6b054cc1b4a1f799f9d5d37f5d6bf9f8800da2626d848623bda76853d"
+        "sha256": "3af5f9ef636e9acf0682431e7a58cac77c270a15fde10fe62d29fa432a2c78f4"
       },
       {
         "path": "src/lib/effort.test.ts",
@@ -299,12 +299,22 @@
       {
         "path": "src/lib/model-panel.test.ts",
         "state": "present",
-        "sha256": "57087784e5a63c90567d47d51c974c6c8d76602fa80bc4259bfc3e1dcfda29bb"
+        "sha256": "4241086dd8d2fbc346d3f279f62edf0aadbf5886b734a99557b66a86520a3065"
       },
       {
         "path": "src/lib/model-panel.ts",
         "state": "present",
-        "sha256": "d21f071a1576bfaab3a41d2404a4f1c497ca5f551a19c6bb4fb7654292ddb1d3"
+        "sha256": "b07d1e3bb209e5dcf06a5f15d2bc549683e64ca72f9e0ca775f3a03ea83badf7"
+      },
+      {
+        "path": "src/lib/plus-menu.test.ts",
+        "state": "present",
+        "sha256": "3f3fba336acfd03a3ec037a5808419582207c7577e92e9cd0b4e149333c1e09d"
+      },
+      {
+        "path": "src/lib/plus-menu.ts",
+        "state": "present",
+        "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84"
       },
       {
         "path": "src/lib/sandbox.test.ts",
@@ -317,7 +327,7 @@
         "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
       }
     ],
-    "note": "Read modelSummaryLine; model-names.test.ts asserts GLM 5.3 Flash (US), Fireworks and the level. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "Read commit 9314ac7b8: ComposerMenu.tsx adds the 'plus' panel (FlyoutPanel), opened by the + via openMenu('plus') anchored to the trigger; rows from lib/plus-menu.ts plusRows: Attach images, Playbooks, popover-sep, Hide tool calls and Hide thinking as menuitemcheckbox checked from hideTools/hideThinking, toggled via toggleToolCalls/toggleThinking without closing. Attach calls onAttach (picker.click) before close and focuses the trigger; Playbooks closes then opens the dialog. Off rows are aria-disabled with the reason as .popover-item-desc and aria-describedby. Trigger: aria-label and title 'More Actions', aria-haspopup=menu, aria-controls, aria-expanded only for its own panel. plus-menu.test.ts checks order, roles and that labels and reasons equal the palette's actionBlocked over every fact combination. Browser check at 1440 and 390 px and pnpm test reported passing by the build worker, not rerun here."
   },
   "§chat.composer/disabled-states": {
     "by": "the user (Land)",
@@ -406,10 +416,10 @@
   },
   "§chat.composer/sandbox-shield": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "3140e7e8b0d7776162501a777698a394c9b2b7f41add298cee01c7a8720bf70b",
-    "wordsSha256": "8b085d747ccee2286d6cd55ae458b668901ed5ce9dff02a9486470196e48a0dc",
+    "wordsSha256": "493fe8082926f018997bfd0e25396f8971116522576871aa060e9769fcae8575",
     "files": [
       {
         "path": "public/icons/shield-off.svg",
@@ -434,7 +444,7 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
       },
       {
         "path": "server/sandbox-state.ts",
@@ -444,22 +454,22 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/components/ui.tsx",
@@ -469,7 +479,7 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
         "path": "src/lib/sandbox.test.ts",
@@ -482,7 +492,7 @@
         "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
       }
     ],
-    "note": "Read at e4780a75c: the palette (src/lib/palette.ts) has no Sandbox rows; wording change from 'Commands palette' to 'command palette'."
+    "note": "plus-menu.ts rows are Attach images, Playbooks, Hide tool calls, Hide thinking only; the palette's ACTIONS have no sandbox row; the shield's panel is unchanged in ComposerMenu.tsx at 9314ac7b8."
   },
   "§chat.composer/type-anywhere": {
     "by": "the user (Land)",
@@ -561,22 +571,22 @@
   },
   "§chat/composer": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
     "recordSha": "bb0e09310e8185234bf2e0d64e9e922cfe27c4438c4fcff29205e68668f9d672",
-    "wordsSha256": "8a9dcdce595591b610d02eb34a7603e122fc295d38023a8069fd05b7f4221c03",
+    "wordsSha256": "4b5a91650d92f317790b7b293bcfc11c7fa3128556478e066037df380efbcdf3",
     "files": [
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       }
     ],
-    "note": "Read at e4780a75c: the plus opens the command palette (palette-open.ts); wording change only."
+    "note": "Composer.tsx and ComposerMenu.tsx at 9314ac7b8: the + and its short menu (plus panel) live in the composer's flyout with the model, login and sandbox panels, as the surface's Owns line now says."
   }
 }

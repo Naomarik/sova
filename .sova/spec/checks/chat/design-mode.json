@@ -125,6 +125,12 @@
           "state": "passing",
           "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
         }
       ]
     }

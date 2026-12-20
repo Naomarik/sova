@@ -423,7 +423,6 @@ that Sova's defaults have changed and takes them, one row or a whole set at a ti
 
 | Button | Hover text |
 |---|---|
-| The composer's `plus` (§chat.composer/composer-flyout) | More Actions (Ctrl+K) |
 | The model indicator | {model} · thinking {level} · Change model & thinking (Ctrl+P) |
 | The Overseer button, toolbar and spine (§app.overseer/entry-button) | Overseer (Alt+O) |
 | The sessions pane's Collapse / Expand (§app.session-list/spine) | Collapse sessions pane (Ctrl+B) |
@@ -438,6 +437,8 @@ that Sova's defaults have changed and takes them, one row or a whole set at a ti
   The key is never part of an accessible name: the spine's New Session is named "New Session", and
   its key, as the set in force has it, is in `aria-keyshortcuts` in the standard form (`Alt+N`;
   `Meta` for ⌘ and `Control` for Ctrl; none for a two-key sequence).
-  A Mac shows `⌘` for Ctrl ("More Actions (⌘K)"). Off a Mac, Session details and its tabs read
+  The composer's `plus` (§chat.composer/composer-flyout) reads "More Actions", with no key: the
+  short menu it opens has none, and the command palette's key is not the plus's.
+  A Mac shows `⌘` for Ctrl ("Collapse sessions pane (⌘B)"). Off a Mac, Session details and its tabs read
   their default there ("Session details (Alt+Shift+D)", "Timeline (Alt+Shift+2)";
   §app.keyboard/table).

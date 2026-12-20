@@ -1,15 +1,15 @@
 {
   "§chat.images/composer-attachments": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "cba109ef6ca266afff43d146a063ecf33e328d9edd63d6a7bf356316574f5123",
-    "wordsSha256": "9c9d7216a59b28634b75faffbff2779670c5595fe2e89aa7ce58b9ef4d0d84c9",
+    "at": "2026-12-20T09:42:23.552Z",
+    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
+    "recordSha": "c781b15764e2bebbf60ab2bca4c087a1a6f474e22728bd9bbabd4edc159c536b",
+    "wordsSha256": "866020dff9c0a9f004139aa7ed1bbc8f9489bd943764438e396176cbe9c3d106",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
       },
       {
         "path": "server/attachments.ts",
@@ -24,7 +24,7 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
       },
       {
         "path": "src/commands/app-keys.ts",
@@ -39,24 +39,34 @@
       {
         "path": "src/components/CommandPalette.tsx",
         "state": "present",
-        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+        "sha256": "a500ec04a50dd7db256f0dabe337db546581d001faac30c98e59c643190b6d24"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
         "path": "src/lib/images.ts",
         "state": "present",
         "sha256": "698739d75efbece6b69f548c419091a2ba93159f85aa0d198163163804c671f6"
+      },
+      {
+        "path": "src/lib/plus-menu.ts",
+        "state": "present",
+        "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84"
       }
     ],
-    "note": "Read at e4780a75c: Attach images is the palette action and the unbound row chat.attach (src/commands/keys.ts:237); both run the composer's file picker act in src/commands/composers.ts within the same key press or click."
+    "note": "Composer.tsx at 9314ac7b8 passes onAttach that calls picker.click() synchronously when not disabled; ComposerMenu runs it first in the row's click, then closes and focuses the +. The palette's Attach images row is unchanged. Disabled: plusRows gives Attach the composer's reason, shown under the label, matching the palette's actionBlocked (plus-menu.test.ts)."
   }
 }

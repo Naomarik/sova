@@ -122,6 +122,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -234,6 +240,12 @@
           "state": "passing",
           "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
         },
         {
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
@@ -464,6 +476,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -578,6 +596,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -692,6 +716,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -806,6 +836,12 @@
           "day": "2026-12-18"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
+        },
+        {
           "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1554,6 +1590,12 @@
           "state": "passing",
           "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
         }
       ]
     },
@@ -2142,6 +2184,12 @@
           "state": "passing",
           "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own",
+          "state": "passing",
+          "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
+          "day": "2026-12-19"
         }
       ]
     }

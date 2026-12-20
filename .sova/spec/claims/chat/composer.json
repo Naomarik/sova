@@ -106,13 +106,41 @@
       "src/lib/effort.test.ts",
       "src/lib/model-panel.ts",
       "src/lib/model-panel.test.ts",
-      "src/commands/keys.ts"
+      "src/commands/keys.ts",
+      "src/lib/plus-menu.ts",
+      "src/lib/plus-menu.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
-    }
+      "at": "2026-12-19T19:29Z",
+      "source": "pi-session:3697dcc7-7c67-4d96-8f8a-6fc090c4e3f5#04ded25e"
+    },
+    "decisions": [
+      {
+        "id": "dec_1a61484f-f9c0-4a69-84c0-c146c884f8e4",
+        "ask": "Which of the three layouts should the plus open?",
+        "chosenOption": "A · Small menu",
+        "recommendation": "A · Small menu",
+        "rationale": "It is the menu you chose on Nov 17, it holds exactly the actions that have no other button, and everything else is already one key or one click away.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-19T19:26:40.752Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "A · Small menu"
+      },
+      {
+        "id": "dec_84a6a132-f814-4539-8e9c-dfa82c779b41",
+        "ask": "Should the plus open a small menu right above the button, or the centred dialog with a search field that held the four rows before Dec 16?",
+        "chosenOption": "Menu above the plus",
+        "recommendation": "Menu above the plus",
+        "rationale": "Four rows need no search, and a menu at the button is the pattern the composer's other controls already use.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-19T19:26:40.752Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Menu above the plus"
+      }
+    ]
   },
   "§chat.composer/disabled-states": {
     "kind": "behavior",

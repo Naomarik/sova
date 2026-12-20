@@ -462,6 +462,50 @@ test("SUM-019: the neither-title-model warning follows today's condition and wor
   }
 });
 
+test("S3 (Kit 165): the summary line's Backend options draw in master's fixed order (Claude Code, pi); the titles rows keep master's server order", async () => {
+  // The server lists the backends pi-first (pi-config/extensions/mode/delegate.ts:60, server/delegate.ts:54).
+  const serverBackends = [
+    { id: "pi" as const, label: "pi", efforts: ["off", "low", "high"] },
+    { id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] },
+  ];
+  const serverOptions: DelegateOptions = {
+    backends: [
+      { id: "pi", label: "pi", models: [{ id: "ollama-cloud/deepseek-v4.1-flash", name: "DeepSeek", efforts: ["off", "low"] }] },
+      { id: "claude-code", label: "Claude Code", models: [{ id: "claude-sonnet-5-5", name: "Sonnet 5.5", efforts: ["low"] }] },
+    ],
+  };
+  const optionPairs = (out: string, id: string): [string, string][] => {
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const select = new RegExp(`<select[^>]*\\bid="${esc}"[^>]*>([\\s\\S]*?)</select>`).exec(out)?.[1];
+    if (select === undefined) return [];
+    return [...select.matchAll(/<option\b[^>]*\bvalue="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1]!, m[2]!]);
+  };
+  try {
+    await loadDelegateCatalog(async () => serverOptions, async () => ({ backends: serverBackends }));
+    cacheModelPolicy(EMPTY_POLICY);
+    state.setSummariesModelList(modelList().port);
+    await draft.openSummaries();
+    // Both summary-line rows drawn (fallback set) so both Backend selects are in the render.
+    draft.summariesForm.field("summaries.line-models").pick({ primary: { ...DEEPSEEK }, fallback: { ...SONNET } } as never);
+    state.setSummariesOverride({ options: serverOptions, policy: EMPTY_POLICY, optionsLoading: false });
+    const out = render();
+    // Master's summary line built its Backend options from the fixed list ["claude-code", "pi"] (SummarizerSettings.tsx:31,212).
+    assert.deepEqual(optionPairs(out, "setting-summaries.line-models#primary-backend"), [["claude-code", "Claude Code"], ["pi", "pi"]], "summary line primary Backend: Claude Code, pi (master SUM-010)");
+    assert.deepEqual(optionPairs(out, "setting-summaries.line-models#fallback-backend"), [["claude-code", "Claude Code"], ["pi", "pi"]], "summary line fallback Backend: Claude Code, pi");
+    // Master's Session titles rows used info.backends = the server's DELEGATE_BACKENDS order (pi, claude-code): unchanged.
+    assert.deepEqual(optionPairs(out, "setting-summaries.titles-primary-backend"), [["pi", "pi"], ["claude-code", "Claude Code"]], "titles primary Backend keeps the server order (master server/session-titles-settings.ts:132)");
+    assert.deepEqual(optionPairs(out, "setting-summaries.titles-fallback-backend"), [["pi", "pi"], ["claude-code", "Claude Code"]], "titles fallback Backend keeps the server order");
+  } finally {
+    state.setSummariesOverride(null);
+    await loadDelegateCatalog(async () => OPTIONS, async () => ({
+      backends: [
+        { id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] },
+        { id: "pi" as const, label: "pi", efforts: ["off", "low", "high"] },
+      ],
+    }));
+  }
+});
+
 test("the summary line's two rows draw Backend and Model on the kit picker without Effort, with today's background option words (SUM-010, item 61)", async () => {
   const policy = { ...EMPTY_POLICY, disabledModels: ["claude-haiku-5-5"], subagentDisabledModels: ["claude-sonnet-5-5"], subagentDisabledProviders: ["claude-code"] };
   const backends = [
@@ -497,6 +541,10 @@ test("the summary line's two rows draw Backend and Model on the kit picker witho
     assert.match(out, /id="setting-summaries\.line-models#fallback-backend"/, "the fallback row's Backend select");
     assert.match(out, /id="setting-summaries\.line-models#fallback-model"/, "the fallback row's Model select");
     assert.doesNotMatch(out, /summaries\.line-models#(?:primary|fallback)-effort/, "no Effort select on either summary line row");
+    // Kit 164: the fallback row's legend repeats the Fallback switch's label, so it is read aloud only; the primary
+    // row keeps master's visible "Primary".
+    assert.match(out, /data-item="summaries\.line-models#fallback"[^>]*>\s*<legend class="visually-hidden">Fallback<\/legend>/, "the summary line fallback row's legend is read aloud only (Kit 164)");
+    assert.match(out, /data-item="summaries\.line-models#primary"[^>]*>\s*<legend class="field-label">Primary<\/legend>/, "the summary line primary row's legend stays visible");
     assert.ok(out.includes("Haiku 5.5 — turned off"), "a model the global policy turned off is marked in today's words");
     assert.ok(out.includes("Sonnet 5.5"), "a model only off for subagents is listed as itself");
     assert.doesNotMatch(out, /off for subagents/, "a subagent switch never marks a summary or title model");

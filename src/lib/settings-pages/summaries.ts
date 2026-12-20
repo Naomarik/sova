@@ -90,6 +90,9 @@ export const PAGE = {
           copy: {
             picker: "worker",
             offer: "background",
+            // Kit 164: the none switch is labelled "Fallback" too; the legend stays as the row's accessible name but
+            // is read aloud only, so "Fallback" is drawn once (master SessionTitleSettings.tsx:143-151).
+            hideLabel: true,
             words: SUMMARIES_WORKER_WORDS,
             none: {
               form: "switch",

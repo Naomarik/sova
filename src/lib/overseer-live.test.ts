@@ -139,12 +139,12 @@ test("opening the screen reads the two files once and the running count, and sta
   assert.equal(x.live.form.loaded(), true, "the form reads on open");
   assert.equal(x.live.form.loadError(), null);
   assert.equal(x.live.source.info()?.file, "/home/proof/.pi/agent/sova/overseer.json", "the stored-in path comes from the form's one settings read");
-  assert.equal(countOf(x.s.calls, `GET ${SETTINGS_ROUTE}`), 1, "one GET /api/settings/overseer (no separate info read); master:60 reads it once");
-  assert.equal(countOf(x.s.calls, `GET ${NOTES_ROUTE}`), 1, "one GET /api/overseer/notes; master:61 reads it once");
-  assert.deepEqual(x.live.source.autonomy(), AUTONOMY, "the running count is read on open; master:76");
+  assert.equal(countOf(x.s.calls, `GET ${SETTINGS_ROUTE}`), 1, "one GET /api/settings/overseer (no separate info read); master src/components/OverseerSettings.tsx:60 reads it once");
+  assert.equal(countOf(x.s.calls, `GET ${NOTES_ROUTE}`), 1, "one GET /api/overseer/notes; master src/components/OverseerSettings.tsx:61 reads it once");
+  assert.deepEqual(x.live.source.autonomy(), AUTONOMY, "the running count is read on open; master src/components/OverseerSettings.tsx:76");
   assert.equal(x.counts.autonomy, 1);
   assert.equal(x.polls.length, 1, "one poll is scheduled on open");
-  assert.equal(x.polls[0]!.ms, OVERSEER_POLL_MS, "the poll runs every 15 s; master:80");
+  assert.equal(x.polls[0]!.ms, OVERSEER_POLL_MS, "the poll runs every 15 s; master src/components/OverseerSettings.tsx:80");
   assert.equal(x.polls[0]!.ms, 15_000);
   assert.equal(x.polls[0]!.stopped, false);
   // A tick reads the running count again and its new value is what the line reads.
@@ -155,7 +155,7 @@ test("opening the screen reads the two files once and the running count, and sta
   assert.deepEqual(x.s.calls.slice(before), [], "the poll reads no file route");
   assert.equal(x.live.source.autonomy()?.running, 3, "the poll's answer replaces the line's count");
   x.live.close();
-  assert.equal(x.polls[0]!.stopped, true, "closing stops the poll");
+  assert.equal(x.polls[0]!.stopped, true, "closing stops the poll (master src/components/OverseerSettings.tsx:91-92)");
 });
 
 test("a running count that can't be read draws no line, on open and on a poll", async () => {
@@ -183,30 +183,30 @@ test("a failed read of either file fails the form and leaves the stored-in path 
   assert.equal(countOf(x.s.calls, `GET ${SETTINGS_ROUTE}`), 1);
   assert.equal(countOf(x.s.calls, `GET ${NOTES_ROUTE}`), 1);
   x.s.failNotesRead = false;
-  // Try Again is the form's load (src/components/form/page.tsx tryAgainFailed): master:245-249 refetches both files.
+  // Try Again is the form's load (src/components/form/page.tsx tryAgainFailed): master src/components/OverseerSettings.tsx:245-249 refetches both files.
   const before = x.s.calls.length;
   await x.live.form.load();
   assert.equal(x.live.form.loadError(), null);
-  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`], "Try Again reads both files, once each (master:245-249)");
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`], "Try Again reads both files, once each (master src/components/OverseerSettings.tsx:245-249)");
   assert.equal(x.live.source.info()?.file, "/home/proof/.pi/agent/sova/overseer.json", "Try Again recovers the stored-in path from the same read");
 });
 
 test("a save reads both files afresh and writes only what changed, matching master's request counts", async () => {
-  // A limit edited only: GET settings + GET notes, then one PUT settings, no notes write (master:196-205).
+  // A limit edited only: GET settings + GET notes, then one PUT settings, no notes write (master src/lib/overseer-draft.ts:196-206, saveOverseerDraft).
   const x = liveFor({ notes: "Old notes.\n" });
   await x.live.open();
   (x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void }).input("7");
   let before = x.s.calls.length;
   assert.equal((await x.live.form.save()).status, "saved");
-  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`], "save: both reads, then the one settings write (master:197,204,205 leaves untouched notes unwritten)");
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`], "save: both reads, then the one settings write (master src/lib/overseer-draft.ts:197 reads both, :204 writes only changed settings, :205 writes only changed notes)");
   assert.equal(x.s.puts.length, 1);
-  // Both a limit and the notes edited: both reads, PUT settings, PUT notes (master:197,204,205).
+  // Both a limit and the notes edited: both reads, PUT settings, PUT notes (master src/lib/overseer-draft.ts:197,204,205).
   (x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void }).input("8");
   (x.live.form.field("overseer.notes") as unknown as { input(raw: string): void }).input("New notes.\n");
   before = x.s.calls.length;
   assert.equal((await x.live.form.save()).status, "saved");
-  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], "save: both reads, then settings, then notes (master:197,204,205)");
-  // No extra GET after a landed save: the PUT's answer is the new info (master:204 returns it).
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], "save: both reads, then settings, then notes (master src/lib/overseer-draft.ts:197,204,205)");
+  // No extra GET after a landed save: the PUT's answer is the new info (master src/lib/overseer-draft.ts:204,213: putSettings answers the new info).
   assert.equal(x.live.source.info()?.settings.caps.createPerTurn, 8, "the info follows the save's answer");
 });
 
@@ -233,7 +233,7 @@ test("a failed save keeps its reason and typed text; a partial save's reason sur
   const partial = await x.live.form.save();
   assert.equal(partial.status, "failed");
   assert.equal(partial.status === "failed" ? partial.partial : null, true);
-  assert.deepEqual(x.live.form.error(), { message: "disk full notes", partial: true }, "a partial save's reason survives the settle re-read");
+  assert.deepEqual(x.live.form.error(), { message: "disk full notes", partial: true }, "a partial save's reason survives the settle re-read (master src/lib/overseer-draft.ts:245-248 refreshes both files after a failed save)");
   assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`, `GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`], "the partial save's own settle re-read (kit form.ts writeOnce partial branch)");
   assert.equal(limit.dirty(), false, "what landed is no longer an edit");
   assert.equal(notes.dirty(), true, "the notes edit stays");
@@ -281,9 +281,9 @@ test("the quick-action rows: several may be open at once, as today; leaving the 
   assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"]);
   x.live.source.toggleQuickActionOpen("get-moving", true);
   assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"], "opening an open row changes nothing");
-  // master:132-137 setActionOpen adds/removes each id in a set: switching rows leaves the first one open.
+  // master src/components/OverseerSettings.tsx:132-137 setActionOpen adds/removes each id in a set: switching rows leaves the first one open.
   x.live.source.toggleQuickActionOpen("tidy", true);
-  assert.deepEqual([...x.live.source.quickActionsOpen()].sort(), ["get-moving", "tidy"], "several rows stay open at once (master:132-137)");
+  assert.deepEqual([...x.live.source.quickActionsOpen()].sort(), ["get-moving", "tidy"], "several rows stay open at once (master src/components/OverseerSettings.tsx:132-137)");
   x.live.source.toggleQuickActionOpen("get-moving", false);
   assert.deepEqual([...x.live.source.quickActionsOpen()], ["tidy"], "Done closes only its own row");
   x.live.close();

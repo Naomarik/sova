@@ -36,7 +36,11 @@ function vendorChunk(id: string): string | undefined {
  * Keeps the Settings kit's shared page code in one chunk (scripts/kit-page-chunk.ts): a module outside
  * form/page.tsx's closure that imports a shared Kit module also gets a side-effect import of page.tsx, so
  * Rollup's normal chunking keeps page, rows, editor and the Kit modules they share together without assigning
- * a manual chunk (which would absorb page.tsx's first-load dependencies and change the first load).
+ * a manual chunk. Do not switch this to output.manualChunks: measured on trunk, a manual chunk for the
+ * closure absorbs page.tsx's first-load dependencies (form/index, ui, api, auth, …) and first load becomes
+ * 1019 KB; adding onlyExplicitManualChunks keeps kit-page to its modules but hoists form/index out of the
+ * entry, making first load 974 KB (+3 KB); and assigning first-path modules to a manual "index" chunk wraps
+ * the entry in an extra chunk (+226 B). The transform leaves first load and the frame untouched.
  */
 const sharedKitPage = (): Plugin => {
   const closure = deriveKitPageClosure(resolve(import.meta.dirname));

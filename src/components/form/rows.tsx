@@ -113,8 +113,7 @@ export const rowWhy = (field: RowBinding<any>): (() => string | null) => () => (
  */
 export const rowPinned = (field: RowBinding<any>): boolean => {
   const f = field.inForce();
-  if (f?.why !== "overridden") return false;
-  return "of" in field.decl ? true : field.decl.pinnedWhenOverridden === true;
+  return f?.why === "overridden" && ("of" in field.decl || field.decl.pinnedWhenOverridden === true);
 };
 
 /** Whether the row is unavailable on this computer: declared `available` and its condition doesn't hold now. */

@@ -53,16 +53,16 @@ export function setActionConfirmReset(binding: object, clear: () => void): void 
  * placeholder with no value throws naming the declaration and the placeholder; values with no placeholder are ignored.
  */
 export function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined, what = "confirm"): string {
-  const missing: string[] = [];
+  let missing: string | undefined;
   const filled = words.replace(/\{([^{}]+)\}/g, (whole, key: string) => {
     const value = values?.[key];
     if (typeof value !== "string") {
-      missing.push(key);
+      missing ??= key;
       return whole;
     }
     return value;
   });
-  if (missing.length > 0) throw new Error(`settings kit: ${id}'s ${what} needs a value for {${missing[0]}}: pass values`);
+  if (missing !== undefined) throw new Error(`settings kit: ${id}'s ${what} needs a value for {${missing}}: pass values`);
   return filled;
 }
 

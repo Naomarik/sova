@@ -675,6 +675,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         const r = parsePart(p, raw);
         return r.ok ? r.value : undefined;
       };
+      const written = () => writtenParts.get(id)?.has(p.key) === true;
       b = {
         decl,
         form,
@@ -696,9 +697,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         // Item 94: only the part the last save wrote draws its result; another part of the same composite sees null.
         atOnce: () => {
           const s = field.atOnce();
-          return s !== null && writtenParts.get(id)?.has(p.key) === true ? s : null;
+          return s !== null && written() ? s : null;
         },
-        written: () => writtenParts.get(id)?.has(p.key) === true,
+        written,
         input(raw: string) {
           edit(() => {
             const r = parsePart(p, raw); // a picked kind throws here: it has no box

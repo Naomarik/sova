@@ -210,6 +210,7 @@ test("the estimate before Start prices each design at its row's effort", () => {
   assert.equal(estimateUsd(base("low")), low);
   const old = estimateUsd({ ...base(), models: [{ ref: "anthropic/claude-sonnet-4-5", name: "s", design: true, coordinator: true, vision: true, route: "tool" }] });
   assert.equal(old, low, "a row from before efforts is priced at low");
+  assert.equal(estimateUsd({ ...base(), pickEffort: true }), low, "an effort not picked yet is priced at low until it is");
 });
 
 // ---- which providers a card lists ----------------------------------------------------------------

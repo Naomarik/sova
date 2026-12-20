@@ -34,6 +34,7 @@ import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
 import { clearActionConfirms } from "./actions";
+import { takeConfirmEscape } from "./confirm-escape";
 import { optionsFromElements, optionsFromKey, optionsFromLabel } from "./options-from";
 import { plainCells } from "./cells";
 import { createForm, same, type ScreenFormOptions } from "./form";
@@ -2483,6 +2484,112 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly P
 }
 
 /**
+ * Item 187's escape rule over one render: every drawn confirm on the screen (a role="group" carrying the confirm
+ * class, or holding a directly drawn ConfirmOptions) answers Escape through the kit's DOM-free escape decision.
+ * R1 builds the open-confirm stack in draw order (innermost/latest last) from the drawn confirms, presses Escape with
+ * an event stub, and requires: the innermost/latest confirm cancels (its Cancel/Keep control is inside its group and
+ * its cancel closes the binding's ask; nothing fires), the event is stopped (preventDefault and stopPropagation, so
+ * Settings' Escape handler never runs), and a second Escape with the stack empty is not stopped (it reaches
+ * Settings). Each problem is one line.
+ */
+export function escapeProblems(screen: Screen, out: string, actions: readonly PageAction[]): string[] {
+  const problems: string[] = [];
+  const groups: { at: number; end: number; el: string; open: string }[] = [];
+  for (const m of out.matchAll(/<[a-zA-Z][^>]*\srole="group"[^>]*>/g)) {
+    const at = m.index!;
+    const el = elementAt(out, at);
+    if (!el) continue;
+    const open = m[0];
+    const cls = /\sclass="([^"]*)"/.exec(open)?.[1] ?? "";
+    if (cls.split(/\s+/).includes("confirm") || el.includes('class="confirm-options"')) groups.push({ at, end: at + el.length, el, open });
+  }
+  if (groups.length === 0) return problems;
+  const asking = actions.filter((a) => a.asking() !== null);
+  const claimed = new Set<PageAction>();
+  const stack: { label: string; cancel(): void }[] = [];
+  for (const g of groups) {
+    const groupMark = /\sdata-item="([^"]+)"/.exec(g.open)?.[1] ?? "";
+    const descendant = /\sdata-item="([^"]+#confirm)"/.exec(g.el)?.[1];
+    const label = groupMark || descendant || (/\saria-label="([^"]*)"/.exec(g.open)?.[1] ?? "confirm");
+    const base = groupMark.includes("#") ? groupMark.slice(0, groupMark.lastIndexOf("#")) : null;
+    // A nested confirm's own controls belong to it, not to the outer group's Cancel search.
+    let scope = g.el;
+    for (const nested of groups.filter((o) => o !== g && o.at > g.at && o.end <= g.end).sort((a, b) => b.at - a.at)) {
+      const rel = nested.at - g.at;
+      scope = scope.slice(0, rel) + scope.slice(rel + nested.el.length);
+    }
+    const buttons: { mark: string; cls: string }[] = [];
+    for (const m of scope.matchAll(/<button\b/g)) {
+      const whole = elementAt(scope, m.index!);
+      if (!whole) continue;
+      const open = whole.slice(0, whole.indexOf(">") + 1);
+      buttons.push({ mark: /\sdata-item="([^"]*)"/.exec(open)?.[1] ?? "", cls: /\sclass="([^"]*)"/.exec(open)?.[1] ?? "" });
+    }
+    const own = base ? buttons.filter((b) => b.mark.startsWith(`${base}#`)) : [];
+    const cancelButton =
+      buttons.find((b) => b.mark.endsWith("#cancel")) ??
+      buttons.find((b) => b.mark.endsWith("#keep")) ??
+      (own.length >= 2 ? own[own.length - 1] : undefined) ??
+      buttons.find((b) => b.cls.split(/\s+/).includes("button-ghost"));
+    if (!cancelButton) {
+      problems.push(`confirm ${label}: its drawn confirm has no Cancel or Keep control inside its group`);
+      continue;
+    }
+    const binding = base ? asking.find((a) => !claimed.has(a) && (base === a.decl.id || groupMark.startsWith(`${a.decl.id}#`))) : undefined;
+    if (binding) claimed.add(binding);
+    let cancelled = false;
+    stack.push({
+      label,
+      cancel() {
+        if (cancelled) {
+          problems.push(`confirm ${label}: Escape cancelled it twice`);
+          return;
+        }
+        cancelled = true;
+        if (!binding) return;
+        clearActionConfirms([binding]);
+        if (binding.asking() !== null) problems.push(`confirm ${label}: Escape's cancel didn't close the confirm (it is still asking)`);
+      },
+    });
+  }
+  let settingsCalls = 0;
+  const stub = () => ({
+    key: "Escape",
+    defaultPrevented: false,
+    prevented: false,
+    stopped: false,
+    preventDefault() {
+      this.prevented = true;
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      this.stopped = true;
+    },
+  });
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1]!;
+    const ev = stub();
+    const chosen = takeConfirmEscape(stack, ev);
+    if (!ev.stopped) settingsCalls++;
+    if (chosen !== top) {
+      problems.push(`confirm ${top.label}: Escape didn't cancel the innermost/latest open confirm`);
+      break;
+    }
+    if (!ev.prevented || !ev.stopped) problems.push(`confirm ${top.label}: Escape didn't stop the event (preventDefault and stopPropagation)`);
+    else if (settingsCalls > 0) problems.push(`confirm ${top.label}: Escape reached Settings while its confirm was open`);
+    chosen.cancel();
+    stack.pop();
+  }
+  const second = stub();
+  const none = takeConfirmEscape(stack, second);
+  if (none !== null || second.stopped || second.prevented) problems.push("a second Escape with no confirm open was stopped instead of reaching Settings");
+  else settingsCalls++;
+  if (settingsCalls === 0) problems.push("a second Escape with no confirm open didn't reach Settings");
+  for (const a of asking) if (a.running()) problems.push(`confirm ${a.decl.id}: Escape fired the action (it is running)`);
+  return problems;
+}
+
+/**
  * Item 52: a button that is a part of a declared action or composite setting (the declaration's `parts`) draws its
  * mark `<base id>#<key>` and its words from the declaration's part label: every element marked so in a render state
  * carries a button whose accessible name is that label (a running button, aria-busy, may show its busy word). A mark
@@ -3045,6 +3152,12 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       named.flatMap((n) => confirmProblems(screen, n.out, n.actions ?? []).map((p) => `state ${n.name}: ${p}`)),
       `${screen}: confirms whose question lines, buttons or confirmAction aren't drawn as declared`,
+    );
+    // Item 187: every drawn confirm answers Escape through the kit's DOM-free escape decision: the innermost/latest
+    // open confirm cancels, the event stops (Settings stays open), nothing fires, and a second Escape reaches Settings.
+    fail(
+      named.flatMap((n) => escapeProblems(screen, n.out, n.actions ?? []).map((p) => `state ${n.name}: ${p}`)),
+      `${screen}: drawn confirms whose Escape doesn't cancel, stop the event, fire nothing, or leave a second Escape to Settings`,
     );
 
     // A composite's problem across its parts (its form's check) is said on the page, under <id>#problems.

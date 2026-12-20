@@ -4,7 +4,7 @@
  * and the helper confirmActionOf for an action shown inside another's confirm. Own module (not the shared page
  * chunk): only screens that draw a button or confirm carry it.
  */
-import { createSignal, For, Show, useContext, type JSX } from "solid-js";
+import { createContext, createEffect, createSignal, For, onCleanup, onMount, Show, useContext, type JSX } from "solid-js";
 import type {
   ActionBinding,
   ButtonBinding,
@@ -16,10 +16,57 @@ import type {
 } from "../../../shared/settings-kit";
 import type { ConfirmGate } from "../../../shared/settings/declare";
 import { actionLook, fillConfirmName } from "../../lib/settings-kit/action-state";
+import { registerConfirmEscape } from "../../lib/settings-kit/confirm-escape";
 import { Icon } from "../ui";
 import type { IconName } from "../../lib/icon-names";
 import { TextField } from "./index";
 import { PageReading, checkboxChange, readLineId } from "./rows";
+
+/** A ConfirmOptions drawn inside a ConfirmBox is part of that confirm: the ConfirmBox owns Escape for the whole group. */
+const InConfirmBox = createContext(false);
+
+type MaybeEl = {
+  parentElement?: MaybeEl | null;
+  parent?: MaybeEl | null;
+  getAttribute?(name: string): unknown;
+  querySelectorAll?(sel: string): ArrayLike<unknown>;
+  click?(): void;
+  disabled?: boolean;
+};
+
+const attrOf = (el: MaybeEl, name: string): string => {
+  const value = typeof el.getAttribute === "function" ? el.getAttribute(name) : (el as unknown as Record<string, unknown>)[name];
+  return value == null ? "" : String(value);
+};
+
+/**
+ * A directly drawn ConfirmOptions (a screen's own confirm, e.g. Extensions' remove confirm) answers Escape as that
+ * confirm's Cancel: it finds the nearest confirm group around it and presses its Cancel or Keep control (a #cancel or
+ * #keep button, else a ghost button), never the destructive one. Answers false when there is no such control or it
+ * is disabled (nothing to cancel).
+ */
+function cancelEnclosingConfirm(root: MaybeEl | undefined): boolean {
+  let el: MaybeEl | null | undefined = root;
+  let group: MaybeEl | null = null;
+  while (el) {
+    if (attrOf(el, "role") === "group") {
+      group = el;
+      break;
+    }
+    el = el.parentElement ?? el.parent ?? null;
+  }
+  if (!group || typeof group.querySelectorAll !== "function") return false;
+  const buttons = Array.from(group.querySelectorAll("button") as ArrayLike<MaybeEl>);
+  const view = buttons.map((b) => ({ b, mark: attrOf(b, "data-item"), cls: attrOf(b, "class").split(/\s+/).filter(Boolean) }));
+  const chosen =
+    view.find((v) => v.mark.endsWith("#cancel")) ??
+    view.find((v) => v.mark.endsWith("#keep")) ??
+    [...view].reverse().find((v) => v.cls.includes("button-ghost"));
+  const button = chosen?.b;
+  if (!button || typeof button.click !== "function" || button.disabled === true) return false;
+  button.click();
+  return true;
+}
 
 /** A confirm option's props: the action whose question is open, the options offered, and their values. */
 export interface ConfirmOptionsProps {
@@ -43,9 +90,23 @@ export interface ConfirmOptionsProps {
  */
 export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
   const value = (o: ConfirmOptionAsk): boolean => props.values[o.key] ?? o.default;
+  const inBox = useContext(InConfirmBox);
+  // A directly drawn ConfirmOptions owns Escape (item 187): while drawn, it registers on the window capture stack
+  // and cancels its enclosing screen confirm as that confirm's Keep/Cancel would. Inside ConfirmBox, ConfirmBox owns it.
+  const openedFrom = typeof document !== "undefined" ? document.activeElement : null;
+  const [root, setRoot] = createSignal<HTMLDivElement | undefined>(undefined);
+  createEffect(() => {
+    const owner = root();
+    if (inBox || props.options.length === 0 || !owner) return;
+    const done = registerConfirmEscape({
+      cancel: () => cancelEnclosingConfirm(owner),
+      opener: openedFrom,
+    });
+    onCleanup(done);
+  });
   return (
     <Show when={props.options.length}>
-      <div class="confirm-options">
+      <div class="confirm-options" ref={(el) => setRoot(el)}>
         <For each={props.options}>
           {(o) => (
             <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
@@ -124,6 +185,7 @@ export interface ConfirmBoxProps {
 
 export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
   const a = props.ask;
+  const openedFrom = typeof document !== "undefined" ? document.activeElement : null;
   const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
   const gateOpen = (): boolean => a.gate !== undefined && (props.typed ?? "") !== a.gate.word;
   const reply = (yes: boolean) => {
@@ -131,8 +193,22 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
     if (yes && gateOpen()) return;
     props.onAnswer(yes ? { yes: true, options: Object.fromEntries(a.options.map((o) => [o.key, chosen()[o.key] ?? o.default])), ...(a.gate ? { typed: props.typed ?? "" } : {}) } : false);
   };
+  // Item 187: while open, the confirm registers a window keydown listener in the capture phase (focus may sit on the
+  // opener outside it); Escape cancels as the Cancel button does, stops the event and returns focus to the opener.
+  onMount(() => {
+    const done = registerConfirmEscape({
+      cancel: () => {
+        if (props.busy) return false;
+        reply(false);
+        return true;
+      },
+      opener: openedFrom,
+    });
+    onCleanup(done);
+  });
   return (
-    <div class="confirm" role="group" aria-label={props.groupName} data-item={`${props.id}#${props.parts?.question ?? "confirm"}`}>
+    <InConfirmBox.Provider value={true}>
+      <div class="confirm" role="group" aria-label={props.groupName} data-item={`${props.id}#${props.parts?.question ?? "confirm"}`}>
       <For each={typeof a.question === "string" ? [a.question] : a.question}>{(line) => <p>{line}</p>}</For>
       <Show when={a.gate}>
         {(g) => (
@@ -174,7 +250,8 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
         </button>
       </div>
       <Show when={props.extraBeforeCancel !== true}>{props.renderExtra?.()}</Show>
-    </div>
+      </div>
+    </InConfirmBox.Provider>
   );
 }
 

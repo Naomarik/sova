@@ -15,6 +15,9 @@
  * left pending/active past the horizon after unmount cleanup fails closed, and timers/loads after unmount fail.
  * KNOWN LIMIT (R9, out of scope): host objects/modules shared by reference across realms (Response, solid-js
  * exports such as sharedConfig) can carry state and hide a load; isolating them needs a deliberate host-surface change.
+ * KNOWN LIMIT (FR4-R1 Y2, out of scope): a world fixture that directly calls the test-only loader hook
+ * (globalThis.__sovaLoadChunk) with an existing target key is deliberate plumbing; world import graphs reaching a
+ * user-action target are rejected statically, and the hook records only after the target module evaluates successfully.
  * No DOM or browser is needed.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -26,6 +29,7 @@ import vm from "node:vm";
 import { sameClickTarget, validateUserActionWorld, type ProofClick, type ProofSpec } from "../../../scripts/user-action-proofs";
 import { validateSaveEdit } from "../../../scripts/save-trigger";
 import type { Decl } from "../../../shared/settings/declare";
+import { sourceDynamicImports } from "../../../scripts/source-dynamic-imports";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", ".json", "/index.tsx", "/index.ts"];
@@ -786,19 +790,36 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
   let writeDepth = 0;
   const writeLoads = new Set<string>();
   const hook = (key: string): Promise<unknown> => {
-    recorded.add(key);
-    if (writeDepth > 0) writeLoads.add(key);
+    const record = (loadedKey: string) => {
+      recorded.add(loadedKey);
+      if (writeDepth > 0) writeLoads.add(loadedKey);
+    };
     try {
       const target = compiler.pendingByKey.get(key);
       if (!target) throw new Error(`no dynamic target for "${key}"`);
-      if (target.endsWith(".css")) return Promise.resolve({});
+      if (target.endsWith(".css")) {
+        record(key);
+        return Promise.resolve({});
+      }
       if (!target.startsWith("/") && !target.startsWith("file://")) {
-        if (target === "solid-js") return Promise.resolve(host.solid);
-        if (target === "solid-js/web") return Promise.resolve(host.shim);
-        if (target === "solid-js/store") return Promise.resolve(host.store);
+        if (target === "solid-js") {
+          record(key);
+          return Promise.resolve(host.solid);
+        }
+        if (target === "solid-js/web") {
+          record(key);
+          return Promise.resolve(host.shim);
+        }
+        if (target === "solid-js/store") {
+          record(key);
+          return Promise.resolve(host.store);
+        }
         return Promise.reject(new Error(`user-action proof: unsupported dynamic import "${key}"`));
       }
-      return Promise.resolve(realm.run(target));
+      // FR4-R1: record only after the module actually resolves and evaluates; a throwing module is no load.
+      const exports = realm.run(target);
+      record(key);
+      return Promise.resolve(exports);
     } catch (err) {
       return Promise.reject(err);
     }
@@ -923,7 +944,12 @@ function createRealm(args: { compiler: Compiler; host: HostModules; sourceRoot: 
         if (target.endsWith(".css")) return {};
         return realm.run(target);
       };
-      factory.call(module.exports, module.exports, requireFrom(file), module, file, dirname(file));
+      try {
+        factory.call(module.exports, module.exports, requireFrom(file), module, file, dirname(file));
+      } catch (err) {
+        modules.delete(file);
+        throw err;
+      }
       return module.exports;
     },
     dispose() {
@@ -968,6 +994,54 @@ function sameDeep(a: unknown, b: unknown): boolean {
   const ka = Object.keys(a as Record<string, unknown>);
   const kb = Object.keys(b as Record<string, unknown>);
   return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && sameDeep((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+const WORLD_STATIC_IMPORT = /(?:^|[\n;])\s*(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']/g;
+
+/** FR4-R1: the path from a world fixture to any user-action target its import graph reaches (static or dynamic),
+    or null. Worlds may not import user-action targets; only product code may load them. */
+function worldTargetPath(sourceRoot: string, worldRel: string, targets: ReadonlySet<string>): string | null {
+  const rel = (file: string) => relative(sourceRoot, file).replace(/\\/g, "/");
+  const targetFiles = new Set([...targets].map((t) => resolve(sourceRoot, t)));
+  const start = resolve(sourceRoot, worldRel);
+  if (targetFiles.has(start)) return rel(start);
+  const resolveFrom = (from: string, spec: string): string | null => {
+    const clean = spec.split("?")[0]!;
+    if (!clean.startsWith(".")) return null;
+    const base = resolve(dirname(from), clean);
+    const candidates = [base, `${base}.tsx`, `${base}.ts`, `${base}.mjs`, `${base}.js`, `${base}/index.tsx`, `${base}/index.ts`];
+    for (const file of candidates) {
+      if (existsSync(file) && statSync(file).isFile() && /\.(tsx?|mjs|cjs|jsx?)$/.test(file)) return file;
+    }
+    return null;
+  };
+  const prev = new Map<string, string | null>([[start, null]]);
+  const queue: string[] = [start];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    if (targetFiles.has(cur)) {
+      const chain: string[] = [];
+      for (let c: string | null | undefined = cur; c; c = prev.get(c) ?? null) chain.push(rel(c));
+      return chain.reverse().join(" -> ");
+    }
+    let text = "";
+    try {
+      text = readFileSync(cur, "utf8");
+    } catch {
+      continue;
+    }
+    const specs = new Set<string>();
+    for (const match of text.matchAll(WORLD_STATIC_IMPORT)) if (match[1]) specs.add(match[1]);
+    for (const imp of sourceDynamicImports(cur, text)) specs.add(imp.spec);
+    for (const spec of specs) {
+      const next = resolveFrom(cur, spec);
+      if (next && !prev.has(next)) {
+        prev.set(next, cur);
+        queue.push(next);
+      }
+    }
+  }
+  return null;
 }
 
 const micro = () => new Promise<void>((r) => queueMicrotask(r));
@@ -1061,6 +1135,8 @@ export async function proveUserActions(
   }
   const worldFile = join(sourceRoot, spec.world);
   if (!existsSync(worldFile)) throw new Error(`user-action proof for ${spec.screen} failed: user-action world fixture "${spec.world}" does not exist under the source root`);
+  const worldReach = worldTargetPath(sourceRoot, spec.world, new Set(spec.entries.map((e) => e.target)));
+  if (worldReach) throw new Error(`user-action proof for ${spec.screen} failed: world fixture "${spec.world}" imports a user-action target through ${worldReach}: only product code may load a user-action chunk`);
   const draftFile = existsSync(join(sourceRoot, "src/lib/settings-draft.ts")) ? join(sourceRoot, "src/lib/settings-draft.ts") : join(REPO_ROOT, "src/lib/settings-draft.ts");
   const priorDocument = (globalThis as Record<string, unknown>).document;
   const failures: string[] = [];
@@ -1175,16 +1251,33 @@ export async function proveUserActions(
   };
   const isFormBinding = (v: unknown): v is FormBindingLike =>
     !!v && (typeof v === "object" || typeof v === "function") && typeof (v as FormBindingLike).field === "function" && !!v && typeof (v as FormBindingLike).spec === "object" && Array.isArray((v as FormBindingLike).spec.settings);
-  const findFormBindings = (realm: Realm, setting: string, dirty: readonly unknown[]): FormBindingLike[] => {
+  const collectFormBindings = (realm: Realm, extras: readonly unknown[]): FormBindingLike[] => {
     const seen = new Set<unknown>();
     const out: FormBindingLike[] = [];
     const consider = (v: unknown) => {
       if (seen.has(v)) return;
       seen.add(v);
-      if (isFormBinding(v) && v.spec.settings.includes(setting)) out.push(v);
+      if (isFormBinding(v)) out.push(v);
     };
-    for (const d of dirty) consider(d);
+    for (const d of extras) consider(d);
     for (const exp of realm.loadedExports()) for (const v of Object.values(exp)) consider(v);
+    return out;
+  };
+  const findFormBindings = (realm: Realm, setting: string, dirty: readonly unknown[]): FormBindingLike[] =>
+    collectFormBindings(realm, dirty).filter((f) => f.spec.settings.includes(setting));
+  const snapshotForms = (forms: readonly FormBindingLike[]): Map<FormBindingLike, Map<string, unknown>> => {
+    const out = new Map<FormBindingLike, Map<string, unknown>>();
+    for (const f of forms) {
+      const values = new Map<string, unknown>();
+      for (const id of f.spec.settings) {
+        try {
+          values.set(id, f.field(id).value());
+        } catch {
+          // A field missing from its own form's spec is caught by the footer checks.
+        }
+      }
+      out.set(f, values);
+    }
     return out;
   };
   try {
@@ -1349,8 +1442,11 @@ export async function proveUserActions(
               await unmount();
               continue;
             }
+            const allFormsBefore = collectFormBindings(realm, [...dirty, ...footerFormsOf(draftMod)]);
+            const valuesBeforeSave = snapshotForms(allFormsBefore);
             const beforeSave = new Set(realm.recorded);
-            await saveFn.call(draftMod);
+            const saveOutcome = (await saveFn.call(draftMod)) as { saved?: unknown[]; failed?: unknown[] } | undefined;
+            const saveSucceeded = !Array.isArray(saveOutcome?.failed) || saveOutcome!.failed.length === 0;
             const afterSave = new Set(realm.recorded);
             const writeLoads = realm.writeLoads();
             if (writeCalls === 0) {
@@ -1361,8 +1457,9 @@ export async function proveUserActions(
             const newlySave = [...afterSave].filter((k) => !beforeSave.has(k));
             const outsideWrite = newlySave.filter((k) => !writeLoads.has(k));
             if (!writeLoads.has(entry.target)) {
-              const how = afterSave.has(entry.target) ? "outside the edited form's write" : "inside the edited form's write";
-              lastDetail = `pressing Save Changes at ${address} after editing ${JSON.stringify(edit)} did not load ${entry.target} ${how}`;
+              lastDetail = afterSave.has(entry.target)
+                ? `pressing Save Changes at ${address} after editing ${JSON.stringify(edit)} loaded ${entry.target} outside the edited form's write`
+                : `pressing Save Changes at ${address} after editing ${JSON.stringify(edit)} did not load ${entry.target} during the edited form's write`;
               await unmount();
               continue;
             }
@@ -1376,6 +1473,36 @@ export async function proveUserActions(
             const afterSettle = [...realm.recorded].filter((k) => !afterSave.has(k));
             if (afterSettle.length) {
               lastDetail = `user-action chunk(s) ${afterSettle.map((k) => `"${k}"`).join(", ")} loaded after the edited form's write returned at ${address}`;
+              await unmount();
+              continue;
+            }
+            // FR4-R2: after Save settles, no field other than the edited one may have changed or become dirty,
+            // and a successful save leaves no footer form dirty.
+            const dirtyAfter = dirtyFn();
+            const gatedAfter = footerFormsOf(draftMod).filter((f) => {
+              const d = f && typeof f === "object" ? (f as Record<string, unknown>).dirty : undefined;
+              return typeof d === "function" && (d as () => boolean).call(f) === true;
+            });
+            const allFormsAfter = collectFormBindings(realm, [...(Array.isArray(dirtyAfter) ? dirtyAfter : []), ...footerFormsOf(draftMod)]);
+            const formsToCheck = [...new Set([...allFormsBefore, ...allFormsAfter])];
+            const badFields: string[] = [];
+            for (const f of formsToCheck) {
+              const before = valuesBeforeSave.get(f);
+              for (const id of f.spec.settings) {
+                const field = f.field(id);
+                const now = field.value();
+                if (id !== edit.setting && (!before || !before.has(id) || !sameDeep(now, before.get(id)))) {
+                  badFields.push(`"${id}" changed`);
+                }
+                if (field.dirty() && id !== edit.setting) badFields.push(`"${id}" is dirty`);
+                else if (field.dirty() && id === edit.setting && saveSucceeded) badFields.push(`"${edit.setting}" is still dirty after Save`);
+              }
+            }
+            const stillDirty = [...new Set([...(Array.isArray(dirtyAfter) ? dirtyAfter : []), ...gatedAfter])];
+            if (badFields.length || stillDirty.length) {
+              const names = stillDirty.map(footerFormName);
+              const details = [...new Set([...badFields, ...(saveSucceeded && names.length ? [names.join(", ")] : [])])];
+              lastDetail = `after Save Changes at ${address} editing ${JSON.stringify(edit)}, fields or footer forms changed or remained dirty: ${details.join("; ") || names.join(", ")}`;
               await unmount();
               continue;
             }

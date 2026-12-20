@@ -843,7 +843,7 @@ joinFooter(dummy);`,
   });
   await assert.rejects(
     proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [atkEntry({ setting: "alignment.review", value: true })] }, { sourceRoot: afterWrite.root, entry: afterWrite.entry }),
-    /inside the edited form's write|outside the edited form's write|after the edited form's write returned/,
+    /during the edited form's write|outside the edited form's write|after the edited form's write returned/,
   );
 });
 
@@ -947,4 +947,60 @@ function Probe() { return ${markup}; }
     });
     await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [entry] }, { sourceRoot: f.root, entry: f.entry }), pattern, markup);
   }
+});
+
+test("FR4-R1: a world fetch that imports the target, a write that catches a failed import, and a direct world hook call all fail", async () => {
+  const fetchTransport = (probe: string) => probe.replace("const transport = async () => Response.json({});", "const transport = async (path, init) => fetch(path, init);");
+  const y = atkRoot({
+    worldSource: 'export const WORLD = { async fetch() { await import(/* user-action */ "./save-part"); return Response.json({}); } };\n',
+    probe: fetchTransport(
+      atkProbe({
+        writeBody: 'await t("/api/save");\n        return { ok: true, read: { values: { "alignment.review": next["alignment.review"] } } };',
+      }),
+    ),
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [atkEntry({ setting: "alignment.review", value: true })] }, { sourceRoot: y.root, entry: y.entry }),
+    /world fixture "world\.test\.helper\.ts" imports a user-action target through .*save-part\.tsx.*only product code/,
+  );
+  const y2 = atkRoot({
+    worldSource: 'const g = globalThis as any;\nexport const WORLD = { async fetch() { try { await g.__sovaLoadChunk("save-part.tsx"); } catch {} return Response.json({}); } };\n',
+    probe: fetchTransport(
+      atkProbe({
+        writeBody: 'await t("/api/save");\n        return { ok: true, read: { values: { "alignment.review": next["alignment.review"] } } };',
+      }),
+    ),
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [atkEntry({ setting: "alignment.review", value: true })] }, { sourceRoot: y2.root, entry: y2.entry }),
+    /did not load save-part\.tsx during the edited form's write/,
+  );
+  const y3 = atkRoot({
+    probe: atkProbe({
+      writeBody:
+        'try { const mod = await import(/* user-action */ "./save-part"); return { ok: true, read: { values: { "alignment.review": mod.apply(next["alignment.review"]) } } }; } catch { return { ok: true, read: { values: { "alignment.review": next["alignment.review"] } } }; }',
+    }),
+  });
+  writeFileSync(join(y3.root, "save-part.tsx"), 'throw new Error("boom");\nexport const apply = (v: boolean) => v;\n');
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [atkEntry({ setting: "alignment.review", value: true })] }, { sourceRoot: y3.root, entry: y3.entry }),
+    /did not load save-part\.tsx during the edited form's write/,
+  );
+});
+
+test("FR4-R2: a write that dirties another field fails after Save settles", async () => {
+  const f = atkRoot({
+    probe: atkProbe({
+      declCode: `${ATK_REVIEW}\n${ATK_OTHER}`,
+      decls: "REVIEW_DECL, OTHER_DECL",
+      settings: '["alignment.review", "alignment.other"]',
+      readValues: '{ "alignment.review": false, "alignment.other": false }',
+      writeBody:
+        'const mod = await import(/* user-action */ "./save-part");\n        form.field("alignment.other").pick(true);\n        return { ok: true, read: { values: { "alignment.review": mod.apply(next["alignment.review"]), "alignment.other": false } } };',
+    }),
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [atkEntry({ setting: "alignment.review", value: true })] }, { sourceRoot: f.root, entry: f.entry }),
+    /after Save Changes .*"alignment\.other" (is dirty|changed)/,
+  );
 });

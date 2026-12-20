@@ -6,7 +6,6 @@
 import { createEffect, createMemo, createUniqueId, For, type JSX, Show, splitProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { count, measured, problemOf, type Rule } from "../../../shared/form-rules";
-import type { ConfirmOptionAsk, RowBinding } from "../../../shared/settings-kit";
 
 interface FieldProps {
   label: JSX.Element;
@@ -144,104 +143,6 @@ function Box(props: BoxProps<InputAttrs | AreaAttrs> & { tag: "input" | "textare
     />
   );
 }
-
-/**
- * A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
- * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change.
- */
-export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
-  if (ignore) {
-    box.checked = was;
-    return false;
-  }
-  apply();
-  return true;
-}
-
-/** The id of a row's Changed word, for its control's aria-describedby. */
-export const changedId = (fid: string): string => `${fid}-changed`;
-
-/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
-export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
-
-/** A confirm option's props: the action whose question is open, the options offered, and their values. */
-export interface ConfirmOptionsProps {
-  /** The action's id: each option's mark is `<id>#<key>` (EXT-069: `extensions.remove#delete-data`). */
-  id: string;
-  /** The options the ask offered (ConfirmOptionAsk: key, label, default). */
-  options: readonly ConfirmOptionAsk[];
-  /** Each option's value by key; a key left out is its `default`. */
-  values: Readonly<Record<string, boolean>>;
-  /** A checkbox changed. */
-  onChange(key: string, on: boolean): void;
-  /** While the action runs or the screen is busy: the boxes wait. */
-  disabled?: boolean;
-}
-
-/**
- * The checkboxes a button's confirm asks beside its question. ButtonRow draws them inline, and a screen that shows
- * its own confirm draws them the same way (its `ask` answers `{ yes, options }` from them), so no rebuilt screen
- * draws a raw checkbox. Each is labelled with its declared words, inside `<label class="confirm-option">` carrying
- * `data-item="<action id>#<key>"`, checked by `default` (or the value given).
- */
-export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
-  return (
-    <Show when={props.options.length}>
-      <div class="confirm-options">
-        <For each={props.options}>
-          {(o) => (
-            <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
-              <input
-                type="checkbox"
-                checked={props.values[o.key] ?? o.default}
-                aria-disabled={props.disabled ? "true" : undefined}
-                onClick={(e) => props.disabled && e.preventDefault()}
-                onChange={(e) =>
-                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
-                }
-              />
-              <span class="confirm-option-label">{o.label}</span>
-            </label>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
-}
-
-/**
- * Whether the row is pinned: a setting declared `pinnedWhenOverridden` (or a part whose own read point says so) that
- * its read point says is overridden. Its control is then off, it shows the value in force, and its why line carries
- * `<id>#pinned`.
- */
-export const rowPinned = (field: RowBinding<any>): boolean => {
-  const f = field.inForce();
-  if (f?.why !== "overridden") return false;
-  return "of" in field.decl ? true : field.decl.pinnedWhenOverridden === true;
-};
-
-/**
- * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
- * "Not read yet." once (PageView) and each control names that line as its description; the row draws nothing
- * there, so it keeps its final height. The control is still off then (`field.disabled()` answers "Not read yet.").
- * After a failed read the page's banner says why.
- */
-export const rowWhy = (field: RowBinding<any>): (() => string | null) => () => (field.form.loaded() ? field.disabled() : null);
-
-/** Whether the row is unavailable on this computer: declared `available` and its condition doesn't hold now. */
-export const rowUnavailable = (field: RowBinding<any>): boolean => {
-  const a = (field.decl as { available?: { because: string } }).available;
-  return a !== undefined && field.form.loaded() && field.disabled() === a.because;
-};
-
-/** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
-export const rowReading = (field: RowBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
-
-/** The page's line, for a control's aria-describedby while its form reads; else nothing. */
-export const readingId = (field: RowBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
-
-/** A row's root while its form reads, and only then: busy, for screen readers only. */
-export const rowBusy = (field: RowBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
 
 /** A one-line text box. */
 export const TextField = (props: TextFieldProps) => <Box tag="input" {...props} />;

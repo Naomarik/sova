@@ -30,7 +30,7 @@ import type {
 } from "../../../shared/settings-kit";
 import { sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
-import { changedId, checkboxChange, NumberField, readingId, readLineId, rowBusy, rowPinned, rowReading, rowUnavailable, rowWhy, TextArea, TextField } from "./index";
+import { NumberField, TextArea, TextField } from "./index";
 import { Banner } from "../ui";
 
 /** A choice value as its copy key: "eager", "30", "null". */
@@ -72,6 +72,57 @@ export function ReadingScope(props: { screen: string; reading: () => boolean; fa
   return <PageReading.Provider value={{ screen: props.screen, reading: props.reading, failed: props.failed }}>{props.children}</PageReading.Provider>;
 }
 
+/** A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
+ * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change. */
+export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
+  if (ignore) {
+    box.checked = was;
+    return false;
+  }
+  apply();
+  return true;
+}
+
+/** The id of a row's Changed word, for its control's aria-describedby. */
+export const changedId = (fid: string): string => `${fid}-changed`;
+
+/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
+export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
+/** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
+export const rowReading = (field: RowBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
+
+/** The page's line, for a control's aria-describedby while its form reads; else nothing. */
+export const readingId = (field: RowBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
+
+/** A row's root while its form reads, and only then: busy, for screen readers only. */
+export const rowBusy = (field: RowBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
+
+/**
+ * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
+ * "Not read yet." once (PageView) and each control names that line as its description; the row draws nothing
+ * there, so it keeps its final height. The control is still off then (`field.disabled()` answers "Not read yet.").
+ * After a failed read the page's banner says why.
+ */
+export const rowWhy = (field: RowBinding<any>): (() => string | null) => () => (field.form.loaded() ? field.disabled() : null);
+
+/**
+ * Whether the row is pinned: a setting declared `pinnedWhenOverridden` (or a part whose own read point says so) that
+ * its read point says is overridden. Its control is then off, it shows the value in force, and its why line carries
+ * `<id>#pinned`.
+ */
+export const rowPinned = (field: RowBinding<any>): boolean => {
+  const f = field.inForce();
+  if (f?.why !== "overridden") return false;
+  return "of" in field.decl ? true : field.decl.pinnedWhenOverridden === true;
+};
+
+/** Whether the row is unavailable on this computer: declared `available` and its condition doesn't hold now. */
+export const rowUnavailable = (field: RowBinding<any>): boolean => {
+  const a = (field.decl as { available?: { because: string } }).available;
+  return a !== undefined && field.form.loaded() && field.disabled() === a.because;
+};
+
 /** A row's why line (off for a reason): its words under the row, marked `#pinned` or `#unavailable` when so. */
 export function WhyLine(props: { field: RowBinding<any>; fid: string }): JSX.Element {
   const why = rowWhy(props.field);
@@ -109,8 +160,6 @@ export function controlOff(field: RowBinding<any>): ControlOff {
   if (own) return { disabled: false, ariaDisabled: "true", ignore: true };
   return { disabled: true, ariaDisabled: undefined, ignore: true };
 }
-
-export { changedId, checkboxChange, readingId, readLineId, rowBusy, rowPinned, rowReading, rowUnavailable, rowWhy };
 
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
 export const atOnceFailure = (field: RowBinding<any>): string | null => {

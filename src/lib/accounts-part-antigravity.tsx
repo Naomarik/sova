@@ -7,7 +7,7 @@ import { ANTIGRAVITY_INTRO, antigravityFacts, antigravityLine, bucketLabel, buck
 import { antigravityChip } from "./antigravity-chip";
 import { modelList } from "./models";
 import * as antiSlice from "./accounts-slice-antigravity";
-import { ButtonRow } from "../components/form/rows";
+import { ButtonRow } from "../components/form/button-row";
 import { Chip } from "../components/ui";
 
 export const slice: PartSlice = { ...antiSlice };

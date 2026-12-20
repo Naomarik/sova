@@ -9,7 +9,7 @@ import * as openaiSlice from "./accounts-slice-openai";
 import * as keysSlice from "./accounts-slice-keys";
 import { KeyRow } from "./accounts-key-row";
 import { TextField } from "../components/form";
-import { ButtonRow } from "../components/form/rows";
+import { ButtonRow } from "../components/form/button-row";
 import { Chip } from "../components/ui";
 
 export const slice: PartSlice = { ...openaiSlice, ...keysSlice };

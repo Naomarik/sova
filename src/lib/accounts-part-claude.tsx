@@ -19,7 +19,8 @@ import { KeyRow } from "./accounts-key-row";
 import { fieldsOf, partOf } from "./accounts-part-utils";
 import { ClaudeInstallCommand } from "../components/ClaudeInstallCommand";
 import { Select } from "../components/form";
-import { ButtonRow, SwitchRow } from "../components/form/rows";
+import { ButtonRow } from "../components/form/button-row";
+import { SwitchRow } from "../components/form/rows";
 import { Banner, Chip } from "../components/ui";
 
 const LazyFlow = lazy(async () => ({ default: await loadClaudeFlow() }));

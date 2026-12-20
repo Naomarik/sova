@@ -30,9 +30,12 @@ import { deleteAttachment } from "../lib/api";
 import {
   ACCEPTED_TYPES,
   acceptFiles,
+  attachAnnouncement,
   dragHasAcceptedImage,
   pendingFrom,
-  uploadAccepted,
+  prepareAccepted,
+  uploadPrepared,
+  wasResized,
   withImagePaths,
   type PendingImage,
   type RejectedFile,
@@ -286,7 +289,8 @@ export function Composer(props: {
   );
   const [rejected, setRejected] = createSignal<RejectedFile[]>([]);
   const [drop, setDrop] = createSignal<"active" | "reject" | null>(null);
-  /** Attach-time uploads still out. Send waits for them: a prompt must name every file it shows. */
+  /** Attachments still being made smaller or uploading. Send waits for them: a prompt must name every
+      file it shows. */
   const [uploading, setUploading] = createSignal(0);
   // Slash-command autocomplete: the "/token" at the caret, the active row, and a token the
   // user dismissed with Esc (it stays closed until the caret leaves that token).
@@ -793,26 +797,24 @@ export function Composer(props: {
     ),
   );
 
-  /** The single entry point for picker, paste, and drop. Each accepted file uploads now, in
-      parallel, and its row appears when it lands; the stored draft then holds it. */
+  /** The single entry point for picker, paste, and drop. Type and count are checked now; each accepted
+      file is then made smaller if need be, held to the size limit, and uploaded, in parallel; its row
+      appears when it lands, and the stored draft then holds it. */
   const addFiles = (files: File[], pasted = false) => {
     if (disabled() || files.length === 0) return;
     const result = acceptFiles(files, images().length + uploading(), pasted);
-    const said: string[] = [];
-    if (result.accepted.length) {
-      said.push(`${result.accepted.length} ${result.accepted.length === 1 ? "image" : "images"} attached.`);
-    }
-    if (result.rejected.length) {
-      setRejected([...rejected(), ...result.rejected]);
-      for (const r of result.rejected) said.push(`${r.name} wasn't attached. ${r.reason}.`);
-    }
-    // One announcement: the live region only speaks its latest text.
-    if (said.length) announce(said.join(" "));
+    if (result.rejected.length) setRejected([...rejected(), ...result.rejected]);
     // The path is fixed now: an upload that lands after a session switch still joins its own draft.
     const path = props.path;
     setUploading((n) => n + result.accepted.length);
-    for (const a of result.accepted) {
-      uploadAccepted(a, path)
+    const ready = result.accepted.map(async (a) => {
+      const prepared = await prepareAccepted(a);
+      if ("reason" in prepared) {
+        setUploading((n) => n - 1);
+        if (!disposed) setRejected((r) => [...r, { id: a.id, name: a.name, reason: prepared.reason }]);
+        return { name: a.name, reason: prepared.reason };
+      }
+      uploadPrepared(a, prepared, path)
         .then((stored) => setDraftAttachments(path, [...draftAttachments(path), stored]))
         .catch(() => {
           if (disposed) return;
@@ -820,7 +822,16 @@ export function Composer(props: {
           announce(`${a.name} wasn't attached. Upload failed.`);
         })
         .finally(() => setUploading((n) => n - 1));
-    }
+      return prepared;
+    });
+    // One announcement once every file is ready to go up (at once when none needed making smaller).
+    void Promise.all(ready).then((outcomes) => {
+      if (disposed) return;
+      const kept = outcomes.filter((o): o is { blob: Blob; resized: boolean } => !("reason" in o));
+      const refused = [...result.rejected, ...outcomes.filter((o): o is { name: string; reason: string } => "reason" in o)];
+      const said = attachAnnouncement(kept.length, kept.filter((o) => o.resized).length, refused);
+      if (said) announce(said);
+    });
   };
 
   /** After Remove/Dismiss: the next item's button, else the previous one's, else the textarea. */
@@ -1248,7 +1259,7 @@ export function Composer(props: {
                     <span class="attachment-name" title={img.name}>
                       {img.name}
                     </span>
-                    <span class="attachment-meta">{size(img.size)}</span>
+                    <span class="attachment-meta">{wasResized(img.path) ? `${size(img.size)} · resized` : size(img.size)}</span>
                   </span>
                   <button type="button" class="button button-icon" title={`Remove ${img.name}`} aria-label={`Remove ${img.name}`} onClick={() => remove(img, i())}>
                     <Icon name="close" small />

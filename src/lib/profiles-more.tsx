@@ -3,7 +3,7 @@
 // built-in) and Delete (yours, disabled with its refused reason on the default). The summary stays in the screen.
 import { Show } from "solid-js";
 import type { FormBinding } from "../../shared/settings-kit";
-import { ButtonRow } from "../components/form/rows";
+import { ButtonRow } from "../components/form/button-row";
 import { EditButton } from "./profiles-edit-button";
 import { profilesActionsFor } from "./profiles-live";
 import { deleteRefusal, derivedDefaultOf } from "./profiles-settings";

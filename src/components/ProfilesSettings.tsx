@@ -54,7 +54,8 @@ import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catal
 import { adversarialReview as adversarialReviewSignal } from "../lib/align-review";
 import { clearProfilesRequest, clearSettingsSection, profilesRequest, settingsSection, settingsSectionAsk } from "../lib/settings-nav";
 import { PageView, type FormWords } from "./form/page";
-import { ButtonRow, ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
+import { ButtonRow } from "./form/button-row";
+import { ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
 import { ModelRefRow } from "./form/model-ref";
 import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
@@ -68,7 +69,6 @@ export const PROFILES_WORDS: FormWords = {
   readUnchanged: "Your profiles are unchanged.",
   saveFailed: "Couldn't save profiles.",
   saveUnchanged: "Your profiles are unchanged.",
-  savePartial: "Your other changes were saved.",
 };
 
 const FORMAT_URL = "https://github.com/Naomarik/sova/blob/master/docs/profiles.md";

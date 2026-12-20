@@ -22,7 +22,6 @@ import { sharedPageBudgetCheck } from "../src/lib/settings-kit/page-budget";
 import { SETTINGS_TABS as SCREENS, type SettingsTab as Screen } from "../shared/settings-screen-names";
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
-import { sharedPageBudgetCheck } from "../src/lib/settings-kit/page-budget";
 import { sourceDynamicImports } from "./source-dynamic-imports";
 import { repoDeclarationsForScreen, validateSaveEdit } from "./save-trigger";
 import { KIT_PAGES_FILE, loadKitPages, openableAddressesOf, type ScreenAddress } from "./settings-address-listing";

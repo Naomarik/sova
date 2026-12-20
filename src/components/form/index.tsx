@@ -30,6 +30,8 @@ interface FieldProps {
   /** Drawn beside the control, in a row of class `afterClass` (both, or neither): a live "Now: 3 of 10 running.". */
   after?: JSX.Element;
   afterClass?: string;
+  /** The after wrapper's `data-item` mark (a Settings row's `<id>#unlimited`: the box and its button as one marked line). */
+  afterItem?: string;
   /** Ids of more text describing the control. */
   describedBy?: string;
   class?: string;
@@ -39,7 +41,7 @@ interface FieldProps {
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "afterItem", "describedBy", "class", "id"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
@@ -73,7 +75,7 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
         </label>
       )}
       <Show when={p.afterClass} fallback={p.control(aria)}>
-        <div class={p.afterClass}>
+        <div class={p.afterClass} data-item={p.afterItem}>
           {p.control(aria)}
           {p.after}
         </div>

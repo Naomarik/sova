@@ -251,6 +251,28 @@ test("item 75: hideLabel is true and only on a text row", () => {
   assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
 });
 
+/** Item 70: `unlimited` is only on a number row, with a non-blank label. */
+function unlimitedProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const u = (i.copy as { unlimited?: { label?: unknown } } | undefined)?.unlimited;
+    if (u === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for unlimited but it is a ${kind} (only a number row has ∞ Unlimited)`);
+    if (typeof u.label !== "string" || !u.label.trim()) bad.push(`${screen}: ${i.row}'s unlimited has no label`);
+  }
+  return bad;
+}
+
+test("item 70: unlimited is only on a number row, with a label", () => {
+  for (const s of SCREENS) assert.deepEqual(unlimitedProblems(s, pageOf(s)), [], `${s}: unlimited`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: "Unlimited: Notes each way, per pairing" } } }])), []);
+  assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.auto-resume", copy: { unlimited: { label: "Unlimited" } } }])).some((x) => x.includes("only a number row")));
+  assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: " " } } }])).some((x) => x.includes("no label")));
+});
+
 /** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */
 function introViewProblems(screen: string, page: Page<Screen> & { introView?: unknown }): string[] {
   const bad: string[] = [];

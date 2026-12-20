@@ -181,9 +181,9 @@ export const atOnceFailure = (field: RowBinding<any>): string | null => {
 };
 
 /** A row's description ids: the page's reading line, why it is off, its problem, why its save failed, that it changed, its hint. */
-export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => string | null, opts: { reading?: boolean } = {}): () => string {
+export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => string | null): () => string {
   return () =>
-    [opts.reading !== false && readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid), `${fid}-hint`]
+    [readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid), `${fid}-hint`]
       .filter(Boolean)
       .join(" ");
 }
@@ -269,7 +269,6 @@ export function SwitchRow(props: RowProps<boolean>) {
   const describedBy = rowDescribedBy(field, fid, why);
   const off = () => controlOff(field);
   const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
-  const text = () => field.decl.label;
   const control = (role: "switch" | undefined) => (
     <input
       type="checkbox"
@@ -296,7 +295,7 @@ export function SwitchRow(props: RowProps<boolean>) {
           fallback={
             <label class="toggle toggle-switch spread">
               <span class="toggle-text">
-                <span class="toggle-title">{text()}</span>
+                <span class="toggle-title">{field.decl.label}</span>
               </span>
               {control("switch")}
               <span class="toggle-box" aria-hidden="true" />
@@ -307,7 +306,7 @@ export function SwitchRow(props: RowProps<boolean>) {
           <label class="toggle">
             {control(undefined)}
             <span class="toggle-box" aria-hidden="true" />
-            <span>{text()}</span>
+            <span>{field.decl.label}</span>
           </label>
         </Show>
         <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
@@ -414,7 +413,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
  * value changes, so the row keeps its element and focus while typed); value, error, disabled and
  * describedBy are getters, read by the kit field under its own reactive scope.
  */
-function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
+export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
   const why = rowWhy(field);
   const off = () => controlOff(field);
   const label = field.decl.label;

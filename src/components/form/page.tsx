@@ -334,10 +334,14 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   }
   if ("view" in item) {
     const when = item.when;
+    // Read the reactive page props once here, outside the Show's child getter (which runs reactively): reading them in
+    // the getter made a view of live screen state (Merge Queue's Proposed changes) re-run and remount on every change.
+    const screen = props.view.page.screen;
+    const views = props.view.views;
     // A view's own page condition (item 115): hidden (drawing nothing) while it fails.
     return addressed(
       <Show when={when === undefined || (pageSectionWorld(props.view).holds?.(when) ?? true)}>
-        {viewOf(props.view.page.screen, props.view.views, item.view, forms, pageReading(forms)) as JSX.Element}
+        {viewOf(screen, views, item.view, forms, pageReading(forms)) as JSX.Element}
       </Show>,
     );
   }

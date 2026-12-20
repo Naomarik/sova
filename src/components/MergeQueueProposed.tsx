@@ -1,7 +1,7 @@
 // Settings → Merge Queue's Proposed changes: the list of staged project-file edits, the screen's own confirm
 // ("Confirm the save"), its outcome with the PR/MR link, and the save-error line. Its own lazily loaded module (the
 // panel appears only when something is staged, waiting or failed, or a save just reported its outcome).
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import type { FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { PROJECT_IDS, projectChangesOf, type ProjectIds } from "../lib/merge-queue-diff";
 import { hasOriginOf } from "../lib/merge-queue-form";
@@ -117,7 +117,10 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   };
   const locked = () => projectLockNow() !== null;
   createEffect(() => {
-    if (form()?.dirty()) S.setLastSave(null);
+    // Clear a save outcome when the form becomes dirty; read it untracked so its own write never re-runs this effect
+    // (setLastSave writes the live state anew, and Proposed sits in a Show that tracks what it reads: tracking it
+    // here remounted Proposed in a loop, and reading it after a save while the form is still dirty cleared the outcome).
+    if (form()?.dirty() && untrack(() => S.lastSaveNow()) !== null) S.setLastSave(null);
   });
   // A new edit clears a failed save's reason; a re-read (which changes no field) keeps it.
   let lastValues = "";

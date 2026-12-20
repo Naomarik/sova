@@ -143,7 +143,6 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                         part="remove"
                         value={list().filter((x) => x.id !== id)}
                         label={removeLabel()}
-                        name={`Remove ${name()}`}
                       />
                     </div>
                   </div>

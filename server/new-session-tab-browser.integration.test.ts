@@ -616,7 +616,8 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     await page.goto("about:blank");
     await page.goto(`${s.base}/#/settings/extensions`);
     await page.getByRole("button", { name: "Add Extension" }).click();
-    const pick = page.locator('[role="dialog"][aria-labelledby="ext-pick-title"]');
+    // The rebuilt Extensions screen draws the add flow inline: its folder step is a named group, not a dialog.
+    const pick = page.getByRole("group", { name: "Choose the extension's folder" });
     // It opens at home (the scratch root's home): up one folder to the scratch root.
     await pick.locator(".folder-picker").waitFor({ timeout: 15_000 });
     await pick.locator(`[role="option"][title="${join(s.scratch, "home")}"], .folder-crumb-current`).first().waitFor({ timeout: 15_000 });

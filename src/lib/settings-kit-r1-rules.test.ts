@@ -327,7 +327,7 @@ async function bannerCheck(
     ready: (await state({}, null)).out,
     readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: await Promise.all(specs.map((_, i) => state({ write: "fail" }, i))),
-    partial: await state({ write: "partial" }, 0),
+    partials: [await state({ write: "partial" }, 0)],
     savedWithNotes: await state({ write: "notes" }, 0),
   });
 }
@@ -378,7 +378,7 @@ test("item 72: R1 reads a form's savePartial sentence on a save that landed in p
   const base = {
     ready: empty,
     readFailed: { out: empty, sentences: [] },
-    partial: { out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} one part. ${sentences.savePartial}</div>`, sentences, immediate: false },
+    partials: [{ out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} one part. ${sentences.savePartial}</div>`, sentences, immediate: false }],
     savedWithNotes: { out: empty, sentences, immediate: false },
   };
   const failedSays = bannerProblems("alignment", {
@@ -527,7 +527,7 @@ test("item 85: R1 requires ONE load-error banner for the page, titled by readFai
     ready: empty,
     readFailed: { out: readOut, sentences, ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: [],
-    partial: { out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false },
+    partials: [{ out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false }],
     savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences[0]!.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences: sentences[0]!, immediate: false },
   });
   assert.deepEqual(bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed."), pageTitle)), [], "one banner saying the page's title passes");
@@ -702,7 +702,7 @@ test("R1 over composites: a form's check across a composite's parts is said unde
 test("R1 over an immediate composite: its failed change is said on the edited part's row (<id>#<key>#failed) or on the editor root (<id>#failed)", async () => {
   const { r1, fx, screen, specs, draw } = await compositeScreen("extensions", "trust-rows");
   const banners = (state: import("./settings-kit/r1.test.helper").FormState) =>
-    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partial: state, savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
+    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partials: [state], savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
   for (const [variant, as, mark] of [
     ["part rows", asDrawn, `${fx.TRUST}#browser#failed`],
     ["root only", rootOnly(fx.TRUST), `${fx.TRUST}#failed`],
@@ -886,7 +886,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
       sentences: [],
     },
     saveFailed: [failed],
-    partial,
+    partials: [partial],
     savedWithNotes: state(notes),
   });
   // A row says it: role alert under <setting>#refused with the reason's sentence, and the banner keeps its title alone.

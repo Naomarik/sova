@@ -23,8 +23,9 @@ import {
   type ProfilesDraft,
 } from "../lib/profiles-settings";
 import { allRowsOf, canEdit, currentRowOf, draftOfForm, draftRowOf, formIn, groupsOf, localOff, readingBy, savedDraftNow } from "../lib/profiles-view";
-import { loadStartsBody, loadWorkerDetails, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
+import { loadProfilesEdits, loadStartsBody, loadWorkerDetails, profilesEditsNow, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
 import type { WorkerDetailsProps } from "../lib/profiles-worker-details";
+import type { EditPartKey } from "../lib/profiles-edits";
 import { DELEGATE_ROUTES, EMPTY_HELPERS, MEMBERS_LINE, USES_CHATS_OWN, alignPart, chatEffortIssue, chatModelPart, namePart, setAllChoicesOf, setAllPart, teamsSeedOf } from "../lib/profiles-parts";
 import {
   profilesActionErrorNow,
@@ -56,7 +57,6 @@ import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
 import { CompositeEditButton } from "./form/composite-edit";
 import { clearEditEffects } from "../lib/settings-kit/composite-edit";
-import { editStage, type EditPartKey } from "../lib/profiles-edits";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./ProfilesSettings.css";
 
@@ -93,15 +93,31 @@ function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?
     },
   };
   const values = props.part === "reset" ? ({ get key() { return props.openKey ?? ""; } } as Record<string, string>) : undefined;
+  let holder: HTMLSpanElement | undefined;
+  const retry = () => {
+    const btn = holder?.querySelector("button") as (HTMLButtonElement & { props?: { onClick?: (e: unknown) => void } }) | null;
+    if (!btn) return;
+    if (typeof btn.click === "function") btn.click();
+    else btn.props?.onClick?.({ currentTarget: btn, target: btn, preventDefault() {}, stopPropagation() {} });
+  };
+  // The edit stages load on the first press of an edit button (profiles-lazy.ts); the press is kept and re-run once loaded.
+  const stage = (whole: Readonly<Record<string, unknown>>, vals: Readonly<Record<string, string>>): Readonly<Record<string, unknown>> => {
+    const mod = profilesEditsNow();
+    if (mod) return mod.editStage(props.part, ctx)(whole, vals);
+    void loadProfilesEdits().then(retry);
+    return {};
+  };
   return (
-    <CompositeEditButton
-      field={field()}
-      part={props.part}
-      stage={editStage(props.part, ctx)}
-      fields={props.both === false ? [] : [other()]}
-      values={values}
-      disabled={props.disabled ?? null}
-    />
+    <span ref={(el) => (holder = el as HTMLSpanElement)}>
+      <CompositeEditButton
+        field={field()}
+        part={props.part}
+        stage={stage}
+        fields={props.both === false ? [] : [other()]}
+        values={values}
+        disabled={props.disabled ?? null}
+      />
+    </span>
   );
 }
 

@@ -7,20 +7,30 @@ import { createSignal } from "solid-js";
 
 const [startsBody, setStartsBody] = createSignal<unknown>(null);
 const [workerDetails, setWorkerDetails] = createSignal<unknown>(null);
+const [profilesEdits, setProfilesEdits] = createSignal<null | typeof import("./profiles-edits")>(null);
 
 /** The loaded Starts tab body, or null until its user action loads it. */
 export const startsBodyNow = startsBody;
 /** The loaded worker details body, or null until a row toggle loads it. */
 export const workerDetailsNow = workerDetails;
 
-/** Registers a loaded Starts tab body (the loader's own, or the render check's precompiled one). */
+/** The loaded edit-part stages, or null until an edit button is first pressed. */
+export const profilesEditsNow = profilesEdits;
+/** Registers loaded Starts tab body (the loader's own, or the render check's precompiled one). */
 export const registerStartsBody = (component: unknown): void => void setStartsBody(() => component);
 /** Registers loaded worker details (the loader's own, or the render check's precompiled one). */
 export const registerWorkerDetails = (component: unknown): void => void setWorkerDetails(() => component);
-/** Forgets both loaded bodies (the unit DOM test mounts a fresh screen for its second address). */
+/** Forgets every loaded user-action module (the unit DOM test mounts a fresh screen / checks each load). */
 export const resetProfilesLazy = (): void => {
   setStartsBody(() => null);
   setWorkerDetails(() => null);
+  setProfilesEdits(() => null);
+};
+
+export const loadProfilesEdits = async () => {
+  const m = await import(/* user-action */ "./profiles-edits");
+  setProfilesEdits(() => m);
+  return m;
 };
 
 export const loadStartsBody = async () => {

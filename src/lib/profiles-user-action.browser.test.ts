@@ -64,9 +64,11 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     // bodies where the compiled lazy module's `import("./profiles-starts-body")` / details resolve them.
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-starts-body.tsx", import.meta.url))), join(compiler.out, "profiles-starts-body.mjs"));
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-worker-details.tsx", import.meta.url))), join(compiler.out, "profiles-worker-details.mjs"));
+    copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-edits.ts", import.meta.url))), join(compiler.out, "profiles-edits.mjs"));
     const lazy = (await import(compiler.compile(fileURLToPath(new URL("./profiles-lazy.tsx", import.meta.url))))) as {
       startsBodyNow: () => unknown;
       workerDetailsNow: () => unknown;
+      profilesEditsNow: () => unknown;
       resetProfilesLazy: () => void;
     };
     const nav = (await import(fileURLToPath(new URL("./settings-nav.ts", import.meta.url)))) as { openProfiles(opts: { section?: "spec" }): void };
@@ -113,6 +115,15 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     await until("the Spec address opens the Spec writer row", () => findAll(root2, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#spec-on:")).length > 0);
     assert.notEqual(lazy.workerDetailsNow(), null, "the Spec address loads ./profiles-worker-details on mount");
     assert.equal(lazy.startsBodyNow(), null, "the Spec address does not load ./profiles-starts-body");
+    // The edit stages (./profiles-edits) are not loaded on open; the first press of New Profile loads them and still
+    // stages the new profile (the press is kept and re-run once the module arrives).
+    assert.equal(lazy.profilesEditsNow(), null, "./profiles-edits is not loaded on open");
+    const newProfile = findAll(root2, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-item"] === "profiles.yours#new")[0];
+    assert.ok(newProfile, "the New Profile edit button is drawn");
+    mouseClick(doc, newProfile!);
+    await until("./profiles-edits loads on the first press of an edit button", () => lazy.profilesEditsNow() !== null);
+    await until("the first press still stages New profile", () => textOf(root2).includes("New profile"));
+    assert.ok(!textOf(root2).includes("New profile 2"), "only one press was staged");
   } finally {
     dispose2?.();
     dispose?.();

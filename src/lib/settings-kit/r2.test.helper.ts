@@ -46,6 +46,8 @@ export interface R2Edge {
    */
   server?: unknown;
   valid: boolean;
+  /** Item 67: a value outside a choicesFrom setting's live list, refused at pick in the field's own words. */
+  pickRefused?: boolean;
   /** For a valid edge: the parsed value the field holds and the owner reads back (stored units, scaled). */
   value?: unknown;
   /**
@@ -441,6 +443,11 @@ export interface R2World {
    * the generated options are the seeded ones. Left out, the form's own read value of the source is used.
    */
   seedSource?(decl: Setting<any>, form: FormBinding<any>): void | Promise<void>;
+  /**
+   * Item 67: the live allowed values of a setting whose form declares `choicesFrom` (its `choicesNow` answer for the
+   * setting's id, after the source is seeded); undefined for any other setting.
+   */
+  choicesOf?(decl: Setting<any>): readonly unknown[] | undefined;
 }
 
 /** A setting's generated edges in this world: its declaration's, with the owner's samples for a text with no rule. */
@@ -478,6 +485,18 @@ function sourceValueOf(decl: Setting<any>, form: FormBinding<any>): unknown {
  * and its live value read; every other declaration's are generated from its declaration alone.
  */
 async function edgesIn(decl: Setting<any>, world: R2World, form: FormBinding<any>): Promise<R2Edge[]> {
+  // Item 67: a setting whose form declares choicesFrom takes its edges from the seeded source's live values: one
+  // valid edge per live value and one value outside the list, refused at pick in the field's own words.
+  if ((form.spec.choicesFrom as readonly string[] | undefined)?.includes(decl.id)) {
+    await world.seedSource?.(decl, form);
+    const live = world.choicesOf?.(decl);
+    assert.ok(live !== undefined, `${decl.id}: its form declares choicesFrom, so the world must answer choicesOf (its live values)`);
+    const bad = live.includes("__r2_not_a_choice__") ? "__r2_other__" : "__r2_not_a_choice__";
+    return ordered(
+      [...live.map((v): R2Edge => ({ pick: v, valid: true, value: v, why: `live choice ${shown(v)}` })), { pick: bad, pickRefused: true, valid: false, why: `not a live choice: ${shown(bad)}` }],
+      decl.default,
+    );
+  }
   if (!decl.optionsFrom) return edgesOf(decl, world);
   await world.seedSource?.(decl, form);
   return optionsFromEdges(decl, sourceValueOf(decl, form));
@@ -922,7 +941,7 @@ export const R2_CHECKS: readonly R2Check[] = [
         const edges = await edgesIn(decl, world, form);
         const f = declOfForm(decl, form, rowKey);
         for (const edge of edges) {
-          if (edge.input === undefined && edge.pick === undefined) continue; // server-only malformed value: refusal check
+          if (edge.pickRefused || (edge.input === undefined && edge.pick === undefined)) continue; // refused at pick / server-only malformed value: refusal check
           applyEdge(f, edge);
           if (decl.rule) {
             // A list's rule is over its items one per line (form.ts listProblem); a box's is over its raw text.
@@ -1095,7 +1114,7 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "refusal",
     title: (id) => `${id}: a refused value is refused in the field's own words`,
-    applies: (decl, world) => decl.optionsFrom !== undefined || edgesOf(decl, world).some((e) => !e.valid),
+    applies: (decl, world) => decl.optionsFrom !== undefined || world?.choicesOf?.(decl) !== undefined || edgesOf(decl, world).some((e) => !e.valid),
     async run(decl, spec, world) {
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
@@ -1113,6 +1132,12 @@ export const R2_CHECKS: readonly R2Check[] = [
         for (const edge of invalid) {
           await prepareConditions(decl, form, world);
           const before = await world.readOwner(decl.id as SettingOnlyId, rowKey);
+          if (edge.pickRefused) {
+            // Item 67: a value outside a choicesFrom setting's live list is refused at pick in the field's own words.
+            assert.throws(() => applyEdge(f, edge), new RegExp(`${decl.id.replace(/\./g, "\\.")} has no choice`), `${decl.id}: ${edge.why} must be refused at pick in the field's own words`);
+            await quiesce(form);
+            continue;
+          }
           if (edge.input === undefined && edge.pick === undefined) {
             // Outside a choice's list: never a user state through pick; the server's write must refuse it and write nothing.
             fresh ??= await spec.read(world.transport);
@@ -1489,6 +1514,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
     rmSync(agentDir, { recursive: true, force: true });
   });
   const factAnswers = new Map<string, unknown>();
+  const specOptions = new Map<FormSpec<any>, FormOptions>();
   const settingOf = (id: SettingOnlyId): Setting<any> => {
     const d = declOf(id);
     assert.ok(d && isSetting(d), `r2: ${id} is no declared setting`);
@@ -1498,6 +1524,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
     requests,
     makeForm: (spec) => {
       const own = formOptions?.(spec) ?? {};
+      specOptions.set(spec, own);
       // Item 134: a condition fact's answer (set by prepareConditions through setFact) is the form's outside answer.
       return createForm(spec, transport, plainCells, {
         ...own,
@@ -1506,6 +1533,10 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
     },
     setFact: (id, value) => {
       factAnswers.set(id, value);
+    },
+    choicesOf: (decl) => {
+      const spec = specs.find((s) => ((s.choicesFrom as readonly string[] | undefined) ?? []).includes(decl.id));
+      return spec ? specOptions.get(spec)?.choicesNow?.(decl.id) : undefined;
     },
     transport,
     readOwner: (id, rowKey) => {

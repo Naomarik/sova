@@ -1492,3 +1492,39 @@ describe("R2 generator: optionsFrom — a choice's options from another setting'
     assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, fromDecl, world), true, "a value outside the source is always refused");
   });
 });
+
+describe("R2 generator: choicesFrom — a choice's options from a view at render time (item 67)", () => {
+  test("R2 seeds the source first, picks each live value as valid, refuses one outside it at pick in the field's own words, and a form without choicesNow throws", async () => {
+    const pickDecl = setting<"one" | "two" | "three">({ id: "organizations.r2-live", kind: "choice", label: "R2 live", choices: ["one", "two", "three"], default: "one", store: "baton", key: "r2Live", save: "staged", followers });
+    knowDeclarations({ "organizations.r2-live": pickDecl });
+    const store = new Map<string, unknown>([["organizations.r2-live", "one"]]);
+    const readValues = () => ({ "organizations.r2-live": store.get("organizations.r2-live") ?? pickDecl.default });
+    const transport: Transport = async (_path, init) => {
+      if ((init?.method ?? "GET") === "GET") return Response.json({ values: readValues() });
+      const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      for (const [id, value] of Object.entries(next)) store.set(id, value);
+      return Response.json({ ok: true, read: { values: readValues() } } satisfies WriteAnswer<any>);
+    };
+    let live = ["one", "two"];
+    let seeded = 0;
+    const world: R2World = {
+      makeForm: (spec) => createForm(spec, transport, plainCells, { choicesNow: (id) => (id === "organizations.r2-live" ? live : undefined) }) as FormBinding<any> as never,
+      transport,
+      readOwner: (id) => (store.has(id) ? store.get(id) : pickDecl.default),
+      remove: (id) => void store.delete(id),
+      choicesOf: (decl) => (decl.id === "organizations.r2-live" ? live : undefined),
+      seedSource: async (decl) => {
+        seeded++;
+        assert.equal(decl.id, "organizations.r2-live");
+        live = ["one", "two", "three"];
+      },
+    };
+    const spec: FormSpec<any> = { ...stubSpec([pickDecl], "organizations", "Organizations"), choicesFrom: ["organizations.r2-live"] };
+    for (const c of R2_CHECKS) if (r2Applies(c, pickDecl, world)) await c.run(pickDecl, spec, world);
+    assert.ok(seeded > 0, "R2 seeded the source before building the choices' edges");
+    assert.ok(["one", "two", "three"].includes(String(store.get("organizations.r2-live"))), "the saved pick is one of the seeded live values");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, pickDecl, world), false, "a choice row types no raw text");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, pickDecl, world), true, "a value outside the live list is refused at pick");
+    assert.throws(() => createForm(spec, transport, plainCells), /organizations\.r2-live: choicesNow/);
+  });
+});

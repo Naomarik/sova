@@ -5,6 +5,7 @@ import solid from "vite-plugin-solid";
 import { FRAME_HOST_HTML, FRAME_HOST_NAME } from "./shared/vis-frame-host";
 import { prepaintScript } from "./src/lib/theme-prepaint";
 import { stampWorker } from "./scripts/sw-stamp";
+import { deriveKitPageClosure, kitPageImportFor } from "./scripts/kit-page-chunk";
 
 // The API server this dev server proxies to. `pnpm run dev:server` defaults to 4800; a second
 // checkout (git worktree) or a hermetic/experimental server runs elsewhere (PORT=4810 with
@@ -30,6 +31,24 @@ function vendorChunk(id: string): string | undefined {
   if (pkg && ["markdown-it", "highlight.js", "linkify-it", "mdurl", "uc.micro", "punycode.js", "entities"].includes(pkg)) return "vendor-markdown";
   return undefined;
 }
+
+/**
+ * Keeps the Settings kit's shared page code in one chunk (scripts/kit-page-chunk.ts): a module outside
+ * form/page.tsx's closure that imports a shared Kit module also gets a side-effect import of page.tsx, so
+ * Rollup's normal chunking keeps page, rows, editor and the Kit modules they share together without assigning
+ * a manual chunk (which would absorb page.tsx's first-load dependencies and change the first load).
+ */
+const sharedKitPage = (): Plugin => {
+  const closure = deriveKitPageClosure(resolve(import.meta.dirname));
+  return {
+    name: "sova-shared-kit-page",
+    enforce: "pre",
+    transform(code, id) {
+      const spec = kitPageImportFor(closure, id, code);
+      return spec ? { code: `import ${JSON.stringify(spec)};\n${code}`, map: null } : null;
+    },
+  };
+};
 
 /**
  * The app build's own asset list, unhashed beside the build: `chunks` is every client JS/CSS file
@@ -204,7 +223,7 @@ const themePrepaint: Plugin = {
 };
 
 const app = defineConfig({
-  plugins: [solid(), themePrepaint, clientAssets(), swStamp()],
+  plugins: [sharedKitPage(), solid(), themePrepaint, clientAssets(), swStamp()],
   build: { rollupOptions: { output: { manualChunks: vendorChunk } } },
   server: {
     proxy: {

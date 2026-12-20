@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-167.test.ts
+// Run: pnpm test -- src/lib/settings-kit-edit-effects.test.ts
 // Item 167: the composite-edit trim — the save-time effect store (filledEffect, the pending list, editEffects,
 // clearEditEffects) lives in its own module, loaded through the exact user-action import inside a function; the core
 // (button, part lookup, variant labels) stays on open. A press awaits that load and a screen's own stage promise

@@ -1,4 +1,4 @@
-// Fixture for item 173's DOM tests (src/lib/settings-kit-173.test.ts): mounts one kit model row drawer (worker, ref,
+// Fixture for item 173's DOM tests (src/lib/settings-kit-worker-retry.test.ts): mounts one kit model row drawer (worker, ref,
 // pick) or the fold drawer over props passed with GETTERS, as PageView does, so a reactive offer read
 // (failed()/retry) or a fold's where words can be observed through the DOM shim after a signal changes.
 import type { OfferRead, RowCopy } from "../../../shared/settings-kit";

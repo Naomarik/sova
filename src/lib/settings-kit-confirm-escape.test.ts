@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-187.test.ts
+// Run: pnpm test -- src/lib/settings-kit-confirm-escape.test.ts
 // Item 187: ConfirmBox owns Escape for every screen. Escape closes ONLY the open confirm (as its Cancel; no action
 // fires), stops the event so the Settings dialog stays open, and returns focus to the button that opened it; with no
 // confirm open a second Escape reaches Settings as before. Each confirm kind is driven through the DOM shim:

@@ -1,4 +1,4 @@
-// Fixture for item 161 (src/lib/settings-kit-161.test.ts): a sheet shaped like Public links' MeshResyncSheet — the
+// Fixture for item 161 (src/lib/settings-kit-action-error-slot.test.ts): a sheet shaped like Public links' MeshResyncSheet — the
 // body holds the ActionErrorSlot, the foot holds the slot-placed ButtonRow over the same binding (master's markup:
 // the .banner-error inside .modal-body, the Resync button in .modal-foot).
 import type { ButtonBinding } from "../../../shared/settings-kit";

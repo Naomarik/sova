@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-161.test.ts
+// Run: pnpm test -- src/lib/settings-kit-action-error-slot.test.ts
 // Item 161: a ButtonRow placed with errorPlacement "slot" draws no inline error; the same binding's failure is drawn
 // by the kit's ActionErrorSlot (own module) where the screen places it — master's MeshResyncSheet body banner:
 // .banner.banner-error, role=alert, the action's own failure words, inside .modal-body, marked <id>#error — once,

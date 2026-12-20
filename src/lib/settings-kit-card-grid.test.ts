@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-146.test.ts
+// Run: pnpm test -- src/lib/settings-kit-card-grid.test.ts
 // Item 146: Themes' card grid — CompositeChoice's grid mode (CompositeGrid, own module): a body slot for each option's
 // visual body; nested marks (the option element `<field id>#<key>`, the declared keys/body/broken marks, and a
 // sub-mark inside the body wrapper); a disabled option with a reason (plain-data template with {error}, filled through

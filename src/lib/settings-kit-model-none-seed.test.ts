@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-169.test.ts
+// Run: pnpm test -- src/lib/settings-kit-model-none-seed.test.ts
 // Item 169: RowCopy.none on the CARDS form gains the same ModelNoneSeed as 163's switch form: plain-data 101
 // templates filled from the row's values map (literal seeds too), staged when "A model" is chosen, before the picker
 // opens. Decisions' case: master starts fallbackOn(true) = { backend: "claude-code", model: "", effort: "" }, not

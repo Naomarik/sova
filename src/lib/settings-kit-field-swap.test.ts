@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-186.test.ts
+// Run: pnpm test -- src/lib/settings-kit-field-swap.test.ts
 // Item 186 (desk 5 Profiles B1): a Kit row or drawer must follow the binding under it. A screen can swap the field
 // under a mounted row (Profiles switching profile, New Profile, Duplicate; Overseer's quick actions; any per-item
 // editor): the row must rebind its value, draft, typed text, DOM ids, parity marks and problem to the NEW binding, and

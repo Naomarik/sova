@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-173.test.ts
+// Run: pnpm test -- src/lib/settings-kit-worker-retry.test.ts
 // Item 173: two getter-freezing bugs in the worker row (model-worker.tsx) and the same audit over the kit's drawers.
 // (a) liveFailed tested `live[0].error === true`, but a failed resource's error is the Error object: the row's own
 // live read failure never drew or cleared its couldn't-check banner. (b) the rows spread `...props` into

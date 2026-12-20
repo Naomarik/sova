@@ -1,4 +1,4 @@
-// R1 screen fixture for item 161 (src/lib/settings-kit-161.test.ts): a view draws the slot-placed ButtonRow and its
+// R1 screen fixture for item 161 (src/lib/settings-kit-action-error-slot.test.ts): a view draws the slot-placed ButtonRow and its
 // ActionErrorSlot over the declared general.check-now action; a named state fails that action so R1 reads the slot's
 // mark and words. Its variants drop the slot (zero) or draw two (two), which R1 must refuse.
 import { GENERAL } from "../../../shared/settings/general";

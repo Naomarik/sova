@@ -1,20 +1,185 @@
-// Run: pnpm test -- src/lib/settings-kit-184.test.ts
-// Item 184 (q14): every partial-save banner reads "<reason>. Your other changes were saved." — the kit's default for
-// ANY partial save, with no per-form opt-in (savePartial is retired); never doubled when the reason already ends with
-// similar words, and the reason's own full stop is kept (no double period).
+// Run: pnpm test -- src/lib/settings-kit-form-errors.test.ts
+// A form's failed and partial reads/writes in words: one covering banner for a multi-form page's failed reads
+// (item 151, Models' case), R1's partial write state for every editable form (item 153), and the kit's single q14
+// partial-save sentence on every partial save, on the row for an immediate form and never doubled (item 184).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { FormBinding, FormSpec, Page, SettingOnlyId, Transport } from "../../shared/settings-kit";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+import { elementsOf, textOf, bannerProblems, R1_NOTES, loadR1Screen, partialStatesFor, primerOver, textsOfMark, unsaidWords, type R1Sentences } from "./settings-kit/r1.test.helper";
+import "./settings-kit/all-declarations.test.helper";
 import type { AlignSettingsInfo, WebSettings } from "../../shared/protocol";
-import type { FormSpec, SettingOnlyId, Transport } from "../../shared/settings-kit";
 import { ALIGNMENT_FORM } from "./settings-forms/alignment";
 import { EXPERIMENTAL_FORM } from "./settings-forms/experimental";
 import { PAGE as ALIGNMENT_PAGE } from "./settings-pages/alignment";
 import { PAGE as EXPERIMENTAL_PAGE } from "./settings-pages/experimental";
-import { plainCells } from "./settings-kit/cells";
-import { createForm } from "./settings-kit/form";
-import { bannerProblems, elementsOf, loadR1Screen, partialStatesFor, primerOver, R1_NOTES, textOf } from "./settings-kit/r1.test.helper";
-import "./settings-kit/all-declarations.test.helper";
 
+// ── item 151: multi-form failed read cover ──
+{
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const { renderToString } = await import("solid-js/web");
+const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+
+const html = (f: () => unknown) =>
+  renderToString(f as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+
+const POLICY_SENTENCE = "The list below may not match the server. Nothing was changed.";
+const LIMITS_SENTENCE = "The At once fields are off until they load. Nothing was changed.";
+
+/** Models' words (feat/settings-models MODELS_WORDS), with item 151's declared cover. */
+const MODELS_WORDS = Object.assign(
+  (form: { label: string }) =>
+    form.label === "Models"
+      ? {
+          readFailed: "Couldn't read the model policy",
+          readUnchanged: POLICY_SENTENCE,
+          saveFailed: "Couldn't save the model policy.",
+          saveUnchanged: "Your saved policy is unchanged.",
+        }
+      : {
+          readFailed: "Couldn't load the request limits.",
+          readUnchanged: LIMITS_SENTENCE,
+          saveFailed: "Couldn't save the request limits.",
+          saveUnchanged: "Your saved limits are unchanged.",
+        },
+  { readFailedPage: "Couldn't read the model policy", readFailedCovers: ["Models"] },
+);
+
+async function failingForm(label: string, id: string): Promise<FormBinding<any>> {
+  const spec = {
+    screen: "models",
+    label,
+    save: "staged",
+    settings: [id],
+    read: async () => {
+      throw new Error("boom");
+    },
+    write: async () => ({ ok: true, read: { values: {} } }),
+  } as unknown as FormSpec<any>;
+  const form = createForm(spec, async () => Response.json({}), plainCells);
+  await form.load();
+  return form;
+}
+
+const PAGE = { screen: "models", sections: [{ id: "providers-and-models", title: "Models and providers", items: [] }] } as unknown as Page<"models">;
+const render = (forms: readonly FormBinding<any>[], words: unknown) =>
+  html(() => kit.PageView({ page: PAGE, forms: forms as never, words: words as never }));
+const bannerText = (out: string) => textOf(elementsOf(out, "frame:models#load-error")[0] ?? "");
+
+test("item 151 (Models' case): both forms' reads failing show ONE banner with the policy's ONE sentence; only the limits failing shows the limits sentence", async () => {
+  const policy = await failingForm("Models", "alignment.visuals");
+  const limits = await failingForm("Request limits", "alignment.eagerness");
+  // Both failing: the policy form ("Models") covers the limits form; one sentence, the policy's, and the page's title.
+  const both = render([policy, limits], MODELS_WORDS);
+  assert.equal(both.split('data-item="frame:models#load-error"').length - 1, 1, "one banner for the page");
+  assert.ok(bannerText(both).includes("Couldn't read the model policy"), `the policy title is drawn: ${bannerText(both)}`);
+  assert.ok(bannerText(both).includes(POLICY_SENTENCE), `the policy sentence is drawn: ${bannerText(both)}`);
+  assert.ok(!bannerText(both).includes(LIMITS_SENTENCE), `the covered limits sentence is NOT drawn (one sentence only): ${bannerText(both)}`);
+  assert.ok(!bannerText(both).includes("The At once fields are off until they load."), "no doubled body text");
+  // Only the limits failing: the banners title and sentence are the limits form's (as master :1022-1033 shows).
+  const good = await (async () => {
+    const spec = {
+      screen: "models",
+      label: "Models",
+      save: "staged",
+      settings: ["alignment.visuals"],
+      read: async () => ({ values: { "alignment.visuals": false } }),
+      write: async () => ({ ok: true, read: { values: { "alignment.visuals": false } } }),
+    } as unknown as FormSpec<any>;
+    const form = createForm(spec, async () => Response.json({}), plainCells);
+    await form.load();
+    return form;
+  })();
+  const onlyLimits = render([good, limits], MODELS_WORDS);
+  assert.ok(bannerText(onlyLimits).includes("Couldn't load the request limits."), `the limits title is drawn: ${bannerText(onlyLimits)}`);
+  assert.ok(bannerText(onlyLimits).includes(LIMITS_SENTENCE), `the limits sentence is drawn: ${bannerText(onlyLimits)}`);
+  assert.ok(!bannerText(onlyLimits).includes(POLICY_SENTENCE), "the policy sentence isn't drawn when the policy read did not fail");
+  // Only the policy failing: the policy's own title and sentence.
+  const onlyPolicy = render([policy, good], MODELS_WORDS);
+  assert.ok(bannerText(onlyPolicy).includes("Couldn't read the model policy"));
+  assert.ok(bannerText(onlyPolicy).includes(POLICY_SENTENCE));
+  assert.ok(!bannerText(onlyPolicy).includes(LIMITS_SENTENCE));
+});
+
+test("item 151: without a declared cover, a multi-form page keeps joining its failed forms' sentences (opt-in)", async () => {
+  const policy = await failingForm("Models", "alignment.visuals");
+  const limits = await failingForm("Request limits", "alignment.eagerness");
+  // The same words without the cover property on them.
+  const noCover = Object.assign((f: { label: string }) => (MODELS_WORDS as unknown as (x: { label: string }) => unknown)(f), { readFailedPage: "Couldn't read the model policy" });
+  const out = render([policy, limits], noCover);
+  assert.ok(bannerText(out).includes(POLICY_SENTENCE) && bannerText(out).includes(LIMITS_SENTENCE), "left out, both sentences are joined as before");
+});
+
+test("item 151: R1's failed-read banner check requires the covering form's sentence and forbids a covered form's different one", () => {
+  const sent = { readFailed: "Couldn't read it.", readUnchanged: "A.", saveFailed: "Couldn't save it.", saveUnchanged: "Unchanged.", savedWithNotes: "Saved, with notes.", savePartial: "Your other changes were saved." };
+  const renders = (readOut: string, forbidden?: readonly string[]) =>
+    ({
+      ready: "",
+      readFailed: { out: readOut, sentences: [sent], pageTitle: "Couldn't read it.", ...(forbidden ? { forbidden } : {}) },
+      saveFailed: [],
+      partials: [{ out: `<div data-item="frame:models#save-error">Couldn't save it. a reason. ${sent.savePartial}</div>`, sentences: sent, immediate: false }],
+      savedWithNotes: { out: `<div data-item="frame:models#save-notes">Saved, with notes. ${R1_NOTES.join(" ")}</div>`, sentences: sent, immediate: false },
+    }) as never;
+  const banner = (text: string) => `<div data-item="frame:models#load-error">Couldn't read it. ${text}</div>`;
+  assert.deepEqual(bannerProblems("models", renders(banner("A."), ["B."])), [], "the covering sentence alone passes");
+  assert.deepEqual(bannerProblems("models", renders(banner("A. B."), ["B."])), ['the read-failed banner says a covered form\'s sentence "B." when another read covers it']);
+  assert.ok(bannerProblems("models", renders(banner("B."), ["B."])).some((p) => p.includes(`the read-failed banner doesn't say "A."`)), "the covering sentence is still required");
+});
+}
+
+// ── item 153: R1 partial write state ──
+{
+const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+const KIT_SENTENCE = "Your other changes were saved.";
+
+test("item 153 + 184: R1 draws a partial write state for every editable form (no opt-in) and its banner says the kit's q14 sentence", async () => {
+  const { OPTIONS_SPECS, PER_FORM_WORDS } = await import("./settings-kit/r1-options.test.helper");
+  const screen = await loadR1Screen("alignment", { component, words: "PER_FORM_WORDS" });
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: "alignment", sections: [{ id: "all", title: "All", items: OPTIONS_SPECS.flatMap((sp) => sp.settings.map((row) => ({ row }))) }] };
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const render = (forms: readonly FormBinding<any>[]) => html(() => screen.PageView({ page: page as never, forms, words: PER_FORM_WORDS } as never));
+  const states = await partialStatesFor("alignment", OPTIONS_SPECS, screen.sentencesOf, primerOver(render));
+  assert.deepEqual(states.map((s) => s.form.label), ["Align file", "Review"], "one partial state per editable form, in order — no savePartial opt-in decides");
+  for (const s of states) {
+    assert.equal(s.sentences.savePartial, KIT_SENTENCE, "every form's sentences carry the kit's q14 sentence");
+    assert.equal(s.immediate, false);
+    assert.ok(s.out.includes(KIT_SENTENCE), `${s.form.label}'s partial banner says the kit's q14 sentence`);
+    assert.ok(!s.out.includes("unchanged"), "a partial banner never says the saved setting is unchanged");
+  }
+  const sentences: R1Sentences = states[0]!.sentences;
+  const base = {
+    ready: "",
+    readFailed: { out: "", sentences: [] },
+    saveFailed: [],
+    savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences, immediate: false },
+  };
+  assert.deepEqual(bannerProblems("alignment", { ...base, partials: states }), [], "each form's partial banner passes with the kit's sentence");
+  // Fixture banners dropping the sentence are red, one line per form.
+  const dropped = states.map((s) => ({ ...s, out: s.out.split(KIT_SENTENCE).join("") }));
+  assert.deepEqual(
+    bannerProblems("alignment", { ...base, partials: dropped }),
+    states.map(() => `the partial save doesn't say "${KIT_SENTENCE}"`),
+    "a partial banner dropping the kit's sentence is red",
+  );
+});
+
+test("item 153: the quote lookup for #save-error reads the partial states' banners too (textsOfMark accepts several renders)", () => {
+  const failed = `<div data-item="frame:alignment#save-error"><p>Couldn't save.</p><p>boom.</p></div>`;
+  const partial = `<div data-item="frame:alignment#save-error"><p>Couldn't save.</p><p>One part landed. Your other changes were saved.</p></div>`;
+  const texts = textsOfMark("frame:alignment#save-error", [failed, partial], []);
+  assert.deepEqual(unsaidWords('"Your other changes were saved."', texts), [], "a quote only the partial banner says is found");
+  assert.deepEqual(unsaidWords('"boom."', texts), []);
+  assert.deepEqual(unsaidWords('"never said"', texts), ["never said"]);
+});
+}
+
+// ── item 184: the kit's q14 partial-save sentence ──
+{
 const { renderToString } = await import("solid-js/web");
 const align = await loadR1Screen("alignment", {
   component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
@@ -220,3 +385,4 @@ test("item 184: R1 requires the kit's q14 sentence on every partial save, on the
     "a partial banner dropping the kit's sentence is red for every form",
   );
 });
+}

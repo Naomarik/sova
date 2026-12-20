@@ -825,7 +825,7 @@ test("each forms file with forms hands the kit its own screen's declarations, fr
 test("item 186: every kit row or drawer that reads props.field follows the binding under it (followField/followBindings)", () => {
   // Solid calls a component once: a row that reads props.field outside the follow helper keeps the first binding when a
   // screen swaps the field under a mounted row (Profiles switching profile/new/duplicate, any per-item editor). The
-  // kit-wide DOM swap test (src/lib/settings-kit-186.test.ts) proves each kind follows; this rule keeps a new row from
+  // kit-wide DOM swap test (src/lib/settings-kit-field-swap.test.ts) proves each kind follows; this rule keeps a new row from
   // reading props.field without the boundary. model-none and model-worker-core are drawn only inside ModelRowShell's
   // followed drawing, so they need none of their own.
   const dir = join(import.meta.dirname, "..", "components", "form");

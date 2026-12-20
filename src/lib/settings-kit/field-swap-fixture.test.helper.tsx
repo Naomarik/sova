@@ -1,4 +1,4 @@
-// Fixture for item 186 (src/lib/settings-kit-186.test.ts): mounts each kit row and drawer over props passed with
+// Fixture for item 186 (src/lib/settings-kit-field-swap.test.ts): mounts each kit row and drawer over props passed with
 // GETTERS, as a screen and PageView do, so the test can swap the field (or fields) under the mounted row through a
 // signal and observe the drawing follow the new binding (value, ids, marks, problems, and picks going to it).
 import type { JSX } from "solid-js";

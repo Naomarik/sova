@@ -1,4 +1,4 @@
-// Fixture for item 187's DOM tests (src/lib/settings-kit-187.test.ts): mounts each confirm kind through the kit's
+// Fixture for item 187's DOM tests (src/lib/settings-kit-confirm-escape.test.ts): mounts each confirm kind through the kit's
 // real components — a ButtonRow's inline ConfirmBox, ConfirmOptions inside that ConfirmBox and drawn directly in a
 // screen's own confirm (Extensions' shape), a RowConfirm, and two open ConfirmBoxes at once for the stack.
 // Test-only: the app imports nothing from here.

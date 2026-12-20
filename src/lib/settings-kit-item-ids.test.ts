@@ -1,4 +1,4 @@
-// Run: pnpm test -- src/lib/settings-kit-172.test.ts
+// Run: pnpm test -- src/lib/settings-kit-item-ids.test.ts
 // Item 172: every PageItem kind names its ids through ONE shared itemIdsOf (src/lib/settings-kit/section.ts), used by
 // section.ts's sectionIds, find-table-source's placedFacts and R2's drawnRows:
 // - Kit 69: a modelThinking item names its model and thinking settings (section placement and R2 drawn rows);

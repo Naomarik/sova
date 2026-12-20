@@ -182,7 +182,7 @@ test("the browser preferences save at once in this browser's storage; a count th
   const refused = await BROWSER_FORM.write(t, { ...was, "general.recent-count": 2 } as never, { values: was });
   assert.equal(refused.ok, false);
   if (!refused.ok) assert.equal(refused.message, "Sessions in Recent must be a whole number from 3 to 20.");
-  // Leaving the field repairs it through Kit 66's number drawer (settings-rows-number / settings-kit-66): 7.5 -> 8,
+  // Leaving the field repairs it through Kit 66's number drawer (settings-rows-number / settings-kit-number-drawers): 7.5 -> 8,
   // unusable text -> the default; the immediate form saves the repaired count at once. GEN-004's sentence and the
   // page's own repair copy are checked by settings-kit-r1-general's "recent repaired" state.
   recent.input(String(repairRecentCount("7.5")));

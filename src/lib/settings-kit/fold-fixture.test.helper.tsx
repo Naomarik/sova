@@ -1,4 +1,4 @@
-// Fixture for item 68's tests (src/lib/settings-kit-68.test.ts): the kit's fold, group, reset and button drawers
+// Fixture for item 68's tests (src/lib/settings-kit-folds.test.ts): the kit's fold, group, reset and button drawers
 // together, a status view for fold summaries, two exclusive fold members sharing the alignment.style choice field,
 // and a probe component standing in for an in-progress sign-in (its onMount/onCleanup count mounts and cancels).
 import { createComponent, createSignal, For, onCleanup, onMount } from "solid-js";

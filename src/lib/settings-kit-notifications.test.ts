@@ -39,8 +39,9 @@ const loaded = await loadR1Screen("notifications", {
   words: "NOTIFICATIONS_WORDS",
   views: "NOTIFICATIONS_VIEWS",
   editors: "NOTIFICATIONS_EDITORS",
+  rowDrawers: "NOTIFICATIONS_ROW_DRAWERS",
 });
-const { PageView, words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS } = loaded;
+const { PageView, words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS, rowDrawers: NOTIFICATIONS_ROW_DRAWERS } = loaded;
 type ScreenModule = {
   makeNotificationsViews(source: NotificationsViewSource): Readonly<Record<string, () => unknown>>;
   snapshotSource(snapshot: import("./notifications-states.test.helper").NotificationsSnapshot): Promise<NotificationsViewSource>;
@@ -105,6 +106,7 @@ const render = (form: FormBinding<any>, source?: NotificationsViewSource) =>
       words: NOTIFICATIONS_WORDS,
       views: source ? screen.makeNotificationsViews(source) : DEFAULT_VIEWS,
       editors: NOTIFICATIONS_EDITORS,
+      rowDrawers: NOTIFICATIONS_ROW_DRAWERS,
     }),
   );
 
@@ -716,7 +718,7 @@ test("Stored in shows the file shortened to home with Copy Path, and the banners
   try {
     const { s, form } = await loadedForm();
     const views = screen.makeNotificationsViews(await screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS["devices: list"]!));
-    const out = html(() => PageView({ page: PAGE, forms: [form], words: NOTIFICATIONS_WORDS, views, editors: NOTIFICATIONS_EDITORS }));
+    const out = html(() => PageView({ page: PAGE, forms: [form], words: NOTIFICATIONS_WORDS, views, editors: NOTIFICATIONS_EDITORS, rowDrawers: NOTIFICATIONS_ROW_DRAWERS }));
     assert.match(out, /data-item="frame:notifications#stored-in"/);
     assert.match(textOf(out), /Stored in ~\/\.pi\/agent\/sova\/push\.json\s*\./);
     assert.match(out, />Copy Path<\/button>/);
@@ -726,7 +728,7 @@ test("Stored in shows the file shortened to home with Copy Path, and the banners
     bad.s.getFails = true;
     const failed = createForm(NOTIFICATIONS_FORM, bad.t, plainCells);
     await failed.load();
-    const readFailed = html(() => PageView({ page: PAGE, forms: [failed], words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS }));
+    const readFailed = html(() => PageView({ page: PAGE, forms: [failed], words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS, rowDrawers: NOTIFICATIONS_ROW_DRAWERS }));
     assert.match(textOf(readFailed), /Couldn't load the notification settings\. Nothing was changed\./);
     assert.doesNotMatch(readFailed, /The Sova server isn't reachable\./);
     assert.match(readFailed, />Try Again<\/button>/);

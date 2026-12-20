@@ -8,9 +8,9 @@ import { NOTIFICATIONS_SNAPSHOTS, type NotificationsSnapshot } from "../lib/noti
 import { plainCells } from "../lib/settings-kit/cells";
 import { createForm } from "../lib/settings-kit/form";
 import type { R1State, R1States } from "../lib/settings-kit/r1.test.helper";
-import { NOTIFICATIONS_EDITORS, NOTIFICATIONS_WORDS, makeNotificationsViews } from "./NotificationsSettings";
+import { NOTIFICATIONS_EDITORS, NOTIFICATIONS_ROW_DRAWERS, NOTIFICATIONS_WORDS, makeNotificationsViews } from "./NotificationsSettings";
 
-export { NOTIFICATIONS_EDITORS, NOTIFICATIONS_WORDS, makeNotificationsViews };
+export { NOTIFICATIONS_EDITORS, NOTIFICATIONS_ROW_DRAWERS, NOTIFICATIONS_WORDS, makeNotificationsViews };
 
 /** A promise that never settles: a browser call the snapshot stands as still working. */
 const held = (): Promise<never> => new Promise<never>(() => {});

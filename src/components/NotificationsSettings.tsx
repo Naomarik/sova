@@ -21,6 +21,7 @@ import { currentSubscription, deviceIdOf, disableThisDevice, enableThisDevice, n
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
+import { GROUP_DRAWER } from "./form/group";
 import { ButtonRow, rowBusy, SwitchRow, TextRow } from "./form/rows";
 import { Chip, CopyButton } from "./ui";
 import "./NotificationsSettings.css";
@@ -31,6 +32,9 @@ export const NOTIFICATIONS_WORDS: FormWords = {
   saveFailed: "Couldn't save the notification settings.",
   saveUnchanged: "Your saved settings are unchanged.",
 };
+
+/** The page's row drawers (Kit item 68): its Events part is a group, imported here so its code lands in this screen's chunk. */
+export const NOTIFICATIONS_ROW_DRAWERS = { group: GROUP_DRAWER };
 
 /**
  * A declared action's button cluster: the kit's ButtonRow over the declared ActionBinding, its row marked with the
@@ -242,7 +246,7 @@ export function NotificationsSettings() {
   const views = makeNotificationsViews(live.source);
   return (
     <div class="notifications-screen">
-      <PageView page={PAGE} forms={[notificationsForm]} words={NOTIFICATIONS_WORDS} views={views} editors={NOTIFICATIONS_EDITORS} />
+      <PageView page={PAGE} forms={[notificationsForm]} words={NOTIFICATIONS_WORDS} views={views} editors={NOTIFICATIONS_EDITORS} rowDrawers={NOTIFICATIONS_ROW_DRAWERS} />
     </div>
   );
 }

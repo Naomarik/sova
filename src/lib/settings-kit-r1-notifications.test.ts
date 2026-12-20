@@ -12,5 +12,6 @@ await r1Render("notifications", {
   words: "NOTIFICATIONS_WORDS",
   views: "NOTIFICATIONS_VIEWS",
   editors: "NOTIFICATIONS_EDITORS",
+  rowDrawers: "NOTIFICATIONS_ROW_DRAWERS",
   states: "NOTIFICATIONS_STATES",
 });

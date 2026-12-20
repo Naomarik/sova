@@ -22,7 +22,13 @@ export const PAGE = {
       id: "sidebar-transcript",
       title: "Sidebar and transcript",
       items: [
-        { editor: "recent-count", settings: ["general.recent-count"] },
+        {
+          row: "general.recent-count",
+          copy: {
+            hint: "The top of the sidebar lists this many sessions, the ones that moved last. They stay in Folders, your projects, and the Archive too. 3–20, 5 by default.",
+            repairOnBlur: { announce: "Recent shows {n} sessions." },
+          },
+        },
         {
           row: "general.compress-work",
           copy: { hint: "Show the working as a compact timeline. Off, thinking and tool calls use their original cards." },

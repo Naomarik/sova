@@ -10,7 +10,8 @@ import type { AgentCpuState } from "../../shared/agent-cpu";
 import type { UpdatesSettings, UpdatesState } from "../../shared/protocol";
 import type { FieldBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { announcement, unannounce } from "./ui-state";
-import { noteAgentCpu, repairRecentField } from "./general-state";
+import { noteAgentCpu } from "./general-state";
+import { repairRecentCount } from "./recent";
 import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, GENERAL_FORM_OPTIONS, UPDATES_FORM, updatesBodyOf } from "./settings-forms/general";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -110,6 +111,16 @@ test("a refused Updates save keeps the edits and says the server's words", async
   assert.equal(updatesBodyOf({ "general.update-source": { kind: "release", tag: "v0.18.2" }, "general.auto-check": true, "general.auto-upgrade": true }).autoUpgrade, false);
 });
 
+test("Sessions in Recent is a page number row with Kit 66's repairOnBlur (GEN-004), not its interim editor", async () => {
+  const { PAGE } = await import("./settings-pages/general");
+  const section = PAGE.sections.find((s) => s.id === "sidebar-transcript")!;
+  const item = section.items.find((i) => "row" in i && i.row === "general.recent-count") as { copy?: { hint?: string; repairOnBlur?: { announce?: string } } } | undefined;
+  assert.ok(item, "general.recent-count is a page row, not an editor");
+  assert.equal(item.copy?.repairOnBlur?.announce, "Recent shows {n} sessions.", "the row carries GEN-004's announced sentence");
+  assert.match(item.copy?.hint ?? "", /^The top of the sidebar lists this many sessions/);
+  assert.equal(section.items.some((i) => "editor" in i && i.editor === "recent-count"), false, "the interim editor is gone");
+});
+
 test("the browser preferences save at once in this browser's storage; a count the rule refuses is stored never, said in its words, and repaired on leaving", async () => {
   const t: Transport = async () => new Response("no route", { status: 404 });
   items.clear();
@@ -127,21 +138,17 @@ test("the browser preferences save at once in this browser's storage; a count th
   const refused = await BROWSER_FORM.write(t, { ...was, "general.recent-count": 2 } as never, { values: was });
   assert.equal(refused.ok, false);
   if (!refused.ok) assert.equal(refused.message, "Sessions in Recent must be a whole number from 3 to 20.");
-  // Leaving the field: 7.5 repairs to 8 and announces it.
-  recent.input("7.5");
-  repairRecentField(recent);
+  // Leaving the field repairs it through Kit 66's number drawer (settings-rows-number / settings-kit-66): 7.5 -> 8,
+  // unusable text -> the default; the immediate form saves the repaired count at once. GEN-004's sentence and the
+  // page's own repair copy are checked by settings-kit-r1-general's "recent repaired" state.
+  recent.input(String(repairRecentCount("7.5")));
   await form.save();
   await Promise.resolve();
   assert.equal(items.get("sova:recent-count"), "8");
-  assert.equal(announcement(), "Recent shows 8 sessions.");
-  unannounce(announcement());
-  recent.input("abc");
-  repairRecentField(recent);
+  recent.input(String(repairRecentCount("abc")));
   await form.save();
   await Promise.resolve();
   assert.equal(items.get("sova:recent-count"), "5", "unusable text means the default");
-  assert.equal(announcement(), "Recent shows 5 sessions.");
-  unannounce(announcement());
   form.field("general.compress-work").pick(false);
   form.field("general.summary-line").pick(false);
   form.field("general.hover-details").pick(true);
@@ -192,7 +199,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
   const { renderToString } = await import("solid-js/web");
   const { PAGES } = await import("./settings-pages/index");
   const { GENERAL_WORDS } = await import("./settings-forms/general");
-  const loaded = await loadR1Screen("general", { component: new URL("../components/GeneralSettings.r1.test.helper.tsx", import.meta.url), words: "GENERAL_WORDS", views: "GENERAL_VIEWS", editors: "GENERAL_EDITORS" });
+  const loaded = await loadR1Screen("general", { component: new URL("../components/GeneralSettings.r1.test.helper.tsx", import.meta.url), words: "GENERAL_WORDS", views: "GENERAL_VIEWS", editors: "GENERAL_EDITORS", rowDrawers: "GENERAL_ROW_DRAWERS" });
   const ok = (path: string): Response => {
     if (path === "/api/updates") return Response.json(stateOf({ source: { kind: "stable" }, autoCheck: true, autoUpgrade: false }));
     if (path === "/api/settings") return Response.json({ experimental: { antigravity: false }, alignment: { review: false }, storage: { chatHomes: true } });
@@ -218,7 +225,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
       await form.load();
       forms.push(form);
     }
-    const out = html(() => loaded.PageView({ page: PAGES.general, forms, words: GENERAL_WORDS, views: loaded.views, editors: loaded.editors }));
+    const out = html(() => loaded.PageView({ page: PAGES.general, forms, words: GENERAL_WORDS, views: loaded.views, editors: loaded.editors, rowDrawers: loaded.rowDrawers }));
     const banners = elementsOf(out, "frame:general#load-error");
     assert.equal(banners.length, 1, `${c.label}: one failed form draws one read-failed banner`);
     const said = textOf(banners[0]!);
@@ -238,7 +245,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
       await form.load();
       forms.push(form);
     }
-    const out = html(() => loaded.PageView({ page: PAGES.general, forms, words: GENERAL_WORDS, views: loaded.views, editors: loaded.editors }));
+    const out = html(() => loaded.PageView({ page: PAGES.general, forms, words: GENERAL_WORDS, views: loaded.views, editors: loaded.editors, rowDrawers: loaded.rowDrawers }));
     const banners = elementsOf(out, "frame:general#load-error");
     assert.equal(banners.length, 1, "several failed forms draw the page's one read-failed banner");
     const said = textOf(banners[0]!);

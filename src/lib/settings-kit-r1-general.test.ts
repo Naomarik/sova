@@ -12,6 +12,7 @@ await r1Render("general", {
   words: "GENERAL_WORDS",
   views: "GENERAL_VIEWS",
   editors: "GENERAL_EDITORS",
+  rowDrawers: "GENERAL_ROW_DRAWERS",
   options: "GENERAL_FORM_OPTIONS",
   states: "GENERAL_STATES",
   primeFrom: "release list",

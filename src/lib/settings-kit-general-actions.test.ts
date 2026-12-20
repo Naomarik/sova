@@ -38,6 +38,7 @@ const helper = (await import(pathToFileURL(compileSsr(fileURLToPath(helperUrl)))
   PageView: typeof import("../components/form/page").PageView;
   endVisit: typeof import("../components/form/page").endVisit;
   GENERAL_EDITORS: typeof import("../components/GeneralSettings").GENERAL_EDITORS;
+  GENERAL_ROW_DRAWERS: typeof import("../components/GeneralSettings").GENERAL_ROW_DRAWERS;
   GENERAL_WORDS: typeof import("./settings-forms/general").GENERAL_WORDS;
 };
 const { renderToString } = await import("solid-js/web");
@@ -196,6 +197,7 @@ function render(forms: readonly FormBinding<any>[], screen: ReturnType<typeof he
         words: helper.GENERAL_WORDS as never,
         views: screen.views,
         editors: helper.GENERAL_EDITORS,
+        rowDrawers: helper.GENERAL_ROW_DRAWERS,
         actions: Object.fromEntries(Object.values(screen.actions).map((a) => [a.decl.id, a])),
       })) as never,
   )

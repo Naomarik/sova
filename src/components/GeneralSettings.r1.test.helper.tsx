@@ -11,12 +11,13 @@ import { noteAgentCpu } from "../lib/general-state";
 import { noteChatsFolder } from "../lib/chats-folder";
 import { pageTransport } from "../lib/settings-kit/solid";
 import { setUpdatesState } from "../lib/updates";
-import { repairRecentField } from "../lib/general-state";
-import { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_VIEWS, generalUiSetters, openGeneral, screenOver } from "./GeneralSettings";
+import { repairNumberOnBlur } from "./form/number-row";
+import { PAGE } from "../lib/settings-pages/general";
+import { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_ROW_DRAWERS, GENERAL_VIEWS, generalUiSetters, openGeneral, screenOver } from "./GeneralSettings";
 import { GENERAL_WORDS } from "../lib/settings-forms/general";
 import { PageView, endVisit } from "./form/page";
 
-export { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_VIEWS, GENERAL_WORDS, PageView, endVisit, generalUiSetters, openGeneral, screenOver };
+export { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_ROW_DRAWERS, GENERAL_VIEWS, GENERAL_WORDS, PageView, endVisit, generalUiSetters, openGeneral, screenOver };
 
 export interface GeneralUi {
   restart?: Partial<{ phase: RestartPhase; late: boolean }>;
@@ -210,7 +211,8 @@ export const GENERAL_STATES = {
     edit: (forms) => {
       const f = browserForm(forms).field("general.recent-count" as never) as never as { input(raw: string): void };
       f.input("999");
-      repairRecentField(f as never);
+      const copy = (PAGE.sections.find((sec) => sec.id === "sidebar-transcript")!.items.find((i) => "row" in i && i.row === "general.recent-count") as { copy?: unknown })!.copy;
+      repairNumberOnBlur(f as never, copy as never);
     },
   }),
 

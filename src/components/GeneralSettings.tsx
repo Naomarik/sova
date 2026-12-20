@@ -9,7 +9,7 @@ import type { WholeRule } from "../../shared/form-rules";
 import type { Action } from "../../shared/settings/declare";
 import { GENERAL_FORM_OPTIONS, GENERAL_WORDS } from "../lib/settings-forms/general";
 import { agentCpuForm, browserForm, chatHomesForm, contextForm, updatesForm } from "../lib/general-draft";
-import { agentCpuInfo, repairRecentField } from "../lib/general-state";
+import { agentCpuInfo } from "../lib/general-state";
 import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT } from "../lib/agent-cpu";
 import { cancelChatsFolderMove, moveChatsFolder, previewChatsFolder } from "../lib/api";
 import {
@@ -69,6 +69,7 @@ import { PageView, type PageWords } from "./form/page";
 import { CompositeChoice } from "./form/composite-choice";
 import { DisclosureRow } from "./form/disclosure-row";
 import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
+import { NUMBER_ROW_DRAWER } from "./form/number-row";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, CopyButton, trapFocus } from "./ui";
 
@@ -87,7 +88,6 @@ function partAction(base: Action, id: string, label: string): Action {
 /** The folder holding `p`: where Change… starts browsing, beside the chats folder in force. */
 const parentOf = (p: string): string => p.replace(/\/[^/]+\/?$/, "") || "/";
 
-const RECENT_HINT = "The top of the sidebar lists this many sessions, the ones that moved last. They stay in Folders, your projects, and the Archive too. 3–20, 5 by default.";
 const SWITCH_HINT = "Off by default. On, all agents together, with their background jobs, project services and the merge queue's checks, may use at most the cores you set. The Sova server isn't limited.";
 
 // ---- The screen's own UI state (module signals: one General screen at a time; R1's named states set them) --------
@@ -157,8 +157,6 @@ export const generalUiSetters = {
   setPendingUpgrade,
 } as const;
 
-export { repairRecentField } from "../lib/general-state";
-
 // ---- The composite parts of Update from and Agents' CPU (made once: the form binds each part once) -------------
 
 const BRANCH_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
@@ -207,16 +205,6 @@ const CPU_CORES: PartSpec<number | null, number> = {
 };
 
 // ---- Bespoke G3 editors ---------------------------------------------------------------------------------------
-
-/** Sessions in Recent: the kit number row, its blur repair and announcement (GEN-003, GEN-004). */
-export function RecentCountEditor(p: EditorProps<"general.recent-count">): JSX.Element {
-  const field = p.fields["general.recent-count"];
-  return (
-    <div data-item="general.recent-count#repair" onFocusOut={() => field.form.loaded() && repairRecentField(field)}>
-      <NumberRow field={field} copy={{ hint: RECENT_HINT }} />
-    </div>
-  );
-}
 
 /** Agents' CPU: the one declared ceiling, drawn as its switch and (when on) its number, both parts of its field. */
 export function AgentCpuEditor(p: EditorProps<"general.agent-cpu">): JSX.Element {
@@ -429,7 +417,6 @@ export function AutoUpgradeEditor(p: EditorProps<"general.auto-upgrade">): JSX.E
 
 /** General's bespoke editors, by the page's editor names. */
 export const GENERAL_EDITORS = {
-  "recent-count": RecentCountEditor,
   "agent-cpu": AgentCpuEditor,
   "update-source": UpdateSourceEditor,
   "auto-upgrade": AutoUpgradeEditor,
@@ -1284,6 +1271,8 @@ const SCREEN = screenOver([updatesForm, browserForm, chatHomesForm, contextForm,
 
 /** General's own parts, by the page's view names. */
 export const GENERAL_VIEWS = SCREEN.views;
+/** The row drawers PageView needs: Kit 66's number drawer for Sessions in Recent's blur repair (GEN-004). */
+export const GENERAL_ROW_DRAWERS = { number: NUMBER_ROW_DRAWER };
 /** Every action binding the screen draws (views included), so the page's visit end clears their errors and confirms. */
 export const GENERAL_ACTIONS = SCREEN.actions;
 
@@ -1354,6 +1343,7 @@ export function GeneralPanel() {
       views={GENERAL_VIEWS}
       editors={GENERAL_EDITORS}
       actions={GENERAL_ACTIONS}
+      rowDrawers={GENERAL_ROW_DRAWERS}
     />
   );
 }

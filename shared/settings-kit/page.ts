@@ -24,7 +24,7 @@
 import type { SETTINGS, SettingId } from "../settings/index";
 import type { Screen } from "../settings/declare";
 import type { SettingIdsOf, ValueOf } from "./read-point";
-import type { EditorCopy, IsChoice, RowCopy } from "./field";
+import type { EditorCopy, IsChoice, ModelThinkingCopy, RowCopy } from "./field";
 
 type Decls = typeof SETTINGS;
 type OwnIds<S extends Screen> = Extract<SettingId, `${S}.${string}`>;
@@ -62,6 +62,18 @@ export type RowItem<S extends Screen> = {
 /** A page item, in the order it is drawn. */
 export type PageItem<S extends Screen> =
   | RowItem<S>
+  /**
+   * One picker over a model setting and its thinking sibling (item 69, change 66; Overseer's Model and Thinking,
+   * OVR-016/017): the model select lists the runnable models (models that can run the Overseer) grouped by provider,
+   * `pi's default` first, a stored model the list doesn't hold as "(not available)"; the thinking select offers
+   * "Model default" plus the levels the chosen model takes, off when the model takes one level or none, and changing
+   * the model clears a level the new model doesn't take. Plain data copy (hint, first-option words). Drawn by the
+   * screen's model-thinking drawer (`rowDrawers.modelThinking`, MODEL_THINKING_DRAWER from
+   * src/components/form/model-thinking.tsx); missing throws `PageView needs rowDrawers.modelThinking for <id>`.
+   * Both name the screen's own declared settings (the rule test holds the model one is a model setting and its thinking
+   * sibling a choice or text; types hold they are the screen's). `thinking`'s default is the picker's first option.
+   */
+  | ({ modelThinking: { model: SettingIdsOf<S>; thinking: SettingIdsOf<S>; copy?: ModelThinkingCopy } } & Addressed)
   /** A declared read-only fact. */
   | { fact: IdsOfKind<S, "fact">; hint?: string }
   /** A declared button. */

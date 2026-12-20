@@ -609,6 +609,20 @@ export interface ModelRefPick {
 }
 
 /**
+ * A model-and-thinking row's plain-data words (item 69, change 66; PageItem `modelThinking`): the hint line under the
+ * picker and the model-list words it uses (`ModelWords`: `keepOwn` for the first model option "pi's default",
+ * `effortDefault` for the first thinking option "Model default"). The two selects' labels are the declarations' own
+ * labels; the runnable-models filter (models that can run the Overseer) and the outside label "(not available)" are
+ * the kit's own, as the ref picker's. Plain data, no functions.
+ */
+export interface ModelThinkingCopy {
+  /** The hint under the picker (Overseer's "Applies when the Overseer is idle. ..."), marked `<model id>#applies`. */
+  hint?: string;
+  /** Plain-data words for the two selects' first options. */
+  words?: ModelWords;
+}
+
+/**
  * The screen's live offer read (item 107): whether the model list couldn't be read (`failed`), and the read again every
  * "couldn't check" Check Again button calls (`retry`). A screen hands it to PageView; PageView passes its `failed()`
  * and `retry` to each model row, and both to each editor (EditorProps.offer, contract change 13).
@@ -838,14 +852,25 @@ export type RowCopy<T> = {
       /**
        * A model setting that may hold none: how its row offers "none".
        * - `form: "cards"` (left out): the two cards: `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the
-       *   picker, nothing picked until a whole choice is (the row's own state).
+       *   picker, nothing picked until a whole choice is (the row's own state); a declared `seed` (item 169) stages
+       *   that filled choice at once, before the picker opens (Decisions' fallbackOn(true) literal claude-code).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
        *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
        *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
       none?:
-        | { form?: "cards"; none: OptionCopy; some: OptionCopy }
+        | {
+            form?: "cards";
+            none: OptionCopy;
+            some: OptionCopy;
+            /**
+             * Item 169: the model choice staged when "A model" is chosen, before the picker opens — the same
+             * ModelNoneSeed as the switch form: plain-data 101 templates filled from the row's `RowProps.values` map
+             * (literal strings work too; `model`/`effort` left out are ""). Only on a worker picker's none.
+             */
+            seed?: ModelNoneSeed;
+          }
         | {
             form: "switch";
             label: string;
@@ -919,6 +944,19 @@ export interface RowDrawerProps {
 }
 /** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's model-thinking drawer (item 69, change 66): the model setting's field and the
+ * thinking sibling's field, one picker writes both (`PageItem.modelThinking`), and the row's copy. The screen imports
+ * MODEL_THINKING_DRAWER (src/components/form/model-thinking.tsx) as PageView's `rowDrawers.modelThinking`; missing
+ * throws `PageView needs rowDrawers.modelThinking for <model id>`.
+ */
+export interface ModelThinkingDrawerProps {
+  model: FieldBinding<unknown>;
+  thinking: FieldBinding<unknown>;
+  copy?: ModelThinkingCopy;
+}
+export type ModelThinkingDrawer = (props: ModelThinkingDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;

@@ -75,14 +75,14 @@ describe("button row", () => {
     assert.equal(d.text(why), "Updates are off on this computer.");
     assert.equal(d.classes(why).includes("visually-hidden"), true, "the reason is drawn for screen readers only");
     assert.ok(d.descText(b).includes("Updates are off on this computer."));
-    assert.equal(d.byClass("row-why").every((n) => d.classes(n).includes("visually-hidden")), true, "no visible line");
+    assert.equal(d.text(d.root).split("Updates are off on this computer.").length - 1, 1, "the reason is drawn once (no visible duplicate)");
     // A button held because another action runs: off, and its reason is the description alone.
     const held = domOf(() => buttons.ButtonRow({ action: action({ disabled: () => "Another action is running." }) }));
     const hb = held.one("button");
     assert.equal(held.disabled(hb), true);
     assert.deepEqual(held.describedBy(hb), ["action-general.check-now-why"]);
     assert.equal(held.text(held.byId("action-general.check-now-why")!), "Another action is running.");
-    assert.equal(held.byClass("row-why").every((n) => held.classes(n).includes("visually-hidden")), true);
+    assert.equal(held.text(held.root).split("Another action is running.").length - 1, 1, "the reason is drawn once (no visible duplicate)");
   });
 
   // While its page reads, an off button waits as a field row does (ReadingScope stands in for PageView).
@@ -104,7 +104,6 @@ describe("button row", () => {
     assert.equal(d.aria(d.mark("general.check-now"), "busy"), "true");
     assert.deepEqual(d.describedBy(b), ["settings-general-not-read"]);
     assert.equal(d.byId("action-general.check-now-why"), undefined);
-    assert.equal(d.byClass("row-why").length, 0);
     assert.ok(!d.text(d.root).includes("Updates are off"));
   });
 
@@ -608,14 +607,14 @@ describe("part-pick button (item 120)", () => {
     assert.equal(own.text(why), "Stop Calibration first.");
     assert.equal(own.classes(why).includes("visually-hidden"), true);
     assert.ok(own.descText(ob).includes("Stop Calibration first."));
-    assert.equal(own.byClass("field-hint").some((n) => own.text(n) === "Stop Calibration first."), false, "the reason is for screen readers only");
+    assert.equal(own.text(own.root).split("Stop Calibration first.").length - 1, 1, "the reason is drawn once, for screen readers only");
     assert.equal(pp.pickOff(field, "Stop Calibration first.").ignore, true, "a press is ignored while the reason holds");
     // Reading: native disabled, names the page's one line, draws no why of its own.
     const reading = await bindForTest("voice.model", { stored: MODEL, loaded: false });
     const readOut = domOf(() => pp.PartPickButton({ field: reading, part: "choose", value, label: "Use This Model" }));
     assert.equal(readOut.disabled(readOut.one("button")), true);
     assert.deepEqual(readOut.describedBy(readOut.one("button")), ["settings-voice-not-read"]);
-    assert.equal(readOut.byClass("row-why").length, 0);
+    assert.equal(readOut.byId("part-pick-voice.model-choose-why"), undefined, "draws no why line of its own");
     // Its own write: aria-disabled (no native disabled) so focus stays, busy, and the press is ignored (item 119).
     const saving = await bindForTest("voice.model", { stored: MODEL }, { atOnce: () => ({ state: "saving" }), disabled: () => "Saving…" });
     const savingOut = domOf(() => pp.PartPickButton({ field: saving, part: "choose", value, label: "Use This Model" }));
@@ -700,14 +699,14 @@ describe("part-save button (item 126)", () => {
     assert.equal(why.text(whyNode), "The key is set by SOVA_JEV_KEY.");
     assert.equal(why.classes(whyNode).includes("visually-hidden"), true);
     assert.ok(why.descText(wb).includes("The key is set by SOVA_JEV_KEY."));
-    assert.equal(why.byClass("field-hint").some((n) => why.text(n) === "The key is set by SOVA_JEV_KEY."), false);
+    assert.equal(why.text(why.root).split("The key is set by SOVA_JEV_KEY.").length - 1, 1, "the reason is drawn once, for screen readers only");
     // Reading: native disabled, names the page's one line, draws no why of its own.
     const reading = await bindForTest("decisions.jev-key", { stored: "", loaded: false });
     const readOut = domOf(() => ps.PartSaveButton({ field: reading, label: "Save Key" }));
     const rb = saveButton(readOut, "decisions.jev-key");
     assert.equal(readOut.disabled(rb), true);
     assert.deepEqual(readOut.describedBy(rb), ["settings-decisions-not-read"]);
-    assert.equal(readOut.byClass("row-why").length, 0);
+    assert.equal(readOut.byId("part-save-decisions.jev-key-why"), undefined, "draws no why line of its own");
     // Its own write: aria-disabled (no native disabled), busy, and a press is ignored (item 119).
     const hung = await gatewayForm({ publicUrl: "https://share.example.com", port: 4802 }, "hang");
     hung.port.input("4900");
@@ -774,7 +773,7 @@ describe("item 100: the key-recorder row", () => {
     assert.equal(d.text(when), "");
     assert.equal(d.byMark("public-links.gateway#session.new#applies").length, 0);
     assert.equal(d.byMark("public-links.gateway#session.new#problems").length, 0);
-    assert.equal(d.byClass("row-why").length, 0);
+    assert.equal(d.byId("setting-public-links.gateway#session.new-why"), undefined);
     assert.equal(d.byId("setting-public-links.gateway#session.new-changed"), undefined);
   });
 
@@ -820,7 +819,6 @@ describe("item 100: the key-recorder row", () => {
     const d = domOf(() => keyRow.KeyRecorderRow({ field: part }));
     const changed = d.byId("setting-public-links.gateway#session.new-changed")!;
     assert.equal(d.text(changed), "Changed");
-    assert.equal(d.classes(d.byClass("row-changed")[0]!).includes("row-changed"), true);
     const b = d.one("button");
     assert.deepEqual(d.describedBy(b), ["setting-public-links.gateway#session.new-changed", "setting-public-links.gateway#session.new-hint"]);
     assert.ok(d.descText(b).includes("Changed"));
@@ -848,7 +846,6 @@ describe("item 100: the key-recorder row", () => {
     assert.equal(d.disabled(b), true);
     const why = d.byId("setting-public-links.gateway#session.new-why")!;
     assert.equal(d.text(why), "Your keyboard sets are from a newer Sova.");
-    assert.equal(d.classes(why).includes("row-why"), true);
     assert.deepEqual(d.describedBy(b), ["setting-public-links.gateway#session.new-why", "setting-public-links.gateway#session.new-hint"]);
     assert.ok(d.descText(b).includes("Your keyboard sets are from a newer Sova."));
     // Pinned by another source: its why line carries the #pinned mark.
@@ -865,7 +862,7 @@ describe("item 100: the key-recorder row", () => {
     const b = d.one("button");
     assert.equal(d.disabled(b), true);
     assert.deepEqual(d.describedBy(b), ["settings-public-links-not-read", "setting-public-links.gateway#session.new-hint"]);
-    assert.equal(d.byClass("row-why").length, 0);
+    assert.equal(d.byId("setting-public-links.gateway#session.new-why"), undefined);
     assert.ok(!d.text(d.mark("public-links.gateway#session.new")).includes("Not read yet"));
     const hidden = { ...part, shown: () => false } as never;
     assert.equal(html(() => keyRow.KeyRecorderRow({ field: hidden })), "");

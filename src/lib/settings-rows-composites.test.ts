@@ -292,13 +292,12 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     const shown = domOf(() => modelRow.ModelRow({ field, copy }));
     const shownLegend = shown.legend(shown.mark("summaries.titles-fallback", "fieldset"))!;
     assert.equal(shown.text(shownLegend), "Fallback", "left out, the row's legend shows");
-    assert.equal(shown.classes(shownLegend).includes("field-label"), true);
+    assert.equal(shown.classes(shownLegend).includes("visually-hidden"), false, "left out, the legend is not hidden");
     assert.equal(shown.labelText(shown.one("input")), "Fallback");
     const hidden = domOf(() => modelRow.ModelRow({ field, copy: { ...copy, hideLabel: true } }));
     const hiddenLegend = hidden.legend(hidden.mark("summaries.titles-fallback", "fieldset"))!;
     assert.equal(hidden.text(hiddenLegend), "Fallback", "the legend is read aloud for the row's accessible name");
-    assert.equal(hidden.classes(hiddenLegend).includes("visually-hidden"), true, "the legend is visually hidden");
-    assert.equal(hidden.classes(hiddenLegend).includes("field-label"), false, "no visible legend is drawn");
+    assert.equal(hidden.classes(hiddenLegend).includes("visually-hidden"), true, "the legend is visually hidden (no visible legend is drawn)");
     assert.equal(hidden.labelText(hidden.one("input")), "Fallback", "the switch's label is the one visible name");
     assert.equal(hidden.byMark("summaries.titles-fallback#none").length, 1, "the row keeps its marks");
   });

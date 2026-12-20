@@ -40,7 +40,6 @@ interface Ssr {
   mark(mark: string, tag?: string): SsrNode;
   byAttr(name: string, value: string, tag?: string, scope?: SsrNode): SsrNode[];
   byId(id: string): SsrNode | undefined;
-  byClass(cls: string, scope?: SsrNode): SsrNode[];
   role(role: string, scope?: SsrNode): SsrNode[];
   one(tag: string, scope?: SsrNode): SsrNode;
   attr(node: SsrNode, name: string): string | undefined;
@@ -240,13 +239,6 @@ export function domOf(input: string | (() => unknown)): Ssr {
     });
     return hit;
   };
-  const byClass = (cls: string, scope: SsrNode = root): SsrNode[] => {
-    const out: SsrNode[] = [];
-    walk(scope, (n) => {
-      if (n.tag !== "#text" && (n.attrs.class ?? "").split(/\s+/).includes(cls)) out.push(n);
-    });
-    return out;
-  };
   const labelFor = (target: SsrNode | string): SsrNode | undefined => {
     if (typeof target === "string") return all("label").find((l) => attr(l, "for") === target);
     const id = attr(target, "id");
@@ -347,7 +339,6 @@ export function domOf(input: string | (() => unknown)): Ssr {
       return out;
     },
     byId,
-    byClass,
     role: (r, scope = root) => {
       const out: SsrNode[] = [];
       walk(scope, (n) => {

@@ -327,7 +327,7 @@ describe("reorder controls (item 123)", () => {
     assert.deepEqual([d.attr(up, "type"), d.text(up), d.name(up)], ["button", "Up", "Move Login 2 of a@example.com up"]);
     assert.deepEqual([d.attr(down, "type"), d.text(down), d.name(down)], ["button", "Down", "Move Login 2 of a@example.com down"]);
     assert.ok(d.byTag("button").every((b) => !d.disabled(b) && !d.ariaDisabled(b)));
-    assert.equal(d.byClass("row-why").length, 0);
+    assert.ok(d.byTag("button").every((b) => d.describedBy(b).every((id) => !id.endsWith("-why"))), "no why line is drawn");
     // The words are plain data: other words render as given, never a kit literal.
     const other: ReorderCopy = { up: "Earlier", down: "Later", upName: "Shift {item} earlier", downName: "Shift {item} later" };
     const custom = domOf(() => rr.ReorderButtons({ field: part, index: 0, item: "Device", count: 2, copy: other, part: "move" }));
@@ -371,14 +371,14 @@ describe("reorder controls (item 123)", () => {
     assert.equal(busy.text(why), "One action is running.");
     assert.equal(busy.classes(why).includes("visually-hidden"), true, "the reason is for screen readers only");
     assert.ok(busy.byTag("button").every((b) => busy.describedBy(b).includes(whyId) && busy.descText(b).includes("One action is running.")));
-    assert.equal(busy.byClass("field-hint").some((n) => busy.text(n) === "One action is running."), false, "no visible line");
+    assert.equal(busy.text(busy.root).split("One action is running.").length - 1, 1, "the reason is drawn once, for screen readers only");
     assert.equal(rr.reorderOff(part, "One action is running.", false).ignore, true, "a press is ignored");
     // Reading: natively disabled, naming the page's one "Not read yet." line, drawing no why of its own.
     const reading = await bindForTest("decisions.exclusions", { stored: [], loaded: false });
     const readOut = domOf(() => rr.ReorderButtons({ field: reading, index: 1, item: "B", count: 3, copy: COPY }));
     assert.equal(readOut.byTag("button").filter((b) => readOut.disabled(b)).length, 2);
     for (const b of readOut.byTag("button")) assert.deepEqual(readOut.describedBy(b), ["settings-decisions-not-read"]);
-    assert.equal(readOut.byClass("row-why").length, 0);
+    assert.ok(readOut.byTag("button").every((b) => readOut.describedBy(b).every((id) => !id.endsWith("-why"))), "draws no why line of its own");
     // Its own write: aria-disabled (no native disabled), busy, and a press is ignored, so focus stays.
     rr.reorderBy(part, 1, -1);
     const save = (form as never as { save(): Promise<unknown> }).save();

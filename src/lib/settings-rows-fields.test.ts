@@ -618,13 +618,12 @@ describe("text row", () => {
     const shownD = domOf(() => rows.TextRow({ field, copy: { hint: "Read before every decision." } }));
     assert.equal(shownD.labelText(shownD.one("textarea")), "Standing notes");
     const shownLabel = shownD.labelFor(shownD.one("textarea"))!;
-    assert.equal(shownD.classes(shownLabel).includes("field-label"), true, "left out, the label shows");
+    assert.equal(shownD.classes(shownLabel).includes("visually-hidden"), false, "left out, the label shows");
     const hiddenD = domOf(() => rows.TextRow({ field, copy: { hint: "Read before every decision.", hideLabel: true } }));
     const area = hiddenD.one("textarea");
     assert.equal(hiddenD.labelText(area), "Standing notes", "the label is read aloud, tied to the box");
     const hiddenLabel = hiddenD.labelFor(area)!;
-    assert.equal(hiddenD.classes(hiddenLabel).includes("visually-hidden"), true, "the label is visually hidden");
-    assert.equal(hiddenD.classes(hiddenLabel).includes("field-label"), false, "no visible label is drawn");
+    assert.equal(hiddenD.classes(hiddenLabel).includes("visually-hidden"), true, "the label is visually hidden (no visible label is drawn)");
     assert.equal(hiddenD.mark("overseer.notes").tag, "div", "the row keeps its mark");
     assert.equal(hiddenD.attr(area, "id"), "setting-overseer.notes", "the label names the box");
     const short = await bindForTest("mesh.host-name", { stored: "atlas" });
@@ -632,7 +631,6 @@ describe("text row", () => {
     const shortInput = shortD.one("input");
     assert.equal(shortD.labelText(shortInput), "This host's name");
     assert.equal(shortD.classes(shortD.labelFor(shortInput)!).includes("visually-hidden"), true);
-    assert.equal(shortD.classes(shortD.labelFor(shortInput)!).includes("field-label"), false);
   });
 });
 
@@ -643,10 +641,14 @@ describe("fact row", () => {
     loading: over.loading ?? (() => false),
     error: over.error ?? (() => null),
   });
+  // The value slot is structural: the fact row draws its label, its optional hint, then its one value slot as the
+  // last element child, in every state; the height check compares the row frame around that slot.
   const valueSlot = (d: ReturnType<typeof domOf>) => {
-    const slots = d.byClass("fact-value");
-    assert.equal(slots.length, 1, "one value slot");
-    return slots[0]!;
+    const row = d.mark("memory.how-it-works");
+    const elements = row.children.filter((c) => c.tag !== "#text");
+    const slot = elements[elements.length - 1]!;
+    assert.equal(slot.tag, "span", "the value slot is a span");
+    return slot;
   };
 
   test("default: the declaration's label and what it says now, with its parity mark", async () => {

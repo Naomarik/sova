@@ -17,10 +17,14 @@ import { registerProfilesMore, registerStartsBody, registerWorkerDetails } from 
 import { StartsView } from "../lib/profiles-starts-body";
 import { WorkerDetails } from "../lib/profiles-worker-details";
 import { MoreMenu } from "../lib/profiles-more";
+import { MODEL_REF_ROW_DRAWER } from "../components/form/model-ref";
+import { MODEL_WORKER_ROW_DRAWER } from "../components/form/model-worker";
 import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
 
 export { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS };
+/** Drawers the screen names for its model rows: ref on open, worker in the lazy row details. */
+export const PROFILES_ROW_DRAWERS = { model: MODEL_REF_ROW_DRAWER, modelWorker: MODEL_WORKER_ROW_DRAWER };
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 

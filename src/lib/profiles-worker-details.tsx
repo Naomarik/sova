@@ -1,10 +1,10 @@
 // Settings → Profiles' open-row worker details (Delegate routes, team roles, Spec writer and Reviewer): loaded after a
-// role row's toggle (profiles-lazy.ts). The worker rows are the kit's ModelRow over the profile's helper parts.
+// role row's toggle (profiles-lazy.ts). The worker rows are the kit's ModelWorkerRow (model-worker.tsx) over the profile's helper parts.
 import { Show, type JSX } from "solid-js";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { FormBinding, PartBinding, PartSpec } from "../../shared/settings-kit";
 import { TEAM_NUMBERS } from "../../shared/subagent-limits";
-import { ModelRow } from "../components/form/model-row";
+import { ModelWorkerRow } from "../components/form/model-worker";
 import { CompositeEditButton } from "../components/form/composite-edit";
 import { PartPickButton } from "../components/form/part-pick";
 import { NumberRow, SwitchRow, TextRow } from "../components/form/rows";
@@ -50,7 +50,7 @@ function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormB
           {props.label}
         </span>
       </Show>
-      <ModelRow field={props.field as never} copy={{ picker: "worker" }} />
+      <ModelWorkerRow field={props.field as never} copy={{ picker: "worker" }} />
       <Show when={issue()}>
         {(i) => (
           <p class={`settings-delegate-issue settings-delegate-issue-${i().tone}`} data-item="profiles.helpers#row-problems">

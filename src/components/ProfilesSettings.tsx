@@ -52,7 +52,7 @@ import { adversarialReview as adversarialReviewSignal } from "../lib/align-revie
 import { settingsSection } from "../lib/settings-nav";
 import { PageView, type FormWords } from "./form/page";
 import { ButtonRow, ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
-import { ModelRow } from "./form/model-row";
+import { ModelRefRow } from "./form/model-ref";
 import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
 import { clearEditEffects } from "../lib/settings-kit/composite-edit";
@@ -682,7 +682,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       <div class="profile-model-rows">
         <Show when={draftRow()}>
           <div class="profile-model-row" data-item="profiles.yours">
-            <ModelRow
+            <ModelRefRow
               field={props.part("profiles.yours" as never, chatModelPart(draftRow()!.key) as never) as never}
               copy={
                 {

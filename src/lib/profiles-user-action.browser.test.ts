@@ -136,6 +136,20 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     await until("the worker row is drawn", () => findAll(root, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#delegate-planning-primary:")).length > 0);
     assert.equal(planning!.props?.["aria-expanded"], true, "the row toggle keeps today's aria-expanded");
     assert.equal(doc.activeElement, planning, "focus stays on the row toggle after the chunk arrives");
+    // The worker picker still works on the first toggle: its model select loads the saved model and picks another.
+    const workerModel = findAll(root, (n) => n.kind === "el" && n.tag === "select" && String(n.props?.["id"] ?? "").includes("delegate-planning-primary") && String(n.props?.["id"] ?? "").endsWith("-model"))[0];
+    assert.ok(workerModel, "the worker picker's model select is drawn on the first toggle");
+    assert.equal(workerModel!.value, "claude-sonnet-5-5", "the worker picker shows the saved model");
+    workerModel!.value = "claude-opus-5-5";
+    fireBubble(workerModel!, handlerNames("onChange"), { type: "change" });
+    await until("the worker picker picks the new model", () => workerModel!.value === "claude-opus-5-5");
+    // Opus 5.5 takes only high effort: pick it so the helper slot is complete and Save stays valid later.
+    const workerEffort = findAll(root, (n) => n.kind === "el" && n.tag === "select" && String(n.props?.["id"] ?? "").includes("delegate-planning-primary") && String(n.props?.["id"] ?? "").endsWith("-effort"))[0];
+    assert.ok(workerEffort, "the worker picker's effort select is drawn");
+    workerEffort!.value = "high";
+    fireBubble(workerEffort!, handlerNames("onChange"), { type: "change" });
+    await until("the worker picker picks the new effort", () => workerEffort!.value === "high");
+    assert.equal(doc.activeElement, planning, "focus stays on the row toggle after a worker pick");
     dispose();
     dispose = null;
 

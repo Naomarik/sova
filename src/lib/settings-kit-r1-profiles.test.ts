@@ -12,6 +12,7 @@ await r1Render("profiles", {
   words: "PROFILES_WORDS",
   views: "PROFILES_VIEWS",
   editors: "PROFILES_EDITORS",
+  rowDrawers: "PROFILES_ROW_DRAWERS",
   actions: "PROFILES_ACTIONS",
   offer: "PROFILES_OFFER",
   states: "PROFILES_STATES",

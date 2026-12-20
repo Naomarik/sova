@@ -134,6 +134,14 @@ const countOf = (calls: readonly string[], entry: string): number => calls.filte
 const onlyRoutes = (calls: readonly string[], expected: readonly string[], msg: string): void => {
   assert.deepEqual([...new Set(calls.filter((c) => !expected.includes(c)))], [], `${msg}: every request is one of ${expected.join(", ")}`);
 };
+/** A save's phases: the two fresh reads (either order), then its changed writes in order, then, only on failure, one settle re-read of each. */
+const savePhases = (calls: readonly string[], writes: readonly string[], failure: boolean, what: string): void => {
+  const reads = [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`];
+  assert.deepEqual([...calls.slice(0, 2)].sort(), [...reads].sort(), `${what}: first both fresh reads, in either order`);
+  assert.deepEqual(calls.slice(2, 2 + writes.length), writes, `${what}: then the changed writes in order`);
+  if (failure) assert.deepEqual([...calls.slice(2 + writes.length)].sort(), [...reads].sort(), `${what}: then one settle re-read of each, only on failure`);
+  else assert.deepEqual(calls.slice(2 + writes.length), [], `${what}: nothing after the writes`);
+};
 
 test("opening the screen reads the two files once and the running count, and starts the 15 s poll; closing stops it", async () => {
   const x = liveFor();
@@ -206,12 +214,7 @@ test("a save reads both files afresh and writes only what changed", async () => 
   let before = x.s.calls.length;
   assert.equal((await x.live.form.save()).status, "saved");
   const limitSave = x.s.calls.slice(before);
-  assert.equal(countOf(limitSave, `GET ${SETTINGS_ROUTE}`), 1, "save re-reads the settings file once");
-  assert.equal(countOf(limitSave, `GET ${NOTES_ROUTE}`), 1, "save re-reads the notes file once");
-  assert.equal(countOf(limitSave, `PUT ${SETTINGS_ROUTE}`), 1, "save writes the changed settings once");
-  assert.equal(countOf(limitSave, `PUT ${NOTES_ROUTE}`), 0, "save writes no unchanged notes");
-  onlyRoutes(limitSave, [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`], "a limit-only save");
-  assert.ok(limitSave.indexOf(`PUT ${SETTINGS_ROUTE}`) > limitSave.lastIndexOf(`GET ${NOTES_ROUTE}`), "the changed write follows the fresh reads");
+  savePhases(limitSave, [`PUT ${SETTINGS_ROUTE}`], false, "a limit-only save");
   assert.equal(x.s.puts.length, 1);
   // Both a limit and the notes edited: both files read, then a write of each changed route.
   (x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void }).input("8");
@@ -219,11 +222,7 @@ test("a save reads both files afresh and writes only what changed", async () => 
   before = x.s.calls.length;
   assert.equal((await x.live.form.save()).status, "saved");
   const bothSave = x.s.calls.slice(before);
-  assert.equal(countOf(bothSave, `GET ${SETTINGS_ROUTE}`), 1, "save re-reads the settings file once");
-  assert.equal(countOf(bothSave, `GET ${NOTES_ROUTE}`), 1, "save re-reads the notes file once");
-  assert.equal(countOf(bothSave, `PUT ${SETTINGS_ROUTE}`), 1, "save writes the changed settings once");
-  assert.equal(countOf(bothSave, `PUT ${NOTES_ROUTE}`), 1, "save writes the changed notes once");
-  onlyRoutes(bothSave, [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], "a save of both files");
+  savePhases(bothSave, [`PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], false, "a save of both files");
   // No extra GET after a landed save: the PUT's answer is the new info.
   assert.equal(x.live.source.info()?.settings.caps.createPerTurn, 8, "the info follows the save's answer");
 });
@@ -253,11 +252,7 @@ test("a failed save keeps its reason and typed text; a partial save's reason sur
   assert.equal(partial.status === "failed" ? partial.partial : null, true);
   assert.deepEqual(x.live.form.error(), { message: "disk full notes", partial: true }, "a partial save's reason survives the settle re-read");
   const partialCalls = x.s.calls.slice(before);
-  assert.equal(countOf(partialCalls, `GET ${SETTINGS_ROUTE}`), 2, "the partial save reads the settings file afresh and again to settle");
-  assert.equal(countOf(partialCalls, `GET ${NOTES_ROUTE}`), 2, "the partial save reads the notes file afresh and again to settle");
-  assert.equal(countOf(partialCalls, `PUT ${SETTINGS_ROUTE}`), 1, "the changed settings written once");
-  assert.equal(countOf(partialCalls, `PUT ${NOTES_ROUTE}`), 1, "the changed notes written once");
-  onlyRoutes(partialCalls, [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], "a partial save's settle re-read");
+  savePhases(partialCalls, [`PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], true, "a partial save");
   assert.equal(limit.dirty(), false, "what landed is no longer an edit");
   assert.equal(notes.dirty(), true, "the notes edit stays");
 });
@@ -279,11 +274,7 @@ test("a plain failed save re-reads both files after the failure, keeping its rea
   // A failed save refreshes the saved state, not only after a partial one.
   await new Promise((r) => setTimeout(r, 0));
   const failedCalls = x.s.calls.slice(before);
-  assert.equal(countOf(failedCalls, `GET ${SETTINGS_ROUTE}`), 2, "a plain failed save reads the settings file again after the failure");
-  assert.equal(countOf(failedCalls, `GET ${NOTES_ROUTE}`), 2, "a plain failed save reads the notes file again after the failure");
-  assert.equal(countOf(failedCalls, `PUT ${SETTINGS_ROUTE}`), 1, "the write was attempted once");
-  assert.equal(countOf(failedCalls, `PUT ${NOTES_ROUTE}`), 0, "no notes write when the notes did not change");
-  onlyRoutes(failedCalls, [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`], "a plain failed save");
+  savePhases(failedCalls, [`PUT ${SETTINGS_ROUTE}`], true, "a plain failed save");
   assert.deepEqual(x.live.form.error(), { message: "disk full", partial: false }, "the failure's reason survives the settle re-read");
   assert.equal(limit.text(), "7", "the typed limit stays");
   assert.equal(limit.dirty(), true, "the edit stays an edit");

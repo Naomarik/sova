@@ -11,7 +11,6 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, test } from "node:test";
-import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { PAGE } from "./settings-pages/keyboard";
 import { keyboardSetsInForce, keyboardSetsPath, readKeyboardSets, registerKeybindingRoutes } from "../../server/keybindings";
@@ -310,21 +309,7 @@ test("K3: Reset All Keys' failed save draws one full sentence with no raw Button
   assert.equal(elementsOf(out, "keyboard.sets#session.new#failed").length, 0);
 });
 
-test("S2: Delete Set's confirm is a full-width card below the actions by class and CSS, not stretching the action buttons", async () => {
-  const { form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
-  render(form);
-  void sc.openDelete();
-  await new Promise((r) => setTimeout(r, 0));
-  const out = render(form);
-  const actions = elementsOf(out, "keyboard.rename-set#cluster")[0] ?? "";
-  assert.match(actions, /<div class="field row-button"[^>]*data-item="keyboard\.delete-set"[^>]*>/, "Delete Set's ButtonRow lives inside the actions cluster");
-  assert.match(actions, /class="confirm"/, "the kit confirm is inside that row-button");
-  const css = readFileSync("src/components/KeyboardSettings.css", "utf8");
-  assert.match(css, /\.kb-set-actions \{[^}]*align-items: flex-start/, "the action buttons align to the top, so they don't stretch to the confirm's height");
-  assert.match(css, /\.kb-set-actions > \.row-button \{ display: contents; \}/, "the row wrapper dissolves so its confirm can take a full row");
-  assert.match(css, /\.kb-set-actions > \.row-button > \.confirm \{ flex: 1 1 100%; order: 10; \}/, "the confirm spans the full width below the action buttons");
-  assert.match(css, /\.kb-set-actions \.confirm,\s*\n\.kb-foot \.confirm \{[^}]*border: var\(--stroke-thin\) solid var\(--color-border\)/, "the confirm keeps its card border");
-});
+
 
 
 

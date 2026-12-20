@@ -171,7 +171,19 @@ function setup(over: { openAccounts?: () => void } = {}) {
   return { s, t, timers, joined, live };
 }
 
-const getPaths = (s: { calls: Call[] }) => s.calls.filter((c) => c.method === "GET").map((c) => c.path).sort();
+const OPEN_ROUTES = [
+  "/api/claude/accounts",
+  "/api/models",
+  "/api/settings/accounts/keys",
+  "/api/settings/models",
+  "/api/settings/models/check",
+  "/api/settings/models/check/fireworks",
+  "/api/settings/provider-limits",
+];
+/** The calls as "METHOD path", sorted: exact methods and routes, no extra call. */
+const callList = (s: { calls: Call[] }) => s.calls.map((c) => `${c.method} ${c.path}`).sort();
+const openReadsOnly = (s: { calls: Call[] }, paths: readonly string[], what: string): void =>
+  assert.deepEqual(callList(s), paths.map((p) => `GET ${p}`).sort(), what);
 
 test("live factory: open reads both forms, the model list, both checks, Accounts' keys and Claude logins, joins both forms, and clears the last visit's temporary state", async () => {
   const { s, timers, joined, live } = setup();
@@ -183,15 +195,7 @@ test("live factory: open reads both forms, the model list, both checks, Accounts
   modelsLiveState.setFireworksChecking(true);
   await live.open();
   assert.deepEqual(joined, ["Models", "Request limits"]);
-  assert.deepEqual(getPaths(s), [
-    "/api/claude/accounts",
-    "/api/models",
-    "/api/settings/accounts/keys",
-    "/api/settings/models",
-    "/api/settings/models/check",
-    "/api/settings/models/check/fireworks",
-    "/api/settings/provider-limits",
-  ]);
+  openReadsOnly(s, OPEN_ROUTES, "open reads each route once, GET only, none extra");
   assert.equal(modelsLiveState.query(), "");
   assert.deepEqual(modelsLiveState.opened(), []);
   assert.equal(modelsLiveState.checkError(), null);
@@ -365,21 +369,7 @@ test("request counts: open reads each route once, idle 0, save fresh-read+PUT pe
   // plus Accounts' keys and Claude logins (the two Accounts reads the page needs).
   const { s, timers, live } = setup();
   await live.open();
-  const openPaths = getPaths(s);
-  assert.deepEqual(
-    [...new Set(openPaths)].sort(),
-    [
-      "/api/claude/accounts",
-      "/api/models",
-      "/api/settings/accounts/keys",
-      "/api/settings/models",
-      "/api/settings/models/check",
-      "/api/settings/models/check/fireworks",
-      "/api/settings/provider-limits",
-    ],
-    "open reads each required route, none extra",
-  );
-  assert.equal(openPaths.length, new Set(openPaths).size, "one read per route on open (the model list is one catalog read for the page)");
+  openReadsOnly(s, OPEN_ROUTES, "open reads each required route once, GET only, none extra (the model list is one catalog read for the page)");
   s.calls.length = 0;
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(s.calls.length, 0, "idle: nothing read while the 30 s poll waits");
@@ -436,15 +426,7 @@ test("request counts: open reads each route once, idle 0, save fresh-read+PUT pe
 });
 
 test("Try Again after a failed read redoes every read the screen does on open: both forms failed and one form failed, once per route", async () => {
-  const routes = [
-    "/api/claude/accounts",
-    "/api/models",
-    "/api/settings/accounts/keys",
-    "/api/settings/models",
-    "/api/settings/models/check",
-    "/api/settings/models/check/fireworks",
-    "/api/settings/provider-limits",
-  ];
+  const routes = OPEN_ROUTES;
   // Both forms failed and the whole outage took the screen's own reads with them.
   const both = setup();
   both.s.policyFail = { status: 500, error: "policy down" };
@@ -483,8 +465,7 @@ test("Try Again after a failed read redoes every read the screen does on open: b
       modelsLiveState.keys() !== null &&
       modelsLiveState.claudeAccounts() !== null,
   );
-  assert.deepEqual(getPaths(both.s), routes, "every open read again, once each");
-  assert.equal(both.s.calls.length, 7);
+  openReadsOnly(both.s, routes, "every open read again, once each, GET only");
   assert.equal(both.live.policyForm.loadError(), null);
   assert.equal(both.live.limitsForm.loadError(), null);
   assert.equal(modelsLiveState.fireworksLoadError(), null);
@@ -502,8 +483,7 @@ test("Try Again after a failed read redoes every read the screen does on open: b
   void one.live.policyForm.load();
   await until(() => one.live.policyForm.loaded() && one.s.calls.filter((c) => c.path === "/api/settings/provider-limits").length === 1 && one.s.calls.filter((c) => c.path === "/api/settings/models/check/fireworks").length === 1);
   await until(() => modelsLiveState.models() !== null && modelsLiveState.check() !== null && modelsLiveState.fireworks() !== null && modelsLiveState.keys() !== null && modelsLiveState.claudeAccounts() !== null);
-  assert.deepEqual(getPaths(one.s), routes, "every open read again, once each");
-  assert.equal(one.s.calls.length, 7);
+  openReadsOnly(one.s, routes, "every open read again, once each, GET only");
 });
 
 test("a failed save's and a failed action's reason survive a re-read (the poll and a check's list reload)", async () => {

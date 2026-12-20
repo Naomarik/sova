@@ -191,7 +191,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   /**
    * Folds forced open by key (item 68): a folded section's id, or `<section id>/<index>` for a folded group. R1's
    * named states pass the folds their open state draws; a screen rarely needs it.
@@ -231,7 +231,22 @@ function Row(props: {
 }): JSX.Element {
   const kind = props.field.decl.kind;
   if (kind === "model" || kind === "list" || (kind === "number" && props.copy?.unlimited)) {
-    const Drawer = drawerOf(props.drawers, (kind === "number" ? "number" : kind) as "model", props.field.decl.id) as unknown as Component<RowDrawerProps>;
+    let drawer: RowDrawer | undefined;
+    if (kind === "model") {
+      // Items 158/168: a screen may pass the picker its rows draw (modelWorker / modelPick for the split worker and
+      // pick pickers); MODEL_ROW_DRAWER as model still draws any picker for older screens.
+      const picker = (props.copy as { picker?: string } | undefined)?.picker;
+      drawer =
+        picker === "worker"
+          ? (props.drawers?.modelWorker ?? props.drawers?.model)
+          : picker === "pick"
+            ? (props.drawers?.modelPick ?? props.drawers?.model)
+            : props.drawers?.model;
+      if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${props.field.decl.id}`);
+    } else {
+      drawer = drawerOf(props.drawers, (kind === "number" ? "number" : "list") as "list", props.field.decl.id) as RowDrawer;
+    }
+    const Drawer = drawer as unknown as Component<RowDrawerProps>;
     return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} />;
   }
   // Items 24, 142 (147): a choice drawn as a select or with its options from another setting's live value is the

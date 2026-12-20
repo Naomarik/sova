@@ -209,7 +209,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   // the form's choicesNow; only a choice setting of this form may be named, and without the provider the form refuses
   // to be made (fail closed).
   for (const id of spec.choicesFrom ?? []) {
-    if (decls.get(id as string)?.kind !== "choice") throw new Error(`settings kit: ${spec.label}: choicesFrom names ${id}, not a choice of the form`);
+    if (decls.get(id as string)?.kind !== "choice") throw new Error(`${id}: not a choice`);
     need(id);
   }
 

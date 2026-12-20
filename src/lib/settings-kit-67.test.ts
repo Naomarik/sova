@@ -122,6 +122,16 @@ test("item 67: the form's choicesNow provider holds a choicesFrom setting's live
 });
 
 test("item 67: a choicesFrom declaration without the provider throws when the form is made or the part is bound; a provider that answers none at pick time fails closed", async () => {
+  for (const [settings, bad] of [
+    [["alignment.style", "alignment.visuals"], "alignment.visuals"],
+    [["alignment.style"], "alignment.nope"],
+  ] as const) {
+    assert.throws(
+      () => createForm({ ...styleSpec(), settings, choicesFrom: [bad] } as never, noTransport, plainCells, liveOptions(["simplified"])),
+      new RegExp(`${bad.replace(/\./g, "\\.")}: not a choice`),
+      `${bad}: a choicesFrom entry that isn't a choice setting of the form is refused`,
+    );
+  }
   const spec = styleSpec(false);
   assert.throws(() => createForm(spec, noTransport, plainCells), /alignment\.style: choicesNow/);
   const missing = createForm(styleSpec(), noTransport, plainCells, { choicesNow: () => undefined });
@@ -130,26 +140,23 @@ test("item 67: a choicesFrom declaration without the provider throws when the fo
 });
 
 test("item 67: createForm refuses a choicesFrom entry that isn't a choice setting of that form", () => {
-  const nonChoice: FormSpec<"alignment.style" | "alignment.review"> = {
+  const nonChoice: FormSpec<"alignment.style" | "alignment.visuals"> = {
     screen: "alignment",
     label: "Alignment",
     save: "staged",
-    settings: ["alignment.style", "alignment.review"],
-    choicesFrom: ["alignment.style", "alignment.review"],
-    read: async () => ({ values: { "alignment.style": "pm", "alignment.review": false } }),
+    settings: ["alignment.style", "alignment.visuals"],
+    choicesFrom: ["alignment.style", "alignment.visuals"],
+    read: async () => ({ values: { "alignment.style": "pm", "alignment.visuals": false } }),
     write: async (_t, next) => ({ ok: true, read: { values: next } }),
   };
   assert.throws(
     () => createForm(nonChoice, noTransport, plainCells, liveOptions(["simplified"])),
-    /settings kit: Alignment: choicesFrom names alignment\.review, not a choice of the form/,
+    /alignment\.visuals: not a choice/,
     "a non-choice setting of the form is refused at createForm, never silently accepted",
   );
   // An id that isn't a setting of the form at all is refused the same way.
-  const stranger = { ...styleSpec(), choicesFrom: ["alignment.review"] } as never;
-  assert.throws(
-    () => createForm(stranger, noTransport, plainCells, liveOptions(["simplified"])),
-    /settings kit: Alignment: choicesFrom names alignment\.review, not a choice of the form/,
-  );
+  const stranger = { ...styleSpec(), choicesFrom: ["alignment.nope"] } as never;
+  assert.throws(() => createForm(stranger, noTransport, plainCells, liveOptions(["simplified"])), /alignment\.nope: not a choice/);
   // A choice setting of the form is accepted.
   assert.doesNotThrow(() => createForm(styleSpec(), noTransport, plainCells, liveOptions(["simplified"])));
 });

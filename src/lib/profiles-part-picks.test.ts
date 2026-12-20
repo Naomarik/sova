@@ -15,7 +15,6 @@ import { libraryPart, mergedDraft, rowsPart } from "./profiles-parts";
 import { plainStarts, type DraftRow } from "./profiles-settings";
 import { setProfilesOverride } from "./profiles-state";
 import { compileSsr, loadR1Screen } from "./settings-kit/r1.test.helper";
-import { registerStartsBody, registerWorkerDetails } from "./profiles-lazy";
 import { PAGE } from "./settings-pages/profiles";
 import { defaultPickOf, libraryWithoutTeams, rowsWithoutAddOns } from "./profiles-settings";
 
@@ -32,11 +31,10 @@ const screen = await loadR1Screen("profiles", {
 });
 
 const clean = (html: string) => html.replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
-// The lazy bodies, compiled for Solid SSR (the screen's user-action chunks register through profiles-lazy).
+// The lazy bodies, compiled for Solid SSR; rendered directly where their buttons live (the screen's wrapper loads
+// them on click in profiles-user-action.browser.test.ts).
 const startsModule = await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./profiles-starts-body.tsx", import.meta.url)))).href);
-registerStartsBody(startsModule.StartsView);
 const detailsModule = await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./profiles-worker-details.tsx", import.meta.url)))).href);
-registerWorkerDetails(detailsModule.WorkerDetails);
 
 async function mounted(opts: { openRows?: string[]; fallback?: boolean; part?: "models" | "start" } = {}) {
   const world = listingFixture();
@@ -79,11 +77,13 @@ async function mounted(opts: { openRows?: string[]; fallback?: boolean; part?: "
 }
 
 test("the screen draws Make Default, Use Default Add-Ons and Use Default Model as Kit 120 PartPickButtons with their plain-data labels", async () => {
-  const models = (await mounted()).draw();
-  const starts = (await mounted({ part: "start" })).draw();
+  const m = await mounted();
+  const models = m.draw();
+  const starts = clean(renderToString(() => startsModule.StartsView({ forms: [m.form] })));
+  const details = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "team", form: m.form, lib: "other", role: "coordinator", label: "Coordinator", readOnly: false })));
   for (const [html, mark, field, label] of [
     [models, "profiles.default#make-default", "profiles.default", "Make Default"],
-    [models, "profiles.helpers#use-default-model", "profiles.helpers", "Use Default Model"],
+    [details, "profiles.helpers#use-default-model", "profiles.helpers", "Use Default Model"],
     [starts, "profiles.yours#use-default-add-ons", "profiles.yours", "Use Default Add-Ons"],
   ] as const) {
     const button = new RegExp(`<button\\b[^>]*data-item="${mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>`).exec(html)?.[0] ?? "";
@@ -117,8 +117,8 @@ test("each PartPickButton stages exactly its value through its field binding", a
 });
 
 test("a fallback worker row draws no Remove button of its own; the route's Add/Remove Fallback is today's only control", async () => {
-  const { draw } = await mounted({ openRows: ["planning"], fallback: true });
-  const html = draw();
+  const { form } = await mounted({ openRows: ["planning"], fallback: true });
+  const html = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "delegate", form, lib: "other", route: "planning", label: "Planning", readOnly: false })));
   const toggles = [...html.matchAll(/<button\b[^>]*data-item="profiles\.helpers#fallback"[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
   assert.equal(toggles.length, 1, "one fallback control for the open route (today's UI)");
   assert.match(toggles[0]!, /Remove Fallback/, "the one toggle says Remove Fallback while a fallback is set");

@@ -16,7 +16,6 @@ import { loadModels } from "./models";
 import "./settings-kit/all-declarations.test.helper";
 import { createTestDom, createUniversalCompiler, findAll, fireBubble, installTestDom, makeNode } from "./test-dom-shim.test.helper";
 
-const { renderToString } = await import("solid-js/web");
 const html = renderSsrHtml;
 
 const MODELS: ModelInfo[] = [
@@ -77,10 +76,15 @@ test("item 69: PageView routes a modelThinking item to rowDrawers.modelThinking;
   // Both settings' marks are drawn; their labels are the declarations'; the runnable models, grouped, no antigravity.
   const mEl = d.mark("overseer.model");
   const tEl = d.mark("overseer.thinking");
-  assert.equal(d.labelText("setting-overseer.model"), "Model");
-  assert.equal(d.labelText("setting-overseer.thinking"), "Thinking");
   const mSel = d.one("select", mEl);
   const tSel = d.one("select", tEl);
+  const mId = d.attr(mSel, "id")!;
+  const tId = d.attr(tSel, "id")!;
+  assert.ok(mId && tId, "both selects carry their rendered ids");
+  assert.equal(d.labelText(mSel), "Model", "the Model select's own label names it");
+  assert.equal(d.labelText(tSel), "Thinking", "the Thinking select's own label names it");
+  assert.equal(d.attr(d.labelFor(mSel)!, "for"), mId, "the label's for names the rendered Model select");
+  assert.equal(d.attr(d.labelFor(tSel)!, "for"), tId, "the label's for names the rendered Thinking select");
   const mOpts = d.options(mSel);
   const tOpts = d.options(tSel);
   assert.deepEqual([mOpts[0]!.value, mOpts[0]!.text, mOpts[0]!.selected], ["", "pi's default", false], "pi's default is the first model option");
@@ -122,8 +126,8 @@ test("item 69: a stored model the list doesn't hold is shown (not available) and
   const mini = mtForm({ model: "openai/o-mini", thinking: null });
   const miniForm = createForm(mini.spec, (async () => Response.json({})) as never, plainCells);
   await miniForm.load();
-  const miniOut = html(() => mt.PageView({ page: PAGE, forms: [miniForm], words: mt.words, rowDrawers: mt.rowDrawers }));
-  assert.equal(domOf(miniOut).disabled(domOf(miniOut).one("select", domOf(miniOut).mark("overseer.thinking"))), true, "Thinking is off when the model takes one level");
+  const miniD = domOf(() => mt.PageView({ page: PAGE, forms: [miniForm], words: mt.words, rowDrawers: mt.rowDrawers }));
+  assert.equal(miniD.disabled(miniD.one("select", miniD.mark("overseer.thinking"))), true, "Thinking is off when the model takes one level");
   // A model with levels: Thinking is on.
   assert.equal(d.disabled(mSel), false, "the model select stays usable");
 });

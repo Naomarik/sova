@@ -77,7 +77,7 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     const model = optionOf(d, "setting-memory.summarizer-model", "claude-sonnet-5-5")!;
     assert.deepEqual([model.text, model.selected], ["Claude Sonnet 5.5", true]);
     const effort = optionsOf(d, "setting-memory.summarizer-effort");
-    assert.deepEqual(effort.map((o) => o.value), ["low", "medium", "high", "max"]);
+    assert.deepEqual(effort.map((o) => [o.value, o.text]), [["low", "low"], ["medium", "medium"], ["high", "high"], ["max", "max"]]);
     assert.deepEqual(effort.filter((o) => o.selected).map((o) => o.value), ["high"]);
     assert.ok(d.text(d.mark("memory.summarizer#applies")).includes("The model that writes memory's summaries."));
     assert.ok(!d.text(root).includes("Changed"));
@@ -89,7 +89,8 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker" } }));
     assert.equal(d.text(d.legend(d.mark("memory.fallback", "fieldset"))!), "Fallback");
-    assert.equal(optionOf(d, "setting-memory.fallback-backend", "claude-code")!.selected, true);
+    const firstBackend = optionOf(d, "setting-memory.fallback-backend", "claude-code")!;
+    assert.deepEqual([firstBackend.selected, firstBackend.text], [true, "Claude Code"]);
     const modelFirst = optionsOf(d, "setting-memory.fallback-model")[0]!;
     assert.deepEqual([modelFirst.value, modelFirst.text, modelFirst.selected, modelFirst.disabled], ["", "Choose a model", true, true]);
     const effortFirst = optionsOf(d, "setting-memory.fallback-effort")[0]!;
@@ -108,10 +109,12 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
       const backendOptions = (d: ReturnType<typeof domOf>) => optionsOf(d, "setting-memory.fallback-backend").map((o) => `${o.value}:${o.text}`);
       const plain = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker" } }));
       assert.deepEqual(backendOptions(plain).slice(0, 2), ["pi:pi", "claude-code:Claude Code"], "left out, the server's order (pi first)");
-      assert.equal(optionOf(plain, "setting-memory.fallback-backend", "pi")!.selected, true, "a blank row starts on the server's first backend");
+      const plainPi = optionOf(plain, "setting-memory.fallback-backend", "pi")!;
+      assert.deepEqual([plainPi.selected, plainPi.text], [true, "pi"], "a blank row starts on the server's first backend");
       const ordered = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", words: { backends: ["claude-code", "pi"] } } }));
       assert.deepEqual(backendOptions(ordered).slice(0, 2), ["claude-code:Claude Code", "pi:pi"], "copy.words.backends orders the Backend select");
-      assert.equal(optionOf(ordered, "setting-memory.fallback-backend", "claude-code")!.selected, true, "a blank row starts on the screen's first backend");
+      const orderedFirst = optionOf(ordered, "setting-memory.fallback-backend", "claude-code")!;
+      assert.deepEqual([orderedFirst.selected, orderedFirst.text], [true, "Claude Code"], "a blank row starts on the screen's first backend");
       const one = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", words: { backends: ["claude-code"] } } }));
       assert.deepEqual(backendOptions(one).slice(0, 2), ["claude-code:Claude Code", "pi:pi"], "a backend the screen doesn't list follows the listed ones in the server's order");
     } finally {
@@ -172,15 +175,18 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     const root = d.mark("organizations.assistant-model", "fieldset");
     assert.equal(d.text(d.legend(root)!), "Default model");
     const provider = optionsOf(d, "setting-organizations.assistant-model-provider");
-    assert.deepEqual(provider.map((o) => [o.value, o.selected]), [["openai", false], ["zai", true]]);
+    assert.deepEqual(provider.map((o) => [o.value, o.text, o.selected]), [["openai", "openai", false], ["zai", "zai", true]]);
     const model = optionOf(d, "setting-organizations.assistant-model-model", "zai/glm-5.3")!;
-    assert.deepEqual([model.selected, model.title], [true, "zai/glm-5.3"]);
+    assert.deepEqual([model.value, model.text, model.selected, model.title], ["zai/glm-5.3", "zai/glm-5.3", true, "zai/glm-5.3"]);
     assert.equal(optionOf(d, "setting-organizations.assistant-model-model", "openai/gpt-5.2"), undefined, "only the chosen provider's models");
     const thinking = optionsOf(d, "setting-organizations.assistant-model-thinking");
     assert.deepEqual([thinking[0]!.value, thinking[0]!.text], ["", "Model default"]);
-    assert.ok(["off", "low"].every((l) => thinking.some((o) => o.value === l)));
+    assert.deepEqual(
+      thinking.filter((o) => ["off", "low", "medium", "high"].includes(o.value)).map((o) => [o.value, o.text, o.selected]),
+      [["off", "off", false], ["low", "low", false], ["high", "high", true]],
+      "each offered ladder level draws its own text, the stored one selected; medium is not on this model's ladder",
+    );
     assert.equal(thinking.some((o) => o.value === "medium"), false, "not on this model's ladder");
-    assert.deepEqual(thinking.filter((o) => o.selected).map((o) => o.value), ["high"]);
     assert.ok(d.text(d.mark("organizations.assistant-model#applies")).includes("Every organization uses it unless it picks its own."));
   });
 
@@ -535,7 +541,8 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#none", "label"))), false);
     assert.equal(d.byTag("select").length, 3);
     assert.ok(d.byId("setting-decisions.fallback-backend"));
-    assert.equal(optionOf(d, "setting-decisions.fallback-model", "claude-sonnet-5-5")!.selected, true);
+    const pickedModel = optionOf(d, "setting-decisions.fallback-model", "claude-sonnet-5-5")!;
+    assert.deepEqual([pickedModel.selected, pickedModel.text], [true, "Claude Sonnet 5.5"]);
     // Disabled with why: the cards are marked disabled with the selects.
     const off = await bindForTest("decisions.fallback", { stored: sonnet }, { disabled: () => "Saving…" });
     const offD = domOf(() => modelRow.ModelRow({ field: off, copy: { picker: "worker", none: NONE } }));
@@ -1081,7 +1088,8 @@ describe("model row: worker picker offer overseer and its loading/failed words (
     const pi = await explorerForm({ backend: "pi", model: "zai/glm-5.3", effort: "low" });
     const piD = domOf(() => modelRow.ModelRow({ field: pi.field, copy: { picker: "worker", offer: "overseer", words: OVERSEER_WORDS } }));
     assert.equal(optionOf(piD, modelSel, "anthropic/claude-opus-5"), undefined, "a pi ref's Opus 5 is never offered");
-    assert.equal(optionOf(piD, modelSel, "zai/glm-5.3")!.selected, true);
+    const piZai = optionOf(piD, modelSel, "zai/glm-5.3")!;
+    assert.deepEqual([piZai.selected, piZai.text], [true, "zai/glm-5.3"]);
     assert.ok(optionOf(piD, modelSel, "antigravity-cli/gemini-3"), "not the background offer's Antigravity filter");
     // The delegate offer keeps Opus 5 (the filter is only the overseer offer's).
     const del = await explorerForm({ backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" });

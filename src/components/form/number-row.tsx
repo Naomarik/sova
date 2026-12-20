@@ -70,9 +70,13 @@ export function UnlimitedNumberRow(props: RowDrawerProps): JSX.Element {
   };
   // Item 71: the row's after slot names one of the page's views (drawn with the page's forms and reading state) or a
   // bound fact (its text, marked by the fact's id); a name the page draws neither throws naming it.
+  // Desk 6 B4: a live after line is drawn only once the row's form has read successfully (loaded with no read error),
+  // never while reading or after a failed read, when it would be built from defaults (master gates it on loaded():
+  // OverseerSettings.tsx:255, runningNowLine at :263).
   const afterName = copy?.after;
   const afterNode = (): unknown => {
     if (afterName === undefined) return null;
+    if (!field.form.loaded() || field.form.loadError() !== null) return null;
     const page = props.page;
     const draw = page?.views?.[afterName];
     if (draw) return draw({ forms: page!.forms, reading: () => page!.forms.some((f) => !f.loaded() && f.loadError() === null) });

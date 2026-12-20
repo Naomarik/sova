@@ -83,6 +83,22 @@ test("item 68: a fold's summary is words, its status names a view, and its close
   assert.doesNotMatch(out, /class="fold-body"/, "closed, never-seen fold has no body node at all");
 });
 
+test("desk 6 B4: a fold's status view is drawn only once the page has read successfully — not while reading, not after a failed read", async () => {
+  const { t } = server();
+  const render = (forms: FormBinding<any>[]) =>
+    html(() => foldAlign.PageView({ page: foldedPage(), forms, words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }));
+  const unread = createForm(ALIGNMENT_FORM, t as never, plainCells);
+  const readingOut = render([unread]);
+  assert.match(readingOut, /<span class="fold-summary-text">Plan choices<\/span>/, "the fold summary itself stays while reading");
+  assert.doesNotMatch(readingOut, /class="fold-status"/, "no live status before the read (master gates content on loaded() && d(): OverseerSettings.tsx:255)");
+  const failed = createForm({ ...ALIGNMENT_FORM, read: async () => { throw new Error("down"); } } as never, t as never, plainCells);
+  await failed.load();
+  assert.ok(!failed.loaded() && failed.loadError() !== null, "the read failed");
+  assert.doesNotMatch(render([failed]), /class="fold-status"/, "no live status built from defaults after a failed read");
+  const { form } = await loaded();
+  assert.match(render([form]), /<span class="fold-status">Open by default<\/span>/, "the status view draws once the read lands");
+});
+
 test("item 68: PageView throws naming the prop when a fold, reset, group or button item lacks its drawer", async () => {
   const { form } = await loaded();
   assert.throws(

@@ -120,6 +120,15 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    * after the failed write. Plain data, no function.
    */
   dropLaterEditsOnFailure?: boolean;
+  /**
+   * Desk 6 S4 (Overseer): a write that fails outright (not a partial save) reads the form through its own `read` once
+   * more after the failure and settles as a partial save does — untouched fields follow what the server holds now,
+   * edits and typed text stay, and the save error and its banner stay until the next edit, discard or save; a failed
+   * re-read leaves the last read standing. Partial saves already re-read. Plain data, no function; only `true` (left
+   * out, a failed save sends nothing more). A screen declares it where its master refreshed saved state after any
+   * failed save (Overseer), so every screen keeps its master's request count on a failed save.
+   */
+  rereadAfterFailedSave?: true;
 }
 
 /**

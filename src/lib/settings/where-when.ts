@@ -24,16 +24,9 @@
  * step is driven; a restart or reload is delayed and observed) — kept in step with its proofs by a test.
  * The class wording and the two-times line are built here behind that one function, ready for the source.
  */
-import {
-  placesOf,
-  isSetting,
-  isAction,
-  type Decl,
-  type Follower,
-  type Moment,
-  type SaveKind,
-} from "../../../shared/settings/declare";
-import { PLACES, whereKept, type Place, type StoreId, type SyncCategory } from "../../../shared/settings/stores";
+import { placesOf, isSetting, isAction } from "../../../shared/settings/decl-runtime";
+import type { Decl, Follower, Moment, SaveKind } from "../../../shared/settings/declare";
+import { PLACES, whereKept, type Place, type StoreId, type SyncCategory } from "../../../shared/settings/store-shapes";
 import type { IconName } from "../icon-names";
 
 /** Where a setting is kept: PLACES' fixed word, the place, and whether it is synced right now (from `whereKept`). */

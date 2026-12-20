@@ -122,6 +122,12 @@ test("item 70: pressing ∞ picks null through the field binding; pressing again
     assert.equal(field.value(), null, "pressing ∞ picks null through the field binding");
     assert.equal(field.problem(), null, "null is no problem");
     assert.ok(field.dirty(), "staged: a picked null is an edit waiting for Save");
+    // Desk 6 B2: a staged draft of null (Unlimited) wins over the saved number: the box is blank and reads No limit.
+    assert.equal(field.text(), "", "a staged null draft's text is blank, never the saved 25");
+    const nullDraft = html(() => numberRow.UnlimitedNumberRow({ field, copy: { unlimited: UNLIMITED } }));
+    assert.equal(attr(nullDraft, "input", "value"), "", "the box draws no number while the draft is null (master: value \"\")");
+    assert.equal(attr(nullDraft, "input", "placeholder"), "No limit", "the box reads No limit while the draft is null");
+    assert.ok(hasDisabled(nullDraft, "input"), "the box is off while the draft is null");
     click(btn());
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(field.value(), 25, "released: the last valid number comes back");

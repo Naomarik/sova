@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import { PLACES, STORES, type Place, type Store, type StoreId } from "./stores";
+import { PLACES, STORE_SHAPES, type Place, type StoreShape, type StoreId } from "./store-shapes";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -162,6 +162,8 @@ export interface Condition {
   variant?: true;
 }
 
+/** The helpers in this file are mirrored in shared/settings/decl-runtime.ts for the Settings frame (item 174);
+ * shared/settings/decl-runtime.test.ts pins the two equal over every declaration, so change both together. */
 /** A value's variant: an object of exactly one key is that key ({ via: {…} } is "via"); any other value is its own. */
 export const variantOf = (v: unknown): unknown => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
@@ -599,7 +601,7 @@ function followersOk(id: string, list: readonly Follower[] | undefined): void {
  */
 function notOnlyPage(id: string, store: StoreId | undefined, list: readonly Follower[]): void {
   // A store kept for the pages alone says why (stores.ts `pagesOnly`): its pages are what acts on it.
-  if (store === undefined || (STORES[store] as Store).place === "browser" || (STORES[store] as Store).pagesOnly?.trim()) return;
+  if (store === undefined || (STORE_SHAPES[store] as StoreShape).place === "browser" || (STORE_SHAPES[store] as StoreShape).pagesOnly?.trim()) return;
   if (list.every((f) => f.context === "page")) throw new Error(`settings: ${id} is kept in ${store} and names only this browser's page as following it`);
 }
 
@@ -607,12 +609,12 @@ function notOnlyPage(id: string, store: StoreId | undefined, list: readonly Foll
 export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   common(spec);
   followersOk(spec.id, spec.followers);
-  if (!(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
+  if (!(spec.store in STORE_SHAPES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.followers);
   // "" (the whole store) only for a store of one value: anywhere else it would claim every key of the store.
-  if ((spec.key === "") !== !!(STORES[spec.store] as Store).single) throw new Error(`settings: ${spec.id}'s key "${spec.key}" doesn't fit ${spec.store}, a store of ${(STORES[spec.store] as Store).single ? "one value" : "keys"}`);
+  if ((spec.key === "") !== !!(STORE_SHAPES[spec.store] as StoreShape).single) throw new Error(`settings: ${spec.id}'s key "${spec.key}" doesn't fit ${spec.store}, a store of ${(STORE_SHAPES[spec.store] as StoreShape).single ? "one value" : "keys"}`);
   // A project's own file changes by a commit its screen confirms (§app.merge-queue/settings-save), never by Save Changes.
-  const projectFile = (STORES[spec.store] as Store).place === "project-file";
+  const projectFile = (STORE_SHAPES[spec.store] as StoreShape).place === "project-file";
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
@@ -641,7 +643,7 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
 export function action(spec: ActionSpec): Action {
   common(spec);
   followersOk(spec.id, spec.effects);
-  if (spec.store !== undefined && !(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
+  if (spec.store !== undefined && !(spec.store in STORE_SHAPES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.effects);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);

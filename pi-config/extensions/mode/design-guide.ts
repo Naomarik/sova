@@ -60,17 +60,6 @@ export const DESIGN_DIRECTIONS: readonly DesignDirection[] = PARSED.styles;
 /** The 12 layouts, in the Setup card's order. */
 export const DESIGN_LAYOUTS: readonly DesignDirection[] = PARSED.layouts;
 
-/** The sets of 3 directions Setup starts from, one chosen at random. */
-export const DESIGN_DEFAULT_DIRECTION_SETS: readonly (readonly string[])[] = [
-	["Minimalist", "Bold & Vibrant", "Balanced"],
-	["Clean & Modern", "Rich & Detailed", "Playful"],
-	["Professional", "Creative", "Elegant"],
-	["Dark & Moody", "Light & Airy", "High Contrast"],
-	["Subtle & Refined", "Dynamic & Energetic", "Warm & Inviting"],
-	["Technical", "Artistic", "Corporate"],
-	["Heritage", "Immersive", "Minimalist"],
-];
-
 /**
  * The reply-route markers (a model marked no-tool-stream writes its page between them), each alone on
  * its line. Sova's decoder reads the same pair from shared/design.ts; a test keeps the two equal.

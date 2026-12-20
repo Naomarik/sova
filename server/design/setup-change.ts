@@ -3,7 +3,7 @@
 // links its words name; a skills change in the brief's pick, and with the brief open its version, its estimate and
 // what Start waits on), and stamps the run. The main chat's skills change past Setup is told to the Creative Director
 // by editSetup, through its port.
-import { DESIGN_MATERIAL, designEffortOf, designHasEfforts, designPlan, runOwnImage, type DesignMaterial, type DesignModelChoice, type DesignRun, type DesignSetup, type DesignSkill, type DesignSkillMissing } from "../../shared/design";
+import { DESIGN_MATERIAL, designHasEfforts, designRowEffort, designUnpickedEfforts, designPlan, runOwnImage, type DesignMaterial, type DesignModelChoice, type DesignRun, type DesignSetup, type DesignSkill, type DesignSkillMissing } from "../../shared/design";
 import { designInGroup, designSectionOf, designSectionOfWord } from "../../shared/design-models";
 import { readAssets } from "./assets";
 import { cleanSetup, effortProblem, estimateForRun } from "./setup";
@@ -383,9 +383,11 @@ export const runImageNames = (sessionId: string, run: DesignRun): string[] => re
 export function setupSummary(sessionId: string, run: DesignRun): string {
   const s = run.setup;
   const designers = s.models.filter((m) => m.design).map((m) => {
-    const level = m.efforts === undefined ? (m.effort ?? "low") : designEffortOf(m);
-    return `${m.ref}${level ? ` · ${EFFORT_WORDS[level] ?? level}` : ""}`;
+    // A row from before efforts ran at low; on a card that picks effort, an unpicked one is said as such.
+    const level = m.efforts === undefined ? (m.effort ?? "low") : designRowEffort(s, m);
+    return `${m.ref}${level === undefined ? " · no effort picked" : level ? ` · ${EFFORT_WORDS[level] ?? level}` : ""}`;
   });
+  const unpicked = designUnpickedEfforts(s).map((m) => m.ref);
   const cd = s.models.find((m) => m.coordinator);
   const styles = s.directions.filter((d) => d.on).map((d) => d.name);
   const layouts = (s.layouts ?? []).filter((d) => d.on).map((d) => d.name);
@@ -395,6 +397,7 @@ export function setupSummary(sessionId: string, run: DesignRun): string {
   const lines = [
     `The Setup card (run ${run.id}, ${phase}) holds:`,
     `Designers (${designers.length}): ${designers.join(", ") || "none ticked"}.`,
+    ...(unpicked.length ? [`No effort picked (${unpicked.length}): ${unpicked.join(", ")}. Start waits until the user picks each; set one only when the user names it.`] : []),
     `Creative Director: ${cd?.ref ?? "none"}.`,
     `Styles (${styles.length}): ${styles.join(", ") || "none"}.`,
     `Layouts: ${layouts.length ? layouts.join(", ") : "Designer's Choice"}${layouts.length ? `, ${s.combine === "every" ? "Every Mix" : "Pair Up"}` : ""}.`,

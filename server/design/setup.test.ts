@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ModelInfo, ModelPolicy } from "../../shared/protocol";
-import type { DesignModelChoice, DesignSetup } from "../../shared/design";
-import { cleanSetup, estimateUsd, resolveDesignModel, setupCardModels, setupModels } from "./setup";
+import { designRowEffort, designUnpickedEfforts, type DesignModelChoice, type DesignSetup } from "../../shared/design";
+import { cleanSetup, estimateUsd, resolveDesignModel, setupCardModels, setupModels, setupWith } from "./setup";
 import { modelStanding, probeLocalOllama, type StandingReadings } from "./standing";
 
 const open: ModelPolicy = { disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] };
@@ -139,24 +139,55 @@ test("the estimate counts the pictures each design that reads pictures gets, and
 const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh"];
 const row = (ref: string, extra: Partial<DesignModelChoice> = {}): DesignModelChoice => ({ ref, name: ref.slice(ref.indexOf("/") + 1), design: true, coordinator: false, vision: true, route: "tool", efforts: LEVELS, ...extra });
 
-test("a new card's rows carry the levels each model offers, and no effort until one is picked (low)", () => {
+test("a new card ticks only what the main chat passed on: no style unless named, and no designer's effort", () => {
   const listed = [{ ...info("zai/glm-5.3"), thinkingLevels: LEVELS }, info("ollama/gemma3:270m")];
   const rows = setupModels(listed, open, NONE, { models: ["zai/glm-5.3"] });
   assert.deepEqual(rows.map((m) => [m.ref, m.efforts, m.effort]), [["zai/glm-5.3", LEVELS, undefined], ["ollama/gemma3:270m", [], undefined]]);
+  // Made many times over: a style picked at random would show up in one of them.
+  for (let i = 0; i < 20; i++) {
+    const bare = setupWith({ brief: "b" }, rows);
+    assert.deepEqual(bare.directions.filter((d) => d.on), [], "no style is ticked for the user");
+    assert.equal(bare.pickEffort, true);
+    assert.deepEqual(designUnpickedEfforts(bare).map((m) => m.ref), ["zai/glm-5.3"], "the ticked designer waits for an effort; the one with none to pick doesn't");
+  }
+  const named = setupWith({ brief: "b", directions: ["dark & moody", "Nonesuch"], layouts: ["bento"] }, rows);
+  assert.deepEqual(named.directions.filter((d) => d.on).map((d) => d.name), ["Dark & Moody"]);
+  assert.deepEqual(named.layouts!.filter((d) => d.on).map((d) => d.name), ["Bento"]);
 });
 
-test("the card's save sets each row's effort only to a level it offers; null puts it back to low", () => {
-  const prev: DesignSetup = { brief: "b", models: [row("zai/a", { coordinator: true }), row("zai/b", { efforts: ["off"] })], directions: [{ name: "D", on: true }] };
-  const send = (effort: unknown, ref = "zai/a") => cleanSetup(prev, { brief: "b", models: [{ ref, design: true, coordinator: ref === "zai/a", effort }], directions: [] });
-  assert.equal((send("high") as DesignSetup).models[0]!.effort, "high");
-  assert.equal((send("low") as DesignSetup).models[0]!.effort, undefined, "low is the default, stored as none");
-  assert.equal(send("max"), "zai/a doesn't take the effort max; it takes minimal, low, medium, high, xhigh.");
-  assert.equal(send("high", "zai/b"), "zai/b has no effort to pick.");
-  const set = cleanSetup({ ...prev, models: [row("zai/a", { coordinator: true, effort: "high" })] }, { brief: "b", models: [{ ref: "zai/a", design: true, coordinator: true, effort: null }], directions: [] }) as DesignSetup;
-  assert.equal(set.models[0]!.effort, undefined);
-  const kept = cleanSetup({ ...prev, models: [row("zai/a", { coordinator: true, effort: "high" })] }, { brief: "b", models: [{ ref: "zai/a", design: true, coordinator: true }], directions: [] }) as DesignSetup;
-  assert.equal(kept.models[0]!.effort, "high", "a save that names no effort keeps the row's");
-  assert.equal((cleanSetup(prev, { brief: "b", models: [{ ref: "zai/a", design: true, coordinator: false, effort: "medium" }], directions: [] }, true) as DesignSetup).models[0]!.effort, "medium", "with the brief open too");
+test("what a row's effort reads as: a card that picks effort never fills one in, an older card reads none as low", () => {
+  // Every edge: marker or not × offers low / offers levels without low / only off / none × effort set or not.
+  const offers: [string, string[] | undefined][] = [["low", LEVELS], ["no low", ["medium", "high"]], ["only off", ["off"]], ["none", []], ["before efforts", undefined]];
+  for (const pickEffort of [true, false])
+    for (const [what, efforts] of offers)
+      for (const effort of ["high", undefined]) {
+        const m = row("zai/a", { efforts, ...(effort ? { effort } : {}) });
+        const setup = pickEffort ? { pickEffort: true as const } : {};
+        const picks = (efforts ?? []).some((l) => l !== "off");
+        const want = effort && (picks || !pickEffort) ? effort : pickEffort ? (picks ? undefined : null) : what === "low" ? "low" : null;
+        assert.equal(designRowEffort(setup, m), want, `${pickEffort ? "picking" : "older"} card, ${what}, effort ${effort}`);
+        assert.equal(designUnpickedEfforts({ ...setup, models: [m] }).length, want === undefined ? 1 : 0);
+      }
+});
+
+test("the card's save sets each row's effort only to a level it offers; null takes it off", () => {
+  for (const pickEffort of [false, true]) {
+    const prev: DesignSetup = { brief: "b", models: [row("zai/a", { coordinator: true }), row("zai/b", { efforts: ["off"] })], directions: [{ name: "D", on: true }], ...(pickEffort ? { pickEffort: true as const } : {}) };
+    const send = (effort: unknown, ref = "zai/a") => cleanSetup(prev, { brief: "b", models: [{ ref, design: true, coordinator: ref === "zai/a", effort }], directions: [] });
+    assert.equal((send("high") as DesignSetup).models[0]!.effort, "high");
+    // An older card reads no effort as low; a card that picks effort keeps low as picked.
+    assert.equal((send("low") as DesignSetup).models[0]!.effort, pickEffort ? "low" : undefined);
+    assert.equal((send("low") as DesignSetup).pickEffort, pickEffort || undefined, "the card keeps how it reads effort, whatever the save sends");
+    assert.equal(send("max"), "zai/a doesn't take the effort max; it takes minimal, low, medium, high, xhigh.");
+    assert.equal(send("high", "zai/b"), "zai/b has no effort to pick.");
+    const set = cleanSetup({ ...prev, models: [row("zai/a", { coordinator: true, effort: "high" })] }, { brief: "b", models: [{ ref: "zai/a", design: true, coordinator: true, effort: null }], directions: [] }) as DesignSetup;
+    assert.equal(set.models[0]!.effort, undefined);
+    const kept = cleanSetup({ ...prev, models: [row("zai/a", { coordinator: true, effort: "high" })] }, { brief: "b", models: [{ ref: "zai/a", design: true, coordinator: true }], directions: [] }) as DesignSetup;
+    assert.equal(kept.models[0]!.effort, "high", "a save that names no effort keeps the row's");
+    const briefOpen = cleanSetup(prev, { brief: "b", models: [{ ref: "zai/a", design: true, coordinator: false, effort: "medium" }], directions: [], pickEffort: !pickEffort }, true) as DesignSetup;
+    assert.equal(briefOpen.models[0]!.effort, "medium", "with the brief open too");
+    assert.equal(briefOpen.pickEffort, pickEffort || undefined);
+  }
 });
 
 test("a design the Creative Director adds on a Setup model runs at that row's effort unless it names one", () => {

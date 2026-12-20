@@ -131,6 +131,38 @@ test("read without a label, while the newest card is in Setup, returns what it h
   assert.match(r.text, /Creative Director: anthropic\/claude-sonnet-4-5\./);
 });
 
+test("a card that picks effort: read names the designers with none picked, Start Creative Director waits for them, and the chat's edit picks them only as asked", async () => {
+  const { Hono } = await import("hono");
+  const { mountDesignRoutes } = await import("./routes");
+  const { SESSIONS_DIR } = await import("../paths");
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const c = chat();
+  changeDesigns(c.sessionId, (s) => void (s.runs[0]!.setup.pickEffort = true));
+  const dir = join(SESSIONS_DIR, "--work--");
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `2026-01-01T00-00-00-000Z_${c.sessionId}.jsonl`);
+  writeFileSync(file, "");
+  const app = new Hono();
+  mountDesignRoutes(app);
+  const start = async () => {
+    const res = await app.request(`/api/design/runs/${c.run.id}/start?path=${encodeURIComponent(file)}`, { method: "POST" });
+    return { status: res.status, body: (await res.json()) as { error?: string; refs?: string[] } };
+  };
+  const read = (await c.call({ op: "read" })).text;
+  assert.match(read, /Designers \(2\): anthropic\/claude-sonnet-4-5 · no effort picked, zai\/glm-5.3 · no effort picked\./);
+  assert.match(read, /No effort picked \(2\): anthropic\/claude-sonnet-4-5, zai\/glm-5.3\. Start waits until the user picks each; set one only when the user names it\./);
+  assert.deepEqual(await start(), { status: 400, body: { error: "Pick an effort for 2 models.", refs: ["anthropic/claude-sonnet-4-5", "zai/glm-5.3"] } });
+  const one = await c.call({ op: "edit", efforts: { "zai/glm-5.3": "low" } });
+  assert.equal(c.now().setup.models.find((m) => m.ref === "zai/glm-5.3")!.effort, "low", "low is kept as picked");
+  assert.match(one.text, /No effort picked \(1\): anthropic\/claude-sonnet-4-5\./);
+  assert.deepEqual(await start(), { status: 400, body: { error: "Pick an effort for Sonnet 4.5.", refs: ["anthropic/claude-sonnet-4-5"] } });
+  const all = await c.call({ op: "edit", efforts: { all: "high" } });
+  assert.doesNotMatch(all.text, /no effort picked|No effort picked/);
+  assert.equal(c.now().setup.pickEffort, true, "the card keeps how it reads effort");
+  const { designUnpickedEfforts } = await import("../../shared/design");
+  assert.deepEqual(designUnpickedEfforts(c.now().setup), [], "nothing left for Start Creative Director to wait on");
+});
+
 test("Hide takes a provider off the card and every later card; the Creative Director moves; the last one stays; Show brings it back", () => {
   const c = chat({ hiddenAsked: ["glm-5.3"] });
   hideSection(c.sessionId, c.run.id, "claude", true);

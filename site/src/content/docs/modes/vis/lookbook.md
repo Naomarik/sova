@@ -54,10 +54,13 @@ The card opens as **Lookbook · Setup**, with what you said filled in. Change an
   downloaded) is left off, and one line under the providers names it and why. When Sova can't tell,
   the provider stays. **Hide** in an opened provider keeps it off this card and every later one; the
   same line counts what you hid, and **Show** brings them back.
-- **Effort**: each designing model has an effort menu at the end of its row, **Low** unless you change
-  it, offering only the levels that model takes. Its designs think at that effort, and the estimate
-  before Start counts it: more effort costs more.
-- **Directions**: pick from 20.
+- **Effort**: each designing model has an effort menu at the end of its row, offering only the levels
+  that model takes. Nothing is picked for you: a model you tick has no effort until you pick one, or
+  name one to your chat ("Opus on high"), and one menu at the top of Models sets every ticked model at
+  once (a row can still differ). Its designs think at that effort, and the estimate before Start
+  counts it: more effort costs more.
+- **Directions**: pick from 20 styles, and layouts if you like. None is ticked unless you named or
+  described one to your chat.
 - **Material**: any written files you hand over, such as a long audit or a content deck, show on a
   **Material** row by name and size. Press one to read it as it was taken. A run takes at most three
   files, each up to 1 MB, from the same three places as pictures: a Markdown or plain-text file
@@ -73,7 +76,15 @@ The card opens as **Lookbook · Setup**, with what you said filled in. Change an
   - **Not a Reference**: the address belongs in the page itself, like a booking or contact link. It
     is never opened.
 
-Press **Start Creative Director**. Nothing is designed yet.
+Press **Start Creative Director**. It waits until there is a request, at least one model designing,
+at least one style, and an effort for every designing model; the line beside it says what is
+missing. Nothing is designed yet. The **Models** and **Directions** rows stay on the card while the
+Creative Director prepares the brief and while the brief waits, and still open on a click until you
+press **Start** on the brief; only the Creative Director's own model is fixed once it has started. A
+model you tick then needs its effort too: **Start** on the brief waits for it as Start Creative
+Director did.
+After **Start** they stay on the card, read only, so the whole plan and each model's effort remain in
+view.
 
 You can also ask your chat to change the open card ("add GLM 5.3 at high effort", "drop the Dark
 styles"). It changes only what you asked and tells you what the card now holds. The latest change wins

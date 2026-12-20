@@ -394,9 +394,6 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
     <Show when={form().loaded()}>
     <div class="profiles-editor" data-item="profiles.yours" aria-busy={rowBusy(field() as never)}>
       <span class="visually-hidden field-label">Your profiles</span>
-      <span class="visually-hidden" data-item="profiles.list">
-        {row()?.name ?? ""}
-      </span>
       <Show when={actionError()}>
         {(e) => (
           <div data-item="profiles.list#action-refused">

@@ -49,7 +49,7 @@ export const PAGE = {
           editor: "profile-editor",
           settings: ["profiles.yours", "profiles.default"],
           actions: ["profiles.hide", "profiles.approve"],
-          facts: ["profiles.list", "profiles.this-chat"],
+          facts: ["profiles.this-chat"],
           copy: { "make-default": "Make Default" },
         },
       ],

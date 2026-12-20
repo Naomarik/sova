@@ -96,6 +96,11 @@ export const NOTES_TOO_LONG_MESSAGE =
 
 export const EXPLORER_NEEDS = "The idea explorer needs a model and an effort.";
 
+/** Which notes warning a refused save's message is (OVR-008 clash, OVR-046 over-limit), or none (OVR-007). */
+export function notesIssueOf(message: string | undefined): "clash" | "over-limit" | null {
+  return message === NOTES_CONFLICT_MESSAGE ? "clash" : message === NOTES_TOO_LONG_MESSAGE ? "over-limit" : null;
+}
+
 /** How many of the per-message limits differ from their defaults (a cleared field counts). */
 export function capsChangedFromDefault(caps: Partial<Record<keyof OverseerCaps, CapEntry>>, defaults: OverseerCaps): number {
   const same = (a: CapEntry | undefined, b: CapEntry | undefined) => Object.is(a, b) || (capOf(a) ?? Number.NaN) === (capOf(b) ?? Number.NaN);

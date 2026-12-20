@@ -29,6 +29,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
   const form = field.form as unknown as FormBinding<"overseer.quick-actions">;
   const source = () => overseerSourceOfForm(form, overseerSource);
   const list = () => field.value() ?? [];
+  const ids = () => list().map((a) => a.id);
   const off = () => field.disabled() !== null;
   const loaded = () => field.form.loaded();
   const fid = `setting-${field.decl.id}`;
@@ -79,20 +80,28 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
         </p>
       </Show>
       <ol class="qa overseer-actions-list">
-        <For each={list()}>
-          {(a, i) => {
+        <For each={ids()}>
+          {(id, i) => {
+            // The row block is keyed by the action's own id (never its object: every edit maps a new list and a new
+            // object), so Solid keeps the row's DOM and a focused box through successive keystrokes (B1).
+            const a = () => list().find((x) => x.id === id) ?? { id, label: "", description: "", prompt: "" };
             const parts = createMemo(() => ({
-              label: bindQuickActionPart(form, a.id, "label", i()),
-              description: bindQuickActionPart(form, a.id, "description", i()),
-              prompt: bindQuickActionPart(form, a.id, "prompt", i()),
+              label: bindQuickActionPart(form, id, "label", i()),
+              description: bindQuickActionPart(form, id, "description", i()),
+              prompt: bindQuickActionPart(form, id, "prompt", i()),
             }));
             // Eagerly, so even a closed row's boxes are bound (they take edits the render check makes).
             const p = parts();
             const invalid = () => p.label.problem() !== null || p.description.problem() !== null || p.prompt.problem() !== null;
-            const open = () => source().quickActionsOpen().has(a.id) || invalid();
-            const name = () => a.label.trim() || "Untitled action";
-            const description = () => a.description.trim() || "No description";
-            const editId = `overseer-qa-edit-${a.id}`;
+            const open = () => source().quickActionsOpen().has(id) || invalid();
+            // An invalid row opens on its own and the auto-open is latched into the visit's open rows (S2), so fixing
+            // the offending box leaves the row open; Done while still invalid keeps it open until it is fixed.
+            createEffect(() => {
+              if (invalid()) source().toggleQuickActionOpen(id, true);
+            });
+            const name = () => a().label.trim() || "Untitled action";
+            const description = () => a().description.trim() || "No description";
+            const editId = `overseer-qa-edit-${id}`;
             return (
               <li class="overseer-action-row" classList={{ "overseer-action-row-open": open() }}>
                 <div class="overseer-action-line" data-item="overseer.quick-actions#row">
@@ -107,12 +116,14 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                     data-local="Quick action edit"
                     aria-expanded={open()}
                     aria-controls={editId}
+                    aria-label={open() ? `Done editing ${name()}` : `Edit ${name()}`}
                     disabled={off() && !field.form.saving()}
                     aria-disabled={field.form.saving() ? "true" : undefined}
                     aria-describedby={described()}
                     onClick={() => {
                       if (field.form.saving()) return;
-                      source().toggleQuickActionOpen(a.id, !open());
+                      if (invalid()) return;
+                      source().toggleQuickActionOpen(id, !open());
                     }}
                   >
                     {open() ? "Done" : "Edit"}
@@ -130,8 +141,9 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                       <PartPickButton
                         field={field}
                         part="remove"
-                        value={list().filter((x) => x.id !== a.id)}
+                        value={list().filter((x) => x.id !== id)}
                         label={removeLabel()}
+                        name={`Remove ${name()}`}
                       />
                     </div>
                   </div>

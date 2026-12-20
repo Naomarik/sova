@@ -17,7 +17,9 @@ import { OVERSEER_FORM, NOTES_ROUTE, SETTINGS_ROUTE } from "./settings-forms/ove
 import { solidCells } from "./settings-kit/solid";
 import { createForm } from "./settings-kit/form";
 import "./settings-kit/all-declarations.test.helper";
-import { byMark, click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, mouseClick, textOf, typeText } from "./test-dom-shim.test.helper";
+import { byMark, click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, mouseClick, textOf, typeText, type DomNode, type TestDom } from "./test-dom-shim.test.helper";
+import { NOTES_CONFLICT_MESSAGE } from "./overseer-form";
+import { bindQuickActionPart } from "./overseer-quick-actions-form";
 
 const defaults = () => ({ quickActions: DEFAULT_QUICK_ACTIONS.map((a) => ({ ...a })), caps: { ...DEFAULT_CAPS }, explorer: defaultExplorer(), pairNotesEachWay: DEFAULT_PAIR_NOTES });
 const freshSettings = (): OverseerSettings => ({
@@ -33,13 +35,14 @@ const freshSettings = (): OverseerSettings => ({
   pairNotesEachWay: DEFAULT_PAIR_NOTES,
 });
 
-function server() {
+function server(init: { conflictNotesPut?: boolean } = {}) {
   const s = {
     settings: freshSettings(),
     notes: "",
     file: "/home/proof/.pi/agent/sova/overseer.json",
     puts: [] as OverseerSettings[],
     failWrite: false,
+    conflictNotesPut: init.conflictNotesPut === true,
   };
   const info = (): OverseerSettingsInfo => ({ settings: s.settings, defaults: defaults(), file: s.file });
   const t: Transport = async (path, req) => {
@@ -52,14 +55,20 @@ function server() {
         return Response.json(info());
       }
     }
-    if (path === NOTES_ROUTE) return Response.json({ text: s.notes });
+    if (path === NOTES_ROUTE) {
+      if (!req?.method) return Response.json({ text: s.notes });
+      if (req.method === "PUT") {
+        if (s.conflictNotesPut) return Response.json({ error: "the notes changed" }, { status: 409 });
+        return Response.json({ text: s.notes });
+      }
+    }
     return new Response("no route", { status: 404 });
   };
   return { s, t };
 }
 
-async function loadedForm() {
-  const { s, t } = server();
+async function loadedForm(init: { conflictNotesPut?: boolean } = {}) {
+  const { s, t } = server(init);
   const form = createForm(OVERSEER_FORM, t, solidCells);
   await form.load();
   assert.equal(form.loadError(), null);
@@ -105,10 +114,30 @@ test("the quick actions editor: Edit/Done and several open rows, Add focuses Lab
   let edits = byMark(root, "overseer.quick-actions#edit");
   assert.equal(edits.length, 2);
   assert.equal(textOf(edits[0]!), "Edit");
+  assert.deepEqual(
+    edits.map((b) => b.props?.["aria-label"]),
+    ["Edit Get Things Moving", "Edit Tidy Up"],
+    "Edit carries the action's name (master src/components/OverseerSettings.tsx:413)",
+  );
   mouseClick(doc, edits[0]!);
   await tick();
   assert.deepEqual([...openSet()], ["get-moving"]);
   assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[0]!), "Done");
+  assert.equal(
+    byMark(root, "overseer.quick-actions#edit")[0]!.props?.["aria-label"],
+    "Done editing Get Things Moving",
+    "Done carries the action's name (master src/components/OverseerSettings.tsx:413)",
+  );
+  assert.equal(
+    byMark(root, "overseer.quick-actions#remove")[0]!.props?.["aria-label"],
+    "Remove Get Things Moving",
+    "Remove carries the action's name (master src/components/OverseerSettings.tsx:473)",
+  );
+  assert.equal(
+    byMark(root, "overseer.quick-actions#move")[0]!.children!.find((n) => n.kind === "el" && n.tag === "button" && n.props?.["data-reorder-by"] === "up")?.props?.["aria-label"],
+    "Move Get Things Moving up",
+    "Move Up keeps the action's name (master src/components/OverseerSettings.tsx:455)",
+  );
   assert.equal(byMark(root, "overseer.quick-actions#move").length, 1, "the open row draws the kit reorder control");
   mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[1]!);
   await tick();
@@ -172,7 +201,87 @@ test("the quick actions editor: Edit/Done and several open rows, Add focuses Lab
   typeText(labelInput()!, "Get Things Moving");
   await tick();
   assert.equal(form.problem(), null, "typing a valid label clears the problem");
+  assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[0]!), "Done", "after the fix the row stays open (S2)");
+  assert.ok(labelInput(), "its boxes are still drawn after the fix");
+  assert.equal(openSet().has("get-moving"), true, "the auto-open was latched into the open rows");
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[0]!);
+  await tick();
+  assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[0]!), "Edit", "Done closes the fixed row");
+  assert.equal(labelInput(), null, "a closed row draws no boxes");
+  // A closed row whose part turns invalid opens on its own (OVR-006) and its auto-open is latched (S2): after the
+  // problem clears the row stays open rather than closing itself.
+  const tidyLabel = bindQuickActionPart(form as never, "tidy", "label", 1);
+  tidyLabel.input("");
+  await tick();
+  await tick();
+  assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[1]!), "Done", "the invalid row opens on its own");
+  assert.ok(doc.getElementById("setting-overseer.quick-actions#label-tidy"), "its Label box is drawn");
+  tidyLabel.input("Tidy Up");
+  await tick();
+  assert.equal(form.problem(), null, "the valid label clears the problem");
+  assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[1]!), "Done", "the latched row stays open after its problem clears");
+  assert.equal(openSet().has("tidy"), true, "the open row is latched");
   assert.equal(s.puts.length, 0, "nothing is written until Save");
+});
+
+// Real multi-keystroke typing (B1): one character per input event, checking after every key that the same focused
+// element is still there and the text landed. With rows keyed by object identity the first key rebuilt the row and
+// the next keys went nowhere.
+async function typeKeys(doc: TestDom, box: DomNode, keys: string): Promise<void> {
+  box.focus?.();
+  assert.equal(doc.activeElement, box, "the box takes focus before typing");
+  const start = box.value ?? "";
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i]!;
+    assert.equal(doc.activeElement, box, `before key ${i + 1} ("${key}") the same box is focused`);
+    typeText(box, (box.value ?? "") + key);
+    await tick();
+    assert.equal(doc.activeElement, box, `after key ${i + 1} ("${key}") the SAME element stays focused`);
+    assert.equal(box.value, start + keys.slice(0, i + 1), `after key ${i + 1} ("${key}") the full text is in the box`);
+  }
+}
+
+test("quick action Label, Description and Prompt keep the same focused element through multi-keystroke typing (B1)", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm();
+  fixture.bindTestSource(form);
+  shim.render(() => shim.createComponent(fixture.EditorMount, { form }), root);
+  await tick();
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[0]!);
+  await tick();
+  const boxOf = (field: "label" | "description" | "prompt") => doc.getElementById(`setting-overseer.quick-actions#${field}-get-moving`) as DomNode | null;
+  const label = boxOf("label");
+  assert.ok(label, "the open row's Label box is drawn");
+  await typeKeys(doc, label, "ABC");
+  assert.equal(boxOf("label"), label, "Label's input element is never rebuilt while typing");
+  assert.equal(qaList(form)[0]!.label, "Get Things MovingABC", "all three Label keys went through the form");
+  const description = boxOf("description");
+  assert.ok(description, "the open row's Description box is drawn");
+  await typeKeys(doc, description, "xyz");
+  assert.equal(boxOf("description"), description, "Description's input element is never rebuilt while typing");
+  assert.ok(qaList(form)[0]!.description.endsWith("xyz"), "all three Description keys went through the form");
+  const prompt = boxOf("prompt");
+  assert.ok(prompt, "the open row's Prompt box is drawn");
+  await typeKeys(doc, prompt, "123");
+  assert.equal(boxOf("prompt"), prompt, "Prompt's input element is never rebuilt while typing");
+  assert.ok(qaList(form)[0]!.prompt.endsWith("123"), "all three Prompt keys went through the form");
+});
+
+test("a real notes-clash refusal draws its sentence once (save-failed banner only, not the inline copy too; S3)", async () => {
+  const { root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm({ conflictNotesPut: true });
+  const { source } = fixture.bindTestSource(form);
+  shim.render(() => shim.createComponent(fixture.PageMount, { form, source }), root);
+  await tick();
+  form.field("overseer.notes").input("My notes.\n");
+  const out = await form.save();
+  await tick();
+  assert.equal(out.status, "refused", "the 409 notes write refuses the save");
+  assert.equal(form.error()?.message, NOTES_CONFLICT_MESSAGE, "the clash refusal is the form's save error");
+  const count = textOf(root).split("rewrote its standing notes").length - 1;
+  assert.equal(count, 1, "the clash sentence appears exactly once on a real notes-clash refusal");
+  assert.equal(byMark(root, "frame:overseer#save-error").length, 1, "the save-failed banner carries it");
+  assert.equal(byMark(root, "overseer.notes#clash").length, 0, "the inline clash copy is not drawn beside the banner");
 });
 
 test("the head Reset to Defaults buttons stage each group's defaults only and stage no write (OVR-011/057/058)", async () => {

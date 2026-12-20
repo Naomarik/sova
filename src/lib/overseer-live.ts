@@ -1,6 +1,6 @@
 import type { OverseerAutonomy, OverseerSettingsInfo } from "../../shared/protocol";
 import type { FormBinding, FormSpec, Transport } from "../../shared/settings-kit";
-import { EXPLORER_NEEDS, NOTES_CONFLICT_MESSAGE, NOTES_TOO_LONG_MESSAGE } from "./overseer-form";
+import { EXPLORER_NEEDS, notesIssueOf } from "./overseer-form";
 import type { OverseerSource } from "./overseer-screen";
 import { pollEvery } from "./request-gate";
 import type { Cells } from "./settings-kit/cells";
@@ -107,10 +107,7 @@ export function createOverseerLive(opts: OverseerLiveOptions): OverseerLive {
     form: () => form,
     info: () => info.get(),
     autonomy: () => autonomy.get(),
-    notesIssue: () => {
-      const message = form.error()?.message;
-      return message === NOTES_CONFLICT_MESSAGE ? "clash" : message === NOTES_TOO_LONG_MESSAGE ? "over-limit" : null;
-    },
+    notesIssue: () => notesIssueOf(form.error()?.message),
     explorerNeeds: () => (form.problem() ?? "").includes(EXPLORER_NEEDS),
     quickActionsOpen: () => quickActions.get(),
     toggleQuickActionOpen,

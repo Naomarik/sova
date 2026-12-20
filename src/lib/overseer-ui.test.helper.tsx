@@ -10,6 +10,7 @@ export { makeOverseerOffer } from "../components/OverseerSettings";
 import { PAGE } from "./settings-pages/overseer";
 import { setOverseerSource, type OverseerSource } from "./overseer-screen";
 import { AUTONOMY, INFO } from "./overseer-snapshot.test.helper";
+import { notesIssueOf } from "./overseer-form";
 
 /** A reactive source bound to the form (client Solid signals): the editor's and views' live reads under the DOM shim. */
 export function bindTestSource(form: FormBinding<any>, opts: { info?: typeof INFO | null } = {}): { source: OverseerSource; openSet: () => ReadonlySet<string> } {
@@ -18,7 +19,7 @@ export function bindTestSource(form: FormBinding<any>, opts: { info?: typeof INF
     form: () => form,
     info: () => (opts.info === undefined ? INFO : opts.info),
     autonomy: () => AUTONOMY,
-    notesIssue: () => null,
+    notesIssue: () => notesIssueOf(form.error()?.message),
     explorerNeeds: () => (form.problem() ?? "").includes("The idea explorer needs a model and an effort."),
     quickActionsOpen: () => open(),
     toggleQuickActionOpen: (id, isOpen) => {

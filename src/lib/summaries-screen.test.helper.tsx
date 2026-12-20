@@ -10,5 +10,6 @@ export {
   SUMMARIES_OFFER,
   SUMMARIES_ACTIONS,
   SUMMARIES_ROW_DRAWERS,
+  SUMMARIES_VALUES,
 } from "../components/SummariesSettings";
 export { SUMMARIES_STATES } from "./summaries-states.test.helper";

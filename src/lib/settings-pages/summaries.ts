@@ -95,6 +95,10 @@ export const PAGE = {
               form: "switch",
               label: "Fallback",
               offLine: "No fallback: when the primary can't run, sessions keep their titles until it can.",
+              // Kit 163: turning Fallback on stages fallbackFor(primary) = the primary's backend, model and effort
+              // blank (master SessionTitleSettings.tsx:149, delegate-form.ts:212-213); the backend comes from the
+              // page's values map below, reading the primary row's draft.
+              seed: { backend: "{backend}" },
             },
             get unusable() {
               return titlesUnusableCopy?.();

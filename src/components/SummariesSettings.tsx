@@ -278,6 +278,17 @@ export const SUMMARIES_EDITORS = {
 /** Summaries' read-only facts, by declaration id. */
 export const SUMMARIES_FACTS: Readonly<Record<string, FactBinding>> = { "summaries.long-titles": longTitlesFact };
 
+/**
+ * The page's template values for the titles fallback's switch seed (Kit 163): the seed's `{backend}` is the primary
+ * model row's backend in the draft now (master fallbackFor(primary, on)), so turning Fallback on starts it on the
+ * primary's backend instead of the first Delegate backend.
+ */
+export const SUMMARIES_VALUES = {
+  "summaries.titles-fallback": (_value: unknown): Readonly<Record<string, string>> => ({
+    backend: (titlesForm.field("summaries.titles-primary") as unknown as { value(): { backend?: string } | undefined }).value()?.backend ?? "pi",
+  }),
+};
+
 /** The page's declared actions handed to PageView, so its visit end clears the Shorten action's error (Kit 92/endVisit). */
 export const SUMMARIES_ACTIONS: Readonly<Record<string, ActionBinding>> = { "summaries.shorten-titles": shortenAction };
 
@@ -313,6 +324,7 @@ export function SummariesSettings() {
       facts={SUMMARIES_FACTS}
       actions={SUMMARIES_ACTIONS}
       rowDrawers={SUMMARIES_ROW_DRAWERS}
+      values={SUMMARIES_VALUES}
       offer={SUMMARIES_OFFER}
     />
   );

@@ -13,7 +13,14 @@ import {
 } from "../components/SummariesSettings";
 import { PAGE } from "./settings-pages/summaries";
 
+const VALUES = (props: { form: FormBinding<any> }) => ({
+  "summaries.titles-fallback": (): Readonly<Record<string, string>> => ({
+    backend: (props.form.field("summaries.titles-primary") as unknown as { value(): { backend?: string } | undefined }).value()?.backend ?? "pi",
+  }),
+});
+
 export function TitlesSection(props: { form: FormBinding<any> }) {
+  const values = VALUES(props);
   const page = { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "session-titles") } as unknown as Page<"summaries">;
   return (
     <PageView
@@ -25,6 +32,7 @@ export function TitlesSection(props: { form: FormBinding<any> }) {
       facts={SUMMARIES_FACTS}
       actions={SUMMARIES_ACTIONS}
       rowDrawers={SUMMARIES_ROW_DRAWERS}
+      values={values}
       offer={SUMMARIES_OFFER}
     />
   );

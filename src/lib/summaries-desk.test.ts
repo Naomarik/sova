@@ -141,11 +141,12 @@ const loaded = await loadR1Screen("summaries", {
   facts: "SUMMARIES_FACTS",
   actions: "SUMMARIES_ACTIONS",
   rowDrawers: "SUMMARIES_ROW_DRAWERS",
+  values: "SUMMARIES_VALUES",
   options: "SUMMARIES_FORM_OPTIONS",
   offer: "SUMMARIES_OFFER",
   states: "SUMMARIES_STATES",
 });
-const { PageView, words, views, editors, facts, actions, rowDrawers, offer } = loaded;
+const { PageView, words, views, editors, facts, actions, rowDrawers, values, offer } = loaded;
 assert.ok(offer && actions, "the screen exports its live offer read and its actions");
 const pageOffer = offer;
 const pageActions = actions;
@@ -173,6 +174,7 @@ const render = () =>
       facts,
       actions,
       rowDrawers,
+      ...(values ? { values } : {}),
       offer: pageOffer,
     } as never),
   );

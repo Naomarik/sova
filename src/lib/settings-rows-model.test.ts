@@ -144,7 +144,7 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     none: { form: "switch" as const, label: "Fallback", offLine: "No fallback: when the primary can't run, summaries wait until it can." },
   };
 
-  test("item 170: while the form is still reading, a none switch is drawn unchecked (not checked) and its picker hidden; it shows the read value once the read lands", async () => {
+  test("item 170/170b: until the read lands a none row draws NO none control (no switch or cards) and NO picker; it draws the read value once the read lands", async () => {
     let release!: (read: { values: Record<string, unknown> }) => void;
     const spec: FormSpec<any> = {
       screen: "summaries",
@@ -156,19 +156,27 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     };
     const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
     const loading = form.load();
-    const copy = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
-    const reading = html(() => rows.ModelRow({ field: form.field("summaries.titles-fallback" as never), copy }));
-    assert.match(reading, /aria-busy="true"/, "the row is busy while its form reads");
-    const sw = /<input[^>]*type="checkbox"[^>]*role="switch"[^>]*>/.exec(reading)?.[0] ?? "";
-    assert.ok(sw, `the none switch is drawn at its place while reading: ${reading}`);
-    assert.doesNotMatch(sw, /\schecked/, "while the form reads, the none switch is NOT checked (master draws no fallback control before the read lands)");
-    assert.doesNotMatch(reading, /data-item="summaries\.titles-fallback#model"/, "the picker stays hidden while reading");
+    const switchCopy = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
+    const cardsCopy = { picker: "worker" as const, none: { none: { label: "None" }, some: { label: "A model" } } };
+    for (const [name, copy] of [["switch", switchCopy], ["cards", cardsCopy]] as const) {
+      const reading = html(() => rows.ModelRow({ field: form.field("summaries.titles-fallback" as never), copy }));
+      assert.match(reading, /aria-busy="true"/, `${name}: the row is busy while its form reads`);
+      assert.match(reading, /<legend class="field-label">Fallback<\/legend>/, `${name}: the row's label may stay while reading`);
+      assert.doesNotMatch(reading, /role="switch"|type="checkbox"|type="radio"/, `${name}: NO none control (switch or cards) before the read lands`);
+      assert.doesNotMatch(reading, /#none"/, `${name}: no none control is marked`);
+      assert.doesNotMatch(reading, /data-item="summaries\.titles-fallback#model"/, `${name}: no picker before the read lands`);
+      assert.doesNotMatch(reading, /<select/, `${name}: no picker select is drawn`);
+    }
     release({ values: { "summaries.titles-fallback": { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" } } });
     await loading;
-    const loaded = html(() => rows.ModelRow({ field: form.field("summaries.titles-fallback" as never), copy }));
+    const field = form.field("summaries.titles-fallback" as never);
+    const loaded = html(() => rows.ModelRow({ field, copy: switchCopy }));
     const sw2 = /<input[^>]*type="checkbox"[^>]*role="switch"[^>]*>/.exec(loaded)?.[0] ?? "";
     assert.match(sw2, /\schecked/, "once read, a held model shows the switch on");
     assert.match(loaded, /data-item="summaries\.titles-fallback#model"/, "and the picker is drawn");
+    const loadedCards = html(() => rows.ModelRow({ field, copy: cardsCopy }));
+    assert.match(loadedCards, /role="radiogroup"/, "once read, the cards form draws its cards");
+    assert.match(loadedCards, /data-item="summaries\.titles-fallback#model"/, "and its picker is drawn");
   });
 
   test("item 164: copy.hideLabel draws a model row's legend visually hidden for its name, so the none switch label is the one visible name; left out, the legend shows", async () => {

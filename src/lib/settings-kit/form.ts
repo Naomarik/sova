@@ -381,6 +381,15 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     saving.set(true);
     error.set(null);
     landed.set(null);
+    /** Desk 6 S4: after a failed save that isn't partial, read once more when the form declares
+     * `rereadAfterFailedSave` (master's post-failure refresh): untouched fields follow the fresh read, edits and typed
+     * text stay, and the save error stays set (the page's banner keeps saying it); a failed re-read leaves the last
+     * read standing. */
+    const rereadAfterFailure = async (): Promise<void> => {
+      if (spec.rereadAfterFailedSave !== true || gen !== generation) return;
+      const now = await spec.read(transport).then(checked).catch(() => null);
+      if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
+    };
     try {
       const fresh = checked(await spec.read(transport));
       if (gen !== generation) return { status: "saved", notes: [] };
@@ -412,11 +421,15 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         // the rest stay edits. A read that fails here leaves the last one.
         const now = await spec.read(transport).then(checked).catch(() => null);
         if (now && gen === generation) u(() => settle(now, readValues(), typed.get(), carried));
+      } else {
+        // Desk 6 S4: a plain failed save re-reads only when the form's declaration asks for it (Overseer).
+        await rereadAfterFailure();
       }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
       if (gen === generation) error.set({ message, partial: false });
+      await rereadAfterFailure();
       return { status: "failed", message, partial: false };
     } finally {
       saving.set(false);

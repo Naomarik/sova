@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormSpec, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
@@ -465,3 +465,10 @@ test("the declarations registry takes a declaration again, and refuses another o
   assert.throws(() => knowDeclarations({ "alignment.style": imposter }), /alignment\.style was handed over already as another declaration/);
   assert.equal(knownDeclaration("alignment.style"), style, "the first stays");
 });
+
+// Desk 6 S4: FormSpec.rereadAfterFailedSave is plain data and only true.
+export const S4_FLAG: Pick<FormSpec<"alignment.eagerness">, "rereadAfterFailedSave"> = { rereadAfterFailedSave: true };
+// @ts-expect-error only true is accepted, never false
+export const S4_FALSE: Pick<FormSpec<"alignment.eagerness">, "rereadAfterFailedSave"> = { rereadAfterFailedSave: false };
+// @ts-expect-error plain data only, never a function
+export const S4_FN: Pick<FormSpec<"alignment.eagerness">, "rereadAfterFailedSave"> = { rereadAfterFailedSave: () => true };

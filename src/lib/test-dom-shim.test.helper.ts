@@ -6,8 +6,17 @@
  * Limits (plain data nodes, not a browser):
  * - No layout, no CSS, no real DOM APIs beyond what the screen uses: elements carry `tag`, `props`, `children`,
  *   `parent`, `id`, `value`, `disabled`, `selectionStart`/`selectionEnd`, and methods `focus()`, `select()`,
- *   `contains()`, `querySelector()`, `setAttribute()`, `getAttribute()`, `scrollIntoView()`.
- * - `querySelector` supports only `[data-item="…"]`, `[data-item="…"] <tag>`, `#id` and `<tag>` selectors.
+ *   `contains()`, `querySelector()`, `querySelectorAll()`, `setAttribute()`, `getAttribute()`, `hasAttribute()`,
+ *   `removeAttribute()`, `addEventListener()`, `removeEventListener()`, `scrollIntoView()`.
+ * - `querySelector`/`querySelectorAll` support only `[data-item="…"]`, `[data-item="…"] <tag>`, `#id` and `<tag>`
+ *   selectors (descendant parts, no classes or pseudo-selectors); they search descendants, never the node itself,
+ *   and `querySelectorAll` does not de-duplicate a node reached through nested matches of an earlier part.
+ * - `hasAttribute`/`removeAttribute` read and write the `props` bag (false, null and undefined count as absent;
+ *   removing `id` also clears `node.id`), not a separate attribute store.
+ * - `addEventListener`/`removeEventListener` on nodes and `document` are no-ops: they store nothing and never
+ *   dispatch; tests drive handlers through props (`onClick`, `onKeyDown`, …) with `mouseClick`, `keyDown`,
+ *   `typeText` and `fireBubble`.
+ * - `Portal` renders its children inline in the same tree, with no separate mount target or ordering.
  * - The focus order is only what the test fires: `mouseClick` fires the real order — `pointerdown`, then `focus()`
  *   (which bubbles `focusout` on the old node with relatedTarget new, sets `activeElement`, then bubbles `focusin` on
  *   the new node with relatedTarget old), then pointerup and `click` — and respects a cancelled `pointerdown` (no
@@ -381,6 +390,10 @@ const mk = (tag) => {
     selectionStart: 0, selectionEnd: 0,
     setAttribute(name, value) { this.props[name] = value; if (name === "id") this.id = String(value); },
     getAttribute(name) { return this.props[name] ?? null; },
+    hasAttribute(name) { const v = this.props[name]; return v !== undefined && v !== null && v !== false; },
+    removeAttribute(name) { delete this.props[name]; if (name === "id") this.id = ""; },
+    addEventListener() {},
+    removeEventListener() {},
     focus() {
       if (this.disabled) return;
       const prev = doc ? doc.activeElement : null;
@@ -392,6 +405,7 @@ const mk = (tag) => {
     select() { this.selectionStart = 0; this.selectionEnd = String(this.value ?? "").length; },
     contains(other) { for (let c = other; c; c = c.parent) if (c === this) return true; return false; },
     querySelector(sel) { return find(this, sel); },
+    querySelectorAll(sel) { return findAll(this, sel); },
     scrollIntoView() {},
   };
   return n;
@@ -423,6 +437,17 @@ const find = (root, sel) => {
   }
   return scope[0] ?? null;
 };
+const findAll = (root, sel) => {
+  const parts = sel.trim().split(/\\s+/);
+  let scope = [root];
+  for (const part of parts) {
+    const next = [];
+    for (const s of scope) walk(s, (n) => { if (n !== s && matchSel(n, part)) next.push(n); });
+    if (!next.length) return [];
+    scope = next;
+  }
+  return scope;
+};
 const renderer = createRenderer({
   createElement: (tag) => mk(tag),
   createTextNode: (text) => ({ kind: "text", text: String(text), parent: null }),
@@ -436,6 +461,8 @@ const renderer = createRenderer({
       const i = parent.children.indexOf(anchor);
       if (i < 0) parent.children.push(node); else parent.children.splice(i, 0, node);
     }
+    // A select's value is its selected option's value (as a browser's select.value is).
+    if (node.tag === "option" && node.props.selected === true && parent.tag === "select") parent.value = String(node.props.value ?? "");
   },
   removeNode: (parent, node) => remove(node),
   setProperty(node, name, value) {
@@ -443,6 +470,13 @@ const renderer = createRenderer({
     if (name === "id") node.id = value == null ? "" : String(value);
     if (name === "value") node.value = value == null ? "" : String(value);
     if (name === "disabled") node.disabled = !!value;
+    if (name === "selected" && node.tag === "option" && node.parent?.tag === "select") {
+      if (value === true) node.parent.value = String(node.props.value ?? "");
+      else if (node.parent.value === String(node.props.value ?? "")) {
+        const picked = node.parent.children.find((c) => c.tag === "option" && c.props.selected === true);
+        node.parent.value = picked ? String(picked.props.value ?? "") : "";
+      }
+    }
   },
   getParentNode: (n) => n.parent,
   getFirstChild: (n) => n.children[0] ?? null,
@@ -451,7 +485,13 @@ const renderer = createRenderer({
     const i = p.children.indexOf(n); return p.children[i + 1] ?? null;
   },
 });
-export const { render, insert, spread, createElement, createTextNode, insertNode, setProp, mergeProps, effect, memo, createComponent, use } = renderer;
+const baseRender = renderer.render;
+// Rendering into a root replaces what was drawn there before (so a disposed fixture's nodes don't linger under a new one).
+export const render = (code, element) => {
+  for (const c of [...(element.children ?? [])]) if (c.parent === element) remove(c);
+  return baseRender(code, element);
+};
+export const { insert, spread, createElement, createTextNode, insertNode, setProp, mergeProps, effect, memo, createComponent, use } = renderer;
 export const Show = web.Show, For = web.For, Switch = web.Switch, Match = web.Match, Index = web.Index;
 export const Dynamic = (props) => {
   const component = createMemo(() => props.component);
@@ -468,6 +508,7 @@ export const Dynamic = (props) => {
   });
 };
 export const isServer = false;
+export const Portal = (props) => props.children;
 export const style = (node, value) => { node.props.style = value; };
 export const className = (node, value) => { node.props.class = value; };
 export const classList = (node, value) => { node.props.classList = value; };
@@ -491,7 +532,11 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
       const base = join(dirname(from), spec);
       const found = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile());
       if (!found) throw new Error(`universal-dom: ${spec} from ${from} not found`);
-      return pathToFileURL(found.endsWith(".tsx") ? compile(found) : found).href;
+      // A .ts module that creates Solid roots or resources (createRoot/createResource: the shared read and the live
+      // delegate options) must run on the client build for them to fetch and update; other .ts modules stay raw so
+      // their caches are the very ones a test seeds (one module instance).
+      const clientSolidNeeded = (file: string): boolean => /\b(?:createRoot|createResource)\s*\(/.test(readFileSync(file, "utf8"));
+      return pathToFileURL(found.endsWith(".tsx") || (found.endsWith(".ts") && clientSolidNeeded(found)) ? compile(found) : found).href;
     };
     const out = join(OUT, `${n++}-${file.split("/").pop()!.replace(/\.tsx?$/, ".mjs")}`);
     compiled.set(file, out);

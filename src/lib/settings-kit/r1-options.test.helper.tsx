@@ -4,7 +4,7 @@
 import type { FormBinding, FormRead, FormSpec, FormStatus, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "./form";
 
-import { TEST_BUTTON_DRAWER } from "./r1-kit-drawers.test.helper";
+import { TEST_BUTTON_DRAWER, TEST_GROUP_DRAWER, TEST_NEEDS_WRITE_DRAWER, TEST_RESET_DRAWER } from "./r1-kit-drawers.test.helper";
 export const OPTIONS_WORDS = { readFailed: "Couldn't read the alignment settings." };
 export const OPTION_ROW_DRAWERS = { button: TEST_BUTTON_DRAWER };
 
@@ -153,3 +153,42 @@ export const PROBE_STATES = {
     },
   },
 };
+
+/** Item 153: per-form words where only the Review form (the second of two) declares a savePartial sentence. */
+export const PARTIAL_PER_FORM = Object.assign(
+  (form: FormStatus) =>
+    form.label === "Review"
+      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged.", savePartial: "Your review changes were saved." }
+      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged." },
+  { readFailedPage: "Couldn't read the alignment settings." },
+);
+
+/** Item 153: per-form words where both forms declare their own savePartial sentence. */
+export const PARTIAL_BOTH_WORDS = Object.assign(
+  (form: FormStatus) =>
+    form.label === "Review"
+      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged.", savePartial: "Review was saved in part." }
+      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged.", savePartial: "Align file was saved in part." },
+  { readFailedPage: "Couldn't read the alignment settings." },
+);
+
+/** Item 49(1): a named state whose read says a secret is stored (the form's read patch, R1State.reads). */
+export const STORED_STATES = {
+  "secret-stored": {
+    shows: ["mcp-servers.secrets#stored"],
+    reads: { "MCP servers": { stored: ["mcp-servers.secrets"] } },
+    enter: async () => ({}),
+  },
+};
+
+/** Item 50: a named state whose read says the form needs a write (R1State.reads.needsWrite). */
+export const NEEDS_WRITE_STATES = {
+  "needs-write": {
+    shows: [],
+    reads: { "Align file": { needsWrite: "Your align file can't be read. Fix it or save it again." } },
+    enter: async () => ({}),
+  },
+};
+
+/** Item 50(b): the drawers R1's needs-write state passes (needs-write banner drawer + alignment's reset/group drawers). */
+export const NEEDS_WRITE_ROW_DRAWERS = { reset: TEST_RESET_DRAWER, group: TEST_GROUP_DRAWER, needsWrite: TEST_NEEDS_WRITE_DRAWER };

@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import { PLACES, STORES, type Place, type Store, type StoreId } from "./stores";
+import { PLACES, STORE_SHAPES, type Place, type StoreShape, type StoreId } from "./store-shapes";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -162,6 +162,8 @@ export interface Condition {
   variant?: true;
 }
 
+/** The helpers in this file are mirrored in shared/settings/decl-runtime.ts for the Settings frame (item 174);
+ * shared/settings/decl-runtime.test.ts pins the two equal over every declaration, so change both together. */
 /** A value's variant: an object of exactly one key is that key ({ via: {…} } is "via"); any other value is its own. */
 export const variantOf = (v: unknown): unknown => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
@@ -212,6 +214,48 @@ export const searchLabelOf = (d: { label: string; searchLabel?: string }): strin
  * lists a row for it, placed in the base's section. Plain data; never a declaration of its own (no binding row, no
  * parity item of its own).
  */
+/** A composite edit action's declared change (item 156): what its press stages and the server effect it carries. */
+export interface EditActionSpec {
+  /**
+   * The keys of the composite setting's value the press may change (e.g. ["rows", "library"]; "*" for a change of the
+   * whole value): R2 proves every other key of the value and every other setting's value stays as it was.
+   */
+  stages: readonly string[];
+  /**
+   * A declared server effect the staged edit carries when its press changed the value, run at save (never at the
+   * press): its route and body. Body string values are 101 templates filled from the binding's plain-data values
+   * ("{key}"); any other JSON value stands as written. Plain data. Left out: the form's own save writes the staged
+   * value alone.
+   */
+  effect?: EditEffectSpec;
+}
+/** A composite edit action's declared server effect (item 156, EditActionSpec.effect): route plus body. */
+export interface EditEffectSpec {
+  /** The request's path ("/api/profiles/mine/delete"). */
+  route: string;
+  /** Its method: "POST" (left out) or "PUT". */
+  method?: "POST" | "PUT";
+  /** Its JSON body, plain data; string values are 101 templates filled from the binding's plain-data values. */
+  body?: Readonly<Record<string, string | number | boolean>>;
+}
+
+/**
+ * The variant ids a composite edit part may declare (item 160): Profiles' fallback flips between adding one and
+ * removing one. A screen's `variant` prop/option is typed as this union, so a misspelt id fails the type checker.
+ */
+export const EDIT_VARIANT_IDS = ["add", "remove"] as const;
+export type EditVariantId = (typeof EDIT_VARIANT_IDS)[number];
+
+/** One declared variant of a composite edit part (item 160): its own id, label and declared staged change. */
+export interface EditVariantSpec {
+  /** The variant's id (one of EDIT_VARIANT_IDS), passed as CompositeEditButton's/`createEditPart`'s `variant`. */
+  id: EditVariantId;
+  /** Its visible label and accessible name (a plain-data template, 142's rule); blank refused. */
+  label: string;
+  /** Its own declared change: the composite keys it may change and any declared server effect (156's EditActionSpec). */
+  edit: EditActionSpec;
+}
+
 export interface ActionPartSpec {
   /** The part, after "#": the mark is `<id>#<key>`; unique on its declaration (`entry`, `revert`, `cancel`). */
   key: string;
@@ -240,6 +284,18 @@ export interface ActionPartSpec {
   look?: "destructive" | "quiet" | "primary";
   /** No find row: a part shown only in a passing state (a sign-in flow's Cancel, a waiting save's Cancel Save, a confirm's Turn Off Queue) or as a variant of another (the save verbs of the other landing methods); plain data, only `false`. */
   find?: false;
+  /**
+   * Item 156: the part is a composite EDIT ACTION — a button in its composite setting's bespoke editor that stages a
+   * draft change through the setting's field binding (no server write of its own; the form's Save writes the staged
+   * value): what it stages and the server effect it carries at save. Only on a composite setting's parts.
+   */
+  edit?: EditActionSpec;
+  /**
+   * Item 160: a composite edit part's declared variants — each its own id, its own label and its own declared change
+   * (stages and any effect). The screen passes `variant` to pick one; the part's own `label`/`edit` stay the default
+   * when none is passed. Only on an edit part (which must also carry `edit`). Plain data.
+   */
+  editVariants?: readonly EditVariantSpec[];
 }
 
 /** The looks a button or part may draw (base.css classes only). */
@@ -267,6 +323,44 @@ function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void
     if (p.size !== undefined && p.size !== "sm") throw new Error(`settings: ${id}'s part "${p.key}" says size: ${String(p.size)}: only size: "sm" is allowed`);
     if (p.look !== undefined && !(ACTION_PART_LOOKS as readonly string[]).includes(p.look)) throw new Error(`settings: ${id}'s part "${p.key}" says look: ${String(p.look)}: only ${ACTION_PART_LOOKS.join(", ")} are allowed`);
     if (p.find !== undefined && p.find !== false) throw new Error(`settings: ${id}'s part "${p.key}" says find: ${String(p.find)}: only find: false is allowed`);
+    if (p.editVariants !== undefined) {
+      if (p.edit === undefined) throw new Error(`settings: ${id}'s part "${p.key}" declares editVariants but no edit: variants belong to a composite edit part`);
+      if (!Array.isArray(p.editVariants) || p.editVariants.length === 0) throw new Error(`settings: ${id}'s edit part "${p.key}" names no variants`);
+      const ids = new Set<string>();
+      const labels = new Set<string>();
+      for (const v of p.editVariants) {
+        if (typeof v.id !== "string" || !(EDIT_VARIANT_IDS as readonly string[]).includes(v.id)) throw new Error(`settings: ${id}'s edit part "${p.key}" variant id "${String(v.id)}" isn't one of ${EDIT_VARIANT_IDS.join(", ")}`);
+        if (ids.has(v.id)) throw new Error(`settings: ${id}'s edit part "${p.key}" names variant "${v.id}" twice`);
+        ids.add(v.id);
+        if (typeof v.label !== "string" || !v.label.trim()) throw new Error(`settings: ${id}'s edit part "${p.key}" variant "${v.id}" has no label`);
+        if (labels.has(v.label)) throw new Error(`settings: ${id}'s edit part "${p.key}" names variant label "${v.label}" twice`);
+        labels.add(v.label);
+        editOk(id, `edit part "${p.key}" variant "${v.id}"`, v.edit);
+      }
+    }
+    if (p.edit !== undefined) editOk(id, `edit part "${p.key}"`, p.edit);
+  }
+}
+
+/** A composite edit action's declared change (item 156): its stages and its declared server effect, plain data. */
+function editOk(id: string, what: string, edit: EditActionSpec): void {
+  if (!Array.isArray(edit.stages) || edit.stages.length === 0) throw new Error(`settings: ${id}'s ${what} names no stages (the composite keys its press changes)`);
+  const seen = new Set<string>();
+  for (const k of edit.stages) {
+    if (typeof k !== "string" || !k.trim() || k !== k.trim() || /[{}]/.test(k)) throw new Error(`settings: ${id}'s ${what} stages "${String(k)}": give a composite key or "*"`);
+    if (seen.has(k)) throw new Error(`settings: ${id}'s ${what} names stage "${k}" twice`);
+    seen.add(k);
+  }
+  const effect = edit.effect;
+  if (effect === undefined) return;
+  if (typeof effect.route !== "string" || !effect.route.startsWith("/") || /\s/.test(effect.route)) throw new Error(`settings: ${id}'s ${what} effect route "${String(effect.route)}" needs a path starting with /`);
+  if (effect.method !== undefined && effect.method !== "POST" && effect.method !== "PUT") throw new Error(`settings: ${id}'s ${what} effect method "${String(effect.method)}": only POST or PUT is allowed`);
+  if (effect.body === undefined) return;
+  if (!effect.body || typeof effect.body !== "object" || Array.isArray(effect.body)) throw new Error(`settings: ${id}'s ${what} effect body needs a plain object`);
+  for (const [k, v] of Object.entries(effect.body)) {
+    if (!k.trim()) throw new Error(`settings: ${id}'s ${what} effect body has a blank key`);
+    if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") throw new Error(`settings: ${id}'s ${what} effect body "${k}" must be plain data (string, number or boolean)`);
+    if (typeof v === "string" && v === "") throw new Error(`settings: ${id}'s ${what} effect body "${k}" is blank`);
   }
 }
 
@@ -286,11 +380,16 @@ export interface OptionsFrom {
 }
 
 /** A value of a setting as it is kept. */
-interface SettingSpec<T> extends Common {
+export interface SettingSpec<T> extends Common {
   kind: SettingKind;
   default: T;
   /** The shared rule both the form and the save check (shared/form-rules.ts, a shared/*-limits.ts table). */
   rule?: Rule;
+  /**
+   * The setting refuses the empty value (item 159): allowed only on a text with no `rule`, whose field limits
+   * would otherwise draw an empty-box edge (Profiles' default profile can't be unset). Plain data, never true.
+   */
+  empty?: false;
   choices?: readonly T[];
   /**
    * A choice's options taken at render time from another setting's live value (item 142), instead of a declared
@@ -407,7 +506,7 @@ export interface ConfirmGate {
 }
 
 /** A button: what it does is its effect on the places it names. */
-interface ActionSpec extends Common {
+export interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
   store?: StoreId;
   /** It asks first, in these words. */
@@ -430,7 +529,7 @@ interface ActionSpec extends Common {
 }
 
 /** A read-only fact the screen shows: where it comes from. */
-interface FactSpec extends Common {
+export interface FactSpec extends Common {
   /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
   source: StoreId | "probe";
   /**
@@ -502,7 +601,7 @@ function followersOk(id: string, list: readonly Follower[] | undefined): void {
  */
 function notOnlyPage(id: string, store: StoreId | undefined, list: readonly Follower[]): void {
   // A store kept for the pages alone says why (stores.ts `pagesOnly`): its pages are what acts on it.
-  if (store === undefined || (STORES[store] as Store).place === "browser" || (STORES[store] as Store).pagesOnly?.trim()) return;
+  if (store === undefined || (STORE_SHAPES[store] as StoreShape).place === "browser" || (STORE_SHAPES[store] as StoreShape).pagesOnly?.trim()) return;
   if (list.every((f) => f.context === "page")) throw new Error(`settings: ${id} is kept in ${store} and names only this browser's page as following it`);
 }
 
@@ -510,15 +609,19 @@ function notOnlyPage(id: string, store: StoreId | undefined, list: readonly Foll
 export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   common(spec);
   followersOk(spec.id, spec.followers);
-  if (!(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
+  if (!(spec.store in STORE_SHAPES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.followers);
   // "" (the whole store) only for a store of one value: anywhere else it would claim every key of the store.
-  if ((spec.key === "") !== !!(STORES[spec.store] as Store).single) throw new Error(`settings: ${spec.id}'s key "${spec.key}" doesn't fit ${spec.store}, a store of ${(STORES[spec.store] as Store).single ? "one value" : "keys"}`);
+  if ((spec.key === "") !== !!(STORE_SHAPES[spec.store] as StoreShape).single) throw new Error(`settings: ${spec.id}'s key "${spec.key}" doesn't fit ${spec.store}, a store of ${(STORE_SHAPES[spec.store] as StoreShape).single ? "one value" : "keys"}`);
   // A project's own file changes by a commit its screen confirms (§app.merge-queue/settings-save), never by Save Changes.
-  const projectFile = (STORES[spec.store] as Store).place === "project-file";
+  const projectFile = (STORE_SHAPES[spec.store] as StoreShape).place === "project-file";
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
+  if (spec.empty !== undefined) {
+    if ((spec.empty as unknown) !== false) throw new Error(`settings: ${spec.id}'s empty is ${String(spec.empty)}: only empty: false is allowed`);
+    if (spec.kind !== "text" || spec.rule !== undefined) throw new Error(`settings: ${spec.id}'s empty: false: only a text with no rule may refuse the empty value`);
+  }
   if (spec.kind === "choice" && !spec.choices?.length && !spec.optionsFrom) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   if (spec.optionsFrom !== undefined) {
     if (spec.kind !== "choice") throw new Error(`settings: ${spec.id}'s optionsFrom is for a choice only`);
@@ -531,6 +634,8 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
   partsOk(spec.id, spec.parts);
+  // Item 156: an edit part stages a draft change of a composite setting's value; a plain setting's parts are actions' runs.
+  if (spec.parts?.some((p) => p.edit !== undefined || p.editVariants !== undefined) && spec.kind !== "composite") throw new Error(`settings: ${spec.id} has an edit part but is a ${spec.kind}: edit parts belong to a composite setting`);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
 
@@ -538,13 +643,14 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
 export function action(spec: ActionSpec): Action {
   common(spec);
   followersOk(spec.id, spec.effects);
-  if (spec.store !== undefined && !(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
+  if (spec.store !== undefined && !(spec.store in STORE_SHAPES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.effects);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);
   confirmGateOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmGate, spec.confirmOptions);
   confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
   partsOk(spec.id, spec.parts);
+  if (spec.parts?.some((p) => p.edit !== undefined)) throw new Error(`settings: ${spec.id} is an action: edit parts belong to a composite setting`);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 

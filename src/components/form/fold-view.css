@@ -1,0 +1,11 @@
+/* Settings kit (item 171b): every fold summary (a plain fold's section or group summary, and an exclusive group's
+   summary) is at least the 44 px phone tap target while the Settings modal is narrow, its content kept centred in a
+   flex row summary (Accounts' provider parts). Loaded with the fold module (fold-view.tsx) only, so every screen with
+   folds gets it and the shared JS carries none of it. */
+@media (max-width: 767px) {
+  .settings-modal .fold-summary,
+  .settings-modal .fold-summary.group-fold {
+    min-height: var(--tap-min);
+    align-items: center;
+  }
+}

@@ -4,7 +4,7 @@
  * Settings by Mesh), and Adversarial review, kept in Sova's own `settings.json`. A profile can set its own
  * eagerness, style and visuals, which win over these for the chats that use it.
  */
-import { action, screen, setting } from "./declare";
+import { action, screen, setting } from "./decl-runtime";
 
 const PROFILE = { overridden: "a profile that sets its own (Settings → Profiles, its Models part)" } as const;
 /** The align mode re-reads its eagerness and style at each turn boundary (server/modes/engine.ts). */

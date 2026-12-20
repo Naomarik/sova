@@ -24,7 +24,7 @@
 import type { SETTINGS, SettingId } from "../settings/index";
 import type { Screen } from "../settings/declare";
 import type { SettingIdsOf, ValueOf } from "./read-point";
-import type { EditorCopy, IsChoice, RowCopy } from "./field";
+import type { EditorCopy, IsChoice, ModelThinkingCopy, RowCopy } from "./field";
 
 type Decls = typeof SETTINGS;
 type OwnIds<S extends Screen> = Extract<SettingId, `${S}.${string}`>;
@@ -54,14 +54,31 @@ interface Addressed {
   addresses?: readonly string[];
 }
 
-/** A setting's row; its control is chosen by the declaration's kind. A choice's row must give its options' words. */
+/**
+ * A setting's row; its control is chosen by the declaration's kind. A choice's row must give its options' words.
+ * `facts` (item 172): the declared read-only facts whose marks the row's `copy.after` slot draws (Overseer's
+ * "Now: <running> running." under its number row), each counted for the section the row is placed in; R1 checks each
+ * declared fact's mark is drawn inside the row, and that no other fact's mark is.
+ */
 export type RowItem<S extends Screen> = {
   [I in SettingIdsOf<S>]: (IsChoice<ValueOf<I>> extends true ? { row: I; copy: RowCopy<ValueOf<I>> } : { row: I; copy?: RowCopy<ValueOf<I>> }) & Addressed;
-}[SettingIdsOf<S>];
+}[SettingIdsOf<S>] & { facts?: readonly IdsOfKind<S, "fact">[] };
 
 /** A page item, in the order it is drawn. */
 export type PageItem<S extends Screen> =
   | RowItem<S>
+  /**
+   * One picker over a model setting and its thinking sibling (item 69, change 66; Overseer's Model and Thinking,
+   * OVR-016/017): the model select lists the runnable models (models that can run the Overseer) grouped by provider,
+   * `pi's default` first, a stored model the list doesn't hold as "(not available)"; the thinking select offers
+   * "Model default" plus the levels the chosen model takes, off when the model takes one level or none, and changing
+   * the model clears a level the new model doesn't take. Plain data copy (hint, first-option words). Drawn by the
+   * screen's model-thinking drawer (`rowDrawers.modelThinking`, MODEL_THINKING_DRAWER from
+   * src/components/form/model-thinking.tsx); missing throws `PageView needs rowDrawers.modelThinking for <id>`.
+   * Both name the screen's own declared settings (the rule test holds the model one is a model setting and its thinking
+   * sibling a choice or text; types hold they are the screen's). `thinking`'s default is the picker's first option.
+   */
+  | ({ modelThinking: { model: SettingIdsOf<S>; thinking: SettingIdsOf<S>; copy?: ModelThinkingCopy } } & Addressed)
   /** A declared read-only fact. */
   | { fact: IdsOfKind<S, "fact">; hint?: string }
   /** A declared button. */
@@ -149,13 +166,26 @@ export interface Section<S extends Screen> {
   when?: PageCondition;
   /** Folded under its summary disclosure (item 68): the section's heading is its summary and its items its body. */
   fold?: FoldSpec<S>;
+  /**
+   * A Reset to Defaults button drawn in the section's head beside its title, in place of a reset item at the end (item
+   * 75, change 59): stages these settings' defaults through the same field bindings as a reset item (Save writes
+   * them), off while every setting named already holds its default or a save runs. Plain data; drawn by the screen's
+   * reset drawer (rowDrawers.reset, RESET_ITEM_DRAWER from src/components/form/reset-button.tsx) in the section's
+   * head, with the part's parity mark; without the drawer PageView throws naming the prop.
+   */
+  reset?: { settings: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> };
   items: readonly PageItem<S>[];
 }
 
-/** A screen's page. `intro`: the line under its title (`frame:<screen>#intro`). */
+/**
+ * A screen's page. `intro`: the line under its title (`frame:<screen>#intro`); `introView` (item 74, change 61) names
+ * one of the screen's views whose drawn text is that line instead (a line that follows the screen's live data). One of
+ * the two, never both (rule test).
+ */
 export interface Page<S extends Screen> {
   screen: S;
   intro?: string;
+  introView?: string;
   sections: readonly Section<S>[];
 }
 

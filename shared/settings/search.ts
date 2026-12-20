@@ -4,7 +4,7 @@
  * and what Read uses, started in a container at the first search or read that needs it. The container engine,
  * the answer sources and the helper programs are what the server finds here, shown and never saved.
  */
-import { action, fact, screen, setting } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
 
 export const SEARCH = screen("search", {
   "search.local-service": setting<boolean>({

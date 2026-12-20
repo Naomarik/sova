@@ -14,7 +14,8 @@
  * shown, never kept here: editing a built-in one makes a profile of yours in its place, and a project's
  * is its own file, read-only.
  */
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** Where a profile's session half takes effect: a chat started on it, or picking it before its first message. */
 const STARTS: Followers = [
@@ -83,6 +84,21 @@ export const PROFILES = screen("profiles", {
     store: "session-profiles",
     key: "profiles",
     save: "staged",
+    // Item 156: the composite editor's edit actions, declared parts (staged through the field binding; the form saves).
+    parts: [
+      { key: "new", label: "New Profile", find: false, edit: { stages: ["rows", "library"] } },
+      { key: "duplicate", label: "Duplicate", find: false, edit: { stages: ["rows", "library"] } },
+      {
+        key: "reset",
+        label: "Reset to Defaults",
+        find: false,
+        edit: {
+          stages: ["rows", "library"],
+          effect: { route: "/api/profiles/mine/delete", body: { key: "{key}", reset: true } },
+        },
+      },
+      { key: "delete", label: "Delete", look: "destructive", find: false, edit: { stages: ["rows", "library"] } },
+    ],
     followers: STARTS,
   }),
   "profiles.helpers": setting<unknown[]>({
@@ -99,6 +115,23 @@ export const PROFILES = screen("profiles", {
     store: "subagent-profiles",
     key: "profiles",
     save: "staged",
+    // Item 156: the composite editor's edit actions, declared parts (staged through the field binding; the form saves).
+    parts: [
+      // Item 160: the flip between adding a fallback and removing it declares both variants, each with its own
+      // label and declared staged change (both stage the library key).
+      {
+        key: "fallback",
+        label: "Add Fallback",
+        find: false,
+        edit: { stages: ["library"] },
+        editVariants: [
+          { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+          { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } },
+        ],
+      },
+      { key: "choose-helpers", label: "Choose Helpers", find: false, edit: { stages: ["rows", "library"] } },
+      { key: "choose-models", label: "Choose Models", find: false, edit: { stages: ["library"] } },
+    ],
     followers: HELPERS,
   }),
   "profiles.default": setting<string | null>({
@@ -108,6 +141,8 @@ export const PROFILES = screen("profiles", {
     words: ["default profile", "new chats start on"],
     // None chosen: the older default helpers' file, else the built-in profile the connected accounts give, else none.
     default: null,
+    // Master can't unset the default profile: the box offers only Make Default, never an empty value (item 159).
+    empty: false,
     ownerParse: true,
     resolves: { inherited: "none chosen, or one that names no profile here: the older default helpers' file, else the built-in profile the connected accounts give" },
     store: "default-profile",

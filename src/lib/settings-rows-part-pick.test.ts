@@ -105,6 +105,17 @@ describe("part-pick button (item 120)", () => {
     assert.equal(pp.pickProblem(sw, "true" as never), "alignment.visuals is a switch: pick true or false");
   });
 
+  test("desk 6 S1: PartPickButton's copy takes a filled item template — the screen's filled words name it as they are (visible and aria-label), no braces left", async () => {
+    const field = await bindForTest("voice.model", { stored: MODEL });
+    const filled = html(() => pp.PartPickButton({ field, part: "choose", value: OTHER, label: "Remove Get Things Moving" }));
+    assert.match(filled, />Remove Get Things Moving<\/button>/, "the filled item template draws as the visible words and accessible name");
+    assert.doesNotMatch(filled, /aria-label=/, "no aria-label: the filled visible words name it");
+    assert.doesNotMatch(filled, /\{[^}]*\}/, "the template was filled by the screen: no placeholder braces left");
+    const named = html(() => pp.PartPickButton({ field, part: "choose", value: OTHER, label: "Done", name: "Done editing Get Things Moving" }));
+    assert.match(named, /aria-label="Done editing Get Things Moving"/, "a filled name template names it when the visible label repeats");
+    assert.match(named, />Done<\/button>/);
+  });
+
   test("off states: a declared reason is native disabled with its why words for screen readers; reading names the page line; its own write is aria-disabled and ignores the press", async () => {
     const field = await bindForTest("voice.model", { stored: MODEL });
     const value = OTHER;

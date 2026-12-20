@@ -23,13 +23,15 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { check } from "../../../shared/form-rules";
-import { conditionValue, isFact, oldKeyPath, variantOf, type Screen, type Setting } from "../../../shared/settings/declare";
+import { conditionValue, isFact, oldKeyPath, variantOf, type ActionPartSpec, type Screen, type Setting } from "../../../shared/settings/declare";
 import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shared/settings/index";
-import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, PartBinding, PartSpec, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
+import type { EditPartBinding, FieldBinding, FormBinding, FormSpec, Page, PageItem, PartBinding, PartSpec, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
+import { itemIdsOf } from "./section";
 import { createForm, type FormOptions } from "./form";
 import { createHeld } from "./held";
+import { clearEditEffects } from "./composite-edit";
 import { optionsFromLabel, optionsFromProblem, optionsFromValue } from "./options-from";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
@@ -139,7 +141,8 @@ function textEdges(decl: Setting<any>, samples: readonly unknown[] = []): R2Edge
     if (typeof decl.default === "string") add(decl.default);
     const typical = samples.find((s): s is string => typeof s === "string" && s !== "");
     if (typical !== undefined) add(typical);
-    add("");
+    // empty: false (item 159): the setting refuses the empty value (Profiles' default can't be unset), so no empty edge.
+    if (decl.empty !== false) add("");
     const edges: R2Edge[] = raws.map((raw) => ({
       input: raw,
       probe: raw,
@@ -391,6 +394,18 @@ export interface R2World {
    */
   seedStored?(decl: Setting<any>, value: unknown): void | Promise<void>;
   /**
+   * Item 156: the bindings of a composite setting's declared edit parts (`decl.parts` with `edit`), made by the screen's
+   * editor over the form's field bindings (createEditPart, src/lib/settings-kit/composite-edit.ts). Required when the
+   * setting declares edit parts: the "edits" check drives each binding's press and checks what it staged.
+   */
+  editParts?(decl: Setting<any>, form: FormBinding<any>): readonly EditPartBinding[];
+  /**
+   * Item 156: the requests the world's transport has sent, in order (method, route, JSON body when one was sent). The
+   * "edits" check proves a declared effect runs at save, never at the press. Required when a declared edit part has an
+   * effect.
+   */
+  requests?: readonly { method: string; route: string; body?: unknown }[];
+  /**
    * For an own-confirm save the route took as waiting for a commit it makes later (a branch's check): finish that
    * commit in the world so the owner can be re-read. A world without it makes the wait a named exception.
    */
@@ -483,6 +498,15 @@ export interface R2Legacy {
 export function r2Applies(check: R2Check, decl: Setting<any>, world: R2World): boolean {
   if (check.key === "legacy") return world.legacyOf?.(decl) !== null && world.legacyOf?.(decl) !== undefined;
   return check.applies(decl, world);
+}
+
+/**
+ * Whether the generated suite runs `check` on `decl` (item 162): a declaration exempt from its generated row checks
+ * still gets a check marked `regardlessOfExemption` (the edits check on a composite editor's declared edit parts).
+ */
+export function r2RunsCheck(decl: Setting<any>, check: R2Check, world: R2World): boolean {
+  if (r2Exception(decl) !== null && check.regardlessOfExemption !== true) return false;
+  return r2Applies(check, decl, world);
 }
 
 function applyEdge(field: FieldBinding<any> | PartBinding<any>, edge: R2Edge): void {
@@ -790,10 +814,33 @@ function switchItemSpec(decl: Setting<any>, item: string): PartSpec<any, any> {
 
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
-  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by" | "switch-list";
+  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by" | "switch-list" | "edits";
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
+  /**
+   * Item 162: this check runs even when `r2Exception` exempts the declaration (the edits check on a composite whose
+   * generated row checks are hand-written: its declared edit parts are still proven here).
+   */
+  regardlessOfExemption?: true;
+}
+
+/** The composite keys that differ between two values (item 156): ["*"] when a value isn't a plain object. */
+function changedKeys(before: unknown, after: unknown): string[] {
+  if (isDeepStrictEqual(before, after)) return [];
+  if (before && after && typeof before === "object" && !Array.isArray(before) && typeof after === "object" && !Array.isArray(after)) {
+    const keys = new Set([...Object.keys(before as object), ...Object.keys(after as object)]);
+    return [...keys].filter((k) => !isDeepStrictEqual((before as Record<string, unknown>)[k], (after as Record<string, unknown>)[k]));
+  }
+  return ["*"];
+}
+
+/** Whether `actual` is `template` filled (item 101's placeholders stand for non-empty words with no braces). */
+function templateMatches(template: string, actual: unknown): boolean {
+  if (typeof actual !== "string") return false;
+  if (!/\{[^{}]+\}/.test(template)) return actual === template;
+  const parts = template.split(/\{[^{}]+\}/);
+  return new RegExp(`^${parts.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^{}]+")}$`).test(actual);
 }
 
 export const R2_CHECKS: readonly R2Check[] = [
@@ -1203,18 +1250,116 @@ export const R2_CHECKS: readonly R2Check[] = [
       }
     },
   },
+  {
+    key: "edits",
+    title: (id) => `${id}: each declared edit part and each of its declared variants stages only its declared change, and a declared effect runs at save`,
+    applies: (decl) => (decl.parts ?? []).some((p) => p.edit !== undefined),
+    regardlessOfExemption: true,
+    async run(decl, spec, world) {
+      const parts = (decl.parts ?? []).filter((p) => p.edit !== undefined);
+      type Change = { mark: string; partMark: string; variant?: string; edit: NonNullable<ActionPartSpec["edit"]> };
+      const changes: Change[] = [];
+      for (const p of parts) {
+        const partMark = `${decl.id}#${p.key}`;
+        if (p.editVariants?.length) {
+          for (const v of p.editVariants) changes.push({ mark: `${partMark}#${v.id}`, partMark, variant: v.id, edit: v.edit });
+        } else {
+          changes.push({ mark: partMark, partMark, edit: p.edit! });
+        }
+      }
+      assert.ok(world.editParts, `${decl.id}: its declared edit parts need the world's editParts bindings (createEditPart over the form's fields)`);
+      const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
+      const form = await loadedForm(decl, spec, world);
+      try {
+        await prepareConditions(decl, form, world);
+        await seedNeighbours(decl, form, world, rowKey);
+        const f = declOfForm(decl, form, rowKey);
+        const bindings = world.editParts!(decl, form);
+        const ids = spec.settings as readonly SettingOnlyId[];
+        for (const { mark, partMark, variant, edit } of changes) {
+          const binding = bindings.find((b) => b.decl.id === partMark && (variant === undefined ? b.decl.variant === undefined : b.decl.variant === variant));
+          assert.ok(binding, variant === undefined ? `${mark}: the world's editParts has no binding for the declared edit part` : `${mark}: the world's editParts has no binding for the declared edit part variant`);
+          const before = f.value();
+          const othersBefore = Object.fromEntries(ids.filter((sid) => sid !== decl.id).map((sid) => [sid, form.field(sid).value()]));
+          const n0 = world.requests?.length ?? 0;
+          await binding.press();
+          await quiesce(form);
+          assert.equal(world.requests?.length ?? 0, n0, `${mark}: its press sent a request before Save`);
+          const after = f.value();
+          const changed = changedKeys(before, after);
+          for (const k of changed) {
+            assert.ok(edit.stages.includes(k) || edit.stages.includes("*"), `${mark}: its press changed "${k}", which its declaration doesn't declare (stages: ${edit.stages.join(", ")})`);
+          }
+          // Item 162: a part may declare its stages across the form's composites (Profiles' New, Duplicate, Reset,
+          // Delete and Choose Helpers change both their own rows and the other composite's library): an other
+          // setting may change only in keys the part declares (`stages`), and any undeclared key is red.
+          let otherChanges = 0;
+          for (const sid of Object.keys(othersBefore)) {
+            const otherKeys = changedKeys(othersBefore[sid], form.field(sid as SettingOnlyId).value());
+            otherChanges += otherKeys.length;
+            for (const k of otherKeys) {
+              assert.ok(edit.stages.includes(k) || edit.stages.includes("*"), `${mark}: its press changed ${sid}'s "${k}", which its declaration doesn't declare (stages: ${edit.stages.join(", ")})`);
+            }
+          }
+          if (changed.length === 0 && otherChanges === 0) continue;
+          // Item 162b: a press that leaves the screen's own check with a problem staged the declared change, but Save is
+          // blocked in the form's own words (skipped invalid, nothing written) and a declared effect never runs. Don't
+          // save it: a draft the screen already refuses (Profiles' Add Fallback with no model chosen yet) is in progress,
+          // not a failed save. The staged change stays in the draft; the declared effect is dropped with the pending edit.
+          const problem = form.problem();
+          if (problem !== null) {
+            assert.ok(f.dirty(), `${mark}: its press staged a blocked draft the form doesn't see as dirty (problem: ${problem})`);
+            assert.deepEqual(f.value(), after, `${mark}: its blocked staged change isn't kept in the draft`);
+            const nSave = world.requests?.length ?? 0;
+            if (form.spec.save === "own-confirm") {
+              const held = createHeld(form);
+              assert.equal(held.begin(), false, `${mark}: a blocked draft (${problem}) opened the screen's own confirm`);
+            } else {
+              const blocked = await form.save();
+              assert.deepEqual(blocked, { status: "skipped", why: "invalid" }, `${mark}: Save of a draft the form refuses (${problem}) answered ${shown(blocked)}, not refused invalid`);
+            }
+            assert.equal(world.requests?.length ?? 0, nSave, `${mark}: Save of a blocked draft (${problem}) sent a request`);
+            form.discard();
+            clearEditEffects();
+            continue;
+          }
+          const out = await sendForm(form);
+          assert.equal(out.status, "saved", `${mark}: saving its staged change answered ${shown(out)}`);
+          const effect = edit.effect;
+          if (!effect) continue;
+          assert.ok(world.requests, `${mark}: its declared effect needs the world's request log (requests)`);
+          const method = effect.method ?? "POST";
+          const sent = world.requests.slice(n0).filter((r) => r.route === effect.route && r.method === method);
+          assert.equal(sent.length, 1, `${mark}: its declared effect ${method} ${effect.route} was sent ${sent.length} times at save (expected once)`);
+          const body = sent[0]!.body as Record<string, unknown> | undefined;
+          const want = effect.body ?? {};
+          assert.deepEqual(Object.keys(body ?? {}).sort(), Object.keys(want).sort(), `${mark}: its declared effect body keys`);
+          for (const [k, v] of Object.entries(want)) {
+            const got = (body ?? {})[k];
+            if (typeof v === "string") assert.ok(v === "" || /\{[^{}]+\}/.test(v) ? templateMatches(v, got) : got === v, `${mark}: its declared effect body "${k}" was ${shown(got)}, not "${v}" filled`);
+            else assert.equal(got, v, `${mark}: its declared effect body "${k}"`);
+          }
+        }
+      } finally {
+        form.reset();
+      }
+    },
+  },
 ];
 
-/** The settings a page draws as rows (inside groups too; a { switch } group's head draws its switch in the legend). */
+/**
+ * The settings a page draws as rows (inside groups too; a { switch } group's head draws its switch in the legend),
+ * read through the one shared itemIdsOf (item 172): a row's setting, a modelThinking picker's model and thinking
+ * settings, an editor's settings, rows' after facts and the like.
+ */
 export function drawnRows(page: Page<Screen>): Set<SettingOnlyId> {
   const out = new Set<SettingOnlyId>();
   const walk = (items: readonly PageItem<Screen>[]): void => {
     for (const item of items) {
-      if ("row" in item) out.add(item.row as SettingOnlyId);
-      else if ("group" in item) {
+      if ("group" in item) {
         if (typeof item.group === "object" && item.group !== null) out.add(item.group.switch as SettingOnlyId);
         walk(item.items);
-      }
+      } else for (const id of itemIdsOf(item)) out.add(id as SettingOnlyId);
     }
   };
   for (const section of page.sections) walk(section.items);
@@ -1237,6 +1382,11 @@ export function editorSettings(page: Page<Screen>): Set<SettingOnlyId> {
 export interface R2SuiteOptions {
   /** The world the tests run in. Omitted: the in-process app and the kit's own form factory (G1). */
   world?: R2World;
+  /**
+   * Item 156: the screen's edit-part bindings for its composite settings' declared edit parts (createEditPart over
+   * the form's fields, with the screen's own stage functions and plain-data values). Passed to the world as editParts.
+   */
+  editParts?(decl: Setting<any>, form: FormBinding<any>): readonly EditPartBinding[];
   /** The page whose drawn rows the suite covers. Omitted: PAGES[screen]. */
   page?: Page<Screen>;
   /**
@@ -1283,6 +1433,13 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
   mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
   // The stub's pi models, so a generated worker/pick/ref sample is one the routes that check pi's list accept.
   writeFileSync(join(agentDir, "models.json"), JSON.stringify(r2PiModelsJson()));
+  // Item 162: Profiles' Reset to Defaults effect (POST /api/profiles/mine/delete {key, reset: true}) acts on a profile
+  // of yours that takes a built-in one's place (`replaces`), or the server answers 409: seed one in the scratch world.
+  if (specs.some((s) => (s.settings as readonly string[]).includes("profiles.yours"))) {
+    const stateDir = join(agentDir, "sova");
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(join(stateDir, "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "claude", label: "Claude", overseerMayStart: true }] }));
+  }
   if (needsClaudeGuard(specs)) {
     const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
     process.env.PATH = pathWithoutClaude();
@@ -1304,7 +1461,20 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
   initAuthToken();
   setAuthPort(port);
   const self = `127.0.0.1:${port}`;
+  const requests: { method: string; route: string; body?: unknown }[] = [];
   const transport: Transport = async (path, init) => {
+    {
+      const method = (init?.method ?? "GET").toUpperCase();
+      let body: unknown;
+      if (typeof init?.body === "string") {
+        try {
+          body = JSON.parse(init.body);
+        } catch {
+          body = init.body;
+        }
+      }
+      requests.push({ method, route: path.split("?")[0]!, ...(body !== undefined ? { body } : {}) });
+    }
     const headers = new Headers(init?.headers);
     for (const [k, v] of Object.entries({ Host: self, Origin: `http://${self}`, "Sec-Fetch-Site": "same-origin", Cookie: `${AUTH_COOKIE}=${sovaToken()}` })) headers.set(k, v);
     if (init?.body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
@@ -1325,6 +1495,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
     return d;
   };
   return {
+    requests,
     makeForm: (spec) => {
       const own = formOptions?.(spec) ?? {};
       // Item 134: a condition fact's answer (set by prepareConditions through setFact) is the form's outside answer.
@@ -1355,6 +1526,14 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
       // Missing really means missing: every file the store reads goes, its older fallback file too.
       const legacy = STORE_OWNERS[d.store]?.legacy;
       if (legacy) rmSync(join(agentDir, legacy.file), { force: true });
+      // Item 162: a store that mirrors this setting goes with it too (Profiles' default profile is mirrored into
+      // mode.json, defaults.json and subagent-profiles-default.json), or the server still derives the removed value
+      // from the mirror and the next save sends nothing.
+      for (const store of Object.values(STORES) as { file: string; mirror?: { of?: string } }[]) {
+        if (store.mirror?.of !== id) continue;
+        const file = r2StoreFile(agentDir, store.file, rowKey);
+        if (file) rmSync(file, { force: true });
+      }
     },
     samplesOf: (id) => ((OWNERS as Record<string, { samples?: unknown[] } | undefined>)[id]?.samples ?? []) as readonly unknown[],
     legacyOf: (decl) => STORE_OWNERS[decl.store]?.legacy ?? null,
@@ -1469,7 +1648,8 @@ function installBrowserStorage(): void {
 export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormSpec<any>[] | FormSpec<any>, opts: R2SuiteOptions = {}): Promise<void> {
   const specs = Array.isArray(forms) ? forms : [forms];
   const page = opts.page ?? (PAGES[screen] as unknown as Page<Screen>);
-  const world = opts.world ?? (await defaultWorld(specs, opts.formOptions));
+  const base = opts.world ?? (await defaultWorld(specs, opts.formOptions));
+  const world: R2World = opts.editParts ? { ...base, editParts: opts.editParts } : base;
   const rows = drawnRows(page);
   const editors = editorSettings(page);
   /** Drawn by a row, or inside a screen's own editor over its field binding: either way its form saves it. */
@@ -1492,7 +1672,9 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
     test(`${screen}: every declared setting is drawn, and every drawn row has a generated suite or a named exemption`, () => {
       const undrawn = declared.filter((d) => !drawn(d.id) && r2Exception(d) === null).map((d) => d.id);
       assert.deepEqual(undrawn, [], `${screen}: settings declared with no row on its page and no exemption`);
-      const noForm = declared.filter((d) => drawn(d.id) && r2Exception(d) === null && !formOf(d.id)).map((d) => d.id);
+      const noForm = declared
+        .filter((d) => drawn(d.id) && !formOf(d.id) && (r2Exception(d) === null || (d.parts ?? []).some((p) => p.edit !== undefined)))
+        .map((d) => d.id);
       assert.deepEqual(noForm, [], `${screen}: drawn settings with no form (their save function is missing)`);
       const unknown = [...rows].filter((id) => !declOf(id)).map(String);
       assert.deepEqual(unknown, [], `${screen}: drawn rows that are no declared setting`);
@@ -1503,11 +1685,10 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
 
     for (const decl of declared) {
       if (!drawn(decl.id)) continue;
-      if (r2Exception(decl)) continue;
       const spec = formOf(decl.id);
       if (!spec) continue; // the coverage test names it
       for (const c of R2_CHECKS) {
-        if (!r2Applies(c, decl, world)) continue;
+        if (!r2RunsCheck(decl, c, world)) continue;
         test(c.title(decl.id as SettingOnlyId), async () => {
           await c.run(decl, spec, world);
         });

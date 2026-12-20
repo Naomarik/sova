@@ -86,6 +86,28 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     assert.match(out, /<select[^>]*\sdisabled[^>]*id="setting-memory\.fallback-effort"/);
   });
 
+  test("item 165: copy.words.backends orders the Backend select in the screen's plain-data order and starts a blank row on its first backend; unlisted backends follow in the server's order", async () => {
+    const piFirst = [
+      { id: "pi" as const, label: "pi", efforts: ["off", "low", "high"] },
+      { id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] },
+    ];
+    await loadDelegateCatalog(async () => ({ backends: [...OPTIONS.backends].reverse() }), async () => ({ backends: piFirst }));
+    try {
+      const field = await bindForTest("memory.fallback", { stored: null });
+      const backendOptions = (out: string) => [...out.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map((m) => `${m[1]}:${m[2]}`);
+      const plain = html(() => rows.ModelRow({ field, copy: { picker: "worker" } }));
+      assert.deepEqual(backendOptions(plain).slice(0, 2), ["pi:pi", "claude-code:Claude Code"], "left out, the server's order (pi first)");
+      assert.match(plain, /<option value="pi" selected>pi<\/option>/, "a blank row starts on the server's first backend");
+      const ordered = html(() => rows.ModelRow({ field, copy: { picker: "worker", words: { backends: ["claude-code", "pi"] } } }));
+      assert.deepEqual(backendOptions(ordered).slice(0, 2), ["claude-code:Claude Code", "pi:pi"], "copy.words.backends orders the Backend select (master's summary line [claude-code, pi])");
+      assert.match(ordered, /<option value="claude-code" selected>Claude Code<\/option>/, "a blank row starts on the screen's first backend");
+      const one = html(() => rows.ModelRow({ field, copy: { picker: "worker", words: { backends: ["claude-code"] } } }));
+      assert.deepEqual(backendOptions(one).slice(0, 2), ["claude-code:Claude Code", "pi:pi"], "a backend the screen doesn't list follows the listed ones in the server's order");
+    } finally {
+      await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: BACKENDS }));
+    }
+  });
+
   test("changed, problem and disabled-with-why: Changed word, one sentence wired to the selects, all wait with the reason", async () => {
     const changedField = await bindForTest("memory.summarizer", { stored: haiku, picked: sonnet });
     assert.equal(changedField.dirty(), true);
@@ -121,6 +143,54 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     picker: "worker" as const,
     none: { form: "switch" as const, label: "Fallback", offLine: "No fallback: when the primary can't run, summaries wait until it can." },
   };
+
+  test("item 170/170b: until the read lands a none row draws NO none control (no switch or cards) and NO picker; it draws the read value once the read lands", async () => {
+    let release!: (read: { values: Record<string, unknown> }) => void;
+    const spec: FormSpec<any> = {
+      screen: "summaries",
+      label: "Summaries",
+      save: "staged",
+      settings: ["summaries.titles-fallback"],
+      read: () => new Promise((r) => (release = r)),
+      write: async (_t, next) => ({ ok: true, read: { values: next } }),
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    const loading = form.load();
+    const switchCopy = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
+    const cardsCopy = { picker: "worker" as const, none: { none: { label: "None" }, some: { label: "A model" } } };
+    for (const [name, copy] of [["switch", switchCopy], ["cards", cardsCopy]] as const) {
+      const reading = html(() => rows.ModelRow({ field: form.field("summaries.titles-fallback" as never), copy }));
+      assert.match(reading, /aria-busy="true"/, `${name}: the row is busy while its form reads`);
+      assert.match(reading, /<legend class="field-label">Fallback<\/legend>/, `${name}: the row's label may stay while reading`);
+      assert.doesNotMatch(reading, /role="switch"|type="checkbox"|type="radio"/, `${name}: NO none control (switch or cards) before the read lands`);
+      assert.doesNotMatch(reading, /#none"/, `${name}: no none control is marked`);
+      assert.doesNotMatch(reading, /data-item="summaries\.titles-fallback#model"/, `${name}: no picker before the read lands`);
+      assert.doesNotMatch(reading, /<select/, `${name}: no picker select is drawn`);
+    }
+    release({ values: { "summaries.titles-fallback": { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" } } });
+    await loading;
+    const field = form.field("summaries.titles-fallback" as never);
+    const loaded = html(() => rows.ModelRow({ field, copy: switchCopy }));
+    const sw2 = /<input[^>]*type="checkbox"[^>]*role="switch"[^>]*>/.exec(loaded)?.[0] ?? "";
+    assert.match(sw2, /\schecked/, "once read, a held model shows the switch on");
+    assert.match(loaded, /data-item="summaries\.titles-fallback#model"/, "and the picker is drawn");
+    const loadedCards = html(() => rows.ModelRow({ field, copy: cardsCopy }));
+    assert.match(loadedCards, /role="radiogroup"/, "once read, the cards form draws its cards");
+    assert.match(loadedCards, /data-item="summaries\.titles-fallback#model"/, "and its picker is drawn");
+  });
+
+  test("item 164: copy.hideLabel draws a model row's legend visually hidden for its name, so the none switch label is the one visible name; left out, the legend shows", async () => {
+    const field = await bindForTest("summaries.titles-fallback", { stored: null });
+    const copy = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
+    const shown = html(() => rows.ModelRow({ field, copy }));
+    assert.match(shown, /<legend class="field-label">Fallback<\/legend>/, "left out, the row's legend shows");
+    assert.match(shown, /<span class="toggle-title">Fallback<\/span>/);
+    const hidden = html(() => rows.ModelRow({ field, copy: { ...copy, hideLabel: true } }));
+    assert.match(hidden, /<legend class="visually-hidden">Fallback<\/legend>/, "the legend is read aloud for the row's accessible name");
+    assert.doesNotMatch(hidden, /<legend class="field-label"/, "no visible legend is drawn");
+    assert.match(hidden, /<span class="toggle-title">Fallback<\/span>/, "the switch's label is the one visible name");
+    assert.match(hidden, /data-item="summaries\.titles-fallback#none"/, "the row keeps its marks");
+  });
 
   test("fallback switch off while none is held: the switch is <id>#none, unchecked, the off line is drawn, the picker hidden", async () => {
     const field = await bindForTest("memory.fallback", { stored: null });
@@ -161,6 +231,37 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     rows.chooseNone(none, "none", (v: boolean) => (choosing = v));
     assert.equal(choosing, false);
     assert.equal(none.dirty(), false, "off at none stages nothing");
+  });
+
+  test("item 163: chooseNone stages a switch seed on some; fillNoneSeed fills its templates or throws naming the seed field", async () => {
+    const seeded = await bindForTest("memory.fallback", { stored: null });
+    let choosing = false;
+    rows.chooseNone(seeded, "some", (v: boolean) => (choosing = v), { backend: "claude-code", model: "", effort: "" });
+    assert.equal(choosing, true);
+    assert.deepEqual(seeded.value(), { backend: "claude-code", model: "", effort: "" });
+    assert.equal(seeded.dirty(), true, "the seed is staged, not a half-made value");
+    assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, { backend: "claude-code" }), { backend: "claude-code", model: "", effort: "" });
+    assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "pi", model: "{m}", effort: "high" }, { m: "zai/glm-5.3" }), { backend: "pi", model: "zai/glm-5.3", effort: "high" });
+    assert.deepEqual(rows.fillNoneSeed("decisions.fallback", { backend: "claude-code" }, undefined), { backend: "claude-code", model: "", effort: "" }, "item 169: a literal seed needs no values map");
+    assert.equal(rows.fillNoneSeed("memory.fallback", undefined, {}), undefined);
+    assert.throws(() => rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, {}), /memory\.fallback's seed backend needs a value for \{backend\}/);
+  });
+
+  test("item 163: a switch seed renders on a worker picker and is refused on another picker", async () => {
+    const field = await bindForTest("memory.fallback", { stored: null });
+    const out = html(() =>
+      rows.ModelRow({ field, copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "{backend}" } } } }),
+    );
+    assert.match(out, /data-item="memory\.fallback#none"/);
+    assert.throws(
+      () => rows.ModelRow({ field, copy: { picker: "ref", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "pi" } } } }),
+      /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
+    );
+    // Item 169: the cards none carries the same seed and refuses another picker too.
+    assert.throws(
+      () => rows.ModelRow({ field, copy: { picker: "ref", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "pi" } } } }),
+      /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
+    );
   });
 
   test("none cards holding none: None (#none) and A model (#model) cards, None checked and the picker hidden", async () => {

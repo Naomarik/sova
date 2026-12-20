@@ -13,13 +13,14 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
-import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
+import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, NeedsWriteDrawer, NeedsWriteDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import { conditionValue } from "../../../shared/settings/decl-runtime";
+import type { Condition, Decl, Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
-import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/action-state";
+import { clearActionConfirms, clearActionErrors, sentence } from "../../lib/settings-kit/action-state";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
@@ -27,8 +28,6 @@ import { ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading,
 
 export type { OfferRead } from "../../../shared/settings-kit";
 
-/** A reason as one sentence. */
-const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 /** The kit's own sentences on a form's banners, where a screen says none of its own (R1 finds each inside its banner). */
 export const FORM_SENTENCES = {
@@ -193,7 +192,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer; needsWrite?: NeedsWriteDrawer };
   /**
    * Folds forced open by key (item 68): a folded section's id, or `<section id>/<index>` for a folded group. R1's
    * named states pass the folds their open state draws; a screen rarely needs it.
@@ -205,11 +204,21 @@ export interface PageViewProps<S extends Screen> {
   actions?: Readonly<Record<string, PageAction>>;
 }
 
+/** The one form of `forms` that holds `id`, if any. */
+const formOf = (forms: readonly FormBinding<any>[], id: string): FormBinding<any> | undefined => forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+
 /** The field of `id` from the one form that holds it. */
 export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): FieldBinding<unknown> {
-  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+  const form = formOf(forms, id);
   if (!form) throw new Error(`settings kit: ${id} is drawn but in none of the screen's forms`);
   return form.field(id);
+}
+
+/** A page item's drawer by key; a page drawing it without its drawer throws naming the prop and the item, never a silent blank. */
+function drawerOf<K extends keyof NonNullable<PageViewProps<Screen>["rowDrawers"]>>(drawers: PageViewProps<Screen>["rowDrawers"], key: K, id: string): NonNullable<NonNullable<PageViewProps<Screen>["rowDrawers"]>[K]> {
+  const drawer = drawers?.[key];
+  if (!drawer) throw new Error(`PageView needs rowDrawers.${key} for ${id}`);
+  return drawer as never;
 }
 
 /**
@@ -223,25 +232,31 @@ function Row(props: {
   offer?: OfferRead;
   drawers?: PageViewProps<Screen>["rowDrawers"];
   values?: (value: unknown) => Readonly<Record<string, string>>;
+  page?: RowDrawerProps["page"];
 }): JSX.Element {
-  const kind = props.field.decl.kind;
-  if (kind === "model" || kind === "list") {
-    const drawer = props.drawers?.[kind];
-    if (!drawer) throw new Error(`PageView needs rowDrawers.${kind} for ${props.field.decl.id}`);
-    const Drawer = drawer as unknown as Component<RowDrawerProps>;
-    return <Drawer field={props.field} copy={props.copy} offer={props.offer} />;
+  const field = props.field;
+  const d = field.decl;
+  const id = d.id;
+  const kind = d.kind;
+  const copy = props.copy as { as?: string; unlimited?: unknown; after?: unknown; repairOnBlur?: unknown; picker?: string } | undefined;
+  // The rows the screen draws itself: model rows (items 138/158/168: a model row routes by copy.picker to modelWorker
+  // or modelPick, falling back to model; none of them throws naming rowDrawers.model), list rows (138), a number row
+  // with ∞ Unlimited, an after view or repair on blur (items 70/71/66), and a choice drawn as a select or with options
+  // from another setting's live value (items 24/142/147). Without the screen's drawer PageView throws naming the prop
+  // and the setting, never drawing a silent blank row.
+  const drawers = props.drawers;
+  let drawer: RowDrawer | undefined;
+  if (kind === "model") {
+    drawer = copy?.picker === "worker" ? (drawers?.modelWorker ?? drawers?.model) : copy?.picker === "pick" ? (drawers?.modelPick ?? drawers?.model) : drawers?.model;
+    if (!drawer) throw new Error(`PageView needs rowDrawers.model for ${id}`);
+  } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after || copy?.repairOnBlur))) {
+    drawer = drawerOf(drawers, (kind === "number" ? "number" : "list") as "list", id) as RowDrawer;
+  } else if (kind === "choice" && (copy?.as === "select" || (d as { optionsFrom?: unknown }).optionsFrom !== undefined)) {
+    drawer = drawerOf(drawers, "select", id) as RowDrawer;
   }
-  // Items 24, 142 (147): a choice drawn as a select or with its options from another setting's live value is the
-  // screen's choice-select drawer; without it PageView throws, never a silent blank or card row.
-  if (kind === "choice") {
-    const copy = props.copy as { as?: string } | undefined;
-    const optionsFrom = (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined;
-    if (copy?.as === "select" || optionsFrom) {
-      const drawer = props.drawers?.select;
-      if (!drawer) throw new Error(`PageView needs rowDrawers.select for ${props.field.decl.id}`);
-      const Drawer = drawer as unknown as Component<RowDrawerProps>;
-      return <Drawer field={props.field} copy={props.copy} values={props.values} />;
-    }
+  if (drawer !== undefined) {
+    const Drawer = drawer as unknown as Component<RowDrawerProps>;
+    return <Drawer field={field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
   }
   const p = props as never;
   switch (kind) {
@@ -254,7 +269,7 @@ function Row(props: {
     case "text":
       return TextRow(p);
     default:
-      throw new Error(`settings kit: ${props.field.decl.id} is a ${kind}: an editor draws it, never a row`);
+      throw new Error(`settings kit: ${id} is a ${kind}: an editor draws it, never a row`);
   }
 }
 
@@ -262,6 +277,12 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   const item = props.item as PageItem<Screen>;
   const forms = props.view.forms;
   const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
+  if ("modelThinking" in item) {
+    // Item 69: one picker over a model setting and its thinking sibling; the screen's own model-thinking drawer draws it.
+    const mt = item.modelThinking as { model: SettingOnlyId; thinking: SettingOnlyId; copy?: ModelThinkingCopy };
+    const Drawer = drawerOf(props.view.rowDrawers, "modelThinking", mt.model) as unknown as Component<ModelThinkingDrawerProps>;
+    return addressed(<Drawer model={fieldOf(forms, mt.model)} thinking={fieldOf(forms, mt.thinking)} copy={mt.copy} />);
+  }
   if ("row" in item)
     return addressed(
       <Row
@@ -270,6 +291,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
         offer={props.view.offer}
         drawers={props.view.rowDrawers}
         values={props.view.values?.[item.row]}
+        page={props.view}
       />,
     );
   if ("fact" in item) {
@@ -277,22 +299,18 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
     // Item 151 trim: a page fact row is its own drawer module (FACT_ROW_DRAWER), so the shared page chunk carries none
     // of it; without the drawer PageView throws, never a silent blank row.
-    const drawer = props.view.rowDrawers?.fact;
-    if (!drawer) throw new Error(`PageView needs rowDrawers.fact for ${item.fact}`);
-    const Drawer = drawer as unknown as Component<{ fact: FactBinding; hint?: string }>;
+    const Drawer = drawerOf(props.view.rowDrawers, "fact", item.fact) as unknown as Component<{ fact: FactBinding; hint?: string }>;
     return addressed(<Drawer fact={fact} hint={item.hint} />);
   }
   if ("button" in item) {
     const action = props.view.actions?.[item.button];
     if (!action || !("press" in action)) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the button ${item.button}, which the screen doesn't bind`);
-    const Drawer = props.view.rowDrawers?.button as Component<ButtonItemDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.button for ${item.button}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "button", item.button) as unknown as Component<ButtonItemDrawerProps>;
     return addressed(<Drawer action={action as ButtonBinding} hint={item.hint} />);
   }
   if ("group" in item) {
     // Item 68 trim: a group (and its fold) is the screen's group drawer (GROUP_DRAWER); missing throws naming the prop.
-    const Drawer = props.view.rowDrawers?.group as Component<GroupDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.group for ${props.path}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "group", props.path) as unknown as Component<GroupDrawerProps>;
     const head = item.group as string | { switch: string };
     const switchId = typeof head === "object" && head !== null ? (head as { switch: string }).switch : undefined;
     const where = pageWhereTag(
@@ -315,13 +333,11 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     );
   }
   if ("view" in item) {
-    const draw = props.view.views?.[item.view];
-    if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
     const when = item.when;
     // A view's own page condition (item 115): hidden (drawing nothing) while it fails.
     return addressed(
       <Show when={when === undefined || (pageSectionWorld(props.view).holds?.(when) ?? true)}>
-        {draw({ forms, reading: pageReading(forms) })}
+        {viewOf(props.view.page.screen, props.view.views, item.view, forms, pageReading(forms)) as JSX.Element}
       </Show>,
     );
   }
@@ -331,8 +347,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   }
   if ("reset" in item) {
     // Item 68 trim: a reset item's button is its own drawer module (RESET_ITEM_DRAWER); no drawer throws, never silent.
-    const Drawer = props.view.rowDrawers?.reset as Component<ResetDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.reset for ${item.part ?? item.label}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "reset", item.part ?? item.label) as unknown as Component<ResetDrawerProps>;
     return addressed(<Drawer screen={props.view.page.screen} label={item.label} part={item.part} fields={item.reset.map((id) => fieldOf(forms, id))} />);
   }
   throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit doesn't draw yet (${Object.keys(item)[0]})`);
@@ -358,7 +373,7 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
 function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly FormBinding<any>[]): boolean {
   const c = decl.visibleWhen;
   if (!c) return true;
-  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(c.setting));
+  const form = formOf(forms, c.setting);
   if (!form) return true;
   const field = form.field(c.setting as SettingOnlyId);
   return field.shown() && same(conditionValue(c, field.value()), c.equals);
@@ -372,13 +387,13 @@ function declarationShown(decl: { visibleWhen?: Condition }, forms: readonly For
 function pageSectionWorld(view: PageViewProps<any>): SectionWorld {
   /** What a condition names: a form's draft value, or the screen's probe answer for a fact. */
   const valueOf = (id: string): unknown => {
-    const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+    const form = formOf(view.forms, id);
     return form ? form.field(id as SettingOnlyId).value() : view.probe?.(id);
   };
   return {
     holds: (when: PageCondition) => pageConditionHolds(when, valueOf(when.setting)),
     shown: (id) => {
-      const form = view.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+      const form = formOf(view.forms, id);
       if (form) return form.field(id as SettingOnlyId).shown();
       const fact = view.facts?.[id];
       if (fact) return declarationShown(fact.decl, view.forms);
@@ -395,16 +410,20 @@ const pageSyncing = (view: PageViewProps<any>): Syncing => view.syncing ?? (() =
 
 /** A declaration the page draws, by id: a form's field, a bound fact or a bound action. */
 function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
-  for (const f of view.forms) if ((f.spec.settings as readonly string[]).includes(id)) return f.field(id as SettingOnlyId).decl;
+  const f = formOf(view.forms, id);
+  if (f) return f.field(id as SettingOnlyId).decl;
   const action = view.actions?.[id];
   return view.facts?.[id]?.decl ?? (action ? ("of" in action.decl ? action.decl.of : action.decl) : undefined);
 }
 
 /** The page's settings declarations, for the screen head's scope (screenScope counts settings only). */
-function pageDecls(view: PageViewProps<any>): Decl[] {
-  const out: Decl[] = [];
-  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) out.push(f.field(id as SettingOnlyId).decl);
-  return out;
+const pageDecls = (view: PageViewProps<any>): Decl[] => view.forms.flatMap((f) => (f.spec.settings as readonly string[]).map((id) => f.field(id as SettingOnlyId).decl));
+
+/** One of the screen's views by name (item 59's suffix, item 74's intro, a view item): throws when the screen doesn't draw it. */
+export function viewOf(screen: Screen, views: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>> | undefined, name: string, forms: readonly FormBinding<any>[], reading: () => boolean): unknown {
+  const draw = views?.[name];
+  if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${name}, which the screen doesn't draw`);
+  return draw({ forms, reading });
 }
 
 /** A derived where tag as PageView draws it (item 21): omitted when it is the screen head's own place. */
@@ -423,16 +442,17 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   const where = () => pageWhereTag(props.view, sectionWhere(s.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)));
   // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
   // drawn without a title, and a name the screen doesn't supply throws as any named view does.
-  const suffix = () => {
-    if (s.suffix === undefined) return null;
-    const draw = props.view.views?.[s.suffix];
-    if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${s.suffix}, which the screen doesn't draw`);
-    return draw({ forms: props.view.forms, reading: pageReading(props.view.forms) });
+  const suffix = (): JSX.Element | null => (s.suffix === undefined ? null : (viewOf(screen, props.view.views, s.suffix, props.view.forms, pageReading(props.view.forms)) as JSX.Element));
+  // Item 75: the section's head reset (Section.reset), drawn in the section's head by the screen's reset drawer.
+  const headReset = (): JSX.Element | null => {
+    const r = s.reset;
+    if (!r) return null;
+    const Drawer = drawerOf(view.rowDrawers, "reset", r.part ?? r.label) as unknown as Component<ResetDrawerProps>;
+    return <Drawer screen={screen} label={r.label} part={r.part} fields={r.settings.map((id) => fieldOf(view.forms, id))} />;
   };
   // Item 68: a folded section is the screen's fold drawer (FOLD_DRAWER; a fold without it throws naming the prop).
   if (s.fold) {
-    const Drawer = props.view.rowDrawers?.fold as Component<FoldDrawerProps> | undefined;
-    if (!Drawer) throw new Error(`PageView needs rowDrawers.fold for ${s.id}`);
+    const Drawer = drawerOf(props.view.rowDrawers, "fold", s.id) as unknown as Component<FoldDrawerProps>;
     return (
       <Show when={!hidden()}>
         <Drawer
@@ -443,7 +463,16 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
           fold={s.fold}
           section={s as Section<any>}
           where={where()?.word}
-          head={props.line ? () => <ReadLine screen={screen} loading={props.line!()} /> : undefined}
+          head={
+            props.line || s.reset
+              ? () => (
+                  <>
+                    {props.line ? <ReadLine screen={screen} loading={props.line()} /> : null}
+                    {headReset()}
+                  </>
+                )
+              : undefined
+          }
           renderItems={(items, prefix) => <For each={items as readonly PageItem<Screen>[]}>{(it, i) => <Item item={it} view={view} sectionId={s.id} path={`${prefix}/${i()}`} />}</For>}
           prefix={s.id}
         />
@@ -459,13 +488,22 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   return (
     <Show when={!hidden()}>
       <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
-        <Show when={s.title || props.line}>
+        <Show when={s.title || props.line || s.reset}>
           <div class="sec-head">
-            <Show when={props.line} fallback={title(s.title!)}>
+            <Show
+              when={props.line}
+              fallback={
+                <div class="cluster">
+                  {s.title ? title(s.title) : null}
+                  {headReset()}
+                </div>
+              }
+            >
               {(line) => (
                 <div class="cluster">
                   <Show when={s.title}>{(t) => title(t())}</Show>
                   <ReadLine screen={screen} loading={line()()} />
+                  {headReset()}
                 </div>
               )}
             </Show>
@@ -539,7 +577,7 @@ export function rowSaysRefusal<S extends Screen>(page: Page<S>, forms: readonly 
   const item = items(page.sections.flatMap((s) => s.items)).find((it) => "row" in it && it.row === id);
   if (!item || !("row" in item)) return false;
   if (!(item.copy as { refused?: string } | undefined)?.refused) return false;
-  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+  const form = formOf(forms, id);
   return form ? form.field(id as never).shown() : false;
 }
 
@@ -602,6 +640,9 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const view = props as unknown as PageViewProps<S>;
   const screen = view.page.screen;
   const loading = pageReading(view.forms);
+  // Item 74: the intro line is the page's `intro`, or the text of the view its `introView` names (a line that follows
+  // the screen's live data); a name the screen doesn't draw throws as any named view does.
+  const introText = (): unknown => (view.page.introView === undefined ? view.page.intro : viewOf(screen, view.views, view.page.introView, view.forms, loading));
   // Item 132: the page's one "Not read yet." line goes to the first section that isn't hidden by its condition (a
   // hidden first section must not take the line with it).
   const firstShown = (): number => {
@@ -617,16 +658,22 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
     onMount(() => endVisit(view.forms, pageActions()));
     onCleanup(() => endVisit(view.forms, pageActions()));
   }
+  /** Item 50(b): the screen's drawer draws a form's needs-write banner; required only while some form says it needs one. */
+  const needsWriteBanners = (): JSX.Element => {
+    if (!view.forms.some((f) => f.needsWrite() !== null)) return null;
+    const Drawer = drawerOf(view.rowDrawers, "needsWrite", "page") as unknown as Component<NeedsWriteDrawerProps>;
+    return <Drawer screen={screen} forms={view.forms} />;
+  };
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
-      <Show when={view.page.intro}>
-        {(intro) => (
-          <p class="settings-intro" data-item={`frame:${screen}#intro`}>
-            {intro()}
-          </p>
-        )}
+      <Show when={view.page.introView !== undefined || view.page.intro}>
+        <p class="settings-intro" data-item={`frame:${screen}#intro`}>
+          {introText() as JSX.Element}
+        </p>
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
+      {/* Item 50(b): a form whose read says it needs a write shows the screen's drawer banner above the sections. */}
+      {needsWriteBanners()}
       {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
         <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === firstShown() ? loading : undefined} />}</For>

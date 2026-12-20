@@ -7,7 +7,8 @@
 import { latestClaude } from "../../pi-config/extensions/claude-code/catalog.ts";
 import type { SummarizerChoice, WorkerChoice } from "../protocol";
 import { TITLE_RULES } from "../session-title-limits";
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** The title sweep (server/session-autotitle.ts), read at each run; the timer takes a new interval from its next run. */
 const SWEEP: Followers = [{ context: "titles", when: "next-sweep", by: ["server/session-autotitle.ts"] }];

@@ -327,7 +327,7 @@ async function bannerCheck(
     ready: (await state({}, null)).out,
     readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: await Promise.all(specs.map((_, i) => state({ write: "fail" }, i))),
-    partial: await state({ write: "partial" }, 0),
+    partials: [await state({ write: "partial" }, 0)],
     savedWithNotes: await state({ write: "notes" }, 0),
   });
 }
@@ -378,7 +378,7 @@ test("item 72: R1 reads a form's savePartial sentence on a save that landed in p
   const base = {
     ready: empty,
     readFailed: { out: empty, sentences: [] },
-    partial: { out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} one part. ${sentences.savePartial}</div>`, sentences, immediate: false },
+    partials: [{ out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} one part. ${sentences.savePartial}</div>`, sentences, immediate: false }],
     savedWithNotes: { out: empty, sentences, immediate: false },
   };
   const failedSays = bannerProblems("alignment", {
@@ -527,7 +527,7 @@ test("item 85: R1 requires ONE load-error banner for the page, titled by readFai
     ready: empty,
     readFailed: { out: readOut, sentences, ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: [],
-    partial: { out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false },
+    partials: [{ out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false }],
     savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences[0]!.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences: sentences[0]!, immediate: false },
   });
   assert.deepEqual(bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed."), pageTitle)), [], "one banner saying the page's title passes");
@@ -702,7 +702,7 @@ test("R1 over composites: a form's check across a composite's parts is said unde
 test("R1 over an immediate composite: its failed change is said on the edited part's row (<id>#<key>#failed) or on the editor root (<id>#failed)", async () => {
   const { r1, fx, screen, specs, draw } = await compositeScreen("extensions", "trust-rows");
   const banners = (state: import("./settings-kit/r1.test.helper").FormState) =>
-    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partial: state, savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
+    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partials: [state], savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
   for (const [variant, as, mark] of [
     ["part rows", asDrawn, `${fx.TRUST}#browser#failed`],
     ["root only", rootOnly(fx.TRUST), `${fx.TRUST}#failed`],
@@ -886,7 +886,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
       sentences: [],
     },
     saveFailed: [failed],
-    partial,
+    partials: [partial],
     savedWithNotes: state(notes),
   });
   // A row says it: role alert under <setting>#refused with the reason's sentence, and the banner keeps its title alone.
@@ -1007,6 +1007,40 @@ test("item 120: R1 checks a part-pick button's accessible name against the edito
   assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(raw)]), []);
 });
 
+test("desk 6 S1: R1 accepts a part-pick button named by the editor's plain-data item template filled in, and refuses any other text", async () => {
+  const { partPickProblems, filledTemplateMatches } = await import("./settings-kit/r1.test.helper");
+  assert.equal(filledTemplateMatches("Remove {name}", "Remove Get Things Moving"), true, "a {…} item template matches its filled words");
+  assert.equal(filledTemplateMatches("Remove {name}", "Remove"), false, "the placeholder must be filled");
+  assert.equal(filledTemplateMatches("Remove {name}", "Delete Get Things Moving"), false, "other text is not the template filled");
+  assert.equal(filledTemplateMatches("Remove {name}", "Remove {name}"), false, "the unfilled template doesn't match");
+  assert.equal(filledTemplateMatches("Use This Model", "Use This Model"), true, "a copy word with no placeholder is an exact match");
+  assert.equal(filledTemplateMatches("Use This Model", "Use Model"), false);
+  assert.equal(filledTemplateMatches("Enable <provider>", "Enable Some Provider"), true, "item 93's <…> templates still match");
+  const page = { screen: "overseer", sections: [{ id: "quick", items: [{ editor: "quick", settings: ["overseer.quick-actions"], copy: { remove: "Remove {name}", edit: "Edit {name}", done: "Done" } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="quick">${body}</div>`;
+  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+  // The filled template as visible text names the button (master's "Remove Get Things Moving").
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving"))]), []);
+  // Or as aria-label with short visible words.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#edit", "Edit", "Edit Get Things Moving"))]), []);
+  // A copy word with no placeholder still matches exactly.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#done", "Done"))]), []);
+  // Any other text is red, as is an unfilled template.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove"))]), [
+    'overseer.quick-actions#remove: named "Remove", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Delete Get Things Moving"))]), [
+    'overseer.quick-actions#remove: named "Delete Get Things Moving", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+  // The aria-label is the accessible name, not the visible text: an aria-label that isn't the template filled is red.
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving", "Delete This One"))]), [
+    'overseer.quick-actions#remove: named "Delete This One", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+  assert.deepEqual(partPickProblems("overseer", page as never, [editor(button("overseer.quick-actions#remove", "Remove Get Things Moving", "Remove {name}"))]), [
+    'overseer.quick-actions#remove: named "Remove {name}", not the plain-data label "Remove {name}" in the copy of the editor quick',
+  ]);
+});
+
 test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
   const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
@@ -1061,6 +1095,41 @@ test("item 52: R1 checks a declared part button's words against its declaration'
   // A declared part's mark with no button inside is red; a mark that is no declared part isn't this check's.
   assert.deepEqual(partLabelProblems("general", ['<span data-item="general.check-now#cancel">Cancel</span>'], [decl]), ["general.check-now#cancel: draws no button for the declared part (Cancel)"]);
   assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#other", "Whatever")], [decl]), []);
+});
+
+test("item 156: R1 checks a composite edit action's button words against its declared part label or a declared variant", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { settingsList } = await import("../../shared/settings/index");
+  const decls = settingsList();
+  const btn = (mark: string, label: string) => `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}">${label}</button></div>`;
+  // Profiles' own declarations: New Profile and Add Fallback (its variant Remove Fallback: one flipping button).
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.yours#new", "New Profile")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.yours#new", "Add Profile")], decls), [
+    'profiles.yours#new: named "Add Profile", not the declared part label "New Profile"',
+  ]);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Change Fallback")], decls), [
+    'profiles.helpers#fallback: named "Change Fallback", not the declared part label "Add Fallback" (or a declared variant: Remove Fallback)',
+  ]);
+});
+
+test("item 160: R1 checks a declared edit variant draws its own label, and a variant the part declares", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { settingsList } = await import("../../shared/settings/index");
+  const decls = settingsList();
+  const btn = (mark: string, label: string, variant?: string) =>
+    `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}"${variant !== undefined ? ` data-edit-variant="${variant}"` : ""}>${label}</button></div>`;
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback", "remove")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "add")], decls), []);
+  // The drawn variant's label must be that variant's own label, not the other's.
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "remove")], decls), [
+    'profiles.helpers#fallback: named "Add Fallback", not the declared variant "remove" label "Remove Fallback"',
+  ]);
+  // A variant id the part doesn't declare is red.
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "bogus")], decls), [
+    'profiles.helpers#fallback: draws variant "bogus", not a declared variant of the part',
+  ]);
 });
 
 test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
@@ -1436,4 +1505,99 @@ test("item 150: R1's reading rules skip registered view-only local inputs too, b
   // An entry whose file doesn't draw the literal input, or whose why is blank, skips nothing.
   assert.equal(isLocalButton(local, REG, () => `<SearchField label="X" data-local="Other" />`), false);
   assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
+});
+
+test("item 75: R1 checks a hideLabel text row draws its label visually hidden and keeps its name; a visible label, or a hidden one without hideLabel, is red", async () => {
+  const { hideLabelProblems, rowNameOf } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: unknown) => ({ screen: "overseer", sections: [{ id: "notes", items: [{ row: "overseer.notes", copy }] }] }) as never;
+  const visible = '<div class="row-text" data-item="overseer.notes"><div class="field settings-field"><label class="field-label" for="setting-overseer.notes">Standing notes</label><textarea id="setting-overseer.notes"></textarea></div></div>';
+  const hidden = '<div class="row-text" data-item="overseer.notes"><div class="field settings-field"><label class="visually-hidden" for="setting-overseer.notes">Standing notes</label><textarea id="setting-overseer.notes"></textarea></div></div>';
+  assert.deepEqual(hideLabelProblems(hidden, page({ hideLabel: true })), []);
+  assert.equal(rowNameOf(hidden, hidden), "Standing notes", "the visually hidden label still names the row");
+  assert.deepEqual(hideLabelProblems(visible, page({ hideLabel: true })), [
+    "overseer.notes: a hideLabel text row draws a visible label",
+    "overseer.notes: a hideLabel text row keeps no visually-hidden label for its name",
+  ]);
+  assert.deepEqual(hideLabelProblems(visible, page({})), []);
+  assert.deepEqual(hideLabelProblems(hidden, page({})), ["overseer.notes: a text row without hideLabel draws its label visually hidden"]);
+});
+
+test("item 164: R1 checks a model row's hidden legend (copy.hideLabel) and that its visible name is drawn once; the legend beside a repeating switch label is twice", async () => {
+  const { hideLabelProblems, rowNameOf } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: unknown) => ({ screen: "summaries", sections: [{ id: "titles", items: [{ row: "summaries.titles-fallback", copy }] }] }) as never;
+  const row = (legend: string) =>
+    `<fieldset class="field picker row-model" data-item="summaries.titles-fallback">${legend}<div class="row-none"><label class="toggle toggle-switch spread" data-item="summaries.titles-fallback#none"><span class="toggle-text"><span class="toggle-title">Fallback</span></span><span class="toggle-box" aria-hidden="true"></span></label></div><div class="picker-grid" data-item="summaries.titles-fallback#model"><select id="setting-summaries.titles-fallback-backend"></select></div></fieldset>`;
+  const hidden = row('<legend class="visually-hidden">Fallback</legend>');
+  const shown = row('<legend class="field-label">Fallback</legend>');
+  const twice = 'summaries.titles-fallback: its visible name "Fallback" is drawn 2 times (a model row\'s none switch repeats the legend; set copy.hideLabel)';
+  assert.deepEqual(hideLabelProblems(hidden, page({ picker: "worker", hideLabel: true })), [], "a hideLabel model row's legend is visually hidden and the switch label is the one visible name");
+  assert.equal(rowNameOf(hidden, hidden), "Fallback", "the visually hidden legend still names the row");
+  assert.deepEqual(hideLabelProblems(shown, page({ picker: "worker" })), [twice], "a visible legend beside the repeating switch label draws the name twice");
+  assert.deepEqual(hideLabelProblems(shown, page({ picker: "worker", hideLabel: true })), [
+    "summaries.titles-fallback: a hideLabel model row draws a visible legend",
+    "summaries.titles-fallback: a hideLabel model row keeps no visually-hidden legend for its name",
+    twice,
+  ]);
+  assert.deepEqual(hideLabelProblems(hidden, page({ picker: "worker" })), ["summaries.titles-fallback: a model row without hideLabel draws its legend visually hidden"]);
+});
+
+test("item 171: beforeReadProblems skips an exclusive fold summary only when fold-view.tsx literally draws the marker with class fold-summary; R1 reds a disabled exclusive summary", async () => {
+  const { beforeReadProblems, exclusiveFoldProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+  const plain = '<button type="button" class="fold-summary sec-fold" aria-expanded="false" data-local="Fold">Fold</button>';
+  assert.equal(isLocalButton(/<button[^>]*>/.exec(plain)![0]), true, "a plain fold's summary is a registered view-only local button");
+  assert.deepEqual(beforeReadProblems(plain), []);
+  const exclusive = '<button type="button" class="fold-summary group-fold" aria-expanded="false" data-fold="exclusive">Providers</button>';
+  const tag = /<button[^>]*>/.exec(exclusive)![0];
+  assert.deepEqual(beforeReadProblems(exclusive), [], "the kit's exclusive fold summary stays usable while reading");
+  assert.deepEqual(beforeReadProblems(exclusive, undefined, () => null), [tag], "without the source drawing it, an exclusive marker is an unregistered control on before read");
+  assert.deepEqual(beforeReadProblems(exclusive, undefined, (f) => (f === "src/components/form/fold-view.tsx" ? '<button data-fold="exclusive">x</button>' : null)), [tag], "the marker without class fold-summary is not enough");
+  assert.deepEqual(beforeReadProblems(exclusive, undefined, (f) => (f === "src/components/form/fold-view.tsx" ? '<button class={`fold-summary ${cls}`} data-fold="exclusive">x</button>' : null)), []);
+  const off = '<button type="button" class="fold-summary group-fold" disabled data-fold="exclusive" aria-expanded="false">Providers</button>';
+  assert.deepEqual(exclusiveFoldProblems(off), [/<button[^>]*>/.exec(off)![0]], "an exclusive fold summary drawn while reading is red when disabled");
+  assert.deepEqual(exclusiveFoldProblems(exclusive), []);
+});
+
+test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", async () => {
+  const { sectionResetProblems } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;
+  const good =
+    '<section class="sec" data-section="q"><div class="sec-head"><div class="cluster"><h3 class="sec-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="sec-scope scope"></span></div></section>';
+  assert.deepEqual(sectionResetProblems("overseer", page, good), []);
+  const body =
+    '<section class="sec" data-section="q"><div class="sec-head"><h3 class="sec-title">Quick actions</h3></div><div class="sec-body"><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button">Reset to Defaults</button></div></div></section>';
+  assert.deepEqual(sectionResetProblems("overseer", page, body), [
+    "q: its head reset (overseer.quick-actions#reset) isn't drawn inside the section head",
+    'q: its head reset doesn\'t say "Reset to Defaults" in the section head',
+  ]);
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
+});
+
+test("item 71: R1 checks a number row's after mark carries the text of the view or fact it names", async () => {
+  const { afterProblems } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "overseer", sections: [{ id: "limits", items: [{ row: "overseer.running-at-once", copy: { after: "running-now" } }] }] } as never;
+  const row = '<div class="row-number" data-item="overseer.running-at-once"><input><span class="row-after" data-item="overseer.running-at-once#after">Now: 3 of 10 running.</span></div>';
+  const text = (name: string) => (name === "running-now" ? "Now: 3 of 10 running." : null);
+  assert.deepEqual(afterProblems("overseer", page, row, text), []);
+  assert.deepEqual(afterProblems("overseer", page, row.replace(' data-item="overseer.running-at-once#after"', ""), text), ["overseer.running-at-once: its after mark overseer.running-at-once#after isn't drawn"]);
+  assert.deepEqual(afterProblems("overseer", page, row.replace("3 of 10", "4 of 10"), text), ['overseer.running-at-once: its after mark doesn\'t carry the view\'s text "Now: 3 of 10 running." (drew "Now: 4 of 10 running.")']);
+  assert.deepEqual(afterProblems("overseer", page, row, () => null), ["overseer.running-at-once: names the after view or fact running-now, which the page doesn't draw"]);
+  const empty = '<div class="row-number" data-item="overseer.running-at-once"><input><span class="row-after" data-item="overseer.running-at-once#after"></span></div>';
+  assert.deepEqual(afterProblems("overseer", page, empty, () => ""), [], "a view that says nothing draws an empty after mark");
+  assert.deepEqual(afterProblems("overseer", page, row, () => ""), ['overseer.running-at-once: its after view said nothing, but the after mark draws "Now: 3 of 10 running."']);
+  assert.deepEqual(afterProblems("overseer", page, "", text), [], "a row not drawn in this state is checked in its own state");
+});
+
+test("item 66: R1 checks a number row's repair mark wraps its box only where copy asks for repair on blur", async () => {
+  const { repairProblems } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: Record<string, unknown> = {}) => ({ screen: "general", sections: [{ id: "a", items: [{ row: "general.recent-count", copy }] }] }) as never;
+  const repair = page({ repairOnBlur: { announce: "Recent shows {n} sessions." } });
+  const row = '<div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div>';
+  const wrapped = '<div data-item="general.recent-count#repair"><div class="row-number" data-item="general.recent-count"><input id="setting-general.recent-count"></div></div>';
+  assert.deepEqual(repairProblems(repair, wrapped), [], "the repair mark wraps the row's box");
+  assert.deepEqual(repairProblems(repair, row), ["general.recent-count: its repair mark general.recent-count#repair isn't drawn"]);
+  assert.deepEqual(repairProblems(repair, wrapped.replace("<input id=\"setting-general.recent-count\">", "")), ["general.recent-count: its repair mark general.recent-count#repair doesn't wrap its box"]);
+  assert.deepEqual(repairProblems(page(), wrapped), ["general.recent-count: draws a repair mark general.recent-count#repair but its copy has no repairOnBlur"]);
+  assert.deepEqual(repairProblems(page(), row), [], "a row without repairOnBlur draws no repair mark");
+  assert.deepEqual(repairProblems(repair, ""), [], "a row not drawn in this state is checked in its own state");
 });

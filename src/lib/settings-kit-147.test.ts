@@ -3,7 +3,8 @@
 // select drawing and outside templates and item 142's optionsFrom row in CHOICE_SELECT_DRAWER (PageView throws
 // `PageView needs rowDrawers.select for <id>` with no drawer; ChoiceRow throws if asked directly; R1 passes the
 // drawers); item 142's action-state split and row-confirm maker; and the shared page chunk's recorded 16 KB budget
-// check (src/lib/settings-kit/page-budget.ts, called by scripts/bundle-size.ts).
+// check (src/lib/settings-kit/page-budget.ts, called by scripts/bundle-size.ts; item 166 sums the whole shared page
+// closure, 17 KB).
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import type { FieldBinding, FormBinding, FormSpec, Transport } from "../../share
 import { plainCells } from "./settings-kit/cells";
 import { knowDeclarations } from "./settings-kit/declarations";
 import { createForm } from "./settings-kit/form";
-import { sharedPageBudgetCheck, sharedPageBudgetProblem, sharedPageChunk, SHARED_PAGE_BUDGET_BYTES, SHARED_PAGE_MODULE } from "./settings-kit/page-budget";
+import { sharedPageBudgetCheck, sharedPageBudgetProblem, sharedPageChunk, sharedPageSourceModules, SHARED_PAGE_BUDGET_BYTES, SHARED_PAGE_MODULE } from "./settings-kit/page-budget";
 import { optionsFromField } from "./settings-kit/options-from";
 
 // @ts-expect-error untyped .mjs import
@@ -24,6 +25,8 @@ const { renderToString } = await import("solid-js/web");
 const ssr = (url: URL) => importSsr(url, (s: string) => import.meta.resolve(s));
 const rows = await ssr(new URL("../components/form/rows.tsx", import.meta.url));
 const selectRow = await ssr(new URL("../components/form/choice-select.tsx", import.meta.url));
+const optionsFromRow = await ssr(new URL("../components/form/choice-options-from.tsx", import.meta.url));
+const cardsRow = await ssr(new URL("../components/form/choice-cards.tsx", import.meta.url));
 const pageViewMod = await ssr(new URL("../components/form/page.tsx", import.meta.url));
 
 const html = (f: () => unknown) =>
@@ -90,7 +93,7 @@ test("item 147: a page optionsFrom choice row needs rowDrawers.select too (throw
   const form = await formOf([SETS_ID, PICK_ID], { [SETS_ID]: [{ id: "one", name: "One" }, { id: "two", name: "Two" }], [PICK_ID]: null });
   const page = { screen: "organizations", sections: [{ id: "x", items: [{ row: PICK_ID, copy: { as: "select", hint: "Pick a set." } }] }] } as never;
   assert.throws(() => html(() => pageViewMod.PageView({ page, forms: [form], words: WORDS } as never)), /PageView needs rowDrawers\.select for organizations\.r147-pick/);
-  const out = html(() => pageViewMod.PageView({ page, forms: [form], words: WORDS, rowDrawers: { select: selectRow.CHOICE_SELECT_DRAWER } } as never));
+  const out = html(() => pageViewMod.PageView({ page, forms: [form], words: WORDS, rowDrawers: { select: optionsFromRow.CHOICE_OPTIONS_FROM_DRAWER } } as never));
   assert.match(out, /<option value="one" data-item="organizations\.r147-pick#one">One<\/option>/);
   assert.match(out, /<option value="two" data-item="organizations\.r147-pick#two">Two<\/option>/);
 });
@@ -101,12 +104,12 @@ test("item 147: ChoiceRow itself draws static cards only and throws (no silent f
   assert.throws(() => html(() => rows.ChoiceRow({ field, copy: { as: "select" } } as never)), /is a choice-select row: pass CHOICE_SELECT_DRAWER/);
   assert.throws(() => html(() => rows.ChoiceRow({ field, copy: { hint: "Card." } } as never)), /is a choice-select row: pass CHOICE_SELECT_DRAWER/);
   // The drawer's card path draws the same source options as cards.
-  const cards = html(() => selectRow.ChoiceSelectRow({ field, copy: { hint: "Card." } } as never));
+  const cards = html(() => cardsRow.ChoiceCardsRow({ field, copy: { hint: "Card." } } as never));
   assert.match(cards, /<label class="choice" data-item="organizations\.r147-pick#one"/);
 });
 
-test("item 147: the shared page chunk's 16 KB budget is recorded in one place and its check fails naming the chunk and its size when over", () => {
-  assert.equal(SHARED_PAGE_BUDGET_BYTES, 16 * 1024);
+test("item 147: the shared page closure's 17 KB budget is recorded in one place and its check fails naming each chunk and its size when over", () => {
+  assert.equal(SHARED_PAGE_BUDGET_BYTES, 17 * 1024);
   const graph = {
     "/assets/index.js": { module: "index.html" },
     "/assets/page-abc.js": { module: null, modules: ["src/components/form/rows.tsx", SHARED_PAGE_MODULE] },
@@ -114,18 +117,18 @@ test("item 147: the shared page chunk's 16 KB budget is recorded in one place an
   };
   assert.deepEqual(sharedPageChunk(graph), { file: "/assets/page-abc.js", modules: ["src/components/form/rows.tsx", SHARED_PAGE_MODULE] });
   assert.equal(sharedPageChunk({ "/assets/a.js": { module: "src/x.ts" } }), null, "an old manifest without modules finds none");
-  assert.equal(sharedPageBudgetProblem("/assets/page-abc.js", 15_500), null, "under budget passes");
-  assert.equal(sharedPageBudgetProblem("/assets/page-abc.js", SHARED_PAGE_BUDGET_BYTES), null, "at the budget passes");
-  const msg = sharedPageBudgetProblem("/assets/page-abc.js", 17_451) ?? "";
-  assert.ok(msg.includes("the shared page chunk (/assets/page-abc.js)"), `names the chunk: ${msg}`);
-  assert.ok(msg.includes("17.04 KB gzipped (17451 bytes)"), `names its size: ${msg}`);
-  assert.ok(msg.includes("16 KB"), `names the budget: ${msg}`);
+  assert.equal(sharedPageBudgetProblem([{ file: "/assets/page-abc.js", gzipBytes: 15_500 }]), null, "under budget passes");
+  assert.equal(sharedPageBudgetProblem([{ file: "/assets/page-abc.js", gzipBytes: SHARED_PAGE_BUDGET_BYTES }]), null, "at the budget passes");
+  const msg = sharedPageBudgetProblem([{ file: "/assets/page-abc.js", gzipBytes: 17_451 }]) ?? "";
+  assert.ok(msg.includes("/assets/page-abc.js 17.04 KB (17451 bytes)"), `names the chunk and its size: ${msg}`);
+  assert.ok(msg.includes("17.04 KB gzipped (17451 bytes)"), `names the total: ${msg}`);
+  assert.ok(msg.includes("17 KB"), `names the budget: ${msg}`);
   // The check on a scratch dist: over-budget fails, under-budget passes, a manifest with no modules is not measured.
   const dir = mkdtempSync(join(tmpdir(), "kit-147-"));
   try {
     mkdirSync(join(dir, "assets"), { recursive: true });
     writeFileSync(join(dir, "assets", "page-big.js"), randomBytes(40_000));
-    writeFileSync(join(dir, "assets", "sova-chunks.json"), JSON.stringify({ graph: { "/assets/page-big.js": { module: null, modules: [SHARED_PAGE_MODULE] } } }));
+    writeFileSync(join(dir, "assets", "sova-chunks.json"), JSON.stringify({ graph: { "/assets/page-big.js": { module: null, modules: sharedPageSourceModules() } } }));
     assert.equal(sharedPageBudgetCheck(dir), false, "a big shared page chunk fails the check");
     writeFileSync(join(dir, "assets", "page-big.js"), "x");
     assert.equal(sharedPageBudgetCheck(dir), true, "a small one passes");

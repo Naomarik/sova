@@ -10,7 +10,8 @@
  */
 import { MERGE_LAND_HOWS } from "../project-contract";
 import { SCAN_LEVELS } from "../merge-queue-settings";
-import { action, fact, screen, setting, type Followers } from "./declare";
+import { action, fact, screen, setting } from "./decl-runtime";
+import type { Followers } from "./declare";
 
 /** A project-file value: read by the queue at its next run, from the target's head. */
 const project = (note: string, by: readonly string[], when: "next-landing" | "next-cleanup" | "next-review" = "next-landing"): Followers => [

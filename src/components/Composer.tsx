@@ -11,7 +11,6 @@ import { enterRunsLocal, insertCommand, localCommand, menuCommands, rankCommands
 import { canRun, codeSpans, folderName, SHELL_MARKER, shellPlaceholder, type ShellControl, type ShellMode } from "../lib/shell-mode";
 import { commandOptionIds, SlashMenu } from "./SlashMenu";
 import { registerComposer } from "../commands/composers";
-import { openPaletteFrom } from "../commands/palette-open";
 import {
   cachedFileIndex,
   capMentionEntries,
@@ -1314,11 +1313,22 @@ export function Composer(props: {
           <Show when={!props.readOnly}>
             <VoiceButton voice={voice} />
           </Show>
-          {/* The plus opens the command palette on this chat, at Actions (§app.command-palette/opening);
-              the flyout it sits with holds the model, login and sandbox panels. */}
+          {/* The plus opens its short menu above itself, Attach images first; the flyout it sits with
+              holds the model, login and sandbox panels too. */}
           <ComposerMenu
             disabled={disabled()}
-            onPlus={(trigger) => openPaletteFrom(props.path, trigger)}
+            path={props.path}
+            reason={reason()?.text ?? null}
+            onAttach={() => {
+              if (!disabled()) picker?.click(); // no await before it: the picker needs the gesture
+            }}
+            onPlaybooks={
+              props.onPlaybooks
+                ? () => {
+                    if (!disabled()) props.onPlaybooks?.();
+                  }
+                : undefined
+            }
             model={props.model}
             thinking={props.thinking}
             sandbox={props.sandbox}

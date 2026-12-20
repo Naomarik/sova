@@ -809,7 +809,7 @@ export function App() {
       { defer: true },
     ),
   );
-  /** The command palette is open, by Ctrl/⌘+K or a composer's "+" (commands/palette-open.ts). */
+  /** The command palette is open, by Ctrl/⌘+K or the rename key (commands/palette-open.ts). */
   const paletteOpen = () => paletteRequest() !== null;
   const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
   // The Settings modal is opened from the sidebar foot's gear, and at Modes by the mode menu's

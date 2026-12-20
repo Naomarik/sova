@@ -19,7 +19,7 @@ import type { VoiceStatus } from "../../../shared/protocol";
 import type { FormBinding, FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { VOICE } from "../../../shared/settings/voice";
 import { VOICE_MODEL_IDS } from "../../../shared/settings/voice";
-import { UNREACHABLE } from "../settings-kit/http";
+import { UNREACHABLE } from "../settings-kit/action-state";
 import type { Cells } from "../settings-kit/cells";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { createForm, same } from "../settings-kit/form";

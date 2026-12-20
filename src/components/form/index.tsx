@@ -120,6 +120,25 @@ export function boxInput(el: { value: string }, held: boolean, was: string, appl
   return true;
 }
 
+/**
+ * A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
+ * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change.
+ */
+export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
+  if (ignore) {
+    box.checked = was;
+    return false;
+  }
+  apply();
+  return true;
+}
+
+/** The id of a row's Changed word, for its control's aria-describedby. */
+export const changedId = (fid: string): string => `${fid}-changed`;
+
+/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
+export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
 /** A box that keeps what was typed: `input` for one line, `textarea` for long text. */
 function Box(props: BoxProps<InputAttrs | AreaAttrs> & { tag: "input" | "textarea" }) {
   const [f, own, rest] = splitProps(props, FIELD_KEYS, ["value", "onInput", "inputClass", "tag"]);

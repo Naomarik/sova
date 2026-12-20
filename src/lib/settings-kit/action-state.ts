@@ -7,6 +7,13 @@
  */
 import type { ButtonBinding, PageAction, RowConfirmBinding } from "../../../shared/settings-kit";
 
+/**
+ * What a request that got no answer says: Sova's own sentence, as the app's api (src/lib/api.ts `send`) words it.
+ * A browser's fetch rejects with a TypeError in its own words ("Failed to fetch", "NetworkError when attempting to
+ * fetch resource.", "Load failed"), which never reach a banner.
+ */
+export const UNREACHABLE = "The Sova server isn't reachable.";
+
 /** A reason as one sentence: closed with a period unless it already ends in one (or "?"). */
 export const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 

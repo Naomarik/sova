@@ -51,7 +51,7 @@ import {
   wordDiff,
 } from "./voice/format";
 import { SPEECH_RMS } from "./voice/wav";
-import { UNREACHABLE } from "./settings-kit/http";
+import { UNREACHABLE } from "./settings-kit/action-state";
 
 /** The words the screen's banners say (Kit's read-failed banner: today's title; no unchanged sentence, as today). */
 export const VOICE_WORDS = { readFailed: "Couldn't read the voice status.", readUnchanged: "", saveFailed: "Couldn't save that.", saveUnchanged: "Nothing changed." } as const;

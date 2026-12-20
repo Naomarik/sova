@@ -210,7 +210,7 @@ const formOf = (forms: readonly FormBinding<any>[], id: string): FormBinding<any
 /** The field of `id` from the one form that holds it. */
 export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): FieldBinding<unknown> {
   const form = formOf(forms, id);
-  if (!form) throw new Error(`settings kit: ${id} is drawn but in none of its forms`);
+  if (!form) throw new Error(`settings kit: ${id} is in no form`);
   return form.field(id);
 }
 
@@ -247,7 +247,8 @@ function Row(props: {
   const drawers = props.drawers;
   let drawer: RowDrawer | undefined;
   if (kind === "model") {
-    drawer = copy?.picker === "worker" ? (drawers?.modelWorker ?? drawers?.model) : copy?.picker === "pick" ? (drawers?.modelPick ?? drawers?.model) : drawers?.model;
+    const picker = copy?.picker;
+    drawer = picker === "worker" ? (drawers?.modelWorker ?? drawers?.model) : picker === "pick" ? (drawers?.modelPick ?? drawers?.model) : drawers?.model;
     drawer ??= drawerOf(drawers, "model", id);
   } else if (kind === "list" || (kind === "number" && (copy?.unlimited || copy?.after || copy?.repairOnBlur))) {
     drawer = drawerOf(drawers, (kind === "number" ? "number" : "list") as "list", id) as RowDrawer;
@@ -269,14 +270,15 @@ function Row(props: {
     case "text":
       return TextRow(p);
     default:
-      throw new Error(`settings kit: ${id} is a ${kind}: an editor draws it`);
+      throw new Error(`settings kit: ${id} is a ${kind}: not a row`);
   }
 }
 
 function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<S>; sectionId: string; path: string }): JSX.Element {
   const item = props.item as PageItem<Screen>;
   const forms = props.view.forms;
-  const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
+  const addresses = "addresses" in item ? item.addresses : undefined;
+  const addressed = (el: JSX.Element) => (addresses?.length ? <div data-address={addresses.join(" ")}>{el}</div> : el);
   if ("modelThinking" in item) {
     // Item 69: one picker over a model setting and its thinking sibling; the screen's own model-thinking drawer draws it.
     const mt = item.modelThinking as { model: SettingOnlyId; thinking: SettingOnlyId; copy?: ModelThinkingCopy };
@@ -312,7 +314,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     // Item 68 trim: a group (and its fold) is the screen's group drawer (GROUP_DRAWER); missing throws naming the prop.
     const Drawer = drawerOf(props.view.rowDrawers, "group", props.path) as unknown as Component<GroupDrawerProps>;
     const head = item.group as string | { switch: string };
-    const switchId = typeof head === "object" && head !== null ? (head as { switch: string }).switch : undefined;
+    const switchId = typeof head === "object" ? head.switch : undefined;
     const where = pageWhereTag(
       props.view,
       groupWhere(switchId, item.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)),
@@ -354,7 +356,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     const Drawer = drawerOf(props.view.rowDrawers, "reset", item.part ?? item.label) as unknown as Component<ResetDrawerProps>;
     return addressed(<Drawer screen={props.view.page.screen} label={item.label} part={item.part} fields={item.reset.map((id) => fieldOf(forms, id))} />);
   }
-  throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit can't draw (${Object.keys(item)[0]})`);
+  throw new Error(`settings kit: ${props.view.page.screen}: item the kit can't draw (${Object.keys(item)[0]})`);
 }
 
 /**
@@ -425,7 +427,7 @@ const pageDecls = (view: PageViewProps<any>): Decl[] => view.forms.flatMap((f) =
 
 /** One of the screen's views by name (item 59's suffix, item 74's intro, a view item): throws when the screen doesn't draw it. */
 export function viewOf(screen: Screen, views: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>> | undefined, name: string, forms: readonly FormBinding<any>[], reading: () => boolean): unknown {
-  const draw = views?.[name];
+  const draw = views ? views[name] : undefined;
   if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${name}, which the screen doesn't draw`);
   return draw({ forms, reading });
 }

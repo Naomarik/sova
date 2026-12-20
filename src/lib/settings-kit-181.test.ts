@@ -1,6 +1,7 @@
-// Item 181: the Settings kit's row code stays off the app's first load (src/components/form/index.tsx, imported by
-// every plain form) and the button/confirm split keeps every export in src/components/form/button-row.tsx, with row
-// helpers in rows.tsx (the shared page closure), never the base form kit or a re-export from it.
+// Item 181: the Settings kit's row status helpers and ConfirmOptions stay off the app's first load
+// (src/components/form/index.tsx, imported by every plain form): rows.tsx (shared page closure) owns the status
+// helpers, button-row.tsx owns ConfirmOptions/ConfirmBox/ButtonRow. checkboxChange, changedId and readLineId stay in
+// index.tsx as the kept button-row split (c41d49d33) put them, re-exported by rows.tsx.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -10,9 +11,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
-const ROW_HELPERS = ["checkboxChange", "changedId", "readLineId", "rowReading", "readingId", "rowBusy", "rowWhy", "rowPinned", "rowUnavailable"] as const;
+const ROW_HELPERS = ["rowReading", "readingId", "rowBusy", "rowWhy", "rowPinned", "rowUnavailable"] as const;
 
-test("item 181: the base form kit on first load carries no Settings row helper or ConfirmOptions; rows.tsx and button-row.tsx own them", () => {
+test("item 181: the base form kit on first load carries no row status helper or ConfirmOptions; rows.tsx and button-row.tsx own them", () => {
   const index = read("src/components/form/index.tsx");
   for (const name of [...ROW_HELPERS, "ConfirmOptions", "ConfirmOptionsProps"]) {
     assert.doesNotMatch(
@@ -26,7 +27,7 @@ test("item 181: the base form kit on first load carries no Settings row helper o
   for (const name of ROW_HELPERS) assert.match(rows, new RegExp(`export (?:function|const) ${name}\\b`), `rows.tsx defines ${name}`);
   assert.doesNotMatch(
     rows,
-    /import \{[^}]*\b(?:changedId|checkboxChange|readLineId|rowReading|readingId|rowBusy|rowWhy|rowPinned|rowUnavailable)\b[^}]*\} from "\.\/index"/,
+    /import \{[^}]*\b(?:rowReading|readingId|rowBusy|rowWhy|rowPinned|rowUnavailable)\b[^}]*\} from "\.\/index"/,
     "rows.tsx gets its helpers from itself, not from the first-load form kit",
   );
   const buttonRow = read("src/components/form/button-row.tsx");
@@ -69,4 +70,17 @@ test("item 181: DecisionSettings draws its worker picker from model-worker.tsx, 
   const src = read("src/components/DecisionSettings.tsx");
   assert.match(src, /import \{ ModelWorkerRow as ModelRow \} from "\.\/form\/model-worker";/, "DecisionSettings imports only the worker picker row");
   assert.doesNotMatch(src, /from "\.\/form\/model-row"/, "DecisionSettings loads no model-ref or model-pick picker on open");
+});
+
+test("item 181: UNREACHABLE lives in the shared page closure (action-state), so Voice loads no http chunk for it", () => {
+  const action = read("src/lib/settings-kit/action-state.ts");
+  assert.match(action, /export const UNREACHABLE = /, "action-state.ts defines UNREACHABLE");
+  const http = read("src/lib/settings-kit/http.ts");
+  assert.doesNotMatch(http, /export const UNREACHABLE = /, "http.ts does not define its own UNREACHABLE");
+  assert.match(http, /import \{ UNREACHABLE \} from "\.\/action-state"/, "http.ts imports UNREACHABLE from action-state");
+  for (const file of ["src/lib/settings-forms/voice.ts", "src/lib/voice-screen.tsx"]) {
+    const src = read(file);
+    assert.match(src, /import \{ UNREACHABLE \} from "\.\.?\/settings-kit\/action-state";/, `${file} imports UNREACHABLE from action-state`);
+    assert.doesNotMatch(src, /import \{ UNREACHABLE \} from "[^"]*http"/, `${file} does not import the http chunk for its words`);
+  }
 });

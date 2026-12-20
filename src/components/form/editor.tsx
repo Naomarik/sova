@@ -28,7 +28,7 @@ export function Editor<const Ids extends readonly SettingOnlyId[]>(props: {
   if (!draw) throw new Error(`settings kit: no editor "${props.item.editor}" on this screen`);
   const formOf = (id: SettingOnlyId): FormBinding => {
     const form = props.forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
-    if (!form) throw new Error(`settings kit: the editor ${props.item.editor}'s setting ${id} is in none of the screen's forms`);
+    if (!form) throw new Error(`settings kit: ${props.item.editor}'s setting ${id} is in no form`);
     return form;
   };
   const fields = Object.fromEntries(props.item.settings.map((id) => [id, formOf(id).field(id)])) as unknown as EditorProps<Ids[number]>["fields"];

@@ -43,9 +43,8 @@ export function whereOfIds(ids: readonly string[], syncing: Syncing, decls: Decl
     const w = d ? whereForDecl(d, syncing) : undefined;
     return w ? [w] : [];
   });
-  if (words.length === 0) return undefined;
-  const first = words[0]!;
-  return words.every((w) => w.place === first.place && w.synced === first.synced) ? first : undefined;
+  const first = words[0];
+  return first && words.every((w) => w.place === first.place && w.synced === first.synced) ? first : undefined;
 }
 
 /** A section's where tag, over its declared items. */

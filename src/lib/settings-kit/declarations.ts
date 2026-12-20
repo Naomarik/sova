@@ -14,7 +14,7 @@ export function knowDeclarations(decls: Readonly<Record<string, Decl>>): void {
     const had = known.get(id);
     // The same declaration again (a test helper and a forms file both handing it over) is fine; another one under
     // the same id would silently change what every form of that setting draws and checks.
-    if (had && had !== d) throw new Error(`settings kit: ${id} was handed over already as another declaration (${had.kind} "${had.label}", now ${d.kind} "${d.label}")`);
+    if (had && had !== d) throw new Error(`settings kit: ${id} was handed over already as another declaration`);
     known.set(id, d);
   }
 }

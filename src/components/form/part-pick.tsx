@@ -85,11 +85,10 @@ export function PartPickButton<T>(props: PartPickButtonProps<T>): JSX.Element {
         aria-label={props.name}
         disabled={state().disabled}
         aria-disabled={state().ariaDisabled}
-        aria-busy={state().ariaDisabled === "true" ? "true" : undefined}
+        aria-busy={state().ariaDisabled}
         aria-describedby={describedBy()}
         onClick={() => {
-          if (state().ignore) return;
-          chooseValue(field, props.value);
+          if (!state().ignore) chooseValue(field, props.value);
         }}
       >
         {props.label}

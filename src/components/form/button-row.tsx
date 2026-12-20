@@ -42,6 +42,7 @@ export interface ConfirmOptionsProps {
  * `data-item="<action id>#<key>"`, checked by `default` (or the value given).
  */
 export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
+  const value = (o: ConfirmOptionAsk): boolean => props.values[o.key] ?? o.default;
   return (
     <Show when={props.options.length}>
       <div class="confirm-options">
@@ -50,12 +51,10 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
             <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
               <input
                 type="checkbox"
-                checked={props.values[o.key] ?? o.default}
+                checked={value(o)}
                 aria-disabled={props.disabled ? "true" : undefined}
                 onClick={(e) => props.disabled && e.preventDefault()}
-                onChange={(e) =>
-                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
-                }
+                onChange={(e) => void checkboxChange(e.currentTarget, value(o), props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))}
               />
               <span class="confirm-option-label">{o.label}</span>
             </label>
@@ -190,7 +189,7 @@ export function ButtonRow(props: ButtonRowProps) {
   let answer: ((reply: ConfirmAnswer) => void) | null = null;
   // The open confirm lives on the binding (item 65): createAction sets asking() before calling this ask, clears it on
   // the answer, a cancel and the visit's end; a named state opens it by calling action.press with an ask that waits.
-  const ask = (_q: ConfirmQuestion, _options: readonly ConfirmOptionAsk[], _gate?: ConfirmGate) =>
+  const ask = (..._args: unknown[]) =>
     new Promise<ConfirmAnswer>((resolve) => {
       answer = resolve;
     });
@@ -209,7 +208,7 @@ export function ButtonRow(props: ButtonRowProps) {
   const name = (): string => props.name ?? label();
   const declared = action.decl as unknown as { label: string; icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" };
   const icon = (): string | undefined => props.icon ?? declared.icon;
-  const iconSmall = (): boolean => props.iconSmall ?? declared.iconSmall ?? false;
+
   const lookClass = (): string => {
     const l = props.look ?? declared.look;
     return `${l === "destructive" ? " button-destructive" : l === "quiet" ? " button-ghost" : l === "primary" ? " button-primary" : ""}${(props.size ?? declared.size) === "sm" ? " button-sm" : ""}`;
@@ -235,7 +234,7 @@ export function ButtonRow(props: ButtonRowProps) {
               if (reason() === null && !action.running()) void action.press(ask);
             }}
           >
-            <Show when={icon()}>{(name) => <Icon name={name() as IconName} small={iconSmall()} />}</Show>
+            <Show when={icon()}>{(name) => <Icon name={name() as IconName} small={props.iconSmall ?? declared.iconSmall ?? false} />}</Show>
             {icon() !== undefined ? " " : null}
             {action.running() && look.busy ? look.busy : label()}
           </button>
@@ -245,7 +244,7 @@ export function ButtonRow(props: ButtonRowProps) {
         </Show>
         <Show when={action.asking()}>
           {(a) => {
-            const parts = () => props.confirmCopy?.parts;
+
             // Item 131: the confirm group's accessible name — this placement's plain-data name (its {…} filled from the
             // action's values), else the declaration's filled confirmName, else `${name}?` as before.
             const groupName = (): string => {
@@ -262,7 +261,7 @@ export function ButtonRow(props: ButtonRowProps) {
                 confirmLabel={props.confirmCopy?.confirm ?? label()}
                 cancelLabel={props.confirmCopy?.cancel}
                 groupName={groupName()}
-                parts={parts()}
+                parts={props.confirmCopy?.parts}
                 typed={action.typed()}
                 onTyped={(raw) => {
                   if (!action.running()) action.input(raw);

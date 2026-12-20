@@ -61,11 +61,9 @@ type AnyValues = Record<string, unknown>;
 /** Structural equality of two stored values (JSON-shaped). */
 export function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
   const ka = Object.keys(a);
-  const kb = Object.keys(b);
-  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && same((a as AnyValues)[k], (b as AnyValues)[k]));
+  return ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && same((a as AnyValues)[k], (b as AnyValues)[k]));
 }
 
 /** A stored value as its box shows it: a number in the units it is typed in, blank for none. */
@@ -179,7 +177,7 @@ export function clearFormSaveError(form: object): void {
 
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
-  if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: call knowDeclarations`);
+  if (!d) throw new Error(`settings kit: ${id} isn't known to the kit`);
   if (d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a setting`);
   return d as Setting<unknown>;
 };
@@ -196,7 +194,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (!decls.has(d.optionsFrom.setting)) throw new Error(`settings kit: ${d.id}'s optionsFrom names ${d.optionsFrom.setting}, which isn't in its form ${spec.label}`);
     }
     for (const c of [d.visibleWhen, d.enabledWhen]) {
-      if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give outside`);
+      if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}`);
     }
     if (d.available && !opts.available) throw new Error(`settings kit: ${d.id} is available only when ${d.available.when} holds: give the form available`);
   }
@@ -228,7 +226,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
   let generation = 0;
   const u = cells.untracked;
-  const lockNow = (): string | null => opts.locked?.() ?? null;
+  const lockNow = (): string | null => (opts.locked ? opts.locked() : null);
   /** A field or part's edit: ignored when locked or not read yet, else applied untracked on the draft. */
   const edit = (fn: () => void): void => {
     if (u(lockNow)) return;
@@ -246,11 +244,16 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
 
   const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
+  /** One setting's read value, or undefined while there is no read or the read has no entry. */
+  const readOf = (id: string): unknown => {
+    const r = readValues();
+    return r ? r[id] : undefined;
+  };
   /** A setting's value for a rule or a line: the draft's entry when the draft has one (a staged null wins over the
    * read, desk 6 B2), else the read's value — never `draft[id] ?? read[id]`, which drops a deliberate null. */
   const draftOrRead = (id: string): unknown => {
     const d = draft.get();
-    return d !== null && Object.hasOwn(d, id) ? d[id] : readValues()?.[id];
+    return d && Object.hasOwn(d, id) ? d[id] : readOf(id);
   };
   /** A field's value now: what was typed, when it passes, else the draft. Undefined while what was typed fails. */
   const valueNow = (id: string): unknown => {
@@ -592,13 +595,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       let f = fields.get(id);
       if (!f) {
         const decl = decls.get(id);
-        if (!decl) throw new Error(`settings kit: ${id} isn't in ${spec.label}`);
+        if (!decl) throw new Error(`settings kit: ${id} not in ${spec.label}`);
         f = {
           decl,
           form,
           text: () => typed.get()[id] ?? textOf(decl, draftOrRead(id)),
           value: () => valueNow(id),
-          saved: () => readValues()?.[id],
+          saved: () => readOf(id),
           stored: () => read.get()?.stored?.[id as Ids] === true,
           inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]> | undefined,
           problem: () => problemOf(id),
@@ -610,9 +613,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             if (read.get() === null) return loadError.get() ?? "Not read yet.";
             const lock = opts.locked?.() ?? null;
             if (lock) return lock;
-            if (spec.save !== "immediate" && saving.get()) return "Saving…";
             // An immediate field that is picked waits for its own write; a box keeps taking keys (saved right after).
-            if (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving") return "Saving…";
+            if ((spec.save !== "immediate" && saving.get()) || (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving")) return "Saving…";
             const pinned = pinnedBy(decl, read.get()?.inForce?.[id as Ids]);
             if (pinned) return pinned;
             if (decl.available && !opts.available!(decl.available.when)) return decl.available.because;
@@ -633,10 +635,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
               // Item 142: an optionsFrom choice's values are live, so any pick is accepted and its problem says when it
               // isn't in its source (the server refuses in the same words); a declared choice keeps refusing. `null` is
               // a value a setting whose default is none may hold.
-              const savedNow = readValues()?.[id];
+              const savedNow = readOf(id);
               // Item 67: a setting declared choicesFrom (spec.choicesFrom) allows its form's live values (choicesNow).
               if (decl.kind === "choice" && !decl.optionsFrom && !(spec.choicesFrom && spec.choicesFrom.includes(id) ? need(id)(id) ?? [] : decl.choices!).some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value)) && !same(decl.default, value)) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
-              if (decl.kind === "choice" && decl.optionsFrom && value === undefined) throw new Error(`settings kit: ${id}: pick a value`);
+              if (decl.kind === "choice" && decl.optionsFrom && value === undefined) throw new Error(`settings kit: ${id}: pick one`);
               const { [id]: _, ...rest } = typed.get();
               typed.set(rest);
               draft.set({ ...draft.get()!, [id]: value });
@@ -659,7 +661,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       // Item 67: a choice part whose options come at render time (PartSpec.choicesFrom) needs the form's choicesNow.
       if (p.choicesFrom) need(key);
       const known = partSpecs.get(id)?.get(p.key);
-      if (known && known !== p) throw new Error(`settings kit: ${key} is bound twice with two specs`);
+      if (known && known !== p) throw new Error(`settings kit: ${key} is bound twice`);
       let b = partBindings.get(key);
       if (b) return b as PartBinding<P>;
       if (!partSpecs.has(id)) partSpecs.set(id, new Map());
@@ -681,11 +683,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         form,
         text: () => typed.get()[key] ?? (() => { const v = readPartOf(p, wholeNow()); return v == null ? "" : String(v); })(),
         value: valueOf,
-        saved: () => readPartOf(p, readValues()?.[id]),
+        saved: () => readPartOf(p, readOf(id)),
         stored: () => false, // FormRead.stored names settings only, never a part
         inForce,
         problem: () => partProblem(id, p),
-        dirty: () => partProblem(id, p) !== null || (read.get() !== null && !same(valueOf(), readPartOf(p, readValues()?.[id]))),
+        dirty: () => partProblem(id, p) !== null || (read.get() !== null && !same(valueOf(), readPartOf(p, readOf(id)))),
         shown: () => field.shown(),
         options: () => p.choices ?? [],
         disabled: () => {
@@ -714,9 +716,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             // Item 123: a list part is picked whole, never typed: its value is an array (ReorderButtons picks a moved order).
             if (p.kind === "list" && !Array.isArray(value)) throw new Error(`settings kit: ${key} is a list: pick a list`);
             // Item 113: a model part is picked whole from its live choice list: a ref string, null (none), or a model value object.
-            if (p.kind === "model" && !(value === null || typeof value === "string" || (typeof value === "object" && !Array.isArray(value)))) throw new Error(`settings kit: ${key} is a model: pick a model`);
+            if (p.kind === "model" && value !== null && typeof value !== "string" && !(typeof value === "object" && !Array.isArray(value))) throw new Error(`settings kit: ${key} is a model: pick a model`);
             // Item 24: a pick of the value already stored is accepted (a select showing an outside stored value).
-            const savedWhole = readValues()?.[id];
+            const savedWhole = readOf(id);
             const savedPart = savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;
             // Item 67: a choice part declared choicesFrom allows its form's live values (choicesNow), never a stale list.
             if (p.kind === "choice" && !(p.choicesFrom ? need(key)(key) ?? [] : p.choices ?? []).some((c) => same(c, value)) && !(readValues() !== null && same(savedPart, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);

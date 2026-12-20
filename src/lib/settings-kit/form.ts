@@ -580,7 +580,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
               // isn't in its source (the server refuses in the same words); a declared choice keeps refusing. `null` is
               // a value a setting whose default is none may hold.
               const savedNow = readValues()?.[id];
-              if (decl.kind === "choice" && !decl.optionsFrom && !decl.choices!.some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              if (decl.kind === "choice" && !decl.optionsFrom && !decl.choices!.some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value)) && !same(decl.default, value)) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
               if (decl.kind === "choice" && decl.optionsFrom && value === undefined) throw new Error(`settings kit: ${id} is a choice: pick a value`);
               const { [id]: _, ...rest } = typed.get();
               typed.set(rest);

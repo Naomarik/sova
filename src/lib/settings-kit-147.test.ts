@@ -3,7 +3,8 @@
 // select drawing and outside templates and item 142's optionsFrom row in CHOICE_SELECT_DRAWER (PageView throws
 // `PageView needs rowDrawers.select for <id>` with no drawer; ChoiceRow throws if asked directly; R1 passes the
 // drawers); item 142's action-state split and row-confirm maker; and the shared page chunk's recorded 16 KB budget
-// check (src/lib/settings-kit/page-budget.ts, called by scripts/bundle-size.ts).
+// check (src/lib/settings-kit/page-budget.ts, called by scripts/bundle-size.ts; item 166 sums the whole shared page
+// closure, 17 KB).
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -107,8 +108,8 @@ test("item 147: ChoiceRow itself draws static cards only and throws (no silent f
   assert.match(cards, /<label class="choice" data-item="organizations\.r147-pick#one"/);
 });
 
-test("item 147: the shared page chunk's 16 KB budget is recorded in one place and its check fails naming the chunk and its size when over", () => {
-  assert.equal(SHARED_PAGE_BUDGET_BYTES, 16 * 1024);
+test("item 147: the shared page closure's 17 KB budget is recorded in one place and its check fails naming each chunk and its size when over", () => {
+  assert.equal(SHARED_PAGE_BUDGET_BYTES, 17 * 1024);
   const graph = {
     "/assets/index.js": { module: "index.html" },
     "/assets/page-abc.js": { module: null, modules: ["src/components/form/rows.tsx", SHARED_PAGE_MODULE] },
@@ -116,12 +117,12 @@ test("item 147: the shared page chunk's 16 KB budget is recorded in one place an
   };
   assert.deepEqual(sharedPageChunk(graph), { file: "/assets/page-abc.js", modules: ["src/components/form/rows.tsx", SHARED_PAGE_MODULE] });
   assert.equal(sharedPageChunk({ "/assets/a.js": { module: "src/x.ts" } }), null, "an old manifest without modules finds none");
-  assert.equal(sharedPageBudgetProblem("/assets/page-abc.js", 15_500), null, "under budget passes");
-  assert.equal(sharedPageBudgetProblem("/assets/page-abc.js", SHARED_PAGE_BUDGET_BYTES), null, "at the budget passes");
-  const msg = sharedPageBudgetProblem("/assets/page-abc.js", 17_451) ?? "";
-  assert.ok(msg.includes("the shared page chunk (/assets/page-abc.js)"), `names the chunk: ${msg}`);
-  assert.ok(msg.includes("17.04 KB gzipped (17451 bytes)"), `names its size: ${msg}`);
-  assert.ok(msg.includes("16 KB"), `names the budget: ${msg}`);
+  assert.equal(sharedPageBudgetProblem([{ file: "/assets/page-abc.js", gzipBytes: 15_500 }]), null, "under budget passes");
+  assert.equal(sharedPageBudgetProblem([{ file: "/assets/page-abc.js", gzipBytes: SHARED_PAGE_BUDGET_BYTES }]), null, "at the budget passes");
+  const msg = sharedPageBudgetProblem([{ file: "/assets/page-abc.js", gzipBytes: 17_451 }]) ?? "";
+  assert.ok(msg.includes("/assets/page-abc.js 17.04 KB (17451 bytes)"), `names the chunk and its size: ${msg}`);
+  assert.ok(msg.includes("17.04 KB gzipped (17451 bytes)"), `names the total: ${msg}`);
+  assert.ok(msg.includes("17 KB"), `names the budget: ${msg}`);
   // The check on a scratch dist: over-budget fails, under-budget passes, a manifest with no modules is not measured.
   const dir = mkdtempSync(join(tmpdir(), "kit-147-"));
   try {

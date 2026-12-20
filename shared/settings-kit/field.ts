@@ -614,6 +614,20 @@ export interface ModelRefPick {
 }
 
 /**
+ * A model-and-thinking row's plain-data words (item 69, change 66; PageItem `modelThinking`): the hint line under the
+ * picker and the model-list words it uses (`ModelWords`: `keepOwn` for the first model option "pi's default",
+ * `effortDefault` for the first thinking option "Model default"). The two selects' labels are the declarations' own
+ * labels; the runnable-models filter (models that can run the Overseer) and the outside label "(not available)" are
+ * the kit's own, as the ref picker's. Plain data, no functions.
+ */
+export interface ModelThinkingCopy {
+  /** The hint under the picker (Overseer's "Applies when the Overseer is idle. ..."), marked `<model id>#applies`. */
+  hint?: string;
+  /** Plain-data words for the two selects' first options. */
+  words?: ModelWords;
+}
+
+/**
  * The screen's live offer read (item 107): whether the model list couldn't be read (`failed`), and the read again every
  * "couldn't check" Check Again button calls (`retry`). A screen hands it to PageView; PageView passes its `failed()`
  * and `retry` to each model row, and both to each editor (EditorProps.offer, contract change 13).
@@ -744,6 +758,13 @@ export type RowCopy<T> = {
    * but a text row (rule test).
    */
   hideLabel?: true;
+  /**
+   * A number row's live line after the box (item 71, change 65): the name of one of the page's views (PageView's
+   * `views`) or bound facts (`facts`) drawn in the row's after slot inside `<id>#after` (Overseer's "Now: <running>
+   * of <limit> running."); the view reads the page's fact and the draft field value. A name the page draws neither
+   * throws at render naming it. Plain data, number rows only (rule test).
+   */
+  after?: string;
   /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
@@ -920,9 +941,27 @@ export interface RowDrawerProps {
   offer?: OfferRead;
   /** The page's template values for this row (PageView's `values[id]`, item 24). */
   values?: (value: unknown) => Readonly<Record<string, string>>;
+  /**
+   * The page as drawn: its forms, named views and bound facts (item 71, change 65: a number row's `copy.after` names
+   * a view or fact drawn in its after slot; the screen's NUMBER_ROW_DRAWER reads it, other drawers ignore it).
+   */
+  page?: { forms: readonly FormBinding<any>[]; views?: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>>; facts?: Readonly<Record<string, FactBinding>> };
 }
 /** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's model-thinking drawer (item 69, change 66): the model setting's field and the
+ * thinking sibling's field, one picker writes both (`PageItem.modelThinking`), and the row's copy. The screen imports
+ * MODEL_THINKING_DRAWER (src/components/form/model-thinking.tsx) as PageView's `rowDrawers.modelThinking`; missing
+ * throws `PageView needs rowDrawers.modelThinking for <model id>`.
+ */
+export interface ModelThinkingDrawerProps {
+  model: FieldBinding<unknown>;
+  thinking: FieldBinding<unknown>;
+  copy?: ModelThinkingCopy;
+}
+export type ModelThinkingDrawer = (props: ModelThinkingDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;

@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelThinkingCopy, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
@@ -366,6 +366,18 @@ export const ROW_UNLIMITED_TEXT: RowCopy<string | null> = { unlimited: { label: 
 export const ROW_UNLIMITED_MODEL: RowCopy<WorkerChoice | null> = { unlimited: { label: "Unlimited" } };
 // @ts-expect-error the button's words are plain data, never a function
 export const ROW_UNLIMITED_FN: RowCopy<number | null> = { unlimited: { label: () => "Unlimited" } };
+// Item 69 (change 66): one picker over a model setting and its thinking sibling (PageItem modelThinking).
+export const MODEL_THINKING_PAGE: Page<"overseer"> = { screen: "overseer", sections: [{ id: "model", title: "Model", items: [{ modelThinking: { model: "overseer.model", thinking: "overseer.thinking", copy: { hint: "Applies when the Overseer is idle." } } }] }] };
+// @ts-expect-error modelThinking.thinking names a setting of the same screen
+export const MODEL_THINKING_OTHER: Page<"overseer"> = { screen: "overseer", sections: [{ id: "model", items: [{ modelThinking: { model: "overseer.model", thinking: "alignment.review" } }] }] };
+// @ts-expect-error modelThinking.model names a setting of the same screen (the rule test holds it is a model setting)
+export const MODEL_THINKING_MODEL_OTHER: Page<"overseer"> = { screen: "overseer", sections: [{ id: "model", items: [{ modelThinking: { model: "alignment.style", thinking: "overseer.thinking" } }] }] };
+// @ts-expect-error a modelThinking copy's hint is plain words, never a function
+export const MODEL_THINKING_FN: ModelThinkingCopy = { hint: () => "Applies when the Overseer is idle." };
+// Item 71 (change 65): a number row's live after line names a page view or fact (RowCopy.after, plain data).
+export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
+// @ts-expect-error after names a view or fact, never a function
+export const ROW_AFTER_FN: RowCopy<number> = { after: () => "Now: 3 of 10 running." };
 // Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
 export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
 // @ts-expect-error introView names a view, never a function

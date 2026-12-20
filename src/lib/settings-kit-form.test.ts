@@ -557,6 +557,19 @@ test("a choice takes only its declared choices", async () => {
   assert.equal(form.field(id).value(), "simplified");
 });
 
+test("a choice whose default is null (not among its choices) can be picked back to its default, and toDefault works", async () => {
+  const id = "overseer.thinking" as const;
+  const { t } = fakeServer({ [id]: "high" });
+  const form = createForm(specOf([id], "staged", "Overseer"), t, plainCells);
+  await form.load();
+  form.field(id).pick(null);
+  assert.equal(form.field(id).value(), null, "the declaration's default (null, Model default) is a value the field takes");
+  form.field(id).pick("high");
+  form.field(id).toDefault();
+  assert.equal(form.field(id).value(), null, "toDefault picks the null default");
+  assert.throws(() => form.field(id).pick("bogus" as never), /has no choice "bogus"/);
+});
+
 test("a list is picked whole: its declared rule checks its lines, its value stays the draft, and Save waits for it", async () => {
   const id = "decisions.exclusions" as const;
   const decl = declOf(id) as Setting<string[]>;

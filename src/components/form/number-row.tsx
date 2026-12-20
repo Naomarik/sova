@@ -38,6 +38,21 @@ export function UnlimitedNumberRow(props: RowDrawerProps): JSX.Element {
     setKept(typeof v === "number" ? v : undefined);
     field.pick(null as never);
   };
+  // Item 71: the row's after slot names one of the page's views (drawn with the page's forms and reading state) or a
+  // bound fact (its text, marked by the fact's id); a name the page draws neither throws naming it.
+  const afterName = copy?.after;
+  const afterNode = (): unknown => {
+    if (afterName === undefined) return null;
+    const page = props.page;
+    const draw = page?.views?.[afterName];
+    if (draw) return draw({ forms: page!.forms, reading: () => page!.forms.some((f) => !f.loaded() && f.loadError() === null) });
+    const fact = page?.facts?.[afterName];
+    if (fact) {
+      const text = fact.text();
+      return text === null ? null : <span data-item={afterName}>{text}</span>;
+    }
+    throw new Error(`settings kit: ${field.form.screen}'s page names the view ${afterName}, which the screen doesn't draw`);
+  };
   const button = () => (
     <Show when={unlimited}>
       {(u) => (
@@ -68,7 +83,16 @@ export function UnlimitedNumberRow(props: RowDrawerProps): JSX.Element {
     errorMark: base.errorMark,
     afterClass: "num-line",
     afterItem: unlimited ? `${id}#unlimited` : undefined,
-    after: button() as unknown as JSX.Element,
+    after: (
+      <>
+        <Show when={afterName !== undefined}>
+          <span class="row-after" data-item={`${id}#after`}>
+            {afterNode() as JSX.Element}
+          </span>
+        </Show>
+        {button()}
+      </>
+    ) as unknown as JSX.Element,
     get placeholder() {
       return isNull() ? "No limit" : base.placeholder;
     },

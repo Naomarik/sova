@@ -11,6 +11,7 @@ import { KeyRow } from "./accounts-key-row";
 import { TextField } from "../components/form";
 import { ButtonRow } from "../components/form/button-row";
 import { Chip } from "../components/ui";
+import { revealSignIn, SignInLink } from "./accounts-sign-in";
 
 export const slice: PartSlice = { ...openaiSlice, ...keysSlice };
 
@@ -25,6 +26,8 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
   const info = () => live.keys.get();
   const oa = () => live.openai.get();
   const cancelPart = openaiSlice.openaiCancel(ctx);
+  const Cancel = () => <ButtonRow action={cancelPart} look="quiet" size="sm" />;
+  const copyLink = (url: string) => void openaiSlice.copyUrl(ctx, url);
   return (
     <>
       <div data-item="accounts.openai-sign-in#intro">
@@ -52,7 +55,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                 <div class="accounts-login-actions">
                   <Show when={!openaiFlow()}>
                     <Show when={standing() !== "signed-in"}>
-                      <ButtonRow action={openaiSignIn} />
+                      <ButtonRow action={openaiSignIn} look="primary" />
                     </Show>
                     <Show when={i().signedIn}>
                       <ButtonRow action={openaiSignOut} label="Sign Out" look="destructive" confirmCopy={{ confirm: "Sign Out of OpenAI", cancel: "Cancel" }} />
@@ -68,24 +71,19 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                       <Show when={f().state === "starting"}>
                         <div data-item="accounts.openai-sign-in#starting">
                           <p class="field-hint">Starting OpenAI's sign-in…</p>
-                          <ButtonRow action={cancelPart} />
+                          <div class="cluster accounts-flow-actions"><Cancel /></div>
                         </div>
                       </Show>
                       <Show when={f().state === "code"}>
                         {(() => {
                           const c = f() as Extract<OpenAiLoginFlow, { state: "code" }>;
                           return (
-                            <div data-item="accounts.openai-sign-in#by-code">
+                            <div data-item="accounts.openai-sign-in#by-code" ref={revealSignIn}>
                               <p class="field-hint">Open this link on any device, sign in, and enter this code.</p>
                               <p class="accounts-flow-code text-mono" aria-label="Sign-in code">{c.userCode}</p>
-                              <p class="accounts-flow-url">
-                                <a href={c.url} target="_blank" rel="noopener noreferrer" class="text-mono">{c.url}</a>{" "}
-                                <button type="button" class="button button-sm button-ghost" data-local="Copy OpenAI Link" onClick={() => void openaiSlice.copyUrl(ctx, c.url)}>{openaiCopied() ? "Copied" : "Copy Link"}</button>
-                              </p>
+                              <SignInLink openai url={c.url} copied={openaiCopied()} copy={copyLink} />
                               <p class="field-hint">We'll finish here once OpenAI accepts the code.</p>
-                              <span class="button-row">
-                                <ButtonRow action={cancelPart} />
-                              </span>
+                              <div class="cluster accounts-flow-actions"><Cancel /></div>
                             </div>
                           );
                         })()}
@@ -94,13 +92,10 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                         {(() => {
                           const b = f() as Extract<OpenAiLoginFlow, { state: "browser" }>;
                           return (
-                            <div data-item="accounts.openai-sign-in#by-browser">
+                            <div data-item="accounts.openai-sign-in#by-browser" ref={revealSignIn}>
                               <Show when={b.refused}><p class="field-hint">{sentence(b.refused ?? "")}</p></Show>
                               <p class="field-hint">Open this link, sign in, then paste the address the page ends on.</p>
-                              <p class="accounts-flow-url">
-                                <a href={b.url} target="_blank" rel="noopener noreferrer">Open OpenAI's sign-in page</a>{" "}
-                                <button type="button" class="button button-sm button-ghost" data-local="Copy OpenAI Link" onClick={() => void openaiSlice.copyUrl(ctx, b.url)}>{openaiCopied() ? "Copied" : "Copy Link"}</button>
-                              </p>
+                              <SignInLink openai url={b.url} label="Open OpenAI's sign-in page" copied={openaiCopied()} copy={copyLink} />
                               <div data-item="accounts.openai-sign-in#address-keys">
                                 <TextField
                                   {...{
@@ -119,10 +114,10 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                                   }}
                                 />
                               </div>
-                              <span class="button-row">
-                                <ButtonRow action={cancelPart} />
-                                <ButtonRow action={openaiSignIn} label="Finish Sign-In" />
-                              </span>
+                              <div class="cluster accounts-flow-actions">
+                                <Cancel />
+                                <ButtonRow action={openaiSignIn} label="Finish Sign-In" look="primary" size="sm" />
+                              </div>
                             </div>
                           );
                         })()}
@@ -130,9 +125,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                       <Show when={f().state === "finishing"}>
                         <div data-item="accounts.openai-sign-in#done">
                           <p class="field-hint">Signing in…</p>
-                          <span class="button-row">
-                            <ButtonRow action={cancelPart} />
-                          </span>
+                          <div class="cluster accounts-flow-actions"><Cancel /></div>
                         </div>
                       </Show>
                       <Show when={f().state === "done"}>
@@ -141,27 +134,27 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                             <Chip tone="success">Signed in</Chip>
                             <Show when={(f() as Extract<OpenAiLoginFlow, { state: "done" }>).email}>{(e) => <span>{e()}</span>}</Show>
                           </p>
-                          <span class="button-row">
+                          <div class="cluster accounts-flow-actions">
                             <button type="button" class="button button-sm" data-local="Done OpenAI Sign-In" onClick={() => setOpenaiFlow(null)}>Done</button>
-                          </span>
+                          </div>
                         </div>
                       </Show>
                       <Show when={f().state === "expired"}>
                         <div data-item="accounts.openai-sign-in#expired">
                           <p class="field-error">{EXPIRED_TEXT}</p>
-                          <span class="button-row">
+                          <div class="cluster accounts-flow-actions">
                             <button type="button" class="button button-sm button-ghost" data-local="Close OpenAI Sign-In" onClick={() => setOpenaiFlow(null)}>Close</button>
-                            <ButtonRow action={openaiSignIn} label="Try Again" />
-                          </span>
+                            <ButtonRow action={openaiSignIn} label="Try Again" look="primary" size="sm" />
+                          </div>
                         </div>
                       </Show>
                       <Show when={f().state === "failed"}>
                         <div data-item="accounts.openai-sign-in#failed">
                           <p class="field-error">{failedText((f() as { error: string }).error)}</p>
-                          <span class="button-row">
+                          <div class="cluster accounts-flow-actions">
                             <button type="button" class="button button-sm button-ghost" data-local="Close OpenAI Sign-In" onClick={() => setOpenaiFlow(null)}>Close</button>
-                            <ButtonRow action={openaiSignIn} label="Try Again" />
-                          </span>
+                            <ButtonRow action={openaiSignIn} label="Try Again" look="primary" size="sm" />
+                          </div>
                         </div>
                       </Show>
                     </div>

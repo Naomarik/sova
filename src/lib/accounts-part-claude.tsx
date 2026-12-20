@@ -292,7 +292,7 @@ export function ClaudeBody(
                   when={accountSetup()?.claude.program === false}
                   fallback={
                     <div data-item="accounts.add-login">
-                      <ButtonRow action={ctx.addLogin} />
+                      <ButtonRow action={ctx.addLogin} look="primary" icon="plus" />
                     </div>
                   }
                 >

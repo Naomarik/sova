@@ -59,6 +59,8 @@ export const isPart = (v: unknown): v is AccountPart => typeof v === "string" &&
 export interface AccountsLive {
   keys: Cell<ProviderKeysInfo | null>;
   claude: Cell<ClaudeAccountsInfo | null>;
+  /** Read Claude again without unmounting the list and the sign-in panel underneath it. */
+  refreshClaude?: boolean;
   openai: Cell<OpenAiAccountInfo | null>;
   anti: Cell<AntigravityInfo | null>;
   /** The parts opened so far: a part's own endpoints are read when it first opens (the sign-in stays alive too). */
@@ -119,7 +121,7 @@ export function withKeyRow(info: ProviderKeysInfo | null, row: ProviderKeyRow): 
 }
 
 /**
- * The form's read: fetch each part's endpoints that have no answer yet (or all of them for the static spec), and
+ * The form's read: fetch missing answers and any requested Claude refresh (all endpoints for the static spec), and
  * answer the values they hold. A failed fetch throws, so the kit's one failed-read banner names the screen's words.
  * R1: reads are coalesced per endpoint — a load while one is in flight joins that endpoint's pending read (or starts
  * at most one follow-up after it), so opening a fold while the screen is still reading never repeats keys, Claude or
@@ -130,7 +132,7 @@ const inFlightReads = new WeakMap<AccountsLive, Map<ReadEndpoint, Promise<void>>
 
 export async function readAccounts(t: Transport, live: AccountsLive, force = false): Promise<FormRead<Ids>> {
   const opened = live.opened.get();
-  const wantClaude = opened.has("claude") && (force || live.claude.get() === null);
+  const wantClaude = opened.has("claude") && (force || live.refreshClaude || live.claude.get() === null);
   const wantKeys = force || live.keys.get() === null;
   const wantAnti = force || live.anti.get() === null;
   const wantOpenai = opened.has("openai") && (force || live.openai.get() === null);
@@ -157,7 +159,11 @@ export async function readAccounts(t: Transport, live: AccountsLive, force = fal
   };
   const jobs: Promise<void>[] = [];
   if (wantKeys) jobs.push(read("keys", () => readRoute<ProviderKeysInfo>(t, PATHS.keys).then((v) => live.keys.set(v))));
-  if (wantClaude) jobs.push(read("claude", () => readRoute<ClaudeAccountsInfo>(t, PATHS.claude).then((v) => live.claude.set(keepHandedOver(v, live.claude.get())))));
+  if (wantClaude) jobs.push(read("claude", async () => {
+    const next = await readRoute<ClaudeAccountsInfo>(t, PATHS.claude);
+    live.refreshClaude = false;
+    live.claude.set(keepHandedOver(next, live.claude.get()));
+  }));
   if (wantAnti) jobs.push(read("anti", () => readRoute<AntigravityInfo>(t, PATHS.anti).then((v) => live.anti.set(v))));
   if (wantOpenai) jobs.push(read("openai", () => readRoute<OpenAiAccountInfo>(t, PATHS.openai).then((v) => live.openai.set(v))));
   if (jobs.length) await Promise.all(jobs);
@@ -170,7 +176,7 @@ export const ACCOUNTS_BUSY_REASON = "One action is running.";
 
 /**
  * The page's form: its read answers the live cells' values without a request while the kit makes its fresh read
- * before a save, and fetches only the endpoints with no answer yet for a load or a reload.
+ * before a save, and fetches only missing or stale answers for a load or a reload.
  */
 export function makeAccountsForm(t: Transport, cells: Cells, live: AccountsLive): FormBinding<Ids> {
   let self: FormBinding<Ids> | null = null;

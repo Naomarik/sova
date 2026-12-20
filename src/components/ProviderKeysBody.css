@@ -17,9 +17,23 @@
 .accounts-login-toggle { display: inline-flex; align-items: center; }
 .accounts-login-toggle > .field { margin: 0; }
 
+/* Claude and OpenAI: space the contents of each step, not just its outer wrapper. */
+.accounts-flow > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.accounts-add p { margin: 0; }
+.accounts-add > .field-hint { margin-bottom: var(--space-1); }
+.accounts-flow-actions { justify-content: flex-end; }
+.accounts-flow .button-sm { min-height: var(--tap-min); }
+.accounts-flow-url a {
+  padding-inline: var(--space-3);
+  line-height: var(--tap-min);
+  background: var(--color-sunken);
+  border-radius: var(--r-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 767px) {
   .accounts-key-field > .button-row { flex-wrap: wrap; }
-  .accounts-flow-url { flex-wrap: wrap; }
   .antigravity-usage-group { max-width: none; }
-  .accounts-flow-url a { display: inline-flex; align-items: center; min-height: var(--tap-min); }
 }

@@ -669,3 +669,94 @@ test("D5: inline button-links and fold summaries are 44 px on a phone across the
   }
   assert.deepEqual(errors, [], "no page errors");
 });
+
+test("Add Login keeps the list in place during refresh and reveals the code and actions together", { skip: h.skip, timeout: 90_000 }, async () => {
+  const { page, s } = h;
+  const url = `https://example.org/authorize?state=${"x".repeat(400)}`;
+  const logins = Array.from({ length: 14 }, (_, i) => ({
+    id: `l-${String(i).padStart(8, "0")}`, identity: { accountUuid: `u${i}`, email: `user${i}@example.org` },
+    enabled: true, signedIn: true, standing: { state: "ready" },
+  }));
+  const accounts = { device: { id: "local", label: "Here" }, logins, elsewhere: [], flow: null };
+  await page.route("**/api/claude/accounts/flow", (r) => r.fulfill({ json: r.request().method() === "DELETE" ? accounts : { state: "waiting", url } }));
+  await page.route("**/api/claude/accounts", (r) => r.fulfill({ json: accounts }));
+  for (const width of [1440, 375]) {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/claude`);
+    await page.setViewportSize({ width, height: 760 });
+    assert.equal(await page.evaluate(() => innerWidth), width);
+    const panel = page.locator("#settings-panel-accounts");
+    const add = panel.getByRole("button", { name: "Add Login" });
+    await add.waitFor();
+    // Plenty of space below Add on desktop; on the phone the new step needs to come into view.
+    await add.evaluate((el, block) => el.scrollIntoView({ block }), width === 375 ? "end" as const : "center" as const);
+    await frames(page);
+    const scroll = () => panel.evaluate((el) => el.scrollTop);
+    const before = await scroll();
+    assert.ok(before > 1000, "the form is well below the first screen of logins");
+    let hold!: (r: Route) => void;
+    const refresh = new Promise<Route>((resolve) => { hold = resolve; });
+    await page.route("**/api/claude/accounts", hold, { times: 1 });
+    await add.click();
+    const request = await refresh;
+    await frames(page);
+    const during = await scroll();
+    await request.fulfill({ json: accounts });
+    await panel.getByRole("textbox", { name: "Code" }).waitFor();
+    await frames(page);
+    assert.ok(during >= before, `refresh scrolled away from the login: ${before} → ${during}`);
+    if (width === 1440) assert.equal(await scroll(), before, "no scrolling when the step already fits");
+    const flow = panel.locator('[data-item="accounts.add-login#code"]');
+    assert.equal(await flow.getByRole("link").getAttribute("href"), url);
+    const bounds = (loc: Locator) => loc.evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return { top, bottom };
+    });
+    const box = await bounds(panel);
+    const step = await bounds(flow);
+    assert.ok(step.top >= box.top && step.bottom <= box.bottom, "the code step fits inside the visible panel");
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth), "no sideways scroll");
+    const cancel = flow.getByRole("button", { name: "Cancel" });
+    const finish = flow.getByRole("button", { name: "Finish Sign-In" });
+    assert.equal((await bounds(cancel)).top, (await bounds(finish)).top, "one action row");
+    assert.equal((await bounds(flow.getByRole("link"))).top, (await bounds(flow.getByRole("button", { name: "Copy Link" }))).top, "one link row");
+    assert.equal(await finish.isEnabled(), false);
+    await flow.getByRole("textbox").fill("sample");
+    assert.equal(await finish.isEnabled(), true);
+    await cancel.click();
+    await add.waitFor();
+  }
+});
+
+test("OpenAI reveals the device or browser sign-in step and copies the full link on a phone", { skip: h.skip, timeout: 90_000 }, async () => {
+  const { page, s } = h;
+  const url = `https://example.org/authorize?state=${"y".repeat(400)}`;
+  const info = { signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null };
+  await page.route("**/api/settings/accounts/openai", (r) => r.fulfill({ json: info }));
+  for (const state of ["code", "browser"]) {
+    const flow = { state, url, userCode: "ABCD-EFGH" };
+    await page.route("**/api/settings/accounts/openai/login", (r) => r.fulfill({ json: flow }));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/openai`);
+    await page.setViewportSize({ width: 375, height: 650 });
+    assert.equal(await page.evaluate(() => innerWidth), 375);
+    const panel = page.locator("#settings-panel-accounts");
+    const signIn = panel.getByRole("button", { name: "Sign In", exact: true });
+    await signIn.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await signIn.click();
+    const step = panel.locator(`[data-item="accounts.openai-sign-in#by-${state}"]`);
+    await step.waitFor();
+    await frames(page);
+    assert.ok(await step.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const view = el.closest(".settings-panel")!.getBoundingClientRect();
+      return box.top >= view.top && box.bottom <= view.bottom;
+    }), `${state} step fits in the panel`);
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (url: string) => { document.body.dataset.copied = url; } } }));
+    await step.getByRole("button", { name: "Copy Link" }).click();
+    assert.equal(await page.evaluate(() => document.body.dataset.copied), url);
+    await step.getByRole("button", { name: "Copied" }).waitFor();
+    await step.getByRole("button", { name: "Cancel" }).click();
+    await page.unroute("**/api/settings/accounts/openai/login");
+  }
+});

@@ -1140,7 +1140,8 @@ const THOUGHT = [{ type: "thinking", thinking: "Plan: a hero, then the grid…" 
 
 test("a reply cut off at the output limit while thinking says so, with the limit and effort, on the tile, in the fix, to the Creative Director and in Failed", async () => {
   withCoordinator();
-  setDesignOutputLimitForTest(async (ref) => (ref === "zai/a" ? 32768 : null));
+  // A check raised the registry's limit since the reply ran: the reason names the cap the reply was cut off at.
+  setDesignOutputLimitForTest(async (ref) => (ref === "zai/a" ? 384000 : null));
   try {
     const { f, label } = await sessionEndingWith({ content: THOUGHT, stopReason: "length" }, "reply", "max");
     assert.equal(label, "A");

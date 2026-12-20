@@ -564,7 +564,8 @@ async function cutOffProblem(d: Pick<DesignRecord, "model">, session: readonly H
   const last = [...turn].reverse().find((e) => e.kind === "assistant");
   if (last?.kind !== "assistant" || last.stop !== "length") return null;
   const wrote = last.blocks.some((b) => (b.type === "text" && b.text.includes(DESIGN_PAGE_START)) || (b.type === "toolCall" && b.name === DESIGN_STREAM_TOOL));
-  const limit = (await outputLimitOf(d.model).catch(() => null)) ?? (last.usage?.output || null);
+  // The cap the provider enforced is the reply's own output; the registry's limit (which a check may have raised since) only when usage is missing.
+  const limit = (last.usage?.output || null) ?? (await outputLimitOf(d.model).catch(() => null));
   const effort = [...session].reverse().find((e) => e.kind === "setting" && e.what === "thinking");
   const level = effort?.kind === "setting" && effort.what === "thinking" && effort.level && effort.level !== "off" ? effort.level : null;
   const facts = [limit ? `output limit ${limit.toLocaleString("en-US")} tokens a reply` : null, level ? `effort ${effortWord(level)}` : null].filter(Boolean);

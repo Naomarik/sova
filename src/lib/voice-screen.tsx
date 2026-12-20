@@ -19,7 +19,8 @@ import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceDeviceInfo, VoiceMo
 import type { ActionBinding, ActionPartBinding, ButtonBinding, ConfirmAnswer, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { VOICE, VOICE_MODEL_IDS } from "../../shared/settings/voice";
 import { announce } from "./ui-state";
-import { clearActionConfirms, clearActionErrors, createAction, createActionPart, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, clearActionErrors, createAction, type ActionRun } from "./settings-kit/actions";
+import { createActionPart } from "./settings-kit/action-part";
 import { clearFormSaveError } from "./settings-kit/form";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";

@@ -11,7 +11,7 @@ import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRo
 import { modelWords } from "../lib/merge-queue-words";
 import { ButtonRow, ChoiceRow, rowBusy, ChangedMark } from "./form/rows";
 import { NumberRow, SwitchRow } from "./form/rows";
-import { createActionPart } from "../lib/settings-kit/actions";
+import { createActionPart } from "../lib/settings-kit/action-part";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { chipOf, rd, sentence } from "./MergeQueueBits";

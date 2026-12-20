@@ -81,7 +81,8 @@ import {
   undoableReset,
 } from "./keyboard-sets";
 import { makeKeyboardActions } from "./keyboard-actions";
-import { clearActionConfirms, createActionPart } from "./settings-kit/actions";
+import { clearActionConfirms } from "./settings-kit/actions";
+import { createActionPart } from "./settings-kit/action-part";
 import { createRowConfirm } from "./settings-kit/row-confirm";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";

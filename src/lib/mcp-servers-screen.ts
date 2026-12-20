@@ -27,7 +27,8 @@ import {
   signInAddressPart,
   type AddDraft,
 } from "./mcp-servers-parts";
-import { clearActionConfirms, createAction, createActionPart } from "./settings-kit/actions";
+import { clearActionConfirms, createAction } from "./settings-kit/actions";
+import { createActionPart } from "./settings-kit/action-part";
 import type { Cell, Cells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import {

@@ -16,7 +16,7 @@ import { tildePath } from "../lib/format";
 import { settingsProject, closeSettings } from "../lib/settings-nav";
 import { projectTabHref } from "../lib/projects-route";
 import { ButtonRow, readLineId, SwitchRow } from "./form/rows";
-import { createActionPart } from "../lib/settings-kit/actions";
+import { createActionPart } from "../lib/settings-kit/action-part";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PageView, type FormWords, type MultiFormWords } from "./form/page";
 import { Banner, CopyButton } from "./ui";

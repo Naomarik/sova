@@ -20,6 +20,7 @@ import type { Condition, Setting } from "../../../shared/settings/declare";
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
+import { partialSaveWords } from "./action-state";
 import { HELD, closeHeld } from "./held-state";
 
 export interface FormOptions {
@@ -528,7 +529,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         if (out.status === "saved") {
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
         } else if (out.status === "refused" || out.status === "failed") {
-          const failure: SaveFailure = { message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
+          // Item 184 (q14): a partial save's row line says the kit's "Your other changes were saved." after the reason,
+          // wherever a screen draws it (rows' AtOnceLines or a screen's own failed line).
+          const failure: SaveFailure = { message: out.partial ? partialSaveWords(out.message) : out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
           // Back to the saved value: each picked carried field nobody changed since (a field that landed in part already
           // is). What was typed into a box stays, draft and text together, so what a retry sends is the kept text (item
           // 86); a landed save or a discard clears it. A pick has no typed text, so it goes back alone (change 2).

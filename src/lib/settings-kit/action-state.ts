@@ -17,6 +17,23 @@ export const UNREACHABLE = "The Sova server isn't reachable.";
 /** A reason as one sentence: closed with a period unless it already ends in one (or "?"). */
 export const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
+/** Item 184 (q14): the sentence every partial save says after its reason — the kit's own, for every form; no form
+ * sets its own (the old per-form savePartial opt-in is retired). */
+export const PARTIAL_SAVE_SENTENCE = "Your other changes were saved.";
+
+/** Whether a reason already ends by saying the rest was saved (a server's own similar words, or the q14 sentence). */
+const saysOthersSaved = (s: string): boolean =>
+  /(?:(?:your |the )?other (?:changes|edits|settings) were saved|the rest (?:of this save )?w(?:as|ere) (?:written|saved))$/i.test(
+    s.replace(/[.?!]+$/, "").trim(),
+  );
+
+/** A partial save's words: the reason (one sentence, its own full stop kept), then the kit's q14 sentence unless the
+ * reason already ends saying the rest was saved — never doubled. */
+export function partialSaveWords(reason: string): string {
+  const s = sentence(reason);
+  return saysOthersSaved(s) ? s : `${s} ${PARTIAL_SAVE_SENTENCE}`;
+}
+
 /** How a button's row draws it beyond its declaration: its words while it runs, and whether it is left out now. */
 export interface ActionLook {
   busy?: string;

@@ -33,7 +33,6 @@ export const OVERSEER_WORDS: FormWords = {
   readUnchanged: "Nothing was changed.",
   saveFailed: "Couldn't save the Overseer settings.",
   saveUnchanged: "Your saved settings are unchanged.",
-  savePartial: "Your other changes were saved.",
 };
 
 /** "Now: <running> of <limit> running." — the form's live line, of the typed limit or the server's running cap while it isn't a whole number (OVR-021; master src/components/OverseerSettings.tsx:263 passes a.cap). */

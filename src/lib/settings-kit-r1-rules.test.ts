@@ -338,7 +338,7 @@ test("R1 reads every banner sentence as the screen says it (formWordsOf): its ow
   const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS, OWN_WORDS } = await import("./settings-kit/r1-options.test.helper");
   const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
-  assert.deepEqual(screen.sentencesOf({} as never), { ...OWN_WORDS, savedWithNotes: "Saved, with notes." }, "R1's sentences are the screen's own, resolved");
+  assert.deepEqual(screen.sentencesOf({} as never), { ...OWN_WORDS, savedWithNotes: "Saved, with notes.", savePartial: "Your other changes were saved." }, "R1's sentences are the screen's own, with the kit's partial-save sentence always filled in");
   const specs = [OPTIONS_SPECS[1]!];
   assert.deepEqual(await bannerCheck(screen, specs, OWN_WORDS), [], "the screen's own words, drawn");
   assert.deepEqual(
@@ -353,29 +353,22 @@ test("R1 reads every banner sentence as the screen says it (formWordsOf): its ow
   );
 });
 
-test("item 72: R1 reads a form's savePartial sentence on a save that landed in part, and only there", async () => {
-  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
-  const { OPTIONS_SPECS, OWN_WORDS, PARTIAL_WORDS } = await import("./settings-kit/r1-options.test.helper");
+test("item 184 (q14): R1 requires the kit's partial-save sentence on every partial save, and no screen can set or drop it", async () => {
+  const { loadR1Screen, bannerProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS, OWN_WORDS } = await import("./settings-kit/r1-options.test.helper");
   const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "PARTIAL_WORDS" });
   const specs = [OPTIONS_SPECS[1]!];
-  assert.equal(screen.sentencesOf({} as never).savePartial, PARTIAL_WORDS.savePartial, "R1's sentences carry the screen's savePartial sentence");
-  assert.deepEqual(await bannerCheck(screen, specs, PARTIAL_WORDS), [], "a partial save says the form's savePartial sentence after the reason");
-  // The sentence missing from the partial save's banner: red.
-  const stripped = (out: string) => out.split(PARTIAL_WORDS.savePartial).join("");
-  assert.deepEqual(await bannerCheck(screen, specs, PARTIAL_WORDS, stripped), [`the partial save doesn't say "${PARTIAL_WORDS.savePartial}"`], "a partial save that drops its savePartial sentence is red");
-  // A page showing the kit's default words where the screen set savePartial: the partial save says no sentence, so red.
-  assert.deepEqual(
-    await bannerCheck(screen, specs, { readFailed: PARTIAL_WORDS.readFailed, readUnchanged: PARTIAL_WORDS.readUnchanged, saveFailed: PARTIAL_WORDS.saveFailed, saveUnchanged: PARTIAL_WORDS.saveUnchanged }),
-    [`the partial save doesn't say "${PARTIAL_WORDS.savePartial}"`],
-    "savePartial is the screen's own words: the kit sets none",
-  );
-  // Left out (a screen with no savePartial words): the partial save says the reason alone and passes.
-  const own = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
-  assert.equal(own.sentencesOf({} as never).savePartial, undefined, "no savePartial sentence unless the screen sets one");
-  assert.deepEqual(await bannerCheck(own, specs, OWN_WORDS), [], "without savePartial the reason-only partial banner passes");
-  // A save that landed nothing says no savePartial sentence: red if its banner carries it.
-  const { bannerProblems } = await import("./settings-kit/r1.test.helper");
-  const sentences = { ...PARTIAL_WORDS, readUnchanged: PARTIAL_WORDS.readUnchanged, savedWithNotes: "Saved, with notes." };
+  assert.equal(screen.sentencesOf({} as never).savePartial, "Your other changes were saved.", "R1's sentences always carry the kit's q14 sentence");
+  assert.deepEqual(await bannerCheck(screen, specs, OWN_WORDS), [], "a partial save says the kit's sentence after the reason");
+  const sentence = screen.sentencesOf({} as never).savePartial;
+  const stripped = (out: string) => out.split(sentence).join("");
+  assert.deepEqual(await bannerCheck(screen, specs, OWN_WORDS, stripped), [`the partial save doesn't say "${sentence}"`], "a partial save that drops the kit's sentence is red");
+  // A legacy per-form savePartial in the screen's words is ignored: the kit's sentence is still what the banner says.
+  const legacy = { ...OWN_WORDS, savePartial: "Your review changes were saved." };
+  assert.deepEqual(await bannerCheck(screen, specs, legacy as never), [], "a screen's old savePartial words do not change the partial banner");
+  assert.deepEqual(await bannerCheck(screen, specs, legacy as never, stripped), [`the partial save doesn't say "${sentence}"`], "dropping the kit's sentence is red even with legacy savePartial words");
+  // A save that landed nothing says no partial-save sentence: red if its banner carries it.
+  const sentences = { ...OWN_WORDS, savedWithNotes: "Saved, with notes.", savePartial: sentence };
   const empty = "<div></div>";
   const base = {
     ready: empty,
@@ -387,7 +380,7 @@ test("item 72: R1 reads a form's savePartial sentence on a save that landed in p
     ...base,
     saveFailed: [{ out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} boom. ${sentences.savePartial}</div>`, sentences, immediate: false }],
   });
-  assert.ok(failedSays.some((p) => p.includes(`a save that landed nothing says "${sentences.savePartial}"`)), `a failed save saying savePartial is red: ${failedSays.join(" | ")}`);
+  assert.ok(failedSays.some((p) => p.includes(`a save that landed nothing says "${sentences.savePartial}"`)), `a failed save saying the partial sentence is red: ${failedSays.join(" | ")}`);
 });
 
 test("R1 reads each form's banners against that form's own words (PageWords per form): two forms, two save-failed titles", async () => {
@@ -522,14 +515,14 @@ test("item 59: R1 requires a titled section's live suffix inside its heading mar
 test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", async () => {
   const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
   const empty = "<div></div>";
-  const sentences = [{ readFailed: "Couldn't read A.", readUnchanged: "Nothing was changed.", saveFailed: "Couldn't save the change.", saveUnchanged: "Your saved setting is unchanged.", savedWithNotes: "Saved, with notes." }];
+  const sentences = [{ readFailed: "Couldn't read A.", readUnchanged: "Nothing was changed.", saveFailed: "Couldn't save the change.", saveUnchanged: "Your saved setting is unchanged.", savedWithNotes: "Saved, with notes.", savePartial: "Your other changes were saved." }];
   const pageTitle = "Couldn't load the alignment settings.";
   const bannerHtml = (title: string, body: string) => `<div data-item="frame:alignment#load-error"><p>${title}</p><p>${body}</p><button>Try Again</button></div>`;
   const renders = (readOut: string, pageTitle?: string) => ({
     ready: empty,
     readFailed: { out: readOut, sentences, ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: [],
-    partials: [{ out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false }],
+    partials: [{ out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part. ${sentences[0]!.savePartial}</div>`, sentences: sentences[0]!, immediate: false }],
     savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences[0]!.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences: sentences[0]!, immediate: false },
   });
   assert.deepEqual(bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed."), pageTitle)), [], "one banner saying the page's title passes");
@@ -703,8 +696,8 @@ test("R1 over composites: a form's check across a composite's parts is said unde
 
 test("R1 over an immediate composite: its failed change is said on the edited part's row (<id>#<key>#failed) or on the editor root (<id>#failed)", async () => {
   const { r1, fx, screen, specs, draw } = await compositeScreen("extensions", "trust-rows");
-  const banners = (state: import("./settings-kit/r1.test.helper").FormState) =>
-    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partials: [state], savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
+  const banners = (state: import("./settings-kit/r1.test.helper").FormState, partial: import("./settings-kit/r1.test.helper").FormState = state) =>
+    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partials: [partial], savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
   for (const [variant, as, mark] of [
     ["part rows", asDrawn, `${fx.TRUST}#browser#failed`],
     ["root only", rootOnly(fx.TRUST), `${fx.TRUST}#failed`],
@@ -717,11 +710,22 @@ test("R1 over an immediate composite: its failed change is said on the edited pa
     await forms[0]!.save();
     const out = as(draw(forms), forms);
     assert.ok(r1.marksOf(out).has(mark), `${variant}: no ${mark}`);
-    const state = { out, sentences: screen.sentencesOf(forms[0]!), immediate: true, edited: edited! };
-    assert.deepEqual(banners(state), [], variant);
-    // The failure said on another setting's line: red.
+    const state = { out, sentences: screen.sentencesOf(forms[0]!), immediate: true, edited: edited!, reason: "r1: the write failed" };
+    // The same shape from a partial write (the kit's sentence on the row, item 184).
+    const partForms = r1.formsOver(specs, { write: "partial" });
+    for (const f of partForms) await f.load();
+    draw(partForms);
+    const partEdited = r1.makeDirty(partForms);
+    await partForms[0]!.save();
+    const partOut = as(draw(partForms), partForms);
+    const partial = { out: partOut, sentences: screen.sentencesOf(partForms[0]!), immediate: true, edited: partEdited!, reason: "r1: one part didn't land" };
+    assert.deepEqual(banners(state, partial), [], variant);
+    // The failure said on another setting's line: red (both saves and partials).
     assert.deepEqual(
-      banners({ ...state, out: out.replace(`data-item="${mark}"`, `data-item="extensions.installed#failed"`) }),
+      banners(
+        { ...state, out: out.replace(`data-item="${mark}"`, `data-item="extensions.installed#failed"`) },
+        { ...partial, out: partOut.replace(`data-item="${mark}"`, `data-item="extensions.installed#failed"`) },
+      ),
       [
         `an immediate form's failed save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
         `an immediate form's partial save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
@@ -729,7 +733,7 @@ test("R1 over an immediate composite: its failed change is said on the edited pa
       variant,
     );
     // Item 94: the same failure also drawn on another part row of the composite is red (only the part the save wrote).
-    const dup = banners({ ...state, out: `${out}<span data-item="${fx.TRUST}#other#failed"></span>` });
+    const dup = banners({ ...state, out: `${out}<span data-item="${fx.TRUST}#other#failed"></span>` }, { ...partial, out: `${partOut}<span data-item="${fx.TRUST}#other#failed"></span>` });
     assert.ok(dup.every((p) => p.includes(`is also drawn on another row: ${fx.TRUST}#other#failed`)), `${variant}: another part's failed mark is red: ${dup.join(" | ")}`);
     assert.equal(dup.length, 2, variant);
   }
@@ -874,6 +878,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
     saveFailed: "Couldn't save the change.",
     saveUnchanged: "Your saved setting is unchanged.",
     savedWithNotes: "Saved, with notes.",
+    savePartial: "Your other changes were saved.",
   };
   const reason = "Fallback model: that model is off for subagents";
   const banner = (body?: string) =>
@@ -881,7 +886,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
   const notes = `<div data-item="frame:decisions#save-notes"><div class="banner banner-warn"><p class="banner-title">Saved, with notes.</p><p class="banner-body">${R1_NOTES.join("<br>")}</p></div></div>`;
   const refusedRow = `<span class="field-error row-refused" role="alert" data-item="decisions.fallback#refused">${reason}. Your saved fallback model is unchanged.</span>`;
   const state = (out: string, extra: { refused?: { setting: string }; reason?: string } = {}) => ({ out, sentences, immediate: false, ...extra });
-  const renders = (failed: ReturnType<typeof state>, partial = state(banner(`${reason}.`))) => ({
+  const renders = (failed: ReturnType<typeof state>, partial = state(banner(`${reason}. ${sentences.savePartial}`))) => ({
     ready: "<div></div>",
     readFailed: {
       out: `<div data-item="frame:decisions#load-error"><div class="banner banner-error"><p class="banner-title">Couldn't read the decisions settings.</p><p class="banner-body">Nothing was changed.</p></div></div>`,

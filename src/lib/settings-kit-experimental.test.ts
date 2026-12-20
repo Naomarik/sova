@@ -113,7 +113,9 @@ test("one form reads the server's answer (defaults for an older server) and writ
 
 test("a refusal that wrote the rest lands as partial: what landed stops being an edit and the plan switch stays one", async () => {
   const { s, form } = await loaded();
-  const message = "The file /agent/align-worker-card.json can't be read (Expected version 1.), so it is left as it is. The rest of this save was written.";
+  // The server's answer carries its own partial sentence; the form keeps the reason and the kit's banner adds q14's sentence.
+  const reason = "The file /agent/align-worker-card.json can't be read (Expected version 1.), so it is left as it is.";
+  const message = `${reason} The rest of this save was written.`;
   s.fail = {
     status: 400,
     error: message,
@@ -128,8 +130,8 @@ test("a refusal that wrote the rest lands as partial: what landed stops being an
   form.field("experimental.antigravity").pick(true);
   form.field("experimental.plan-to-workers").pick(true);
   const out = await form.save();
-  assert.deepEqual(out, { status: "refused", message, partial: true, http: 400 });
-  assert.deepEqual(form.error(), { message, partial: true });
+  assert.deepEqual(out, { status: "refused", message: reason, partial: true, http: 400 });
+  assert.deepEqual(form.error(), { message: reason, partial: true });
   assert.equal(form.field("experimental.antigravity").saved(), true, "Antigravity landed and is no longer an edit");
   assert.equal(form.field("experimental.plan-to-workers").saved(), false, "the plan switch did not land");
   assert.ok(!form.field("experimental.antigravity").dirty());
@@ -284,7 +286,11 @@ test("save failures use Experimental's words: the title and reason, and the unch
   await part.form.save();
   const partial = render(part.form);
   assert.ok(partial.includes("Couldn't save the experimental settings."));
-  assert.ok(partial.includes(partialMessage), "the server's partial sentence is kept");
+  assert.ok(
+    partial.includes("The file /agent/align-worker-card.json can't be read (Expected version 1.), so it is left as it is. Your other changes were saved."),
+    "the refusal's reason, then the kit's q14 sentence (the server's own trailing sentence is replaced, not doubled)",
+  );
+  assert.ok(!partial.includes("The rest of this save was written"), "the server's own partial sentence is not quoted as well");
   assert.ok(!partial.includes("Your saved choice is unchanged."), "a save that landed in part never says the saved choice is unchanged");
 });
 

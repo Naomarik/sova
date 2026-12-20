@@ -487,27 +487,34 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
   assert.doesNotMatch(plainOut, /#options-unchecked/);
 });
 
-test("item 72: a save that landed in part says the form's savePartial sentence after the reason; without it the reason alone", async () => {
+test("item 184 (q14): a save that landed in part always says the reason then the kit's sentence; never doubled, one full stop", async () => {
   const { s, t } = fakeServer({ "alignment.visuals": false });
-  const reason = "one part didn't land";
-  const partialSpec: FormSpec<"alignment.visuals"> = {
-    ...specOf(["alignment.visuals"], "staged", s),
-    async write() {
-      return { ok: false, outcome: "failed", message: reason, partial: true };
-    },
+  const renderPartial = async (reason: string, words: object = { readFailed: "Couldn't read the alignment settings.", saveFailed: "Couldn't save the alignment settings." }) => {
+    const partialSpec: FormSpec<"alignment.visuals"> = {
+      ...specOf(["alignment.visuals"], "staged", s),
+      async write() {
+        return { ok: false, outcome: "failed", message: reason, partial: true };
+      },
+    };
+    const form = createForm(partialSpec, t, plainCells);
+    await form.load();
+    form.field("alignment.visuals").pick(true);
+    assert.equal((await form.save()).status, "failed");
+    return render(ALIGN, form, words);
   };
-  const form = createForm(partialSpec, t, plainCells);
-  await form.load();
-  form.field("alignment.visuals").pick(true);
-  assert.equal((await form.save()).status, "failed");
-  const words = { readFailed: "Couldn't read the alignment settings.", saveFailed: "Couldn't save the alignment settings.", savePartial: "Your other changes were saved." };
-  // With savePartial: the reason, then the sentence.
-  const withIt = render(ALIGN, form, words);
-  assert.equal(banner(withIt, "frame:alignment#save-error")?.body, `${reason}. Your other changes were saved.`, "the partial save's body is the reason then the form's savePartial sentence");
-  assert.ok(!withIt.includes("unchanged"), "a save that landed in part never says the saved setting is unchanged");
-  // Left out: the reason alone (no unchanged sentence either).
-  const withoutIt = render(ALIGN, form, { readFailed: words.readFailed, saveFailed: words.saveFailed });
-  assert.equal(banner(withoutIt, "frame:alignment#save-error")?.body, `${reason}.`, "without savePartial the partial save's body is the reason alone");
+  for (const [reason, body] of [
+    ["one part didn't land", "one part didn't land. Your other changes were saved."],
+    ["one part didn't land.", "one part didn't land. Your other changes were saved."],
+    ["Did it save?", "Did it save? Your other changes were saved."],
+    ["The file can't be read. The rest of this save was written.", "The file can't be read. The rest of this save was written."],
+  ] as const) {
+    const out = await renderPartial(reason);
+    assert.equal(banner(out, "frame:alignment#save-error")?.body, body, `reason: ${reason}`);
+    assert.ok(!out.includes("unchanged"), "a save that landed in part never says the saved setting is unchanged");
+  }
+  // No per-form opt-in: legacy savePartial words are ignored; the kit's sentence is the default for every form.
+  const legacy = await renderPartial("one part didn't land", { readFailed: "Couldn't read the alignment settings.", savePartial: "Your review changes were saved." });
+  assert.equal(banner(legacy, "frame:alignment#save-error")?.body, "one part didn't land. Your other changes were saved.", "a screen's old savePartial words are ignored");
 });
 
 test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {

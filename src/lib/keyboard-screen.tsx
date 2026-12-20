@@ -610,7 +610,10 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   // ---- what the views and editors draw ----
   const failureText = (): string | null => {
     const err = form.error();
-    if (err && setsField().atOnce()?.state === "failed") return `Couldn't save that. ${err.message} Nothing changed.`;
+    const failed = setsField().atOnce();
+    // Item 184 (q14): a partial save's words are the kit's (reason then "Your other changes were saved."), never
+    // "Nothing changed."; the failure's own message already carries them.
+    if (err && failed?.state === "failed") return `Couldn't save that. ${failed.failure.message}${failed.failure.partial ? "" : " Nothing changed."}`;
     const kept = actionFailure();
     return kept ? `Couldn't save that. ${kept} Nothing changed.` : null;
   };

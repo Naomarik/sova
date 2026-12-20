@@ -16,8 +16,9 @@ export const OWN_WORDS = {
   saveUnchanged: "Your alignment settings are unchanged.",
 };
 
-/** A screen whose form says what a save that landed in part left saved (item 72, Overseer's OVR-007). */
-export const PARTIAL_WORDS = { ...OWN_WORDS, savePartial: "Your other changes were saved." };
+/** Item 184 (q14): the old per-form savePartial opt-in is retired — a screen's words cannot change the kit's
+ * "Your other changes were saved." sentence on a save that landed in part. */
+export const PARTIAL_WORDS = { ...OWN_WORDS };
 
 /**
  * Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging
@@ -153,24 +154,6 @@ export const PROBE_STATES = {
     },
   },
 };
-
-/** Item 153: per-form words where only the Review form (the second of two) declares a savePartial sentence. */
-export const PARTIAL_PER_FORM = Object.assign(
-  (form: FormStatus) =>
-    form.label === "Review"
-      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged.", savePartial: "Your review changes were saved." }
-      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged." },
-  { readFailedPage: "Couldn't read the alignment settings." },
-);
-
-/** Item 153: per-form words where both forms declare their own savePartial sentence. */
-export const PARTIAL_BOTH_WORDS = Object.assign(
-  (form: FormStatus) =>
-    form.label === "Review"
-      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged.", savePartial: "Review was saved in part." }
-      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged.", savePartial: "Align file was saved in part." },
-  { readFailedPage: "Couldn't read the alignment settings." },
-);
 
 /** Item 49(1): a named state whose read says a secret is stored (the form's read patch, R1State.reads). */
 export const STORED_STATES = {

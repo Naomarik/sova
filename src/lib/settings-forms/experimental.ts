@@ -49,6 +49,9 @@ async function failureOf(res: Response): Promise<{ message: string; partial: boo
     const body = (await res.json()) as { error?: unknown; partial?: unknown };
     if (typeof body?.error === "string" && body.error.trim()) message = body.error;
     partial = body?.partial === true;
+    // Item 184 (q14): the kit's save-failed banner adds "Your other changes were saved." to every partial save; the
+    // server's own trailing "The rest of this save was written." says the same, so drop it here (never doubled).
+    if (partial) message = message.replace(/\s*The rest of this save was written\.?$/i, "");
   } catch {
     // Not JSON: the status line says it.
   }

@@ -20,7 +20,7 @@ import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
-import { clearActionConfirms, clearActionErrors, sentence } from "../../lib/settings-kit/action-state";
+import { clearActionConfirms, clearActionErrors, PARTIAL_SAVE_SENTENCE, partialSaveWords, sentence } from "../../lib/settings-kit/action-state";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
@@ -37,6 +37,8 @@ export const FORM_SENTENCES = {
   saveFailed: "Couldn't save the change.",
   /** After a failed save's reason, when nothing of it landed. */
   saveUnchanged: "Your saved setting is unchanged.",
+  /** After the reason of a save that landed in part (item 184, q14): every form says it; no form sets its own. */
+  savePartial: PARTIAL_SAVE_SENTENCE,
   /** The title over what a landed save's server said. */
   savedWithNotes: "Saved, with notes.",
 } as const;
@@ -51,15 +53,12 @@ export interface FormWords {
   saveFailed?: string;
   /** After the reason, never on a save that landed in part. */
   saveUnchanged?: string;
-  /**
-   * After the reason on a save that landed in part (Overseer: "Your other changes were saved."). Left out: the kit
-   * writes nothing there (the reason alone, as today's default). Plain data, no function.
-   */
-  savePartial?: string;
+  // A save that lands in part always says the kit's own "Your other changes were saved." after the reason (item 184,
+  // q14): there is no per-form savePartial opt-in.
 }
 
 /** A screen's words with the kit's filled in where it says none: what its banners say, and what R1 looks for. */
-export type ResolvedFormWords = Required<Omit<FormWords, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
+export type ResolvedFormWords = Required<FormWords> & { readonly savedWithNotes: string; readonly savePartial: string };
 
 /**
  * A page's words: one set for every form of the screen, or each form's own (a screen with two forms that save
@@ -121,7 +120,7 @@ export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
   readUnchanged: w.readUnchanged ?? FORM_SENTENCES.readUnchanged,
   saveFailed: w.saveFailed ?? FORM_SENTENCES.saveFailed,
   saveUnchanged: w.saveUnchanged ?? FORM_SENTENCES.saveUnchanged,
-  ...(w.savePartial !== undefined ? { savePartial: w.savePartial } : {}),
+  savePartial: FORM_SENTENCES.savePartial,
   savedWithNotes: FORM_SENTENCES.savedWithNotes,
 });
 
@@ -129,14 +128,12 @@ export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
 export const readFailedBody = (w: ResolvedFormWords): string => w.readUnchanged;
 
 /**
- * A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. A save
- * that landed in part never says the saved setting is unchanged: it adds the form's `savePartial` sentence when it
- * has one, else the reason alone.
+ * A failed save's banner body: the reason, then that the saved setting is unchanged when nothing landed. A save that
+ * landed in part never says the saved setting is unchanged: every form says the kit's "Your other changes were saved."
+ * after the reason (item 184, q14), never doubled when the reason already ends with similar words.
  */
-export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string => {
-  const s = sentence(failure.message);
-  return failure.partial ? (w.savePartial ? `${s} ${w.savePartial}` : s) : `${s} ${w.saveUnchanged}`;
-};
+export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string =>
+  failure.partial ? partialSaveWords(failure.message) : `${sentence(failure.message)} ${w.saveUnchanged}`;
 
 /**
  * Whether the page draws a form's save-failed banner. An immediate form whose field rows already say how their own

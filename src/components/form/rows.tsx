@@ -28,7 +28,7 @@ import type {
   SaveOutcome,
   UncheckedCopy,
 } from "../../../shared/settings-kit";
-import { sentence } from "../../lib/settings-kit/action-state";
+import { partialSaveWords, sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { changedId, checkboxChange, NumberField, readLineId, TextArea, TextField } from "./index";
 import { Banner } from "../ui";
@@ -148,7 +148,7 @@ export { changedId, checkboxChange, readLineId };
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
 export const atOnceFailure = (field: RowBinding<any>): string | null => {
   const s = field.atOnce();
-  return s?.state === "failed" ? s.failure.message : null;
+  return s?.state === "failed" ? (s.failure.partial ? partialSaveWords(s.failure.message) : sentence(s.failure.message)) : null;
 };
 
 /** The description ids a row's control names, in order: the reading line, why off, the problem, the failed save, changed, then `more`. */
@@ -218,7 +218,7 @@ export function AtOnceLines(props: { field: RowBinding<any>; fid: string }): JSX
       <Show when={atOnceFailure(field)}>
         {(m) => (
           <span class="field-error row-failed" id={`${props.fid}-failed`} role="alert" data-item={`${field.decl.id}#failed`}>
-            {sentence(m())}
+            {m()}
           </span>
         )}
       </Show>

@@ -184,11 +184,10 @@ export interface R1Words {
   readUnchanged?: string;
   saveFailed?: string;
   saveUnchanged?: string;
-  savePartial?: string;
 }
 
-/** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
-export type R1Sentences = Required<Omit<R1Words, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
+/** Every banner sentence, resolved (page.tsx ResolvedFormWords); `savePartial` is always the kit's own (item 184). */
+export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string; readonly savePartial: string };
 
 /** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
 export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
@@ -2183,11 +2182,11 @@ export interface PartialState extends FormState {
 }
 
 /**
- * Item 153: the "saved in part" write states R1 draws — one for every form whose resolved words declare savePartial
- * (item 72), each with only that form edited and its write answering partial: true, so that form's own partial
- * banner, its quotes and its rows are read (a form declaring savePartial must not hide behind another edited first);
- * when no form declares it, one partial state for the first form that can be edited, as before. Exported for the
- * kit's own test of the rule.
+ * Item 184 (q14): the "saved in part" write states R1 draws — one for every form that can be edited, each with only
+ * that form edited and its write answering partial: true, so every form's partial banner (or its row, for an
+ * immediate form), its quotes and its rows are read: the kit's "Your other changes were saved." is the default for
+ * every form and no form opts out. A form with no editable field draws no state; when none can be edited, one state
+ * for the first editable form's edit as before. Exported for the kit's own test of the rule.
  */
 export async function partialStatesFor(
   screen: Screen,
@@ -2197,21 +2196,7 @@ export async function partialStatesFor(
   options?: ScreenFormOptions,
   noEdit: (what: string, forms: readonly FormBinding<any>[]) => string = (what, forms) => noEditMessage(screen, what, forms),
 ): Promise<PartialState[]> {
-  const targets: (number | null)[] = [];
-  for (let i = 0; i < specs.length; i++) {
-    // formWordsFor needs only the form's screen and label (no read): make the forms to resolve each one's words.
-    if (sentencesOf(formsOver(specs, { write: "partial" }, options)[i]!).savePartial !== undefined) targets.push(i);
-  }
-  if (targets.length === 0) targets.push(null);
-  const states: PartialState[] = [];
-  for (const target of targets) {
-    const forms = formsOver(specs, { write: "partial" }, options);
-    for (const f of forms) await f.load();
-    showConditionalRows(forms);
-    const draw = await prime(forms);
-    const edited = makeDirty(target === null ? forms : [forms[target]!]);
-    assert.ok(edited, noEdit(target === null ? "the partial state" : `the partial state of form "${forms[target]!.label}"`, forms));
-    const form = target === null ? forms.find((f) => f.dirty() && f.problem() === null)! : forms[target]!;
+  const push = async (forms: readonly FormBinding<any>[], draw: () => string, form: FormBinding<any>, edited: string): Promise<void> => {
     await sendOf(form);
     states.push({
       out: draw(),
@@ -2222,6 +2207,25 @@ export async function partialStatesFor(
       forms,
       ...(form.error()?.message ? { reason: form.error()!.message } : {}),
     });
+  };
+  const states: PartialState[] = [];
+  for (let target = 0; target < specs.length; target++) {
+    const forms = formsOver(specs, { write: "partial" }, options);
+    for (const f of forms) await f.load();
+    showConditionalRows(forms);
+    const draw = await prime(forms);
+    const edited = makeDirty([forms[target]!]);
+    if (!edited) continue;
+    await push(forms, draw, forms[target]!, edited);
+  }
+  if (states.length === 0) {
+    const forms = formsOver(specs, { write: "partial" }, options);
+    for (const f of forms) await f.load();
+    showConditionalRows(forms);
+    const draw = await prime(forms);
+    const edited = makeDirty(forms);
+    assert.ok(edited, noEdit("the partial state", forms));
+    await push(forms, draw, forms.find((f) => f.dirty() && f.problem() === null)!, edited);
   }
   return states;
 }
@@ -2237,7 +2241,7 @@ export interface BannerRenders {
   readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string; forbidden?: readonly string[] };
   /** One state per form whose save can fail, each with only that form's save failed. */
   saveFailed: readonly FormState[];
-  /** One state per form declaring savePartial (item 153), else one partial state for the first editable form. */
+  /** One state per editable form (item 184): each form's partial banner, or its row, must say the kit's sentence. */
   partials: readonly FormState[];
   savedWithNotes: FormState;
 }
@@ -2254,6 +2258,8 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   const need = (ok: boolean, why: string) => void (ok || out.push(why));
   const asSentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
   const failedRow = (html: string) => [...marksOf(html)].some((m) => m.endsWith("#failed"));
+  /** The text of the failed row(s): every element marked `… #failed` in the render (the edited row, or its composite's). */
+  const failedTexts = (f: FormState) => [...marksOf(f.out)].filter((m) => m.endsWith("#failed")).flatMap((m) => elementsOf(f.out, m)).map(textOf);
   // The edited one's own line: `<id>#failed`, a part's `<id>#<key>#failed`, or its composite's on the editor root.
   const editedRow = (f: FormState, what: string) => {
     if (!f.edited || !failedRow(f.out)) return;
@@ -2301,7 +2307,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
       if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
-      if (f.sentences.savePartial) need(!says(failed, f.sentences.savePartial), `a save that landed nothing says "${f.sentences.savePartial}"`);
+      need(!says(failed, f.sentences.savePartial), `a save that landed nothing says "${f.sentences.savePartial}"`);
     }
   }
   // A save that landed in part never says the saved setting is unchanged.
@@ -2311,6 +2317,9 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(failedRow(p.out), "an immediate form's partial save shows no <id>#failed on its row");
       editedRow(p, "partial save");
       need(part.length === 0, "an immediate form's partial save is said again in a page banner");
+      const texts = failedTexts(p);
+      need(texts.some((t) => t.includes(p.sentences.savePartial)), `an immediate form's partial save on its row doesn't say "${p.sentences.savePartial}"`);
+      if (p.reason) need(texts.some((t) => t.includes(asSentence(p.reason!))), `an immediate form's partial save on its row doesn't say the server's reason "${p.reason}"`);
     } else if (p.refused) {
       const line = elementsOf(p.out, `${p.refused.setting}#refused`);
       need(line.some((el) => /\srole="alert"/.test(el)), `the partial save's refused row line isn't role="alert"`);
@@ -2319,7 +2328,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     } else {
       need(says(part, p.sentences.saveFailed), `the partial save shows no banner saying "${p.sentences.saveFailed}"`);
       need(!says(part, p.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
-      if (p.sentences.savePartial) need(says(part, p.sentences.savePartial), `the partial save doesn't say "${p.sentences.savePartial}"`);
+      need(says(part, p.sentences.savePartial), `the partial save doesn't say "${p.sentences.savePartial}"`);
     }
   }
   return out;
@@ -2676,8 +2685,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     void sendOf(inFlight);
     const saving = drawSaving();
 
-    // Saved in part: one part landed, the rest didn't. Item 153: a partial state for every form whose words declare
-    // savePartial (item 72), each editing that form alone; with none declaring it, one partial state as before.
+    // Saved in part: one part landed, the rest didn't. Item 184 (q14): a partial state for every editable form, each
+    // editing that form alone, so every form's partial banner (or row) is checked for the kit's sentence.
     const partialStates = await partialStatesFor(screen, FORMS[screen] as readonly FormSpec<any>[], sentencesOf, prime, options, noEdit);
     const partial = partialStates[0]!.out;
     const partForms = partialStates[0]!.forms;

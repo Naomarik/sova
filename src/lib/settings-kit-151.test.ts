@@ -110,13 +110,13 @@ test("item 151: without a declared cover, a multi-form page keeps joining its fa
 });
 
 test("item 151: R1's failed-read banner check requires the covering form's sentence and forbids a covered form's different one", () => {
-  const sent = { readFailed: "Couldn't read it.", readUnchanged: "A.", saveFailed: "Couldn't save it.", saveUnchanged: "Unchanged.", savedWithNotes: "Saved, with notes." };
+  const sent = { readFailed: "Couldn't read it.", readUnchanged: "A.", saveFailed: "Couldn't save it.", saveUnchanged: "Unchanged.", savedWithNotes: "Saved, with notes.", savePartial: "Your other changes were saved." };
   const renders = (readOut: string, forbidden?: readonly string[]) =>
     ({
       ready: "",
       readFailed: { out: readOut, sentences: [sent], pageTitle: "Couldn't read it.", ...(forbidden ? { forbidden } : {}) },
       saveFailed: [],
-      partials: [{ out: `<div data-item="frame:models#save-error">Couldn't save it. a reason.</div>`, sentences: sent, immediate: false }],
+      partials: [{ out: `<div data-item="frame:models#save-error">Couldn't save it. a reason. ${sent.savePartial}</div>`, sentences: sent, immediate: false }],
       savedWithNotes: { out: `<div data-item="frame:models#save-notes">Saved, with notes. ${R1_NOTES.join(" ")}</div>`, sentences: sent, immediate: false },
     }) as never;
   const banner = (text: string) => `<div data-item="frame:models#load-error">Couldn't read it. ${text}</div>`;

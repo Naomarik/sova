@@ -11,6 +11,9 @@ import { plainCells } from "./settings-kit/cells";
 import { loadR1Screen, saysQuote, textsOfMark } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const numberRow = await importSsr(new URL("../components/form/number-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const { renderToString } = await import("solid-js/web");
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -84,4 +87,18 @@ test("desk 6 B4: a number row's after view is not drawn while its form is readin
   await done.load();
   const out2 = html(() => num.PageView({ page, forms: [done], words: num.words, views: num.views!, rowDrawers: num.rowDrawers }));
   assert.match(out2, /<span class="row-after" data-item="overseer\.running-at-once#after"><span data-item="overseer\.running-now">Now: 3 of 10 running\.<\/span><\/span>/, "the after view draws once the read lands");
+});
+
+test("desk-6 item 177: a number row's after slot handed a field whose form isn't a FormBinding throws the named error at mount; a real FormBinding still works", async () => {
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  const real = await bindForTest("overseer.running-at-once", { stored: 10 });
+  const page = { forms: [real.form], views: { "running-now": () => "Now: 3 of 10 running." } };
+  const fake = { ...real, form: {} } as never;
+  assert.throws(
+    () => html(() => numberRow.UnlimitedNumberRow({ field: fake, copy: { after: "running-now" }, page })),
+    /after overseer\.running-at-once: field\.form is not a FormBinding \(needs loaded\/loadError\)/,
+    "the after-slot read gate fails at mount naming the binding, never 'field.form.loaded is not a function'",
+  );
+  // A real FormBinding draws the after view as before; a row without copy.after isn't gated here.
+  assert.match(html(() => numberRow.UnlimitedNumberRow({ field: real, copy: { after: "running-now" }, page })), /data-item="overseer\.running-at-once#after">Now: 3 of 10 running\.<\/span>/);
 });

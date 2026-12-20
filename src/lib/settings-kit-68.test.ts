@@ -11,6 +11,9 @@ import { loadR1Screen } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 import { click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, textOf } from "./test-dom-shim.test.helper";
 
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const foldFx = await importSsr(new URL("./settings-kit/fold-fixture.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const { renderToString } = await import("solid-js/web");
 const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
 
@@ -431,6 +434,41 @@ test("desk 6 S2b: a fold opened through openFolds latches open once openFolds dr
   } finally {
     cleanup();
   }
+});
+
+test("desk-6 item 177: a fold whose status gate is handed a plain object instead of a FormBinding throws the named error at mount; a real FormBinding still works", async () => {
+  const { form } = await loaded();
+  const props = (view: unknown, items: readonly unknown[] = []) =>
+    ({
+      view: view as never,
+      id: "choices",
+      sectionId: "choices",
+      kind: "section",
+      fold: { summary: "Plan choices", status: "status" },
+      section: { title: "Plan choices", items } as never,
+      where: undefined,
+      renderItems: () => null,
+      prefix: "choices",
+    }) as never;
+  // The status gate checks view.forms[...]'s loaded()/loadError(): a plain stand-in fails at mount, named.
+  assert.throws(
+    () => foldFx.FOLD_VIEW(props({ page: { screen: "alignment" }, forms: [{}], views: foldAlign.views })),
+    /fold choices: forms\[0\] is not a FormBinding \(needs loaded\/loadError\)/,
+    "a plain object in view.forms throws the named error at mount, never f.loaded is not a function later",
+  );
+  // A field binding whose form isn't a FormBinding is named by its own id.
+  const plainForm = { spec: { settings: ["alignment.style"] }, loaded: () => true, loadError: () => null, field: () => ({ decl: { id: "alignment.style" }, form: {}, shown: () => true, problem: () => null }) };
+  assert.throws(
+    () => foldFx.FOLD_VIEW(props({ page: { screen: "alignment" }, forms: [plainForm], views: foldAlign.views }, [{ row: "alignment.style" }])),
+    /fold choices: alignment\.style's form is not a FormBinding \(needs loaded\/loadError\)/,
+  );
+  // A fold with no status (no status read gate) and a real FormBinding still render as before.
+  const ok = html(() => foldFx.FOLD_VIEW(props({ page: { screen: "alignment" }, forms: [form], views: foldAlign.views }, [{ row: "alignment.style" }])));
+  assert.match(ok, /<span class="fold-status">Open by default<\/span>/);
+  const noStatus = html(() =>
+    foldAlign.PageView({ page: foldedPage(), forms: [form], words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }),
+  );
+  assert.match(noStatus, /<span class="fold-status">Open by default<\/span>/);
 });
 
 test("item 68: R1's named states open folds by id (openFolds) and draw the body's rows inside them", async () => {

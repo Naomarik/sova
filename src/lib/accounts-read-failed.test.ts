@@ -4,8 +4,8 @@
 // healthy one again), and the folds' statuses come back. Five GET-failure cases: keys only, Claude accounts only,
 // Antigravity only, OpenAI only (its part open), and all three opening reads at once. Fails red when readAccounts
 // swallows a failed fetch (no banner can appear).
-// Time (R6): about 2.5–3.5 s fresh: the universal DOM compiler compiles PageView + the screen's panel once for the
-// mount (cached nowhere between runs); the five cases themselves are milliseconds.
+// Time (R6): about 0.5–0.8 s fresh: the universal DOM compiler compiles PageView + the screen's panel once for the
+// mount (no cache between runs); the five cases themselves are milliseconds.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AntigravityInfo } from "../../shared/antigravity";

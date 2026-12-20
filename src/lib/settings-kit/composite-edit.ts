@@ -1,17 +1,17 @@
 /**
- * Settings kit (item 156): composite edit actions. A G3 composite editor's buttons that stage a draft change with no
- * write of their own (add, duplicate, delete, reset; row add, remove, toggle) are DECLARED PARTS of the composite
- * setting (`Setting.parts` with `edit`: what it stages and any declared server effect, shared/settings/declare.ts).
- * Their binding stages through the composite's field binding(s) (`field.pick`), so the form's own Save writes the
- * staged value; nothing is sent at the press. A declared effect (route + body, body strings 101 templates filled from
- * the binding's plain-data `values`) travels with the staged edit and is taken at save through `editEffects(next)` —
- * the screen's FormSpec.write sends it; when the press stages no change (the same value, e.g. Reset on an unsaved
- * copy), no effect is carried. Pure: no DOM, no Solid. Own module, never imported by the shared page chunk.
+ * Settings kit (item 156; split by item 167): composite edit actions. A G3 composite editor's buttons that stage a
+ * draft change with no write of their own (add, duplicate, delete, reset; row add, remove, toggle) are DECLARED PARTS
+ * of the composite setting (`Setting.parts` with `edit`: what it stages and any declared server effect,
+ * shared/settings/declare.ts). Their binding stages through the composite's field binding(s) (`field.pick`), so the
+ * form's own Save writes the staged value; nothing is sent at the press. A declared effect (route + body, body strings
+ * 101 templates filled from the binding's plain-data `values`) travels with the staged edit and is taken at save
+ * through `editEffects(next)` — the screen's FormSpec.write sends it; when the press stages no change (the same value,
+ * e.g. Reset on an unsaved copy), no effect is carried. Pure: no DOM, no Solid. Own module, never imported by the
+ * shared page chunk.
  */
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, Setting } from "../../../shared/settings/declare";
 import type { EditPartBinding, EditPartDecl, FieldBinding, SettingOnlyId, StagedEditEffect } from "../../../shared/settings-kit";
 import { fillTemplate } from "./action-state";
-import { same } from "./form";
 
 /** What a composite edit action's press needs: its stage, other composites it changes, and its plain-data values. */
 export interface EditPartOptions {
@@ -19,12 +19,15 @@ export interface EditPartOptions {
    * The stage: every composite value the press reads (keyed by setting id; the owning setting first) and the binding's
    * plain-data values in, the new value of each setting it changes out. An entry equal to the current value is not
    * picked; an absent entry is unchanged (Profiles: New Profile appends a row and a library half; Add Fallback sets
-   * one route's fallback).
+   * one route's fallback). Item 167: a screen whose stage code loads on the press may answer a promise; the press
+   * awaits it before staging.
    */
   stage(
     whole: Readonly<Record<string, unknown>>,
     values: Readonly<Record<string, string>>,
-  ): Readonly<Record<string, unknown>>;
+  ):
+    | Readonly<Record<string, unknown>>
+    | Promise<Readonly<Record<string, unknown>>>;
   /** Other composite settings of the same form the stage changes too (the owning field is always read and picked). */
   fields?: readonly FieldBinding<unknown>[];
   /** Plain data for the declared label/variants and effect body templates (101's rule: a missing key throws by name). */
@@ -91,81 +94,59 @@ export function editPartDecl(decl: Setting<unknown>, key: string, values?: Reado
   };
 }
 
-/** One declared effect filled from the binding's plain-data values: its route, method (POST when left out) and body. */
-function filledEffect(id: string, effect: NonNullable<ActionPartSpec["edit"]>["effect"], values: Readonly<Record<string, string>>): Omit<StagedEditEffect, "setting"> {
-  const src = effect!;
-  const method = src.method ?? "POST";
-  const body = src.body
-    ? Object.fromEntries(
-        Object.entries(src.body).map(([k, v]) => [k, typeof v === "string" ? fillTemplate(id, v, values, "effect body") : v]),
-      )
-    : undefined;
-  return { route: src.route, method, ...(body !== undefined ? { body } : {}) };
+/** Whether every string template in a declared effect body is filled by `values` (throws naming the missing one, as the fill does). */
+function checkEffectValues(id: string, effect: NonNullable<ActionPartSpec["edit"]>["effect"], values: Readonly<Record<string, string>>): void {
+  if (!effect?.body) return;
+  for (const v of Object.values(effect.body)) if (typeof v === "string") fillTemplate(id, v, values, "effect body");
 }
 
-interface PendingEdit {
-  setting: SettingOnlyId;
-  staged: unknown;
-  effect: StagedEditEffect;
-}
+type EffectsModule = typeof import("./composite-edit-effects");
+/** The loaded save-time effects module, or null until a press loads it (item 167: never on open). */
+let effectsModule: EffectsModule | null = null;
 
-/** The staged edits' declared effects not yet taken at a save (keyed by the composite setting's staged value). */
-const pending: PendingEdit[] = [];
-
-/** Forgets every pending edit effect (a form's reset/discard at the visit's end, and tests). */
-export function clearEditEffects(): void {
-  pending.length = 0;
+/**
+ * Loads the kit's save-time effect store on a press (item 167): its own chunk through the exact user-action import,
+ * cached after the first load. Nothing on open imports it.
+ */
+async function loadEditEffects(): Promise<EffectsModule> {
+  if (!effectsModule) effectsModule = await import(/* user-action */ "./composite-edit-effects");
+  return effectsModule;
 }
 
 /**
- * The declared effects a save of `next` carries (item 156): those whose staged value is still the composite setting's
- * value in `next` (the edit is still in the draft). Entries whose staged value is no longer there (discarded or
- * replaced by another edit) are dropped. Returns each effect once, in the order they were staged; the screen's
- * FormSpec.write sends them (route, method, body) at save, never before it.
+ * The declared effects a save of `next` carries (item 156), from the effect store loaded on the press; before any
+ * press loaded it, no edit effect is pending. The screen's FormSpec.write sends them at save, never before it.
  */
 export function editEffects(next: Readonly<Record<string, unknown>>): readonly StagedEditEffect[] {
-  const out: StagedEditEffect[] = [];
-  for (let i = pending.length - 1; i >= 0; i--) {
-    const p = pending[i]!;
-    if (!Object.hasOwn(next, p.setting)) continue;
-    if (!same(next[p.setting], p.staged)) {
-      pending.splice(i, 1);
-      continue;
-    }
-    if (!out.some((e) => e.setting === p.setting && e.route === p.effect.route && e.method === p.effect.method && JSON.stringify(e.body) === JSON.stringify(p.effect.body))) out.push(p.effect);
-  }
-  return out.reverse();
+  return effectsModule?.editEffects(next) ?? [];
+}
+
+/** Forgets every pending edit effect (a form's reset/discard at the visit's end, and tests). */
+export function clearEditEffects(): void {
+  effectsModule?.clearEditEffects();
 }
 
 /**
  * The binding of one declared composite edit action: pressing stages through the owning field binding (and any other
  * composite fields the stage changes), never writing to the server; a declared effect is carried to the save when the
  * press changed a value. The declaration's part key must exist and carry `edit` (throws naming the setting and key).
+ * Item 167: the press loads the effect store first (through the user-action import) and awaits a screen's stage
+ * promise before staging, so it answers a promise; the drawn button stays aria-busy meanwhile and ignores a second
+ * press.
  */
 export function createEditPart(field: FieldBinding<unknown>, key: string, opts: EditPartOptions): EditPartBinding {
   const values = opts.values ?? {};
   const decl = editPartDecl(field.decl as unknown as Setting<unknown>, key, values, opts.variant);
   const fields = [field, ...(opts.fields ?? []).filter((f) => f !== field)];
-  const effect = decl.edit.effect ? filledEffect(decl.id, decl.edit.effect, values) : null;
+  const effectSpec = decl.edit.effect ?? null;
+  if (effectSpec) checkEffectValues(decl.id, effectSpec, values);
   const own = () => opts.disabled ?? null;
   return {
     decl,
     disabled: own,
     press() {
       if (own() !== null || field.disabled() !== null) return;
-      const whole = Object.fromEntries(fields.map((f) => [f.decl.id, f.value()]));
-      const next = opts.stage(whole, values) ?? {};
-      const changes: { f: FieldBinding<unknown>; before: unknown; after: unknown }[] = [];
-      for (const f of fields) {
-        if (!Object.hasOwn(next, f.decl.id)) continue;
-        const before = f.value();
-        const after = (next as Record<string, unknown>)[f.decl.id];
-        if (same(before, after)) continue;
-        changes.push({ f, before, after });
-      }
-      if (changes.length === 0) return;
-      for (const c of changes) c.f.pick(c.after);
-      if (effect) pending.push({ setting: field.decl.id as SettingOnlyId, staged: field.value(), effect: { setting: field.decl.id as SettingOnlyId, ...effect } });
+      return loadEditEffects().then((m) => m.pressEditPart({ field, fields, decl, values, stage: opts.stage }));
     },
   };
 }

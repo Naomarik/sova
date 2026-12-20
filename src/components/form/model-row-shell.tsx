@@ -36,7 +36,7 @@ function RowFrame(props: {
 }) {
   return (
     <fieldset class="field picker row-model" data-item={props.id} title={props.copy?.title} aria-busy={props.busy}>
-      <legend class="field-label">{props.label}</legend>
+      <legend class={props.copy?.hideLabel ? "visually-hidden" : "field-label"}>{props.label}</legend>
       <Show when={props.dirty}><ChangedMark fid={props.fid} /></Show>
       {props.head}
       <Show when={props.showPicker}>

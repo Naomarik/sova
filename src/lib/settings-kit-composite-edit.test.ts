@@ -194,7 +194,7 @@ describe("composite edit actions (item 156)", () => {
     assert.equal(remove.decl.variant, "remove");
     assert.deepEqual(remove.decl.edit, { stages: ["library"] });
     assert.equal(remove.decl.id, `${DOC}#fallback`);
-    remove.press();
+    await remove.press();
     assert.deepEqual((field.value() as Doc).library, {});
     assert.deepEqual(state.requests, [], "the variant's press stages through the field binding and sends nothing");
   });
@@ -212,7 +212,7 @@ describe("composite edit actions (item 156)", () => {
       },
     });
     assert.equal(add.decl.id, `${DOC}#new`);
-    add.press();
+    await add.press();
     assert.deepEqual(field.value(), { rows: [...start.rows, { id: "new", name: "New profile" }], library: { ...start.library, new: { id: "new" } } });
     assert.equal(field.dirty(), true);
     assert.deepEqual(state.requests, [], "nothing is sent at the press: the form's Save writes the staged value");
@@ -227,7 +227,7 @@ describe("composite edit actions (item 156)", () => {
       },
       values: { key: "user:a" },
     });
-    reset.press();
+    await reset.press();
     assert.deepEqual(state.requests, [], "the declared effect never runs at the press");
     assert.equal((await form.save()).status, "saved");
     assert.deepEqual(state.requests, [{ method: "POST", route: "/api/r2/delete", body: { key: "user:a", reset: true } }]);
@@ -242,7 +242,7 @@ describe("composite edit actions (item 156)", () => {
       },
       values: { key: "user:x" },
     });
-    unsavedReset.press();
+    await unsavedReset.press();
     assert.deepEqual(await form.save(), { status: "skipped", why: "clean" });
     assert.deepEqual(state.requests, [], "a press that staged nothing carries no effect");
     // A staged edit discarded before save carries no effect either.
@@ -254,7 +254,7 @@ describe("composite edit actions (item 156)", () => {
       },
       values: { key: "user:b" },
     });
-    discardReset.press();
+    await discardReset.press();
     form.discard();
     assert.deepEqual(await form.save(), { status: "skipped", why: "clean" });
     assert.deepEqual(state.requests, [], "a discarded staged edit sends no effect");
@@ -267,14 +267,14 @@ describe("composite edit actions (item 156)", () => {
       },
       values: { key: "user:b" },
     });
-    liveReset.press();
+    await liveReset.press();
     const later = createEditPart(field, "new", {
       stage: (whole) => {
         const doc = whole[DOC] as Doc;
         return { [DOC]: { ...doc, rows: [...doc.rows, { id: "c", name: "C" }] } };
       },
     });
-    later.press();
+    await later.press();
     assert.equal((await form.save()).status, "saved");
     assert.deepEqual(state.requests, [], "the replaced edit's effect is no longer carried");
     // A press may change two composite fields of the form (Choose Helpers): each picks through its own binding; the
@@ -285,14 +285,14 @@ describe("composite edit actions (item 156)", () => {
       stage: () => ({ [DOC]: { ...(field.value() as Doc), rows: [...(field.value() as Doc).rows, { id: "m", name: "M" }] }, [OTHER]: { rows: [{ id: "m" }] } }),
     });
     assert.deepEqual(other.value(), { rows: [] });
-    multi.press();
+    await multi.press();
     assert.equal((field.value() as Doc).rows.some((r) => r.id === "m"), true);
     assert.deepEqual(other.value(), { rows: [{ id: "m" }] });
     assert.equal(multi.decl.id, `${DOC}#new`);
     // The screen's own reason (Delete's refusal) and the field's off state ignore the press.
     const refused = createEditPart(field, "new", { stage: () => ({ [DOC]: start }), disabled: "Make another profile the default first." });
     const before = field.value();
-    refused.press();
+    await refused.press();
     assert.deepEqual(field.value(), before, "a refused edit stages nothing");
     assert.equal(refused.disabled(), "Make another profile the default first.");
   });

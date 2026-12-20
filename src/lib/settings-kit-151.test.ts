@@ -116,7 +116,7 @@ test("item 151: R1's failed-read banner check requires the covering form's sente
       ready: "",
       readFailed: { out: readOut, sentences: [sent], pageTitle: "Couldn't read it.", ...(forbidden ? { forbidden } : {}) },
       saveFailed: [],
-      partial: { out: `<div data-item="frame:models#save-error">Couldn't save it. a reason.</div>`, sentences: sent, immediate: false },
+      partials: [{ out: `<div data-item="frame:models#save-error">Couldn't save it. a reason.</div>`, sentences: sent, immediate: false }],
       savedWithNotes: { out: `<div data-item="frame:models#save-notes">Saved, with notes. ${R1_NOTES.join(" ")}</div>`, sentences: sent, immediate: false },
     }) as never;
   const banner = (text: string) => `<div data-item="frame:models#load-error">Couldn't read it. ${text}</div>`;

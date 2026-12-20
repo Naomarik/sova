@@ -1281,7 +1281,7 @@ export const R2_CHECKS: readonly R2Check[] = [
           const before = f.value();
           const othersBefore = Object.fromEntries(ids.filter((sid) => sid !== decl.id).map((sid) => [sid, form.field(sid).value()]));
           const n0 = world.requests?.length ?? 0;
-          binding.press();
+          await binding.press();
           await quiesce(form);
           assert.equal(world.requests?.length ?? 0, n0, `${mark}: its press sent a request before Save`);
           const after = f.value();

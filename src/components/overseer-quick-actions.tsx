@@ -1,22 +1,28 @@
 /**
  * Settings → Overseer's Quick actions editor (gate G3): the bespoke editor over the composite setting
- * `overseer.quick-actions` (OVR-036…OVR-044). One foldable row per action — its label (or "Untitled action") and
- * description (or "No description"), with Edit/Done opening Label, Description and Prompt over the kit's TextRow
- * part bindings, and Move Up, Move Down, Remove, Add Quick Action and the "<n> of at most 12." count below.
+ * `overseer.quick-actions` (OVR-036…OVR-044, OVR-059). One foldable row per action — its label (or "Untitled action")
+ * and description (or "No description"), with Edit/Done opening Label, Description and Prompt over the kit's TextRow
+ * part bindings, and the kit's reorder control (Move Up/Move Down), Remove (a part-pick button), Add Quick Action
+ * (a part-pick button) and the "<n> of at most 12." count below.
  *
  * Every change goes through the composite field's own binding: the whole list by `pick` (Add, Move, Remove), each box
  * through its part binding (`form.part`), so the form's checks, its save and its proof are the screen's. Parts are
  * bound for every row on every render, open or not, so the render check can drive them; a removed action's parts stop
- * blocking Save.
+ * blocking Save. A row whose part has a problem opens on its own (OVR-006, the kit's fold rule for a blocking field);
+ * several rows may be open at once, as today.
  */
-import { For, Show, createMemo, type JSX } from "solid-js";
-import type { EditorProps, FormBinding } from "../../shared/settings-kit";
+import { For, Show, createEffect, createMemo, type JSX } from "solid-js";
+import type { EditorProps, FormBinding, ReorderCopy } from "../../shared/settings-kit";
 import { QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../../shared/overseer-limits";
-import { canAddQuickAction } from "../lib/overseer-form";
-import { addQuickActionRow, bindQuickActionPart, moveQuickActionRow, quickActionLabelId, removeQuickActionRow } from "../lib/overseer-quick-actions-form";
+import { canAddQuickAction, newQuickAction } from "../lib/overseer-form";
+import { bindQuickActionPart, quickActionIdsChange, quickActionLabelId, retireQuickAction } from "../lib/overseer-quick-actions-form";
 import { overseerSource } from "../lib/overseer-draft";
 import { overseerSourceOfForm } from "../lib/overseer-screen";
+import { PartPickButton } from "./form/part-pick";
+import { ReorderButtons } from "./form/reorder";
 import { ChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
+
+const FALLBACK_REORDER: ReorderCopy = { up: "Move Up", down: "Move Down", upName: "Move {item} up", downName: "Move {item} down" };
 
 export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">): JSX.Element {
   const field = props.fields["overseer.quick-actions"];
@@ -27,15 +33,40 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
   const loaded = () => field.form.loaded();
   const fid = `setting-${field.decl.id}`;
   const described = (extra?: string) => [readingId(field), field.dirty() && changedId(fid), extra].filter(Boolean).join(" ") || undefined;
-  const add = () => {
-    if (off()) return;
-    const added = addQuickActionRow(form, source());
-    if (!added) return;
-    queueMicrotask(() => {
-      if (typeof document === "undefined") return;
-      document.getElementById(quickActionLabelId(added.id))?.focus();
-    });
-  };
+  const reorderCopy = (): ReorderCopy => (props.copy?.["overseer.quick-actions#move"] as ReorderCopy | undefined) ?? FALLBACK_REORDER;
+  const removeLabel = (): string => (typeof props.copy?.remove === "string" ? props.copy.remove : "Remove");
+  const addLabel = (): string => (typeof props.copy?.add === "string" ? props.copy.add : "Add Quick Action");
+
+  // Add opens the new empty row and puts focus in its Label (OVR-042); Remove drops the row's open state and retires
+  // its parts so text typed in it no longer holds Save (OVR-059); Reset to Defaults re-adding a row restores its rule.
+  let seen: string[] | null = null;
+  createEffect(() => {
+    const ids = list().map((a) => a.id);
+    if (!loaded()) {
+      seen = null;
+      return;
+    }
+    if (seen === null) {
+      seen = ids;
+      return;
+    }
+    const change = quickActionIdsChange(seen, ids);
+    seen = ids;
+    for (const id of change.removed) {
+      retireQuickAction(id);
+      source().toggleQuickActionOpen(id, false);
+    }
+    for (const id of change.added) {
+      const row = list().find((a) => a.id === id);
+      if (!row || row.label !== "" || row.description !== "" || row.prompt !== "") continue;
+      source().toggleQuickActionOpen(id, true);
+      queueMicrotask(() => {
+        if (typeof document === "undefined") return;
+        document.getElementById(quickActionLabelId(id))?.focus();
+      });
+    }
+  });
+
   return (
     <fieldset class="field editor overseer-quick-actions" data-item="overseer.quick-actions" aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">Quick actions</legend>
@@ -57,11 +88,11 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
             }));
             // Eagerly, so even a closed row's boxes are bound (they take edits the render check makes).
             const p = parts();
-            const open = () => source().quickActionsOpen().has(a.id);
+            const invalid = () => p.label.problem() !== null || p.description.problem() !== null || p.prompt.problem() !== null;
+            const open = () => source().quickActionsOpen().has(a.id) || invalid();
             const name = () => a.label.trim() || "Untitled action";
             const description = () => a.description.trim() || "No description";
             const editId = `overseer-qa-edit-${a.id}`;
-            const remove = () => removeQuickActionRow(form, a.id, source());
             return (
               <li class="overseer-action-row" classList={{ "overseer-action-row-open": open() }}>
                 <div class="overseer-action-line" data-item="overseer.quick-actions#row">
@@ -73,11 +104,16 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                     type="button"
                     class="button button-sm button-ghost"
                     data-item="overseer.quick-actions#edit"
+                    data-local="Quick action edit"
                     aria-expanded={open()}
                     aria-controls={editId}
-                    disabled={off()}
+                    disabled={off() && !field.form.saving()}
+                    aria-disabled={field.form.saving() ? "true" : undefined}
                     aria-describedby={described()}
-                    onClick={() => source().toggleQuickActionOpen(a.id, !open())}
+                    onClick={() => {
+                      if (field.form.saving()) return;
+                      source().toggleQuickActionOpen(a.id, !open());
+                    }}
                   >
                     {open() ? "Done" : "Edit"}
                   </button>
@@ -89,28 +125,14 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                       <TextRow field={p.description} />
                     </div>
                     <TextRow field={p.prompt} />
-                    <div class="overseer-action-tools" data-item="overseer.quick-actions#move">
-                      <button
-                        type="button"
-                        class="button button-sm button-ghost"
-                        disabled={off() || i() === 0}
-                        aria-describedby={described()}
-                        onClick={() => moveQuickActionRow(form, i(), -1)}
-                      >
-                        Move Up
-                      </button>
-                      <button
-                        type="button"
-                        class="button button-sm button-ghost"
-                        disabled={off() || i() === list().length - 1}
-                        aria-describedby={described()}
-                        onClick={() => moveQuickActionRow(form, i(), 1)}
-                      >
-                        Move Down
-                      </button>
-                      <button type="button" class="button button-sm button-ghost" disabled={off()} aria-describedby={described()} onClick={remove}>
-                        Remove
-                      </button>
+                    <div class="overseer-action-tools">
+                      <ReorderButtons field={field} index={i()} count={list().length} item={name()} copy={reorderCopy()} part="move" />
+                      <PartPickButton
+                        field={field}
+                        part="remove"
+                        value={list().filter((x) => x.id !== a.id)}
+                        label={removeLabel()}
+                      />
                     </div>
                   </div>
                 </Show>
@@ -120,16 +142,13 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
         </For>
       </ol>
       <div class="settings-delegate-actions">
-        <button
-          type="button"
-          class="button button-sm"
-          data-item="overseer.quick-actions#add"
-          disabled={off() || !canAddQuickAction(list())}
-          aria-describedby={described()}
-          onClick={add}
-        >
-          Add Quick Action
-        </button>
+        <PartPickButton
+          field={field}
+          part="add"
+          value={[...list(), newQuickAction(list())]}
+          label={addLabel()}
+          disabled={canAddQuickAction(list()) ? null : "At most 12 quick actions."}
+        />
         <span class="field-hint" data-item="overseer.quick-actions#count">
           {list().length} of at most {QUICK_ACTIONS_MAX}.
         </span>

@@ -1,16 +1,17 @@
-// Settings → Overseer's live wiring (src/lib/overseer-live.ts createOverseerLive): its one staged form, the reads
-// the screen makes on open (the settings file's info, the running count on open and every 15 s, the explorer's
-// backends, the worker model options), the notes and explorer lines the form decides, the quick-action rows open
-// for editing, and what a refused or failed save keeps. Driven over a fake transport, plain cells and stand-in reads
-// — the same factory the page uses with Solid's cells and the real API calls.
+// Settings → Overseer's live wiring (src/lib/overseer-live.ts createOverseerLive): its one staged form (which reads
+// the settings file and the standing notes once each, and carries the file's info beside its values), the running
+// count on open and every 15 s, the notes and explorer lines the form decides, the quick-action rows open for
+// editing (several at once, as today), the request counts against master (master = ed3e1b653, cited per moment),
+// and what a refused or failed save keeps. Driven over a fake transport, plain cells and a stand-in running-count
+// read — the same factory the page uses with Solid's cells and the real API call.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { DelegateSettingsInfo, OverseerAutonomy, OverseerSettings, OverseerSettingsInfo } from "../../shared/protocol";
+import type { OverseerAutonomy, OverseerSettings, OverseerSettingsInfo } from "../../shared/protocol";
 import type { FormBinding, Transport } from "../../shared/settings-kit";
 import { DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer } from "../../shared/overseer-limits";
 import { OVERSEER_POLL_MS, createOverseerLive } from "./overseer-live";
 import { NOTES_CONFLICT_MESSAGE, NOTES_TOO_LONG_MESSAGE } from "./overseer-form";
-import { addQuickActionRow, bindQuickActionPart, moveQuickActionRow, quickActionLabelId, removeQuickActionRow } from "./overseer-quick-actions-form";
+import { quickActionIdsChange } from "./overseer-quick-actions-form";
 import { NOTES_ROUTE, SETTINGS_ROUTE } from "./settings-forms/overseer";
 import { plainCells } from "./settings-kit/cells";
 import "./settings-kit/all-declarations.test.helper";
@@ -41,7 +42,7 @@ interface ServerOpts {
   file?: string;
 }
 
-/** A fake server of the screen's two routes; a settings write fails on demand, notes clash when base differs. */
+/** A fake server of the screen's two routes, counting every request; failures on demand. */
 function server(init: ServerOpts = {}) {
   const s = {
     settings: { ...freshSettings(), ...(init.settings ?? {}) } as OverseerSettings,
@@ -49,14 +50,19 @@ function server(init: ServerOpts = {}) {
     file: init.file ?? "/home/proof/.pi/agent/sova/overseer.json",
     puts: [] as OverseerSettings[],
     notesPuts: [] as { text: string; base?: string }[],
-    failRead: false,
+    failSettingsRead: false,
+    failNotesRead: false,
     failSettingsWrite: false,
+    failNotesWrite: false,
+    calls: [] as string[],
   };
   const info = (): OverseerSettingsInfo => ({ settings: s.settings, defaults: defaults(), file: s.file });
   const t: Transport = async (path, req) => {
+    const method = req?.method ?? "GET";
+    s.calls.push(`${method} ${path}`);
     if (path === SETTINGS_ROUTE) {
       if (!req?.method) {
-        if (s.failRead) return Response.json({ error: "boom" }, { status: 500 });
+        if (s.failSettingsRead) return Response.json({ error: "boom settings" }, { status: 500 });
         return Response.json(info());
       }
       if (req.method === "PUT") {
@@ -68,10 +74,14 @@ function server(init: ServerOpts = {}) {
       }
     }
     if (path === NOTES_ROUTE) {
-      if (!req?.method) return Response.json({ text: s.notes });
+      if (!req?.method) {
+        if (s.failNotesRead) return Response.json({ error: "boom notes" }, { status: 500 });
+        return Response.json({ text: s.notes });
+      }
       if (req.method === "PUT") {
         const body = JSON.parse(String(req.body)) as { text: string; base?: string };
         s.notesPuts.push(body);
+        if (s.failNotesWrite) return Response.json({ error: "disk full notes" }, { status: 500 });
         if (body.base !== undefined && body.base !== s.notes) {
           return Response.json({ error: NOTES_CONFLICT_MESSAGE, text: s.notes }, { status: 409 });
         }
@@ -88,30 +98,17 @@ const AUTONOMY: OverseerAutonomy = { running: 2, cap: 10, permits: [] };
 
 function liveFor(init: ServerOpts = {}) {
   const { s, t, info } = server(init);
-  const counts = { info: 0, autonomy: 0, backends: 0, refetch: 0 };
+  const counts = { autonomy: 0 };
   const polls: { read: () => Promise<void> | void; ms: number; stopped: boolean }[] = [];
   let autonomy: OverseerAutonomy | null = AUTONOMY;
   let autonomyFails = false;
-  let backendsFail = false;
-  let infoFails = false;
-  let optionsFail = false;
   const live = createOverseerLive({
     transport: t,
     cells: plainCells,
-    readInfo: async () => {
-      counts.info++;
-      if (infoFails || s.failRead) throw new Error("no info");
-      return info();
-    },
     readAutonomy: async () => {
       counts.autonomy++;
       if (autonomyFails) throw new Error("no autonomy");
       return autonomy!;
-    },
-    readBackends: async () => {
-      counts.backends++;
-      if (backendsFail) throw new Error("no backends");
-      return { backends: [] } as unknown as DelegateSettingsInfo;
     },
     poll: (read, ms) => {
       const p = { read, ms, stopped: false };
@@ -119,7 +116,6 @@ function liveFor(init: ServerOpts = {}) {
       return () => void (p.stopped = true);
     },
   });
-  live.setOptionsSource({ failed: () => optionsFail, refetch: () => void counts.refetch++ });
   return {
     s,
     t,
@@ -129,31 +125,34 @@ function liveFor(init: ServerOpts = {}) {
     info,
     setAutonomy: (next: OverseerAutonomy | null) => void (autonomy = next),
     setAutonomyFails: (v: boolean) => void (autonomyFails = v),
-    setBackendsFail: (v: boolean) => void (backendsFail = v),
-    setInfoFails: (v: boolean) => void (infoFails = v),
-    setOptionsFail: (v: boolean) => void (optionsFail = v),
   };
 }
 
-test("opening the screen reads the form, the file's info, the running count and the backends, and starts the 15 s poll; closing stops it", async () => {
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const countOf = (calls: readonly string[], entry: string): number => calls.filter((c) => c === entry).length;
+
+test("opening the screen reads the two files once and the running count, and starts the 15 s poll; closing stops it", async () => {
   const x = liveFor();
   assert.equal(x.live.form.loaded(), false, "nothing is read before the screen opens");
-  assert.deepEqual(x.counts, { info: 0, autonomy: 0, backends: 0, refetch: 0 });
+  assert.equal(x.counts.autonomy, 0);
   await x.live.open();
   assert.equal(x.live.form.loaded(), true, "the form reads on open");
   assert.equal(x.live.form.loadError(), null);
-  assert.equal(x.live.source.info()?.file, "/home/proof/.pi/agent/sova/overseer.json", "the stored-in path comes from the info read");
-  assert.deepEqual(x.live.source.autonomy(), AUTONOMY, "the running count is read on open");
-  assert.equal(x.live.source.explorerLoading(), null, "the backends read finished");
-  assert.deepEqual(x.counts, { info: 1, autonomy: 1, backends: 1, refetch: 0 });
+  assert.equal(x.live.source.info()?.file, "/home/proof/.pi/agent/sova/overseer.json", "the stored-in path comes from the form's one settings read");
+  assert.equal(countOf(x.s.calls, `GET ${SETTINGS_ROUTE}`), 1, "one GET /api/settings/overseer (no separate info read); master:60 reads it once");
+  assert.equal(countOf(x.s.calls, `GET ${NOTES_ROUTE}`), 1, "one GET /api/overseer/notes; master:61 reads it once");
+  assert.deepEqual(x.live.source.autonomy(), AUTONOMY, "the running count is read on open; master:76");
+  assert.equal(x.counts.autonomy, 1);
   assert.equal(x.polls.length, 1, "one poll is scheduled on open");
-  assert.equal(x.polls[0]!.ms, OVERSEER_POLL_MS, "the poll runs every 15 s");
+  assert.equal(x.polls[0]!.ms, OVERSEER_POLL_MS, "the poll runs every 15 s; master:80");
   assert.equal(x.polls[0]!.ms, 15_000);
   assert.equal(x.polls[0]!.stopped, false);
   // A tick reads the running count again and its new value is what the line reads.
   x.setAutonomy({ running: 3, cap: 10, permits: [] });
+  const before = x.s.calls.length;
   await x.polls[0]!.read();
   assert.equal(x.counts.autonomy, 2, "the poll reads the running count again");
+  assert.deepEqual(x.s.calls.slice(before), [], "the poll reads no file route");
   assert.equal(x.live.source.autonomy()?.running, 3, "the poll's answer replaces the line's count");
   x.live.close();
   assert.equal(x.polls[0]!.stopped, true, "closing stops the poll");
@@ -172,32 +171,72 @@ test("a running count that can't be read draws no line, on open and on a poll", 
   assert.equal(x.live.source.autonomy(), null, "unreadable on a poll clears the line");
 });
 
-test("the explorer's backends read as loading, then clear on success or say failed when they can't be read", async () => {
-  const ok = liveFor();
-  await ok.live.open();
-  assert.equal(ok.live.source.delegateLoading(), false);
-  assert.equal(ok.live.source.delegateFailed(), false);
-  assert.equal(ok.live.source.explorerLoading(), null);
-  const bad = liveFor();
-  bad.setBackendsFail(true);
-  await bad.live.open();
-  assert.equal(bad.live.source.delegateFailed(), true, "a failed backends read sets the failed state");
-  assert.equal(bad.live.source.delegateLoading(), false);
-  assert.equal(bad.live.source.explorerLoading(), "failed", "the explorer's line names the failure");
+test("a failed read of either file fails the form and leaves the stored-in path blank; Try Again re-reads both files once each and recovers the path", async () => {
+  const x = liveFor();
+  x.s.settings = { ...x.s.settings };
+  x.s.failNotesRead = true;
+  await x.live.open();
+  assert.match(x.live.form.loadError() ?? "", /boom notes/, "the form's read failed (the page banner says the screen's words only)");
+  assert.equal(x.live.source.info(), null, "no stored-in path when the read fails");
+  assert.equal(x.live.source.autonomy()?.running, 2, "the running count still lands");
+  assert.equal(x.live.source.notesIssue(), null, "no notes warning without a save");
+  assert.equal(countOf(x.s.calls, `GET ${SETTINGS_ROUTE}`), 1);
+  assert.equal(countOf(x.s.calls, `GET ${NOTES_ROUTE}`), 1);
+  x.s.failNotesRead = false;
+  // Try Again is the form's load (src/components/form/page.tsx tryAgainFailed): master:245-249 refetches both files.
+  const before = x.s.calls.length;
+  await x.live.form.load();
+  assert.equal(x.live.form.loadError(), null);
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`], "Try Again reads both files, once each (master:245-249)");
+  assert.equal(x.live.source.info()?.file, "/home/proof/.pi/agent/sova/overseer.json", "Try Again recovers the stored-in path from the same read");
 });
 
-test("the stored-in path stays blank when its own read fails, and the form's read-failed banner is the one failure", async () => {
-  const x = liveFor();
-  x.setInfoFails(true);
+test("a save reads both files afresh and writes only what changed, matching master's request counts", async () => {
+  // A limit edited only: GET settings + GET notes, then one PUT settings, no notes write (master:196-205).
+  const x = liveFor({ notes: "Old notes.\n" });
   await x.live.open();
-  assert.equal(x.live.source.info(), null, "no path when its read fails");
-  assert.equal(x.live.source.autonomy()?.running, 2, "the other reads still land");
-  const readFail = liveFor();
-  readFail.s.failRead = true;
-  await readFail.live.open();
-  assert.equal(readFail.live.form.loadError(), "boom", "the form's own read failed with the server's word");
-  assert.equal(readFail.live.source.info(), null, "the info read failed beside it; no second banner or stale text");
-  assert.equal(readFail.live.source.notesIssue(), null, "no notes warning without a save");
+  (x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void }).input("7");
+  let before = x.s.calls.length;
+  assert.equal((await x.live.form.save()).status, "saved");
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`], "save: both reads, then the one settings write (master:197,204,205 leaves untouched notes unwritten)");
+  assert.equal(x.s.puts.length, 1);
+  // Both a limit and the notes edited: both reads, PUT settings, PUT notes (master:197,204,205).
+  (x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void }).input("8");
+  (x.live.form.field("overseer.notes") as unknown as { input(raw: string): void }).input("New notes.\n");
+  before = x.s.calls.length;
+  assert.equal((await x.live.form.save()).status, "saved");
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`], "save: both reads, then settings, then notes (master:197,204,205)");
+  // No extra GET after a landed save: the PUT's answer is the new info (master:204 returns it).
+  assert.equal(x.live.source.info()?.settings.caps.createPerTurn, 8, "the info follows the save's answer");
+});
+
+test("a failed save keeps its reason and typed text; a partial save's reason survives its settle re-read", async () => {
+  const x = liveFor({ notes: "Old notes.\n" });
+  await x.live.open();
+  const limit = x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void; text(): string; dirty(): boolean };
+  const notes = x.live.form.field("overseer.notes") as unknown as { input(raw: string): void; text(): string; dirty(): boolean };
+  limit.input("7");
+  x.s.failSettingsWrite = true;
+  const failed = await x.live.form.save();
+  assert.equal(failed.status, "failed");
+  assert.deepEqual(x.live.form.error(), { message: "disk full", partial: false }, "the failed save's reason stays after its fresh read");
+  assert.equal(limit.text(), "7", "the typed limit stays");
+  assert.equal(limit.dirty(), true);
+  // A poll tick (a re-read of the running count) leaves the failed save's reason standing.
+  await x.polls[0]!.read();
+  assert.deepEqual(x.live.form.error(), { message: "disk full", partial: false }, "a re-read of the count leaves the failed save's reason");
+  // A partial save: the settings land, the notes write fails; the kit re-reads to settle and the reason survives it.
+  x.s.failSettingsWrite = false;
+  x.s.failNotesWrite = true;
+  notes.input("New notes.\n");
+  const before = x.s.calls.length;
+  const partial = await x.live.form.save();
+  assert.equal(partial.status, "failed");
+  assert.equal(partial.status === "failed" ? partial.partial : null, true);
+  assert.deepEqual(x.live.form.error(), { message: "disk full notes", partial: true }, "a partial save's reason survives the settle re-read");
+  assert.deepEqual(x.s.calls.slice(before), [`GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`, `PUT ${SETTINGS_ROUTE}`, `PUT ${NOTES_ROUTE}`, `GET ${SETTINGS_ROUTE}`, `GET ${NOTES_ROUTE}`], "the partial save's own settle re-read (kit form.ts writeOnce partial branch)");
+  assert.equal(limit.dirty(), false, "what landed is no longer an edit");
+  assert.equal(notes.dirty(), true, "the notes edit stays");
 });
 
 test("the notes clash and merged-too-long warnings come from the form's own refusals and clear on the next edit", async () => {
@@ -234,98 +273,32 @@ test("the idea explorer's needs-model line comes from the form's own problem", a
   assert.equal(x.live.source.explorerNeeds(), false, "a whole explorer choice clears it");
 });
 
-test("an unreadable worker model list draws the unchecked banner, and Check Again reads it again", async () => {
-  const x = liveFor();
-  await x.live.open();
-  assert.equal(x.live.source.optionsFailed(), false);
-  assert.equal(x.live.source.explorerUnchecked(), false);
-  x.setOptionsFail(true);
-  assert.equal(x.live.source.optionsFailed(), true, "the resource's error flips the source's flag");
-  assert.equal(x.live.source.explorerUnchecked(), true, "the unchecked banner's own getter follows it");
-  x.live.source.retryOptions();
-  assert.equal(x.counts.refetch, 1, "Check Again refetches the worker options");
-  x.setOptionsFail(false);
-  assert.equal(x.live.source.explorerUnchecked(), false, "a succeeding read clears the banner");
-});
-
-test("the quick-action rows open from the source: Edit opens one, Done closes it, and switching rows closes the one before", async () => {
+test("the quick-action rows: several may be open at once, as today; leaving the screen or reopening it closes them all", async () => {
   const x = liveFor();
   await x.live.open();
   assert.deepEqual([...x.live.source.quickActionsOpen()], [], "no row is open before any edit");
   x.live.source.toggleQuickActionOpen("get-moving", true);
-  assert.deepEqual([...x.live.quickActionsOpen()], ["get-moving"]);
+  assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"]);
   x.live.source.toggleQuickActionOpen("get-moving", true);
   assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"], "opening an open row changes nothing");
-  x.live.source.toggleQuickActionOpen("get-moving", false);
-  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "Done closes it");
+  // master:132-137 setActionOpen adds/removes each id in a set: switching rows leaves the first one open.
   x.live.source.toggleQuickActionOpen("tidy", true);
-  x.live.source.toggleQuickActionOpen("get-moving", true);
-  assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"], "opening another row closes the one before");
+  assert.deepEqual([...x.live.source.quickActionsOpen()].sort(), ["get-moving", "tidy"], "several rows stay open at once (master:132-137)");
   x.live.source.toggleQuickActionOpen("get-moving", false);
-  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "and Done closes that one");
-});
-
-test("the quick-action rows open for editing are per visit: switching rows, leaving the screen or reopening it closes them", async () => {
-  const x = liveFor();
-  await x.live.open();
-  x.live.source.toggleQuickActionOpen("get-moving", true);
-  assert.deepEqual([...x.live.source.quickActionsOpen()], ["get-moving"]);
+  assert.deepEqual([...x.live.source.quickActionsOpen()], ["tidy"], "Done closes only its own row");
   x.live.close();
-  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "leaving the screen closes every open row");
-  x.live.source.toggleQuickActionOpen("get-moving", true);
+  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "leaving the screen closes every open row (today the component unmounts)");
+  x.live.source.toggleQuickActionOpen("tidy", true);
   await x.live.open();
   assert.deepEqual([...x.live.source.quickActionsOpen()], [], "reopening the screen starts with every row closed");
 });
 
-test("the quick-action editor's Add, Move and Remove act through the form and the row state (unit replacement for the retired Chrome case)", async () => {
-  const x = liveFor();
-  await x.live.open();
-  const form = x.live.form as unknown as FormBinding<"overseer.quick-actions">;
-  const added = addQuickActionRow(form, x.live.source)!;
-  assert.equal(added.id, "custom-3", "Add takes the next free id");
-  assert.equal(quickActionLabelId(added.id), "setting-overseer.quick-actions#label-custom-3", "the new row focuses its Label");
-  assert.deepEqual([...x.live.source.quickActionsOpen()], ["custom-3"], "Add opens the new row");
-  assert.match(x.live.form.problem() ?? "", /Quick action 3's label can't be empty/, "the new empty label holds Save until filled");
-  const label = bindQuickActionPart(form, added.id, "label", 2);
-  label.input("Tidy Desk");
-  const prompt = bindQuickActionPart(form, added.id, "prompt", 2);
-  prompt.input("Sort it out.");
-  assert.equal(x.live.form.problem(), null, "filled, the row no longer holds Save");
-  moveQuickActionRow(form, 2, -1);
-  assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["get-moving", "custom-3", "tidy"], "Move Up stages the row one place up");
-  moveQuickActionRow(form, 1, 1);
-  assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["get-moving", "tidy", "custom-3"], "Move Down moves it back");
-  removeQuickActionRow(form, "custom-3", x.live.source);
-  assert.deepEqual([...x.live.source.quickActionsOpen()], [], "Remove closes the removed row");
-  assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["get-moving", "tidy"], "Remove drops it from the list");
-  assert.equal(x.live.form.problem(), null, "the removed row's typed text no longer blocks Save");
-  // At 12 rows Add does nothing.
-  form.field("overseer.quick-actions").pick(Array.from({ length: 12 }, (_, i) => ({ id: `a-${i}`, label: `A${i}`, description: "", prompt: "Go." })) as never);
-  assert.equal(addQuickActionRow(form, x.live.source), null, "Add stops at 12");
-  assert.equal(form.field("overseer.quick-actions").value()?.length, 12);
-});
-
-test("a refused or failed save keeps what was typed in the limit and notes boxes (desk 2's V2)", async () => {
-  const x = liveFor({ notes: "Old notes.\n" });
-  await x.live.open();
-  const limit = x.live.form.field("overseer.sessions-created") as unknown as { input(raw: string): void; text(): string; dirty(): boolean };
-  const notes = x.live.form.field("overseer.notes") as unknown as { input(raw: string): void; text(): string; dirty(): boolean };
-  limit.input("7");
-  notes.input("New notes.\n");
-  x.s.failSettingsWrite = true;
-  const failed = await x.live.form.save();
-  assert.equal(failed.status, "failed");
-  assert.equal(limit.text(), "7", "the typed limit stays after a failed save");
-  assert.equal(limit.dirty(), true);
-  assert.equal(notes.text(), "New notes.\n", "the typed notes stay after a failed save");
-  assert.equal(notes.dirty(), true);
-  // A clash refusal keeps the typed notes too (the warning says to Save again or rewrite).
-  x.s.failSettingsWrite = false;
-  x.s.notes = "Rewritten by the Overseer.\n";
-  const refused = await x.live.form.save();
-  assert.equal(refused.status, "refused");
-  assert.equal(notes.text(), "New notes.\n", "the typed notes stay after the clash refusal");
-  assert.ok(x.live.form.dirty(), "the edits stay for the next Save");
+test("quick action id changes: Add and Remove are computed from the two lists (the editor's row state follows them)", () => {
+  assert.deepEqual(quickActionIdsChange(["a", "b"], ["a", "b", "c"]), { added: ["c"], removed: [] });
+  assert.deepEqual(quickActionIdsChange(["a", "b", "c"], ["b", "c"]), { added: [], removed: ["a"] });
+  const both = quickActionIdsChange(["a", "b"], ["b", "c"]);
+  assert.deepEqual(both, { added: ["c"], removed: ["a"] }, "the same change reports both sides");
+  assert.deepEqual(quickActionIdsChange(["a"], ["a"]), { added: [], removed: [] });
 });
 
 test("the model and the notes limit can be set back to their defaults (desk 2's V3)", async () => {

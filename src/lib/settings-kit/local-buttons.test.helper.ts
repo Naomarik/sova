@@ -35,6 +35,11 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     why: "view-only: switches the diagram between its drawing and its source; changes no setting, sends no write",
   },
   {
+    file: "src/components/overseer-quick-actions.tsx",
+    name: "Quick action edit",
+    why: "view-only: Edit/Done opens or closes a quick action's Label, Description and Prompt boxes; changes no setting, sends no write",
+  },
+  {
     file: "src/vis/Visual.tsx",
     name: "Copy Diagram",
     why: "view-only: copies the diagram to the clipboard; changes no setting, sends no write",

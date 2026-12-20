@@ -1,13 +1,13 @@
 /**
- * Quick actions' composite part bindings, shared by the screen's G3 editor and the tests: one part per box of each
- * action ("Label", "Description", "Prompt" with the rule's sentence named "Quick action <n>'s label"), bound through
- * the form's own `part` so the editor's changes, checks and save are the form's. Removing an action retires its parts,
- * so text typed in a removed row never blocks Save.
+ * Quick actions' composite part bindings and list-change helpers, shared by the screen's G3 editor and the tests: one
+ * part per box of each action ("Label", "Description", "Prompt" with the rule's sentence named "Quick action <n>'s
+ * label"), bound through the form's own `part` so the editor's changes, checks and save are the form's. Removing an
+ * action retires its parts, so text typed in a removed row never blocks Save; binding a row again restores its rule.
  */
 import type { OverseerQuickAction } from "../../shared/protocol";
 import type { FormBinding, PartSpec } from "../../shared/settings-kit";
 import { qaLabel } from "../../shared/overseer-limits";
-import { canAddQuickAction, moveQuickAction, newQuickAction, qaRule } from "./overseer-form";
+import { qaRule } from "./overseer-form";
 
 export type QuickActionField = "label" | "description" | "prompt";
 const LABEL: Record<QuickActionField, string> = { label: "Label", description: "Description", prompt: "Prompt" };
@@ -29,8 +29,9 @@ function partSpec(id: string, field: QuickActionField, index: number): PartSpec<
     };
     SPECS.set(key, spec);
   }
-  // The rule's own sentence names the row by its current number ("Quick action 2's label …").
-  if (spec.rule) (spec.rule as { label: string }).label = qaLabel(index + 1, field);
+  // The rule's own sentence names the row by its current number ("Quick action 2's label …"), and binding a row that
+  // was removed and came back (Reset to Defaults) restores its rule.
+  spec.rule = qaRule(index + 1, field);
   return spec;
 }
 
@@ -40,47 +41,19 @@ export function bindQuickActionPart(form: FormBinding<"overseer.quick-actions">,
 }
 
 /** A removed action's parts take anything typed before it was removed: they no longer block Save. */
-function retireQuickAction(id: string): void {
+export function retireQuickAction(id: string): void {
   for (const field of ["label", "description", "prompt"] as const) {
     const spec = SPECS.get(`${field}:${id}`);
     if (spec) spec.rule = { kind: "custom", label: LABEL[field], issue: () => null };
   }
 }
 
-/** Remove one action (no confirm): retires its part bindings and picks the list without it. */
-export function removeQuickAction(form: FormBinding<"overseer.quick-actions">, id: string): void {
-  retireQuickAction(id);
-  const field = form.field("overseer.quick-actions");
-  field.pick((field.value() ?? []).filter((x) => x.id !== id));
-}
-
 /** The box a newly added row focuses: its Label (OVR-042). */
 export const quickActionLabelId = (id: string): string => `setting-overseer.quick-actions#label-${id}`;
 
-/** What a row control does to the per-visit open-row state (the live source, or a named state's stand-in). */
-export interface QuickActionRowState {
-  toggleQuickActionOpen(id: string, open: boolean): void;
-}
-
-/** Add Quick Action: stages a new empty row last and opens it (null at 12). */
-export function addQuickActionRow(form: FormBinding<"overseer.quick-actions">, rows: QuickActionRowState): OverseerQuickAction | null {
-  const field = form.field("overseer.quick-actions");
-  const list = field.value() ?? [];
-  if (!canAddQuickAction(list)) return null;
-  const added = newQuickAction(list);
-  field.pick([...list, added]);
-  rows.toggleQuickActionOpen(added.id, true);
-  return added;
-}
-
-/** Move Up/Move Down on row `index`: stages the list with that row moved one place. */
-export function moveQuickActionRow(form: FormBinding<"overseer.quick-actions">, index: number, delta: -1 | 1): void {
-  const field = form.field("overseer.quick-actions");
-  field.pick(moveQuickAction(field.value() ?? [], index, delta));
-}
-
-/** Remove: drops the row and closes it if it was open. */
-export function removeQuickActionRow(form: FormBinding<"overseer.quick-actions">, id: string, rows: QuickActionRowState): void {
-  removeQuickAction(form, id);
-  rows.toggleQuickActionOpen(id, false);
+/** Which ids a list change added and removed (in the new list's order, then the old one's): Add/Remove act on row state. */
+export function quickActionIdsChange(prev: readonly string[], next: readonly string[]): { added: string[]; removed: string[] } {
+  const before = new Set(prev);
+  const after = new Set(next);
+  return { added: next.filter((id) => !before.has(id)), removed: prev.filter((id) => !after.has(id)) };
 }

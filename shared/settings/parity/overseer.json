@@ -204,7 +204,7 @@
     },
     "OVR-041": {
       "kind": "button",
-      "text": "\"Move Up\" (disabled on the first), \"Move Down\" (disabled on the last), \"Remove\" (no confirm) — saves: footer; kept: same; src/components/OverseerSettings.tsx:452-478",
+      "text": "\"Move Up\" (disabled on the first), \"Move Down\" (disabled on the last) — saves: footer; kept: same; src/components/OverseerSettings.tsx:452-467",
       "to": "overseer.quick-actions#move"
     },
     "OVR-042": {
@@ -291,6 +291,11 @@
       "kind": "button",
       "text": "\"Reset to Defaults\" in the head of Idea explorer: fills the worker row with its default in the unsaved form only; greyed out while it already holds its default or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
       "to": "overseer.explorer#reset"
+    },
+    "OVR-059": {
+      "kind": "button",
+      "text": "\"Remove\" (no confirm) — saves: footer; kept: same; src/components/OverseerSettings.tsx:469-478",
+      "to": "overseer.quick-actions#remove"
     }
   },
   "dropped": {}

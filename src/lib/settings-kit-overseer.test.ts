@@ -13,12 +13,9 @@ import {
   NOTES_CONFLICT_MESSAGE,
   NOTES_TOO_LONG_MESSAGE,
   EXPLORER_NEEDS,
-  NEVER_EXPLORER_MODEL,
   canAddQuickAction,
   capOf,
   capsChangedFromDefault,
-  explorerOptions,
-  moveQuickAction,
   newQuickAction,
   perMessageSummary,
   runningNowLine,
@@ -309,9 +306,6 @@ test("quick action helpers: new ids skip taken ones, moves stay in range, add st
   const taken = [{ ...one, id: "custom-2" }, { ...one, id: "custom-1" }];
   assert.equal(newQuickAction(taken).id, "custom-3");
   assert.equal(newQuickAction(Array.from({ length: 12 }, (_, i) => ({ ...one, id: `custom-${i + 1}` }))).id, "custom-13");
-  const list = ["a", "b", "c"] as const;
-  assert.deepEqual([...moveQuickAction(list, 0, 1)], ["b", "a", "c"]);
-  assert.deepEqual([...moveQuickAction(list, 2, 1)], ["a", "b", "c"], "out of range changes nothing");
   assert.equal(canAddQuickAction(Array.from({ length: 11 }, () => one)), true);
   assert.equal(canAddQuickAction(Array.from({ length: 12 }, () => one)), false);
   assert.equal(capOf("1000"), 1000);
@@ -325,55 +319,30 @@ test("quick action helpers: new ids skip taken ones, moves stay in range, add st
   assert.equal(runningNowLine(3, "", 7), "Now: 3 of 7 running.");
 });
 
-test("the explorer's option lists: Claude Opus 5 is never offered, the shipped default stays, a failed backend stays unlisted", () => {
-  const shipped = { backend: "claude-code" as const, model: "claude-opus-5-5", effort: "medium" };
-  const info = { backends: [{ id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] }] };
-  const options = {
-    backends: [
-      {
-        id: "claude-code" as const,
-        label: "Claude Code",
-        models: [
-          { id: "claude-opus-5", name: "Opus 5", efforts: ["high"] },
-          { id: "claude-opus-5[1m]", name: "Opus 5 1m", efforts: ["high"] },
-          { id: "claude-sonnet-5-5", name: "Sonnet 5.5", efforts: ["low", "medium", "high"] },
-        ],
-      },
-      { id: "pi" as const, label: "pi", models: null, error: "no CLI" },
-    ],
-  };
-  const out = explorerOptions(options, info, shipped)!;
-  assert.deepEqual(out.backends[0]!.models!.map((m) => m.id), ["claude-opus-5-5", "claude-sonnet-5-5"], "Opus 5 dropped, the shipped default kept first");
-  assert.equal(out.backends[1]!.models, null, "a backend that couldn't list its models stays unlisted");
-  assert.equal(explorerOptions(undefined, info, shipped), undefined);
-  assert.ok(NEVER_EXPLORER_MODEL.test("claude-opus-5") && NEVER_EXPLORER_MODEL.test("zai/claude-opus-5[1m]"));
-  assert.ok(!NEVER_EXPLORER_MODEL.test("claude-opus-5-5"));
-});
-
 // ---- The page, its views, resets and G3 editor (String-rendered over the screen's live words, views and editors) ----
 
 const { compileSsr, loadR1Screen } = await import("./settings-kit/r1.test.helper");
 const { renderToString } = await import("solid-js/web");
 const { pathToFileURL } = await import("node:url");
 const componentUrl = new URL("./overseer-screen.test.helper.tsx", import.meta.url);
-const { PageView, words: pageWords, views: pageViews, editors: pageEditors } = await loadR1Screen("overseer", {
+const { PageView, words: pageWords, views: pageViews, editors: pageEditors, rowDrawers: pageRowDrawers } = await loadR1Screen("overseer", {
   component: componentUrl,
   words: "OVERSEER_WORDS",
   views: "OVERSEER_VIEWS",
   editors: "OVERSEER_EDITORS",
-  facts: "OVERSEER_FACTS",
+  rowDrawers: "OVERSEER_ROW_DRAWERS",
+  offer: "OVERSEER_OFFER",
   states: "OVERSEER_STATES",
 });
 type ScreenModule = {
-  makeOverseerViews(source: import("./overseer-screen").OverseerSource): Readonly<Record<string, () => unknown>>;
-  makeOverseerFacts(source: import("./overseer-screen").OverseerSource): Readonly<Record<string, import("../../shared/settings-kit").FactBinding>>;
+  makeOverseerViews(source: import("./overseer-screen").OverseerSource): Readonly<Record<string, (ctx: { forms: readonly unknown[]; reading: () => boolean }) => unknown>>;
 };
 const screenModule = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 const { PAGE } = await import("./settings-pages/overseer");
 const { setHome } = await import("./ui-state");
 const { setOverseerSource } = await import("./overseer-screen");
 const { snapshotSource } = await import("./overseer-snapshot.test.helper");
-const { bindQuickActionPart, removeQuickAction } = await import("./overseer-quick-actions-form");
+const { bindQuickActionPart, retireQuickAction } = await import("./overseer-quick-actions-form");
 
 const html = (f: () => unknown): string =>
   renderToString(f as never)
@@ -389,9 +358,10 @@ const renderPage = (form: unknown, spec: Snapshot = { shows: [] }) => {
       page: PAGE,
       forms: [form as never],
       words: pageWords,
-      views: screenModule.makeOverseerViews(source),
+      views: screenModule.makeOverseerViews(source) as never,
       editors: pageEditors,
-      facts: screenModule.makeOverseerFacts(source),
+      rowDrawers: pageRowDrawers,
+      ...(spec.folds ? { openFolds: spec.folds } : {}),
     }),
   );
 };
@@ -399,9 +369,13 @@ const renderPage = (form: unknown, spec: Snapshot = { shows: [] }) => {
 test("the page draws the brief's sections in order, with today's hints, about lines and stored-in path", async () => {
   setHome("/home/proof");
   const { form } = await loaded();
-  const out = renderPage(form);
-  assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["proactivity", "model", "overseer-limits", "quick-actions", "standing-notes", "advanced", "stored-in"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Proactivity", "Model", "Limits", "Quick actions", "Standing notes", "Advanced"]);
+  const closed = renderPage(form);
+  assert.deepEqual([...closed.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["proactivity", "model", "overseer-limits", "quick-actions", "standing-notes", "advanced", "stored-in"]);
+  assert.deepEqual([...closed.matchAll(/class="sec-title[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Proactivity", "Model", "Limits", "Quick actions", "Standing notes", "Advanced"]);
+  assert.equal((closed.match(/>Reset to Defaults</g) ?? []).length, 2, "Limits and Quick actions draw their head resets");
+  assert.ok(!closed.includes('data-item="overseer.explorer#about"'), "Advanced starts folded: its body is not drawn");
+  assert.ok(closed.includes("All at default"), "the Per-message limits fold's summary is drawn closed");
+  const out = renderPage(form, { shows: [], folds: ["advanced"] });
   for (const words of [
     "No Needs you list. The Overseer chat still works.",
     "Lists the sessions that need you in the sidebar. No messages from the Overseer.",
@@ -427,16 +401,25 @@ test("the page draws the brief's sections in order, with today's hints, about li
 test("each Reset to Defaults stages its own group's defaults only, is off at defaults and on once edited, and writes nothing", async () => {
   const { s, form } = await loaded();
   type ResetItem = { reset: readonly string[]; label: string; part?: string };
-  const resets: ResetItem[] = (PAGE.sections as readonly { readonly items: readonly unknown[] }[]).flatMap((sec) => sec.items.filter((i): i is ResetItem => typeof i === "object" && i !== null && "reset" in i));
+  const flatItems = (items: readonly unknown[]): unknown[] => items.flatMap((i) => (typeof i === "object" && i !== null && "items" in i && Array.isArray((i as { items: unknown[] }).items) ? [i, ...flatItems((i as { items: unknown[] }).items)] : [i]));
+  const sectionResets: ResetItem[] = (PAGE.sections as readonly { readonly reset?: { readonly settings: readonly string[]; readonly label: string; readonly part?: string }; readonly items: readonly unknown[] }[])
+    .filter((sec) => sec.reset !== undefined)
+    .map((sec) => ({ reset: sec.reset!.settings, label: sec.reset!.label, part: sec.reset!.part }));
+  const itemResets: ResetItem[] = PAGE.sections
+    .flatMap((sec) => flatItems(sec.items))
+    .filter((i): i is ResetItem => typeof i === "object" && i !== null && "reset" in i);
+  const resets = [...sectionResets, ...itemResets];
   const byPart = (part: string): ResetItem => resets.find((r) => r.part === part)!;
+  assert.equal(resets.length, 3, "Limits and Quick actions in their section heads; Idea explorer in its group");
   const disabled = (out: string, part: string) => new RegExp(`data-item="${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"><button[^>]*disabled`).test(out);
-  const out0 = renderPage(form);
+  const open = { shows: [], folds: ["advanced"] };
+  const out0 = renderPage(form, open);
   for (const part of ["overseer.running-at-once#reset", "overseer.quick-actions#reset", "overseer.explorer#reset"]) assert.ok(disabled(out0, part), `${part} off at defaults`);
   form.field("overseer.running-at-once").input("7");
   form.field("overseer.pair-notes").pick(null as never);
   form.field("overseer.quick-actions").pick([{ id: "x", label: "X", description: "", prompt: "Go." }]);
   form.field("overseer.explorer").pick({ backend: "claude-code", model: "claude-haiku-4-5", effort: "low" });
-  const out1 = renderPage(form);
+  const out1 = renderPage(form, open);
   for (const part of ["overseer.running-at-once#reset", "overseer.quick-actions#reset", "overseer.explorer#reset"]) assert.ok(!disabled(out1, part), `${part} on once edited`);
   // Limits: the nine limits and Notes each way; Quick actions and Idea explorer keep their edits.
   for (const id of byPart("overseer.running-at-once#reset").reset) form.field(id as never).toDefault();
@@ -452,7 +435,7 @@ test("each Reset to Defaults stages its own group's defaults only, is off at def
   for (const id of byPart("overseer.explorer#reset").reset) form.field(id as never).toDefault();
   assert.deepEqual(form.field("overseer.explorer").value(), defaultExplorer());
   assert.equal(s.puts.length, 0, "resets stage only; no write until Save");
-  const out2 = renderPage(form);
+  const out2 = renderPage(form, open);
   for (const part of ["overseer.running-at-once#reset", "overseer.quick-actions#reset", "overseer.explorer#reset"]) assert.ok(disabled(out2, part), `${part} off again at its group's defaults`);
 });
 
@@ -463,41 +446,55 @@ test("the Quick actions editor draws the open row's boxes and part errors; a rem
   label.input("");
   assert.equal(form.problem(), "Overseer: Quick action 1's label can't be empty.");
   const out = renderPage(form, { shows: [], quickActionsOpen: ["get-moving"] });
-  for (const mark of ["overseer.quick-actions", "overseer.quick-actions#row", "overseer.quick-actions#edit", "overseer.quick-actions#move"]) assert.ok(out.includes(`data-item="${mark}"`), mark);
+  for (const mark of ["overseer.quick-actions", "overseer.quick-actions#row", "overseer.quick-actions#edit", "overseer.quick-actions#move", "overseer.quick-actions#remove", "overseer.quick-actions#add"]) assert.ok(out.includes(`data-item="${mark}"`), mark);
   assert.ok(out.includes("Quick action 1's label can't be empty."));
   for (const labelText of [">Label", ">Description", ">Prompt", ">Move Up<", ">Move Down<", ">Remove<", ">Done<", ">Add Quick Action<", "2 of at most 12."]) assert.ok(out.includes(labelText), labelText);
+  assert.ok(out.includes('data-local="Quick action edit"'), "Edit/Done is a view-only local button");
   // Remove the row that carries the invalid typed text: it no longer blocks Save, and one save writes the list without it.
-  removeQuickAction(qform, "get-moving");
+  form.field("overseer.quick-actions").pick((form.field("overseer.quick-actions").value() ?? []).filter((a) => a.id !== "get-moving") as never);
+  retireQuickAction("get-moving");
   assert.equal(form.problem(), null);
   assert.deepEqual(form.field("overseer.quick-actions").value()?.map((a) => a.id), ["tidy"]);
   assert.equal((await form.save()).status, "saved");
   assert.deepEqual(s.puts.at(-1)!.quickActions.map((a) => a.id), ["tidy"]);
 });
 
-test("the notes clash/over-limit warnings and the explorer's loading/failed/unchecked/needs lines are drawn in their own marks with today's words", async () => {
+test("the notes clash/over-limit warnings and the explorer's lines are drawn in their own marks with today's words", async () => {
   const { form } = await loaded();
   let out = renderPage(form, { shows: [], notesIssue: "clash" });
   assert.match(out, /data-item="overseer.notes#clash"[^>]*>The Overseer rewrote its standing notes while you were editing them/);
   out = renderPage(form, { shows: [], notesIssue: "over-limit" });
   assert.match(out, /data-item="overseer.notes#over-limit"[^>]*>The Overseer added to its standing notes while you were editing them, and together they're over 8,000 characters, so nothing was saved\. Shorten the notes, then Save Changes again\./);
-  out = renderPage(form, { shows: [], explorerLoading: "loading" });
-  assert.match(out, /data-item="overseer.explorer#loading"[^>]*>Loading the backends…/);
-  out = renderPage(form, { shows: [], explorerLoading: "failed" });
-  assert.match(out, /Couldn't load the backends\. Saved: <code>claude-code<\/code> · <code>claude-opus-5-5<\/code> · medium\./);
-  out = renderPage(form, { shows: [], explorerUnchecked: true });
-  assert.ok(out.includes('data-item="overseer.explorer#options-unchecked"'));
-  for (const words of ["Couldn't check which models are offered.", "Your saved choice stays, marked not verified.", "Check Again"]) assert.ok(out.includes(words), words);
-  out = renderPage(form, { shows: [], explorerNeeds: true });
+  out = renderPage(form, { shows: [], folds: ["advanced"] });
+  assert.match(out, /data-item="overseer.explorer#loading"[^>]*>Loading the backends…/, "the kit worker row draws the loading line (OVR-050)");
+  out = renderPage(form, { shows: [], folds: ["advanced"], explorerNeeds: true });
   assert.match(out, /data-item="overseer.explorer#needs-model"[^>]*>The idea explorer needs a model and an effort\./);
+  // The explorer row is the kit's worker picker with today's offer and words (OVR-048/049/050).
+  const rows = (PAGE.sections as readonly { readonly items: readonly unknown[] }[]).flatMap((sec) => sec.items).flatMap((i) => (typeof i === "object" && i !== null && "items" in i ? (i as { items: readonly unknown[] }).items : [i]));
+  const explorer = rows.find((i): i is { row: string; copy: Record<string, unknown> } => typeof i === "object" && i !== null && "row" in i && (i as { row: string }).row === "overseer.explorer")!;
+  assert.equal(explorer.copy.picker, "worker");
+  assert.equal(explorer.copy.offer, "overseer");
+  assert.deepEqual(explorer.copy.words, {
+    loading: "Loading the backends…",
+    failed: "Couldn't load the backends. Saved: {backend} · {model} · {effort}.",
+  });
+  assert.deepEqual(explorer.copy.unchecked, {
+    title: "Couldn't check which models are offered.",
+    body: "Your saved choice stays, marked not verified.",
+    retry: "Check Again",
+  });
 });
 
-test("the lead line appends the Overseer's key only while one is bound", async () => {
+test("the lead line is the page's intro view and appends the Overseer's key only while one is bound", async () => {
   const { keyHint } = await import("../commands/keys");
-  const intro = pageViews!.intro as () => unknown;
-  const out = html(intro);
-  assert.match(out, /data-item="frame:overseer#intro"/);
-  assert.equal(out.includes("Open it with the eye beside the session search"), true);
-  if (keyHint("overseer.open")) assert.ok(out.includes(`, or ${keyHint("overseer.open")}.`));
+  const { form } = await loaded();
+  const out = renderPage(form);
+  assert.match(out, /<p class="settings-intro" data-item="frame:overseer#intro">The Overseer watches every session and acts on them for you\. Open it with the eye beside the session search/);
+  const intro = pageViews!.intro as (ctx: unknown) => unknown;
+  const viewOut = html(() => intro({ forms: [form], reading: () => false }));
+  assert.equal(viewOut.includes("Open it with the eye beside the session search"), true);
+  assert.equal(viewOut.includes("data-item"), false, "the page draws the intro mark, not the view");
+  if (keyHint("overseer.open")) assert.ok(viewOut.includes(`, or ${keyHint("overseer.open")}.`));
 });
 
 test("a fresh read lays the file's newer values under the user's edits (OVR-004) and each edited limit lands without reverting the others (OVR-056)", async () => {

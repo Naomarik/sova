@@ -1,0 +1,262 @@
+// Run: pnpm test -- src/lib/overseer-ui.browser.test.ts (Solid's reactive build; unit DOM shim, no Chrome).
+// Overseer's real screen pieces under the shared unit DOM shim (no Chrome): the G3 Quick actions editor's controls
+// through the form (kit PartPickButton for Add/Remove, kit ReorderButtons for Move Up/Down, the view-only local
+// Edit/Done), a blocking invalid row opening on its own (OVR-006, the kit fold rule), the section-head Reset to
+// Defaults buttons staging each group's defaults only (OVR-011/057/058), and the page's unmount clearing a failed
+// save's reason through the kit's endVisit. Time (R6): about 1 s fresh after the shared compile cache is warm.
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser");
+import { pathToFileURL } from "node:url";
+import type { OverseerSettings, OverseerSettingsInfo } from "../../shared/protocol";
+import type { FormBinding, Transport } from "../../shared/settings-kit";
+import { DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer } from "../../shared/overseer-limits";
+import { OVERSEER_FORM, NOTES_ROUTE, SETTINGS_ROUTE } from "./settings-forms/overseer";
+import { solidCells } from "./settings-kit/solid";
+import { createForm } from "./settings-kit/form";
+import "./settings-kit/all-declarations.test.helper";
+import { byMark, click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, mouseClick, textOf, typeText } from "./test-dom-shim.test.helper";
+
+const defaults = () => ({ quickActions: DEFAULT_QUICK_ACTIONS.map((a) => ({ ...a })), caps: { ...DEFAULT_CAPS }, explorer: defaultExplorer(), pairNotesEachWay: DEFAULT_PAIR_NOTES });
+const freshSettings = (): OverseerSettings => ({
+  version: 2,
+  model: null,
+  thinking: null,
+  extraSystemPrompt: "",
+  proactivity: "badge",
+  quickActions: DEFAULT_QUICK_ACTIONS.map((a) => ({ ...a })),
+  caps: { ...DEFAULT_CAPS },
+  explorer: defaultExplorer(),
+  autoResume: true,
+  pairNotesEachWay: DEFAULT_PAIR_NOTES,
+});
+
+function server() {
+  const s = {
+    settings: freshSettings(),
+    notes: "",
+    file: "/home/proof/.pi/agent/sova/overseer.json",
+    puts: [] as OverseerSettings[],
+    failWrite: false,
+  };
+  const info = (): OverseerSettingsInfo => ({ settings: s.settings, defaults: defaults(), file: s.file });
+  const t: Transport = async (path, req) => {
+    if (path === SETTINGS_ROUTE) {
+      if (!req?.method) return Response.json(info());
+      if (req.method === "PUT") {
+        s.puts.push(JSON.parse(String(req.body)) as OverseerSettings);
+        if (s.failWrite) return Response.json({ error: "disk full" }, { status: 500 });
+        s.settings = JSON.parse(String(req.body)) as OverseerSettings;
+        return Response.json(info());
+      }
+    }
+    if (path === NOTES_ROUTE) return Response.json({ text: s.notes });
+    return new Response("no route", { status: 404 });
+  };
+  return { s, t };
+}
+
+async function loadedForm() {
+  const { s, t } = server();
+  const form = createForm(OVERSEER_FORM, t, solidCells);
+  await form.load();
+  assert.equal(form.loadError(), null);
+  return { s, form };
+}
+
+let cleanup: (() => void) | undefined;
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+async function mountFixture() {
+  const doc = createTestDom();
+  const restore = installTestDom(doc);
+  const compiler = createUniversalCompiler(process.cwd());
+  const fixtureUrl = compiler.compile(new URL("./overseer-ui.test.helper.tsx", import.meta.url).pathname);
+  const fixture = (await import(fixtureUrl)) as typeof import("./overseer-ui.test.helper");
+  const shim = (await import(compiler.shimUrl)) as { render(code: () => unknown, root: ReturnType<typeof makeNode>): () => void; createComponent(comp: unknown, props: Record<string, unknown>): unknown };
+  const root = makeNode(doc, "root");
+  doc.setRoot(root);
+  cleanup = () => {
+    restore();
+    compiler.dispose();
+  };
+  return { doc, root, fixture, shim };
+}
+
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+});
+
+const qaList = (form: FormBinding<any>): readonly { id: string; label: string; description: string; prompt: string }[] =>
+  (form.field("overseer.quick-actions") as unknown as { value(): readonly { id: string; label: string; description: string; prompt: string }[] }).value();
+
+test("the quick actions editor: Edit/Done and several open rows, Add focuses Label, Move Up and Remove act through the form; an invalid row opens and stays open", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { s, form } = await loadedForm();
+  const { source, openSet } = fixture.bindTestSource(form);
+  shim.render(() => shim.createComponent(fixture.EditorMount, { form }), root);
+  await tick();
+  assert.deepEqual(qaList(form).map((a) => a.id), ["get-moving", "tidy"]);
+
+  // Edit opens a row; several rows may be open at once, as today (master:132-137).
+  let edits = byMark(root, "overseer.quick-actions#edit");
+  assert.equal(edits.length, 2);
+  assert.equal(textOf(edits[0]!), "Edit");
+  mouseClick(doc, edits[0]!);
+  await tick();
+  assert.deepEqual([...openSet()], ["get-moving"]);
+  assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[0]!), "Done");
+  assert.equal(byMark(root, "overseer.quick-actions#move").length, 1, "the open row draws the kit reorder control");
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[1]!);
+  await tick();
+  assert.deepEqual([...openSet()].sort(), ["get-moving", "tidy"], "opening a second row keeps the first open (as master)");
+  assert.equal(byMark(root, "overseer.quick-actions#move").length, 2);
+  // Done closes only its own row.
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[0]!);
+  await tick();
+  assert.deepEqual([...openSet()], ["tidy"]);
+
+  // Add Quick Action: the kit part-pick button stages a new empty row, opens it and puts focus in its Label (OVR-042).
+  const add = byMark(root, "overseer.quick-actions#add")[0]!;
+  assert.equal(textOf(add), "Add Quick Action");
+  mouseClick(doc, add);
+  await tick();
+  await tick();
+  assert.deepEqual(qaList(form).map((a) => a.id), ["get-moving", "tidy", "custom-3"], "Add stages the new row last");
+  assert.equal(openSet().has("custom-3"), true, "Add opens the new row");
+  const labelBox = doc.getElementById("setting-overseer.quick-actions#label-custom-3")!;
+  assert.ok(labelBox, "the new row's Label box is drawn");
+  assert.equal(doc.activeElement, labelBox, "Add puts focus in the new row's Label");
+  assert.match(form.problem() ?? "", /Quick action 3's label can't be empty/, "the empty row holds Save");
+  typeText(doc.getElementById("setting-overseer.quick-actions#label-custom-3")!, "Tidy Desk");
+  typeText(doc.getElementById("setting-overseer.quick-actions#prompt-custom-3")!, "Sort it out.");
+  await tick();
+  assert.equal(qaList(form)[2]!.label, "Tidy Desk", "typing goes through the form's part binding");
+  assert.equal(form.problem(), null, "filled, the row no longer holds Save");
+
+  // Move Up on the new row (index 2) moves it one place up through the kit reorder control (OVR-041).
+  const rowOfCustom = () => findAll(root, (n) => n.kind === "el" && n.tag === "li" && textOf(n).includes("Tidy Desk"))[0]!;
+  const up = findAll(rowOfCustom(), (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-reorder-by"] === "up")[0]!;
+  mouseClick(doc, up);
+  await tick();
+  assert.deepEqual(qaList(form).map((a) => a.id), ["get-moving", "custom-3", "tidy"], "Move Up stages the row one place up");
+  const down = findAll(root, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-reorder-by"] === "down" && textOf(n) === "Move Down")[0]!;
+  assert.ok(down, "the middle row's Move Down is drawn");
+
+  // Remove: the kit part-pick button drops the row and retires its parts; its open row closes.
+  const rowCustom = findAll(root, (n) => n.kind === "el" && n.tag === "li" && textOf(n).includes("Tidy Desk"))[0]!;
+  const remove = findAll(rowCustom, (n) => n.kind === "el" && n.props?.["data-item"] === "overseer.quick-actions#remove")[0]!;
+  mouseClick(doc, remove);
+  await tick();
+  assert.deepEqual(qaList(form).map((a) => a.id), ["get-moving", "tidy"], "Remove drops the row from the list (OVR-059)");
+  assert.equal(openSet().has("custom-3"), false, "Remove closes the removed row");
+
+  // Close tidy (the one row still open): every row starts closed.
+  assert.equal(textOf(byMark(root, "overseer.quick-actions#edit")[1]!), "Done");
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[1]!);
+  await tick();
+  assert.deepEqual([...openSet()], [], "every row is closed again");
+  // A blocking invalid row opens on its own (OVR-006, the kit fold rule) and stays open until the problem clears.
+  const labelInput = () => doc.getElementById("setting-overseer.quick-actions#label-get-moving") as ReturnType<typeof makeNode> | null;
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[0]!);
+  await tick();
+  typeText(labelInput()!, "");
+  await tick();
+  assert.match(form.problem() ?? "", /Quick action 1's label can't be empty/);
+  mouseClick(doc, byMark(root, "overseer.quick-actions#edit")[0]!); // Done while blocking: stays open
+  await tick();
+  assert.ok(byMark(root, "overseer.quick-actions#edit")[0] && textOf(byMark(root, "overseer.quick-actions#edit")[0]!) === "Done", "a blocking invalid row stays open");
+  typeText(labelInput()!, "Get Things Moving");
+  await tick();
+  assert.equal(form.problem(), null, "typing a valid label clears the problem");
+  assert.equal(s.puts.length, 0, "nothing is written until Save");
+});
+
+test("the head Reset to Defaults buttons stage each group's defaults only and stage no write (OVR-011/057/058)", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { s, form } = await loadedForm();
+  const { source } = fixture.bindTestSource(form);
+  form.field("overseer.sessions-created").input("7");
+  form.field("overseer.pair-notes").pick(null as never);
+  form.field("overseer.quick-actions").pick([{ id: "x", label: "X", description: "", prompt: "Go." }]);
+  form.field("overseer.explorer").pick({ backend: "claude-code", model: "claude-haiku-4-5", effort: "low" });
+  shim.render(() => shim.createComponent(fixture.PageMount, { form, source, openFolds: ["advanced"] }), root);
+  await tick();
+
+  const resetButton = (part: string) => byMark(root, part)[0]!.children!.find((n) => n.kind === "el" && n.tag === "button")!;
+  mouseClick(doc, resetButton("overseer.running-at-once#reset"));
+  await tick();
+  assert.equal(form.field("overseer.sessions-created").value(), DEFAULT_CAPS.createPerTurn, "Limits reset stages the per-message caps' defaults");
+  assert.equal(form.field("overseer.pair-notes").value(), DEFAULT_PAIR_NOTES, "and Notes each way's");
+  assert.deepEqual(qaList(form).map((a) => a.id), ["x"], "Quick actions keep their edit");
+  assert.equal((form.field("overseer.explorer").value() as { model: string }).model, "claude-haiku-4-5", "Idea explorer keeps its edit");
+
+  mouseClick(doc, resetButton("overseer.quick-actions#reset"));
+  await tick();
+  assert.deepEqual(qaList(form).map((a) => a.id), DEFAULT_QUICK_ACTIONS.map((a) => a.id), "Quick actions reset stages the shipped list");
+  assert.equal((form.field("overseer.explorer").value() as { model: string }).model, "claude-haiku-4-5", "Idea explorer still keeps its edit");
+
+  mouseClick(doc, resetButton("overseer.explorer#reset"));
+  await tick();
+  assert.deepEqual(form.field("overseer.explorer").value(), defaultExplorer(), "Idea explorer reset stages its default worker");
+  assert.equal(s.puts.length, 0, "resets stage only; nothing is written until Save");
+});
+
+test("the couldn't-check banner follows the worker row's live options read; Check Again refetches it once", async () => {
+  const { doc, root, fixture, shim } = await mountFixture();
+  const { form } = await loadedForm();
+  const { source } = fixture.bindTestSource(form);
+  const originalFetch = globalThis.fetch;
+  let optionCalls = 0;
+  let failing = true;
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url === "/api/settings/delegate/options") {
+      optionCalls++;
+      if (failing) throw new Error("offline");
+      return json({ backends: [] });
+    }
+    if (url === "/api/settings/delegate") {
+      if (failing) throw new Error("offline");
+      return json({ backends: [] });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  }) as typeof fetch;
+  try {
+    shim.render(() => shim.createComponent(fixture.PageMount, { form, source, openFolds: ["advanced"], offerFromLive: true }), root);
+    for (let i = 0; i < 30 && byMark(root, "overseer.explorer#options-unchecked").length === 0; i++) await tick();
+    const banners = byMark(root, "overseer.explorer#options-unchecked");
+    assert.equal(banners.length, 1, "one couldn't-check banner while the row's own options read failed");
+    const banner = banners[0]!;
+    assert.ok(textOf(banner).includes("Couldn't check which models are offered."));
+    assert.ok(textOf(banner).includes("Your saved choice stays, marked not verified."));
+    const retry = findAll(banner, (n) => n.kind === "el" && n.tag === "button")[0]!;
+    assert.equal(textOf(retry), "Check Again");
+    const before = optionCalls;
+    failing = false;
+    mouseClick(doc, retry);
+    for (let i = 0; i < 30 && byMark(root, "overseer.explorer#options-unchecked").length > 0; i++) await tick();
+    assert.equal(optionCalls, before + 1, "Check Again refetches the picker's own options read once");
+    assert.equal(byMark(root, "overseer.explorer#options-unchecked").length, 0, "a successful re-read clears the banner");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("the page's unmount ends the visit: a failed save's reason clears while the draft stays (Kit item 92)", async () => {
+  const { root, fixture, shim } = await mountFixture();
+  const { s, form } = await loadedForm();
+  const { source } = fixture.bindTestSource(form);
+  const dispose = shim.render(() => shim.createComponent(fixture.PageMount, { form, source }), root);
+  await tick();
+  form.field("overseer.sessions-created").input("7");
+  s.failWrite = true;
+  assert.equal((await form.save()).status, "failed");
+  assert.ok(form.error() !== null, "the failed save sets its reason");
+  dispose();
+  await tick();
+  assert.equal(form.error(), null, "leaving the screen clears the failed save's reason through PageView's endVisit");
+  assert.equal((form.field("overseer.sessions-created") as unknown as { dirty(): boolean }).dirty(), true, "the draft stays, as item 92 says");
+});

@@ -9,9 +9,7 @@
  */
 import { CAP_MAX, CAP_KEYS, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, QA_RULES, QUICK_ACTIONS_MAX, qaLabel } from "../../shared/overseer-limits";
 import { check, type WholeRule } from "../../shared/form-rules";
-import type { DelegateModelOption, OverseerCaps, OverseerQuickAction, OverseerSettings, WorkerChoice } from "../../shared/protocol";
-import type { DelegateOptions } from "../../shared/protocol";
-import type { BackendsInfo } from "./delegate-form";
+import type { OverseerCaps, OverseerQuickAction, OverseerSettings } from "../../shared/protocol";
 
 /** A limit as its box holds it: the text typed (a half-typed or blank entry stays as typed, red,
     and Save waits), or a number (what a load or a test puts there). */
@@ -121,38 +119,7 @@ export function newQuickAction(existing: readonly OverseerQuickAction[]): Overse
   return { id: `custom-${n}`, label: "", description: "", prompt: "" };
 }
 
-/** Moves row `i` by `delta` (−1 up, +1 down); out of range changes nothing. */
-export function moveQuickAction<T>(list: readonly T[], i: number, delta: number): T[] {
-  const j = i + delta;
-  if (i < 0 || i >= list.length || j < 0 || j >= list.length) return [...list];
-  const next = [...list];
-  [next[i], next[j]] = [next[j]!, next[i]!];
-  return next;
-}
-
 /** The three boxes' rules for one quick action: each sentence names it "Quick action {n}'s {field}". */
 export function qaRule(n: number, field: keyof typeof QA_RULES) {
   return { ...QA_RULES[field], label: qaLabel(n, field) };
-}
-
-/** Claude Opus 5 — never offered for the explorer (plain or `[1m]`, bare or as a pi ref's id);
-    Opus 5.5 (`claude-opus-5-5`) is a different id and stays. */
-export const NEVER_EXPLORER_MODEL = /(^|\/)claude-opus-5(\[1m\])?$/;
-
-/**
- * The exploratory agent row's model lists: Delegate's (for Claude Code, Sova's Claude catalog), minus
- * Claude Opus 5, plus the shipped default should a list not have it, offered with every effort its
- * backend takes. A backend that couldn't list its models stays unlisted (null).
- */
-export function explorerOptions(options: DelegateOptions | undefined, info: BackendsInfo, shipped: WorkerChoice): DelegateOptions | undefined {
-  if (!options) return undefined;
-  return {
-    backends: options.backends.map((b) => {
-      if (b.models === null) return b;
-      const models: DelegateModelOption[] = b.models.filter((m) => !NEVER_EXPLORER_MODEL.test(m.id));
-      if (b.id === shipped.backend && !models.some((m) => m.id === shipped.model))
-        models.unshift({ id: shipped.model, name: shipped.model, efforts: info.backends.find((x) => x.id === b.id)?.efforts ?? [shipped.effort] });
-      return { ...b, models };
-    }),
-  };
 }

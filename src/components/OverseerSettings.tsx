@@ -1,19 +1,32 @@
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
-import { namedModel } from "../../shared/fireworks";
-import { DEFAULT_CAPS, defaultExplorer } from "../../shared/overseer-limits";
-import type { FactBinding, EditorProps } from "../../shared/settings-kit";
+import { DEFAULT_CAPS } from "../../shared/overseer-limits";
+import type { EditorProps, FormBinding } from "../../shared/settings-kit";
 import { OVERSEER } from "../../shared/settings/overseer";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { tildePath } from "../lib/format";
 import { overseerLive, overseerSource } from "../lib/overseer-draft";
-import { EXPLORER_NEEDS, NOTES_CONFLICT_MESSAGE, NOTES_TOO_LONG_MESSAGE, runningNowLine } from "../lib/overseer-form";
+import {
+  CAP_SETTING,
+  EXPLORER_NEEDS,
+  NOTES_CONFLICT_MESSAGE,
+  NOTES_TOO_LONG_MESSAGE,
+  capsChangedFromDefault,
+  perMessageSummary,
+  runningNowLine,
+} from "../lib/overseer-form";
 import type { OverseerSource } from "../lib/overseer-screen";
 import { keyHint } from "../commands/keys";
 import { PAGE } from "../lib/settings-pages/overseer";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
+import { FOLD_DRAWER } from "./form/fold";
+import { GROUP_DRAWER } from "./form/group";
+import { MODEL_THINKING_DRAWER } from "./form/model-thinking";
+import { MODEL_WORKER_ROW_DRAWER } from "./form/model-worker";
+import { NUMBER_ROW_DRAWER } from "./form/number-row";
+import { RESET_ITEM_DRAWER } from "./form/reset-button";
 import { QuickActionsEditor } from "./overseer-quick-actions";
-import { Banner, CopyButton } from "./ui";
+import { CopyButton } from "./ui";
 
 /** The words Overseer's form banners are said in (OVR-003, OVR-007). */
 export const OVERSEER_WORDS: FormWords = {
@@ -21,30 +34,40 @@ export const OVERSEER_WORDS: FormWords = {
   readUnchanged: "Nothing was changed.",
   saveFailed: "Couldn't save the Overseer settings.",
   saveUnchanged: "Your saved settings are unchanged.",
+  savePartial: "Your other changes were saved.",
 };
 
 /** "Now: <running> of <limit> running." — the form's live line, of the typed limit or the saved one while it isn't a whole number (OVR-021). */
-const runningNowText = (source: OverseerSource): string | null => {
+const runningNowText = (source: OverseerSource, forms?: readonly FormBinding<any>[]): string | null => {
   const a = source.autonomy();
   if (!a) return null;
-  const f = source.form().field("overseer.running-at-once");
+  const form = forms?.find((f) => (f.spec.settings as readonly string[]).includes("overseer.running-at-once")) ?? source.form();
+  const f = form.field("overseer.running-at-once");
   const saved = (f.saved() as number | undefined) ?? DEFAULT_CAPS.concurrentSessions;
   return runningNowLine(a.running, f.text(), saved);
+};
+
+/** How many of the eight per-message limits differ from their defaults now (a cleared field counts). */
+const capsChangedNow = (source: OverseerSource): number => {
+  const form = source.form();
+  const caps = Object.fromEntries(
+    Object.entries(CAP_SETTING)
+      .filter(([, key]) => key !== "concurrentSessions")
+      .map(([id]) => [CAP_SETTING[id as keyof typeof CAP_SETTING], form.field(id as never).text()]),
+  );
+  const defaults = source.info()?.defaults?.caps ?? DEFAULT_CAPS;
+  return capsChangedFromDefault(caps, defaults);
 };
 
 /**
  * Overseer's own parts that save nothing, by the page's view names, over one source: the live source on the page,
  * or a named state's stand-in (R1's render check draws the same factory over its snapshot).
  */
-export function makeOverseerViews(source: OverseerSource): Readonly<Record<string, () => JSX.Element>> {
-  /** The lead line: today's two sentences, the key clause only while a key is bound (OVR-001). */
+export function makeOverseerViews(source: OverseerSource): Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => JSX.Element>> {
+  /** The lead line: today's two sentences, the key clause only while a key is bound (OVR-001); PageView draws the mark. */
   const Intro = () => {
     const key = () => keyHint("overseer.open");
-    return (
-      <p class="settings-intro" data-item="frame:overseer#intro">
-        The Overseer watches every session and acts on them for you. Open it with the eye beside the session search{key() ? `, or ${key()}` : ""}.
-      </p>
-    );
+    return <>The Overseer watches every session and acts on them for you. Open it with the eye beside the session search{key() ? `, or ${key()}` : ""}.</>;
   };
 
   const LimitsAbout = () => (
@@ -52,6 +75,22 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
       Before acting, the Overseer checks these. When one is reached it stops and asks you instead. "Per message" counts restart each time you message it.
     </p>
   );
+
+  /** Running at once's live line, drawn in the number row's after slot (OVR-021): no line while unreadable. */
+  const RunningNow = (ctx: { forms: readonly FormBinding<any>[] }) => {
+    const line = runningNowText(source, ctx.forms);
+    return line === null ? null : <span data-item="overseer.running-now">{line}</span>;
+  };
+
+  /** The Per-message limits fold's live summary (OVR-022): "All at default" or "<n> changed from default". */
+  const PerMessageSummary = () => {
+    const text = perMessageSummary(capsChangedNow(source));
+    return (
+      <span data-item="overseer.sessions-created#fold" title={`Per-message limits — ${text}`}>
+        {text}
+      </span>
+    );
+  };
 
   const PairHeading = () => (
     <h4 class="overseer-subhead" data-item="overseer.pair-notes#heading">
@@ -87,47 +126,6 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
     </p>
   );
 
-  /** While the backends load, or when they couldn't: the explorer's saved choice names what it keeps (OVR-050). */
-  const ExplorerLoading = () => {
-    const saved = () => {
-      const v = source.form().field("overseer.explorer").value() ?? defaultExplorer();
-      return { backend: v.backend, model: v.model, effort: v.effort };
-    };
-    return (
-      <Show when={source.explorerLoading()}>
-        {(s) => (
-          <p class="field-hint" data-item="overseer.explorer#loading">
-            {s() === "loading" ? (
-              "Loading the backends…"
-            ) : (
-              <>
-                Couldn't load the backends. Saved: <code>{saved().backend}</code> · <code>{namedModel(saved().model)}</code> · {saved().effort}.
-              </>
-            )}
-          </p>
-        )}
-      </Show>
-    );
-  };
-
-  /** "Couldn't check which models are offered." with Check Again (OVR-049). */
-  const ExplorerUnchecked = () => (
-    <Show when={source.explorerUnchecked()}>
-      <div data-item="overseer.explorer#options-unchecked">
-        <Banner
-          tone="warn"
-          title="Couldn't check which models are offered."
-          body="Your saved choice stays, marked not verified."
-          action={
-            <button type="button" class="button button-sm" onClick={() => source.retryOptions()}>
-              Check Again
-            </button>
-          }
-        />
-      </div>
-    </Show>
-  );
-
   /** "The idea explorer needs a model and an effort." holds Save; today's screen draws it under the explorer row (OVR-051). */
   const ExplorerNeeds = () => (
     <Show when={source.explorerNeeds()}>
@@ -159,38 +157,36 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   return {
     intro: Intro,
     "limits-about": LimitsAbout,
+    "running-now": RunningNow,
+    "per-message-summary": PerMessageSummary,
     "pair-heading": PairHeading,
     "quick-about": QuickAbout,
     "notes-warnings": NotesWarnings,
     "explorer-about": ExplorerAbout,
-    "explorer-loading": ExplorerLoading,
-    "explorer-unchecked": ExplorerUnchecked,
     "explorer-needs": ExplorerNeeds,
     "stored-in": StoredIn,
   };
 }
 
-/** Overseer's read-only facts, by declaration id, over one source. */
-export function makeOverseerFacts(source: OverseerSource): Readonly<Record<string, FactBinding>> {
-  return {
-    "overseer.running-now": {
-      decl: OVERSEER["overseer.running-now"],
-      text: () => runningNowText(source),
-      loading: () => false,
-      error: () => null,
-    },
-  };
-}
-
 /** Overseer's own parts that save nothing, by the page's view names (the live page's views). */
-export const OVERSEER_VIEWS: Readonly<Record<string, () => JSX.Element>> = makeOverseerViews(overseerSource);
-
-/** Overseer's read-only facts, by declaration id. */
-export const OVERSEER_FACTS: Readonly<Record<string, FactBinding>> = makeOverseerFacts(overseerSource);
+export const OVERSEER_VIEWS: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => JSX.Element>> = makeOverseerViews(overseerSource);
 
 /** Overseer's bespoke editors, by the page's editor names (gate G3). */
 export const OVERSEER_EDITORS: Readonly<Record<string, (props: EditorProps<any>) => JSX.Element>> = {
   "quick-actions": QuickActionsEditor as (props: EditorProps<any>) => JSX.Element,
+};
+
+/**
+ * Overseer's row drawers (Kit items 138/158/68/69/70/71/75b): the rows the shared page doesn't draw itself, imported
+ * in the screen's own module so their code stays in this screen's chunk. Named in the R1 config too.
+ */
+export const OVERSEER_ROW_DRAWERS = {
+  modelThinking: MODEL_THINKING_DRAWER,
+  modelWorker: MODEL_WORKER_ROW_DRAWER,
+  number: NUMBER_ROW_DRAWER,
+  fold: FOLD_DRAWER,
+  group: GROUP_DRAWER,
+  reset: RESET_ITEM_DRAWER,
 };
 
 /**
@@ -201,17 +197,18 @@ export const OVERSEER_EDITORS: Readonly<Record<string, (props: EditorProps<any>)
  * time the screen opens: a clean form starts from what's saved, a form holding edits rebases on the read.
  */
 export function OverseerSettingsSection() {
-  // The idea explorer's worker row: the live model offer; its error drives Check Again's banner and refetch.
+  // The worker row's live options read is shared with the page's offer read (src/lib/claude-catalog.ts): one GET,
+  // and the couldn't-check banner and Check Again follow the same read the row lists from (Kit 107/73).
   const [workerOptions, { refetch: refetchWorkerOptions }] = liveDelegateOptions();
-  overseerLive.setOptionsSource({
-    failed: () => workerOptions.error != null,
-    refetch: () => void refetchWorkerOptions(),
-  });
+  const offer = {
+    failed: () => overseerSource.form().loaded() && overseerSource.form().loadError() === null && workerOptions.error !== undefined,
+    retry: () => void refetchWorkerOptions(),
+  };
   onMount(() => void overseerLive.open());
-  onCleanup(() => {
-    overseerLive.close();
-    overseerLive.setOptionsSource(null);
-  });
+  onCleanup(() => overseerLive.close());
+  // A blocking problem inside Advanced (the explorer needs a model and an effort) opens the folded section, as today
+  // (OVR-006); the kit's folds open by themselves for a field's own problem (a limit box, extra instructions).
+  const openFolds = () => (overseerSource.explorerNeeds() ? ["advanced"] : []);
   return (
     <PageView
       page={PAGE}
@@ -219,8 +216,9 @@ export function OverseerSettingsSection() {
       words={OVERSEER_WORDS}
       views={OVERSEER_VIEWS}
       editors={OVERSEER_EDITORS}
-      facts={OVERSEER_FACTS}
+      rowDrawers={OVERSEER_ROW_DRAWERS}
+      offer={offer}
+      openFolds={openFolds()}
     />
   );
 }
-

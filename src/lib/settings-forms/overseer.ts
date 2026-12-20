@@ -50,8 +50,12 @@ function same(a: unknown, b: unknown): boolean {
   return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
-/** A read of the settings and the notes, with what the screen's views need (the file's path, the raw settings). */
-interface OverseerRead extends FormRead<Ids> {
+/**
+ * A read of the settings and the notes, with what the screen's views need (the file's path, the raw settings): the
+ * one read feeds the form, the stored-in path, the notes merge and the reset summary (the live factory takes its
+ * info from here, never a second GET).
+ */
+export interface OverseerRead extends FormRead<Ids> {
   readonly info: OverseerSettingsInfo;
   readonly notes: string;
 }

@@ -19,7 +19,7 @@ import type { Condition, Decl, Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
-import { clearFormSaveError, same } from "../../lib/settings-kit/form";
+import { clearFormSaveError, formDrawn, same } from "../../lib/settings-kit/form";
 import { clearActionConfirms, clearActionErrors, PARTIAL_SAVE_SENTENCE, partialSaveWords, sentence } from "../../lib/settings-kit/action-state";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
@@ -664,14 +664,25 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
     const world = pageSectionWorld(view);
     return view.page.sections.findIndex((s) => sectionState(s, world).hidden === undefined);
   };
-  // One rule inside the kit (item 92): a visit starts and ends with no stale save error or warning derived from one;
+  // One rule inside the kit (item 92): a visit ends with no stale save error or warning derived from one;
   // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.
   // Client visits only (item 111): a server render's deferred cleanup (cleanNode) runs during the next render (R1's
   // named states) and would clear the next state's action error before its HTML is built.
+  // A form's save error is cleared only when a visit ends, never as one starts: a Save Changes from another screen
+  // whose form here failed brings the dialog to this screen, which must still show that failure (save-bar).
   if (!isServer) {
     const pageActions = () => Object.values(view.actions ?? {});
-    onMount(() => endVisit(view.forms, pageActions()));
-    onCleanup(() => endVisit(view.forms, pageActions()));
+    let drawn: readonly FormBinding<any>[] = [];
+    onMount(() => {
+      drawn = [...view.forms];
+      for (const f of drawn) formDrawn(f, 1);
+      endVisit([], pageActions());
+    });
+    onCleanup(() => {
+      for (const f of drawn) formDrawn(f, -1);
+      drawn = [];
+      endVisit(view.forms, pageActions());
+    });
   }
   /** Item 50(b): the screen's drawer draws a form's needs-write banner; required only while some form says it needs one. */
   const needsWriteBanners = (): JSX.Element => {

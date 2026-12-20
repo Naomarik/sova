@@ -11,7 +11,7 @@ import { fact, setting } from "../../shared/settings/declare";
 import { knowDeclarations } from "./settings-kit/declarations";
 import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
 import { plainCells } from "./settings-kit/cells";
-import { createForm, labelled, parseTyped } from "./settings-kit/form";
+import { createForm, formDrawn, labelled, parseTyped } from "./settings-kit/form";
 import { route, readRoute } from "./settings-kit/http";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
@@ -473,10 +473,12 @@ test("item 86: a secret box after a 422 keeps what was typed and a retry sends e
 });
 
 test("item 92: a successful form.load() clears a prior save error and failed at-once states; the draft and its Changed mark stay", async () => {
-  // Staged: a refused save keeps the edit; a successful reload clears the error, the edit stays dirty.
+  // Staged: a refused save keeps the edit; a successful reload clears the error, the edit stays dirty. Both forms are
+  // drawn by their page while they fail (a failure no page shows waits for one read more: the next test).
   const id = "alignment.style" as const;
   const { t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
   const form = createForm(specOf([id], "staged", "Alignment"), t, plainCells);
+  formDrawn(form, 1);
   await form.load();
   const f = form.field(id);
   f.pick("default");
@@ -491,6 +493,7 @@ test("item 92: a successful form.load() clears a prior save error and failed at-
   const n = "general.summary-line" as const;
   const box = fakeServer({ [n]: false }, { [n]: (v) => (v === true ? "Summary lines are off on this host." : null) });
   const iform = createForm(specOf([n], "immediate", "Summary line"), box.t, plainCells);
+  formDrawn(iform, 1);
   await iform.load();
   const g = iform.field(n);
   g.pick(true);
@@ -499,6 +502,27 @@ test("item 92: a successful form.load() clears a prior save error and failed at-
   await iform.load();
   assert.equal(g.atOnce(), null, "the failed at-once marker clears on a successful load");
   assert.equal(iform.error(), null);
+});
+
+test("a save that fails while no page draws its form keeps its error through the read that opens the next visit, and only that one", async () => {
+  // Save Changes from another screen: the dialog goes to the failed form's screen, whose opening read must not
+  // clear what it is brought there to show (save-bar). A drawn form's failure is item 92's: the next read clears it.
+  const id = "alignment.style" as const;
+  const { t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const form = createForm(specOf([id], "staged", "Alignment"), t, plainCells);
+  await form.load();
+  form.field(id).pick("default");
+  assert.equal((await form.save()).status, "refused");
+  formDrawn(form, 1);
+  await form.load();
+  assert.equal(form.error()?.message, "Not that one.", "the opening read keeps the unseen failure");
+  await form.load();
+  assert.equal(form.error(), null, "a later read clears it (item 92)");
+  // Drawn when it fails: the very next read clears it.
+  assert.equal((await form.save()).status, "refused");
+  await form.load();
+  assert.equal(form.error(), null, "a failure on a drawn page clears on the next read");
+  formDrawn(form, -1);
 });
 
 test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {
@@ -713,6 +737,7 @@ test("item 112: an immediate form with dropLaterEditsOnFailure drops an edit mad
       },
     };
     const form = createForm(spec as FormSpec<any>, (async () => Response.json({})) as Transport, plainCells);
+    formDrawn(form, 1); // its page shows it, as an immediate form's edits are made there
     await form.load();
     const f = form.field(id as never);
     f.pick(first as never); // write 1 starts (held)

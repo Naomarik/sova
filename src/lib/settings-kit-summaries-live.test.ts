@@ -12,6 +12,7 @@ import { createSummariesLive, SUMMARIES_FORM_OPTIONS } from "./summaries-draft";
 import { setSummariesInfo, summariesInfoNow, titlesInfoNow, type SummariesLiveState, type SummariesModelList } from "./summaries-state";
 import { SESSION_TITLES_FORM, SUMMARY_LINE_FORM } from "./settings-forms/summaries";
 import { plainCells } from "./settings-kit/cells";
+import { formDrawn } from "./settings-kit/form";
 import "./settings-kit/all-declarations.test.helper";
 
 const DEEPSEEK = { backend: "pi" as const, model: "ollama-cloud/deepseek-v4.1-flash" };
@@ -361,12 +362,14 @@ test("live factory: a save error on a form is gone after leaving and reopening, 
   const { s, t } = fakeServer();
   const live = createSummariesLive({ transport: t, cells: plainCells, state, modelList: modelList().port });
   await live.open();
+  formDrawn(live.titlesForm, 1); // the Summaries page shows the form when its save fails
   live.titlesForm.field("summaries.titles-on").pick(false as never);
   s.putFail = { status: 500, error: "The server said no." };
   assert.equal((await live.titlesForm.save()).status, "failed");
   assert.equal(live.titlesForm.error()?.message, "The server said no.");
   assert.ok(live.titlesForm.dirty(), "the edit waits");
   // Settings is closed and opened again: the successful load clears the save error; the draft and its edit stay.
+  formDrawn(live.titlesForm, -1);
   s.putFail = null;
   await live.open();
   assert.equal(live.titlesForm.error(), null, "a successful load clears the prior save error");

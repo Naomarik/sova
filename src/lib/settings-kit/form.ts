@@ -176,6 +176,13 @@ export function clearFormSaveError(form: object): void {
   ERROR_CLEARERS.get(form)?.();
 }
 
+/** Kit-internal: how many pages draw each form now (page.tsx counts a visit's start and end). */
+const DRAWN = new WeakMap<object, number>();
+export function formDrawn(form: object, delta: 1 | -1): void {
+  DRAWN.set(form, Math.max(0, (DRAWN.get(form) ?? 0) + delta));
+}
+const drawnNow = (form: object): boolean => (DRAWN.get(form) ?? 0) > 0;
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit`);
@@ -217,6 +224,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const typed = cells.cell<Readonly<Record<string, string>>>({});
   const saving = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
+  /** The save error was raised while no page drew the form (Save Changes from another screen): the read that opens
+   * the visit the dialog then brings it to keeps it (save-bar); any read after that clears it (item 92). */
+  let unseenError = false;
   const loadError = cells.cell<string | null>(null);
   /** What the last save that landed said (its notes), until the next write, edit, discard or reset. */
   const landed = cells.cell<readonly string[] | null>(null);
@@ -386,8 +396,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     if (gen !== generation) return;
     loadError.set(null);
     // A successful read clears any prior save error and its derived warnings (item 92); the draft and its Changed
-    // marks stay, so Save is still offered for unsaved edits.
-    ERROR_CLEARERS.get(form)?.();
+    // marks stay, so Save is still offered for unsaved edits. A failure no page has shown yet stays through this read.
+    if (unseenError) unseenError = false;
+    else ERROR_CLEARERS.get(form)?.();
     writtenParts.clear();
     u(() => settle(fresh, readValues(), {}, new Set()));
   }
@@ -412,6 +423,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     }
     saving.set(true);
     error.set(null);
+    unseenError = false;
     landed.set(null);
     /** Desk 6 S4: after a failed save that isn't partial, read once more when the form declares
      * `rereadAfterFailedSave` (master's post-failure refresh): untouched fields follow the fresh read, edits and typed
@@ -449,6 +461,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         return { status: "saved", notes: a.notes ?? [] };
       }
       error.set({ message: a.message, partial: a.partial, ...(a.setting ? { setting: a.setting } : {}) });
+      unseenError = !drawnNow(form);
       if (a.partial) {
         // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
         // the rest stay edits. A read that fails here leaves the last one.
@@ -461,7 +474,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
-      if (gen === generation) error.set({ message, partial: false });
+      if (gen === generation) {
+        error.set({ message, partial: false });
+        unseenError = !drawnNow(form);
+      }
       await rereadAfterFailure();
       return { status: "failed", message, partial: false };
     } finally {
@@ -576,6 +592,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
    */
   const changed = (id: string, typedText = false) => {
     error.set(null);
+    unseenError = false;
     landed.set(null);
     if (u(atOnce.get)[id]) {
       const { [id]: _, ...rest } = u(atOnce.get);
@@ -747,6 +764,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     save: publicSave,
     discard() {
       error.set(null);
+      unseenError = false;
       landed.set(null);
       // An own-confirm form's hold closes with its edits, whoever discards them (the close-hold, a screen's Cancel).
       closeHeld(form);
@@ -764,6 +782,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       draft.set(null);
       typed.set({});
       error.set(null);
+      unseenError = false;
       loadError.set(null);
       landed.set(null);
       atOnce.set({});
@@ -771,6 +790,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
   ERROR_CLEARERS.set(form, () => {
+    unseenError = false;
     error.set(null);
     const now = atOnce.get();
     const next: Record<string, AtOnce> = {};

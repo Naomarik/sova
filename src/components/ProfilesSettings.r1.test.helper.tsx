@@ -13,9 +13,10 @@ import { limitPart } from "../lib/profiles-starts-parts";
 import { teamRolePart, teamInstructionsPart } from "../lib/profiles-worker-parts";
 import { loadDelegateCatalog } from "./form/model-catalog";
 import { loadModels } from "../lib/models";
-import { registerStartsBody, registerWorkerDetails } from "../lib/profiles-lazy";
+import { registerProfilesMore, registerStartsBody, registerWorkerDetails } from "../lib/profiles-lazy";
 import { StartsView } from "../lib/profiles-starts-body";
 import { WorkerDetails } from "../lib/profiles-worker-details";
+import { MoreMenu } from "../lib/profiles-more";
 import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
 
@@ -187,6 +188,7 @@ const DEFAULTS: ProfilesOverride = {
   actionError: null,
   focusSpec: false,
   openRows: [],
+  moreOpen: false,
 };
 
 function seed(form: FormBinding<any>, rows: DraftRow[], library: Record<string, Helpers>, defaultKey = "user:mine") {
@@ -207,6 +209,7 @@ function state(shows: readonly string[], enter: (form: FormBinding<any>) => Part
     async enter({ forms }) {
       registerStartsBody(StartsView);
       registerWorkerDetails(WorkerDetails);
+      registerProfilesMore(MoreMenu);
       await seedCatalogs();
       const form = forms[0]!;
       const over = enter(form);
@@ -237,7 +240,6 @@ export const PROFILES_STATES: R1States = {
       "profiles.default#choose",
       "profiles.yours#new",
       "profiles.yours#part-keys",
-      "profiles.hide",
       "frame:profiles#stored-in",
       "profiles.helpers",
       "profiles.helpers#intro",
@@ -252,6 +254,10 @@ export const PROFILES_STATES: R1States = {
       return { adversarialReview: true, openRows: ["planning", "investigation", "routine", "complex", "coordinator", "monitor", "spec", "reviewer"] };
     },
   ),
+  "more-open": state(["profiles.hide", "profiles.yours#duplicate", "profiles.yours#delete"], (form) => {
+    withRow(form);
+    return { moreOpen: true };
+  }),
   "profile: starts part": state(["profiles.yours", "profiles.yours#starts-intro", "profiles.yours#default-add-ons"], (form) => {
     withRow(form);
     return { part: "start" };
@@ -276,7 +282,7 @@ export const PROFILES_STATES: R1States = {
   "profile: hidden": state([], (form) => {
     withRow(form);
     const hiddenUser = { ...USER_JOINED, hidden: true };
-    return { listing: listingOf({ joined: [hiddenUser, PROJECT_ROW, BUILTIN_JOINED] as never }) };
+    return { listing: listingOf({ joined: [hiddenUser, PROJECT_ROW, BUILTIN_JOINED] as never }), moreOpen: true };
   }),
   "profile: builtin (account)": state([], (form) => {
     const listing = listingOf({ joined: [USER_JOINED, PROJECT_ROW, BUILTIN_JOINED] as never, defaultProfile: { key: "sova:balanced", id: "balanced", name: "Balanced", chosen: true } });
@@ -295,6 +301,7 @@ export const PROFILES_STATES: R1States = {
     return {
       picked: "user:copy",
       listing: listingOf({ joined: [COPY_JOINED, PROJECT_ROW] as never, defaultProfile: { key: "user:copy", id: "copy", name: "Balanced", chosen: true } }),
+      moreOpen: true,
     };
   }),
   "project open": state(
@@ -371,6 +378,7 @@ export const PROFILES_STATES: R1States = {
       actionError: "Another profile has this name.",
       hideError: "Couldn't change Team. The disk is full.",
       approveError: "Couldn't approve Team. The folder isn't writable.",
+      moreOpen: true,
     };
   }),
   "models: no helpers": state([], (form) => {

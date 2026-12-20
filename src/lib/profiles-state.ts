@@ -37,6 +37,7 @@ export interface ProfilesOverride {
   actionError?: string | null;
   focusSpec?: boolean;
   openRows?: readonly string[];
+  moreOpen?: boolean;
   hideError?: string | null;
   approveError?: string | null;
 }
@@ -58,6 +59,7 @@ interface LiveState {
   actionError: string | null;
   focusSpec: boolean;
   openRows: readonly string[];
+  moreOpen: boolean;
 }
 
 const [live, setLive] = createSignal<LiveState>({
@@ -77,6 +79,7 @@ const [live, setLive] = createSignal<LiveState>({
   actionError: null,
   focusSpec: false,
   openRows: [],
+  moreOpen: false,
 });
 const put = <K extends keyof LiveState>(k: K, v: LiveState[K]): void => void setLive((s) => ({ ...s, [k]: v }));
 
@@ -96,10 +99,11 @@ export const setProfilesCopies = (next: Record<string, string>): void => put("co
 export const setProfilesActionError = (next: string | null): void => put("actionError", next);
 export const setProfilesFocusSpec = (next: boolean): void => put("focusSpec", next);
 export const setProfilesOpenRows = (next: readonly string[]): void => put("openRows", next);
+export const setProfilesMoreOpen = (next: boolean): void => put("moreOpen", next);
 
 /** The visit's temporary state, cleared when the screen is left or Settings closes. */
 export function resetProfilesVisit(): void {
-  setLive((s) => ({ ...s, picked: null, part: "models", copies: {}, actionError: null, focusSpec: false, openRows: [], restore: {} }));
+  setLive((s) => ({ ...s, picked: null, part: "models", copies: {}, actionError: null, focusSpec: false, openRows: [], moreOpen: false, restore: {} }));
 }
 
 const [override, setOverride] = createSignal<ProfilesOverride | null>(null);
@@ -130,5 +134,6 @@ export const profilesCopiesNow = (): Record<string, string> => snapshotProfiles(
 export const profilesActionErrorNow = (): string | null => snapshotProfiles("actionError", live().actionError);
 export const profilesFocusSpecNow = (): boolean => snapshotProfiles("focusSpec", live().focusSpec);
 export const profilesOpenRowsNow = (): readonly string[] => snapshotProfiles("openRows", live().openRows);
+export const profilesMoreOpenNow = (): boolean => snapshotProfiles("moreOpen", live().moreOpen);
 export const profilesHideErrorNow = (): string | null => (overHas("hideError") ? (override()!.hideError ?? null) : null);
 export const profilesApproveErrorNow = (): string | null => (overHas("approveError") ? (override()!.approveError ?? null) : null);

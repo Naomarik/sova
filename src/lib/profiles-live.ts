@@ -28,6 +28,7 @@ import {
   setProfilesDelegateSettings,
   setProfilesFocusSpec,
   setProfilesLibraryInfo,
+  setProfilesMoreOpen,
   setProfilesListing,
   setProfilesModels,
   setProfilesOpenRows,
@@ -89,6 +90,7 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
     setProfilesOpenRows([]);
     setProfilesActionError(null);
     setProfilesFocusSpec(false);
+    setProfilesMoreOpen(false);
     if (source.actions) clearActionErrors([source.actions.hide, source.actions.approve]);
   };
 

@@ -11,8 +11,6 @@ import {
   alsoUsedBy,
   builtInLine,
   defaultPickOf,
-  derivedDefaultOf,
-  deleteRefusal,
   editableDraftOf,
   listGroups,
   nameIssue,
@@ -23,9 +21,10 @@ import {
   type ProfilesDraft,
 } from "../lib/profiles-settings";
 import { allRowsOf, canEdit, currentRowOf, draftOfForm, draftRowOf, formIn, groupsOf, localOff, readingBy, savedDraftNow } from "../lib/profiles-view";
-import { loadProfilesEditHelpers, loadProfilesEdits, loadStartsBody, loadWorkerDetails, profilesEditHelpersNow, profilesEditsNow, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
+import { loadProfilesEditHelpers, loadProfilesMore, loadStartsBody, loadWorkerDetails, profilesEditHelpersNow, profilesMoreNow, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
 import type { WorkerDetailsProps } from "../lib/profiles-worker-details";
 import type { EditPartKey } from "../lib/profiles-edits";
+import { EditButton } from "../lib/profiles-edit-button";
 import { DELEGATE_ROUTES, EMPTY_HELPERS, MEMBERS_LINE, USES_CHATS_OWN, alignPart, chatEffortIssue, chatModelPart, namePart, setAllChoicesOf, setAllPart, teamsSeedOf } from "../lib/profiles-parts";
 import {
   profilesActionErrorNow,
@@ -40,11 +39,12 @@ import {
   profilesOptionsLoadingNow,
   profilesOptionsNow,
   profilesApproveErrorNow,
-  profilesHideErrorNow,
+  profilesMoreOpenNow,
   profilesPartNow,
   profilesPickedNow,
   profilesRestoreNow,
   profilesTeamDefaultsNow,
+  setProfilesMoreOpen,
   setProfilesPart,
 } from "../lib/profiles-state";
 import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catalog";
@@ -55,7 +55,6 @@ import { ButtonRow, ChangedMark, changedId, rowBusy, TextRow } from "./form/rows
 import { ModelRow } from "./form/model-row";
 import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
-import { CompositeEditButton } from "./form/composite-edit";
 import { clearEditEffects } from "../lib/settings-kit/composite-edit";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./ProfilesSettings.css";
@@ -73,53 +72,6 @@ const FORMAT_URL = "https://github.com/Naomarik/sova/blob/master/docs/profiles.m
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** A reason as a sentence: closed with a period unless it already ends in one (or "?"). */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
-
-/** One of Profiles' declared composite edit actions (Kit 156) drawn by CompositeEditButton. */
-function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?: string; disabled?: string | null; focusName?: boolean; both?: boolean }) {
-  const yours = props.part === "new" || props.part === "duplicate" || props.part === "reset" || props.part === "delete";
-  const field = () => props.form.field((yours ? "profiles.yours" : "profiles.helpers") as never) as never;
-  const other = () => props.form.field((yours ? "profiles.helpers" : "profiles.yours") as never) as never;
-  const ctx = {
-    get key() {
-      return props.openKey;
-    },
-    opened: (k: string) => {
-      profilesLive.pick(k);
-      if (props.focusName) queueMicrotask(() => (typeof document !== "undefined" ? document.getElementById("profile-name")?.focus() : undefined));
-    },
-    deleted: () => profilesLive.pick(null),
-    reset: (k: string | null) => {
-      if (k) profilesLive.pick(k);
-    },
-  };
-  const values = props.part === "reset" ? ({ get key() { return props.openKey ?? ""; } } as Record<string, string>) : undefined;
-  let holder: HTMLSpanElement | undefined;
-  const retry = () => {
-    const btn = holder?.querySelector("button") as (HTMLButtonElement & { props?: { onClick?: (e: unknown) => void } }) | null;
-    if (!btn) return;
-    if (typeof btn.click === "function") btn.click();
-    else btn.props?.onClick?.({ currentTarget: btn, target: btn, preventDefault() {}, stopPropagation() {} });
-  };
-  // The edit stages load on the first press of an edit button (profiles-lazy.ts); the press is kept and re-run once loaded.
-  const stage = (whole: Readonly<Record<string, unknown>>, vals: Readonly<Record<string, string>>): Readonly<Record<string, unknown>> => {
-    const mod = profilesEditsNow();
-    if (mod) return mod.editStage(props.part, ctx)(whole, vals);
-    void loadProfilesEdits().then(retry);
-    return {};
-  };
-  return (
-    <span ref={(el) => (holder = el as HTMLSpanElement)}>
-      <CompositeEditButton
-        field={field()}
-        part={props.part}
-        stage={stage}
-        fields={[...(props.both === false ? [] : [other()]), props.form.field("profiles.default" as never) as never]}
-        values={values}
-        disabled={props.disabled ?? null}
-      />
-    </span>
-  );
-}
 
 // ---- The profile list ----------------------------------------------------------------------------------------------
 
@@ -352,12 +304,6 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
     // An edited built-in not saved yet still carries the built-in's own row: its name stands in for the built-in's.
     return w()?.group === "builtin" && row()?.editedBuiltin ? w()?.name : undefined;
   };
-  const refusedDelete = () => (row() ? deleteRefusal(draft(), row()!.key, derivedDefaultOf(listing())) : null);
-  const hideAction = () => {
-    const a = profilesActionsFor(form()).hide;
-    const r = row();
-    return r?.hidden ? { ...a, decl: { ...a.decl, label: "Show In Picker" } } : a;
-  };
   const approveAction = () => profilesActionsFor(form()).approve;
   const actionError = () => profilesActionErrorNow();
   const shared = () => alsoUsedBy(yours() ? sharersOf(draft(), row()!.key, w() ? (listing()?.joined ?? []) : []) : (w()?.alsoUsedBy ?? []));
@@ -370,6 +316,10 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
     if (r.wire?.session && project()) aimApproveFor(form(), profilesScreenCwd(), { id: r.wire.session.id, grant: r.wire.session.grant, overseerMayStart: r.wire.session.overseerMayStart }, r.name);
   });
   const setPart = (p: "models" | "start") => setProfilesPart(p);
+  const setMore = (open: boolean) => {
+    setProfilesMoreOpen(open);
+    if (open && !profilesMoreNow()) void loadProfilesMore();
+  };
   const tab = (k: "models" | "start", label: string, other: "models" | "start") => (
     <button
       type="button"
@@ -490,38 +440,32 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
               </div>
             </Show>
             <div class="button-row profiles-editor-actions">
-              <details class="profiles-more">
-                <summary class="button button-sm button-ghost">More</summary>
-                <div class="profiles-more-menu">
-                  <Show when={yours()}>
-                    <span data-item="profiles.yours#duplicate" title={`${r().name} copy`}>
-                      <EditButton form={form()} part="duplicate" openKey={r().key} both />
-                    </span>
-                  </Show>
-                  <Show when={!r().unsaved}>
-                    <span data-item="profiles.hide">
-                      <ButtonRow action={hideAction()} />
-                      <Show when={hideAction().error()?.message ?? profilesHideErrorNow()}>
-                        {(msg) => (
-                          <span class="field-error" role="alert">
-                            {msg()}
-                          </span>
-                        )}
-                      </Show>
-                    </span>
-                  </Show>
-                  <Show when={yours() && r().editedBuiltin}>
-                    <EditButton form={form()} part="reset" openKey={r().key} both />
-                  </Show>
-                  <Show when={yours() && !r().editedBuiltin}>
-                    <span data-item="profiles.yours#delete" title={refusedDelete() ?? undefined}>
-                      <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} both />
-                      <Show when={refusedDelete()}>
-                        {(why) => <span class="profile-muted">{why()}</span>}
-                      </Show>
-                    </span>
-                  </Show>
-                </div>
+              <details
+                class="profiles-more"
+                open={profilesMoreOpenNow()}
+                onToggle={(e) => {
+                  const open = !!e.currentTarget.open;
+                  if (open !== profilesMoreOpenNow()) setMore(open);
+                }}
+              >
+                <summary
+                  class="button button-sm button-ghost"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMore(!profilesMoreOpenNow());
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setMore(!profilesMoreOpenNow());
+                    }
+                  }}
+                >
+                  More
+                </summary>
+                <Show when={profilesMoreOpenNow()}>
+                  <Show when={profilesMoreNow()}>{(M) => <Dynamic component={M() as unknown as Component<{ form: FormBinding<any> }>} form={form()} />}</Show>
+                </Show>
               </details>
             </div>
             <div class="tabs profiles-parts" role="tablist" aria-label="Parts" data-item="profiles.yours#part-keys">

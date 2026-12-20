@@ -16,7 +16,7 @@ import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listingFixture } from "./profiles-test-fixture.test.helper";
-import { createTestDom, createUniversalCompiler, findAll, fireBubble, handlerNames, installTestDom, makeNode, mouseClick, textOf, type DomNode } from "./test-dom-shim.test.helper";
+import { createTestDom, createUniversalCompiler, findAll, fireBubble, handlerNames, installTestDom, keyDown, makeNode, mouseClick, textOf, type DomNode } from "./test-dom-shim.test.helper";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const tick = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
@@ -66,11 +66,13 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-worker-details.tsx", import.meta.url))), join(compiler.out, "profiles-worker-details.mjs"));
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-edits.ts", import.meta.url))), join(compiler.out, "profiles-edits.mjs"));
     copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-edit-helpers.ts", import.meta.url))), join(compiler.out, "profiles-edit-helpers.mjs"));
+    copyFileSync(compiler.compile(fileURLToPath(new URL("./profiles-more.tsx", import.meta.url))), join(compiler.out, "profiles-more.mjs"));
     const lazy = (await import(compiler.compile(fileURLToPath(new URL("./profiles-lazy.tsx", import.meta.url))))) as {
       startsBodyNow: () => unknown;
       workerDetailsNow: () => unknown;
       profilesEditsNow: () => unknown;
       profilesEditHelpersNow: () => unknown;
+      profilesMoreNow: () => unknown;
       resetProfilesLazy: () => void;
     };
     const nav = (await import(fileURLToPath(new URL("./settings-nav.ts", import.meta.url)))) as { openProfiles(opts: { section?: "spec" }): void };
@@ -86,6 +88,33 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     const nameLabel = findAll(root, (n) => n.kind === "el" && n.tag === "label" && textOf(n).trim() === "Profile name")[0];
     assert.ok(nameLabel, "the Profile name box has its label");
     assert.equal(nameLabel!.props?.["class"], "visually-hidden", "the Profile name label is read aloud, not drawn");
+    assert.equal(lazy.profilesMoreNow(), null, "./profiles-more is not loaded on open");
+    assert.equal(findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length, 0, "the More menu contents are not drawn before More opens");
+    // Opening More loads ./profiles-more (its click event), draws its words and marks, and focus stays on the summary.
+    const moreSummary = findAll(root, (n) => n.kind === "el" && n.tag === "summary" && textOf(n).trim() === "More")[0];
+    assert.ok(moreSummary, "the More summary is drawn on open");
+    mouseClick(doc, moreSummary!);
+    await until("./profiles-more loads when More opens", () => lazy.profilesMoreNow() !== null);
+    await until("the More menu draws its marks", () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length > 0);
+    assert.ok(textOf(root).includes("Hide From Picker"), "the More menu draws its words");
+    assert.equal(doc.activeElement, moreSummary, "focus stays on the More summary after its chunk arrives");
+    // Closing and opening with Enter, then with Space, keeps the menu working and focus on the summary.
+    mouseClick(doc, moreSummary!);
+    await until("More closes on a second click", () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length === 0);
+    moreSummary!.focus?.();
+    keyDown(moreSummary!, "Enter");
+    await until("Enter opens More", () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length > 0);
+    assert.equal(doc.activeElement, moreSummary, "focus stays on the More summary after Enter");
+    moreSummary!.focus?.();
+    keyDown(moreSummary!, " ");
+    await until("Space closes More", () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length === 0);
+    moreSummary!.focus?.();
+    keyDown(moreSummary!, " ");
+    await until("Space opens More", () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length > 0);
+    assert.equal(doc.activeElement, moreSummary, "focus stays on the More summary after Space");
+    moreSummary!.focus?.();
+    keyDown(moreSummary!, "Enter");
+    await until("Enter closes More", () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.hide").length === 0);
 
     // The When a Chat Starts tab click loads ./profiles-starts-body; focus stays on the tab.
     const startTab = doc.getElementById("profile-editor-tab-start")!;
@@ -119,6 +148,7 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     await until("the Spec address opens the Spec writer row", () => findAll(root2, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#spec-on:")).length > 0);
     assert.notEqual(lazy.workerDetailsNow(), null, "the Spec address loads ./profiles-worker-details on mount");
     assert.equal(lazy.startsBodyNow(), null, "the Spec address does not load ./profiles-starts-body");
+    assert.equal(lazy.profilesMoreNow(), null, "./profiles-more is not loaded on open");
     // The edit stages (./profiles-edits) are not loaded on open; the first press of New Profile loads them and still
     // stages the new profile (the press is kept and re-run once the module arrives).
     assert.equal(lazy.profilesEditsNow(), null, "./profiles-edits is not loaded on open");

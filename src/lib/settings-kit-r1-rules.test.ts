@@ -1400,6 +1400,65 @@ test("item 65: R1 confirms an open confirm draws every question line, its own ye
   assert.deepEqual(confirmProblems("general", "<p>nothing</p>", []), []);
 });
 
+test("item 187: R1's escape rule cancels every drawn confirm (innermost/latest first), stops the event, fires nothing, and lets a second Escape reach Settings", async () => {
+  const { escapeProblems } = await import("./settings-kit/r1.test.helper");
+  const { createAction } = await import("./settings-kit/actions");
+  const { plainCells } = await import("./settings-kit/cells");
+  const { action: declareAction } = await import("../../shared/settings/declare");
+  const fired: string[] = [];
+  const transport = (async () => {
+    fired.push("transport");
+    return Response.json({});
+  }) as never;
+  const open = (name: string) => {
+    const decl = declareAction({ id: `general.probe-escape-${name}`, label: "Outer", confirm: "First?", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }] });
+    const action = createAction(decl, async () => { fired.push("run"); return { status: "saved", notes: [] }; }, transport, plainCells);
+    void action.press(() => new Promise(() => {}));
+    return { action, id: decl.id };
+  };
+  const confirm = (id: string, label: string, inner = "") =>
+    `<div class="confirm" role="group" aria-label="${label}" data-item="${id}#confirm"><p>${label}</p><div class="confirm-actions"><button type="button" class="button" data-item="${id}#now">${label}</button><button type="button" class="button button-ghost" data-item="${id}#cancel">Cancel</button></div>${inner}</div>`;
+  // Two open confirms nested: R1 closes the innermost/latest first, then the outer one; nothing fires and the
+  // event stub is stopped (Settings' handler isn't reached), then a second Escape with the stack empty reaches Settings.
+  const outer = open("outer");
+  const inner = open("inner");
+  const both = confirm(outer.id, "First?", confirm(inner.id, "Second?"));
+  assert.deepEqual(escapeProblems("general", both, [outer.action, inner.action]), []);
+  assert.equal(outer.action.asking(), null, "the outer confirm closed by Escape");
+  assert.equal(inner.action.asking(), null, "the inner confirm closed by Escape");
+  assert.deepEqual(fired, [], "nothing fired");
+  // A drawn confirm with no Cancel or Keep control inside its group is red: Escape has nothing to cancel it as.
+  const only = open("only");
+  const noCancel = `<div class="confirm" role="group" aria-label="Only?" data-item="${only.id}#confirm"><p>Only?</p><button type="button" class="button" data-item="${only.id}#now">Only</button></div>`;
+  assert.deepEqual(escapeProblems("general", noCancel, [only.action]), [`confirm ${only.id}#confirm: its drawn confirm has no Cancel or Keep control inside its group`]);
+  // A screen's own confirm around a directly drawn ConfirmOptions (Extensions' remove confirm): Keep is its Cancel.
+  const direct =
+    '<div class="confirm exts-confirm" role="group" aria-label="Remove Notes"><p class="mcp-line" data-item="extensions.remove#confirm">Remove Notes?</p><div class="confirm-options"><label class="confirm-option" data-item="extensions.remove#delete-data"><input type="checkbox"><span class="confirm-option-label">Also delete its data</span></label></div><div class="button-row exts-confirm-actions"><div class="field row-button" data-item="extensions.remove#confirm-button"><button type="button" class="button button-destructive">Remove Notes</button></div><button type="button" class="button button-sm button-ghost" data-item="extensions.remove#keep">Keep</button></div></div>';
+  assert.deepEqual(escapeProblems("extensions", direct, []), []);
+  const withoutKeep = direct.replace(/<button[^>]*data-item="extensions\.remove#keep"[^>]*>Keep<\/button>/, "");
+  assert.deepEqual(escapeProblems("extensions", withoutKeep, []), ["confirm extensions.remove#confirm: its drawn confirm has no Cancel or Keep control inside its group"]);
+  // A screen's wrapper binding whose asking() reads an inner kit binding (Voice's live-confirm wrapper) still passes:
+  // Escape cancels the drawn confirm; R1's string render can't settle the wrapper's inner ask, and nothing fires.
+  const wrapped = open("wrapped");
+  const wrapper = {
+    ...wrapped.action,
+    asking: () => {
+      const a = wrapped.action.asking();
+      return a
+        ? {
+            ...a,
+            get question() {
+              return "Wrapped?";
+            },
+          }
+        : null;
+    },
+  };
+  assert.deepEqual(escapeProblems("general", confirm(wrapper.decl.id, "Wrapped?"), [wrapper]), []);
+  // No drawn confirm: no checks.
+  assert.deepEqual(escapeProblems("general", "<p>nothing</p>", []), []);
+});
+
 test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, named by the declaration's filled template, and at least one sample item drawn", async () => {
   const { filledTemplateMatches, formsOver, isSwitchList, switchListProblems } = await import("./settings-kit/r1.test.helper");
   const decl = declOf("models.providers-off")!;

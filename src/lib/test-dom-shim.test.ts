@@ -125,6 +125,13 @@ test("mouseClick fires the real order and respects a cancelled pointerdown; keyd
   fresh.props!.onClick = () => clicks++;
   click(fresh);
   assert.equal(clicks, 1);
+  // click(): a programmatic activation fires the click handler; a disabled control takes none.
+  fresh.click!();
+  assert.equal(clicks, 2);
+  fresh.disabled = true;
+  fresh.click!();
+  assert.equal(clicks, 2);
+  fresh.disabled = false;
   let stopped = false;
   fresh.props!.onPointerDown = (e: { stopPropagation(): void }) => {
     stopped = true;
@@ -232,6 +239,14 @@ test("the compiled shim's nodes: hasAttribute/removeAttribute, querySelectorAll,
     click(el);
     fireBubble(el, ["onClick"], { type: "click" });
     assert.equal(heard, 0, "listeners are no-ops: the shim dispatches props through its event helpers");
+    let activated = 0;
+    el.props!.onClick = () => activated++;
+    el.click!();
+    assert.equal(activated, 1, "click() activates a connected node through its onClick prop");
+    el.disabled = true;
+    el.click!();
+    assert.equal(activated, 1, "click() on a disabled node does nothing");
+    el.disabled = false;
 
     // Portal renders its children (the compile shim mounts them in the same tree's parent).
     const child: DomNode = { kind: "el", tag: "p", props: {}, children: [], parent: null };

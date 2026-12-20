@@ -5,7 +5,7 @@
  *
  * Limits (plain data nodes, not a browser):
  * - No layout, no CSS, no real DOM APIs beyond what the screen uses: elements carry `tag`, `props`, `children`,
- *   `parent`, `id`, `value`, `disabled`, `selectionStart`/`selectionEnd`, and methods `focus()`, `select()`,
+ *   `parent`, `id`, `value`, `disabled`, `selectionStart`/`selectionEnd`, and methods `focus()`, `select()`, `click()`,
  *   `contains()`, `querySelector()`, `querySelectorAll()`, `setAttribute()`, `getAttribute()`, `hasAttribute()`,
  *   `removeAttribute()`, `addEventListener()`, `removeEventListener()`, `scrollIntoView()`.
  * - `querySelector`/`querySelectorAll` support only `[data-item="…"]`, `[data-item="…"] <tag>`, `#id` and `<tag>`
@@ -54,6 +54,7 @@ export interface DomNode {
   selectionEnd?: number;
   focus?: () => void;
   select?: () => void;
+  click?: () => void;
   contains?: (other: DomNode | null) => boolean;
   querySelector?: (sel: string) => DomNode | null;
   scrollIntoView?: () => void;
@@ -173,6 +174,10 @@ export function makeNode(doc: TestDom, tag: string): DomNode {
     select() {
       n.selectionStart = 0;
       n.selectionEnd = String(n.value ?? "").length;
+    },
+    click() {
+      if (n.disabled) return;
+      fireBubble(n, handlerNames("onClick"), { type: "click", button: 0 });
     },
     contains(other) {
       return contains(n, other);
@@ -403,6 +408,7 @@ const mk = (tag) => {
       fire(this, ["onFocusIn", "onfocusin"], { type: "focusin", relatedTarget: prev });
     },
     select() { this.selectionStart = 0; this.selectionEnd = String(this.value ?? "").length; },
+    click() { if (this.disabled) return; fire(this, ["onClick", "onclick"], { type: "click", button: 0 }); },
     contains(other) { for (let c = other; c; c = c.parent) if (c === this) return true; return false; },
     querySelector(sel) { return find(this, sel); },
     querySelectorAll(sel) { return findAll(this, sel); },

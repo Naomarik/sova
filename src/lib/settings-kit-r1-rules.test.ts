@@ -1437,6 +1437,24 @@ test("item 187: R1's escape rule cancels every drawn confirm (innermost/latest f
   assert.deepEqual(escapeProblems("extensions", direct, []), []);
   const withoutKeep = direct.replace(/<button[^>]*data-item="extensions\.remove#keep"[^>]*>Keep<\/button>/, "");
   assert.deepEqual(escapeProblems("extensions", withoutKeep, []), ["confirm extensions.remove#confirm: its drawn confirm has no Cancel or Keep control inside its group"]);
+  // A screen's wrapper binding whose asking() reads an inner kit binding (Voice's live-confirm wrapper) still passes:
+  // Escape cancels the drawn confirm; R1's string render can't settle the wrapper's inner ask, and nothing fires.
+  const wrapped = open("wrapped");
+  const wrapper = {
+    ...wrapped.action,
+    asking: () => {
+      const a = wrapped.action.asking();
+      return a
+        ? {
+            ...a,
+            get question() {
+              return "Wrapped?";
+            },
+          }
+        : null;
+    },
+  };
+  assert.deepEqual(escapeProblems("general", confirm(wrapper.decl.id, "Wrapped?"), [wrapper]), []);
   // No drawn confirm: no checks.
   assert.deepEqual(escapeProblems("general", "<p>nothing</p>", []), []);
 });

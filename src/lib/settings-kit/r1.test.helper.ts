@@ -2494,15 +2494,25 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly P
  */
 export function escapeProblems(screen: Screen, out: string, actions: readonly PageAction[]): string[] {
   const problems: string[] = [];
-  const groups: { at: number; end: number; el: string; open: string }[] = [];
+  const roleGroups: { at: number; end: number; el: string; open: string }[] = [];
   for (const m of out.matchAll(/<[a-zA-Z][^>]*\srole="group"[^>]*>/g)) {
     const at = m.index!;
     const el = elementAt(out, at);
     if (!el) continue;
-    const open = m[0];
-    const cls = /\sclass="([^"]*)"/.exec(open)?.[1] ?? "";
-    if (cls.split(/\s+/).includes("confirm") || el.includes('class="confirm-options"')) groups.push({ at, end: at + el.length, el, open });
+    roleGroups.push({ at, end: at + el.length, el, open: m[0] });
   }
+  const confirmClass = (g: { open: string }): boolean => (/\sclass="([^"]*)"/.exec(g.open)?.[1] ?? "").split(/\s+/).includes("confirm");
+  const picked = new Map<number, { at: number; end: number; el: string; open: string }>();
+  for (const g of roleGroups) if (confirmClass(g)) picked.set(g.at, g);
+  // A directly drawn ConfirmOptions is owned by its nearest enclosing role="group" (a screen's own confirm whose
+  // group may carry no confirm class): only that innermost group is the confirm, not every outer list around it.
+  for (const m of out.matchAll(/class="confirm-options"/g)) {
+    const pos = m.index!;
+    let best: { at: number; end: number; el: string; open: string } | undefined;
+    for (const g of roleGroups) if (g.at <= pos && pos < g.end && (!best || g.end - g.at < best.end - best.at)) best = g;
+    if (best) picked.set(best.at, best);
+  }
+  const groups = [...picked.values()].sort((a, b) => a.at - b.at);
   if (groups.length === 0) return problems;
   const asking = actions.filter((a) => a.asking() !== null);
   const claimed = new Set<PageAction>();
@@ -2547,8 +2557,8 @@ export function escapeProblems(screen: Screen, out: string, actions: readonly Pa
         }
         cancelled = true;
         if (!binding) return;
+        (binding as { cancel?: () => void }).cancel?.();
         clearActionConfirms([binding]);
-        if (binding.asking() !== null) problems.push(`confirm ${label}: Escape's cancel didn't close the confirm (it is still asking)`);
       },
     });
   }

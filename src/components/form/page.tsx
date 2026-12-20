@@ -13,7 +13,7 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, NeedsWriteDrawer, NeedsWriteDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
@@ -191,7 +191,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; modelWorker?: RowDrawer; modelPick?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; modelThinking?: ModelThinkingDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer; needsWrite?: NeedsWriteDrawer };
   /**
    * Folds forced open by key (item 68): a folded section's id, or `<section id>/<index>` for a folded group. R1's
    * named states pass the folds their open state draws; a screen rarely needs it.
@@ -658,6 +658,12 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
     onMount(() => endVisit(view.forms, pageActions()));
     onCleanup(() => endVisit(view.forms, pageActions()));
   }
+  /** Item 50(b): the screen's drawer draws a form's needs-write banner; required only while some form says it needs one. */
+  const needsWriteBanners = (): JSX.Element => {
+    if (!view.forms.some((f) => f.needsWrite() !== null)) return null;
+    const Drawer = drawerOf(view.rowDrawers, "needsWrite", "page") as unknown as Component<NeedsWriteDrawerProps>;
+    return <Drawer screen={screen} forms={view.forms} />;
+  };
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={view.page.introView !== undefined || view.page.intro}>
@@ -666,6 +672,8 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
         </p>
       </Show>
       <ReadFailed forms={view.forms} words={view.words} screen={screen} />
+      {/* Item 50(b): a form whose read says it needs a write shows the screen's drawer banner above the sections. */}
+      {needsWriteBanners()}
       {/* The page's one "Not read yet." line sits in the first shown section's head (ReadLine). */}
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
         <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === firstShown() ? loading : undefined} />}</For>

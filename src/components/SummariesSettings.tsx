@@ -248,7 +248,7 @@ export function screenOver(forms: readonly FormBinding<any>[], liveAction?: Acti
     },
     "long-titles-hint": () => (
       <p class="field-hint" data-item="summaries.long-titles">
-        Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.
+        <span data-item="summaries.long-titles#hint">Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.</span>
       </p>
     ),
     "stored-in": () => (

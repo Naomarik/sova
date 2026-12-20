@@ -107,7 +107,7 @@ export const PAGE = {
         // src/components/SessionTitleSettings.tsx:221-225); the kit fact row draws a hint above its value, so the
         // fact row carries no hint and the hint is the view right after it, marked with the fact (SUM-029).
         { fact: "summaries.long-titles" },
-        { view: "long-titles-hint", parts: ["summaries.long-titles"] },
+        { view: "long-titles-hint", parts: ["summaries.long-titles#hint"] },
         { view: "stored-in", parts: ["frame:summaries#stored-in"] },
       ],
     },

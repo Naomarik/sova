@@ -1126,6 +1126,14 @@ export interface ButtonRowProps {
    * Left out, a declared-disabled button keeps the native `disabled` attribute as today.
    */
   focusableWhenDisabled?: boolean;
+  /**
+   * Where a failed press's words go (item 161): left out, under the button in the row as today (`.field-error`,
+   * `role="alert"`); `"slot"`, nowhere in the row — the screen draws the same binding's failure in its own place
+   * with ActionErrorSlot (src/components/form/action-error-slot.tsx, marked `<id>#error`), as Public links' resync
+   * sheet does inside its body. Plain data; R1 requires exactly one slot for a slot-placed button and the action's
+   * failure drawn once there (an error banner), never under the button. The button keeps focus either way.
+   */
+  errorPlacement?: "slot";
 }
 
 /**

@@ -9,7 +9,7 @@ import { clearProfilesRequest, profilesRequest, settingsSection, clearSettingsSe
 import type { Cells } from "./settings-kit/cells";
 import { clearActionErrors, createAction } from "./settings-kit/actions";
 import { route } from "./settings-kit/http";
-import { loadModels } from "./models";
+import { loadModels, modelList } from "./models";
 import { editableDraftOf, listGroups, type ProfilesDraft } from "./profiles-settings";
 import { mergedDraft } from "./profiles-parts";
 import { setProfilesQuery } from "./settings-forms/profiles";
@@ -99,18 +99,21 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
   /** Bumped on every visit's start and end, so an open still reading after the screen was left changes nothing. */
   let visit = 0;
   /** The delegate, team and model reads: the side reads after the library and options on open and on Try Again. */
-  const readRest = async (): Promise<void> => {
+  const readRest = async (refreshModels = false): Promise<void> => {
+    const cachedModels = refreshModels ? null : modelList();
     await Promise.all([
       route<DelegateSettingsInfo>(transport, "/api/settings/delegate").then((a) => void setProfilesDelegateSettings(a.ok ? a.body : undefined)),
       route<TeamDefaultsInfo>(transport, "/api/settings/team").then((a) => void setProfilesTeamDefaults(a.ok ? a.body : undefined)),
-      loadModels(async () => {
-        const a = await route<ModelInfo[]>(transport, "/api/models");
-        if (!a.ok) throw new Error(a.message);
-        return a.body;
-      }).then(
-        (list) => void setProfilesModels(list),
-        () => void setProfilesModels(null),
-      ),
+      cachedModels
+        ? Promise.resolve(setProfilesModels(cachedModels))
+        : loadModels(async () => {
+            const a = await route<ModelInfo[]>(transport, "/api/models");
+            if (!a.ok) throw new Error(a.message);
+            return a.body;
+          }).then(
+            (list) => void setProfilesModels(list),
+            () => void setProfilesModels(null),
+          ),
     ]);
   };
   const source: ProfilesLive = {
@@ -149,7 +152,7 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       const gen = visit;
       await Promise.all([source.loadLibrary(), source.loadOptions()]);
       if (gen !== visit) return;
-      await readRest();
+      await readRest(true);
     },
     close() {
       visit++;

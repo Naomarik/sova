@@ -2,7 +2,7 @@
 // Item 166 + 175: the shared page closure budget sums every chunk holding shared page code, dedupes chunks and names
 // each chunk and shared module with its size in the message, so a split can never hide code. Item 175 counts only
 // the modules reached from page.tsx's own static import closure (a screen's own modules sitting in the page chunk
-// are excluded). Budget 17 KB (17 * 1024), basis "13.87 KB measured on Kit with the honest module count (item 175)",
+// are excluded). Budget 17 KB (17 * 1024), basis "13.85 KB measured on Kit with the honest module count (item 175)",
 // recorded in src/lib/settings-kit/page-budget.ts.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -50,7 +50,7 @@ function capturing<T>(fn: () => T): { result: T; errors: string[] } {
 
 test("item 166: the budget is 17 KB with its basis recorded in page-budget.ts", () => {
   assert.equal(SHARED_PAGE_BUDGET_BYTES, 17 * 1024);
-  assert.match(SHARED_PAGE_BUDGET_BASIS, /13\.87 KB measured on Kit with the honest module count \(item 175/);
+  assert.match(SHARED_PAGE_BUDGET_BASIS, /13\.85 KB measured on Kit with the honest module count \(item 175/);
 });
 
 test("item 166: a split chunk holding rows is summed into the shared page closure, so an over-budget split fails (the page chunk alone is 4.6 KB)", () => {
@@ -83,7 +83,7 @@ test("item 166: a split chunk holding rows is summed into the shared page closur
     assert.ok(msg.includes(`(${rowsGzip} bytes)`), `names the split chunk's size: ${msg}`);
     assert.ok(msg.includes(`(${pageGzip + rowsGzip} bytes)`), `names the summed total: ${msg}`);
     assert.ok(msg.includes("17 KB"), `names the 17 KB budget: ${msg}`);
-    assert.ok(msg.includes("13.87 KB measured on Kit with the honest module count (item 175"), `names the basis: ${msg}`);
+    assert.ok(msg.includes("13.85 KB measured on Kit with the honest module count (item 175"), `names the basis: ${msg}`);
     assert.ok(msg.includes("src/components/form/rows.tsx"), `names the split chunk's shared module: ${msg}`);
   } finally {
     cleanup();

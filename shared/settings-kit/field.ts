@@ -483,8 +483,13 @@ export interface EditPartBinding {
   readonly decl: EditPartDecl;
   /** Why it can't be pressed now (the screen's own reason, or its field's), or null. */
   disabled(): string | null;
-  /** Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off. */
-  press(): void;
+  /**
+   * Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off.
+   * Item 167 (change 78): a press loads the code it needs first (the kit's save-time effect store, a screen's own
+   * stage module) and stages once that load and the stage answer; it may answer a promise. A caller waits for it (the
+   * drawn button is aria-busy meanwhile and ignores a second press).
+   */
+  press(): void | Promise<void>;
 }
 
 /** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */
@@ -573,6 +578,13 @@ export interface ModelWords {
   failed?: string;
   /** An effort select's empty option when no effort is picked yet ("Choose"). */
   chooseEffort?: string;
+  /**
+   * A worker row's plain-data backend order (item 165, e.g. Summaries' summary line [claude-code, pi], master
+   * SummarizerSettings.tsx BACKENDS): the Backend select lists these ids first, in this order, and any backend the
+   * server lists that isn't named here follows in the server's order; a blank row starts on the first one. Plain
+   * data; left out, the server's own order.
+   */
+  backends?: readonly string[];
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
   /**
@@ -747,10 +759,12 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
-   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
-   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
-   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
-   * but a text row (rule test).
+   * A text or model row whose label is read aloud, not drawn (item 75, change 57; extended to model rows by item 164):
+   * the section heading or editor row already says it, or a model row's none switch repeats it as its own label
+   * ("Fallback"). A text box keeps its label as a visually hidden `<label>` tied to the box; a model row keeps its
+   * `<legend>` visually hidden so the row's accessible name stays the declaration's label and its name is drawn once
+   * visibly. Plain data, refused on any row but a text or model row (rule test; R1 checks both ways and that a
+   * model row's visible name is drawn once).
    */
   hideLabel?: true;
   /**
@@ -1119,6 +1133,14 @@ export interface ButtonRowProps {
    * Left out, a declared-disabled button keeps the native `disabled` attribute as today.
    */
   focusableWhenDisabled?: boolean;
+  /**
+   * Where a failed press's words go (item 161): left out, under the button in the row as today (`.field-error`,
+   * `role="alert"`); `"slot"`, nowhere in the row — the screen draws the same binding's failure in its own place
+   * with ActionErrorSlot (src/components/form/action-error-slot.tsx, marked `<id>#error`), as Public links' resync
+   * sheet does inside its body. Plain data; R1 requires exactly one slot for a slot-placed button and the action's
+   * failure drawn once there (an error banner), never under the button. The button keeps focus either way.
+   */
+  errorPlacement?: "slot";
 }
 
 /**

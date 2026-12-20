@@ -1,7 +1,7 @@
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 import { forBackgroundJobs } from "../../shared/antigravity";
 import type { DelegateOptions, SummarizerChoice, SummarizerSettings } from "../../shared/protocol";
-import type { ActionBinding, EditorProps, FactBinding, FormBinding, FormStatus, RowCopy } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FactBinding, FormBinding, FormStatus, ModelWords, RowCopy } from "../../shared/settings-kit";
 import { shorteningLabel } from "../lib/auto-title";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { tildePath } from "../lib/format";
@@ -88,13 +88,21 @@ const TitlesIntro = () => (
 /** SUM-032 is a property of the pickers (the global policy switch), not extra copy: the mark sits beside the rows. */
 const TitlesPolicy = () => <span data-item="summaries.titles-primary#policy" hidden />;
 
-/** The summary line's worker picker words and background offer (Kit item 61): Backend + Model only, today's words. */
+/** The summary line's worker picker words: today's background words (Kit item 61) with master's fixed backend order
+ * ["claude-code", "pi"] (Kit 165; master SummarizerSettings.tsx:31,212, parity SUM-010 "(Claude Code, pi)"). */
+const SUMMARY_LINE_WORDS: ModelWords = { ...SUMMARIES_WORKER_WORDS, backends: ["claude-code", "pi"] };
+
+/** The summary line's worker picker copy (Kit item 61): Backend + Model only, today's words, master's backend order. */
 const SUMMARY_LINE_ROW_COPY: RowCopy<SummarizerChoice> = {
   picker: "worker",
   effort: false,
   offer: "background",
-  words: SUMMARIES_WORKER_WORDS,
+  words: SUMMARY_LINE_WORDS,
 };
+
+/** The fallback row: its legend "Fallback" repeats the Fallback switch's own label, so it is read aloud only and
+ * "Fallback" is drawn once visibly (Kit 164; master Summary line's fallback SlotRow has no visible label). */
+const SUMMARY_LINE_FALLBACK_ROW_COPY: RowCopy<SummarizerChoice> = { ...SUMMARY_LINE_ROW_COPY, hideLabel: true };
 
 /** One row's problem line (SUM-012), from summarizer-form.ts's own rules. */
 function SummaryIssue(props: { slot: "Primary" | "Fallback"; issue: { tone: string; text: string } | null }) {
@@ -172,7 +180,7 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
             <Show when={d().fallback} fallback={<p class="field-hint">No fallback: when the primary can't run, the line isn't updated until it can.</p>}>
               {(fallback) => (
                 <>
-                  <ModelWorkerRow field={fallbackPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
+                  <ModelWorkerRow field={fallbackPart} copy={SUMMARY_LINE_FALLBACK_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
                   <SummaryIssue slot="Fallback" issue={issue(fallback(), d().primary)} />
                 </>
               )}

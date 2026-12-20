@@ -5,8 +5,9 @@
  * runtime-only builders in shared/settings/decl-runtime.ts, so every screen's on-open chunk is free of it too. This
  * check fails the build when declare.ts's module appears in the frame's chunk closure or in any screen's chunk closure
  * — the chunks the frame loads dynamically for the screens (each screen's panel and its own declarations module),
- * plus what they import statically, less what the first load and the frame already hold. The find box's index and the
- * fact readers are later chunks, not a screen's on-open chunk, and are skipped.
+ * plus what they import statically, less what the first load and the frame already hold. Item 180: the find box's
+ * index (find-index.ts) is checked the same way, so a declare import there (src/lib/settings/search.ts) cannot come
+ * back unnoticed; the fact readers and index.html are still skipped as later, non-screen chunks.
  *
  * Called from `sharedPageBudgetCheck` (scripts/bundle-size.ts's build guard entry point, unchanged) whenever the
  * manifest holds the Settings frame chunk; Node only.
@@ -18,8 +19,9 @@ import { join } from "node:path";
 export const DECLARE_MODULE = "shared/settings/declare.ts";
 /** The module the Settings frame's chunk is named for (scripts/bundle-size.ts SETTINGS_FRAME_MODULE). */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
-/** The frame's dynamic chunks that are not a screen's on-open chunk: the find box's index and the fact readers. */
-const NON_SCREEN_LATER = new Set(["src/lib/settings/find-index.ts", "src/lib/settings/read-settings-facts.ts", "src/lib/settings/find-facts.ts", "index.html"]);
+/** The frame's dynamic chunks that are not checked: the fact readers and the app shell (item 180 took the find box's
+ * index off this list so a declare import there is caught like a screen's). */
+const NON_SCREEN_LATER = new Set(["src/lib/settings/read-settings-facts.ts", "src/lib/settings/find-facts.ts", "index.html"]);
 
 export interface GuardChunkNode {
   module: string | null;

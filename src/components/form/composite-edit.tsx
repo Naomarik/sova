@@ -5,9 +5,11 @@
  * or a variant, filled from the plain-data `values` (item 142: "Add Fallback" / "Remove Fallback"). A press stages the
  * screen's pure `stage` change through the composite's field binding(s) (no server write; the form's Save writes the
  * staged value); a declared effect travels with the staged edit and is taken at save through `editEffects(next)`.
+ * Item 167: the press loads the kit's effect store (and awaits a screen's stage promise) before staging; the button
+ * stays aria-busy meanwhile and ignores a second press.
  * Own module, not the shared page chunk: a screen's editor imports it (or loads it lazily).
  */
-import { Show, type JSX } from "solid-js";
+import { createSignal, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
 import type { EditVariantId } from "../../../shared/settings/declare";
 import { createEditPart, editOff, type EditPartOptions } from "../../lib/settings-kit/composite-edit";
@@ -42,7 +44,13 @@ export function CompositeEditButton(props: CompositeEditButtonProps): JSX.Elemen
       ...(props.disabled !== undefined ? { disabled: props.disabled } : {}),
     });
   const whyId = () => `edit-part-${props.field.decl.id}-${props.part}-why`;
-  const state = () => editOff(binding(), props.field, props.fields ?? []);
+  // Item 167: while its press awaits the loaded effect store and the screen's stage, the button is busy (aria-busy,
+  // aria-disabled, not natively disabled so it keeps focus) and ignores a second press.
+  const [pressing, setPressing] = createSignal(false);
+  const state = () => {
+    const off = editOff(binding(), props.field, props.fields ?? []);
+    return pressing() ? { ...off, disabled: false, ariaDisabled: "true" as const, ignore: true } : off;
+  };
   const describedBy = () => [readingId(props.field), state().why && whyId()].filter(Boolean).join(" ") || undefined;
   return (
     <>
@@ -59,8 +67,15 @@ export function CompositeEditButton(props: CompositeEditButtonProps): JSX.Elemen
         aria-describedby={describedBy()}
         onClick={() => {
           const b = binding();
-          if (editOff(b, props.field, props.fields ?? []).ignore) return;
-          b.press();
+          if (state().ignore) return;
+          setPressing(true);
+          void Promise.resolve(b.press()).then(
+            () => setPressing(false),
+            (err) => {
+              setPressing(false);
+              throw err;
+            },
+          );
         }}
       >
         <Show when={binding().decl.icon}>{(name) => <Icon name={name() as IconName} small={binding().decl.iconSmall === true} />}</Show>

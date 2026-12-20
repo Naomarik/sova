@@ -483,8 +483,13 @@ export interface EditPartBinding {
   readonly decl: EditPartDecl;
   /** Why it can't be pressed now (the screen's own reason, or its field's), or null. */
   disabled(): string | null;
-  /** Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off. */
-  press(): void;
+  /**
+   * Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off.
+   * Item 167 (change 78): a press loads the code it needs first (the kit's save-time effect store, a screen's own
+   * stage module) and stages once that load and the stage answer; it may answer a promise. A caller waits for it (the
+   * drawn button is aria-busy meanwhile and ignores a second press).
+   */
+  press(): void | Promise<void>;
 }
 
 /** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */

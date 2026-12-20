@@ -1162,7 +1162,7 @@ describe("R2 generator: composite edit actions (item 156)", () => {
       editParts: (d, f) => {
         const parts = pressSends.world.editParts!(d, f);
         const add = parts.find((p) => p.decl.id.endsWith("#add"))!;
-        return parts.map((p) => (p === add ? { ...p, press: () => { pressSends.world.transport("/api/r2/early", { method: "POST" }); p.press(); } } : p));
+        return parts.map((p) => (p === add ? { ...p, press: () => { pressSends.world.transport("/api/r2/early", { method: "POST" }); return p.press(); } } : p));
       },
       makeForm: origMake,
     };

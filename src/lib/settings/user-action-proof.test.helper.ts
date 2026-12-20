@@ -256,6 +256,8 @@ const isRealControl = (n: DomNode): boolean => {
   if (n.tag === "button") return true;
   if (n.tag === "a") return p.href !== undefined && p.href !== null && String(p.href).length > 0;
   if (n.tag === "input") return String(p.type ?? "text").toLowerCase() !== "hidden";
+  // FR-6: a native <summary> is keyboard-operable only as the direct child of its <details>.
+  if (n.tag === "summary") return n.parent?.kind === "el" && n.parent.tag === "details";
   if (String(p.role ?? "") === "button") {
     const raw = p.tabindex ?? p.tabIndex;
     const ti = typeof raw === "number" ? raw : Number(raw);
@@ -434,7 +436,7 @@ const clickTargetOf = (root: DomNode, click: ProofClick): { node?: DomNode; erro
     if (matched.length > 1) return { error: `the declared accessible name "${want}" matches ${matched.length} controls (ambiguous)` };
   }
   const node = matched[0]!;
-  if (!isRealControl(node)) return { error: `the element ${JSON.stringify(click)} is not a real control (button, a[href], non-hidden input, or role=button with tabindex >= 0 and a key handler)` };
+  if (!isRealControl(node)) return { error: `the element ${JSON.stringify(click)} is not a real control (button, a[href], non-hidden input, role=button with tabindex >= 0 and a key handler, or summary directly inside details)` };
   if (disabledOf(node)) return { error: `the control ${JSON.stringify(click)} is disabled` };
   if (hiddenOf(node)) return { error: `the control ${JSON.stringify(click)} is hidden` };
   return { node };

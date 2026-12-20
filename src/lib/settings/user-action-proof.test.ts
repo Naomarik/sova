@@ -921,3 +921,30 @@ export const WORLD = { fetch: async () => Response.json({}) };
     /world fixture .* loaded settings-draft before the screen|did not load/,
   );
 });
+
+test("FR-6: a summary as the direct child of details is a real control (Profiles' More menu pattern); outside details or with hidden/disabled ancestors it is rejected", async () => {
+  const more = fixture({
+    probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() { return <details><summary onClick={() => void loadClick()}>More</summary><p>menu</p></details>; }
+`,
+  });
+  const entry: ProofEntry = { ...CLICK, click: { text: "More" } };
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [entry] }, { sourceRoot: more.root, entry: more.entry });
+  for (const [markup, pattern] of [
+    ['<div><summary onClick={() => void loadClick()}>More</summary></div>', /is not a real control/],
+    ['<details><div><summary onClick={() => void loadClick()}>More</summary></div></details>', /is not a real control/],
+    ['<div hidden><details><summary onClick={() => void loadClick()}>More</summary></details></div>', /is hidden/],
+    ['<div style={{ display: "none" }}><details><summary onClick={() => void loadClick()}>More</summary></details></div>', /is hidden/],
+    ['<fieldset disabled><details><summary onClick={() => void loadClick()}>More</summary></details></fieldset>', /is disabled/],
+    ['<details><summary aria-disabled="true" onClick={() => void loadClick()}>More</summary></details>', /is disabled/],
+  ] as const) {
+    const f = fixture({
+      probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() { return ${markup}; }
+`,
+    });
+    await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ["#/settings/alignment"], entries: [entry] }, { sourceRoot: f.root, entry: f.entry }), pattern, markup);
+  }
+});

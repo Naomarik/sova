@@ -101,7 +101,6 @@ test("open reads the listing, library, options, delegate, team, web settings and
   assert.deepEqual(paths, [
     "/api/models",
     "/api/profiles",
-    "/api/settings",
     "/api/settings/delegate",
     "/api/settings/delegate/options",
     "/api/settings/subagents",

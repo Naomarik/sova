@@ -1,7 +1,8 @@
+import { createSignal } from "solid-js";
 import type { ActionBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { OFF_KEY, type ProfilesListing } from "../../shared/profiles";
 import type { SubagentProfilesInfo } from "../../shared/subagent-profiles";
-import type { DelegateOptions, DelegateSettingsInfo, ModelInfo, WorkerChoice, WebSettings } from "../../shared/protocol";
+import type { DelegateOptions, DelegateSettingsInfo, ModelInfo, WorkerChoice } from "../../shared/protocol";
 import type { TeamDefaultsInfo } from "../../shared/team-defaults";
 import { PROFILES } from "../../shared/settings/profiles";
 import { clearProfilesRequest, profilesRequest, settingsSection, clearSettingsSection } from "./settings-nav";
@@ -23,7 +24,6 @@ import {
   profilesTeamDefaultsNow,
   resetProfilesVisit,
   setProfilesActionError,
-  setProfilesAdversarialReview,
   setProfilesCopies,
   setProfilesDelegateSettings,
   setProfilesFocusSpec,
@@ -53,6 +53,8 @@ export interface ProfilesLive {
   form: FormBinding<any>;
   actions: { hide: ActionBinding; approve: ActionBinding; restore: ActionBinding };
   open(): Promise<void>;
+  /** Try Again: redo every side read the screen does on open, once each, without resetting the visit. */
+  reload(): Promise<void>;
   close(): void;
   loadLibrary(): Promise<void>;
   loadOptions(): Promise<void>;
@@ -65,14 +67,14 @@ export interface ProfilesLive {
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
 
-let queryCwd: string | null = null;
+const [screenCwd, setScreenCwd] = createSignal<string | null>(null);
 let queryPath: string | null = null;
-/** The folder the screen was last asked to read for. */
-export const profilesScreenCwd = (): string | null => queryCwd;
+/** The folder the screen was last asked to read for (reactive: the Approve button follows it). */
+export const profilesScreenCwd = (): string | null => screenCwd();
 
 /** Sets the folder and chat path the screen reads for (the form's read uses the same query). */
 export function setProfilesScreenQuery(cwd: string | null, path: string | null): void {
-  queryCwd = cwd;
+  setScreenCwd(cwd);
   queryPath = path;
   setProfilesQuery({ cwd, path });
 }
@@ -96,6 +98,21 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
 
   /** Bumped on every visit's start and end, so an open still reading after the screen was left changes nothing. */
   let visit = 0;
+  /** The delegate, team and model reads: the side reads after the library and options on open and on Try Again. */
+  const readRest = async (): Promise<void> => {
+    await Promise.all([
+      route<DelegateSettingsInfo>(transport, "/api/settings/delegate").then((a) => void setProfilesDelegateSettings(a.ok ? a.body : undefined)),
+      route<TeamDefaultsInfo>(transport, "/api/settings/team").then((a) => void setProfilesTeamDefaults(a.ok ? a.body : undefined)),
+      loadModels(async () => {
+        const a = await route<ModelInfo[]>(transport, "/api/models");
+        if (!a.ok) throw new Error(a.message);
+        return a.body;
+      }).then(
+        (list) => void setProfilesModels(list),
+        () => void setProfilesModels(null),
+      ),
+    ]);
+  };
   const source: ProfilesLive = {
     form,
     actions: {} as ProfilesLive["actions"],
@@ -126,19 +143,13 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       if (settingsSection() === "starts") setProfilesPart("start");
       await Promise.all([source.loadLibrary(), source.loadOptions()]);
       if (gen !== visit) return;
-      await Promise.all([
-        route<DelegateSettingsInfo>(transport, "/api/settings/delegate").then((a) => void setProfilesDelegateSettings(a.ok ? a.body : undefined)),
-        route<TeamDefaultsInfo>(transport, "/api/settings/team").then((a) => void setProfilesTeamDefaults(a.ok ? a.body : undefined)),
-        route<WebSettings>(transport, "/api/settings").then((a) => void setProfilesAdversarialReview(a.ok && a.body.alignment?.review === true)),
-        loadModels(async () => {
-          const a = await route<ModelInfo[]>(transport, "/api/models");
-          if (!a.ok) throw new Error(a.message);
-          return a.body;
-        }).then(
-          (list) => void setProfilesModels(list),
-          () => void setProfilesModels(null),
-        ),
-      ]);
+      await readRest();
+    },
+    async reload() {
+      const gen = visit;
+      await Promise.all([source.loadLibrary(), source.loadOptions()]);
+      if (gen !== visit) return;
+      await readRest();
     },
     close() {
       visit++;

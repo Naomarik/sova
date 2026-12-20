@@ -48,6 +48,7 @@ function route(path: string, method: string, body: unknown): Response {
   if (method === "GET" && path === "/api/settings/team") return json(PROFILES_R1_TEAM_DEFAULTS);
   if (method === "GET" && path === "/api/settings") return json(WEB);
   if (method === "GET" && path === "/api/models") return json(PROFILES_R1_MODELS);
+  if (method === "GET" && path === "/api/settings/models") return json({ disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] });
   return json({});
 }
 

@@ -19,6 +19,7 @@ import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../li
 import { HELPER, ROW, USER_JOINED, BUILTIN_SESSION, BUILTIN_JOINED, PROJECT_JOINED, listingOf, libraryOf, PROFILES_R1_OPTIONS, PROFILES_R1_DELEGATE_SETTINGS, PROFILES_R1_TEAM_DEFAULTS, PROFILES_R1_MODELS } from "../lib/profiles-r1-fixtures.test.helper";
 export { HELPER, ROW, USER_JOINED, BUILTIN_SESSION, BUILTIN_JOINED, PROJECT_JOINED, listingOf, libraryOf, PROFILES_R1_OPTIONS, PROFILES_R1_DELEGATE_SETTINGS, PROFILES_R1_TEAM_DEFAULTS, PROFILES_R1_MODELS };
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
+import { setProfilesScreenQuery } from "../lib/profiles-live";
 
 export { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS };
 /** Drawers the screen names for its model rows: ref on open, worker in the lazy row details. */
@@ -58,7 +59,7 @@ const seedCatalogs = async (): Promise<void> => {
   await loadDelegateCatalog(async () => PROFILES_R1_OPTIONS, async () => ({ backends: PROFILES_R1_DELEGATE_SETTINGS.backends } as never));
 };
 
-function state(shows: readonly string[], enter: (form: FormBinding<any>) => Partial<ProfilesOverride>): R1State {
+function state(shows: readonly string[], enter: (form: FormBinding<any>) => Partial<ProfilesOverride>, cwd: string | null = null): R1State {
   return {
     shows,
     async enter({ forms }) {
@@ -68,6 +69,7 @@ function state(shows: readonly string[], enter: (form: FormBinding<any>) => Part
       await seedCatalogs();
       const form = forms[0]!;
       const over = enter(form);
+      setProfilesScreenQuery(cwd, null);
       setProfilesOverride({ ...DEFAULTS, ...over });
       return {};
     },
@@ -165,6 +167,7 @@ export const PROFILES_STATES: R1States = {
       seed(form, [ROW()], { mine: HELPER() });
       return { picked: "project:/work#team", part: "start" };
     },
+    "/work",
   ),
   "profile: missing helpers": state([], (form) => {
     withRow(form, { lib: null }, {});
@@ -226,16 +229,20 @@ export const PROFILES_STATES: R1States = {
       library: libraryOf({ replaced: { file: "/home/u/.pi/agent/subagent-profiles.bak", at: Date.UTC(2026, 11, 1, 12, 0), by: "Zen", changes: { added: ["Fast"], changed: [], removed: [] } } }),
     };
   }),
-  "action refused": state([], (form) => {
-    seed(form, [ROW()], { mine: HELPER() });
-    return {
-      picked: "project:/work#team",
-      actionError: "Another profile has this name.",
-      hideError: "Couldn't change Team. The disk is full.",
-      approveError: "Couldn't approve Team. The folder isn't writable.",
-      moreOpen: true,
-    };
-  }),
+  "action refused": state(
+    [],
+    (form) => {
+      seed(form, [ROW()], { mine: HELPER() });
+      return {
+        picked: "project:/work#team",
+        actionError: "Another profile has this name.",
+        hideError: "Couldn't change Team. The disk is full.",
+        approveError: "Couldn't approve Team. The folder isn't writable.",
+        moreOpen: true,
+      };
+    },
+    "/work",
+  ),
   "models: no helpers": state([], (form) => {
     seed(form, [ROW({ key: "user:solo", name: "Solo", lib: null })], {}, "user:def");
     return {

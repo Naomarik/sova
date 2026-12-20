@@ -1,6 +1,6 @@
-import { createEffect, For, onCleanup, onMount, Show, type Component, type JSX } from "solid-js";
+import { createComputed, createEffect, createSignal, For, onCleanup, onMount, Show, type Component, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { powersText } from "../../shared/profiles";
+import { OFF_KEY, powersText } from "../../shared/profiles";
 import type { EditorProps, FormBinding, PartBinding, PartSpec } from "../../shared/settings-kit";
 import { tildePath } from "../lib/format";
 import { copyText, home } from "../lib/ui-state";
@@ -20,7 +20,7 @@ import {
   type ListRow,
   type ProfilesDraft,
 } from "../lib/profiles-settings";
-import { allRowsOf, canEdit, currentRowOf, draftOfForm, draftRowOf, formIn, groupsOf, localOff, readingBy, savedDraftNow } from "../lib/profiles-view";
+import { allRowsOf, canEdit, currentRowOf, draftOfForm, draftRowOf, editorKeyOf, formIn, groupsOf, localOff, readingBy, savedDraftNow } from "../lib/profiles-view";
 import { loadProfilesEditHelpers, loadProfilesMore, loadStartsBody, loadWorkerDetails, profilesEditHelpersNow, profilesMoreNow, startsBodyNow, workerDetailsNow } from "../lib/profiles-lazy";
 import type { WorkerDetailsProps } from "../lib/profiles-worker-details";
 import type { EditPartKey } from "../lib/profiles-edits";
@@ -45,11 +45,14 @@ import {
   profilesRestoreNow,
   profilesTeamDefaultsNow,
   setProfilesMoreOpen,
+  setProfilesFocusSpec,
+  setProfilesOpenRows,
   setProfilesPart,
+  setProfilesPicked,
 } from "../lib/profiles-state";
 import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catalog";
 import { adversarialReview as adversarialReviewSignal } from "../lib/align-review";
-import { settingsSection } from "../lib/settings-nav";
+import { clearProfilesRequest, clearSettingsSection, profilesRequest, settingsSection, settingsSectionAsk } from "../lib/settings-nav";
 import { PageView, type FormWords } from "./form/page";
 import { ButtonRow, ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
 import { ModelRefRow } from "./form/model-ref";
@@ -307,7 +310,6 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
   const approveAction = () => profilesActionsFor(form()).approve;
   const actionError = () => profilesActionErrorNow();
   const shared = () => alsoUsedBy(yours() ? sharersOf(draft(), row()!.key, w() ? (listing()?.joined ?? []) : []) : (w()?.alsoUsedBy ?? []));
-  const key = () => row()?.key ?? "";
   // Aim the at-once actions at the open profile (their press reads the target set here).
   createEffect(() => {
     const r = row();
@@ -353,11 +355,13 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
   return (
     <>
     <Show when={!form().loaded() && form().loadError() === null}>
-      <div class="profiles-loading-probe">
-        <TextRow field={props.part("profiles.yours" as never, namePart("") as never) as never} />
+      <div class="profiles-editor profiles-editor-loading" data-item="profiles.yours" aria-busy="true">
+        <span class="visually-hidden field-label">Your profiles</span>
       </div>
     </Show>
     <Show when={form().loaded()}>
+    <Show when={editorKeyOf(form()) || undefined} keyed>
+      {(k) => (
     <div class="profiles-editor" data-item="profiles.yours" aria-busy={rowBusy(field() as never)}>
       <span class="visually-hidden field-label">Your profiles</span>
       <Show when={actionError()}>
@@ -383,8 +387,8 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                 }
               >
                 <div class="profiles-editor-name-field">
-                  <TextRow field={props.part("profiles.yours" as never, namePart(key()) as never) as never} copy={{ hideLabel: true }} />
-                  <Show when={nameIssue(draft(), key())}>
+                  <TextRow field={props.part("profiles.yours" as never, namePart(k) as never) as never} copy={{ hideLabel: true }} />
+                  <Show when={nameIssue(draft(), k)}>
                     {(issue) => (
                       <span class="field-error" data-item="profiles.yours#problems">
                         {issue()}
@@ -423,10 +427,11 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                   title="This profile is a file in the project, so an agent or you change it there."
                   body={r().needsApproval && w()?.session ? `It asks to ${powersText(w()!.session!)}.` : undefined}
                   action={
-                    <Show when={r().needsApproval && listing() !== null}>
+                    <Show when={r().needsApproval && profilesScreenCwd()}>
                       <span data-item="profiles.approve">
                         <ButtonRow action={approveAction()} />
-                        <Show when={approveAction().error()?.message ?? profilesApproveErrorNow()}>
+                        {/* The ButtonRow draws a failed action's own error; this line draws only the named-state override. */}
+                        <Show when={profilesApproveErrorNow()}>
                           {(msg) => (
                             <span class="field-error" role="alert">
                               {msg()}
@@ -479,6 +484,8 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
         )}
       </Show>
     </div>
+      )}
+    </Show>
     </Show>
     </>
   );
@@ -490,9 +497,18 @@ function StartsView(ctx: { forms: readonly FormBinding<any>[] }) {
   createEffect(() => {
     if (profilesPartNow() === "start" && !startsBodyNow()) void loadStartsBody();
   });
+  const key = () => editorKeyOf(formIn(ctx.forms));
   return (
     <Show when={profilesPartNow() === "start"}>
-      <Show when={startsBodyNow()}>{(Body) => <Dynamic component={Body() as unknown as Component<{ forms: readonly FormBinding<any>[] }>} forms={ctx.forms} />}</Show>
+      <div id="profile-editor-part" role="tabpanel" aria-labelledby="profile-editor-tab-start">
+        <Show when={startsBodyNow()}>
+          {(Body) => (
+            <Show when={key() || undefined} keyed>
+              {(_k) => <Dynamic component={Body() as unknown as Component<{ forms: readonly FormBinding<any>[] }>} forms={ctx.forms} />}
+            </Show>
+          )}
+        </Show>
+      </div>
     </Show>
   );
 }
@@ -617,6 +633,9 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
   );
   return (
     <Show when={profilesPartNow() === "models" && form().loaded()}>
+    <div id="profile-editor-part" role="tabpanel" aria-labelledby="profile-editor-tab-models">
+    <Show when={editorKeyOf(form()) || undefined} keyed>
+      {(_k) => (
     <div class="subagent-editor profile-models" data-item="profiles.helpers" aria-busy={rowBusy(field() as never)}>
       <span class="visually-hidden field-label">Models</span>
       <p class="profile-muted" data-item="profiles.helpers#intro">
@@ -813,6 +832,9 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
         </Show>
       </div>
     </div>
+      )}
+    </Show>
+    </div>
     </Show>
   );
 }
@@ -869,14 +891,77 @@ export const PROFILES_ACTIONS = profilesActionsFor(profilesForm);
  * profile, part, open rows, errors) resets on leaving and closing.
  */
 export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: string | null }) {
+  const mountAsk = settingsSection();
+  const mountRequest = profilesRequest();
   setProfilesScreenQuery(props.cwd ?? null, props.chatPath ?? null);
+  createEffect(() => setProfilesScreenQuery(props.cwd ?? null, props.chatPath ?? null));
+  const [opened, setOpened] = createSignal(false);
+  /** Apply a section ask for Profiles: Starts selects Starts; other sections live in Models; spec opens the Spec writer row. */
+  const applySectionAsk = (ask: { id: string }): void => {
+    if (ask.id === "starts") {
+      setProfilesPart("start");
+      return;
+    }
+    setProfilesPart("models");
+    if (ask.id === "spec") {
+      setProfilesOpenRows(["spec"]);
+      setProfilesFocusSpec(true);
+    }
+  };
+  // The frame clears a section ask as soon as it finds the section element; a pure computation runs before that effect,
+  // so an ask arriving while the screen is open still selects its part (master's profilesRequest effect).
+  createComputed(() => {
+    const ask = settingsSectionAsk();
+    if (!opened() || !ask || ask.tab !== "profiles") return;
+    applySectionAsk(ask);
+    if (ask.id === "spec") clearSettingsSection(ask);
+  });
+  // A later way-in ask (a mode menu, a hash to the Spec address) picks its profile and part while the screen is open.
+  createEffect(() => {
+    const ask = profilesRequest();
+    if (!opened() || !ask || !profilesForm.loaded() || profilesListingNow() === null) return;
+    if (ask.profile && ask.profile !== OFF_KEY && ask.profile !== "off") {
+      const wire = profilesListingNow()?.joined ?? [];
+      const asked = ask.profile;
+      const hit = wire.find((w) => w.key === asked || w.id === asked) ?? (asked.startsWith("library:") ? wire.find((w) => w.libraryId === asked.slice("library:".length)) : undefined);
+      setProfilesPicked(hit?.key ?? asked);
+    }
+    if (ask.part) setProfilesPart(ask.part);
+    if (settingsSection() === "spec") {
+      clearSettingsSection();
+      setProfilesPart("models");
+      setProfilesOpenRows(["spec"]);
+      setProfilesFocusSpec(true);
+    }
+    clearProfilesRequest();
+  });
+  // Try Again on a failed read: PageView reads the failed form again; when that read lands, redo every side read too.
+  let failedRead = false;
+  createEffect(() => {
+    const err = profilesForm.loadError();
+    if (err !== null) {
+      failedRead = true;
+      return;
+    }
+    if (profilesForm.loaded() && failedRead) {
+      failedRead = false;
+      void profilesLive.reload();
+    }
+  });
   onMount(() => {
-    // A way-in address naming the Starts section opens that part directly (its body loads on open, counted as an open).
-    if (settingsSection() === "starts") setProfilesPart("start");
     // The listing is read first so a way-in naming a profile by id or helper library resolves it in the list.
     void (async () => {
       await profilesForm.load();
       await profilesLive.open();
+      // The frame's scroller may clear the section ask as soon as the section element draws, before the read lands:
+      // re-apply the ask this visit opened with (master kept it until the editor was there).
+      if (mountAsk === "starts") setProfilesPart("start");
+      else if (mountAsk === "spec" || (mountRequest && settingsSectionAsk()?.id === "spec")) {
+        setProfilesPart("models");
+        setProfilesOpenRows(["spec"]);
+        setProfilesFocusSpec(true);
+      }
+      setOpened(true);
     })();
   });
   onCleanup(() => {

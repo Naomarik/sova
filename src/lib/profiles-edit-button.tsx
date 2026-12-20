@@ -12,13 +12,26 @@ export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; o
   const yours = props.part === "new" || props.part === "duplicate" || props.part === "reset" || props.part === "delete";
   const field = () => props.form.field((yours ? "profiles.yours" : "profiles.helpers") as never) as never;
   const other = () => props.form.field((yours ? "profiles.helpers" : "profiles.yours") as never) as never;
+  /** The kit names a profile's name box `setting-profiles.yours#name:<row key>`; focus that real input once the keyed editor has drawn it. */
+  const focusNameInput = (key: string, tries = 10): void => {
+    const run = (): void => {
+      const el = typeof document !== "undefined" ? document.getElementById(`setting-profiles.yours#name:${key}`) : null;
+      if (el && typeof (el as HTMLElement).focus === "function") {
+        (el as HTMLElement).focus();
+        return;
+      }
+      if (tries > 0 && typeof setTimeout !== "undefined") setTimeout(() => focusNameInput(key, tries - 1), 0);
+    };
+    if (typeof queueMicrotask !== "undefined") queueMicrotask(run);
+    else run();
+  };
   const ctx = {
     get key() {
       return props.openKey;
     },
     opened: (k: string) => {
       profilesLive.pick(k);
-      if (props.focusName) queueMicrotask(() => (typeof document !== "undefined" ? document.getElementById("profile-name")?.focus() : undefined));
+      if (props.focusName) focusNameInput(k);
     },
     deleted: () => profilesLive.pick(null),
     reset: (k: string | null) => {

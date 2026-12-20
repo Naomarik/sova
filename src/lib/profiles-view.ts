@@ -51,6 +51,18 @@ export const draftRowOf = (form: FormBinding<any>, r: ListRow | undefined): Draf
   return draftOfForm(form).rows.find((x) => x.key === r.key);
 };
 
+/**
+ * The open profile's editor identity (the kit rows capture their field at setup, so the editor remounts when this
+ * changes, as master's keyed editor did): the open row's key; a built-in edited in place keeps its own key, so its
+ * first change never remounts it (focus and open rows stay).
+ */
+export function editorKeyOf(form: FormBinding<any>): string | undefined {
+  const c = currentRowOf(form);
+  if (!c) return undefined;
+  const picked = profilesPickedNow();
+  return picked && c.key !== picked && draftOfForm(form).rows.some((r) => r.key === picked) ? picked : c.key;
+}
+
 export const canEdit = (r: ListRow | undefined): boolean => !!r && (r.group === "yours" || r.group === "builtin");
 export const readingBy = (f: FormBinding<any>): string | undefined => (!f.loaded() && f.loadError() === null ? `settings-${f.screen}-not-read` : undefined);
 

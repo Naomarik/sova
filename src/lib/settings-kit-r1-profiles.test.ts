@@ -18,6 +18,6 @@ await r1Render("profiles", {
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
   unquoted: {
-    "PRF-002": { Profiles: "the footer's form name, drawn by the frame's footer, not the save-error banner; the partial sentence is checked inside #save-error" },
+    "PRF-002": { Profiles: "the footer's form name, drawn by the frame's footer and held by src/lib/profiles-footer-name.test.ts (\"Profiles' form is named Profiles where the footer draws it\": Unsaved: Profiles / Saved Profiles.), not in the save-error banner; the partial sentence is checked inside #save-error" },
   },
 });

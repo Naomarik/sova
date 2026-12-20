@@ -176,6 +176,7 @@ export function listingFixture(init: Partial<ProfilesListing> = {}) {
     if (method === "GET" && pathname === "/api/settings/team") return json(TEAM);
     if (method === "GET" && pathname === "/api/settings") return json(WEB);
     if (method === "GET" && pathname === "/api/models") return json(MODELS);
+    if (method === "GET" && pathname === "/api/settings/models") return json({ disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] });
     if (method === "POST" && pathname === "/api/profiles/mine") {
       const b = body as { key?: string; name: string; helpers?: any; model?: string | null; thinking?: string | null; starts?: any };
       const joined = clone(current.joined ?? []) as any[];

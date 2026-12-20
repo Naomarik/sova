@@ -33,7 +33,8 @@ export function MoreMenu(props: { form: FormBinding<any> }) {
             <Show when={!r().unsaved}>
               <span data-item="profiles.hide">
                 <ButtonRow action={hideAction()} />
-                <Show when={hideAction().error()?.message ?? profilesHideErrorNow()}>
+                {/* The ButtonRow draws a failed action's own error; this line draws only the named-state override. */}
+                <Show when={profilesHideErrorNow()}>
                   {(msg) => (
                     <span class="field-error" role="alert">
                       {msg()}

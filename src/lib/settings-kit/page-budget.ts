@@ -238,7 +238,10 @@ export function sharedPageChunkShares(
   const order = ideals
     .map((ideal, index) => ({ index, fraction: ideal.exact - Math.floor(ideal.exact) }))
     .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
-  for (let k = 0; remaining > 0; k++, remaining--) shares[order[k % order.length]!.index] += 1;
+  for (let k = 0; remaining > 0; k++, remaining--) {
+    const at = order[k % order.length]!.index;
+    shares[at] = (shares[at] ?? 0) + 1;
+  }
   return ideals.map((ideal, index) => ({ module: ideal.module, bytes: shares[index]! }));
 }
 

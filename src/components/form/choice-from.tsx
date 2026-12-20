@@ -9,8 +9,8 @@
  * `PageView needs rowDrawers.choicesFrom for <id>`.
  */
 import { For, Show, type JSX } from "solid-js";
-import type { DynamicChoice, FieldBinding, RowBinding, RowCopy, RowDrawer, RowDrawerProps } from "../../../shared/settings-kit";
-import { ChangedMark, checkboxChange, controlOff, keyOf, readingId, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue } from "./rows";
+import type { DynamicChoice, FieldBinding, OptionCopy, RowBinding, RowCopy, RowDrawer, RowDrawerProps } from "../../../shared/settings-kit";
+import { ChangedMark, ChoiceRow, controlOff, keyOf, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue } from "./rows";
 
 /** One offered option: a DynamicChoice from the view, or the stored value outside its list (raw text, marked outside). */
 interface Offered {
@@ -30,9 +30,12 @@ export function ChoiceFromRow<T>(props: ChoiceFromRowProps<T>): JSX.Element {
   const field = props.field as FieldBinding<T>;
   const id = field.decl.id;
   const fid = `setting-${id}`;
-  const c = props.copy as { as?: string; choicesFrom?: string; title?: string; hint?: string; choices?: unknown } | undefined;
+  const c = props.copy as { as?: string; choicesFrom?: string; title?: string; hint?: string; byState?: unknown } | undefined;
   const name = c?.choicesFrom;
   const screen = field.form.screen;
+  // Item 183: the cards draw through ChoiceRow, whose byState words key on a part (the outside part would hide the
+  // stored raw value); no page needs byState on a choicesFrom row, so refuse it by name rather than drop it.
+  if (c?.byState !== undefined) throw new Error(`settings kit: ${screen}: ${id} is a choicesFrom row; byState isn't supported`);
   const source = (): readonly DynamicChoice[] => {
     if (name === undefined) throw new Error(`settings kit: ${id} has no copy.choicesFrom: CHOICE_FROM_DRAWER draws only choicesFrom rows`);
     const page = props.page;
@@ -52,37 +55,43 @@ export function ChoiceFromRow<T>(props: ChoiceFromRowProps<T>): JSX.Element {
     if (v !== undefined && !list.some((o) => Object.is(o.choice.value, v))) list.push({ choice: { value: v as DynamicChoice["value"], label: keyOf(v) }, outside: true });
     return list;
   };
-  const chosen = (value: unknown): boolean => {
-    const v = rowValue(field);
-    return v !== undefined && Object.is(v, value);
-  };
+  const chosen = (value: unknown): boolean => Object.is(rowValue(field), value);
   const chosenHint = (): string | undefined => {
     const v = rowValue(field);
-    const hit = offered().find((o) => Object.is(o.choice.value, v));
-    return hit?.choice.hint ?? c?.hint;
+    return offered().find((o) => Object.is(o.choice.value, v))?.choice.hint ?? c?.hint;
   };
   const stateKey = (): string | undefined => {
     const v = rowValue(field);
     return v === undefined ? undefined : keyOf(v);
   };
   const problem = () => field.problem();
-  const why = rowWhy(field);
   const off = () => controlOff(field);
-  const describedBy = rowDescribedBy(field, fid, why);
-  if (c?.as === "select") {
-    const options = () =>
-      offered().map((o) => ({
-        key: keyOf(o.choice.value),
-        mark: `${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`,
-        label: o.choice.label,
-        selected: chosen(o.choice.value),
-      }));
-    return (
-      <Show when={field.shown()}>
-        <fieldset class="field row-choice row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-          <legend class="field-label">{field.decl.label}</legend>
-          <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-          <div class="select-wrap">
+  const describedBy = rowDescribedBy(field, fid, rowWhy(field));
+  const select = c?.as === "select";
+  if (!select) {
+    // Cards: the kit's own ChoiceRow over the view's live list (no byState/static choices) with the outside value's
+    // raw words under the "outside" part.
+    const words = (): Record<string, OptionCopy> =>
+      Object.fromEntries(
+        offered().map((o) => {
+          const key = keyOf(o.choice.value);
+          return [key, { label: o.choice.label, ...(o.choice.hint !== undefined ? { hint: o.choice.hint } : {}), ...(o.outside ? { part: "outside" } : {}) }];
+        }),
+      );
+    return ChoiceRow({
+      field: field as never,
+      copy: { ...(props.copy as object), choices: words() } as RowCopy<unknown>,
+      get choices() {
+        return offered().map((o) => o.choice.value);
+      },
+    } as never);
+  }
+  return (
+    <Show when={field.shown()}>
+      <fieldset class="field row-choice row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
+        <legend class="field-label">{field.decl.label}</legend>
+        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        <div class="select-wrap">
             <select
               class="select"
               id={fid}
@@ -96,70 +105,23 @@ export function ChoiceFromRow<T>(props: ChoiceFromRowProps<T>): JSX.Element {
                 if (hit) field.pick(hit.choice.value as never);
               }}
             >
-              <For each={options()}>
-                {(option) => (
-                  <option value={option.key} data-item={option.mark} selected={option.selected}>
-                    {option.label}
+              <For each={offered()}>
+                {(o) => (
+                  <option
+                    value={keyOf(o.choice.value)}
+                    data-item={`${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`}
+                    selected={chosen(o.choice.value)}
+                  >
+                    {o.choice.label}
                   </option>
                 )}
               </For>
             </select>
-            <span class="select-caret" aria-hidden="true">
+          <span class="select-caret" aria-hidden="true">
               ▾
             </span>
-          </div>
-          <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={chosenHint} />
-        </fieldset>
-      </Show>
-    );
-  }
-  return (
-    <Show when={field.shown()}>
-      <fieldset class="field row-choice" data-item={id} title={c?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">{field.decl.label}</legend>
-        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-        <div class="choices">
-          <For each={offered()}>
-            {(o) => {
-              const key = keyOf(o.choice.value);
-              const part = o.outside ? "outside" : key;
-              const oid = `${fid}-${part}`;
-              return (
-                <label class="choice" data-item={`${id}#${part}`} data-disabled={field.disabled() !== null ? "true" : undefined}>
-                  <input
-                    type="radio"
-                    name={fid}
-                    value={key}
-                    checked={chosen(o.choice.value)}
-                    disabled={off().disabled}
-                    aria-disabled={off().ariaDisabled}
-                    aria-invalid={problem() ? "true" : undefined}
-                    aria-labelledby={`${oid}-title`}
-                    aria-describedby={[readingId(field), o.choice.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
-                    onClick={(e) => {
-                      if (off().ignore) e.preventDefault();
-                    }}
-                    onChange={(e) => void checkboxChange(e.currentTarget, chosen(o.choice.value), off().ignore, () => field.pick(o.choice.value as never))}
-                  />
-                  <span class="toggle-box" aria-hidden="true" />
-                  <span class="choice-text">
-                    <span class="choice-title" id={`${oid}-title`}>
-                      {o.choice.label}
-                    </span>
-                    <Show when={o.choice.hint}>
-                      {(hint) => (
-                        <span class="choice-desc" id={`${oid}-desc`}>
-                          {hint()}
-                        </span>
-                      )}
-                    </Show>
-                  </span>
-                </label>
-              );
-            }}
-          </For>
         </div>
-        <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} />
+        <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={select ? chosenHint : undefined} />
       </fieldset>
     </Show>
   );

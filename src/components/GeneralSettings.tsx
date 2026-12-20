@@ -7,7 +7,7 @@ import type { ActionBinding, EditorProps, FieldBinding, FormBinding, FormStatus,
 import { GENERAL } from "../../shared/settings/general";
 import type { WholeRule } from "../../shared/form-rules";
 import type { Action } from "../../shared/settings/declare";
-import { GENERAL_FORM_OPTIONS, GENERAL_WORDS, releaseTagChoices, TAG_PART } from "../lib/settings-forms/general";
+import { BRANCH_PART, GENERAL_FORM_OPTIONS, GENERAL_WORDS, releaseTagChoices, TAG_PART } from "../lib/settings-forms/general";
 import { agentCpuForm, browserForm, chatHomesForm, contextForm, updatesForm } from "../lib/general-draft";
 import { agentCpuInfo } from "../lib/general-state";
 import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT } from "../lib/agent-cpu";
@@ -44,7 +44,6 @@ import { createDisclosure } from "../lib/settings-kit/disclosures";
 import { route } from "../lib/settings-kit/http";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import {
-  BRANCH_PART,
   goBackConfirm,
   goBackLabel,
   goBackWhyNot,

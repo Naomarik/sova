@@ -306,9 +306,10 @@ export function SwitchRow(props: RowProps<boolean>) {
  * A choice: one card per declared choice, a round radio dot inside, an even outline when selected.
  * The options and their order are the declaration's; the words are the page's copy.
  */
-export function ChoiceRow<T>(props: RowProps<T>) {
+export function ChoiceRow<T>(props: RowProps<T> & { choices?: readonly T[] }) {
   const field = props.field;
   const id = field.decl.id;
+  const choices = (): readonly T[] => props.choices ?? field.decl.choices ?? [];
   // Items 24 and 142 are the choice-select drawer's (item 147): a select row or one whose options come from another
   // setting's live value is drawn by CHOICE_SELECT_DRAWER (src/components/form/choice-select.tsx), never here.
   const asSelect = (props.copy as { as?: string } | undefined)?.as === "select";
@@ -336,14 +337,14 @@ export function ChoiceRow<T>(props: RowProps<T>) {
         <legend class="field-label">{field.decl.label}</legend>
         <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
         <div class="choices">
-          <For each={field.decl.choices ?? []}>
+          <For each={choices()}>
             {(value) => {
               const key = keyOf(value);
               const copy = words(value);
               const part = copy?.part ?? key;
               const on = () => Object.is(rowValue(field), value);
               // The radio's name is the card's title only; its sentence is its description, not part of its name.
-              const oid = `${fid}-${key}`;
+              const oid = `${fid}-${part}`;
               return (
                 <label class="choice" data-item={`${id}#${part}`} data-disabled={field.disabled() !== null ? "true" : undefined}>
                   <input

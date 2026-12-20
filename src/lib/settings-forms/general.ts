@@ -4,7 +4,7 @@ import { problemOf } from "../../../shared/form-rules";
 import type { ContextApprovalSetting } from "../../../shared/approvals";
 import type { UpdatesSettings, UpdatesState, WebSettings } from "../../../shared/protocol";
 import { GENERAL } from "../../../shared/settings/general";
-import type { FormRead, FormSpec, FormStatus, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { FormRead, FormSpec, FormStatus, PartSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "../settings-kit/form";
 import { announce } from "../ui-state";
 import { savedLine } from "../agent-cpu";
@@ -14,11 +14,49 @@ import { readRowHoverCard, setRowHoverCard } from "../row-hover-card";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route } from "../settings-kit/http";
 import { readShowSummaries, setShowSummaries } from "../summary-line";
-import { releaseTagChoices, setUpdatesState, updatesBodyOf } from "../updates";
+import { releaseChoices, setUpdatesState, updatesState } from "../updates";
 import { readStoredCompressWork, setCompressWork } from "../work-compression";
 
-export { BRANCH_PART, TAG_PART } from "../updates";
-export { releaseTagChoices, updatesBodyOf };
+/** The Branch part of Settings → General's Update from: a branch name git takes. */
+export const BRANCH_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
+  key: "branch-name",
+  label: "Branch",
+  kind: "text",
+  rule: { kind: "custom", label: "Branch", issue: (raw) => (!raw ? "Name the branch." : /\s|\.\.|^[-/]|[~^:?*[\\]/.test(raw) ? `${raw} isn't a branch name git takes.` : null) },
+  read: (w) => (w?.kind === "branch" ? (w.branch ?? "") : ""),
+  toValue: (_, branch) => ({ kind: "branch", branch }),
+};
+
+/** The Release part of Settings → General's Update from: its choices come at render time from the page's release-choices view (Kit 67). */
+export const TAG_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
+  key: "tag",
+  label: "Release",
+  kind: "choice",
+  choices: [],
+  choicesFrom: "release-choices",
+  read: (w) => (w?.kind === "release" && w.tag ? w.tag : undefined),
+  toValue: (_, tag) => ({ kind: "release", tag }),
+};
+
+/**
+ * The release list as dynamic choices (Kit 67): the live listed releases this copy can hold, in the list's order,
+ * with releaseOptionLabel's words; none while the list is unread, failed or empty. A stored tag outside it is drawn
+ * by ChoiceFromRow as its own raw, selected #outside option.
+ */
+export const releaseTagChoices = (): { value: string; label: string }[] => {
+  const list = updatesState()?.releases;
+  if (!list || list.error || list.releases.length === 0) return [];
+  return releaseChoices(list.releases, "")
+    .filter((r) => !r.disabled)
+    .map((r) => ({ value: r.tag, label: r.label }));
+};
+
+/** The PUT body of Settings → General's Updates form: holding a release saves Upgrade automatically off, whatever the switch held. */
+export const updatesBodyOf = (next: Values<UpdatesIds>): UpdatesSettings => ({
+  source: next["general.update-source"] as UpdatesSettings["source"],
+  autoCheck: next["general.auto-check"],
+  autoUpgrade: next["general.update-source"].kind === "release" ? false : next["general.auto-upgrade"],
+});
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(GENERAL);

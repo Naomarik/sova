@@ -7,8 +7,8 @@
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowBinding } from "../../../shared/settings-kit";
 import { optionsFromKey, optionsFromLabel } from "../../lib/settings-kit/options-from";
-import { AtOnceLines, ChangedMark, checkboxChange, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
-import { keyOf, type ChoiceSelectRowProps } from "./choice-select";
+import { AtOnceLines, ChangedMark, checkboxChange, controlOff, keyOf, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
+import type { ChoiceSelectRowProps } from "./choice-select";
 
 type SourceOf = { readonly setting: string; readonly key: string; readonly label: string };
 

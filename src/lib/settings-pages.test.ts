@@ -372,7 +372,7 @@ function choicesFromProblems(screen: string, page: Page<Screen>): string[] {
   const bad: string[] = [];
   for (const i of itemsOf(page)) {
     if (!("row" in i)) continue;
-    const copy = i.copy as { choicesFrom?: unknown; outside?: unknown; outsideHint?: unknown; outsideOrder?: unknown; choices?: Record<string, unknown> } | undefined;
+    const copy = i.copy as { choicesFrom?: unknown; outside?: unknown; outsideHint?: unknown; outsideOrder?: unknown; choices?: Record<string, unknown>; byState?: unknown } | undefined;
     const from = copy?.choicesFrom;
     if (from === undefined) continue;
     const kind = settingOf(i.row).kind;
@@ -380,11 +380,12 @@ function choicesFromProblems(screen: string, page: Page<Screen>): string[] {
     if (typeof from !== "string" || !from.trim()) bad.push(`${screen}: ${i.row}'s choicesFrom names no view`);
     if (copy?.outside !== undefined || copy?.outsideHint !== undefined || copy?.outsideOrder !== undefined) bad.push(`${screen}: ${i.row} has outside templates beside choicesFrom (an outside value is labelled by its raw text)`);
     if (copy?.choices !== undefined && Object.keys(copy.choices).length > 0) bad.push(`${screen}: ${i.row} has static choice words beside choicesFrom`);
+    if (copy?.byState !== undefined) bad.push(`${screen}: ${i.row} is a choicesFrom row; byState isn't supported`);
   }
   return bad;
 }
 
-test("item 67: choicesFrom is only on a choice row, names a view, and takes no static choices or outside templates", () => {
+test("item 67: choicesFrom is only on a choice row, names a view, and takes no static choices, outside templates or byState", () => {
   for (const s of SCREENS) assert.deepEqual(choicesFromProblems(s, pageOf(s)), [], `${s}: choicesFrom`);
   const page = (items: readonly unknown[]) => ({ screen: "alignment", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
   assert.deepEqual(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list" } }])), []);
@@ -392,6 +393,7 @@ test("item 67: choicesFrom is only on a choice row, names a view, and takes no s
   assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: " " } }])).some((x) => x.includes("names no view")));
   assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list", outside: "{x}" } }])).some((x) => x.includes("outside templates")));
   assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list", choices: { eager: { label: "Eager" } } } }])).some((x) => x.includes("static choice words")));
+  assert.ok(choicesFromProblems("alignment", page([{ row: "alignment.eagerness", copy: { choicesFrom: "eager-list", byState: { eager: "Eager" } } }])).some((x) => x.includes("byState isn't supported")));
 });
 
 test("item 66: repairOnBlur is only on a number row, with an announce sentence", () => {

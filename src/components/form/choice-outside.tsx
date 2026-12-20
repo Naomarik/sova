@@ -8,8 +8,8 @@
 import type { JSX } from "solid-js";
 import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowBinding } from "../../../shared/settings-kit";
 import { fillTemplate } from "../../lib/settings-kit/action-state";
-import { rowValue } from "./rows";
-import { ChoiceSelectSurface, keyOf, type ChoiceSelectRowProps, type ChoiceSelectOption } from "./choice-select";
+import { rowValue, keyOf } from "./rows";
+import { ChoiceSelectSurface, type ChoiceSelectRowProps, type ChoiceSelectOption } from "./choice-select";
 
 /** The select row with the outside path (item 24): declared choices plus a stored outside value, its label and hint. */
 export function ChoiceOutsideRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element {

@@ -9,10 +9,8 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowBinding } from "../../../shared/settings-kit";
-import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, controlOff, keyOf, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
 
-/** A choice value as its copy key: "eager", "30", "null". */
-export const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
 export interface ChoiceSelectRowProps<T> {
   field: RowBinding<T>;

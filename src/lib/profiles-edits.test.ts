@@ -137,6 +137,24 @@ test("Reset stages removal and carries its declared effect to save once; unsaved
   assert.deepEqual(writes(b2.world), [], "an unsaved built-in reset saves no request: its profile is still in the draft, so no reset effect is sent");
 });
 
+test("Add Fallback leaves the slot empty: Save is held with Choose a model, then Choose an effort, then saves", async () => {
+  const { form, world } = await loaded({}, "user:mine");
+  const add = profilesEditParts(decl("profiles.helpers"), form).find((p) => p.decl.id === "profiles.helpers#fallback" && p.decl.variant === "add")!;
+  add.press();
+  assert.equal(form.problem(), "Profiles: Choose a model.", "Add Fallback with no model chosen holds Save in slotIssue's words (master src/lib/delegate-form.ts:177)");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  assert.equal(writes(world).length, 0, "Save held: nothing written");
+  form.part("profiles.helpers" as never, (await import("./profiles-worker-parts")).delegateFallbackPart("mine", "planning") as never).pick({ backend: "claude-code", model: "claude-sonnet-5-5", effort: "" } as never);
+  assert.equal(form.problem(), "Profiles: Choose an effort.", "a model with no effort holds Save in slotIssue's words (master src/lib/delegate-form.ts:178)");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  form.part("profiles.helpers" as never, (await import("./profiles-worker-parts")).delegateFallbackPart("mine", "planning") as never).pick({ backend: "claude-code", model: "claude-opus-5-5", effort: "high" } as never);
+  assert.equal(form.problem(), null, "a complete fallback lets Save go ahead");
+  world.requests.length = 0;
+  const out = await form.save();
+  assert.equal(out.status, "saved");
+  assert.deepEqual(writes(world).map((w) => [w.method, w.path]), [["POST", "/api/profiles/mine"]]);
+});
+
 test("Delete removes a non-default profile; Choose Models sets both team roles from the team defaults when teams is null", async () => {
   const { world, form } = await loaded({ defaultProfile: { key: "user:other", id: "other", name: "Other", chosen: true } }, "user:mine");
   world.requests.length = 0;

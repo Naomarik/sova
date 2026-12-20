@@ -4,7 +4,7 @@ import { PROFILES } from "../../../shared/settings/profiles";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute } from "../settings-kit/http";
 import { firstIssue } from "../../../shared/form-rules";
-import { profilesDraftFields } from "../profiles-settings";
+import { nameIssue, profilesDraftFields, type ProfilesDraft } from "../profiles-settings";
 import { mergedDraft } from "../profiles-parts";
 import { savedDraftOf, valuesOfDraft } from "../profiles-form-values";
 import { profilesListingNow, setProfilesListing } from "../profiles-state";
@@ -48,10 +48,42 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
  * after some landed is partial: the kit says so and re-reads what landed.
  */
 
-/** Every profile's checks in list order (master's draft-store fields): names, This chat's effort, limit boxes and each library half's rows. */
+/**
+ * An unfinished helper slot's sentence, in master slotIssue's words exactly (master src/lib/delegate-form.ts:177-178:
+ * "Choose a model." then "Choose an effort."): Add Fallback starts a blank fallback, and Save waits for it.
+ */
+function helperSlotProblem(d: ProfilesDraft): string | null {
+  const seen = new Set<string>();
+  for (const row of d.rows) {
+    if (!row.lib || seen.has(row.lib)) continue;
+    const h = d.library[row.lib];
+    if (!h) continue;
+    seen.add(row.lib);
+    const slots: (({ model?: string; effort?: string } | null | undefined))[] = [];
+    for (const k of ["planning", "investigation", "routine", "complex"] as const) if (h.delegate[k]) slots.push(h.delegate[k].primary, h.delegate[k].fallback);
+    if (h.teams) for (const k of ["coordinator", "monitor"] as const) slots.push(h.teams[k].primary as never, h.teams[k].fallback as never);
+    if (h.specWriter) slots.push(h.specWriter.primary, h.specWriter.fallback);
+    if (h.reviewer) slots.push(h.reviewer.primary, h.reviewer.fallback);
+    for (const c of slots) {
+      if (!c) continue;
+      if (!c.model) return "Choose a model.";
+      if (!c.effort) return "Choose an effort.";
+    }
+  }
+  return null;
+}
+
+/** Every profile's checks in list order: names, This chat's effort, each library half's unfinished helper slots, then master's draft-store fields. */
 function check(next: Values<Ids>): string | null {
   const d = mergedDraft(next["profiles.yours"], next["profiles.helpers"], next["profiles.default"] as string | null);
   const listing = profilesListingNow();
+  for (const row of d.rows) {
+    const issue = nameIssue(d, row.key);
+    if (issue) return issue;
+    if (row.model && row.thinking === "") return `${row.name}'s This chat rows each need a model and an effort.`;
+  }
+  const slot = helperSlotProblem(d);
+  if (slot) return slot;
   return firstIssue(profilesDraftFields(d, listing ? savedDraftOf(listing) : null))?.message ?? null;
 }
 

@@ -303,5 +303,120 @@
       }
     ],
     "note": "Compared with the code at b19e95fd9. Only the list of files changed: the component that draws the proposed release steps was moved out of src/components/ReleasesTab.tsx into a file of its own, which src/components/SetupChat.tsx draws. Read: the moved lines are the same. The rest of the promise wasn't checked here."
+  },
+  "§app.project-setup/start": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "8b58afe52b8df526b1d0092cd0f636ca3fa4204868cf8d33ad6f2d43ab0e4423",
+    "wordsSha256": "f5e9876b954ab57bab6df31a1a37675f30824cc91be12f15dce39c9fcf9b0852",
+    "files": [
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "3843abf2cc23670f580976f8b8ee30c4e93e4316fa728b5da22c04276dcdf297"
+      },
+      {
+        "path": "server/projects/setup-chat-open.test.ts",
+        "state": "present",
+        "sha256": "bb844fded84055ecf69260d76a4305ab81321432f31ddad1a92b2d51514bc3d6"
+      },
+      {
+        "path": "server/projects/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "ae2d08524c925e88cb2279c92da3a981f330a4a36f88d8a14996b4229a38c935"
+      },
+      {
+        "path": "server/projects/setup-chat.ts",
+        "state": "present",
+        "sha256": "f14f205cffa6dd80680700a3a3acc882660ddb0517980374fe01080a975ecf5c"
+      },
+      {
+        "path": "server/projects/setup-lifecycle.test.ts",
+        "state": "present",
+        "sha256": "a5f571a12ed22ceb01fc1acae1aa34f35279e3f7986ecac85325c9982c560e19"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
+      },
+      {
+        "path": "shared/commands/projects.ts",
+        "state": "present",
+        "sha256": "3a9d221d2bf877b948555eabc995caf27e5973df545b7a543ca34f5024ea40e6"
+      },
+      {
+        "path": "shared/setup-chat.ts",
+        "state": "present",
+        "sha256": "68b8067bd0c10f55d3cec0b7b31e75c8b7ca5398dc086a42cc7ca9827e20f175"
+      },
+      {
+        "path": "shared/setup-start.ts",
+        "state": "present",
+        "sha256": "186629cb44ffacf00034f9082bdd9116c9478f540112031d1187f63dbcfbc82f"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "112e1ed3bbf1fb76cd35bc02657e206ec7397dc1ef7f2f1dddb20c81069bf4fa"
+      },
+      {
+        "path": "src/components/ProjectDeployPanel.tsx",
+        "state": "present",
+        "sha256": "d5dae668420b9326f791a05a1b4511236e5ad71867464899233e3e4c9e7fe22a"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/components/ReleasesTab.tsx",
+        "state": "present",
+        "sha256": "614c57fcc237008cb157ef3dcb25107596e9262021f27a99acf307ceaa47aaf5"
+      },
+      {
+        "path": "src/components/SetupChat.tsx",
+        "state": "present",
+        "sha256": "500ff8466eae38d61570fb0a0ff39bb3849941716d4b519635de033f75b39102"
+      },
+      {
+        "path": "src/components/settings/MergeQueueSettings.css",
+        "state": "present",
+        "sha256": "1dfe3eeeae4b6167cbe055ade1ef536689e23b0aa2c2fd86bc970423f42503bb"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "9aa4ac94e58eedc57ebcb116068b619c440e24ffe362521dcd4e78e3cf8fc79e"
+      },
+      {
+        "path": "src/lib/setup-chat.ts",
+        "state": "present",
+        "sha256": "ee72e38940bd93ea658caa7d2400feff5c983a6876f0018c9d3a45f9e1bb4320"
+      },
+      {
+        "path": "system-playbooks/project-setup/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "4a0560f2611807efb2c0d9b9032514687959149362cb78029f786fdfe734ebd4"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-merge-queue.md."
   }
 }

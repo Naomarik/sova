@@ -1,9 +1,9 @@
 {
   "§app.claude-code-provider/catalog": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "8fd2b430f7bb3db99f4c96baa42aea61054a12ac722a7a7df03249c4f51fca9b",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3eadabc352f81e11e56c2c261e530602e9ce61a75c6da9b5005879906cee18a6",
     "wordsSha256": "f49b20d096579b425115ed534a7b1939e8754e1407ed882d1fcb62a4df4f9ec5",
     "files": [
       {
@@ -89,17 +89,17 @@
       {
         "path": "pi-config/extensions/subagents/index.test.ts",
         "state": "present",
-        "sha256": "c41895d33a0c0718efd732c78f0b0947d828cde9cf308a0ac9c6d796f3bdf771"
+        "sha256": "d7048ebe2ee71877da11b35477a2e65c84d7c511480e6eded553a21646f2f2d8"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "485b802de9a3f16c1f6e7de579e082d110c493209651075cb232aa827a358357"
+        "sha256": "9b56996780caa990e3d9befdc509ef39ddd1df2218c96c101ea674144e024578"
       },
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.ts",
         "state": "present",
-        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+        "sha256": "c6e435a05de25ccb2f26432c2db1baa157ab978367b38f82664ed479c4bf348a"
       },
       {
         "path": "pi-config/extensions/subagents/team-defaults.test.ts",
@@ -114,7 +114,7 @@
       {
         "path": "pi-config/extensions/topic-outline/config.ts",
         "state": "present",
-        "sha256": "c62838cadd98660a5bce53ccec1ad72c7bab7929cd1e5d1758419b835112e0c5"
+        "sha256": "454182fcca0a411eb773cf5a8d32ac295f44addaa2b1670a4ca443ea5d88ab8d"
       },
       {
         "path": "pi-config/extensions/topic-outline/index.ts",
@@ -129,7 +129,7 @@
       {
         "path": "scripts/prices-update.mjs",
         "state": "present",
-        "sha256": "1616fedcf75b0a314de1f866bc557317ee173b68cf7c8fd9dc5174f21637cd0b"
+        "sha256": "ea90ae75a53f1c30781d90b327831d01be00fb9de946d9e1ed2a037b3f9092e9"
       },
       {
         "path": "server/claude-worker-model.integration.test.ts",
@@ -139,27 +139,27 @@
       {
         "path": "server/decide-routes.ts",
         "state": "present",
-        "sha256": "e3876cd9cce45f0e325aeea5d08848c194cebca52aeb0c10ba213fe358cbf15a"
+        "sha256": "ce771753f1709d147bdc857dc71d0aad2f71f1d3bdb248f92cfa7b4543251664"
       },
       {
         "path": "server/decide-settings.test.ts",
         "state": "present",
-        "sha256": "70d2ca059054fc4db45ac0ee12197e0b8a3ab918cbb52416622d1faea89c3600"
+        "sha256": "4eec22c3a6ca45e591c7b168700dd46508e4b70435e834243c0e0cd23c1d4bf5"
       },
       {
         "path": "server/decide-settings.ts",
         "state": "present",
-        "sha256": "c63d0244718bf9c55190200d4f6ae5c5a57752512c3177460e003e0ce1c682bc"
+        "sha256": "2ef596828e6be2047a48e1081bb82649bf286c6aa2e0028b690489f395caef39"
       },
       {
         "path": "server/delegate.test.ts",
         "state": "present",
-        "sha256": "0a158e3cf33182f8bb607141ce8cb7d3108ab595b3219fa35e80177587ae8597"
+        "sha256": "75d9bd8b67acccdcd07871173c45b54caf59b863087a741cdbfdac259b142d96"
       },
       {
         "path": "server/delegate.ts",
         "state": "present",
-        "sha256": "f2d6c5b5a9ef17c15e5827811840359d83125a63f7ae004f093b1c2d8fc7a2ec"
+        "sha256": "bf81a690c5452d914158e49791ee8d4b8c11c4341335d4675abc75431c098005"
       },
       {
         "path": "server/overseer-store.test.ts",
@@ -169,12 +169,12 @@
       {
         "path": "server/overseer-store.ts",
         "state": "present",
-        "sha256": "6a14892cd83a92df26dd1dc223116d5cca914f52a623b8b5ba23da03a249b636"
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
       },
       {
         "path": "server/overseer.ts",
         "state": "present",
-        "sha256": "2c480b9f173a851cc182a018b559324e8002021dc70d1215d0d7262e5bb39a48"
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
       },
       {
         "path": "server/projects/onboard.test.ts",
@@ -189,7 +189,7 @@
       {
         "path": "server/session-titles-settings.ts",
         "state": "present",
-        "sha256": "551eb0a01f2568b87354b15d9961afd433395ae6fa54b20048cb6441e9bf37c1"
+        "sha256": "7586764078c4fd962578aa0308e95110ab2142204959b3cfb4b4d01e8247daa9"
       },
       {
         "path": "server/spec-settings.test.ts",
@@ -209,17 +209,17 @@
       {
         "path": "server/topic-outline-settings.ts",
         "state": "present",
-        "sha256": "1c262c6ad047022408f3fdb4e397f1bdf0b92d28fd7bbf705b616a7fd7df97b6"
+        "sha256": "8e30e84aa624704f25f82da0ff45c8b9a09397ec921b528cac6af3d26085f653"
       },
       {
-        "path": "src/components/SummarizerSettings.tsx",
+        "path": "src/components/SummariesSettings.tsx",
         "state": "present",
-        "sha256": "b8c47ff90bc3e633aaa7df5f176823273dbdcef6258e6cd0d048cbb549d8059a"
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b"
       },
       {
         "path": "src/components/WorkerSlotRow.tsx",
         "state": "present",
-        "sha256": "d87087809eb7f2dc600f2b52c07ac63e201b100b73d66e02fed2ae23df5ae32c"
+        "sha256": "fca2d75829783ecd259e4b3091a625dbd5c9b9741c0fd584af19a6f0ecc8d795"
       },
       {
         "path": "src/lib/delegate-form.test.ts",
@@ -229,7 +229,7 @@
       {
         "path": "src/lib/delegate-form.ts",
         "state": "present",
-        "sha256": "0a2b43c0755d472cb96e5589eea150ac34b17b3ee350f4169e1e6a32f5d599a4"
+        "sha256": "0fccb7760137c7f798eedb9fd047ff5b649f41f6c9d5bc1376f1e4550db8bc34"
       },
       {
         "path": "src/lib/summarizer-form.test.ts",
@@ -239,10 +239,10 @@
       {
         "path": "src/lib/summarizer-form.ts",
         "state": "present",
-        "sha256": "3718bd9956630beb1790a021ab84c78fbe9cd61ed66c9fe6276ebde3b42c9237"
+        "sha256": "a5c7519516fe3e8d28b829ca30d697115252d7787f1c6180ca027be2169ce581"
       }
     ],
-    "note": "Read and compared at f1b62996c. Compared only the added exception: modelCatalog and claudeOffered in subagents/index.ts. Run by me at f1b62996c, passing: subagents/index.test.ts (192, one case for no Claude login on either backend, the reason given, and a chat on Claude). The catalog itself was not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-models.md."
   },
   "§app.claude-code-provider/continuity": {
     "by": "the user (Land)",
@@ -398,5 +398,200 @@
       }
     ],
     "note": "Read modelLabel and compactModel: Claude's names are resolved first and unchanged. model-names.test.ts asserts that another provider's model keeps its short id. fireworks-sentences.test.ts holds other providers' sentences unchanged; since the wording trim at 264e65982, names.test.ts does so only for the title, profile, overseer and model-change lines. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  },
+  "§app.claude-code-provider/model-table": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "568a9cc30b79e390bd555e57cdf456db34ba90f072a8fd96b601f608ef4b37dc",
+    "wordsSha256": "32591c2b60c0c42e17b8c693f2150837059906dfec99c4544a028c24034e857e",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/bundle-table.ts",
+        "state": "present",
+        "sha256": "fb0902d2f5eb4e0a225b42a6b97ed5c2bf9093786011ed1fb3b43c8a6a73ab00"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/catalog-bundle-table.test.ts",
+        "state": "present",
+        "sha256": "51630d02529bcc163e1a0ac9b4004e223d80d0412f31cf19c7c22d9940e9e388"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/catalog-merge.test.ts",
+        "state": "present",
+        "sha256": "32995f29d6bee11beb0b9dd6d8e2c21c0f7bfda9633c09acfc873a646f4f2df8"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/catalog-store.ts",
+        "state": "present",
+        "sha256": "df67fdeca38b90be2a1a2a4d9ac5755a2276c6dcb01b5a27ffaa185f7c2e6d13"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/catalog.test.ts",
+        "state": "present",
+        "sha256": "db501ae8b2320dc0737c063942d2590b1993d8b360491393cee91cac329a25de"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/catalog.ts",
+        "state": "present",
+        "sha256": "df7fe08e2d464a3736beeb65801776e0654ad286dfdf6459ceb76eadc4795122"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/index.ts",
+        "state": "present",
+        "sha256": "6d7832e257d4fcaf367b9792c9a6b7330af5f694f5161168108ef82884ba15df"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/registration.test.ts",
+        "state": "present",
+        "sha256": "d889ec78973f06188fb791cdeb98a40d501295a6266e8451b1608a3667b29b8f"
+      },
+      {
+        "path": "scripts/merge-checks/claude-table.mjs",
+        "state": "present",
+        "sha256": "b33bff2ecbe670cd33c072ba442116efb1aecb0e0105ae69d23e2cbaf4930224"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
+      },
+      {
+        "path": "server/claude-models-sync.integration.test.ts",
+        "state": "present",
+        "sha256": "74d00b839fbbb57d5371577f933f0869dbcf3df80b6425275d3147a488a3f093"
+      },
+      {
+        "path": "server/claude-models-sync.ts",
+        "state": "present",
+        "sha256": "9d542a86e8a59a8b4ba50d9c10460e8a18d9b2e7ca12b6279e16d01e8d0cdd39"
+      },
+      {
+        "path": "server/claude-table-flow.integration.test.ts",
+        "state": "present",
+        "sha256": "630292aceb06091294c3f670c6f94960e03e965c463ca347c1234cefd40c19f1"
+      },
+      {
+        "path": "server/claude-table-read.ts",
+        "state": "present",
+        "sha256": "e2bdd2b4969bcb0f347d423e45a69f8f43a0ccae2550bc37a62d2f066e0efdf3"
+      },
+      {
+        "path": "server/claude-table-status.test.ts",
+        "state": "present",
+        "sha256": "004c7462f65a736385f166efd10af5c4ae0ac3011a24e31cc98ddc4557697114"
+      },
+      {
+        "path": "server/claude-table.integration.test.ts",
+        "state": "present",
+        "sha256": "91af209326458038d6f7c6389e3aaacbdc77665f84fd3261ba699403f38a2416"
+      },
+      {
+        "path": "server/claude-table.test.ts",
+        "state": "present",
+        "sha256": "674f02b939dabf29335f8239ff25c23ae50e6d4b991bd95964c9c4d21c57bd39"
+      },
+      {
+        "path": "server/claude-table.ts",
+        "state": "present",
+        "sha256": "3c14ca67984266ebd04ee9ada5b5ab9111e28f8f001280e0dd2385b5bae16ddc"
+      },
+      {
+        "path": "server/delegate.test.ts",
+        "state": "present",
+        "sha256": "75d9bd8b67acccdcd07871173c45b54caf59b863087a741cdbfdac259b142d96"
+      },
+      {
+        "path": "server/delegate.ts",
+        "state": "present",
+        "sha256": "bf81a690c5452d914158e49791ee8d4b8c11c4341335d4675abc75431c098005"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "0546af4698807ee07683fdaa2d6076e9019b757ee210e6910f4342f6500eb414"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "54bf8b935eb60c4b19fc4a4de0b03952a0c1e6b1213e6d0e71c3d07cd17515a6"
+      },
+      {
+        "path": "server/usage-helper/main.ts",
+        "state": "present",
+        "sha256": "4b1ace2975ccf61ada622615f56e724cf5818ce38d98ca0383dde547cc4cf39d"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/components/SummariesSettings.tsx",
+        "state": "present",
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/claude-catalog.browser.test.ts",
+        "state": "present",
+        "sha256": "fbc144764fa9820b0269d10b8fa4581f15cf08aed8eea8452de2d368f204de21"
+      },
+      {
+        "path": "src/lib/claude-catalog.ts",
+        "state": "present",
+        "sha256": "3de2e68c79f506556becac5864d4ce694c9724cea5345697ba13fb9dee12ee59"
+      },
+      {
+        "path": "src/lib/delegate-form.test.ts",
+        "state": "present",
+        "sha256": "7971c199a67f5bafd8ec2f29f7e48cb14bb826e0c8d0a81588ca5912c7b6980e"
+      },
+      {
+        "path": "src/lib/delegate-form.ts",
+        "state": "present",
+        "sha256": "0fccb7760137c7f798eedb9fd047ff5b649f41f6c9d5bc1376f1e4550db8bc34"
+      },
+      {
+        "path": "src/lib/session-feed.ts",
+        "state": "present",
+        "sha256": "b9235ebdd723c5d05570783149fc69be73dfc2d84e4b0e5ea471a6ac9c1a2fdc"
+      },
+      {
+        "path": "src/lib/summarizer-form.test.ts",
+        "state": "present",
+        "sha256": "661a812ead40809427f87fbca3b92e1672313572b5e4277224aa5e79df9115d2"
+      },
+      {
+        "path": "src/lib/summarizer-form.ts",
+        "state": "present",
+        "sha256": "a5c7519516fe3e8d28b829ca30d697115252d7787f1c6180ca027be2169ce581"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
   }
 }

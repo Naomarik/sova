@@ -1,15 +1,345 @@
 {
+  "§app.settings-dialog/alignment": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "668d02c87dff8fe7a49952de7aa12d00b321ab64c47b5877896ff8cf4d8e77dc",
+    "wordsSha256": "9ffe71f82330d98c4a7fe0e1cf9020927ffab896c6055edce8d55feb8f654ce6",
+    "files": [
+      {
+        "path": "server/align-settings.ts",
+        "state": "present",
+        "sha256": "76266ba8ff2731443ea61fa9fcf375c809f955134552e7d65e0fa129a4b23d3d"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "shared/settings/alignment.ts",
+        "state": "present",
+        "sha256": "5aae0cc37b70446380d026850d8489c3a3f840f520c2c61c9da8b1116fb44260"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
+      },
+      {
+        "path": "src/components/AlignmentSettings.tsx",
+        "state": "present",
+        "sha256": "1c9413516aa7aae9f6af211fc4cf556c498bb321f022e94ad20d328fe716b8b0"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/components/form/page.tsx",
+        "state": "present",
+        "sha256": "b835d11e6dabdb016e6d14a105b2f78658205f9ac99e67e0bd21fc42d87384ba"
+      },
+      {
+        "path": "src/lib/alignment-draft.ts",
+        "state": "present",
+        "sha256": "178f0807cee14c11c7276b6b8254ab89f203154ba4ef464f271509206c051edf"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/settings-forms/alignment.ts",
+        "state": "present",
+        "sha256": "50f43c7db2b71e8386e83f392d43e4d257e2eba9f81e21920778cdc5a17af755"
+      },
+      {
+        "path": "src/lib/settings-kit-alignment.test.ts",
+        "state": "present",
+        "sha256": "e4e666d13f2ecb5c15adbc58953f24b36f862ce52ec5625779efaeb3ad62a96d"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings-pages/alignment.ts",
+        "state": "present",
+        "sha256": "8365080ef2ca5f0f9c6ee0010261b60403edcd88bac8b89a2b0f13c53116ba30"
+      },
+      {
+        "path": "src/lib/settings/pages/alignment.ts",
+        "state": "present",
+        "sha256": "9d996b2e40bc3d82024d28df8587160268fc44b0aeda9362bca159fe11131a9b"
+      }
+    ],
+    "note": "Its partial save now says the reason then \"Your other changes were saved.\" (Kit 184); checked against src/components/form/page.tsx at 7fc52f0bf; review desk2-alignment-r2-79535dc94.md."
+  },
+  "§app.settings-dialog/decisions": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "908c5251171c65b5286846add365967a2b8e7ca84f72388829243f3e6b4a0e11",
+    "wordsSha256": "b6dd40bb152cef535300af7724a87798e5a67168f14243e56d87158bff05b206",
+    "files": [
+      {
+        "path": "server/decide-routes.ts",
+        "state": "present",
+        "sha256": "ce771753f1709d147bdc857dc71d0aad2f71f1d3bdb248f92cfa7b4543251664"
+      },
+      {
+        "path": "server/decide-settings.test.ts",
+        "state": "present",
+        "sha256": "4eec22c3a6ca45e591c7b168700dd46508e4b70435e834243c0e0cd23c1d4bf5"
+      },
+      {
+        "path": "server/decide-settings.ts",
+        "state": "present",
+        "sha256": "2ef596828e6be2047a48e1081bb82649bf286c6aa2e0028b690489f395caef39"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "shared/decision-limits.ts",
+        "state": "present",
+        "sha256": "ea9e0a17e895904e33e8b420bab627e13c6ebc54dc983797ac2fe7e5aff687f2"
+      },
+      {
+        "path": "shared/settings/decisions.ts",
+        "state": "present",
+        "sha256": "088bec51cd381cf9b0dc27de19c3bb62109484a2eb6d664d4423f3f02d0bc2ed"
+      },
+      {
+        "path": "src/components/DecisionSettings.css",
+        "state": "present",
+        "sha256": "687b4de5a8c75d8dd81af10720c96295af9667a17f0360fb5d9e095026e92f85"
+      },
+      {
+        "path": "src/components/DecisionSettings.tsx",
+        "state": "present",
+        "sha256": "d71dc58ada8ebd8c1e3bf24ade72ff219199e0ffdff186699662cbb8a1be43f7"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/decision-form.test.ts",
+        "state": "present",
+        "sha256": "67270c7219138b771aed358c1f8c46648e47d7adba4b84c690046288d7d49453"
+      },
+      {
+        "path": "src/lib/decision-form.ts",
+        "state": "present",
+        "sha256": "9d912aaa826f05ac709d4c5da0ec2a21b3756c1f569d693c1654b8bb7a4ef2c0"
+      },
+      {
+        "path": "src/lib/decisions-draft.ts",
+        "state": "present",
+        "sha256": "47378a44c9c0dfc0f9077f7f5f36f6992c4cf6097d505b28142f531e10a2443e"
+      },
+      {
+        "path": "src/lib/decisions-screen.ts",
+        "state": "present",
+        "sha256": "7681e6434d482dff43f6f782477bd23ba7205dd349f2eb0c365d8354721fc932"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/decisions.ts",
+        "state": "present",
+        "sha256": "068acf8e48171cc5d2b548765143f9dc9d4b32d13fda53ee5fdd25c527517671"
+      }
+    ],
+    "note": "Features now name Reconcile decisions and its quiet save (the user's decision q5); checked against src/lib/settings-pages/decisions.ts, src/components/DecisionSettings.tsx and server/decide-routes.ts at 1c6450662, test server/decide-settings.test.ts; review screen-decisions.md."
+  },
+  "§app.settings-dialog/decisions-autosave": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "b9a561d995a368adcefeb65a086a8b86c13d2aea118120d4a8ce258c44b99d47",
+    "wordsSha256": "2398016c8a476949d6cedbc1e35e83122142f65a1da90fa5b7794ddd33aeafb0",
+    "files": [
+      {
+        "path": "src/components/DecisionSettings.tsx",
+        "state": "present",
+        "sha256": "d71dc58ada8ebd8c1e3bf24ade72ff219199e0ffdff186699662cbb8a1be43f7"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/decision-form.test.ts",
+        "state": "present",
+        "sha256": "67270c7219138b771aed358c1f8c46648e47d7adba4b84c690046288d7d49453"
+      },
+      {
+        "path": "src/lib/decision-form.ts",
+        "state": "present",
+        "sha256": "9d912aaa826f05ac709d4c5da0ec2a21b3756c1f569d693c1654b8bb7a4ef2c0"
+      },
+      {
+        "path": "src/lib/decisions-draft.ts",
+        "state": "present",
+        "sha256": "47378a44c9c0dfc0f9077f7f5f36f6992c4cf6097d505b28142f531e10a2443e"
+      },
+      {
+        "path": "src/lib/settings-draft.test.ts",
+        "state": "present",
+        "sha256": "68cfb511efb71eb6d3f131a96b6e1050a88c276fb2fc9895c7da478d16a8e6b5"
+      },
+      {
+        "path": "src/lib/settings-draft.ts",
+        "state": "present",
+        "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-decisions.md."
+  },
+  "§app.settings-dialog/experimental": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3a12859901bcae889371b248e6823e11c0cc7b9180fc498d3727cc81c92b8fcc",
+    "wordsSha256": "bc173b362031949a04ee6f23ff291c35b93916ed13980ebb41a78bba59134648",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "caef4f29ee5dda614a86a31eb27d2bdf73051b27c596dacb241adcd8cdde7242"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "a51dea799e2bc51fbd1ce39b5ddc6f8ee49b33b05aae51c6ec63aa336f78f16a"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/ExperimentalSettings.tsx",
+        "state": "present",
+        "sha256": "4d0fa6dbeaf71e5abb056002b3bd60bcac7e416d7c4112e0b00320488596670c"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/antigravity-refresh.ts",
+        "state": "present",
+        "sha256": "c8887c80d0b6706eed96f4cb1338909f86cd7ba1e34ebb225a7babcce2d5a183"
+      },
+      {
+        "path": "src/lib/antigravity-switch.ts",
+        "state": "present",
+        "sha256": "571f56f4bf05ccc516f4585d3c52c0ce267db8dbb187808928a88d887983f621"
+      },
+      {
+        "path": "src/lib/experimental-account-link.ts",
+        "state": "present",
+        "sha256": "7ffc08daebfcbbb90a591580b3f17c35ea8d859facf14f2c216c5cf5cda9f1c6"
+      },
+      {
+        "path": "src/lib/experimental-draft.ts",
+        "state": "present",
+        "sha256": "1987e21d524f62c5c49655d195a40a2eff7183f023073c4928285bd7f8bbbc1f"
+      },
+      {
+        "path": "src/lib/settings/pages/experimental.ts",
+        "state": "present",
+        "sha256": "d686f7c4a00623a35963ecdd135492f0330f5466e89bba3af1155bc58faf5f68"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-experimental.md."
+  },
   "§app.settings-dialog/extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "0e37111791e07cbf5dfa93d819d4d94e4c8907c282513d88f7c6047ce50dc55e",
-    "wordsSha256": "f2d7ca820daaf33b0a541d8847ea2eb9051a2384976bd2ddffd7907dd45e6bbd",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "08541a2a3ac4e5b82f64631e879d741707cfe628fb970e247e18ca9c87e31ad9",
+    "wordsSha256": "3cb7d14913fa81a32e5c6026be255c784b30572d0514780e174f979b8ef4198e",
     "files": [
+      {
+        "path": "server/settings-proof/bindings/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "e576fbe3709b172b6ef5c94b89c8ea001ed8b0bc3bb26baa36fdf41db4ed1b5f"
+      },
+      {
+        "path": "shared/extension-questions.ts",
+        "state": "present",
+        "sha256": "021d160e8a218125762996d1514e8858817b707ffcdf238c9cb169873b108ebf"
+      },
+      {
+        "path": "shared/settings/extensions.ts",
+        "state": "present",
+        "sha256": "7df646390aab64fa38e1a5e397b0b60e0424f22e44ea0db6f6b775028f8d732e"
+      },
+      {
+        "path": "src/components/ExtensionsSettings.css",
+        "state": "present",
+        "sha256": "ad70b8d27b955240ebc39ea57a87d0ae37cd5f4f20f5d6e780b6ba647c483238"
+      },
       {
         "path": "src/components/ExtensionsSettings.tsx",
         "state": "present",
-        "sha256": "bd31363a40998f83e8b45d167a4393050ff3245dfbbaa22e33258adcc462e0c7"
+        "sha256": "47b7f29905bc30fff62bcc5090860986f0afcf31227552424e2aa1455542d777"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
       },
       {
         "path": "src/components/McpServers.css",
@@ -17,104 +347,264 @@
         "sha256": "a232b5cb6cbea6a02b6a08f0aa62930a905572b5a2d2c164343a45291cdf8d9f"
       },
       {
-        "path": "src/components/ServerSettings.tsx",
-        "state": "present",
-        "sha256": "84d46b669769d3a1cd7facba500107d520b9668fc1584ca7525e149c13aa118d"
-      },
-      {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/extension-list-refresh.ts",
+        "state": "present",
+        "sha256": "66b2079f7b5e540fa723951d473edd8a5f45f50fcc03f25541274e721a54af47"
+      },
+      {
+        "path": "src/lib/extensions-parts.ts",
+        "state": "present",
+        "sha256": "398e92cf1e2ccae235e68cd21b13629ca72aab41c7514b6dc539a30e609f0af1"
+      },
+      {
+        "path": "src/lib/extensions-screen.ts",
+        "state": "present",
+        "sha256": "533d425f78ec6bb70693bb1e3c61d5d21262dd517ffdb966e402ac19a97471be"
       },
       {
         "path": "src/lib/extensions-settings.test.ts",
         "state": "present",
-        "sha256": "01a519647e7115d32a4d0a83994eb2b619207bdae3bc6fd1d507123df1ca8b88"
+        "sha256": "2db7ba31205965ae38dde6c9897f449c4fe31312ad19e1228eb8a6329a5dc8b5"
       },
       {
         "path": "src/lib/extensions-settings.ts",
         "state": "present",
-        "sha256": "9a0efb03334740df5c3f229345b58f58b91327f96a26a4339ede33a67522fdc4"
+        "sha256": "e40c6099af0f916b5f191ee9c6f171e4401c99b0711b25a93d5108cf944aab1b"
       },
       {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
-        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
       },
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/extensions.ts",
+        "state": "present",
+        "sha256": "b7acfb4d7c5448c5b35124496b1b15b54e4a0f307fc85f221cf245f9586c84f7"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Read in src/components/ExtensionsSettings.tsx: the page's extension list is read again when a row's state changes. No test covers it."
+    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-extensions.md."
+  },
+  "§app.settings-dialog/find": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "d29342fecd42f73adc68ba680c8d4f2d2e0b7a75b41047abe29632ec26aa1899",
+    "wordsSha256": "d923a4f87afe6ea2863a9112bd8e88662a943854015e8a5c8c0881ac10fa4247",
+    "files": [
+      {
+        "path": "scripts/settings-find-table.ts",
+        "state": "present",
+        "sha256": "3146485981cbf808c8b881d34402d72dccf072a55233e6ce5208f76cdfd2ecc5"
+      },
+      {
+        "path": "server/forms-dialog-frame-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "37a893000b24d1df635779716ed1a1c1b118a30d2c26ee51eb3866d757c5ff23"
+      },
+      {
+        "path": "src/components/SettingsDialog.css",
+        "state": "present",
+        "sha256": "8f755bf5c12bbbfa47ffc80f09bb03766e4cce087f276e080bd8b30a906dff60"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/SettingsFind.tsx",
+        "state": "present",
+        "sha256": "60d2094ef9f4282ab4d5a36b48df803aac80de33066a08a531a1f3ceb6586450"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "13880701d06e3c8844c26127ec95c098b3e2f05ad4e72a484164bdb11ceabd98"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/find-app.test.ts",
+        "state": "present",
+        "sha256": "11eb35afd706603017a3bc15a664186bfad089868c6c47d997d3c4d7e7fb37cc"
+      },
+      {
+        "path": "src/lib/settings/find-conditions.ts",
+        "state": "present",
+        "sha256": "284d7405630a7dcd3a677ae1d3b39af557ea7bf883a74207fa85cc526a529abb"
+      },
+      {
+        "path": "src/lib/settings/find-core.ts",
+        "state": "present",
+        "sha256": "baeecbfa4ed60ce9127101069c2a161f28150caa7f38014fdf2fdb6c4a6e0955"
+      },
+      {
+        "path": "src/lib/settings/find-facts.ts",
+        "state": "present",
+        "sha256": "6e746d6c38e9ae357a743266f0a73bf579c7f1332e7d3845b2103b8b7594164c"
+      },
+      {
+        "path": "src/lib/settings/find-index.ts",
+        "state": "present",
+        "sha256": "bdf20c08d1f59fa42797bd5ae1b3d8927bda7ae5d49840c2a102a39e1cb1c1ae"
+      },
+      {
+        "path": "src/lib/settings/find-keys.test.ts",
+        "state": "present",
+        "sha256": "692b8cbde1861702183ae9794c68de841bc8bd1f40238bc781584ff806b7118f"
+      },
+      {
+        "path": "src/lib/settings/find-keys.ts",
+        "state": "present",
+        "sha256": "7c4230fc7ba4db9107c073d3652c92daee0dba9d5444d49a42b4e2b5091751fc"
+      },
+      {
+        "path": "src/lib/settings/find-label.ts",
+        "state": "present",
+        "sha256": "0399136971c6d7ec08ef8ba1be97686f10a12ca1cc9c2799aa22ea8a8dcc24f6"
+      },
+      {
+        "path": "src/lib/settings/find-table-source.ts",
+        "state": "present",
+        "sha256": "0370906447956a23235fb70af5122329ddc09dc49c2e302e05ddf4cad76eb892"
+      },
+      {
+        "path": "src/lib/settings/find-table.generated.ts",
+        "state": "present",
+        "sha256": "13e4b66fcd97e0b6de4d27e9e65ec9b32d3a45a99abeb27d0ec3a78be0d9a627"
+      },
+      {
+        "path": "src/lib/settings/find-table.test.ts",
+        "state": "present",
+        "sha256": "4225a9208a2cafb9087b29d032fd9a781d1afdb9f2ff3ee7fef902d59939796d"
+      },
+      {
+        "path": "src/lib/settings/find-world.test.ts",
+        "state": "present",
+        "sha256": "9fd6c57578c88c82da07502ad6c70d34d57ef91dcb9a4daae4e570a56e9e51d6"
+      },
+      {
+        "path": "src/lib/settings/find-world.ts",
+        "state": "present",
+        "sha256": "54340c38ade2885b67fde0d815dafb98b78849a6acb44c5361c01bcd91e7ed0c"
+      },
+      {
+        "path": "src/lib/settings/kit-drawn.test.ts",
+        "state": "present",
+        "sha256": "ac1aa499af62da5a8af01c523ef03cda7209f72f6b9a699b64cb167d7548e9c0"
+      },
+      {
+        "path": "src/lib/settings/kit-drawn.ts",
+        "state": "present",
+        "sha256": "4464a9bc05b3ce0d40127ce5e7105e8bde935565b84982199bb73f8d9c770b01"
+      },
+      {
+        "path": "src/lib/settings/page-sections.ts",
+        "state": "present",
+        "sha256": "432b45e471ba47f1af3caa6427f96bb7fff4973dc34b630d27b7787b04aea57c"
+      },
+      {
+        "path": "src/lib/settings/read-settings-facts.ts",
+        "state": "present",
+        "sha256": "3148acb812fd68dd35c5fb54d38922eec3cd7f3914e5339e236153a2e4c3a9ae"
+      },
+      {
+        "path": "src/lib/settings/search.test.ts",
+        "state": "present",
+        "sha256": "3f4169ce4f3155f0f574250d0edab40ad91aa7627e74f2509f1f78e5b05d0f52"
+      },
+      {
+        "path": "src/lib/settings/search.ts",
+        "state": "present",
+        "sha256": "885f6ce349ab1e4e7443dad32862b7628a55a9b24d2b2463ad274cfdea712b91"
+      },
+      {
+        "path": "src/lib/trap-focus.test.ts",
+        "state": "present",
+        "sha256": "f776a07b0bfa07d4ad5719805efeff867c72885d24ab909a90646a5bc9f2c37c"
+      },
+      {
+        "path": "src/lib/trap-focus.ts",
+        "state": "present",
+        "sha256": "84fdefb21958afca58883f474884911c0549ec0138f770cad1541b46659b82f6"
+      }
+    ],
+    "note": "\"A screen not yet rebuilt\" parentheticals replaced: every screen offers every section its page lists (src/lib/settings/form-to-come.ts FORM_TO_COME is empty, kit-drawn.ts lists 22 at 7fc52f0bf); reviews frame-fr1.md, frame-fr3.md."
   },
   "§app.settings-dialog/general": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:53:28.206Z",
-    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
-    "recordSha": "0a645c68a6f1020ef780185fa31eeb5c8adcfb0aa63763cb86c8bed46c748edc",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "4a9e8eb1749302cd01d7ededbdf471f52b271a98586a6c72c8822c0e1cfaf2b7",
     "wordsSha256": "b9f046333ab43da819686b2658cd8476601e617f45441d84929710c515e18ef6",
     "files": [
       {
         "path": "server/agent-cpu.ts",
         "state": "present",
-        "sha256": "61ecf52e8aed8a579b8e1e5d738ee46e87bf6660486bb6d74ee60b2a58094475"
+        "sha256": "20232df653fc14036f706ec01e0aeeab67a8f3b4b2e7c410f7d96b533771502a"
       },
       {
         "path": "server/web-settings.ts",
         "state": "present",
-        "sha256": "e2d050abc2132fb80dd10f05138a1f5e64cac9fb6a700b68be77a79e7e98da95"
-      },
-      {
-        "path": "src/components/AgentCpuSettings.tsx",
-        "state": "present",
-        "sha256": "2e54c62eee2814aa09f0fe12e51e5394afa14a985385c14956b56f52193ce41d"
-      },
-      {
-        "path": "src/components/ChatStorageSetting.tsx",
-        "state": "present",
-        "sha256": "3beddd7fd25602c8d98032dd403d319a863de356375812d334996569c4174765"
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
       },
       {
         "path": "src/components/ChatsFolderSetting.tsx",
         "state": "present",
-        "sha256": "cd674e7d193e00828d4318ce4b5f93ffdd0b375fa5a124e2365c43e4bfb2b8f1"
+        "sha256": "e780bbbbe3293ff27e27fccd9a6d75c7ec627e7fb3d5bf91d8f09c3c7773c567"
       },
       {
-        "path": "src/components/ServerSettings.tsx",
+        "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "84d46b669769d3a1cd7facba500107d520b9668fc1584ca7525e149c13aa118d"
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "37017ab380673402e8f7909c9def2889d14acd6d1d13be961523cd5c538b5e92"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
-      },
-      {
-        "path": "src/components/UpdatesSettings.tsx",
-        "state": "present",
-        "sha256": "ec3cee941095b0262f09285c7175e9b34ce8c9dd2ad2d67a9f03644f537d97f0"
+        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
       },
       {
         "path": "src/lib/approvals.ts",
         "state": "present",
         "sha256": "fa45484e6d75f2dc37613828c8637b8d30a2bb7abcc8fdfb3ccfa86f0f2bd2ea"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "413147e7427b43ed6f8bdf86d7ba35ab007455dccef7089c55e530219e20da93"
+      },
+      {
+        "path": "src/lib/general-state.ts",
+        "state": "present",
+        "sha256": "7259d48deed2e1eed8ed131ea09912d85dfef8e79844759cf74afd3f43e5ca17"
       },
       {
         "path": "src/lib/recent.test.ts",
@@ -124,7 +614,7 @@
       {
         "path": "src/lib/recent.ts",
         "state": "present",
-        "sha256": "e505f72337862e827b13a3f76b5b3e12b6819be71a699d0682e4f463e7df5777"
+        "sha256": "9ac43b36c3d0733de4cb7d201582a51588525a7de17d5cda70f0a909cc40e939"
       },
       {
         "path": "src/lib/row-hover-card.test.ts",
@@ -134,7 +624,7 @@
       {
         "path": "src/lib/row-hover-card.ts",
         "state": "present",
-        "sha256": "b58bd3d062f2b2b8c417a62dd1f52c8a4a56398154a8967449f7fc45282f24a8"
+        "sha256": "019c65bcc1e40234d4e9c6257ef8722ffd21ad81dc88966ee61ee9bda8413148"
       },
       {
         "path": "src/lib/session-row.snapshot.json",
@@ -147,9 +637,14 @@
         "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
       },
       {
+        "path": "src/lib/settings/pages/general.ts",
+        "state": "present",
+        "sha256": "c93b0100446b6e2e2f50d36c259326c4bbb0510794173c9cc8de05366a697392"
+      },
+      {
         "path": "src/lib/summary-line.ts",
         "state": "present",
-        "sha256": "5225b626f11f45d495e626a21ba9c9abf4219adc042f712f1db19b6357b1a5a1"
+        "sha256": "4fefe599fe62224712685ee17c8375a294c2c37ae28d6a8638a809bcbf86c413"
       },
       {
         "path": "src/lib/work-compression.test.ts",
@@ -159,16 +654,81 @@
       {
         "path": "src/lib/work-compression.ts",
         "state": "present",
-        "sha256": "7d9812706d0daffee40cc0f5f7939e50ba6ff2d5f238b677aaa99809393985f5"
+        "sha256": "16c43fcd31158a5f6d11ae69aef4120a9a022bb044a8af93a2fab5826198f9a9"
       }
     ],
-    "note": "Compress switch removed from Chats group (ChatStorageSetting.tsx); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.settings-dialog/memory": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "09bf6d56c7ddbe689df8a05b96d60d1a6e05c0d7b9aad3af482339119a7bb6db",
+    "wordsSha256": "b896861f4c37c0f95ca6e0fe4a6c414fd5663bd9fadf31abfcbc3e892781aaec",
+    "files": [
+      {
+        "path": "src/components/MemorySettings.tsx",
+        "state": "present",
+        "sha256": "2fdff03a09cbe84dd283936ca67a34323f9c92e7f083cb8ddf4afbd08c2955e4"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/memory-draft.ts",
+        "state": "present",
+        "sha256": "0092bc8f6fa37c1f57ccb725b5d48bc60c4294e0b4b597bb6da3b4b40b43c814"
+      },
+      {
+        "path": "src/lib/memory-help.ts",
+        "state": "present",
+        "sha256": "722f371d591d4a858a9acef72793c4a442e75b8ea0ecfc92b9dadde9f30ece9a"
+      },
+      {
+        "path": "src/lib/memory-screen.ts",
+        "state": "present",
+        "sha256": "99b1449aef4b767fcbe7ac19b9f1244726f6aca50138f43b66b4d39833cc1b91"
+      },
+      {
+        "path": "src/lib/memory-ui.test.ts",
+        "state": "present",
+        "sha256": "0022041e25b1c204fde8130e67dda555329eaecb861bf9975769a4a0f643e4c5"
+      },
+      {
+        "path": "src/lib/memory-ui.ts",
+        "state": "present",
+        "sha256": "a050e375f030fcf85fca405aa78e5a4dd23a48acffdee4e2030d7b197b768aff"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/memory.ts",
+        "state": "present",
+        "sha256": "bcfbae00ffc1d8439045e3868789ff59a56177a76213a12e0c44c02488511937"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-memory.md."
   },
   "§app.settings-dialog/models": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "127a71200325bb7a64c90722533c973ca8cde89ca2710f77fa82913ec1b52af5",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "895bcb9ef7c7e8b6cce8bd634fff046123f5e4e14453eacfb45a65ca02a4406a",
     "wordsSha256": "6a80cea8dc8c7c674e3edf91f469aafad1569903dae0405a3d512bbc90c29662",
     "files": [
       {
@@ -214,12 +774,12 @@
       {
         "path": "pi-config/extensions/subagents/index.test.ts",
         "state": "present",
-        "sha256": "c41895d33a0c0718efd732c78f0b0947d828cde9cf308a0ac9c6d796f3bdf771"
+        "sha256": "d7048ebe2ee71877da11b35477a2e65c84d7c511480e6eded553a21646f2f2d8"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "485b802de9a3f16c1f6e7de579e082d110c493209651075cb232aa827a358357"
+        "sha256": "9b56996780caa990e3d9befdc509ef39ddd1df2218c96c101ea674144e024578"
       },
       {
         "path": "pi-config/extensions/subagents/policy.test.ts",
@@ -234,12 +794,27 @@
       {
         "path": "src/components/FireworksModels.tsx",
         "state": "present",
-        "sha256": "c52798183ff187610ef763589daa6c5c8fa2e7de46d7dabd570199f826c873a0"
+        "sha256": "907741b0a3a3a3f99a62987f50176f582257d0d013b068246df37aef3b0b17f3"
+      },
+      {
+        "path": "src/components/ModelsSearch.tsx",
+        "state": "present",
+        "sha256": "0e90ae042695ec901910dd38f006a4a616cdf7098daa5998a3307a57063560cd"
+      },
+      {
+        "path": "src/components/ModelsSettings.css",
+        "state": "present",
+        "sha256": "ddbde6dc627c599ad8f60512d8691f90a67e40061aefe61f570e11941f04f277"
+      },
+      {
+        "path": "src/components/ModelsSettings.tsx",
+        "state": "present",
+        "sha256": "f198cb8acfa85222c07a7c0de6b5f9b1499245cd087392c00e37bd911ae20b92"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "38439958fde99dde2dcc7593ab2f3dca8ce37eeba741f399666766026be9134a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/design/base.css",
@@ -249,7 +824,7 @@
       {
         "path": "src/lib/model-check.ts",
         "state": "present",
-        "sha256": "5810264c26c113d4067bb5e501a9e6db055a19e59fc745469e0d30b9d5f3dd5d"
+        "sha256": "826d683ff2d326335016abc38aaf73da45d2c02ace5e89a2ad554ddef8c66203"
       },
       {
         "path": "src/lib/model-names.ts",
@@ -257,33 +832,628 @@
         "sha256": "8ef7122a883d03ddab81f04070cdf77dd3d92eec033e0a9587763c857386836f"
       },
       {
-        "path": "src/lib/model-policy-draft.ts",
-        "state": "present",
-        "sha256": "476237de4f7527fa4e1654ec17aafc2e65cf27856e2b432680a233c543681221"
-      },
-      {
         "path": "src/lib/model-policy.ts",
         "state": "present",
-        "sha256": "12525a4e71e0aa978ca5fbd0cadf4422d2c58908bf253e701c1e6ac451247c05"
+        "sha256": "3b0509dfda62673eacc5c5ea1b801e2fa0da37214ccbe103cbb1716c39f5404e"
+      },
+      {
+        "path": "src/lib/models-draft.ts",
+        "state": "present",
+        "sha256": "7fd42d6fb550d8c27ba53cf73e57d1decc6a7ada25aa027c2d640ff6ebb23670"
+      },
+      {
+        "path": "src/lib/models-live.ts",
+        "state": "present",
+        "sha256": "75ba2bda24831b2a046d505ac5ae7fee281fc2b78ef0983f4d01476aac316b79"
+      },
+      {
+        "path": "src/lib/models-parts.ts",
+        "state": "present",
+        "sha256": "e6279e15cae26fd57297a6243caab8d04637c074685aaff875a0df223deedbf1"
+      },
+      {
+        "path": "src/lib/models-state.ts",
+        "state": "present",
+        "sha256": "1c71085d279d77b30920904d09d05aa224db65d6c22532c2666e657aa6e75cb6"
+      },
+      {
+        "path": "src/lib/models-view.ts",
+        "state": "present",
+        "sha256": "37d48ecebbdb275a0f393ac2cdac2350d480cff9fbe2f62e1d20ffacfe33dbaa"
       },
       {
         "path": "src/lib/settings-draft.test.ts",
         "state": "present",
-        "sha256": "dbefaa352040029db52ee7599206dc6496bd2ab25a053c20931ff47f225829dd"
+        "sha256": "68cfb511efb71eb6d3f131a96b6e1050a88c276fb2fc9895c7da478d16a8e6b5"
       },
       {
         "path": "src/lib/settings-draft.ts",
         "state": "present",
-        "sha256": "cee344502c0067d7459effbdde7f1e4f7353c255958723ec466ede242ed0415e"
+        "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
+      },
+      {
+        "path": "src/lib/settings/pages/models.ts",
+        "state": "present",
+        "sha256": "1acd42c13f527cfb76eeef83d25c041d0d9576f6efc1f6c582df9e55e87f9e0b"
       }
     ],
-    "note": "Read ModelsPanel: refused Fireworks models are listed with the reason and no switch, Fireworks rows show the name with the full ref in the title, and Save Changes is untouched. fireworks-check.test.ts asserts the lists and reasons. model-policy's own tests assert that a Fireworks model and provider are named as pi names them, and that the model put back is still its ref. Since the test trim at 1aaaa738e and 775cedaad (one proof per behaviour), with the wording trim at 264e65982, no test runs the Enabled and Subagents switches for a Fireworks model or the provider, and none checks that other providers' notices are unchanged: the settings integration file was deleted and model-policy's naming cases cut to one. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb and, where said, 97846fb31: the first check took about 9 s with no rate limiting, chose the US address, and found 10 usable models and 15 refused, each with Fireworks' reason; after 97846fb31, 10 and 14, with no Spot version. What this screen showed was not part of that report. The live results above it are from 97846fb31 or earlier. Repeated live by the parent chat on 9640a7a75, same US-limited account: 10 usable and 14 refused. Nothing was tried live on 8093028b0."
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-models.md."
+  },
+  "§app.settings-dialog/modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "cd4a16d391bb5598bd1f02572e00cc98e4e9fcdd8bc3e0b20b16c42eb93b90f6",
+    "wordsSha256": "d9d38f98f78dff9c1121069340976864da7f3d9ed6d3c1615cfa204f2ab0f5b0",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/delegate.ts",
+        "state": "present",
+        "sha256": "13d1981949c5efc527efa4506cac21ff178d42a4e3138c076845804f18fbc102"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "248c4fed8d10cadb1dd882472f76f28a372a8bbf728c3e6106de1fa059de1ab0"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "98fdb5dce3fc924262383bff55ededce4a2b56c6c34c68a29e55374541f59f46"
+      },
+      {
+        "path": "pi-config/extensions/mode/routing.test.ts",
+        "state": "present",
+        "sha256": "1fc4689d9d77472ea23fb34e1094daccf72f482bf3d1ff038bc3f4b00e6a3e8c"
+      },
+      {
+        "path": "pi-config/extensions/mode/routing.ts",
+        "state": "present",
+        "sha256": "ffd8a5f9161f5de101378301f726ded3efd5d7d2d05c96e61ecf20e8399d08b2"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "bd7607021cd80e1ca2d5f024009fbe4851cb6c3edc262e01a15542ab79d06579"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "224dd3733f5681847ad5886dba2cd86fd19c91bebeda0f299fdf525959e49480"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/profiles-fallback.ts",
+        "state": "present",
+        "sha256": "0774d4bafb600a9197f67fc2cb3f35debcfaed3430f3e5fac3a14a27e53ad008"
+      },
+      {
+        "path": "src/lib/profiles-worker-details.tsx",
+        "state": "present",
+        "sha256": "d58f996382754270e5dc95e5481ba4ec82d24d55747c4f8b0fa547fadf0aa621"
+      },
+      {
+        "path": "src/lib/profiles-worker-parts.ts",
+        "state": "present",
+        "sha256": "66a196ba7e2d5ea62fa2e0b6f74b9b7b6166b6f7c33df19ad25867d9f1d0ddd6"
+      },
+      {
+        "path": "src/lib/profiles-write.ts",
+        "state": "present",
+        "sha256": "fc15b4d70eb74be6cece6a9f253f07a59fc6306229c06e09315a51ace58e34e9"
+      }
+    ],
+    "note": "A failure after the library save now reads its reason then \"Your other changes were saved.\" (q14 by Kit 184's default, Profiles PRF-002); checked against src/lib/settings-kit/action-state.ts partialSaveWords and src/lib/profiles-write.ts at 7fc52f0bf; test src/lib/profiles-save-partial.test.ts; review screen-profiles.md (PASS at e4fbe2552)."
+  },
+  "§app.settings-dialog/number-boxes": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "f4731684f56abb6a2cd6f3a7cb5e905abb3b8f1891d6cabf5d0c1ad150ae108d",
+    "wordsSha256": "ece461a430ee0fe2749a3e7f1b45b48f98182fb85523813953ed42a24bd5161f",
+    "files": [
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
+      },
+      {
+        "path": "shared/subagent-limits.ts",
+        "state": "present",
+        "sha256": "b72b0eff80bf376eb08933b45623103d8654d7275199b2ae77d51716e7fcb035"
+      },
+      {
+        "path": "shared/subagent-profile-checks.ts",
+        "state": "present",
+        "sha256": "cb01306a60a48ee00a1a914ebb55921b0b75124deb642ddc2486adb9cef06041"
+      },
+      {
+        "path": "src/components/BatonSettings.tsx",
+        "state": "present",
+        "sha256": "7ef94fe32d899650d953206f2eb8987e21dc86af5f0bfb47dba6beb8c54ea3a4"
+      },
+      {
+        "path": "src/components/MergeQueueKeepItChoice.tsx",
+        "state": "present",
+        "sha256": "9cbf3974774e69e2dd4b4bc405f791d61162da40645d41277a4cd5ac1cb54641"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/components/PublicLinksSettings.tsx",
+        "state": "present",
+        "sha256": "828e37fe258946457ea6890c0491ef0b832d49541f9ff5324606b2a6e330c00e"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/SummariesSettings.tsx",
+        "state": "present",
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/merge-queue-form.ts",
+        "state": "present",
+        "sha256": "e79665d84721f88c770a3fe5fdd3689f19db3091b7fd5e0595946018da26cc9e"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.test.ts",
+        "state": "present",
+        "sha256": "396c7d614c472fa9ed882a4a6cb3460df8543661126c6ff5c9c834001d8eda0f"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "5c9b6210f23bb22c09a4cd7bf35a2b5e57f4d2e80106de263a54399ddd8226de"
+      },
+      {
+        "path": "src/lib/overseer-draft.ts",
+        "state": "present",
+        "sha256": "50f3ab93444d5406070641758252ff87f2bd186cc9c72c8f230c666ecae76475"
+      },
+      {
+        "path": "src/lib/recent.ts",
+        "state": "present",
+        "sha256": "9ac43b36c3d0733de4cb7d201582a51588525a7de17d5cda70f0a909cc40e939"
+      },
+      {
+        "path": "src/lib/session-title-settings-form.ts",
+        "state": "present",
+        "sha256": "02ced31ecd1494e0e773102c2972c7474e92bf97dff26369a219088adaa02915"
+      },
+      {
+        "path": "src/lib/settings-forms-roundtrip.test.ts",
+        "state": "present",
+        "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
+      },
+      {
+        "path": "src/lib/settings-number-boxes.test.ts",
+        "state": "present",
+        "sha256": "45f313ad0106a00c8c5b9110416701955a0517d852b1f610a58547861d9842c6"
+      },
+      {
+        "path": "src/lib/subagent-editor.ts",
+        "state": "present",
+        "sha256": "004e8018907b3ee785eef84b47d30521d3a8e2ddeb87fd199b8753f0fb2d99ab"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.test.ts",
+        "state": "present",
+        "sha256": "b279aed756a435ce4d71ae8476a1f352be4d287e26e15d476f7edb1f6f95bf00"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.ts",
+        "state": "present",
+        "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+  },
+  "§app.settings-dialog/organizations": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "0b4f23a14212ea88f4edbf244de69295d0f7760db3303371a6a857d4bc416327",
+    "wordsSha256": "860c1bdadd29a3a670399b5c8762f7c6214fb383360e4ee63f447825f9afd46c",
+    "files": [
+      {
+        "path": "server/baton-settings.ts",
+        "state": "present",
+        "sha256": "8b2a885194e67ba4f65510c2330506661a5bff23719c446b5ee0ddfd15f29eda"
+      },
+      {
+        "path": "server/org-routes.ts",
+        "state": "present",
+        "sha256": "7c7dfa4211654f5c10a636dfade2565cd65adff04754d7333833a0b50fd7e8de"
+      },
+      {
+        "path": "server/project-assistant-routes.ts",
+        "state": "present",
+        "sha256": "3c2d98812815d2d1e4e437309a3d38ad9f9ac45c8993c5b0b92f285274114277"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "server/share-message.integration.test.ts",
+        "state": "present",
+        "sha256": "ce632131b34b162fdddcb9676661745f1cbe63c92d57906e697f8cea975e3cc3"
+      },
+      {
+        "path": "server/share-message.test.ts",
+        "state": "present",
+        "sha256": "6d1cc1a91c4d8612e0e03d482963954f8e1bc69235aa29f7826becb3842ecdd5"
+      },
+      {
+        "path": "shared/baton-limits.ts",
+        "state": "present",
+        "sha256": "7f4c20c520e944afa2e68ffa7cbc10af23bba207400d480a1cbac8f44b2e6270"
+      },
+      {
+        "path": "shared/baton.ts",
+        "state": "present",
+        "sha256": "1bfb1447398a2e2595d572efdcd8997b7596ba35450c85976259c1a2d0cd879d"
+      },
+      {
+        "path": "src/components/BatonSettings.css",
+        "state": "present",
+        "sha256": "c4ae61b96cdbfd29901370d7dba4d80512e610f2082dfc7bbe51e91d71b54c7b"
+      },
+      {
+        "path": "src/components/BatonSettings.tsx",
+        "state": "present",
+        "sha256": "7ef94fe32d899650d953206f2eb8987e21dc86af5f0bfb47dba6beb8c54ea3a4"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/assistant-price.ts",
+        "state": "present",
+        "sha256": "6f7bba6f7270e534b2a19444edfd665ce4c91804021362a9c042aac535dd845b"
+      },
+      {
+        "path": "src/lib/baton-settings-draft.ts",
+        "state": "present",
+        "sha256": "7138019662f431b2945723fa9f526b90f83867cbf929c5b399d470ed2610c813"
+      },
+      {
+        "path": "src/lib/organizations-assistant.ts",
+        "state": "present",
+        "sha256": "56a65447d7a09edbd748b14bb4015fa0324c2bca551cce689fac51bdc5010715"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/organizations.ts",
+        "state": "present",
+        "sha256": "32b32627c7c7162be26e22e3cf643fef68a62022a628b4599f284ebe504302b3"
+      }
+    ],
+    "note": "Price row's failed read says \"Couldn't read the price.\"; checked against src/lib/organizations-assistant.ts PRICE_READ_FAILED at 1c6450662, test src/lib/settings-kit-organizations.test.ts; review screen-organizations.md."
+  },
+  "§app.settings-dialog/outreach": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "902598d827395c66379362192fc24e5e1246ca355459809bb1a8bba8509ba277",
+    "wordsSha256": "5a26634a7bd9907f6382b2652e195b55d36a596b75f88b5d593f0f5bc1b1100b",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+      },
+      {
+        "path": "src/components/OutreachSettings.tsx",
+        "state": "present",
+        "sha256": "72d6121c45ca7491cdd0713c462bdaab38016b55d362b67bf5fc15df3f5f305f"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/outreach-draft.ts",
+        "state": "present",
+        "sha256": "da94f3311eff7bcb21019f604a5aaf6e8df153868ebb2f07367593f3b000183f"
+      },
+      {
+        "path": "src/lib/outreach-parts.ts",
+        "state": "present",
+        "sha256": "5749d4088855775170aed64cad512a06439c16bd81c5a0cdb8833b61a516903c"
+      },
+      {
+        "path": "src/lib/outreach-screen.ts",
+        "state": "present",
+        "sha256": "f0960b0b8770cffdc4b98317e05cc0e4f6cace7cc5e6bba80f998e70f8f2795b"
+      },
+      {
+        "path": "src/lib/outreach.ts",
+        "state": "present",
+        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/outreach.ts",
+        "state": "present",
+        "sha256": "909da92d11f05633aa7d790dec93a61ac412ab5f993917a3a0d7566e8366d34b"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+  },
+  "§app.settings-dialog/overseer": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "fb891c6b4dbae4c2692ba3a602c1f49c59a8e90d7b35f075089b2b4af88e5508",
+    "wordsSha256": "c0ae2ccc857b7e65c78606fa084006c0b2aee35e6c597e8118cdaaeb01e6ea17",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/overseer-store.ts",
+        "state": "present",
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "server/settings-roundtrip.integration.test.ts",
+        "state": "present",
+        "sha256": "8f42adffd89cd7af2f9c1508f8e952717d2a387a6ef4f68bf2c6b7c0bcb25a9b"
+      },
+      {
+        "path": "shared/form-rules.ts",
+        "state": "present",
+        "sha256": "3286681f37c2c5aca7098f7646c84b6753df517b5f1219659a4b5c216af28282"
+      },
+      {
+        "path": "shared/overseer-limits.ts",
+        "state": "present",
+        "sha256": "9056acbb331cdbcf13cf50a55716d5eb701afb93bd98e6264270874ed95a8d4c"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "76ca7c3552e492ecddd6234326ec373128e4990c1f9da3ea0d92822c9602c49f"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/WorkerSlotRow.tsx",
+        "state": "present",
+        "sha256": "fca2d75829783ecd259e4b3091a625dbd5c9b9741c0fd584af19a6f0ecc8d795"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/components/overseer-quick-actions.tsx",
+        "state": "present",
+        "sha256": "8ea60a16c2f389d8f83665337780df15e3ad5e2eb5f9ec45a615e1f29e6c0c28"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/delegate-form.ts",
+        "state": "present",
+        "sha256": "0fccb7760137c7f798eedb9fd047ff5b649f41f6c9d5bc1376f1e4550db8bc34"
+      },
+      {
+        "path": "src/lib/overseer-draft.ts",
+        "state": "present",
+        "sha256": "50f3ab93444d5406070641758252ff87f2bd186cc9c72c8f230c666ecae76475"
+      },
+      {
+        "path": "src/lib/overseer-form.ts",
+        "state": "present",
+        "sha256": "8086c14fe54c0e079573391669eaba55f1017a24b52bce966432c9d68cd052f6"
+      },
+      {
+        "path": "src/lib/overseer-live.ts",
+        "state": "present",
+        "sha256": "de76e7abd71f13836ae4ed251c7891a28975e2b80d22e065e97ec9d1d528ca3c"
+      },
+      {
+        "path": "src/lib/overseer-screen.ts",
+        "state": "present",
+        "sha256": "dd7a4da3f2df35cda1f22a331ce3b2bd84ab01ced3bbe289098cf7c95e87b291"
+      },
+      {
+        "path": "src/lib/settings-forms-roundtrip.test.ts",
+        "state": "present",
+        "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/overseer.ts",
+        "state": "present",
+        "sha256": "54cd54d301d7d0518833246e66ae9abe1669e4fa5593c282939df7abb5a3a8da"
+      }
+    ],
+    "note": "Quick-action rows: several open at once, all closed at each visit's start and end; checked against src/components/overseer-quick-actions.tsx and src/lib/overseer-live.ts at 1c6450662, test src/lib/overseer-live.test.ts; review screen-overseer.md."
+  },
+  "§app.settings-dialog/overseer-checks": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "ac184e3e3b32006c995d48daea7ecf29a74bf31666ae070241f3502a899e1bb0",
+    "wordsSha256": "b9088a54ad382d925420392968ca4c7e144306d60e1661aa941a34be364bb8ab",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/overseer-store.test.ts",
+        "state": "present",
+        "sha256": "05ca5a5b660c0baa73c239f09a4c82582b37a3674e5a3bb3a914cb441a201601"
+      },
+      {
+        "path": "server/overseer-store.ts",
+        "state": "present",
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "shared/form-rules.ts",
+        "state": "present",
+        "sha256": "3286681f37c2c5aca7098f7646c84b6753df517b5f1219659a4b5c216af28282"
+      },
+      {
+        "path": "shared/overseer-limits.ts",
+        "state": "present",
+        "sha256": "9056acbb331cdbcf13cf50a55716d5eb701afb93bd98e6264270874ed95a8d4c"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/overseer-draft.ts",
+        "state": "present",
+        "sha256": "50f3ab93444d5406070641758252ff87f2bd186cc9c72c8f230c666ecae76475"
+      },
+      {
+        "path": "src/lib/overseer-form.ts",
+        "state": "present",
+        "sha256": "8086c14fe54c0e079573391669eaba55f1017a24b52bce966432c9d68cd052f6"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-overseer.md."
   },
   "§app.settings-dialog/profile-editor": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "33b9f03f4c942fa3a753c5a1a0cc3e39b3ea9ebac4152c1c1534bfe7e03f076c",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "a87529efb47b87ee2259c44921327ab0553537d5166f070b2e5f24f4706abd7f",
     "wordsSha256": "6fff4ade10246eb6f4f742f3401d242d9b9621ef5014fb9beef8cf8d4004ddbb",
     "files": [
       {
@@ -299,52 +1469,87 @@
       {
         "path": "server/profiles-store.ts",
         "state": "present",
-        "sha256": "c673fcc91302c93bc5c97692ff916abde2c10dc2802ae99f68518f997899cf67"
+        "sha256": "7597e9e0d9ea1d4c64e7c2360416914eef5691a64e1e6d95b1920a3239f3f26b"
       },
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "6d563cb441d17a625687a7bc6f8b26a9e86c6db26ce6bdec37194ee9d7d3860c"
+        "sha256": "2fb5547e786c474b9a9d9f478452471878eb8ea766af0e2d61b88bf708d0ee28"
       },
       {
         "path": "server/subagent-profiles.ts",
         "state": "present",
-        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
+      },
+      {
+        "path": "src/components/ProfilesSettings.css",
+        "state": "present",
+        "sha256": "52e9ac7ab2093e097b40c0b916b59e98f588b29d9cb92a092a3658b360e664a1"
       },
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
-      },
-      {
-        "path": "src/components/SubagentProfilesSettings.css",
-        "state": "present",
-        "sha256": "e199cd4a87105e80b72ca14470010421797f5acea91b9c6568524128d97a8dc4"
-      },
-      {
-        "path": "src/components/SubagentProfilesSettings.tsx",
-        "state": "present",
-        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
       },
       {
         "path": "src/lib/profiles-draft.ts",
         "state": "present",
-        "sha256": "f59db7ad07570a2c8680fd308f6f90ef6fd173646ee1d8b7c630334761d6438c"
+        "sha256": "8f178bfe0bd4f8568213bf41df5023a456d3853fd358234e97e85427669dfbbb"
+      },
+      {
+        "path": "src/lib/profiles-edit-button.tsx",
+        "state": "present",
+        "sha256": "614f239da1448fcccf8c4868116276e6452bc5cbe2b7606b5c1b3e7c37a93ddb"
+      },
+      {
+        "path": "src/lib/profiles-edit-helpers.ts",
+        "state": "present",
+        "sha256": "e3c615593449922aec284d311bf487253204e7f8e2fc650b99bd25be474e8929"
+      },
+      {
+        "path": "src/lib/profiles-edits.ts",
+        "state": "present",
+        "sha256": "bc54233e3133e1909dcc712ff43ecf4a41d37b90974440ee9ab16a55e22678af"
+      },
+      {
+        "path": "src/lib/profiles-fallback.ts",
+        "state": "present",
+        "sha256": "0774d4bafb600a9197f67fc2cb3f35debcfaed3430f3e5fac3a14a27e53ad008"
       },
       {
         "path": "src/lib/profiles-settings.test.ts",
         "state": "present",
-        "sha256": "45167712410d9f8630797411abf933e774dd94fb2ce190a469f673e6fd8aa1a4"
+        "sha256": "884638d5d2fd692d1b6f27149b3a6a537cf8917b0571b32b35bfa9bb66622ea1"
       },
       {
         "path": "src/lib/profiles-settings.ts",
         "state": "present",
-        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+        "sha256": "e01af26532de34dca1e1ea89da5b5394de744a5b37354b8d9b01734eec1e5e4b"
+      },
+      {
+        "path": "src/lib/profiles-starts-body.tsx",
+        "state": "present",
+        "sha256": "a61c6522558f44e677a9090483b17d15bb366ca097eb92eec4cf06efea496301"
+      },
+      {
+        "path": "src/lib/profiles-starts-parts.ts",
+        "state": "present",
+        "sha256": "37c0e2fe04b0294158d13d260dc9643362351993897e078621b5adcf4df37dde"
+      },
+      {
+        "path": "src/lib/profiles-worker-details.tsx",
+        "state": "present",
+        "sha256": "d58f996382754270e5dc95e5481ba4ec82d24d55747c4f8b0fa547fadf0aa621"
+      },
+      {
+        "path": "src/lib/profiles-worker-parts.ts",
+        "state": "present",
+        "sha256": "66a196ba7e2d5ea62fa2e0b6f74b9b7b6166b6f7c33df19ad25867d9f1d0ddd6"
       },
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
       },
       {
         "path": "src/lib/subagent-profiles-draft.ts",
@@ -352,39 +1557,189 @@
         "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
       }
     ],
-    "note": "Read and compared at f1b62996c. Compared only the edited built-in's line (yoursFromBuiltinLine) and the Reset to Defaults button. Run by me at f1b62996c, passing: profiles-settings.test.ts (18). Reset in Settings, then Save Changes: by the team in a browser on 4c59b0096. The rest was not checked again."
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+  },
+  "§app.settings-dialog/profile-set-all": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "10ef7042d0106a8fb70326ffe4cf350cdcfa0786851b6d0941605e2087632991",
+    "wordsSha256": "59c0cdda4bb63d28f3c29e8a71a7549a1ab494d0083020085d9fd7a77a75008c",
+    "files": [
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/lib/profiles-settings.test.ts",
+        "state": "present",
+        "sha256": "884638d5d2fd692d1b6f27149b3a6a537cf8917b0571b32b35bfa9bb66622ea1"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "e01af26532de34dca1e1ea89da5b5394de744a5b37354b8d9b01734eec1e5e4b"
+      },
+      {
+        "path": "src/lib/subagent-editor.ts",
+        "state": "present",
+        "sha256": "004e8018907b3ee785eef84b47d30521d3a8e2ddeb87fd199b8753f0fb2d99ab"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+  },
+  "§app.settings-dialog/profiles": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "c5483a2fcab8063c27c350930a4b441cd5579437b932c2de0bdd3d2c7a2ce097",
+    "wordsSha256": "195e785e5ae9a4e58ef59fc4d0ca93fb28ed5bd0044a838ecae4005c6b64ff6f",
+    "files": [
+      {
+        "path": "server/session-profile-routes.ts",
+        "state": "present",
+        "sha256": "2fb5547e786c474b9a9d9f478452471878eb8ea766af0e2d61b88bf708d0ee28"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
+      },
+      {
+        "path": "src/components/ProfilesSettings.css",
+        "state": "present",
+        "sha256": "52e9ac7ab2093e097b40c0b916b59e98f588b29d9cb92a092a3658b360e664a1"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/profile-cards.test.ts",
+        "state": "present",
+        "sha256": "13efd9e619a49dbc159c0b91f0bd128d339614ef61f3f31f314610682fde579a"
+      },
+      {
+        "path": "src/lib/profiles-draft.ts",
+        "state": "present",
+        "sha256": "8f178bfe0bd4f8568213bf41df5023a456d3853fd358234e97e85427669dfbbb"
+      },
+      {
+        "path": "src/lib/profiles-form-values.ts",
+        "state": "present",
+        "sha256": "eedec11505b51b6a5f19d6c49c5a8348e1400901e6efd021abe99e9306e47435"
+      },
+      {
+        "path": "src/lib/profiles-lazy.tsx",
+        "state": "present",
+        "sha256": "8c35484ccbc376439ce1ad090c776bd7acc586620317e806e8c91389596d3359"
+      },
+      {
+        "path": "src/lib/profiles-live.ts",
+        "state": "present",
+        "sha256": "76d81dabb3d85f9d09c61479089a6ab680d93ab86c85cc3d735fa9fddf5705e9"
+      },
+      {
+        "path": "src/lib/profiles-more.tsx",
+        "state": "present",
+        "sha256": "0f2a3fbcecc1131725c14b4350e7a7054738c75c65c9e56a842a8f8e58cabcd0"
+      },
+      {
+        "path": "src/lib/profiles-parts.ts",
+        "state": "present",
+        "sha256": "380bea01e4857a47b224a4eca5c1b09d38470b2c357ccd5128d6a34ec48cb3fe"
+      },
+      {
+        "path": "src/lib/profiles-settings.test.ts",
+        "state": "present",
+        "sha256": "884638d5d2fd692d1b6f27149b3a6a537cf8917b0571b32b35bfa9bb66622ea1"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "e01af26532de34dca1e1ea89da5b5394de744a5b37354b8d9b01734eec1e5e4b"
+      },
+      {
+        "path": "src/lib/profiles-state.ts",
+        "state": "present",
+        "sha256": "9672e9609cfbdcf434b78678353b1253c5fa17d379d03821009abccc6e39233b"
+      },
+      {
+        "path": "src/lib/profiles-view.ts",
+        "state": "present",
+        "sha256": "65d159e53bb5c3efb539ceb11907e80e0e5043190afa1460b0d9817cb43a1af5"
+      },
+      {
+        "path": "src/lib/profiles-write.ts",
+        "state": "present",
+        "sha256": "fc15b4d70eb74be6cece6a9f253f07a59fc6306229c06e09315a51ace58e34e9"
+      },
+      {
+        "path": "src/lib/profiles.ts",
+        "state": "present",
+        "sha256": "f98a4a3b01295d1f57dcca49368c53b95d00ab6e9db8cd70d153426f24c75232"
+      },
+      {
+        "path": "src/lib/settings-forms/profiles.ts",
+        "state": "present",
+        "sha256": "a743ab3f70b0941e385e2bcdacd14b974fa2de57a4d3922834229ea3bd4414a8"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings-pages/profiles.ts",
+        "state": "present",
+        "sha256": "e24b1fb314072f8af048e876208c9b640e188d0e1725837500331a578ec9f261"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
   },
   "§app.settings-dialog/save-bar": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "7b7f1d92adc0e2e499031000f46a59fb52d29bd782965ac99a35a25b01f07dca",
-    "wordsSha256": "f7c556ebcf076c731b4695150f5b96390f1a926a87b24764f78268967707606f",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "9e4fd04752cd3bd807b1f1665b94590ee96ba2661fe1f4970ef1940f142be168",
+    "wordsSha256": "0e3d9ecc27222e819d24abc4907206f94e5644c684472bf64bf4c471511d32d9",
     "files": [
       {
         "path": "pi-config/extensions/mode/align-worker-card.ts",
         "state": "present",
-        "sha256": "c0b5bb3bd8f9a4e7fe5d10fee5767e079407319f7d028f18dfb81eb41c7b04a3"
+        "sha256": "2f175d6ba5d164c0cd11f87bd61823cdcc0cfc262df9b659f1567d72a7323c4b"
       },
       {
         "path": "scripts/e2e/settings-footer-save.mjs",
         "state": "present",
-        "sha256": "56fbd4cbfe4e5e1b0a26c809fbbf892b0e77ecd9716ffaa44d4a626f66a48119"
+        "sha256": "18c4d84fb2ad9dab37b3c7ea93ea9bf5fff90c281858a96c299ef70a842b0e8a"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/settings-browser.integration.test.ts",
         "state": "present",
-        "sha256": "d67f16feeb1afaabb505e4af89634515c06822669032ea0a44b70ad8e7d96154"
+        "sha256": "be35d5a2ec334b8f7fe7bf79338f548ace5440c07a4e258c9ca4e6355701d025"
       },
       {
         "path": "server/settings-roundtrip.integration.test.ts",
         "state": "present",
-        "sha256": "e9060ef6e0457d83693a6661387c517f64278de4631a4f9d1c762b9406d9d769"
+        "sha256": "8f42adffd89cd7af2f9c1508f8e952717d2a387a6ef4f68bf2c6b7c0bcb25a9b"
       },
       {
         "path": "server/web-settings.test.ts",
@@ -394,142 +1749,142 @@
       {
         "path": "server/web-settings.ts",
         "state": "present",
-        "sha256": "e2d050abc2132fb80dd10f05138a1f5e64cac9fb6a700b68be77a79e7e98da95"
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
       },
       {
         "path": "src/components/AlignmentSettings.tsx",
         "state": "present",
-        "sha256": "986ab7330bcfb3f67859b59b58afdf196cb905a81d72c6eb2030452cde380612"
+        "sha256": "1c9413516aa7aae9f6af211fc4cf556c498bb321f022e94ad20d328fe716b8b0"
       },
       {
         "path": "src/components/BatonSettings.tsx",
         "state": "present",
-        "sha256": "ab5db4d5d9683ea057dadc4e9577fc13c85d9cf7d5ee0db6e9ec1bd021c8d5ac"
+        "sha256": "7ef94fe32d899650d953206f2eb8987e21dc86af5f0bfb47dba6beb8c54ea3a4"
       },
       {
         "path": "src/components/DecisionSettings.tsx",
         "state": "present",
-        "sha256": "963e3733c2f89ea3c6437f19e57c07f9c476ab84a54673a6c7732dacf74157a5"
+        "sha256": "d71dc58ada8ebd8c1e3bf24ade72ff219199e0ffdff186699662cbb8a1be43f7"
       },
       {
         "path": "src/components/KeyboardSettings.tsx",
         "state": "present",
-        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+        "sha256": "442dca35eb31ce4648b54abf9e00483ecd2b99c76dee56861f6b5a731b9f0758"
       },
       {
         "path": "src/components/MeshSettings.tsx",
         "state": "present",
-        "sha256": "7b971a078fe759109b678584edb7220b0a88865a82af4db6906facbc319da800"
+        "sha256": "19c5f38b98969cdbfbd4ec9a8fd108b3c63fc76abd42e612ffb1859b1a3ca6d8"
+      },
+      {
+        "path": "src/components/NotificationsSettings.tsx",
+        "state": "present",
+        "sha256": "45a51498380ff296e77fd35051ed85fe8bcc88e9c08dc9aee18a825194cff140"
       },
       {
         "path": "src/components/OverseerSettings.tsx",
         "state": "present",
-        "sha256": "a93cfbad2588975cbbc9aecf5a7df12148815f4f5bfbdae834ca3bfbcdb893b5"
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
       },
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "9e09bd349c4030fc2674aef78b5c995ab54eea735d7f14afd768c61da4f64363"
-      },
-      {
-        "path": "src/components/PushSettings.tsx",
-        "state": "present",
-        "sha256": "9c8fa68e5d33196bcf3701c1039fb61ca4d4b06447abade7f83eb9338b7a6961"
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
-        "path": "src/components/SubagentProfilesSettings.tsx",
+        "path": "src/components/SummariesSettings.tsx",
         "state": "present",
-        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
-      },
-      {
-        "path": "src/components/SummarizerSettings.tsx",
-        "state": "present",
-        "sha256": "b8c47ff90bc3e633aaa7df5f176823273dbdcef6258e6cd0d048cbb549d8059a"
-      },
-      {
-        "path": "src/lib/alignment-draft.test.ts",
-        "state": "present",
-        "sha256": "b69a52d2456bf02000802e61eeeab17fabed431d893e2e6922d2554595b1d21b"
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b"
       },
       {
         "path": "src/lib/alignment-draft.ts",
         "state": "present",
-        "sha256": "6aa775433ce39f568d2a0d22ccfc3b34c4c60bcd256d2d08f3ca3a67a894d018"
+        "sha256": "178f0807cee14c11c7276b6b8254ab89f203154ba4ef464f271509206c051edf"
       },
       {
         "path": "src/lib/baton-settings-draft.ts",
         "state": "present",
-        "sha256": "159e54be606ad7d2cedc6312bf54ade6bb8e73d0063480e62db7853b1e63f34b"
+        "sha256": "7138019662f431b2945723fa9f526b90f83867cbf929c5b399d470ed2610c813"
       },
       {
-        "path": "src/lib/decision-draft.ts",
+        "path": "src/lib/decisions-draft.ts",
         "state": "present",
-        "sha256": "cb9ab42be7e3ecd9ddd58b69b3118f5c29b514dd5e181ce91dca2454a223e0cb"
+        "sha256": "47378a44c9c0dfc0f9077f7f5f36f6992c4cf6097d505b28142f531e10a2443e"
       },
       {
         "path": "src/lib/experimental-draft.ts",
         "state": "present",
-        "sha256": "21b1db713c35917c8d87faddefa1c9e22921038313ed1be595b5a75b2849f942"
+        "sha256": "1987e21d524f62c5c49655d195a40a2eff7183f023073c4928285bd7f8bbbc1f"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "413147e7427b43ed6f8bdf86d7ba35ab007455dccef7089c55e530219e20da93"
       },
       {
         "path": "src/lib/mesh-draft.ts",
         "state": "present",
-        "sha256": "275034cad880e23ec1d918f17160455f43b13f4401b4a14680ce66eb5ac746ed"
+        "sha256": "2763b162a13233347bd6f03fd7856e68b83bbfef80c0d739a8003c33755ffc3a"
       },
       {
-        "path": "src/lib/model-policy-draft.ts",
+        "path": "src/lib/models-draft.ts",
         "state": "present",
-        "sha256": "476237de4f7527fa4e1654ec17aafc2e65cf27856e2b432680a233c543681221"
+        "sha256": "7fd42d6fb550d8c27ba53cf73e57d1decc6a7ada25aa027c2d640ff6ebb23670"
+      },
+      {
+        "path": "src/lib/notifications-draft.ts",
+        "state": "present",
+        "sha256": "f7e2ce51facdf9c3a93a723d83856ee6ccd83922b8c4cb6ae5affc46d35065d2"
       },
       {
         "path": "src/lib/overseer-draft.ts",
         "state": "present",
-        "sha256": "129bbb0db7d80c827a9426bff52dc80c28ab3e8ffdbc1e5b1f89eac2a6d3a044"
+        "sha256": "50f3ab93444d5406070641758252ff87f2bd186cc9c72c8f230c666ecae76475"
       },
       {
         "path": "src/lib/profiles-draft.ts",
         "state": "present",
-        "sha256": "f0e5cd106acb65393b47601357a270f0ed962cfecec9e55e0df3fdacf9618d66"
+        "sha256": "8f178bfe0bd4f8568213bf41df5023a456d3853fd358234e97e85427669dfbbb"
       },
       {
-        "path": "src/lib/push-draft.ts",
+        "path": "src/lib/settings-draft-late.browser.test.ts",
         "state": "present",
-        "sha256": "874de6da3e6addbcabe5ca10d348d085800789e13aa62532d47784df1bec8af3"
+        "sha256": "a6b8b99224dbdfd055deedb1e5f77725aa3b9461c1845d603c9fc54cbabe53b0"
       },
       {
         "path": "src/lib/settings-draft.test.ts",
         "state": "present",
-        "sha256": "dbefaa352040029db52ee7599206dc6496bd2ab25a053c20931ff47f225829dd"
+        "sha256": "68cfb511efb71eb6d3f131a96b6e1050a88c276fb2fc9895c7da478d16a8e6b5"
       },
       {
         "path": "src/lib/settings-draft.ts",
         "state": "present",
-        "sha256": "cee344502c0067d7459effbdde7f1e4f7353c255958723ec466ede242ed0415e"
+        "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
       },
       {
         "path": "src/lib/settings-forms-roundtrip.test.ts",
         "state": "present",
-        "sha256": "ad839ea89caef45ab23d09e897bebb30e0078aaf9fffe223c5dc480c0911ea91"
+        "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
       },
       {
         "path": "src/lib/settings-save-all.test.ts",
         "state": "present",
-        "sha256": "cbe7ebb0f1bba809b6d063b27bb5dd6fc9dab0753fcb4c2a791f7b6c8fd9daa0"
+        "sha256": "008fe42a6cb759518c273ef9f804abf2862f6126afd42e6a2716c0a41f808aab"
       },
       {
         "path": "src/lib/subagent-profiles-draft.test.ts",
         "state": "present",
-        "sha256": "8f74da6d877481f8f1a023b0d89b7822601dcb18637bd0fb06ec3b780283906b"
+        "sha256": "b279aed756a435ce4d71ae8476a1f352be4d287e26e15d476f7edb1f6f95bf00"
       },
       {
         "path": "src/lib/subagent-profiles-draft.ts",
@@ -537,51 +1892,2596 @@
         "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
       },
       {
-        "path": "src/lib/summarizer-draft.ts",
+        "path": "src/lib/summaries-draft.ts",
         "state": "present",
-        "sha256": "dc8eaa739481303cf8185b3fad0c4fe3aebe30c7738fe892d65e23841bd74584"
+        "sha256": "c12bb462c88587bbbc1030bfb55e51af6603ac938ad2ecc0f5cc3de19684b2a6"
       },
       {
         "path": "src/lib/summarizer-form.ts",
         "state": "present",
-        "sha256": "3718bd9956630beb1790a021ab84c78fbe9cd61ed66c9fe6276ebde3b42c9237"
-      },
-      {
-        "path": "src/lib/updates-draft.ts",
-        "state": "present",
-        "sha256": "5da1ba3203fed45d07824fc375cc5db8df4de7584bca45938cac3017c5b0e199"
+        "sha256": "a5c7519516fe3e8d28b829ca30d697115252d7787f1c6180ca027be2169ce581"
       }
     ],
-    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Keyboard tab saves each change through saveKeyboardSets and stages nothing for the dialog's footer (KeyboardSettings.tsx, SettingsDialog.tsx). Master's Experimental text was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: Reset, Reset All Keys, Undo and New Set in Settings → Keyboard each saved on the spot."
+    "note": "Partial saves: every form says \"Your other changes were saved.\" after the reason (Kit 184, the user's q14), closing the earlier disagreement; checked against src/components/form/page.tsx saveFailedBody and src/lib/settings-kit/action-state.ts at 7fc52f0bf; Kit desk reviews and review screen-profiles.md (PASS at e4fbe2552)."
   },
-  "§app/settings-dialog": {
+  "§app.settings-dialog/screen-head": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "b4c580abbac07e4040895821188092e70a4bdaef07fbda81128e0dc92ce394d3",
-    "wordsSha256": "1288b5d74f532f20a3b7fd5b5a7c49137ea7621d460bc3e04131f9be68d6ff28",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "390c4687adccc4abe93f55903c489b8308c122ff3828222330ec2c4eb75f90f7",
+    "wordsSha256": "e0d0a16978e070a592ff20a58897ec592619d6ce5366fda20098883074c215fa",
     "files": [
       {
-        "path": "src/components/SearchSettings.tsx",
+        "path": "src/components/SettingsDialog.css",
         "state": "present",
-        "sha256": "f6832150c1e8228960908c2e4bafd9e09d600146cae954b6793ffb558a32035e"
+        "sha256": "8f755bf5c12bbbfa47ffc80f09bb03766e4cce087f276e080bd8b30a906dff60"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/settings/screens.tsx",
+        "state": "present",
+        "sha256": "f32e36a0c5ca9ad53e6283d7067cb410491ab3a78cf32d608346c88b8a9df943"
+      },
+      {
+        "path": "src/lib/settings-kit/section-where.ts",
+        "state": "present",
+        "sha256": "6d3f6072a0f284d8ac718c65131926f93dedac7968d34ffd03d480564405e100"
+      },
+      {
+        "path": "src/lib/settings/frame-draws.ts",
+        "state": "present",
+        "sha256": "8d1904f2a8e60d3725488788eb9177a044800c4a86922695f29ea8424dfd9b5d"
+      },
+      {
+        "path": "src/lib/settings/screen-scope.test.ts",
+        "state": "present",
+        "sha256": "250030f88fcacf67d5ef54a4229e80c2fc11d47b637a7a4dc6244bab82473035"
+      },
+      {
+        "path": "src/lib/settings/screen-scope.ts",
+        "state": "present",
+        "sha256": "40deafaea88c2987212cd7410e47b96be440c4c09cc380dd44363143d70523f7"
+      },
+      {
+        "path": "src/lib/settings/where-when.test.ts",
+        "state": "present",
+        "sha256": "5ede0f609b7a08b7ea8e6e780d342f43aeff3088c6abe7cf6aa79a139390f453"
+      },
+      {
+        "path": "src/lib/settings/where-when.ts",
+        "state": "present",
+        "sha256": "3a594cc83cb5defc6c50f84d12283542ac9ce9d7ee20a4023bbffba1561309c6"
+      }
+    ],
+    "note": "Frame team prose (FR-8: only drawn settings decide the head) checked against src/lib/settings/where-when.ts, screen-scope.ts and frame-draws.ts at 1c6450662; decisions q12 and FR-8 recorded; reviews frame-fr1.md, frame-fr3.md."
+  },
+  "§app.settings-dialog/screen-loading": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3f676dcfd37b5c8ba384a933cd6b39f09ebe4bbd18cf65b2df202811c8f6e1d8",
+    "wordsSha256": "c90ff30f77dbe2ca4c5b7fed0769194441624f3c18eee2d6ab1570f2c50bd178",
+    "files": [
+      {
+        "path": "scripts/bundle-size.test.ts",
+        "state": "present",
+        "sha256": "a889509f47256830e91714a5983d6b25f695b004d22290d068f55d330dc9ab44"
+      },
+      {
+        "path": "scripts/bundle-size.ts",
+        "state": "present",
+        "sha256": "24f75c5c9c0e622d3b54ff48d5cd16208ffba6d8b4c56c217d0e94af349c2867"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/SettingsFind.tsx",
+        "state": "present",
+        "sha256": "60d2094ef9f4282ab4d5a36b48df803aac80de33066a08a531a1f3ceb6586450"
+      },
+      {
+        "path": "src/components/settings/AccountsScreen.tsx",
+        "state": "present",
+        "sha256": "e47b08004bf897a5a988018f18c9da289fe370933888ce04d694373f374baede"
+      },
+      {
+        "path": "src/components/settings/screens.tsx",
+        "state": "present",
+        "sha256": "f32e36a0c5ca9ad53e6283d7067cb410491ab3a78cf32d608346c88b8a9df943"
+      },
+      {
+        "path": "src/lib/settings/chunk-cache.test.ts",
+        "state": "present",
+        "sha256": "3b0177fa44197b604c95b484ef49c1c7ab1e8dfe114488a7374e0f8f04f9a77b"
+      },
+      {
+        "path": "src/lib/settings/chunk-cache.ts",
+        "state": "present",
+        "sha256": "b28ccb30fd6bb169527c1ee4369f4f674c3437e62ade656469f352cdaa16dd31"
+      },
+      {
+        "path": "src/lib/settings/chunk-state.browser.test.ts",
+        "state": "present",
+        "sha256": "f36c8ef50e113639ebd62eb91f5b7c08de6aadac2dbccc91ede14729a1d92a02"
+      },
+      {
+        "path": "src/lib/settings/chunk-state.ts",
+        "state": "present",
+        "sha256": "f253cd033c641243c1c88817af9f26ca5a978c4b345e9237654ba1f298e8176a"
+      },
+      {
+        "path": "src/lib/settings/find-label.ts",
+        "state": "present",
+        "sha256": "0399136971c6d7ec08ef8ba1be97686f10a12ca1cc9c2799aa22ea8a8dcc24f6"
+      },
+      {
+        "path": "src/lib/settings/screen-scope.ts",
+        "state": "present",
+        "sha256": "40deafaea88c2987212cd7410e47b96be440c4c09cc380dd44363143d70523f7"
+      },
+      {
+        "path": "src/settings-first-path.test.ts",
+        "state": "present",
+        "sha256": "9793c09fa40da9a31a7250ef36e2f894c52ed3ed69c17d5940a749bca6bb39aa"
+      },
+      {
+        "path": "vite.config.ts",
+        "state": "present",
+        "sha256": "186cdcdf67b7747b46ee9ae29239a770f57ee9f14ffc8c575fa9160636aa46fd"
+      }
+    ],
+    "note": "Page size is report-only by the user's ruling (decision recorded), only the first load blocks; checked against scripts/bundle-size.ts (FIRST_LOAD_LIMIT fails the build, Settings sizes warn) at 7fc52f0bf."
+  },
+  "§app.settings-dialog/section-addresses": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "991b0929b00c653bacf08d1bb5780eae2ee888a8479554463dcf9c78029c3240",
+    "wordsSha256": "5c1fb7179373cfea2525097b316154dcb5975c69a5b649ec38c1e5a8dc0f6821",
+    "files": [
+      {
+        "path": "shared/settings/parity/ways.json",
+        "state": "present",
+        "sha256": "6ec8f721f895068a897dacda183063b2ecd3acb4396aa487dbaab040ae55b0b4"
+      },
+      {
+        "path": "shared/settings/ways.ts",
+        "state": "present",
+        "sha256": "68abea1929ad46d002088522e8d1da958ad188763eabbb8f6d9ca7a58e9f72e7"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
-        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
       },
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/address.test.ts",
+        "state": "present",
+        "sha256": "a3182bd1559c0ec281da7bcdb949e85f73fa92d18187d48622073b77af0664a0"
+      },
+      {
+        "path": "src/lib/settings/address.ts",
+        "state": "present",
+        "sha256": "4c9093ec64948ecb76690124467a5584baa3dd66ecbdfb91dea189fd54f4792d"
+      },
+      {
+        "path": "src/lib/settings/find-app.test.ts",
+        "state": "present",
+        "sha256": "11eb35afd706603017a3bc15a664186bfad089868c6c47d997d3c4d7e7fb37cc"
+      },
+      {
+        "path": "src/lib/settings/kit-drawn.test.ts",
+        "state": "present",
+        "sha256": "ac1aa499af62da5a8af01c523ef03cda7209f72f6b9a699b64cb167d7548e9c0"
+      },
+      {
+        "path": "src/lib/settings/kit-drawn.ts",
+        "state": "present",
+        "sha256": "4464a9bc05b3ce0d40127ce5e7105e8bde935565b84982199bb73f8d9c770b01"
+      },
+      {
+        "path": "src/lib/settings/page-sections.test.ts",
+        "state": "present",
+        "sha256": "8649532d11998f7ffdeec0723cc11b2eb3e292f140cde1a3bd69f18f864927d4"
+      },
+      {
+        "path": "src/lib/settings/page-sections.ts",
+        "state": "present",
+        "sha256": "432b45e471ba47f1af3caa6427f96bb7fff4973dc34b630d27b7787b04aea57c"
+      },
+      {
+        "path": "src/lib/settings/read-settings-facts.ts",
+        "state": "present",
+        "sha256": "3148acb812fd68dd35c5fb54d38922eec3cd7f3914e5339e236153a2e4c3a9ae"
+      },
+      {
+        "path": "src/lib/settings/ways-in.test.ts",
+        "state": "present",
+        "sha256": "ffe9531885ebd846e47da223e4a60a135e87d3eacc4266d450a5187a5163bd12"
       }
     ],
-    "note": "Read at e4780a75c: SETTINGS_TABS in src/lib/settings-nav.ts has search after mcp-servers and keyboard after themes (22 tabs); SettingsDialog.tsx renders KeyboardSettings for it."
+    "note": "Every screen gives every section its page lists, and General's Server, the Overseer's Limits and a profile's Spec writer open as before; checked against src/lib/settings/page-sections.ts and kit-drawn.ts at 7fc52f0bf. Profiles' Starts link leaves focus on the rail tab (review screen-profiles.md N2): listed as a disagreement."
+  },
+  "§app.settings-dialog/summaries": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "533ecb7224ed6f3faa869ea899c2ee4524ad01be7afc1471c7f448b0e29b8948",
+    "wordsSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91",
+    "files": [
+      {
+        "path": "pi-config/extensions/topic-outline/claude-cli.test.ts",
+        "state": "present",
+        "sha256": "de2bfc5681520d65cbf1cad8c2524cf302ec1b362e85e8e1405b5b66180dc683"
+      },
+      {
+        "path": "pi-config/extensions/topic-outline/config.ts",
+        "state": "present",
+        "sha256": "454182fcca0a411eb773cf5a8d32ac295f44addaa2b1670a4ca443ea5d88ab8d"
+      },
+      {
+        "path": "server/session-titles-settings.test.ts",
+        "state": "present",
+        "sha256": "f4274e65b862b2c05d5d19f4a58ad87889ff099483d48d367766a20ab194724d"
+      },
+      {
+        "path": "server/session-titles-settings.ts",
+        "state": "present",
+        "sha256": "7586764078c4fd962578aa0308e95110ab2142204959b3cfb4b4d01e8247daa9"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "server/topic-outline-settings.test.ts",
+        "state": "present",
+        "sha256": "22d3cbc8164ba0e339f7ca5cda74ad0c309f14385ab4b1846a1be97f03fbc87f"
+      },
+      {
+        "path": "server/topic-outline-settings.ts",
+        "state": "present",
+        "sha256": "8e30e84aa624704f25f82da0ff45c8b9a09397ec921b528cac6af3d26085f653"
+      },
+      {
+        "path": "shared/session-title-limits.ts",
+        "state": "present",
+        "sha256": "63e8c8e8b5c9bb784c83a5ac60a5cd6e44c672f8c12f87e3b746caf169457d95"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/SummariesSettings.tsx",
+        "state": "present",
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/auto-title.ts",
+        "state": "present",
+        "sha256": "f6a0a2a0b67bcfb9a6d78a61595b6dc51199bc34c99fc797855b8cc2a07d9fdc"
+      },
+      {
+        "path": "src/lib/session-title-settings-form.ts",
+        "state": "present",
+        "sha256": "02ced31ecd1494e0e773102c2972c7474e92bf97dff26369a219088adaa02915"
+      },
+      {
+        "path": "src/lib/settings-draft.ts",
+        "state": "present",
+        "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
+      },
+      {
+        "path": "src/lib/settings/pages/summaries.ts",
+        "state": "present",
+        "sha256": "74ffbc879fa171f0f3740ce84c07c3957b99db2f8d285074c9e28e5b74b0ce65"
+      },
+      {
+        "path": "src/lib/summaries-draft.ts",
+        "state": "present",
+        "sha256": "c12bb462c88587bbbc1030bfb55e51af6603ac938ad2ecc0f5cc3de19684b2a6"
+      },
+      {
+        "path": "src/lib/summaries-state.ts",
+        "state": "present",
+        "sha256": "52700a8b3372154d985e214fc936785906ddafc7e8accdd2657319950af9be39"
+      },
+      {
+        "path": "src/lib/summarizer-form.ts",
+        "state": "present",
+        "sha256": "a5c7519516fe3e8d28b829ca30d697115252d7787f1c6180ca027be2169ce581"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-summaries.md."
+  },
+  "§app.settings-dialog/themes": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "60cafdb2290097f46889cabaf21b77ac7eb50a8a9826ecb5d47f6d617173933c",
+    "wordsSha256": "c474d7425af77fb681a083a0aa449d1e3222a6d6386bcabdf91277f11b1d56d0",
+    "files": [
+      {
+        "path": "shared/theme.ts",
+        "state": "present",
+        "sha256": "aba521349045682c7599c85762c00688054facb2dde94707dae493de0559b0a4"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/ThemesSettings.css",
+        "state": "present",
+        "sha256": "a74c5e779c0a5543a3a83e1d1339b1c06385a9aed28636302477e892bfd189c1"
+      },
+      {
+        "path": "src/components/ThemesSettings.tsx",
+        "state": "present",
+        "sha256": "2345a31a55d412ae8ce9e136d8768aa998b53172885c7e148d7e722603687a1e"
+      },
+      {
+        "path": "src/components/TypographySection.tsx",
+        "state": "present",
+        "sha256": "c5246ad7449e027350e62fcb7f43d1420cbe53c3be74a015fd1c1db2869b9259"
+      },
+      {
+        "path": "src/lib/settings/pages/themes.ts",
+        "state": "present",
+        "sha256": "ebd690bd54231f00ef31c46cca051d23f081bb53c7b9c514fb66b5bacf48b07f"
+      },
+      {
+        "path": "src/lib/theme-prepaint.ts",
+        "state": "present",
+        "sha256": "79745a288e5143fed608ff21f4885514b0372219962ceedb7c727eb333d52615"
+      },
+      {
+        "path": "src/lib/theme.ts",
+        "state": "present",
+        "sha256": "02c68dfa68b857580853bd67690aa7144dc9db689ed55579c2ac77bde8c56089"
+      },
+      {
+        "path": "src/lib/themes-screen.tsx",
+        "state": "present",
+        "sha256": "c71fa11b25447c2ded4494c410b5119abacb20d99315b3b5ec9b6946f762a472"
+      },
+      {
+        "path": "src/lib/themes-source.ts",
+        "state": "present",
+        "sha256": "981d0b9854e86ad1f80e0d1ac2b1feee19401aa8d8b66f129f0a5819afba1972"
+      },
+      {
+        "path": "src/lib/typography.ts",
+        "state": "present",
+        "sha256": "0008e6c95ebfccf682019217c6ce5a61112930e4ed648dc18354a7591a727141"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-themes.md."
+  },
+  "§app.settings-dialog/toggle-target": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "5251e9595157f4db5e2608e65ddcbc8f3ebdb04232c1ecd5c91159c2df1bc3a8",
+    "wordsSha256": "acc7c5a15806f1367f07646a1c7f9ed6e477cfe1ed7f3610d76ce68c37272dc1",
+    "files": [
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+  },
+  "§app.settings-dialog/voice": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "70c5543ec950a332e4ef04b49cc512c13e1c80dfa0871b179f7fe1e40d0ce620",
+    "wordsSha256": "043b8aa3391200a28c21dbeb461c1529e31dfe34951fd0edbf7316a01850d79a",
+    "files": [
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "060994ec34986dcb1bd57e38391be5a105afb375fc8437588fe5f82b57ff06cc"
+      },
+      {
+        "path": "scripts/voice.ts",
+        "state": "present",
+        "sha256": "526055336c220e272ef26739d8ccdf113dba2b73f54c69385183d5b3b9b52202"
+      },
+      {
+        "path": "server/voice/download.integration.test.ts",
+        "state": "present",
+        "sha256": "e5d173096ddc71d443c6de2f20b948929605b71f9c0e2f2187196692f0c271e1"
+      },
+      {
+        "path": "server/voice/download.test.ts",
+        "state": "present",
+        "sha256": "3cebdded7681eb4f068ed072c014a739600d28bc4879463b5f2ca31245cb678a"
+      },
+      {
+        "path": "server/voice/download.ts",
+        "state": "present",
+        "sha256": "fc998f23ad54c2bf9d95843df0c53ad13b925c2ff337e894f7f51935f336cb52"
+      },
+      {
+        "path": "server/voice/install.integration.test.ts",
+        "state": "present",
+        "sha256": "3e7c4fb6a20bf90d07d6b40368fbdb4c4a5fe1ac5fd90c9112f9c2013e387348"
+      },
+      {
+        "path": "server/voice/install.test.ts",
+        "state": "present",
+        "sha256": "51cfcf5c6833bd9187fb0d37beee0415e28200e2f066f7ee672ea10ee7f2ee03"
+      },
+      {
+        "path": "server/voice/install.ts",
+        "state": "present",
+        "sha256": "750e1a431c981bef3f9691dfba312ca53fb7be60c5b3c6168dd613e6c21b0c2c"
+      },
+      {
+        "path": "server/voice/models.ts",
+        "state": "present",
+        "sha256": "f78b7078bfe80704f0dd7e4eae434e9737f0fc13fa1807704264ff0ad0fe39a5"
+      },
+      {
+        "path": "server/voice/pins.ts",
+        "state": "present",
+        "sha256": "199829ebf22b25593955a5284ea0d708cfdb157547d2b9b6c58a5432881fd45f"
+      },
+      {
+        "path": "server/voice/platform.test.ts",
+        "state": "present",
+        "sha256": "45197bb197b7b079e4c178d07979116405dd2d7340d67fc103a657a6399f149a"
+      },
+      {
+        "path": "server/voice/platform.ts",
+        "state": "present",
+        "sha256": "4afe25f000d464879718c614099b7ee792479c0391356c67f41b165a052e342e"
+      },
+      {
+        "path": "server/voice/selftest.wav",
+        "state": "present",
+        "sha256": "e1f537ba1fa73e50d7938ee293d093c914627acaf911c282822a775e39952795"
+      },
+      {
+        "path": "server/voice/service.ts",
+        "state": "present",
+        "sha256": "5327d44b2822a4fdc574bab5fda0dc7143bd1ecf9896413eb8a6699ed0d96731"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/VoiceSettings.tsx",
+        "state": "present",
+        "sha256": "2b27611075e27e0bed684fae5d8ac62720866d994be8dad7345802dda0d7725f"
+      },
+      {
+        "path": "src/components/VoiceSetup.tsx",
+        "state": "present",
+        "sha256": "37ffb69e6a225313040e1ff703ec9fc5dc8137f3d421cc516d33abce33a60b86"
+      },
+      {
+        "path": "src/components/VoiceSheet.tsx",
+        "state": "present",
+        "sha256": "42cf8b986537e511db7345610cb2c62ec0c911668f65c2e1a3730059a55d0358"
+      },
+      {
+        "path": "src/design/voice.css",
+        "state": "present",
+        "sha256": "81deb83a5005f35a5f322f4c904b78b89c73f2b71b57eaf3ad0ad4a9447df2ee"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/voice.ts",
+        "state": "present",
+        "sha256": "b2fb6cbddfbc7ea0cd1a27215ff4ffa4b1160581bd9f274a10a0da5ad7470aab"
+      },
+      {
+        "path": "src/lib/voice-screen.tsx",
+        "state": "present",
+        "sha256": "90306d7edb371baed34a1e681f16e46779f042f13f61f33c1062b42bdf1fe363"
+      },
+      {
+        "path": "src/lib/voice/format.ts",
+        "state": "present",
+        "sha256": "f9059a587f68b7c72ff80fc8129f407df185809ac16ce1e3340462081a1143e8"
+      },
+      {
+        "path": "src/lib/voice/status.ts",
+        "state": "present",
+        "sha256": "d311e563a3e4e665fff30797faa1c6f8aa68a58737cf4f152d269a51daeb5e53"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-voice.md."
+  },
+  "§app.settings-dialog/voice-calibration": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "31819c1ed4c6b3c461552c6c387171fae8fa245d2f246ffb6d165cb2b5dee19c",
+    "wordsSha256": "63079f3c5b52af0d8422155f5659e2645e3a3a90fda8782ef4e02b20c53031f3",
+    "files": [
+      {
+        "path": "server/voice/calibration.test.ts",
+        "state": "present",
+        "sha256": "a4eb2801cff23176829263fb77e308c2d4d95dc2c55f2960fbc8390f7b95d054"
+      },
+      {
+        "path": "server/voice/calibration.ts",
+        "state": "present",
+        "sha256": "48c886ec2fd95545c135c48af51da93793da65aa9f3d4c9cb12409558ae8b85c"
+      },
+      {
+        "path": "server/voice/fake-whisper-test-fixtures.ts",
+        "state": "present",
+        "sha256": "0a4643daf3ba6ac2b481172d3e1ae32fdd3ad01767d0bfb8c6efd1d12961fc6c"
+      },
+      {
+        "path": "server/voice/service-devices.integration.test.ts",
+        "state": "present",
+        "sha256": "ab5715e534f7e11e659a0b47e6bb4195d830c186932badf504b69a0cfc77633f"
+      },
+      {
+        "path": "server/voice/service-devices.test.ts",
+        "state": "present",
+        "sha256": "04f3289363956ce2da46c3903f7e6213cc80f5cf1ad479f12073e1495c7ed058"
+      },
+      {
+        "path": "server/voice/service.ts",
+        "state": "present",
+        "sha256": "5327d44b2822a4fdc574bab5fda0dc7143bd1ecf9896413eb8a6699ed0d96731"
+      },
+      {
+        "path": "server/voice/voice-devices-test-fixtures.ts",
+        "state": "present",
+        "sha256": "e0f4bcdadb70f7aacd66a8393716abfe80fb74fd0927d618999d8d30aafe9084"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/VoiceSettings.tsx",
+        "state": "present",
+        "sha256": "2b27611075e27e0bed684fae5d8ac62720866d994be8dad7345802dda0d7725f"
+      },
+      {
+        "path": "src/components/VoiceSetup.tsx",
+        "state": "present",
+        "sha256": "37ffb69e6a225313040e1ff703ec9fc5dc8137f3d421cc516d33abce33a60b86"
+      },
+      {
+        "path": "src/components/VoiceSheet.tsx",
+        "state": "present",
+        "sha256": "42cf8b986537e511db7345610cb2c62ec0c911668f65c2e1a3730059a55d0358"
+      },
+      {
+        "path": "src/design/voice.css",
+        "state": "present",
+        "sha256": "81deb83a5005f35a5f322f4c904b78b89c73f2b71b57eaf3ad0ad4a9447df2ee"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/voice-screen.tsx",
+        "state": "present",
+        "sha256": "90306d7edb371baed34a1e681f16e46779f042f13f61f33c1062b42bdf1fe363"
+      },
+      {
+        "path": "src/lib/voice/format.ts",
+        "state": "present",
+        "sha256": "f9059a587f68b7c72ff80fc8129f407df185809ac16ce1e3340462081a1143e8"
+      },
+      {
+        "path": "src/lib/voice/voice.test.ts",
+        "state": "present",
+        "sha256": "be98524c674755af866469cb0db23d0344fa4acb5c9c028d24781933d3a3be57"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-voice.md."
+  },
+  "§app.settings-dialog/voice-clip-check": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "80f0e03c9d8261d0f92009c18fbe769d001b3f33ea4c0712441787c293041164",
+    "wordsSha256": "01003d6aafeb4466066ae5696482fb027a5755aa94c917006e25d3aa330cd8fd",
+    "files": [
+      {
+        "path": "server/voice/calibration.ts",
+        "state": "present",
+        "sha256": "48c886ec2fd95545c135c48af51da93793da65aa9f3d4c9cb12409558ae8b85c"
+      },
+      {
+        "path": "server/voice/wav.test.ts",
+        "state": "present",
+        "sha256": "c89abc4b3b68a55108fc25ad13946a4b1969b968881c8ccfacd4891084f0047a"
+      },
+      {
+        "path": "server/voice/wav.ts",
+        "state": "present",
+        "sha256": "b669c78cc6c81dc0c3c705a57c7b065681433a274549dc4e1fe387cbd238ac5a"
+      },
+      {
+        "path": "src/components/VoiceSettings.tsx",
+        "state": "present",
+        "sha256": "2b27611075e27e0bed684fae5d8ac62720866d994be8dad7345802dda0d7725f"
+      },
+      {
+        "path": "src/components/VoiceSheet.tsx",
+        "state": "present",
+        "sha256": "42cf8b986537e511db7345610cb2c62ec0c911668f65c2e1a3730059a55d0358"
+      },
+      {
+        "path": "src/lib/voice-screen.tsx",
+        "state": "present",
+        "sha256": "90306d7edb371baed34a1e681f16e46779f042f13f61f33c1062b42bdf1fe363"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-voice.md."
+  },
+  "§app.settings-dialog/voice-models": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "da6c010a59555318217dd357ff607b8247ec9f7470b7725a5dd8c432f960548d",
+    "wordsSha256": "0714a419f2784a90b3471f38dc23c742971da735624eccdfefaa0e405fb652e5",
+    "files": [
+      {
+        "path": "scripts/voice.ts",
+        "state": "present",
+        "sha256": "526055336c220e272ef26739d8ccdf113dba2b73f54c69385183d5b3b9b52202"
+      },
+      {
+        "path": "server/voice/download.ts",
+        "state": "present",
+        "sha256": "fc998f23ad54c2bf9d95843df0c53ad13b925c2ff337e894f7f51935f336cb52"
+      },
+      {
+        "path": "server/voice/fake-whisper-test-fixtures.ts",
+        "state": "present",
+        "sha256": "0a4643daf3ba6ac2b481172d3e1ae32fdd3ad01767d0bfb8c6efd1d12961fc6c"
+      },
+      {
+        "path": "server/voice/install.ts",
+        "state": "present",
+        "sha256": "750e1a431c981bef3f9691dfba312ca53fb7be60c5b3c6168dd613e6c21b0c2c"
+      },
+      {
+        "path": "server/voice/models.test.ts",
+        "state": "present",
+        "sha256": "e56a67423d2be38396dbca4fe50e0506a981057612023c318fe0ff4771029385"
+      },
+      {
+        "path": "server/voice/models.ts",
+        "state": "present",
+        "sha256": "f78b7078bfe80704f0dd7e4eae434e9737f0fc13fa1807704264ff0ad0fe39a5"
+      },
+      {
+        "path": "server/voice/pins.test.ts",
+        "state": "present",
+        "sha256": "c4972f1026c44a714fcfa132c2b00c7b0e8beaa2777c5d507e61907ee3488933"
+      },
+      {
+        "path": "server/voice/pins.ts",
+        "state": "present",
+        "sha256": "199829ebf22b25593955a5284ea0d708cfdb157547d2b9b6c58a5432881fd45f"
+      },
+      {
+        "path": "server/voice/service-devices.integration.test.ts",
+        "state": "present",
+        "sha256": "ab5715e534f7e11e659a0b47e6bb4195d830c186932badf504b69a0cfc77633f"
+      },
+      {
+        "path": "server/voice/service-devices.test.ts",
+        "state": "present",
+        "sha256": "04f3289363956ce2da46c3903f7e6213cc80f5cf1ad479f12073e1495c7ed058"
+      },
+      {
+        "path": "server/voice/service.ts",
+        "state": "present",
+        "sha256": "5327d44b2822a4fdc574bab5fda0dc7143bd1ecf9896413eb8a6699ed0d96731"
+      },
+      {
+        "path": "server/voice/transcribe-host.c",
+        "state": "present",
+        "sha256": "877f8d51ffb1e36bf5f0eeabc59befca50fdb6535af2d7e42d2e68bead5a3f74"
+      },
+      {
+        "path": "server/voice/voice-devices-test-fixtures.ts",
+        "state": "present",
+        "sha256": "e0f4bcdadb70f7aacd66a8393716abfe80fb74fd0927d618999d8d30aafe9084"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/VoiceSettings.tsx",
+        "state": "present",
+        "sha256": "2b27611075e27e0bed684fae5d8ac62720866d994be8dad7345802dda0d7725f"
+      },
+      {
+        "path": "src/components/VoiceSetup.tsx",
+        "state": "present",
+        "sha256": "37ffb69e6a225313040e1ff703ec9fc5dc8137f3d421cc516d33abce33a60b86"
+      },
+      {
+        "path": "src/design/voice.css",
+        "state": "present",
+        "sha256": "81deb83a5005f35a5f322f4c904b78b89c73f2b71b57eaf3ad0ad4a9447df2ee"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/voice-screen.tsx",
+        "state": "present",
+        "sha256": "90306d7edb371baed34a1e681f16e46779f042f13f61f33c1062b42bdf1fe363"
+      },
+      {
+        "path": "src/lib/voice/format.ts",
+        "state": "present",
+        "sha256": "f9059a587f68b7c72ff80fc8129f407df185809ac16ce1e3340462081a1143e8"
+      }
+    ],
+    "note": "Added that a refused Use This Model reads the voice status again; checked against src/lib/voice-screen.tsx at 1c6450662, test src/lib/voice-screen.browser.test.ts; review screen-voice.md."
+  },
+  "§app/settings-dialog": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "863885574bc93389fc3e16f8d203e8e7b37a17ac1de5ad5e9d61d1ad1b7676be",
+    "wordsSha256": "c4356f20e1d5f87b4613672b5ab675086e391a9ef8d4f185636ca01b7ac1938c",
+    "files": [
+      {
+        "path": "server/forms-dialog-frame-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "37a893000b24d1df635779716ed1a1c1b118a30d2c26ee51eb3866d757c5ff23"
+      },
+      {
+        "path": "server/settings-in-force.test.ts",
+        "state": "present",
+        "sha256": "617d82c845af5a985ef002db55dd1aeb1cb3467bbe5162444c7fdef25eeefcba"
+      },
+      {
+        "path": "server/settings-owners.test.helper.ts",
+        "state": "present",
+        "sha256": "3beaf1ad1217d1be7bfc8da8feabf8c7d4a36a18aac5c83d16e2e19657fbc5f6"
+      },
+      {
+        "path": "server/settings-owners/helpers.test.helper.ts",
+        "state": "present",
+        "sha256": "0b7b07d83e255bee22820a941023ff9d9060c0eba8e92d2bfb455101728e61a9"
+      },
+      {
+        "path": "server/settings-owners/owners/accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "d3e7f9ce121b53a39488f83f7e5126d397dc0e3db0d99554630421aac03e75b9"
+      },
+      {
+        "path": "server/settings-owners/owners/alignment.test.helper.ts",
+        "state": "present",
+        "sha256": "98f1a72a2e5c7c18820e97d9c387e7df360f2bb1e43a7f51a82d791999d677d0"
+      },
+      {
+        "path": "server/settings-owners/owners/decisions.test.helper.ts",
+        "state": "present",
+        "sha256": "956d9fbdd3aefeeefa0c0e2674c32e5d767b2393ea77384c618a64448ab8305f"
+      },
+      {
+        "path": "server/settings-owners/owners/experimental.test.helper.ts",
+        "state": "present",
+        "sha256": "58024761e4a3855ceb4966946ce377ccb1d68d4b1b2603b01988c1f442beb73a"
+      },
+      {
+        "path": "server/settings-owners/owners/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "d8e0cece2e77aa25e6936423bea415be00e39616ca84886970a5fe6e62a47654"
+      },
+      {
+        "path": "server/settings-owners/owners/general.test.helper.ts",
+        "state": "present",
+        "sha256": "01c7e737fda71273a114198707be1950154f496d0e66d784c5b88d823709b4e6"
+      },
+      {
+        "path": "server/settings-owners/owners/keyboard.test.helper.ts",
+        "state": "present",
+        "sha256": "4d9bff7a0d8083afab7dd64f98ed0836ee0fc94717d6cdb0841b3929c9c1cdd9"
+      },
+      {
+        "path": "server/settings-owners/owners/mcp-servers.test.helper.ts",
+        "state": "present",
+        "sha256": "818d9c6b987f9cdf8777f8e7777b6f4e1c410bde71b866f908d8b77cdd601312"
+      },
+      {
+        "path": "server/settings-owners/owners/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "0176781b6bab38ebc863fa60b19b546d8b93e4fbaecdc65aa2aa81d7e6fac686"
+      },
+      {
+        "path": "server/settings-owners/owners/merge-queue.test.helper.ts",
+        "state": "present",
+        "sha256": "98c48569f8598f1f8fc5d95865a77de7bdfc3cd37d43f6b60b09f86208e24c9b"
+      },
+      {
+        "path": "server/settings-owners/owners/mesh.test.helper.ts",
+        "state": "present",
+        "sha256": "07f16f66a09aa2ed9645ff4fe53e9fe44e7f59724faa83239aa4eae0e28cad84"
+      },
+      {
+        "path": "server/settings-owners/owners/models.test.helper.ts",
+        "state": "present",
+        "sha256": "4ed3f4574c6f84bb2c5cc90b1e64fd890e9b49cb338ee0ab6d6b6af8f353a0b3"
+      },
+      {
+        "path": "server/settings-owners/owners/notifications.test.helper.ts",
+        "state": "present",
+        "sha256": "939e75f0be98ec211599e36d045aac0afe09bc96f77fd9070abde01096c5fa2d"
+      },
+      {
+        "path": "server/settings-owners/owners/organizations.test.helper.ts",
+        "state": "present",
+        "sha256": "5d6369e5af1ebe1de765ea85bd71a7ceeb94add38ccd11191077907ac5ac46f3"
+      },
+      {
+        "path": "server/settings-owners/owners/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "d4040b03587c760bcc9b85024a0fa30a91806c85e91df3e14602e2576d2dd41d"
+      },
+      {
+        "path": "server/settings-owners/owners/overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "063c518c8a983fc4dbdaa3ec125635a73c08c934097f1b2d4683daa3bccc5912"
+      },
+      {
+        "path": "server/settings-owners/owners/profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "ca8f0a2d66a9e427cc425da25a460f327f929e0ab9e7bde567a94d408d42f951"
+      },
+      {
+        "path": "server/settings-owners/owners/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "ec7688dd43cb90237a3d6809932a657ef27f21d1dbbcb3fbf4497f6391583ad1"
+      },
+      {
+        "path": "server/settings-owners/owners/search.test.helper.ts",
+        "state": "present",
+        "sha256": "d25af96554a91e3e5329a8a3c15b9915cb1e260b0c30f8d4a259f54547232dcc"
+      },
+      {
+        "path": "server/settings-owners/owners/summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "5b78b9a9977620fd895f2646552f80d33502a590c826a0fc9023fdd2c05ac0c3"
+      },
+      {
+        "path": "server/settings-owners/owners/themes.test.helper.ts",
+        "state": "present",
+        "sha256": "b96ead3fe9071eb2a80c879e81535ad0029c36ebbae238b03c00cfc778a0d435"
+      },
+      {
+        "path": "server/settings-owners/owners/voice.test.helper.ts",
+        "state": "present",
+        "sha256": "dbbe60ff2994ee0b319fcc90bfb984412e18868222ab6ba111584f0d14ac9610"
+      },
+      {
+        "path": "server/settings-owners/stores/agent-cpu.test.helper.ts",
+        "state": "present",
+        "sha256": "7270fa6be5c13eb143516d7cdd1fd23c28d9243e09c4db1e407f534eaaa00199"
+      },
+      {
+        "path": "server/settings-owners/stores/align-worker-card.test.helper.ts",
+        "state": "present",
+        "sha256": "c9d4d0be4061ead1d0c5496be419c4187162fcd7b986b9eec73f9beb2b8e4cec"
+      },
+      {
+        "path": "server/settings-owners/stores/align.test.helper.ts",
+        "state": "present",
+        "sha256": "1cdd901c6d86c54605459376c2dbfe35f18d79cd17dcb073fb118c1ac92657cf"
+      },
+      {
+        "path": "server/settings-owners/stores/auth.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/baton.test.helper.ts",
+        "state": "present",
+        "sha256": "e82e637d6b3d8c617f649bfbb61355878544d20cdddd81d57718103b94a2f0ca"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-accounts-tab.test.helper.ts",
+        "state": "present",
+        "sha256": "533dd101c86ab270b3c84aa8adbef85af6506473ad014c3acd214707fcbf36ef"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-compress-work.test.helper.ts",
+        "state": "present",
+        "sha256": "54e08b86c0ff330ac632a96a91f2f92f416abdb83fd21d77c62c699daae9f126"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-keyboard-dismissed.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-keyboard-keys.test.helper.ts",
+        "state": "present",
+        "sha256": "f34f2a0596a5f122a9187aad3310189991586187a30bf3df2c92c7428c89c92c"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-keyboard-set.test.helper.ts",
+        "state": "present",
+        "sha256": "af9077f41554afb15d923b477e0ff9aa4189eca24942e1ae3929a1b77c60a123"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-recent-count.test.helper.ts",
+        "state": "present",
+        "sha256": "caf3cf4344c83bfb7904eb77f9dc5efb539bd7f93711548121d1087c8c5146ed"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-row-hover-card.test.helper.ts",
+        "state": "present",
+        "sha256": "cde1f4aaea0ee49f197e311ee8bfb5ac9e2d4869b5e2fcd715a53522f5379a2a"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-show-summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "1412d2a6338a5c51154aa58ee8764de351d001c28be75bd80c5ff23309a353cb"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-text-size.test.helper.ts",
+        "state": "present",
+        "sha256": "8424068383047821d0061c655211234909ffb37a4d640ecfb053e2e895874a9b"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-theme.test.helper.ts",
+        "state": "present",
+        "sha256": "fdcae686f071efe2757aee5cb3ac3c06761813e1933cc82e823b98f8c1a51276"
+      },
+      {
+        "path": "server/settings-owners/stores/browser-typography.test.helper.ts",
+        "state": "present",
+        "sha256": "9766a1381544cb809448dc4a51c8a095104ce1f548c12166f33c3eef663fc951"
+      },
+      {
+        "path": "server/settings-owners/stores/claude-accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "1a883f7fbd67c9500e111aa00726ad03bba7757019bd7ce0d978dc504e76a54c"
+      },
+      {
+        "path": "server/settings-owners/stores/claude-pool.test.helper.ts",
+        "state": "present",
+        "sha256": "fc4df4203a9d5bba56e3e17251b4d79aa7173fee65f3b3062a594b91e0bf5b30"
+      },
+      {
+        "path": "server/settings-owners/stores/context-approval.test.helper.ts",
+        "state": "present",
+        "sha256": "a42adc37024e61e840d8c39ee6870e22c0fc94cb296d362ba3c0e4ba136b0dd7"
+      },
+      {
+        "path": "server/settings-owners/stores/decisions-key.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/decisions.test.helper.ts",
+        "state": "present",
+        "sha256": "02ad8c5b5d8ec4ee5aafa932436c527763713de2d09ec5a2d3c920d6168da003"
+      },
+      {
+        "path": "server/settings-owners/stores/default-profile.test.helper.ts",
+        "state": "present",
+        "sha256": "d824d9e9f317b19c7f96450279d5ae14b55d23a0fc7ac055a5ccd33f3039923e"
+      },
+      {
+        "path": "server/settings-owners/stores/extension-link-trust.test.helper.ts",
+        "state": "present",
+        "sha256": "387f44b53d47117fdc98927a97ab2fb01eaa22d44a631680ee6aa175f6075ef0"
+      },
+      {
+        "path": "server/settings-owners/stores/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "4f9f65100e5a9f79b80ff32289702d824e96dd7555ca36813d1e9ef93f141629"
+      },
+      {
+        "path": "server/settings-owners/stores/keyboard-sets.test.helper.ts",
+        "state": "present",
+        "sha256": "9f9a222e6750f09fb795547efa9cc81d8b7686948d02b2122927be0bc95dde7e"
+      },
+      {
+        "path": "server/settings-owners/stores/mcp-auth.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/mcp-list.test.helper.ts",
+        "state": "present",
+        "sha256": "2e14cf11e7cf79d2142a492f688bc15dd46ec094dde49b68a99630f5ba06c401"
+      },
+      {
+        "path": "server/settings-owners/stores/mcp-rows.test.helper.ts",
+        "state": "present",
+        "sha256": "b7dfb7f29fba13ecd8cf9348488a7b2677b9b2041c56f0e7fb6d50774bbca2d6"
+      },
+      {
+        "path": "server/settings-owners/stores/mcp-secrets.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/mcp-trust.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "a9193ce437537bc88332bae33ca3ba98cac3847cf54346db93908f0332cec04d"
+      },
+      {
+        "path": "server/settings-owners/stores/merge-def.test.helper.ts",
+        "state": "present",
+        "sha256": "726d38daabe9b3d2c39004a43d2fc5bae6a3de5e3751f0e559e1290407e9a222"
+      },
+      {
+        "path": "server/settings-owners/stores/merge-queue-models.test.helper.ts",
+        "state": "present",
+        "sha256": "2cf21b8c31d84df9164790f436550a73ca5ffc8ece4a848734d257dfbc5ccdef"
+      },
+      {
+        "path": "server/settings-owners/stores/merge-queue-scan.test.helper.ts",
+        "state": "present",
+        "sha256": "8ed0f5ed2e28e33190515e0cd9194e67a6c97c836ed6eebd9a8cb401e2bd508d"
+      },
+      {
+        "path": "server/settings-owners/stores/merge-queue-strategy.test.helper.ts",
+        "state": "present",
+        "sha256": "089cddbbb6c8d4202f85b94d93d7091fc3269c243bb287742d81cefa5e865986"
+      },
+      {
+        "path": "server/settings-owners/stores/merge-queue-switch.test.helper.ts",
+        "state": "present",
+        "sha256": "9fd53793fb6483ca7ddcea922c8dff306603cab2e81df2d689df82f2dd0ff895"
+      },
+      {
+        "path": "server/settings-owners/stores/mode-default.test.helper.ts",
+        "state": "present",
+        "sha256": "411862f42f62d8fbff4632452fde243185531631b3880548a342415cf33c812b"
+      },
+      {
+        "path": "server/settings-owners/stores/model-policy.test.helper.ts",
+        "state": "present",
+        "sha256": "c2e79a1ca999fd5663f5453ba0ae8c834f4da8252933d51c142ea77d4533bc34"
+      },
+      {
+        "path": "server/settings-owners/stores/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "445916d1705a6d817ce6d7557994ff28fdd982aef410204d85c0d25c5414ef33"
+      },
+      {
+        "path": "server/settings-owners/stores/overseer-notes.test.helper.ts",
+        "state": "present",
+        "sha256": "19b3f09e73e9f239a7d141e28bee66c8de283c80e5af88edf6a3dd51d5cc951f"
+      },
+      {
+        "path": "server/settings-owners/stores/overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "e93890bef4fbce93409af77de5b3b84b08b5072552f96ccd3b2705ceda0c09ed"
+      },
+      {
+        "path": "server/settings-owners/stores/peers.test.helper.ts",
+        "state": "present",
+        "sha256": "b35c1859b24de026d606f5b84f6f083b9115d178bfde45492fb17bc7e494eeab"
+      },
+      {
+        "path": "server/settings-owners/stores/profile-hidden.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/profile-trust.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/project-overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/provider-limits.test.helper.ts",
+        "state": "present",
+        "sha256": "53977b91216fdcbd0a539ffaced6919528e1a342090f1ce47e0980fa8cb63c3f"
+      },
+      {
+        "path": "server/settings-owners/stores/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "b8ee9c940d12c2a51672143587e73caba1a8a3afb6daec47dd7cd3262a44a7ed"
+      },
+      {
+        "path": "server/settings-owners/stores/push-devices.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/push.test.helper.ts",
+        "state": "present",
+        "sha256": "14ff6f35a494ead6cc8d04a19a9b78d2d8d4cf194954c6fc10743bc1f50ab6aa"
+      },
+      {
+        "path": "server/settings-owners/stores/search-settings.test.helper.ts",
+        "state": "present",
+        "sha256": "2ea0cf3f9173e91a0869cfcf42e88cefcd305580641fe7c2e5610eb103a31bf7"
+      },
+      {
+        "path": "server/settings-owners/stores/session-profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "ffd753951157133235a8ed5edefba245ddccb7cb433998174b027bdca8bacbf3"
+      },
+      {
+        "path": "server/settings-owners/stores/session-titles.test.helper.ts",
+        "state": "present",
+        "sha256": "acb45a4885e42475b5b62c71b8265e4409e528a7dcef5a34645c5dcaea59b464"
+      },
+      {
+        "path": "server/settings-owners/stores/share-account-token.test.helper.ts",
+        "state": "present",
+        "sha256": "2bb1bf78788d204aeb474dde08fee5141b4ce4e198da1307ec38351109cc26a3"
+      },
+      {
+        "path": "server/settings-owners/stores/subagent-profiles-default.test.helper.ts",
+        "state": "present",
+        "sha256": "d1e38d45759b8780bc5f1488bc993aa770135a66f6e76a37faeaeb9ae53c7668"
+      },
+      {
+        "path": "server/settings-owners/stores/subagent-profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "57bce48db37199659a88b64e057f1e6f2c5a725b711d75fbae72bd480ac0611b"
+      },
+      {
+        "path": "server/settings-owners/stores/team-briefing.test.helper.ts",
+        "state": "present",
+        "sha256": "15e340dbf4776623428dcc598128632e96c189afda493d0025bbef392c7cc4ac"
+      },
+      {
+        "path": "server/settings-owners/stores/topic-outline.test.helper.ts",
+        "state": "present",
+        "sha256": "3f9be5f685d0e72ca82d15cfea1b27206a820f18f3bd2167e5aaa233d1471820"
+      },
+      {
+        "path": "server/settings-owners/stores/updates.test.helper.ts",
+        "state": "present",
+        "sha256": "588cc9511268b9e5d564f7819c37d1451e168134c634c97ed6da26f61198e5e8"
+      },
+      {
+        "path": "server/settings-owners/stores/visitor-logging.test.helper.ts",
+        "state": "present",
+        "sha256": "2bda5835257faeae48079e6a8c4c0ff470bd3305bc0b6ef31b7ed4a68895fcf7"
+      },
+      {
+        "path": "server/settings-owners/stores/voice-settings.test.helper.ts",
+        "state": "present",
+        "sha256": "6424e4b2194e1af6ac001355ad2b472e3c8d822b408af66ebca38fc8faba59a7"
+      },
+      {
+        "path": "server/settings-owners/stores/web-defaults.test.helper.ts",
+        "state": "present",
+        "sha256": "eb7ec3a0346e558637e84e05a62e10b4ac15234fa0d5ec651c556a5c5ca79290"
+      },
+      {
+        "path": "server/settings-owners/stores/web.test.helper.ts",
+        "state": "present",
+        "sha256": "d643a8f7c91ccf8a1bec1744675c13c6dda45f9b208face2d2e5ab0cedf7b65e"
+      },
+      {
+        "path": "server/settings-proof/accounts.test.ts",
+        "state": "present",
+        "sha256": "bd8f6e23bd4df3885244df6ad8f6d3e65f7bd0c468cc44025cd3dc05514f15fe"
+      },
+      {
+        "path": "server/settings-proof/alignment.test.ts",
+        "state": "present",
+        "sha256": "aef3448c36d0ea9c864a5fef46f266e5b95365bf0a4d9e1bfc12d5d3150ccedd"
+      },
+      {
+        "path": "server/settings-proof/antigravity-check.integration.test.ts",
+        "state": "present",
+        "sha256": "f985d407c824ba2cee92e52d56d5f6e72a21282703aca73fd6c4047c5420f4f4"
+      },
+      {
+        "path": "server/settings-proof/bindings.test.helper.ts",
+        "state": "present",
+        "sha256": "b56fdcd39605c1e20eb7e6e64b73b8640d9d0019b8f442421193200f8eb9c792"
+      },
+      {
+        "path": "server/settings-proof/bindings.test.ts",
+        "state": "present",
+        "sha256": "a889652a3ccd8ba29499b4a06b7056f1e4a50d8c94bf8df19348f4581619c7af"
+      },
+      {
+        "path": "server/settings-proof/bindings/accounts-pool.test.helper.ts",
+        "state": "present",
+        "sha256": "435136e10227926c1ffdef6edff4bdb583c2b5db0bf67f60f7677189a100061d"
+      },
+      {
+        "path": "server/settings-proof/bindings/accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "45d2adfa88544d1c16e688094094688f96a41d14660f58f34fb01d69fa2ab8e5"
+      },
+      {
+        "path": "server/settings-proof/bindings/alignment.test.helper.ts",
+        "state": "present",
+        "sha256": "83f826bd435c83a4406e9161b7bc02b558d753bcb3d2baec50f0fc954cd79e20"
+      },
+      {
+        "path": "server/settings-proof/bindings/chats-folder.test.helper.ts",
+        "state": "present",
+        "sha256": "7373ffe0dcb48a6df1a4c32bf2826967fb75867c4c329cc3061b6dc4a21e8e24"
+      },
+      {
+        "path": "server/settings-proof/bindings/decisions.test.helper.ts",
+        "state": "present",
+        "sha256": "156f4d849b54892d19560ba5fab70496b3954aea0d5f25fe6e7e263d4dbd2ae6"
+      },
+      {
+        "path": "server/settings-proof/bindings/experimental.test.helper.ts",
+        "state": "present",
+        "sha256": "8d5e2f453a21a7b7f74ca6771fd0fb347d2b1234398bfa2b9957c97373340162"
+      },
+      {
+        "path": "server/settings-proof/bindings/extensions-program.test.helper.ts",
+        "state": "present",
+        "sha256": "dd4f638655d8600836f2057c2a3b223d716b2a3e5c05b4490e19006c3b161f67"
+      },
+      {
+        "path": "server/settings-proof/bindings/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "e576fbe3709b172b6ef5c94b89c8ea001ed8b0bc3bb26baa36fdf41db4ed1b5f"
+      },
+      {
+        "path": "server/settings-proof/bindings/general.test.helper.ts",
+        "state": "present",
+        "sha256": "02fa5754b5512af57a20ded6ca257e2f6cffe3579657010279bbd17829f10374"
+      },
+      {
+        "path": "server/settings-proof/bindings/keyboard.test.helper.ts",
+        "state": "present",
+        "sha256": "79bf7bb1e48f9a5f2979a1f8ae657fc58fe63905e1b9654e3f6c145398831eab"
+      },
+      {
+        "path": "server/settings-proof/bindings/mcp-servers.test.helper.ts",
+        "state": "present",
+        "sha256": "6dcd5e084e6a056a9039d547f1a065d6a5a32f45e68d2a64c54ae47e01b0b4aa"
+      },
+      {
+        "path": "server/settings-proof/bindings/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "c6efd2a40b2414c476171d52a1a432f5c28dcb316bebacd37df42bdfc801b758"
+      },
+      {
+        "path": "server/settings-proof/bindings/merge-queue.test.helper.ts",
+        "state": "present",
+        "sha256": "d1c4258971f50c6b3318bb86c38169b79f23e41c88e100d6d59a7bc0f71d2bb0"
+      },
+      {
+        "path": "server/settings-proof/bindings/mesh-peer.test.helper.ts",
+        "state": "present",
+        "sha256": "618697cc1dc5515afa67d6aec69aa1d829819af7c560c7c94d32058a3fdc42df"
+      },
+      {
+        "path": "server/settings-proof/bindings/mesh.test.helper.ts",
+        "state": "present",
+        "sha256": "90b50a7f7edeecf5bbc9559a0a3a0ea74ee794db710d5e1f79bddbeda4ee49ee"
+      },
+      {
+        "path": "server/settings-proof/bindings/models.test.helper.ts",
+        "state": "present",
+        "sha256": "db79ea127390fdf40d485195c4458609c07ea06c24bfa78dc143a41eafc20f9d"
+      },
+      {
+        "path": "server/settings-proof/bindings/notifications.test.helper.ts",
+        "state": "present",
+        "sha256": "6376df14ad9a9de939521683aedff56198cb40f7d0c50adb904f059a419dafd1"
+      },
+      {
+        "path": "server/settings-proof/bindings/organizations.test.helper.ts",
+        "state": "present",
+        "sha256": "d6bad6d1928284bfaca0fd5c40efae880cc1c92f18e5d00bdf88b2c56f5579e1"
+      },
+      {
+        "path": "server/settings-proof/bindings/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "90e1996a81160193badcb7ef52604de799825e19c72a1f6670d4f36efbbdca3a"
+      },
+      {
+        "path": "server/settings-proof/bindings/overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "319fb1b4d7e5ca652a8daf6dfe368b882198b78efef7576a932a7b828503aee2"
+      },
+      {
+        "path": "server/settings-proof/bindings/profiles-helpers.test.helper.ts",
+        "state": "present",
+        "sha256": "00fa81fb040a62cdb7bbe35a65953ad285c5cc0c5c4844ce137fa34a467e534a"
+      },
+      {
+        "path": "server/settings-proof/bindings/profiles-yours.test.helper.ts",
+        "state": "present",
+        "sha256": "688c22d4bd6ff4d050887938e82bcc83f6038fa0d1319466da6964675a3bb8a4"
+      },
+      {
+        "path": "server/settings-proof/bindings/profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "0360f7b829f2a0aebd0669c2efd116d6aaea89d641a84cfcb0ad4383a58a7cbc"
+      },
+      {
+        "path": "server/settings-proof/bindings/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "daea79df78aff6635195d554c2884f7cb688bf67f412d7b3290f4f595cd71a7d"
+      },
+      {
+        "path": "server/settings-proof/bindings/search.test.helper.ts",
+        "state": "present",
+        "sha256": "b26f7b9400145a5ca9ecbd0ba743a1723ea32b0912c4133a2476eae6c6e40304"
+      },
+      {
+        "path": "server/settings-proof/bindings/summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "c4540e03e3efa2ff532f8f0c7b31063071a53b72c8bac858d68b34402cdf6e9e"
+      },
+      {
+        "path": "server/settings-proof/bindings/themes.test.helper.ts",
+        "state": "present",
+        "sha256": "fef6e96e8d842841412c917517fc26744259ede92a0e761bf59e7103f9446537"
+      },
+      {
+        "path": "server/settings-proof/bindings/updates.test.helper.ts",
+        "state": "present",
+        "sha256": "7d32ed5ffc8d7d34fb074b67e25239f6844e88c7f58708e61962b639cfb36f16"
+      },
+      {
+        "path": "server/settings-proof/bindings/voice.test.helper.ts",
+        "state": "present",
+        "sha256": "a80822c9aac28ea99dd7e41016e9ffe2e0d69ffcb466efabfc547d4d37a0c3eb"
+      },
+      {
+        "path": "server/settings-proof/chats-folder.test.ts",
+        "state": "present",
+        "sha256": "737d1c69b56c8056add4cd399d66dfdf334bed7dd6efa5c9f15402dff2685232"
+      },
+      {
+        "path": "server/settings-proof/claude-logins.integration.test.ts",
+        "state": "present",
+        "sha256": "3555852d51842d1239f7faf58af9d504aca8b5453ecd8aacee3970e1f08b9ae0"
+      },
+      {
+        "path": "server/settings-proof/claude-sign-in.integration.test.ts",
+        "state": "present",
+        "sha256": "64490ee03a77ef9c3e51ee79a5b920fa33be8630b2d4bc1af3e41fc6ffd461f4"
+      },
+      {
+        "path": "server/settings-proof/decisions.test.ts",
+        "state": "present",
+        "sha256": "5ff9e84be61c2f928fa298322fc02aa693afad446f54379021a6252ef9861f03"
+      },
+      {
+        "path": "server/settings-proof/engine.test.helper.ts",
+        "state": "present",
+        "sha256": "cffcfcca7cd72c7244756b64b90017432b4e86393899a0a74f3f1bfd225723a3"
+      },
+      {
+        "path": "server/settings-proof/experimental-antigravity.integration.test.ts",
+        "state": "present",
+        "sha256": "c748f7913e72f12f6485d55303c9d8565f9d0aeb1895d574ec24e373c9fa4bb3"
+      },
+      {
+        "path": "server/settings-proof/experimental-teams.integration.test.ts",
+        "state": "present",
+        "sha256": "d3d0c343509ae96ab1355a6ffc322263c39d94394f5647ba1dfd37430a2bf613"
+      },
+      {
+        "path": "server/settings-proof/experimental.test.ts",
+        "state": "present",
+        "sha256": "b614fcc124d4f362b25d25df395b4bac546bb485d10fb9fd3678770c5333359c"
+      },
+      {
+        "path": "server/settings-proof/extensions.integration.test.ts",
+        "state": "present",
+        "sha256": "e2cff6731ae4e9bdaee6fa1d4be11f4c58da1d475e3f3e4b96edeeb5e6869c4d"
+      },
+      {
+        "path": "server/settings-proof/extensions.test.ts",
+        "state": "present",
+        "sha256": "f135c0dbbb70e23faae04d08fe6e7dee923f53daac15002a586ade351ab5c105"
+      },
+      {
+        "path": "server/settings-proof/general.test.ts",
+        "state": "present",
+        "sha256": "c8992e4a8567cce256be6e4542b9aadcef284d398078aef1e1e40c171177a37c"
+      },
+      {
+        "path": "server/settings-proof/harness.test.helper.ts",
+        "state": "present",
+        "sha256": "fff7df30baa9829a1de2b7fb0808d7bc9c83785a3fdce17354fd5d6f721f4118"
+      },
+      {
+        "path": "server/settings-proof/jev-stand-in.test.helper.ts",
+        "state": "present",
+        "sha256": "950ffaaf135801c4369b1c1bbdda1d303692599025e8b26816f64f93b34330c9"
+      },
+      {
+        "path": "server/settings-proof/keyboard.test.ts",
+        "state": "present",
+        "sha256": "026976fd2fce22a596b321f4d0358ed4f5868b48afc2e8e0ada2e2ea9b7ad60d"
+      },
+      {
+        "path": "server/settings-proof/mcp-servers.test.ts",
+        "state": "present",
+        "sha256": "698b50343330e08550d91b03b8abeec69ba873d075d7849b7ae115285347901e"
+      },
+      {
+        "path": "server/settings-proof/memory.test.ts",
+        "state": "present",
+        "sha256": "c48d08794a5901964a496928d9909744f6e5919f75b1c6fe917fa2c93a72b55e"
+      },
+      {
+        "path": "server/settings-proof/merge-queue.test.ts",
+        "state": "present",
+        "sha256": "a0416a5656198d6d2669539360dbc5cdbbae0a52aff6348753bb448ad713899d"
+      },
+      {
+        "path": "server/settings-proof/mesh.test.ts",
+        "state": "present",
+        "sha256": "2d3faafb0522de3b80077ac93c9aec9a7cdbe0eaaa1c997fa036c3fb005c105c"
+      },
+      {
+        "path": "server/settings-proof/models-check.test.ts",
+        "state": "present",
+        "sha256": "76323484b6c3c5dff6362680f53783ae6212a3940b806b183c5d10e3ce6acfe7"
+      },
+      {
+        "path": "server/settings-proof/models.test.ts",
+        "state": "present",
+        "sha256": "1a7daaab075aed6a2338423f2945acd40c23a7af66e6519cecab2c70f4c8cdea"
+      },
+      {
+        "path": "server/settings-proof/none.json",
+        "state": "present",
+        "sha256": "afbb299422a103a954473a7d4085dd2447fae43e2704d4484b3f677638f29e63"
+      },
+      {
+        "path": "server/settings-proof/notifications.test.ts",
+        "state": "present",
+        "sha256": "4ed09173fd4de522bd794020cd7aa786a441b67a6ad511ae9b21d9c18093495e"
+      },
+      {
+        "path": "server/settings-proof/organizations.test.ts",
+        "state": "present",
+        "sha256": "e26b9fe4e2c40194934951157d84dbee3754e11a2785fd35ddd93f40789033d2"
+      },
+      {
+        "path": "server/settings-proof/outreach.test.ts",
+        "state": "present",
+        "sha256": "64615bec4c7f95a9b7c1d0ec014ff89f8e5c3969f99f9871c2ad9b4bc1b731dc"
+      },
+      {
+        "path": "server/settings-proof/overseer.test.ts",
+        "state": "present",
+        "sha256": "93825df655317bf5eaf6b00285427392addc57807bbbb1a12cc6f6138e2d488a"
+      },
+      {
+        "path": "server/settings-proof/parts.test.helper.ts",
+        "state": "present",
+        "sha256": "6213ebeb06c65a900b2039fa5159c2062e82863370cafe3f95668b7dea201004"
+      },
+      {
+        "path": "server/settings-proof/parts/accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "fda767595065ff9999d3250998d5bbb01c5ae87078f728310f1aa81ee04c09fc"
+      },
+      {
+        "path": "server/settings-proof/parts/general.test.helper.ts",
+        "state": "present",
+        "sha256": "9460aca8be087a6e6ce3a8529ca053fb8a24d9ec4d2a6de6d0502b0626477e7f"
+      },
+      {
+        "path": "server/settings-proof/parts/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "9a162c1cfdd3e75c1c3bfb04f4360fd58965af7aca3ef28b48d32343cfe20486"
+      },
+      {
+        "path": "server/settings-proof/parts/merge-queue.test.helper.ts",
+        "state": "present",
+        "sha256": "dc0c62c26b9ab6243ef36459fe4dddfef6b362c535b38a173c04db07eca19628"
+      },
+      {
+        "path": "server/settings-proof/parts/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "f1759da7b1cda7415c790cd009c08132f3ae879b2237018076874cf2d07ee51b"
+      },
+      {
+        "path": "server/settings-proof/parts/profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "db56b4ae068043266f5d70cdcd3e4e62d4b83df41fc3d10d7a80d44d237aed24"
+      },
+      {
+        "path": "server/settings-proof/pending.json",
+        "state": "present",
+        "sha256": "a901b552321f17089c07c6e2d15bb496da7099d4c1173746e597b7551bcf72bc"
+      },
+      {
+        "path": "server/settings-proof/profiles-chats.test.ts",
+        "state": "present",
+        "sha256": "8890b5f474bf6eb4baac4749c2d9abb7aa5aa5b4e77f2a34015ab4747d31107e"
+      },
+      {
+        "path": "server/settings-proof/profiles-projects.test.ts",
+        "state": "present",
+        "sha256": "3251e6093cf239565180802edbda42f48ba54a1ee96da473b839a2bf7bf66fd9"
+      },
+      {
+        "path": "server/settings-proof/profiles.test.ts",
+        "state": "present",
+        "sha256": "aa229ff522dd6095784903d558c2845e4a3504f43f118c4e44e013c27f63dc09"
+      },
+      {
+        "path": "server/settings-proof/project-session-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "193fb9f69e1c3ab4311fe1dd059e95e222615ec888968f68824f9b8e33a3777a"
+      },
+      {
+        "path": "server/settings-proof/proof-setup.test.helper.ts",
+        "state": "present",
+        "sha256": "b08e1138ca71ab3e1d09628d09734d3b228cfa125cd242f32e895a2e64ed0867"
+      },
+      {
+        "path": "server/settings-proof/public-links-by-hand.test.ts",
+        "state": "present",
+        "sha256": "13aab51201df71b79581165631aece4eaa89e95bff685c472e41342d837545f2"
+      },
+      {
+        "path": "server/settings-proof/public-links.integration.test.ts",
+        "state": "present",
+        "sha256": "8c62d461f3636181e537e45b0fcd6b9d5adbf5742ee2fbf0e78a208e441b1151"
+      },
+      {
+        "path": "server/settings-proof/public-links.test.ts",
+        "state": "present",
+        "sha256": "64ac5694a61974da47549c7cc01db9daa213d05ef79d6c108daa606db4db5ad4"
+      },
+      {
+        "path": "server/settings-proof/registry-totals.test.ts",
+        "state": "present",
+        "sha256": "6e56eaf19ebd8dcc304e8f4d7fa02648e1dbd45d3ed64da2c9ddc0a44980ed2c"
+      },
+      {
+        "path": "server/settings-proof/registry.test.helper.ts",
+        "state": "present",
+        "sha256": "6a6c9cfe03d7214c02704a497cb2d67ea990255ed8db0305f019e867d4ba2df0"
+      },
+      {
+        "path": "server/settings-proof/restart.json",
+        "state": "present",
+        "sha256": "00fe81e8cdfb7fdd8c9bdf47d654ff347bf63705fa3916dbf3c77ba7229b9487"
+      },
+      {
+        "path": "server/settings-proof/screen-proof.test.helper.ts",
+        "state": "present",
+        "sha256": "e5b948e45ed759dd1452850c9296116e0641fa18c4f04251d363f0a3bf31b2b7"
+      },
+      {
+        "path": "server/settings-proof/search.test.ts",
+        "state": "present",
+        "sha256": "92bba6fbdd5018a8c5796c916f46358cf53182d1a4b3a01ffd02727781038693"
+      },
+      {
+        "path": "server/settings-proof/self-test.test.ts",
+        "state": "present",
+        "sha256": "e921d7fa6b1f3594db719704930d5e1a21d409f27ac2564b4cfcb2800ce1b7f3"
+      },
+      {
+        "path": "server/settings-proof/store-io.test.helper.ts",
+        "state": "present",
+        "sha256": "ef1eb9ef728ef61baff59456dc9afb3292c7dd673b4a2cb298954002b5c37457"
+      },
+      {
+        "path": "server/settings-proof/summaries-pi.integration.test.ts",
+        "state": "present",
+        "sha256": "23d8a45faa72b75ee874dae18b345d6bda43676ea4420ffb63e233622a928ec0"
+      },
+      {
+        "path": "server/settings-proof/summaries.test.ts",
+        "state": "present",
+        "sha256": "251672feaa11e02a5c0d696ce8e80a06b596809152bdc0522e274a8a2ef9e6e1"
+      },
+      {
+        "path": "server/settings-proof/team-role-fallback.integration.test.ts",
+        "state": "present",
+        "sha256": "61f0b01eae0cf24cdf3f2c9a21227fa9404350948f26d991dde479921750f8cd"
+      },
+      {
+        "path": "server/settings-proof/themes.test.ts",
+        "state": "present",
+        "sha256": "2da57951150acd423054b42a5f79fdf4e12af0d1794637ef607d2e818d288797"
+      },
+      {
+        "path": "server/settings-proof/voice.test.ts",
+        "state": "present",
+        "sha256": "c39c5cadcf7e72f3e2714334083c4f30c6603c7e2cc205971e3a1e9be3454a10"
+      },
+      {
+        "path": "server/settings-raw-readers-baseline.test.json",
+        "state": "present",
+        "sha256": "6c9b9dee196ea5ea8e07d4fc26a11f642f09b11bc30916c5d7a871eb881e558b"
+      },
+      {
+        "path": "server/settings-raw-readers.test.ts",
+        "state": "present",
+        "sha256": "d46c6b0d23e20353518d3bb2a6654e68bf618a87a3d6d01948405b98d297b27d"
+      },
+      {
+        "path": "server/settings-readers.test.ts",
+        "state": "present",
+        "sha256": "ae82542fbd1e1749e7f5ab4653f5b3b62b800aa66914a751b78845723a0cf664"
+      },
+      {
+        "path": "server/settings-readers/not-places/accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "869d7dc56d2d969c4ee8d2aff44f8eb427fb37fe02102e7208840e3d8f63d538"
+      },
+      {
+        "path": "server/settings-readers/not-places/alignment.test.helper.ts",
+        "state": "present",
+        "sha256": "6e103feeb0bf0c8a6bbfe0ee398d1299ed6994a0a84242d35993f74884335b58"
+      },
+      {
+        "path": "server/settings-readers/not-places/decisions.test.helper.ts",
+        "state": "present",
+        "sha256": "684fb9e3edf133cc8f2161cd13ff7ba21edf59a94a55402ebe1d88dae587a9b2"
+      },
+      {
+        "path": "server/settings-readers/not-places/experimental.test.helper.ts",
+        "state": "present",
+        "sha256": "b6d42002f185cb3107927c3a010e4593afa15399ad222a07ed932a41816eabad"
+      },
+      {
+        "path": "server/settings-readers/not-places/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "2cb2a8c4faf3c0831e5ef5a1beeb0cfde30fe1a8e36e7a950d34251de11e04ca"
+      },
+      {
+        "path": "server/settings-readers/not-places/general.test.helper.ts",
+        "state": "present",
+        "sha256": "2cb2a8c4faf3c0831e5ef5a1beeb0cfde30fe1a8e36e7a950d34251de11e04ca"
+      },
+      {
+        "path": "server/settings-readers/not-places/keyboard.test.helper.ts",
+        "state": "present",
+        "sha256": "6e103feeb0bf0c8a6bbfe0ee398d1299ed6994a0a84242d35993f74884335b58"
+      },
+      {
+        "path": "server/settings-readers/not-places/mcp-servers.test.helper.ts",
+        "state": "present",
+        "sha256": "f572b2f16f0018e2bd70c85e06e17661476c7a3a46feecc945b6c85a80f105ff"
+      },
+      {
+        "path": "server/settings-readers/not-places/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "b36ba651bbb5e675cb1f65d2d49b69479d4a0aa9a5beccec4824e23ed5a2ee96"
+      },
+      {
+        "path": "server/settings-readers/not-places/merge-queue.test.helper.ts",
+        "state": "present",
+        "sha256": "5e4e93b9cc7f171ca1031cd058a58ab22559d09ebefdb6d5864e0df0ad6adff7"
+      },
+      {
+        "path": "server/settings-readers/not-places/mesh.test.helper.ts",
+        "state": "present",
+        "sha256": "29e26467b0ce9e3684b8915e1ae99f06df6de9e36be537fa9ddee5d1eebac498"
+      },
+      {
+        "path": "server/settings-readers/not-places/models.test.helper.ts",
+        "state": "present",
+        "sha256": "ac73483efdf10b36316b37c566b9e5c4b5378dc77078f8def08ecb95ad704cef"
+      },
+      {
+        "path": "server/settings-readers/not-places/notifications.test.helper.ts",
+        "state": "present",
+        "sha256": "2cb2a8c4faf3c0831e5ef5a1beeb0cfde30fe1a8e36e7a950d34251de11e04ca"
+      },
+      {
+        "path": "server/settings-readers/not-places/organizations.test.helper.ts",
+        "state": "present",
+        "sha256": "6e103feeb0bf0c8a6bbfe0ee398d1299ed6994a0a84242d35993f74884335b58"
+      },
+      {
+        "path": "server/settings-readers/not-places/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "deef00ff04a530da9d5dfcb7df057183311342f493f79115f44dfcfac9bcfe90"
+      },
+      {
+        "path": "server/settings-readers/not-places/overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "2cb2a8c4faf3c0831e5ef5a1beeb0cfde30fe1a8e36e7a950d34251de11e04ca"
+      },
+      {
+        "path": "server/settings-readers/not-places/profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "c24374297018a7b9ef70573232a9a383a375f684752a8b76af0a4f9c15122c01"
+      },
+      {
+        "path": "server/settings-readers/not-places/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "b13b6fc2e3cfe63e8444e07ba720c4e3c530b8d61cae9ffc0e22dd0f7f033e71"
+      },
+      {
+        "path": "server/settings-readers/not-places/search.test.helper.ts",
+        "state": "present",
+        "sha256": "7b1e145bdd9963004307cbde4955d192bfcffa914edfbd1904f955a431387cff"
+      },
+      {
+        "path": "server/settings-readers/not-places/shared.test.helper.ts",
+        "state": "present",
+        "sha256": "d60ad6dc01d06f591796f99ae57d21e44c993ea092c915bd16e793ba2d30ff5e"
+      },
+      {
+        "path": "server/settings-readers/not-places/summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "6e103feeb0bf0c8a6bbfe0ee398d1299ed6994a0a84242d35993f74884335b58"
+      },
+      {
+        "path": "server/settings-readers/not-places/themes.test.helper.ts",
+        "state": "present",
+        "sha256": "9e7b75bec94c2fe986ac393b3b7e25c05db54edc60ca63439c4195f2c877b7c2"
+      },
+      {
+        "path": "server/settings-readers/not-places/voice.test.helper.ts",
+        "state": "present",
+        "sha256": "7804badd0f9e8acc69c30a849018719dafee4887a8d0036ba330d489f98c4061"
+      },
+      {
+        "path": "server/settings-readers/reader.test.helper.ts",
+        "state": "present",
+        "sha256": "521d1733a3b76baac27d023ccd2964311d70bed28d121a1a68b098aa0b2aec74"
+      },
+      {
+        "path": "server/settings-readers/readers/agent-cpu.test.helper.ts",
+        "state": "present",
+        "sha256": "fd73e087765975a462e01b1c1e545c3c257c0072b7f8a2b909282a89f9902b4d"
+      },
+      {
+        "path": "server/settings-readers/readers/align-worker-card.test.helper.ts",
+        "state": "present",
+        "sha256": "578918c119a63cd19d4646a0db0a01153eaac82d359309cbd5b1a5ab9f83fb9d"
+      },
+      {
+        "path": "server/settings-readers/readers/align.test.helper.ts",
+        "state": "present",
+        "sha256": "ca67a7755b6b48a7749952393a87eb41b96aeb215d8764407c3d5e3f17868b99"
+      },
+      {
+        "path": "server/settings-readers/readers/auth.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/baton.test.helper.ts",
+        "state": "present",
+        "sha256": "2a2ec9233270d562d3bb4c1949c08f1fa869e4099bd0794c1244aa4232e1ea6d"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-accounts-tab.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-compress-work.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-keyboard-dismissed.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-keyboard-keys.test.helper.ts",
+        "state": "present",
+        "sha256": "e63c9945a458bc27853055e0af7cc7230767d7e8ab1d82cda81ee8e5a7303d05"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-keyboard-set.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-recent-count.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-row-hover-card.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-show-summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-text-size.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-theme.test.helper.ts",
+        "state": "present",
+        "sha256": "be5ec86e763aabafabe68b27515e6bad9de9757c884cdac851f267ee77987ce1"
+      },
+      {
+        "path": "server/settings-readers/readers/browser-typography.test.helper.ts",
+        "state": "present",
+        "sha256": "ca8c3b8bcb2e3267817f03cba39b22a8c99480107fcbf7b8a868ccb1f5e30fa6"
+      },
+      {
+        "path": "server/settings-readers/readers/claude-accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/claude-pool.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/context-approval.test.helper.ts",
+        "state": "present",
+        "sha256": "28c51f43c38d04983a3e395a7926a162683fbe579aebcac067308d47551d5822"
+      },
+      {
+        "path": "server/settings-readers/readers/decisions-key.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/decisions.test.helper.ts",
+        "state": "present",
+        "sha256": "f99e487e3674dfa1d76eaadf093c7b35527a500a1cf6d596a6794a6068aef2a8"
+      },
+      {
+        "path": "server/settings-readers/readers/default-profile.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/extension-link-trust.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/keyboard-sets.test.helper.ts",
+        "state": "present",
+        "sha256": "bf05e54c2a7d4c08ed8faff9ed97f09d2fc0021727a8c4b70ebc608dc51558e3"
+      },
+      {
+        "path": "server/settings-readers/readers/mcp-auth.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/mcp-list.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/mcp-rows.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/mcp-secrets.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/mcp-trust.test.helper.ts",
+        "state": "present",
+        "sha256": "5d82ce1f6838fb40a080a379b9f72ce91045221e84bed091e9d7357b687c109b"
+      },
+      {
+        "path": "server/settings-readers/readers/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "b13a11cf3020bbc1a11a8ec7f7f9ca707be37e92a1fced0fdc6b6aefae90ea27"
+      },
+      {
+        "path": "server/settings-readers/readers/merge-def.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/merge-queue-models.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/merge-queue-scan.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/merge-queue-strategy.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/merge-queue-switch.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/mode-default.test.helper.ts",
+        "state": "present",
+        "sha256": "37a2685fa59246c72fc53005745a54915100bcf89e4e2ac3b6ac929a7bc6fd92"
+      },
+      {
+        "path": "server/settings-readers/readers/model-policy.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "3b5be82d7df6a031aa37e2576cf48aa6281aca92bc3b446d25b779b8b556117a"
+      },
+      {
+        "path": "server/settings-readers/readers/overseer-notes.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/peers.test.helper.ts",
+        "state": "present",
+        "sha256": "e69f8a423a5809ed64b500ad22d215f8ec12bc347ea08598c49cf048012ba4ca"
+      },
+      {
+        "path": "server/settings-readers/readers/profile-hidden.test.helper.ts",
+        "state": "present",
+        "sha256": "e5e87be81d6753a1eb4cfb5eb5ef83f7deb8cceb7ae3121576759d9fabd90cbd"
+      },
+      {
+        "path": "server/settings-readers/readers/profile-trust.test.helper.ts",
+        "state": "present",
+        "sha256": "68bd70ed518a862e18203a375a3c8f002f7390c2f2175b160e08fd4996b921b8"
+      },
+      {
+        "path": "server/settings-readers/readers/project-overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/provider-limits.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "f8a88fc1f13f488133271c21d0276595cc0b794fb744101e7cd9ed465ade83d6"
+      },
+      {
+        "path": "server/settings-readers/readers/push-devices.test.helper.ts",
+        "state": "present",
+        "sha256": "908b5d891afcb0df946b1bdefac5026cb11dd61476bba5e3e3b25d8d3a74f07c"
+      },
+      {
+        "path": "server/settings-readers/readers/push.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/search-settings.test.helper.ts",
+        "state": "present",
+        "sha256": "347fd393bcb24b5f1635344cdc6bb5d0146ab2bc09def8ac23ce148928246ee5"
+      },
+      {
+        "path": "server/settings-readers/readers/session-profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/session-titles.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/share-account-token.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/subagent-profiles-default.test.helper.ts",
+        "state": "present",
+        "sha256": "20a20106382c5bea8a874fa52aaf84af9dde8e8b54cfa5197fe8404e85c944a3"
+      },
+      {
+        "path": "server/settings-readers/readers/subagent-profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/team-briefing.test.helper.ts",
+        "state": "present",
+        "sha256": "5d9295a6ce71cd55672767afe99219e54ed01842cd27c5ccef9229248104989e"
+      },
+      {
+        "path": "server/settings-readers/readers/topic-outline.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/updates.test.helper.ts",
+        "state": "present",
+        "sha256": "8794b3001e0a3507329596e35a8d945f96c71fb023ba63314c6c095aab9c2ae7"
+      },
+      {
+        "path": "server/settings-readers/readers/visitor-logging.test.helper.ts",
+        "state": "present",
+        "sha256": "3661a7dcecba6117a7622914c23632e73245391672ba3d56f4cb37401b7e29ad"
+      },
+      {
+        "path": "server/settings-readers/readers/voice-settings.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/settings-readers/readers/web-defaults.test.helper.ts",
+        "state": "present",
+        "sha256": "b3fc8d7b16104ff6c5986f4c71aee6fcf449763ab64e5b42841677ae7ee263bf"
+      },
+      {
+        "path": "server/settings-readers/readers/web.test.helper.ts",
+        "state": "present",
+        "sha256": "3b699e340570a339825bfeb3a5218e391fd429dbb247048b55a0d95e0e61c641"
+      },
+      {
+        "path": "server/settings-readers/registry.test.helper.ts",
+        "state": "present",
+        "sha256": "6585e1dccf788d3ff8f73e4653305a80733350a2d9954bae133d715bc9ab8f4f"
+      },
+      {
+        "path": "server/settings-stores.test.ts",
+        "state": "present",
+        "sha256": "6713aed534bc5e4d4b9ab952124b9af3fbd616bd7b29c5539e6a2e1f2daa382c"
+      },
+      {
+        "path": "shared/settings-screen-names.ts",
+        "state": "present",
+        "sha256": "34f17ca666c97a87b714571e89dace2e59eeda8447f564d7107487ee694f513c"
+      },
+      {
+        "path": "shared/settings/accounts.ts",
+        "state": "present",
+        "sha256": "3f0d613fe9a4bfd2c23bfaf58fc7165eb5a74ffedeb076e32272ed117cce2cf4"
+      },
+      {
+        "path": "shared/settings/action-parts.test.helper.ts",
+        "state": "present",
+        "sha256": "2926fc7330586dc9ef17c9a5622dcd0efc15c3a281529e8f474ee4469943388c"
+      },
+      {
+        "path": "shared/settings/action-parts/local/accounts.test.helper.ts",
+        "state": "present",
+        "sha256": "f3cb3c8d2c1478b3ca7260118d3622644b68b286f210380b2742b0fff8101dc7"
+      },
+      {
+        "path": "shared/settings/action-parts/local/alignment.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/decisions.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/experimental.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/extensions.test.helper.ts",
+        "state": "present",
+        "sha256": "d58556afb9df87cf1bf2fbb5c4a1eadec83fe5f1606810f935dd8316d408d607"
+      },
+      {
+        "path": "shared/settings/action-parts/local/general.test.helper.ts",
+        "state": "present",
+        "sha256": "fbb5805e71a0fa1cb6d775c8caf96ec08c31d3b8080beca7740e381ad4f8e221"
+      },
+      {
+        "path": "shared/settings/action-parts/local/keyboard.test.helper.ts",
+        "state": "present",
+        "sha256": "db65b116f37f21bd476bf9a365038c03ffe6a4c5e1056a7899bd4812e040309a"
+      },
+      {
+        "path": "shared/settings/action-parts/local/mcp-servers.test.helper.ts",
+        "state": "present",
+        "sha256": "dc5fbd9ad302de941bd1b00656b7b81da571bbd65ecebebd1a486cb359f8679e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/memory.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/merge-queue.test.helper.ts",
+        "state": "present",
+        "sha256": "02dcec6395940a44f125671e2874a917cce7d96630e43beabecd795f49f3085c"
+      },
+      {
+        "path": "shared/settings/action-parts/local/mesh.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/models.test.helper.ts",
+        "state": "present",
+        "sha256": "54e268ea90a3294bccc4a06e2749f746fa411616f51b8a93b501339f758a0466"
+      },
+      {
+        "path": "shared/settings/action-parts/local/notifications.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/organizations.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/outreach.test.helper.ts",
+        "state": "present",
+        "sha256": "6fdc9dbea4f9b0eba5e388968525a42fdbbd42c6b2e41d992fd3477dc4a1fbce"
+      },
+      {
+        "path": "shared/settings/action-parts/local/overseer.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/profiles.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "50fdb17a2ffaab4ebf544c053fcc1e2312397d53fcf7b156bda2587856074ecc"
+      },
+      {
+        "path": "shared/settings/action-parts/local/search.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/themes.test.helper.ts",
+        "state": "present",
+        "sha256": "080574c6a7f10b0c3368eb2a027a77d9177ede457f318d049e0d5c5405f54e1e"
+      },
+      {
+        "path": "shared/settings/action-parts/local/voice.test.helper.ts",
+        "state": "present",
+        "sha256": "27aba3bf49749f4bf5ade4dfa2b578b8302f502197c5621789bbb3c6ade92164"
+      },
+      {
+        "path": "shared/settings/alignment.ts",
+        "state": "present",
+        "sha256": "5aae0cc37b70446380d026850d8489c3a3f840f520c2c61c9da8b1116fb44260"
+      },
+      {
+        "path": "shared/settings/decisions.ts",
+        "state": "present",
+        "sha256": "088bec51cd381cf9b0dc27de19c3bb62109484a2eb6d664d4423f3f02d0bc2ed"
+      },
+      {
+        "path": "shared/settings/declarations.test.ts",
+        "state": "present",
+        "sha256": "01e6f6aea9b7c83cd5069a7f790fdc913bd847645f3e5ee975cbb583d500548e"
+      },
+      {
+        "path": "shared/settings/declare.ts",
+        "state": "present",
+        "sha256": "4d489281c606f2b4601efd601e028090628301aa311c9869d605f24447cb673a"
+      },
+      {
+        "path": "shared/settings/experimental.ts",
+        "state": "present",
+        "sha256": "9d97fcfd3245db60ad9dfafe0746ef54a5cc761e4e6d981c94f6df2bdead59ce"
+      },
+      {
+        "path": "shared/settings/extensions.ts",
+        "state": "present",
+        "sha256": "7df646390aab64fa38e1a5e397b0b60e0424f22e44ea0db6f6b775028f8d732e"
+      },
+      {
+        "path": "shared/settings/general.ts",
+        "state": "present",
+        "sha256": "8ce659fb0acf18570b7c49e205f977f59c69f23f9c4620e404cb0fe4370c5f96"
+      },
+      {
+        "path": "shared/settings/in-force.ts",
+        "state": "present",
+        "sha256": "14f424d0698ea3f3f3bc93b92185b2aa2cd94426f3382c1d3a1c9dc72df1f77c"
+      },
+      {
+        "path": "shared/settings/index.ts",
+        "state": "present",
+        "sha256": "0fc60e3dde0acf5d1444e3daa3af5767219e13f4b93933486aeaf19f65377aec"
+      },
+      {
+        "path": "shared/settings/keyboard.ts",
+        "state": "present",
+        "sha256": "d3eb5a5d21f1b30ec19176e1f6ebf2e20e1f0016f282560280d7083ac0de824c"
+      },
+      {
+        "path": "shared/settings/mcp-servers.ts",
+        "state": "present",
+        "sha256": "63fe9bea214a897deef7be5497e9295f8076e5ab75bf2f054a2df36e890d84fa"
+      },
+      {
+        "path": "shared/settings/memory.ts",
+        "state": "present",
+        "sha256": "d754a822b9f144e6efcd7ce472d7ee0a15d9ac4366e5e3ad1737151d4e49cf18"
+      },
+      {
+        "path": "shared/settings/merge-queue.ts",
+        "state": "present",
+        "sha256": "eaa3f33f184ff44c35f3733fb67a1b466e00f10af2d9781085d2efcb996d0a25"
+      },
+      {
+        "path": "shared/settings/mesh.ts",
+        "state": "present",
+        "sha256": "29f21d7deefacab9b2e84d3e8fe6dfbd5362e5a4eaa6f6f58dac164670c30630"
+      },
+      {
+        "path": "shared/settings/models.ts",
+        "state": "present",
+        "sha256": "514991a961b3df7158bcc7d4c0b59f17bcf3b5b0819755b766b7cde057bc30d1"
+      },
+      {
+        "path": "shared/settings/notifications.ts",
+        "state": "present",
+        "sha256": "dccdb08ae1fb5e65508a94ae5feb0e0bd2518638c1f57237a35e41e048875d36"
+      },
+      {
+        "path": "shared/settings/organizations.ts",
+        "state": "present",
+        "sha256": "d95003e4321db9cd1168de11518793c09cf0113b2c233ecd92de34a62d6f7153"
+      },
+      {
+        "path": "shared/settings/outreach.ts",
+        "state": "present",
+        "sha256": "e7fd6fae8a7b9d05d6c2455f2ab4ce53c5b1e5ee164398b30675ff2b9d4f5dba"
+      },
+      {
+        "path": "shared/settings/overseer.ts",
+        "state": "present",
+        "sha256": "20922028b7bb1f74ea1be696e8a2dd866b75ce22e32997f95b9f2bf786c53453"
+      },
+      {
+        "path": "shared/settings/parity-files.test.helper.ts",
+        "state": "present",
+        "sha256": "deee899d8d6b448997f31df136f0833f942239eb1c2f825251cc325e708b1b4a"
+      },
+      {
+        "path": "shared/settings/parity.test.ts",
+        "state": "present",
+        "sha256": "1e8b2a1ea8c73b00e20734c49f51bb41a12d13e6d2f2e15bc7214fd654079e52"
+      },
+      {
+        "path": "shared/settings/parity/README.md",
+        "state": "present",
+        "sha256": "bbddc2c4f4a7bf4d830397f1ad3f5595f1689c0897cc211f14fce8a70462909f"
+      },
+      {
+        "path": "shared/settings/parity/accounts.json",
+        "state": "present",
+        "sha256": "6bd30379d556984276ae840e35c4ebc1247b46cf497b06e421ab8b3221ed5e24"
+      },
+      {
+        "path": "shared/settings/parity/alignment.json",
+        "state": "present",
+        "sha256": "28bf32e623bfde3731545f8ff36ba990806ddc087a8cd616b920d143fffaf5ee"
+      },
+      {
+        "path": "shared/settings/parity/decisions.json",
+        "state": "present",
+        "sha256": "b233e3d2096bf0688039462ba1b9f5ff593b4b62195bec68bb951a961e9522a6"
+      },
+      {
+        "path": "shared/settings/parity/experimental.json",
+        "state": "present",
+        "sha256": "eb148fd72394bf6b48c6d6d0b12936b6d19dd47ec99ebae010f7efb6fac96c88"
+      },
+      {
+        "path": "shared/settings/parity/extensions.json",
+        "state": "present",
+        "sha256": "e7ebeceb08d850941edfa8c2c01c84695f2f7ee5143749198db699d294520987"
+      },
+      {
+        "path": "shared/settings/parity/general.json",
+        "state": "present",
+        "sha256": "af678c8a9adc7c923d68ad9fbc2f9b613e5c0dd0ec86f7ab6b2a0e6491805f9a"
+      },
+      {
+        "path": "shared/settings/parity/keyboard.json",
+        "state": "present",
+        "sha256": "ace39b9559e055616619f87fd6cfb372bd22f45ae51372d04378793f6b47458b"
+      },
+      {
+        "path": "shared/settings/parity/mcp-servers.json",
+        "state": "present",
+        "sha256": "23cae5d9b1c710e497032b6a0cad9042bb00b3934ed3e7691d1e3ec80aa39c2b"
+      },
+      {
+        "path": "shared/settings/parity/memory.json",
+        "state": "present",
+        "sha256": "9eb720b76c6f9647d700fba0f8de6711109245870a3becf8a7b5b4442c896c40"
+      },
+      {
+        "path": "shared/settings/parity/merge-queue.json",
+        "state": "present",
+        "sha256": "0abefcdbdb6612694dbff6886be144f94f2274fe8340c6a86c86a951b607b7a6"
+      },
+      {
+        "path": "shared/settings/parity/mesh.json",
+        "state": "present",
+        "sha256": "0ae6a0fccf31b7e131287a55cc98ff116936702f5dd43e10c8590ec2626db760"
+      },
+      {
+        "path": "shared/settings/parity/models.json",
+        "state": "present",
+        "sha256": "ca5c3c82982eb7f87db1954a5c1c57a53e1ccbe3f1d7cfe5b56191bfc08f627a"
+      },
+      {
+        "path": "shared/settings/parity/notifications.json",
+        "state": "present",
+        "sha256": "d0d868708bb163abc07446d6d7754db3a7ee36073f48720f0a0605a4ed1f7338"
+      },
+      {
+        "path": "shared/settings/parity/organizations.json",
+        "state": "present",
+        "sha256": "592fb82e5de85d318d4b41afce5e6e32b9e14e36f674f8647bfab393ee95a80a"
+      },
+      {
+        "path": "shared/settings/parity/outreach.json",
+        "state": "present",
+        "sha256": "37711ddff31e736e4e3730ff57bc2b60aa4db1f766f0d882d09e6270d2d76021"
+      },
+      {
+        "path": "shared/settings/parity/overseer.json",
+        "state": "present",
+        "sha256": "149534a834b8c7408976381986873a7f572e07954662bad3fe2edd8ce1d2f3b9"
+      },
+      {
+        "path": "shared/settings/parity/profiles.json",
+        "state": "present",
+        "sha256": "0466429ba14a1eb8a9069646c8e82630d73b11d3ea277510fda96ac600a47d39"
+      },
+      {
+        "path": "shared/settings/parity/public-links.json",
+        "state": "present",
+        "sha256": "95f22bfc87d154c56adf75910f23cb24e4fba61db5a30822014953679d7f9cb9"
+      },
+      {
+        "path": "shared/settings/parity/search.json",
+        "state": "present",
+        "sha256": "5f285252765a3659925890eafa9d55834e79cf2023f5db712092e770aefee28f"
+      },
+      {
+        "path": "shared/settings/parity/shell.json",
+        "state": "present",
+        "sha256": "0afd84e7f2ad322a141550380f2c52069375881ef8e206693c56020a0d75e4fd"
+      },
+      {
+        "path": "shared/settings/parity/summaries.json",
+        "state": "present",
+        "sha256": "19d564d70d5dff948b6fa29d6937807e5b435110668c26515572294fb478c7cf"
+      },
+      {
+        "path": "shared/settings/parity/themes.json",
+        "state": "present",
+        "sha256": "81436dc25388aee8bce3f80e6db6456ce0ac4b9b583c301dcc49a21de2c79368"
+      },
+      {
+        "path": "shared/settings/parity/voice.json",
+        "state": "present",
+        "sha256": "0fa7d287a28e6639c430cf3d2b6ec0ab4de530a337ee70e5fe8f1bb7e2b7d004"
+      },
+      {
+        "path": "shared/settings/parity/ways.json",
+        "state": "present",
+        "sha256": "6ec8f721f895068a897dacda183063b2ecd3acb4396aa487dbaab040ae55b0b4"
+      },
+      {
+        "path": "shared/settings/profiles.ts",
+        "state": "present",
+        "sha256": "10a9391ba3425b6571cfc64c431d77777f9b3be1500b54027137ee099293cfa2"
+      },
+      {
+        "path": "shared/settings/public-links.ts",
+        "state": "present",
+        "sha256": "968efd74039f8f23229850f3bf9f6c318447506da8a7894f83e8f95256448185"
+      },
+      {
+        "path": "shared/settings/retired.ts",
+        "state": "present",
+        "sha256": "448cc9347f22700c36c7eb98cb7306ba867f50bd195cc2f2788714cce1b17334"
+      },
+      {
+        "path": "shared/settings/search.ts",
+        "state": "present",
+        "sha256": "926967b6ab3a7cfe711bf32e05681da5b29b0b5f9223f8a8339f4590bd155184"
+      },
+      {
+        "path": "shared/settings/stores.ts",
+        "state": "present",
+        "sha256": "e3a289d843273c6b639e8f60475fd05a7538976a3bd426795501dc6620ea7f88"
+      },
+      {
+        "path": "shared/settings/summaries.ts",
+        "state": "present",
+        "sha256": "189a947e77943538432cfc9c056df248e383ad1b0f6cf25ac3de6d48101290c3"
+      },
+      {
+        "path": "shared/settings/themes.ts",
+        "state": "present",
+        "sha256": "843e9804aa4fdb456f755f4b15316e6605eee499e8733e9b7b8cad4ccfd72e66"
+      },
+      {
+        "path": "shared/settings/undeclared.json",
+        "state": "present",
+        "sha256": "5b0d6f7b740a89340d1993f5e1774fc12eae37a67e37f52f141a4cd517f545e0"
+      },
+      {
+        "path": "shared/settings/voice.ts",
+        "state": "present",
+        "sha256": "880b9b7957b2abbb441bf14de4394447469c9d3d1736b81c93b3bac9cfdcf4d1"
+      },
+      {
+        "path": "shared/settings/ways.test.ts",
+        "state": "present",
+        "sha256": "456d8cb64d7b4645cb15851540fc0665d7a81e7e8a1989d48053f560790062c4"
+      },
+      {
+        "path": "shared/settings/ways.ts",
+        "state": "present",
+        "sha256": "68abea1929ad46d002088522e8d1da958ad188763eabbb8f6d9ca7a58e9f72e7"
+      },
+      {
+        "path": "src/components/SearchSettings.tsx",
+        "state": "present",
+        "sha256": "c595eae87ed1aba6f9478a72d60f2631fbd3ce8c329f60793f71f01105a13a9f"
+      },
+      {
+        "path": "src/components/SettingsDialog.css",
+        "state": "present",
+        "sha256": "8f755bf5c12bbbfa47ffc80f09bb03766e4cce087f276e080bd8b30a906dff60"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/groups.ts",
+        "state": "present",
+        "sha256": "4dfd0ef97baa8077eafa095e9a43b8eff04c76aa9734d1950e32a2dae47936a3"
+      },
+      {
+        "path": "src/lib/settings/pages/index.ts",
+        "state": "present",
+        "sha256": "0adda53749ebd34fb18814237271cc397ed73315bff0a4a095608d0a66523027"
+      }
+    ],
+    "note": "Rechecked prose against the worktree: no product code changed in a8e4bcd63..af253914e (test/helper/config trim only). Code list now points at existing server/settings-proof/none.json, pending.json and restart.json (collapsed from 66 per-screen JSONs), server/settings-proof/parts.test.helper.ts (SCREEN_PROOFS metadata, replacing 16 empty parts shards) and server/settings-proof/proof-setup.test.helper.ts; verified all listed paths exist; no behaviour change."
   }
 }

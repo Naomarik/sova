@@ -122,7 +122,7 @@
     "code": [
       "pi-config/extensions/subagents/subagent-profiles.ts",
       "pi-config/extensions/subagents/subagent-profiles.test.ts",
-      "src/components/SubagentProfilesSettings.tsx",
+      "src/components/ProfilesSettings.tsx",
       "src/lib/subagent-profiles-draft.ts",
       "server/web-settings.ts",
       "server/web-settings.test.ts",

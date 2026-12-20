@@ -3647,7 +3647,8 @@ with no commit, and applies from the next review, the next fresh merge thread or
 ("Saved the review model. Applies from the next review; one running keeps its model.").
 
 **A setting in the project's file is one commit straight onto the target**, after the user
-confirms. Changes are gathered on the tab ("{n}
+confirms. Changes are gathered on the tab under **Proposed changes**, a part that shows only while
+something is staged, waiting or failed, or a save has just said how it went ("{n}
 changes to the project file.", with **Discard Changes** and **Save to {target}…**), and the
 confirm lists each one and says "Save these changes to .sova/project.json as 1 commit on {target}?"
 and "It applies from the next landing and isn't checked first." (Delete branches when cleaning up applies
@@ -3705,7 +3706,10 @@ changes to {project}'s queue settings aren't saved.", "Save them first, or disca
 to {other}.", with **Keep Editing** and **Discard and Switch**.
 
 **On a project that lands on its host** (a request or a pushed branch, §app.merge-queue/strategies)
-a project-file change is never a commit on the local target, since such a project never pushes it.
+a project-file change is never a commit on the local target, since such a project never pushes it,
+with one exception: while origin can't serve the way in force, a save that changes How it lands is
+a commit on the local target, as on a project that merges locally, so it can always be switched
+back (§app.merge-queue/strategies).
 It goes out on a branch of Sova's own, `sova/settings-{YYYYMMDD-HHMM}`, cut from the host's target,
 the only branch Sova pushes for it, through the same path as a branch (§app.merge-queue/publish):
 - on a request project, as its own request (§app.merge-queue/requests), titled "Merge queue
@@ -3780,6 +3784,21 @@ chat (§app.project-setup/investigate), and shows on the settings' not-set-up no
   as §app.merge-queue/settings-save says. A file without the key reads Merge locally; the key is
   not part of the services definition, so changing it touches no running service.
 - Or on this computer only, for that project.
+
+**A request strategy origin can't serve is refused where it's picked.** Saving Pull request on GitHub
+or Merge request on GitLab, to the project file or to this computer only, is refused unless origin
+is on that host, and nothing is saved or committed: "How it lands wasn't saved: origin isn't on
+{host}, so Sova can't open a {pull request|merge request} there. Keep Merge locally or Push branch
+only, or point origin at {host} first.", or, with origin on the other host, "How it lands wasn't
+saved: origin is on {other host}, not {host}, so Sova can't open a {request} there. Pick {the other
+host's way} instead." Push branch only and Merge locally are never refused this way.
+
+**You can always switch back.** A way in force that origin can't serve now (one set by hand, or an
+origin moved since: a request strategy whose host origin isn't on, or Push branch only with no
+remote) never traps the project file. A save that changes How it lands is then made as on a project
+that merges locally: a commit on the local target (§app.merge-queue/settings-save), not a request
+or a pushed branch. Every other save, and any save while the way in force can be served, goes as
+that way says.
 
 When both are set, this computer's wins. The row says which one is in effect and where it comes
 from ("Pull request on GitHub · this computer, overrides project: Merge locally", "{way} · project

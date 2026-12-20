@@ -24,14 +24,22 @@
       "server/claude-accounts.test.ts",
       "server/settings-limits-parity.test.ts",
       "src/components/form/index.tsx",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-parts.tsx",
       "pi-config/extensions/subagents/builtin-profiles.ts",
       "server/claude-pool/agent.ts",
       "server/claude-pool/agent.test.ts",
       "server/claude-pool/doc.ts",
       "src/lib/take-back.ts",
       "src/lib/take-back.test.ts",
-      "server/forms-accounts-take-back-browser.integration.test.ts"
+      "server/forms-accounts-take-back-browser.integration.test.ts",
+      "src/lib/accounts-part-claude.tsx",
+      "src/lib/accounts-slice-claude.ts",
+      "src/lib/accounts-claude-rows.tsx",
+      "src/lib/accounts-claude-actions.ts",
+      "src/lib/accounts-claude-flow.tsx",
+      "src/lib/accounts-rename-box.tsx",
+      "src/lib/take-back-state.ts",
+      "src/components/ClaudeInstallCommand.tsx"
     ],
     "requires": [
       "§app.claude-logins/add-remove",
@@ -85,7 +93,35 @@
       "by": "user",
       "at": "2026-12-09T20:16Z",
       "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_84082702-adc2-4182-8bae-6f83d2aae05b",
+        "ask": "When you rename a Claude login or switch its Use off, should chats that are already open update the login name they show right away?",
+        "chosenOption": "Update open chats at once",
+        "recommendation": "Update open chats at once",
+        "rationale": "The chip exists to say which login applies now, so a stale name misleads.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T22:20:58.242Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Update open chats at once"
+      },
+      {
+        "id": "dec_c27fe075-9fe1-4e9a-8eea-29fe0e6f384e",
+        "at": "2026-12-20T08:44:18.801Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "When a Claude login is renamed, switched off or reordered, should open chats update the login they show right away?",
+        "chosenOption": "Update open chats at once",
+        "statement": "The login chip in an open chat updates at once when this device's logins change.",
+        "recommendation": "Update open chats at once",
+        "supersedes": "dec_84082702-adc2-4182-8bae-6f83d2aae05b"
+      }
+    ]
   },
   "§app.claude-logins/add-remove": {
     "kind": "behavior",
@@ -104,7 +140,10 @@
       "server/claude-accounts.integration.test.ts",
       "scripts/fake-claude.mjs",
       "server/claude-pool/agent.ts",
-      "server/app.ts"
+      "server/app.ts",
+      "src/lib/accounts-claude-flow.tsx",
+      "src/lib/accounts-claude-actions.ts",
+      "src/components/ClaudeInstallCommand.tsx"
     ],
     "agreed": {
       "by": "user",
@@ -156,7 +195,8 @@
       "server/app.ts",
       "server/models.ts",
       "shared/protocol.ts",
-      "src/components/AccountsSettings.tsx"
+      "src/components/AccountsSettings.tsx",
+      "src/components/settings/AccountsScreen.tsx"
     ],
     "agreed": {
       "by": "user",
@@ -185,7 +225,9 @@
       "src/design/base.css",
       "shared/account-limits.ts",
       "server/settings-limits-parity.test.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "src/lib/accounts-claude-rows.tsx",
+      "src/lib/accounts-rename-box.tsx"
     ],
     "agreed": {
       "by": "naomarik",
@@ -414,7 +456,8 @@
       "pi-config/extensions/claude-code/accounts.ts",
       "server/claude-pool/creds.ts",
       "server/claude-pool/give-back.integration.test.ts",
-      "server/claude-accounts.integration.test.ts"
+      "server/claude-accounts.integration.test.ts",
+      "src/lib/take-back-state.ts"
     ],
     "agreed": {
       "by": "user",
@@ -736,11 +779,24 @@
       "src/App.tsx",
       "src/components/ChatView.tsx",
       "src/components/AccountsSettings.tsx",
-      "src/components/OpenAiAccount.tsx",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-part-openai.tsx",
+      "src/lib/accounts-parts.tsx",
       "src/components/SettingsDialog.tsx",
       "docs/commands.md",
       "server/commands-inventory/baseline.json"
+    ],
+    "decisions": [
+      {
+        "id": "dec_0263ee7e-9ee7-42c8-8056-87a44875310c",
+        "at": "2026-12-20T08:44:13.662Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "Should Claude read as connected while every signed-in login is switched off?",
+        "chosenOption": "Connected means signed in",
+        "statement": "Claude reads as connected while a login is signed in, whatever its Use; a pooled login counts whatever its pin, name or Use."
+      }
     ]
   },
   "§app.claude-logins/spawn-selection": {

@@ -43,7 +43,6 @@
       "src/commands/key-ids.test.ts",
       "src/lib/keyboard-sets.ts",
       "src/lib/keyboard-sets.test.ts",
-      "src/lib/keyboard-sets-saving.test.ts",
       "server/keyboard-fill.ts",
       "server/keyboard-fill.test.ts",
       "src/lib/keyboard-defaults.test.ts",
@@ -125,11 +124,9 @@
       "src/components/KeyboardSettings.css",
       "src/lib/keyboard-sets.ts",
       "src/lib/keyboard-sets.test.ts",
-      "src/lib/keyboard-sets-saving.test.ts",
       "shared/key-defaults.ts",
       "src/lib/keyboard-edits.ts",
-      "src/lib/keyboard-defaults.test.ts",
-      "src/lib/keyboard-settings-page.test.ts"
+      "src/lib/keyboard-defaults.test.ts"
     ],
     "requires": [
       "§app.keyboard/frozen-defaults",
@@ -181,7 +178,6 @@
       "src/App.tsx",
       "src/commands/key-ids.json",
       "src/commands/key-ids.test.ts",
-      "src/lib/keyboard-sets-saving.test.ts",
       "src/components/KeyboardSettings.tsx",
       "src/components/CommandPalette.tsx",
       "shared/key-defaults.ts",
@@ -215,8 +211,10 @@
       "shared/key-defaults.ts",
       "shared/keyboard-sets.ts",
       "src/lib/keyboard-edits.ts",
-      "src/lib/keyboard-settings-page.test.ts",
-      "src/lib/keyboard-set-open.browser.test.ts"
+      "src/lib/keyboard-set-open.browser.test.ts",
+      "src/lib/keyboard-actions.ts",
+      "src/lib/keyboard-screen.tsx",
+      "src/lib/settings/pages/keyboard.ts"
     ],
     "requires": [
       "§app.keyboard/sets",

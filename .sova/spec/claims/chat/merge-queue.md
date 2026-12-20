@@ -851,7 +851,9 @@ Sova itself runs from, and only to that project's merge thread or the operator.
 
 - **What needs a restart.** One rule (`server/restart-paths.ts`) says which landed files the server
   loads only at its start:
-  - code under `server/`, `shared/` or `pi-config/`, but not tests (`*.test.*`) or Markdown docs;
+  - code under `server/`, `shared/` or `pi-config/`, but not tests (`*.test.*`), test helpers
+    (`*.test.helper.*`), test-only fixtures (the typing fixture under `server/typing-fixture/`, which
+    only a test's own bundle builds) or Markdown docs;
   - the `src/` files the server or a chat process imports at runtime (its list is held to a walk of
     the server's imports, so a new import is caught);
   - the package list, lockfile, workspace install settings and toolchain pin (`package.json`,

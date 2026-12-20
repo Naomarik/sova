@@ -1,0 +1,292 @@
+{
+  "§mesh.tunnel/account": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "9bcc37a1178b8c0648d137c9a9bee646408fbb2da9514a531c4f605bc43bdf87",
+    "wordsSha256": "c03cdfaba86e51698b8d4fbac24b703e14523684b35c5e8379a98f458f51aadb",
+    "files": [
+      {
+        "path": "pi-config/extensions/sandbox/backends/darwin-seatbelt.ts",
+        "state": "present",
+        "sha256": "1a46076b2313f249beadccead75d3fbc30bd78d34e40608148f386090a787c7a"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/linux-bwrap.ts",
+        "state": "present",
+        "sha256": "b50d611bc1d18952a039820a9e0d7a6c375648171f35dd674237a34dacc72ac3"
+      },
+      {
+        "path": "pi-config/sandbox-policy/darwin/policy.json",
+        "state": "present",
+        "sha256": "b45ee9f9244e78f2c27275450f459b85989f740c9146ea46c04f8e6b10f64f05"
+      },
+      {
+        "path": "pi-config/sandbox-policy/linux/policy.json",
+        "state": "present",
+        "sha256": "b45ee9f9244e78f2c27275450f459b85989f740c9146ea46c04f8e6b10f64f05"
+      },
+      {
+        "path": "server/overseer-deny.ts",
+        "state": "present",
+        "sha256": "d664f56d1dc8f53451ab8739590ac7817861d4f86ecdcea83bd77261a9909d9a"
+      },
+      {
+        "path": "server/overseer-prompt.md",
+        "state": "present",
+        "sha256": "674ec14c00387c1f35eb47bfa669467e23767cd25dfc39827f67654c8c202826"
+      },
+      {
+        "path": "server/overseer-redact.ts",
+        "state": "present",
+        "sha256": "91719d6b5d64aed25791fa2c3e539d5344bdbc445202af49844f81954669b443"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
+      },
+      {
+        "path": "server/public-links-routes.ts",
+        "state": "present",
+        "sha256": "cbf9ea1be0f0d3c9e8491572c9789c1933d7d418c7dea33d9e441bf52b9374f4"
+      },
+      {
+        "path": "server/share/candidate.ts",
+        "state": "present",
+        "sha256": "4675a86e0947cb66ec2d6ce423993386fd045e1509332a97956fa4be75fdeb5e"
+      },
+      {
+        "path": "server/share/front.ts",
+        "state": "present",
+        "sha256": "417372bf58e3143b503864c6c4dedcf55a3cf87a3adfe20b879e4200251b47c4"
+      },
+      {
+        "path": "server/share/listener.ts",
+        "state": "present",
+        "sha256": "d0d608bf7f19748617a998be42169cd0b8780f7b19266e0da657a91880e456b8"
+      },
+      {
+        "path": "server/share/share-state.ts",
+        "state": "present",
+        "sha256": "017a20611fe03b76acbbc6e42ea1eba8e10a0baf3023c47c74bd0bb3eb51edc2"
+      },
+      {
+        "path": "server/share/tunnel/account-token.test.ts",
+        "state": "present",
+        "sha256": "867d49199432c42fec09a6ef4a363ba2b94ea5626c9d5c3528f59ebcd8ff8e3c"
+      },
+      {
+        "path": "server/share/tunnel/account-token.ts",
+        "state": "present",
+        "sha256": "83bb0c62867b89266f5d72a7b9eaf2faed846c8fe40d61cf1cae3c3bb464be43"
+      },
+      {
+        "path": "server/share/tunnel/candidate.test.ts",
+        "state": "present",
+        "sha256": "9b78470cac88d76f6ef8c4d91003df5e697a172e525a6e761d33eee4dfee254a"
+      },
+      {
+        "path": "server/share/tunnel/fake-tunnels.test.helper.ts",
+        "state": "present",
+        "sha256": "5e57466ec3af6677ba0f028b87b1280f46fbd90f47154ae507987baa7d8df093"
+      },
+      {
+        "path": "server/share/tunnel/manager.integration.test.ts",
+        "state": "present",
+        "sha256": "79a0d327ea41cbddd7ed2fd5a7fc6c4c82a5ce22a2e37f8464eabb6a92341a62"
+      },
+      {
+        "path": "server/share/tunnel/manager.test.ts",
+        "state": "present",
+        "sha256": "277bb4a6adf47780d1c68093db3ad6ddfe15729206ae0b1274b1a9d4f431aee2"
+      },
+      {
+        "path": "server/share/tunnel/manager.ts",
+        "state": "present",
+        "sha256": "a6d8c7631ccf4ec60528fac3bb408b4b4c859b3fffcfef44e491bbeb737445f4"
+      },
+      {
+        "path": "server/share/tunnel/share-port.integration.test.ts",
+        "state": "present",
+        "sha256": "acc137156756b5c318db292feae43866108f166523755798a8ff9908b01b8a20"
+      },
+      {
+        "path": "server/share/tunnel/units.test.ts",
+        "state": "present",
+        "sha256": "25ea79c5371c42d78dcbdf52427e13f52d120964e66598388303c4c817471d73"
+      },
+      {
+        "path": "server/share/tunnel/units.ts",
+        "state": "present",
+        "sha256": "5746894c16c9e929499fe233178981f914189375d0b9999c95de5a5cc64971ec"
+      },
+      {
+        "path": "server/share/tunnel/wiring.ts",
+        "state": "present",
+        "sha256": "cb2b8684cfc4c0fcfd6f0f0249e63d426357b3a15ac085f0f101115c57b2692a"
+      },
+      {
+        "path": "src/components/PublicLinksSettings.tsx",
+        "state": "present",
+        "sha256": "828e37fe258946457ea6890c0491ef0b832d49541f9ff5324606b2a6e330c00e"
+      },
+      {
+        "path": "src/lib/public-links.test.ts",
+        "state": "present",
+        "sha256": "68eb6a4468992317a159688582d26f085f8a3820a318dc4e8bdd3a3ff7baa295"
+      },
+      {
+        "path": "src/lib/public-links.ts",
+        "state": "present",
+        "sha256": "1e2fbf20067043aef11253051fd2535ff7cdbba69962301c2348f895df2de367"
+      },
+      {
+        "path": "src/lib/settings-forms-roundtrip.test.ts",
+        "state": "present",
+        "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
+      }
+    ],
+    "note": "Foundation team prose: a running Account tunnel takes a newly saved address (a repair); checked at 1c6450662, test server/share/tunnel/manager.test.ts; review screen-public-links.md."
+  },
+  "§mesh.tunnel/lifetime": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "2ef6e3bdac678c54301d04ba8e9f465f6e90c9d090a0099fb459ff920131cffc",
+    "wordsSha256": "313e2638f230c84d507b61f6343a7696ccf52491af1cf23631bfe7ba757bed92",
+    "files": [
+      {
+        "path": "scripts/stop-tunnels.ts",
+        "state": "present",
+        "sha256": "8ef9cfb0ed2ebc2176cf5566f6efb082cefead870322ec2e4027cc5e8ae73f48"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/preview-links-routes.ts",
+        "state": "present",
+        "sha256": "e306a6531d5055f6cda3dec625cfa6368465de6dbc5bbab289b9e26eced26d99"
+      },
+      {
+        "path": "server/project-services/drivers.ts",
+        "state": "present",
+        "sha256": "1fe3ddf4f4ed4bebeba18aa3fbe1a479175c92a70bcbcb41cd967a510e3af6ee"
+      },
+      {
+        "path": "server/public-links-routes.ts",
+        "state": "present",
+        "sha256": "cbf9ea1be0f0d3c9e8491572c9789c1933d7d418c7dea33d9e441bf52b9374f4"
+      },
+      {
+        "path": "server/share/links-events.ts",
+        "state": "present",
+        "sha256": "aa60c1cf2793163b269c907a5f1163cdc262825d7613d9945bb9b7f2f91aed45"
+      },
+      {
+        "path": "server/share/listener.ts",
+        "state": "present",
+        "sha256": "d0d608bf7f19748617a998be42169cd0b8780f7b19266e0da657a91880e456b8"
+      },
+      {
+        "path": "server/share/preview-link.ts",
+        "state": "present",
+        "sha256": "dbd771f13db2e664900276d5050915d6270617952e3484dac844c68343961443"
+      },
+      {
+        "path": "server/share/registry-push.ts",
+        "state": "present",
+        "sha256": "57e5decf9c6b4ddf315d6312ce8c4aee8bd924501b866b782659d78f93e1fbef"
+      },
+      {
+        "path": "server/share/share-state.ts",
+        "state": "present",
+        "sha256": "017a20611fe03b76acbbc6e42ea1eba8e10a0baf3023c47c74bd0bb3eb51edc2"
+      },
+      {
+        "path": "server/share/share-tunnel.test.ts",
+        "state": "present",
+        "sha256": "0fe74da4457a5679bb9baa6cf857d0b3c766928ba27c92625e248dc15654ebb2"
+      },
+      {
+        "path": "server/share/tunnel/manager.integration.test.ts",
+        "state": "present",
+        "sha256": "79a0d327ea41cbddd7ed2fd5a7fc6c4c82a5ce22a2e37f8464eabb6a92341a62"
+      },
+      {
+        "path": "server/share/tunnel/manager.test.ts",
+        "state": "present",
+        "sha256": "277bb4a6adf47780d1c68093db3ad6ddfe15729206ae0b1274b1a9d4f431aee2"
+      },
+      {
+        "path": "server/share/tunnel/manager.ts",
+        "state": "present",
+        "sha256": "a6d8c7631ccf4ec60528fac3bb408b4b4c859b3fffcfef44e491bbeb737445f4"
+      },
+      {
+        "path": "server/share/tunnel/routes.ts",
+        "state": "present",
+        "sha256": "2f48bf8285b992dd4494289548ea263140265f1ae48d1c8508c21c9d21dd8bf6"
+      },
+      {
+        "path": "server/share/tunnel/state.test.ts",
+        "state": "present",
+        "sha256": "0682868dbf3ac9bbd4079c9187ee96b0ed24fd70ebba6645df0846fc48bf25e5"
+      },
+      {
+        "path": "server/share/tunnel/state.ts",
+        "state": "present",
+        "sha256": "c8fb5327e127e0f493ced2890b7388cb8ca0623b2e1d43e08d2d1ddcdda26df1"
+      },
+      {
+        "path": "server/share/tunnel/tunnel-standin.ts",
+        "state": "present",
+        "sha256": "17d19084f7855f1878f828c03924818048622370728bcf2ad36617166ef99add"
+      },
+      {
+        "path": "server/share/tunnel/units.test.ts",
+        "state": "present",
+        "sha256": "25ea79c5371c42d78dcbdf52427e13f52d120964e66598388303c4c817471d73"
+      },
+      {
+        "path": "server/share/tunnel/units.ts",
+        "state": "present",
+        "sha256": "5746894c16c9e929499fe233178981f914189375d0b9999c95de5a5cc64971ec"
+      },
+      {
+        "path": "server/share/tunnel/wiring.integration.test.ts",
+        "state": "present",
+        "sha256": "3db5404bb7ed6fce0e63d33d2dd73e62de6fc2dc345a069b54463d2f6ff64196"
+      },
+      {
+        "path": "server/share/tunnel/wiring.ts",
+        "state": "present",
+        "sha256": "cb2b8684cfc4c0fcfd6f0f0249e63d426357b3a15ac085f0f101115c57b2692a"
+      },
+      {
+        "path": "server/testing/fake-cloudflared.mjs",
+        "state": "present",
+        "sha256": "1ee02292d1fab3ccf800ccff1f291c73ab984715a15319d993f90d5218520336"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/lib/public-links.ts",
+        "state": "present",
+        "sha256": "1e2fbf20067043aef11253051fd2535ff7cdbba69962301c2348f895df2de367"
+      },
+      {
+        "path": "src/lib/session-feed.ts",
+        "state": "present",
+        "sha256": "b9235ebdd723c5d05570783149fc69be73dfc2d84e4b0e5ea471a6ac9c1a2fdc"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-public-links.md."
+  }
+}

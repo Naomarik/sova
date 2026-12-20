@@ -1,30 +1,30 @@
 {
   "§app.claude-logins/accounts-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:24:20.149Z",
-    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
-    "recordSha": "8c76ae8cccc77402abc5109b7599ee9d7dd14b4163a53a10914a506fa8ea2d44",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "a37014ebcbb0b3510734f6c32886535ac3614587b8cd21b93ea8b56b911859b3",
     "wordsSha256": "fcf4148c6d7ebfabbe82446453a5c82816d3fcaa33771b942b8db5f71be880e9",
     "files": [
       {
         "path": "pi-config/extensions/subagents/builtin-profiles.ts",
         "state": "present",
-        "sha256": "89e160b91ef25982bfb8bf3349900f1d5281419c5927b207c635100a25e21698"
+        "sha256": "f99c13f7b06512e9376e57daa1d02a9c2119a55e192bb8ce646bb68a42e32a09"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/claude-accounts.test.ts",
         "state": "present",
-        "sha256": "106e2b542da8738f8075ec3b9bde4ed0de3096a5c5714ee8d29bfbe35f5854a8"
+        "sha256": "7ba727c20b36eda8bf3b9a6ff086a7a6f1c6c8a7e32d7a56cd9275ec466b293e"
       },
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "3b50b7b0677d6169bc8301a948603f739242497c5265d8636757204e0c51a4cc"
+        "sha256": "1514976470ac1ae1ec2484b34eb1cc564d3155691e0132cc5595327061e70d7b"
       },
       {
         "path": "server/claude-pool/agent.test.ts",
@@ -34,7 +34,7 @@
       {
         "path": "server/claude-pool/agent.ts",
         "state": "present",
-        "sha256": "a72c9288933f58637c7d5557bed5a4648ad6c76e540d47684764da465d8cbd74"
+        "sha256": "54769840ea4689585145f84a6f4b3c11a54734bc49e252b6a54583221838ac69"
       },
       {
         "path": "server/claude-pool/doc.ts",
@@ -49,17 +49,17 @@
       {
         "path": "server/forms-accounts-take-back-browser.integration.test.ts",
         "state": "present",
-        "sha256": "a63e6d9a8e80883d2156124da1fb5faeb0d1fa0041f6e9e673c6dcebd113b05e"
+        "sha256": "127758430d59949706ab55143e0b22420998fa178405ea6e54be76bf37a7bb20"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
       },
       {
         "path": "server/settings-limits-parity.test.ts",
         "state": "present",
-        "sha256": "3fb6e4bbdc7c6ac18a06645783410f4aa436fd2d750299bae9173e8d5f35bb8f"
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
       },
       {
         "path": "shared/account-limits.ts",
@@ -69,42 +69,77 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "44711206dea4fa0273715a8683bbf65d39593fb6c6b6a7231e46ea34b304f24a"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
+      },
+      {
+        "path": "src/components/ClaudeInstallCommand.tsx",
+        "state": "present",
+        "sha256": "b40488f5450e4872763b93c31b063bef409c032075237936b26474f27c4aa2ff"
       },
       {
         "path": "src/components/MeshView.tsx",
         "state": "present",
-        "sha256": "2050c2c20ff75e4b95a579d7d7a351c11a13cc827cc89fa495fb031effe6045b"
-      },
-      {
-        "path": "src/components/ProviderKeys.tsx",
-        "state": "present",
-        "sha256": "3cc4baf96399e8aa7482c0909908c936c9a26f7999cee57efffd9909046777f1"
+        "sha256": "cd44aa8cd2cedc1b7161670fbb4b16c43a22fcfb4db173bcea72b16531c10ab9"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/accounts-claude-actions.ts",
+        "state": "present",
+        "sha256": "959d3f89d750159d95f1a15610e81f0f5a76b5cfbf60f5490a68fb02bbb5d473"
+      },
+      {
+        "path": "src/lib/accounts-claude-flow.tsx",
+        "state": "present",
+        "sha256": "85558be5160494794c01badb9fcb827dbeebf64ec894f2d432705f903a22fc42"
+      },
+      {
+        "path": "src/lib/accounts-claude-rows.tsx",
+        "state": "present",
+        "sha256": "30c68d3e6eca1302f9975ccab8005114f4c3ff4e3b4e5d38176c17299f4436e5"
+      },
+      {
+        "path": "src/lib/accounts-part-claude.tsx",
+        "state": "present",
+        "sha256": "c0c88683e8e29f303047c5b8d9f2e9a495e48ebdafc7e9e35e3ce8954013061e"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      },
+      {
+        "path": "src/lib/accounts-rename-box.tsx",
+        "state": "present",
+        "sha256": "fb953ded6cfcb7340d5251a0117dbff6383071ee74693150ea39f2ef0c2bab9d"
+      },
+      {
+        "path": "src/lib/accounts-slice-claude.ts",
+        "state": "present",
+        "sha256": "4a1dc0f8bf4a1dcda10af8f4d59cbe61c8e663f957c3a7e28ce971bfd91d2c1d"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "e4514d4a156f481dd7e5e67993e613fdae883b5c012e7a15c155a0969ca5fa02"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       },
       {
         "path": "src/lib/claude-login-groups.test.ts",
@@ -119,22 +154,27 @@
       {
         "path": "src/lib/claude-pool.test.ts",
         "state": "present",
-        "sha256": "0b25fac04fbd94d245a887bfc6fd2478a3a0bd5f81810795b145b7931cc86944"
+        "sha256": "62535b9c78a9eb4c69ffdc2fddb44fef65d23d2709fd3d40a808def54b715a7d"
       },
       {
         "path": "src/lib/claude-pool.ts",
         "state": "present",
-        "sha256": "c8cde6d6f49f27ad1e3edfefea2ebd55c8203b9be1fa82538af531c336723239"
+        "sha256": "d1a40f2b92afeeabc947a658a4faf0d357cc0fdf92facb7e3da50d5dbfa984cb"
       },
       {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
-        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
       },
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/take-back-state.ts",
+        "state": "present",
+        "sha256": "6f9ad78b7239faff10a2525d32695f7ca7c90d8e564d508718e9cba491b560c6"
       },
       {
         "path": "src/lib/take-back.test.ts",
@@ -144,27 +184,97 @@
       {
         "path": "src/lib/take-back.ts",
         "state": "present",
-        "sha256": "dfaacbfbd43ea4dc06a10ad1294d54488b53e0d5970261d364b07123285ecdcf"
+        "sha256": "db4ce4ef18c0de7634ef6618f1fe5c95df0ef86dea12b88be2c54045415af5a6"
       }
     ],
-    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. The builder reported, at 25f331066, the unit tests (row wording, one take-back at a time, refusals, a release still owed) and a browser run on two linked test Sovas; the parent chat read the product diff and two screenshots. The two commits since don't change the tab. Known limit, by reading: if this computer stops between storing the login and noting it, the row says the login is back only after Take Back is pressed. The sentences shortened to save space were not compared with the code again. Not verified: a real Claude login, a tailnet link, macOS."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app.claude-logins/active-login": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "d95e51ec406821ce172ecad3f966a5e35405574e8fe896299b76d97f08ab07c8",
+    "wordsSha256": "1a83e02ccd5becfe630f43559a763e0a02e56623763c0958347e2b880f8cdf62",
+    "files": [
+      {
+        "path": "pi-config/extensions/usage-status/fetch.test.ts",
+        "state": "present",
+        "sha256": "96a2240fd8e2ff6823b12f60dbeaea1e4d4d433f5fb1dae0020022aa6cb61bb0"
+      },
+      {
+        "path": "pi-config/extensions/usage-status/fetch.ts",
+        "state": "present",
+        "sha256": "2a5fe8dbb73f8f888fdd2ff14841b139328f6b0516209f971bc8124f974bf903"
+      },
+      {
+        "path": "pi-config/extensions/usage-status/index.ts",
+        "state": "present",
+        "sha256": "8bf1c13bacbfa5e7fffde75f5a1cc3fbfbdcdbe27d8ffe5063e11c364a263dcc"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
+      },
+      {
+        "path": "server/claude-login-state.test.ts",
+        "state": "present",
+        "sha256": "277a1351636fa91a4ac266284eb1d9fad00e8ca8858443ea8837871b366f96b2"
+      },
+      {
+        "path": "server/claude-login-state.ts",
+        "state": "present",
+        "sha256": "b526e0ed3cccd1331090e13423b0c6297773ff6fb5ef06962aecbd1774ef49ae"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "76ca7c3552e492ecddd6234326ec373128e4990c1f9da3ea0d92822c9602c49f"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/claude-login.test.ts",
+        "state": "present",
+        "sha256": "8bab89154fe93b9cb38279a5b97bbf8ea1b870f4fe7fd3d07bacd557a7f777be"
+      },
+      {
+        "path": "src/lib/claude-login.ts",
+        "state": "present",
+        "sha256": "0b1141ea597f572d0ff17972fb411d7db89ba24e264e6383f585c11f6cad1b38"
+      }
+    ],
+    "note": "Foundation team prose: open chats are told the login chip again whenever this device's logins change (the user's decision q8, a repair); checked against server/claude-login-state.ts and server/chat-manager.ts at 1c6450662, proof bindings in server/settings-proof (accounts) red before the repair."
   },
   "§app.claude-logins/add-remove": {
     "by": "the user (Land)",
-    "at": "2026-12-17T21:49:45.586Z",
-    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
-    "recordSha": "89689ea7656a5895458d6df834accf9f708d948f5eac31faedb91d4be25c2e52",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3579ece2a7d23a3a06853e6be2434932b397b9d7392da656ede2db76897b315f",
     "wordsSha256": "aa194addf5d6a35df1c5527d0e6a84b128901237622137eea29604bd104783f9",
     "files": [
       {
         "path": "scripts/fake-claude.mjs",
         "state": "present",
-        "sha256": "b445c158168fa7c6be79051fe5de9e889070c4e10cf74e4f0c7a5afe4c247be2"
+        "sha256": "56467474d6853aebe0a1b0a642d0c413a4b106ae61ac2597f18e26eeb4594f4d"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/claude-accounts.integration.test.ts",
@@ -179,47 +289,62 @@
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f"
+        "sha256": "1514976470ac1ae1ec2484b34eb1cc564d3155691e0132cc5595327061e70d7b"
       },
       {
         "path": "server/claude-pool/agent.ts",
         "state": "present",
-        "sha256": "a72c9288933f58637c7d5557bed5a4648ad6c76e540d47684764da465d8cbd74"
+        "sha256": "54769840ea4689585145f84a6f4b3c11a54734bc49e252b6a54583221838ac69"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "d4e8a557fcd5a6527eea8c2807e0b5525b43af65e8b73c91114d054d210ecdd5"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
+      },
+      {
+        "path": "src/components/ClaudeInstallCommand.tsx",
+        "state": "present",
+        "sha256": "b40488f5450e4872763b93c31b063bef409c032075237936b26474f27c4aa2ff"
+      },
+      {
+        "path": "src/lib/accounts-claude-actions.ts",
+        "state": "present",
+        "sha256": "959d3f89d750159d95f1a15610e81f0f5a76b5cfbf60f5490a68fb02bbb5d473"
+      },
+      {
+        "path": "src/lib/accounts-claude-flow.tsx",
+        "state": "present",
+        "sha256": "85558be5160494794c01badb9fcb827dbeebf64ec894f2d432705f903a22fc42"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       }
     ],
-    "note": "server/claude-accounts.ts at 5cd508670 returns 409 with the install command before any directory is made. Not run."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
   "§app.claude-logins/cli-status": {
     "by": "the user (Land)",
-    "at": "2026-12-17T21:49:45.586Z",
-    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
-    "recordSha": "16b1030765afbc11489ae84cfb0fc511eed811b21b0eb609229cc5956258df57",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "680299e0906070eb903043ff2f29246a89a5375e7c33b99f72ac28880b855482",
     "wordsSha256": "2ed2919408b628220fb5369dca33a4b938afb737eb7f03168c961cbdeed25f23",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/claude-status.ts",
@@ -229,36 +354,41 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
       },
       {
         "path": "server/models.ts",
         "state": "present",
-        "sha256": "c91ba42415be940f39322e3d8ed77f11dd8299c0e9f8a625a3a03dabdbdac6eb"
+        "sha256": "54bf8b935eb60c4b19fc4a4de0b03952a0c1e6b1213e6d0e71c3d07cd17515a6"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "d4e8a557fcd5a6527eea8c2807e0b5525b43af65e8b73c91114d054d210ecdd5"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "c33daca22795f16c63eb257db64f2628b59516e72454e182e6e8c14cc539130d"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/settings/AccountsScreen.tsx",
+        "state": "present",
+        "sha256": "e47b08004bf897a5a988018f18c9da289fe370933888ce04d694373f374baede"
       }
     ],
-    "note": "src/components/AccountsSettings.tsx at 5cd508670: CLI status resource keyed on the program's presence. Not run."
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662."
   },
   "§app.claude-logins/device-order": {
     "by": "the user (Land)",
-    "at": "2026-12-17T21:49:45.586Z",
-    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
-    "recordSha": "00b3fa5486716a927185855c699816ba54905617925ed884f3363e15efc68d2d",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "1d0ce68ddee158296d8554ec63d49e05d54529193aacba2158acb473ccbe8605",
     "wordsSha256": "c19a4c6988af069ffaf5700fad4c39a06e5113d55933c89d8991da43184095ab",
     "files": [
       {
@@ -269,7 +399,7 @@
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
         "state": "present",
-        "sha256": "48897473950667261601b73bd226449cb7bec15f6196c5cd64e1ed709ea08809"
+        "sha256": "a5bd723dd2a9b5f119ae3a1fd3e9e0934e6c3c42321e506138f51d3864536be2"
       },
       {
         "path": "server/claude-accounts.integration.test.ts",
@@ -284,7 +414,7 @@
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f"
+        "sha256": "1514976470ac1ae1ec2484b34eb1cc564d3155691e0132cc5595327061e70d7b"
       },
       {
         "path": "server/insights-claude-logins.test.ts",
@@ -294,7 +424,7 @@
       {
         "path": "server/settings-limits-parity.test.ts",
         "state": "present",
-        "sha256": "3fb6e4bbdc7c6ac18a06645783410f4aa436fd2d750299bae9173e8d5f35bb8f"
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
       },
       {
         "path": "shared/account-limits.ts",
@@ -304,12 +434,12 @@
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
       },
       {
         "path": "src/design/base.css",
@@ -317,9 +447,19 @@
         "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
+        "path": "src/lib/accounts-claude-rows.tsx",
+        "state": "present",
+        "sha256": "30c68d3e6eca1302f9975ccab8005114f4c3ff4e3b4e5d38176c17299f4436e5"
+      },
+      {
+        "path": "src/lib/accounts-rename-box.tsx",
+        "state": "present",
+        "sha256": "fb953ded6cfcb7340d5251a0117dbff6383071ee74693150ea39f2ef0c2bab9d"
+      },
+      {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       },
       {
         "path": "src/lib/claude-login-groups.test.ts",
@@ -332,7 +472,7 @@
         "sha256": "16718e5d2e8da8b924c21683931e9e4cc323435ea786d0b84619eac77cda1977"
       }
     ],
-    "note": "src/components/AccountsSettings.tsx at 5cd508670: default's Not signed in chip has no error tone. Not run."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
   "§app.claude-logins/idle-pin": {
     "by": "the user (Land)",
@@ -541,15 +681,15 @@
   },
   "§app.claude-logins/move-to-linked": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:24:20.149Z",
-    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
-    "recordSha": "3eee53682a5f6ca018a321154b7fb2a57c9986d8b6d5b0a6b503bf2480269ba5",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "e5d53a4d0676c9707fdb8fe954e1c6ae6eeb41cb6f22f5a01eaa9b70341b41c5",
     "wordsSha256": "df343207bbb4e46f33b43dba556d35e141953a0161ea7b3d08250b7aa6d59450",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
         "state": "present",
-        "sha256": "71ec2f6649bbcec3bb29ff15b64db528a66e9aa77b92b0074e03bc077180b7c3"
+        "sha256": "a5bd723dd2a9b5f119ae3a1fd3e9e0934e6c3c42321e506138f51d3864536be2"
       },
       {
         "path": "pi-config/extensions/claude-code/login-reservations.ts",
@@ -559,7 +699,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/claude-accounts.integration.test.ts",
@@ -569,7 +709,7 @@
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "3b50b7b0677d6169bc8301a948603f739242497c5265d8636757204e0c51a4cc"
+        "sha256": "1514976470ac1ae1ec2484b34eb1cc564d3155691e0132cc5595327061e70d7b"
       },
       {
         "path": "server/claude-handover.ts",
@@ -584,7 +724,7 @@
       {
         "path": "server/claude-pool/agent.ts",
         "state": "present",
-        "sha256": "a72c9288933f58637c7d5557bed5a4648ad6c76e540d47684764da465d8cbd74"
+        "sha256": "54769840ea4689585145f84a6f4b3c11a54734bc49e252b6a54583221838ac69"
       },
       {
         "path": "server/claude-pool/creds.ts",
@@ -619,10 +759,15 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "44711206dea4fa0273715a8683bbf65d39593fb6c6b6a7231e46ea34b304f24a"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/lib/take-back-state.ts",
+        "state": "present",
+        "sha256": "6f9ad78b7239faff10a2525d32695f7ca7c90d8e564d508718e9cba491b560c6"
       }
     ],
-    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. The builder reported, at 25f331066, the integration test on two linked test Sovas: unlinked on both sides, the list and the refusal say so, and the same computer linked again takes the login back under its old peer id and under a new one. d06580ee0 adds a unit test, read here, its result not reported to the spec writer: an answer that it holds no copy clears the note from the node the note names, and not from another computer under its peer id, where the release stays owed. A note from before this change has no node identity, so any such answer clears it. Not verified: a real Claude login, a tailnet link, macOS."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
   "§app.claude-logins/pool": {
     "by": "the user (Land)",
@@ -1211,30 +1356,30 @@
   },
   "§app.claude-logins/setup-card": {
     "by": "the user (Land)",
-    "at": "2026-12-17T21:49:45.586Z",
-    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
-    "recordSha": "19ccc101cd352e76a9059b231446683522ad6864c1a234d4bc61dc0efcd12697",
-    "wordsSha256": "b2065c51ad3701242ff32a9b3536539f180180faa68da38626035d9c018ab1e8",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "4ca07936530ea317dd2cbb7f3586527363f95f6e8f7f0cf6fb77bff96f9fad50",
+    "wordsSha256": "8ee821b71db7d57acc7bdafc98a166a1860e7136025fc04a4faa7b8d0cdffe45",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "8fa5b1810a85599fea63247de3fa3747fcec37b834074ae6b1f2f4132bd24819"
+        "sha256": "3a3aac18c0e53cd0b820d263f145803c7b894dd2cdbc6e7e275846c5ab6c784b"
       },
       {
         "path": "server/account-setup.ts",
         "state": "present",
-        "sha256": "8fad58b0438a3e9e954b4c7f36269badbeb28926fc1cecf16b120c1392bc4166"
+        "sha256": "c12990881ed11d91939aac87a41928477face5cb842b962fcbfdcddc8d30730d"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f"
+        "sha256": "1514976470ac1ae1ec2484b34eb1cc564d3155691e0132cc5595327061e70d7b"
       },
       {
         "path": "server/claude-status.ts",
@@ -1244,12 +1389,12 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "8d9d46d5f4bd24f79d70b658fa3131047deb322934e99a1f8d8275bf68f51c59"
+        "sha256": "49820b1b47deba2f91935ab90c07666255440af7ab684f1bc0bf435951c3cdb4"
       },
       {
         "path": "server/models.ts",
         "state": "present",
-        "sha256": "c91ba42415be940f39322e3d8ed77f11dd8299c0e9f8a625a3a03dabdbdac6eb"
+        "sha256": "54bf8b935eb60c4b19fc4a4de0b03952a0c1e6b1213e6d0e71c3d07cd17515a6"
       },
       {
         "path": "shared/account-setup.ts",
@@ -1259,42 +1404,32 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "d4e8a557fcd5a6527eea8c2807e0b5525b43af65e8b73c91114d054d210ecdd5"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "790de1ccdd31a5260a8321c2f1e9cc4089e8bd6028d20cccc946464ac1f7fb4f"
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
       },
       {
         "path": "src/components/ConnectAccountCard.tsx",
         "state": "present",
-        "sha256": "b90870ae7bea35edaf77f3996f12acf14f97906d1bdae147ca0f44f058d44c2f"
-      },
-      {
-        "path": "src/components/OpenAiAccount.tsx",
-        "state": "present",
-        "sha256": "7db1ac357ce3d8b8994d56f7e4036aa57f547e79e2d6aaf9065f959b12732c2c"
-      },
-      {
-        "path": "src/components/ProviderKeys.tsx",
-        "state": "present",
-        "sha256": "5fa7dd90eb6f7ebeffa3cacd2e6ab2b7c966ddac8dcdee85b27e5d552e090d8f"
+        "sha256": "62476a820e9068cef00b8a40525abf520126850d3421a875cbb4c5deae34a820"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "c33daca22795f16c63eb257db64f2628b59516e72454e182e6e8c14cc539130d"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/connect-account.css",
@@ -1304,15 +1439,25 @@
       {
         "path": "src/lib/account-setup.ts",
         "state": "present",
-        "sha256": "93228c78923ebb375c3c302a17bd2fb924dbb499b22818122ac24d83a0ac87ff"
+        "sha256": "4dbd77ba9d28960a1bbc7942ebcf0e42f12c42f6ae2cdc729c02e4ce503d20b7"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       }
     ],
-    "note": "server/account-setup.ts, shared/account-setup.ts, src/lib/account-setup.ts, src/components/ConnectAccountCard.tsx, ChatView.tsx, AccountsSettings.tsx at 5cd508670. Not clicked through by me."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
   "§app.claude-logins/spawn-selection": {
     "by": "the user (Land)",

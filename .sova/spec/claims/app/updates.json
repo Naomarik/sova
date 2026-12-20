@@ -10,10 +10,9 @@
     "code": [
       "server/updates/manager.ts",
       "server/updates/manager.test.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "server/updates/manager-hold.test.ts",
-      "src/lib/updates-draft.ts",
-      "src/lib/updates-draft.test.ts"
+      "src/lib/general-draft.ts"
     ],
     "agreed": {
       "by": "user",
@@ -38,7 +37,7 @@
       "server/updates/manager.ts",
       "server/updates/manager.test.ts",
       "server/index.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "package.json",
       "server/updates/testing.ts",
       "src/lib/updates.ts",
@@ -46,8 +45,7 @@
       "server/updates/releases.ts",
       "server/updates/releases.test.ts",
       "server/updates/manager-hold.test.ts",
-      "shared/protocol.ts",
-      "src/lib/updates-draft.test.ts"
+      "shared/protocol.ts"
     ],
     "agreed": {
       "by": "user",
@@ -74,8 +72,7 @@
       "server/updates/state.ts",
       "server/updates/state.test.ts",
       "src/lib/updates.ts",
-      "src/lib/updates-draft.test.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "shared/protocol.ts"
     ],
     "agreed": {
@@ -98,9 +95,8 @@
       "src/app.css",
       "server/updates/manager.ts",
       "server/updates/manager-hold.test.ts",
-      "src/lib/updates-draft.test.ts",
       "src/components/SettingsDialog.tsx",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/lib/settings-nav.ts",
       "src/lib/settings-nav.test.ts",
       "server/settings-browser.integration.test.ts"
@@ -146,7 +142,7 @@
       "§app/markdown-viewer"
     ],
     "code": [
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/lib/updates.ts",
       "server/updates/check.ts",
       "server/updates/check.test.ts",
@@ -210,7 +206,7 @@
       "server/updates/disk-ahead.ts",
       "shared/protocol.ts",
       "server/app.ts",
-      "src/components/ServerSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/lib/restart.ts",
       "src/lib/api.ts",
       "src/app.css",
@@ -242,10 +238,9 @@
       "server/updates/install-kind.test.ts",
       "server/updates/check.ts",
       "server/updates/manager.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "shared/protocol.ts",
       "src/lib/updates.ts",
-      "src/lib/updates-draft.test.ts",
       "server/updates/releases.ts",
       "server/updates/manager-hold.test.ts"
     ],
@@ -270,9 +265,8 @@
       "server/updates/check.test.ts",
       "server/updates/state.ts",
       "server/updates/manager.ts",
-      "src/lib/updates-draft.ts",
-      "src/lib/updates-draft.test.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/lib/general-draft.ts",
+      "src/components/GeneralSettings.tsx",
       "src/lib/api.ts",
       "shared/branch-name.ts",
       "src/components/form/index.tsx",
@@ -310,7 +304,7 @@
       "server/updates/runner.integration.test.ts",
       "server/updates/manager.ts",
       "server/updates/manager.test.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "scripts/install.sh",
       "scripts/install-check/run.mjs",
       "src/lib/updates.ts",
@@ -320,8 +314,7 @@
       "server/updates/manager-hold.test.ts",
       "src/lib/api.ts",
       "server/updates/routes.ts",
-      "server/updates/testing.ts",
-      "src/lib/updates-draft.test.ts"
+      "server/updates/testing.ts"
     ],
     "agreed": {
       "by": "user",
@@ -338,13 +331,14 @@
     ],
     "code": [
       "server/updates/manager.ts",
-      "src/components/UpdatesSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/lib/api.ts",
       "src/lib/updates.ts",
       "server/app.ts",
       "server/index.ts",
       "server/updates/check.ts",
-      "server/updates/releases.ts"
+      "server/updates/releases.ts",
+      "src/lib/general-draft.ts"
     ],
     "agreed": {
       "by": "user",

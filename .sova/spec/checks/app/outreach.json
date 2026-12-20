@@ -1,0 +1,197 @@
+{
+  "§app.outreach/sender-controls": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "c0984cfe5a9e94479124f62e2e393f55e3049db6415e1e756f3f9fd97a9e4162",
+    "wordsSha256": "d0a17e033c40aabc0b92ce8baa4cd10ff9617dfef651ef1c0033ffe958d61474",
+    "files": [
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+      },
+      {
+        "path": "server/outreach-test-fixtures.ts",
+        "state": "present",
+        "sha256": "a20bc16b7fbb13f7208f688f2ab9072e387e0207574b3477974956fd977ac554"
+      },
+      {
+        "path": "server/outreach-unit.test.ts",
+        "state": "present",
+        "sha256": "6ba46b99c30531ca455d788e0a1abe937d5dc641589e53fc8aa7248ea7695a0a"
+      },
+      {
+        "path": "server/outreach.test.ts",
+        "state": "present",
+        "sha256": "ed4aba16ba2b450f4cc3ca927240943cb0a22bbbba233827e39a02afbbbd3c91"
+      },
+      {
+        "path": "server/outreach/health.ts",
+        "state": "present",
+        "sha256": "c1d76b5f15aee92852851b4d0c012b7bcc84a9faad1fc0679ffd3193ec722f99"
+      },
+      {
+        "path": "server/outreach/relay.ts",
+        "state": "present",
+        "sha256": "c654f01f7fbf6a60b24bc60f9b960d5a751646ae54393247a7c61f8693ff1db5"
+      },
+      {
+        "path": "server/outreach/routes.ts",
+        "state": "present",
+        "sha256": "51b3b6161038f1355024c7ee2c3e50edbcb93352783a96e94372b1dc5211bf31"
+      },
+      {
+        "path": "server/outreach/sender-test-fixtures.ts",
+        "state": "present",
+        "sha256": "5d4ff855aad139af96343d598af3abe8af4b6c69000dfe508d481186abbf9cfe"
+      },
+      {
+        "path": "server/outreach/unit.ts",
+        "state": "present",
+        "sha256": "6c5a6976afb07d4cf90bac8e5d14f9ed60455248ea63a10f828daec16be55681"
+      },
+      {
+        "path": "server/outreach/whatsapp.ts",
+        "state": "present",
+        "sha256": "50d92cb08153de1df4a5440b6e62d4e1f1fb7bed984a62c03dea928c23b9ce74"
+      },
+      {
+        "path": "shared/outreach.ts",
+        "state": "present",
+        "sha256": "3104d225ea8be5ecf95d354ba8287723ed33335925323aa2411cec575b4db47e"
+      },
+      {
+        "path": "src/components/OutreachSettings.tsx",
+        "state": "present",
+        "sha256": "72d6121c45ca7491cdd0713c462bdaab38016b55d362b67bf5fc15df3f5f305f"
+      },
+      {
+        "path": "src/lib/outreach.ts",
+        "state": "present",
+        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+  },
+  "§app.outreach/sender-link": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "e3fb43df0ff09a2d5ff0d4f8e28578ddc65df912b630a47fd35f70c13bae6be5",
+    "wordsSha256": "94340d0cc669e40f3d9763945160c64b0ac6751c827b7da4875062ecd1fd1a9b",
+    "files": [
+      {
+        "path": "server/outreach-link.test.ts",
+        "state": "present",
+        "sha256": "b88eb4883cef06afa2edcebb67dcd1e6ea28bbf3b3d57019435d496ff798bd8e"
+      },
+      {
+        "path": "server/outreach/link.ts",
+        "state": "present",
+        "sha256": "3fc473b5324ff4712c3c85d581093dd4ddbeb219282820d924d0c617625fdaea"
+      },
+      {
+        "path": "server/outreach/routes.ts",
+        "state": "present",
+        "sha256": "51b3b6161038f1355024c7ee2c3e50edbcb93352783a96e94372b1dc5211bf31"
+      },
+      {
+        "path": "server/outreach/whatsapp.ts",
+        "state": "present",
+        "sha256": "50d92cb08153de1df4a5440b6e62d4e1f1fb7bed984a62c03dea928c23b9ce74"
+      },
+      {
+        "path": "services/whatsapp/src/core.mjs",
+        "state": "present",
+        "sha256": "4255b64664399ee54aa247c49142b9a6898391c94bf63bffac83b48ab42a81b4"
+      },
+      {
+        "path": "shared/outreach.ts",
+        "state": "present",
+        "sha256": "3104d225ea8be5ecf95d354ba8287723ed33335925323aa2411cec575b4db47e"
+      },
+      {
+        "path": "src/lib/outreach-screen.ts",
+        "state": "present",
+        "sha256": "f0960b0b8770cffdc4b98317e05cc0e4f6cace7cc5e6bba80f998e70f8f2795b"
+      },
+      {
+        "path": "src/lib/outreach.ts",
+        "state": "present",
+        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+      },
+      {
+        "path": "src/lib/qr.ts",
+        "state": "present",
+        "sha256": "9bbb679815ca5d989e8a240e4ac49042a964df7d7e4013bb223b7ab1ba531b93"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+  },
+  "§app.outreach/sender-list": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "e66384b93ed24cca654349a11e21c5200b3ef4085c6651dfffb7c2c84f108562",
+    "wordsSha256": "c790bdee114fc4212fdb2721fe340bba7d8b4ed2990a2ad79ae6cb1c98c5ac81",
+    "files": [
+      {
+        "path": "server/outreach-link.test.ts",
+        "state": "present",
+        "sha256": "b88eb4883cef06afa2edcebb67dcd1e6ea28bbf3b3d57019435d496ff798bd8e"
+      },
+      {
+        "path": "server/outreach/routes.ts",
+        "state": "present",
+        "sha256": "51b3b6161038f1355024c7ee2c3e50edbcb93352783a96e94372b1dc5211bf31"
+      },
+      {
+        "path": "server/outreach/senders.ts",
+        "state": "present",
+        "sha256": "1058f9ac3a4b5ab94f9ab08d93bb4aca80cef3580b58f61327de281f270e15fc"
+      },
+      {
+        "path": "server/outreach/settings.ts",
+        "state": "present",
+        "sha256": "0398aeb9d86e78f4ab91012687fc76653681370b6dbec87acebc233e5b4f15ae"
+      },
+      {
+        "path": "server/outreach/targets.ts",
+        "state": "present",
+        "sha256": "cc9fc4cfb64cfcb0c519f811a8d2006927478f008c8c9891254004882d7dec1d"
+      },
+      {
+        "path": "server/outreach/whatsapp.ts",
+        "state": "present",
+        "sha256": "50d92cb08153de1df4a5440b6e62d4e1f1fb7bed984a62c03dea928c23b9ce74"
+      },
+      {
+        "path": "shared/outreach-limits.ts",
+        "state": "present",
+        "sha256": "372c640cf2a540e6434676494288083f7428c85c3610429b08f8e64be5b124a5"
+      },
+      {
+        "path": "shared/outreach.ts",
+        "state": "present",
+        "sha256": "3104d225ea8be5ecf95d354ba8287723ed33335925323aa2411cec575b4db47e"
+      },
+      {
+        "path": "src/components/OutreachSettings.tsx",
+        "state": "present",
+        "sha256": "72d6121c45ca7491cdd0713c462bdaab38016b55d362b67bf5fc15df3f5f305f"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/outreach.ts",
+        "state": "present",
+        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+  }
+}

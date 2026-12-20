@@ -1923,10 +1923,10 @@
       "server/merge-queue/setup-map.ts",
       "server/project-services/release.ts",
       "scripts/merge-checks/leak-scan.mjs",
-      "src/components/settings/MergeQueueScan.tsx",
+      "src/components/MergeQueueKeepItChoice.tsx",
       "src/lib/merge-queue-scan.ts",
       "src/lib/merge-queue-scan.test.ts",
-      "src/components/settings/MergeQueueSettings.tsx",
+      "src/components/MergeQueueSettings.tsx",
       "src/lib/merge-queue-requests-client.ts",
       "src/lib/pipeline.ts",
       "src/lib/pipeline.test.ts",
@@ -1939,7 +1939,7 @@
       "shared/merge-queue-setup-map.ts",
       "server/merge-queue/contract.ts",
       "server/merge-queue/queue-settings.test.ts",
-      "src/components/settings/MergeQueueLandHow.css"
+      "src/components/MergeQueueFieldEditors.tsx"
     ],
     "agreed": {
       "by": "user",
@@ -2036,7 +2036,7 @@
     ],
     "code": [
       "shared/merge-queue-settings.ts",
-      "src/components/settings/MergeQueueSettings.tsx",
+      "src/components/MergeQueueSettings.tsx",
       "src/components/settings/MergeQueueSettings.css",
       "src/lib/merge-queue-settings.ts",
       "src/components/SettingsDialog.tsx",
@@ -2055,14 +2055,24 @@
       "server/merge-queue/settings-routes.test.ts",
       "server/merge-queue/settings-edit.ts",
       "server/merge-queue/settings-edit.test.ts",
-      "src/components/settings/MergeQueueLandHow.tsx",
       "src/components/settings/QueueSwitch.tsx",
-      "src/components/settings/MergeQueueScan.tsx",
+      "src/components/MergeQueueKeepItChoice.tsx",
       "src/lib/merge-queue-scan.ts",
       "src/lib/merge-queue-scan.test.ts",
       "server/merge-queue/scan-routes.ts",
       "src/lib/merge-queue-requests-client.ts",
-      "src/components/settings/MergeQueueLandHow.css"
+      "src/components/MergeQueueBits.tsx",
+      "src/components/MergeQueueClickParts.tsx",
+      "src/components/MergeQueueControls.tsx",
+      "src/components/MergeQueueFieldEditors.tsx",
+      "src/lib/merge-queue-keys.ts",
+      "src/lib/merge-queue-live.ts",
+      "src/lib/merge-queue-route.ts",
+      "src/lib/merge-queue-screen.ts",
+      "src/lib/merge-queue-state-lazy.ts",
+      "src/lib/merge-queue-state.ts",
+      "src/lib/merge-queue-words.ts",
+      "src/lib/settings/pages/merge-queue.ts"
     ],
     "agreed": {
       "by": "user",
@@ -2086,7 +2096,7 @@
       "server/merge-queue/settings-edit.test.ts",
       "server/merge-queue/queue.ts",
       "server/merge-queue/queue.test.ts",
-      "src/lib/merge-queue-settings-draft.ts",
+      "src/lib/merge-queue-form.ts",
       "src/lib/settings-draft.ts",
       "src/components/SettingsDialog.tsx",
       "server/merge-queue/strategy-run.ts",
@@ -2097,15 +2107,47 @@
       "shared/merge-queue-settings.ts",
       "src/lib/merge-queue-settings.ts",
       "src/lib/merge-queue-settings.test.ts",
-      "src/components/settings/MergeQueueSettings.tsx",
+      "src/components/MergeQueueSettings.tsx",
       "server/merge-queue/scan-routes.ts",
-      "src/components/settings/MergeQueueScan.tsx"
+      "src/components/MergeQueueKeepItChoice.tsx",
+      "src/components/MergeQueueProposed.tsx",
+      "src/lib/merge-queue-actions.ts",
+      "src/lib/merge-queue-change.ts",
+      "src/lib/merge-queue-diff.ts",
+      "src/lib/merge-queue-writes.ts"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-12-10T12:36Z",
       "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_5a99f056-9e85-449f-b69b-204c9cfa3d4f",
+        "ask": "J saves Merge queue changes with the one Save Changes. Should they keep their own confirm instead?",
+        "chosenOption": "Keep its own confirm",
+        "recommendation": "Keep its own confirm",
+        "rationale": "All three planners agree after discussion (the design planner first leaned the other way): a change that lands on a main branch and is hard to undo should not ride along with unrelated edits.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T11:51:51.747Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Keep its own confirm"
+      },
+      {
+        "id": "dec_267e3451-b2e0-46e2-92a3-f218a9d71b5d",
+        "at": "2026-12-20T08:44:15.736Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "Design J saves Merge queue changes with the one Save Changes. Should they keep their own confirm instead?",
+        "chosenOption": "Keep its own confirm",
+        "statement": "Merge Queue keeps its own confirm when saving: Save Changes in the footer never writes its project-file changes, which are a commit on the project's target.",
+        "recommendation": "Keep its own confirm",
+        "supersedes": "dec_5a99f056-9e85-449f-b69b-204c9cfa3d4f"
+      }
+    ]
   },
   "§app.merge-queue/setup": {
     "kind": "behavior",
@@ -2205,8 +2247,7 @@
     ],
     "code": [
       "server/merge-queue/strategy.ts",
-      "src/components/settings/MergeQueueLandHow.tsx",
-      "src/components/settings/MergeQueueLandHow.css",
+      "src/components/MergeQueueKeepItChoice.tsx",
       "server/merge-queue/hosts/repo.ts",
       "pi-config/extensions/worktrees/landing.ts",
       "pi-config/extensions/worktrees/index.ts",
@@ -2224,13 +2265,43 @@
       "src/lib/merge-queue-requests-client.test.ts",
       "server/merge-queue/run.ts",
       "server/merge-queue/scenarios-shapes.integration.test.ts",
-      "server/merge-queue/checks.test.ts"
+      "server/merge-queue/checks.test.ts",
+      "server/merge-queue/queue-land-how.test.ts",
+      "src/components/MergeQueueFieldEditors.tsx"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-11-22T15:50Z",
       "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_8d93e84a-96b8-4bbc-8fda-518ec3429a30",
+        "ask": "When someone saves \"Pull request on GitHub\" (or GitLab) for a project whose origin isn't on that host, what should happen?",
+        "chosenOption": "Both",
+        "recommendation": "Both",
+        "rationale": "Refusing up front avoids the trap in the common case, and always allowing a switch back covers an origin that changes later.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T23:27:37.375Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Both"
+      },
+      {
+        "id": "dec_77cdbe7e-ff5c-41f4-a4a1-5484e8516199",
+        "at": "2026-12-20T08:44:19.658Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "When a project saves a landing method its origin can't serve, what should happen?",
+        "chosenOption": "Both",
+        "statement": "Both: a request strategy origin can't serve is refused where it is picked, and a way in force that origin can't serve never traps the project file, since a save changing How it lands is then a local commit on the target.",
+        "recommendation": "Both",
+        "supersedes": "dec_8d93e84a-96b8-4bbc-8fda-518ec3429a30"
+      }
+    ]
   },
   "§app.merge-queue/strict-order": {
     "kind": "behavior",

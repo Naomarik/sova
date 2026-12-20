@@ -4,7 +4,7 @@
     "authority": "accepted",
     "evidence": "verified",
     "code": [
-      "src/components/McpAddServer.tsx",
+      "src/lib/mcp-servers-screen.ts",
       "src/lib/mcp.ts",
       "src/lib/mcp.test.ts",
       "server/mcp/routes.ts",
@@ -201,7 +201,8 @@
       "server/mcp/store.ts",
       "server/mcp/resolve.ts",
       "shared/mcp.ts",
-      "server/mcp/forget-sign-in.ts"
+      "server/mcp/forget-sign-in.ts",
+      "src/components/McpSettings.tsx"
     ],
     "requires": [
       "§app.mcp/check",
@@ -283,7 +284,12 @@
       "src/lib/settings-nav.ts",
       "src/lib/settings-nav.test.ts",
       "src/lib/api.ts",
-      "server/mcp/routes.ts"
+      "server/mcp/routes.ts",
+      "src/components/McpServersSettings.css",
+      "src/lib/mcp-servers-parts.ts",
+      "src/lib/mcp-servers-rows.ts",
+      "src/lib/mcp-servers-screen.ts",
+      "src/lib/settings/pages/mcp-servers.ts"
     ],
     "requires": [
       "§app/settings-dialog",
@@ -356,7 +362,8 @@
       "server/session-loadout.ts",
       "server/session-setup.ts",
       "server/chat-manager.ts",
-      "server/harness/state-kinds.ts"
+      "server/harness/state-kinds.ts",
+      "server/mcp/store.ts"
     ],
     "requires": [
       "§app.mcp/check",

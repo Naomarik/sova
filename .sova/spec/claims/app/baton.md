@@ -120,7 +120,7 @@ Scoped `show_tour` presents only checked, operator-reviewed editions already bou
 - It has no mode (Sova runs no modes in it); its composer has no mode switch. What it can do is its
   abilities (§app.baton/abilities), shown and changed on its strip.
 - **Budget**: a message limit — messages in, outsiders' and operator's together (the wrap-up's
-  prompt is not one). The default is 60, changed in Settings → Organizations
+  prompt is not one). The default is 60, changed in Settings → Hand-off defaults
   (§app.settings-dialog/organizations); a start may set its own (`messagesMax`). Every limit (the
   default, a start's, an extended one) is a whole number from 1 to 1000; anything else is a 400. A
   message counts only once the runtime has accepted it (§app.baton/attribution).
@@ -696,7 +696,7 @@ The allowed public paths also include token-scoped reads for visible bound tour 
 ## §app.baton/images — A person's photos
 
 - **When.** A person can send photos and screenshots only while their link writes, photos are on
-  (Settings → Organizations, §app.settings-dialog/organizations) and the session's current model
+  (Settings → Hand-off defaults, §app.settings-dialog/organizations) and the session's current model
   sees images (its `input` lists `image`). Only then does the view carry `viewer.photos
   {perMessage, maxBytes}` and the share page show its paperclip; otherwise it shows none (unless
   the session takes files, §app.baton/files, when the paperclip takes any file). A model

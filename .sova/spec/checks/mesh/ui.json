@@ -1,0 +1,72 @@
+{
+  "§mesh.ui/settings": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "0c0e2b3379be707eea3cd22d77c5e4428fc9dbc8b00f3424df2d7a18622ac26a",
+    "wordsSha256": "8ff29692c2f6b774b0cdc26b2d664679b5afee1a509b29ae243fcbd6f8171240",
+    "files": [
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "2358b8a008fed774cf8449ecd7eccb4280a368b7670b2b2907b31ada92772aff"
+      },
+      {
+        "path": "server/mesh/mesh.test.ts",
+        "state": "present",
+        "sha256": "8d783080cc0d21dec766f0fc598c3ea48d51b7adf63a9fcfe0d02d82d8c218a2"
+      },
+      {
+        "path": "server/mesh/peers.ts",
+        "state": "present",
+        "sha256": "e2c9e26c07f0144166c826eee0eef42b8bb81afd385bfb6c584c6a883eac970b"
+      },
+      {
+        "path": "shared/mesh-limits.ts",
+        "state": "present",
+        "sha256": "32782974fca918b92adf2c2c2121e9738b28fed52c8a69874a2e3c49f48743eb"
+      },
+      {
+        "path": "src/components/MeshSettings.tsx",
+        "state": "present",
+        "sha256": "19c5f38b98969cdbfbd4ec9a8fd108b3c63fc76abd42e612ffb1859b1a3ca6d8"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/mesh-draft.ts",
+        "state": "present",
+        "sha256": "2763b162a13233347bd6f03fd7856e68b83bbfef80c0d739a8003c33755ffc3a"
+      },
+      {
+        "path": "src/lib/settings-draft.test.ts",
+        "state": "present",
+        "sha256": "68cfb511efb71eb6d3f131a96b6e1050a88c276fb2fc9895c7da478d16a8e6b5"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/mesh.ts",
+        "state": "present",
+        "sha256": "8f9b7366554c37386d472a226cc3c07ec3f5efe3dfbf937000d5d959c2f596de"
+      }
+    ],
+    "note": "Added the last good settings kept on a damaged or missing peers.json, the refused save sentence, a save on a missing file and another folder's file; checked against server/mesh/index.ts and server/mesh/peers.ts at 1c6450662, test server/mesh/damaged-settings.test.ts; review screen-mesh.md."
+  }
+}

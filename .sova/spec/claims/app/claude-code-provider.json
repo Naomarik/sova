@@ -65,7 +65,7 @@
       "src/lib/summarizer-form.ts",
       "src/lib/summarizer-form.test.ts",
       "src/components/WorkerSlotRow.tsx",
-      "src/components/SummarizerSettings.tsx",
+      "src/components/SummariesSettings.tsx",
       "scripts/claude-catalog.mjs",
       "scripts/prices-update.mjs",
       "pi-config/extensions/mode/delegate.test.ts",
@@ -308,7 +308,6 @@
       "server/claude-table-flow.integration.test.ts",
       "server/claude-models-sync.ts",
       "server/claude-models-sync.integration.test.ts",
-      "server/forms-claude-models-browser.integration.test.ts",
       "server/index.ts",
       "server/app.ts",
       "server/models.ts",
@@ -326,10 +325,8 @@
       "src/lib/summarizer-form.ts",
       "src/lib/summarizer-form.test.ts",
       "src/components/ProfilesSettings.tsx",
-      "src/components/SubagentProfilesSettings.tsx",
       "src/components/OverseerSettings.tsx",
-      "src/components/SummarizerSettings.tsx",
-      "src/components/SessionTitleSettings.tsx",
+      "src/components/SummariesSettings.tsx",
       "src/lib/claude-catalog.browser.test.ts"
     ],
     "agreed": {

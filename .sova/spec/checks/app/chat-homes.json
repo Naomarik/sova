@@ -76,9 +76,9 @@
   },
   "§app.chat-homes/switch": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:53:28.206Z",
-    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
-    "recordSha": "055551f32837b7a2ee1906648900b150b32ed17d56fbe64991cfcbcc43d915aa",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "7f9d3901ed4c877b5700ab929277b28b14a2cb97716267c059e8a5dd765d5c8e",
     "wordsSha256": "dc064f2394a58fa16ce08818966d2c6f3d1994f5db2ae565aa76acd481ee34b7",
     "files": [
       {
@@ -89,29 +89,29 @@
       {
         "path": "server/chat-homes/place.ts",
         "state": "present",
-        "sha256": "268de06cbc0f8bd16a470c78a5f19602abbdf031a7188b804a1229eca7515ce2"
+        "sha256": "b15589dcd8960e0664030cb2d585e9599e19640f481c3919886d088e88f1ff2f"
       },
       {
         "path": "server/web-settings.ts",
         "state": "present",
-        "sha256": "e2d050abc2132fb80dd10f05138a1f5e64cac9fb6a700b68be77a79e7e98da95"
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "ad84e3316f07492941e732d458b929a43c3f8b7dd3cfdb11429ab0641cf480af"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
-        "path": "src/components/ChatStorageSetting.tsx",
+        "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "3beddd7fd25602c8d98032dd403d319a863de356375812d334996569c4174765"
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "37017ab380673402e8f7909c9def2889d14acd6d1d13be961523cd5c538b5e92"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       }
     ],
-    "note": "No compression switch: old autoCompress value in settings.json ignored, Archive still compresses (at-archive.test.ts); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
   }
 }

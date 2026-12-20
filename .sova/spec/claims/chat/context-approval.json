@@ -440,7 +440,7 @@
       "server/context-approval-setting.ts",
       "server/approvals-routes.ts",
       "server/approvals-routes.test.ts",
-      "src/components/ContextApprovalSetting.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/components/SettingsDialog.tsx",
       "src/lib/approvals.ts",
       "src/lib/api.ts",

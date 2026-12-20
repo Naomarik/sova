@@ -69,10 +69,10 @@
     "authority": "accepted",
     "evidence": "verified",
     "code": [
-      "src/components/PushSettings.tsx",
+      "src/components/NotificationsSettings.tsx",
       "src/components/SettingsDialog.tsx",
       "src/lib/push.ts",
-      "src/lib/push-draft.ts",
+      "src/lib/notifications-draft.ts",
       "src/lib/api.ts",
       "src/design/base.css",
       "shared/push-limits.ts",
@@ -82,16 +82,37 @@
       "server/index.ts",
       "server/app.ts",
       "public/sw.js",
-      "src/lib/push-draft.test.ts",
       "src/lib/push.test.ts",
       "server/push.test.ts",
       "src/lib/settings-nav.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "src/components/NotificationsSettings.css",
+      "src/lib/notifications-screen.ts",
+      "src/lib/settings/pages/notifications.ts"
     ],
     "requires": [
       "§app.settings-dialog/save-bar",
       "§app.notifications/delivery",
       "§design.copy-deck/settings-overseer"
+    ],
+    "decisions": [
+      {
+        "id": "dec_55e61095-17e4-40c7-ac2b-09de624b037f",
+        "at": "2026-12-20T08:44:14.757Z",
+        "basis": "delegated",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Quiet hours keep today's look: no switch and no because-line are added, and their times are still checked while quiet hours is off, as before the rebuild."
+      },
+      {
+        "id": "dec_28eab470-6094-4740-94e4-5ee46aa0fb37",
+        "at": "2026-12-20T08:44:34.077Z",
+        "basis": "delegated",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "supersedes": "dec_55e61095-17e4-40c7-ac2b-09de624b037f",
+        "statement": "Quiet hours keep today's form: From and To sit in a fieldset that is off while the Quiet hours switch is off, with no because-line under it, and the times are still checked while quiet hours is off."
+      }
     ]
   },
   "§app/notifications": {

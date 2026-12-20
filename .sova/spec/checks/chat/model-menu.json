@@ -94,6 +94,56 @@
     ],
     "note": "Read at 240ca4a52: Switch model is the rebindable row chat.model (Mod+P default) in src/commands/keys.ts; a keydown matches only the effective chord, so with another key set Ctrl/⌘+P is not prevented and prints; the palette's Switch model runs the same act (app-keys)."
   },
+  "§chat.model-menu/menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "eb0bc204e45ad00444f4dd540124f961e59c390d7f40883f85d2d8c14d076cc9",
+    "wordsSha256": "4d05d0ab2f5308d9046c4c590a788f301bbf991e3d0cc3281216020cf1fefcce",
+    "files": [
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "47c5534e7e0cf2c1c9af1c994a2076ffefdab3a91c3c27c868833fc0b1f8994d"
+      },
+      {
+        "path": "src/components/EffortRing.tsx",
+        "state": "present",
+        "sha256": "5666f05953f6e47617d95423ecfbb66b4ec08da091a530895b6231cd7c38cfa6"
+      },
+      {
+        "path": "src/components/ModelMenu.tsx",
+        "state": "present",
+        "sha256": "e917487ed8d7a6151599cbd40ed7b69b993c3485827d33e6881b492950134967"
+      },
+      {
+        "path": "src/components/ModelPickButton.css",
+        "state": "present",
+        "sha256": "c2474cff9ff1eb8e3a29b5782d704a3350d41df9303cd50e20c70737851238ca"
+      },
+      {
+        "path": "src/components/ModelPickButton.tsx",
+        "state": "present",
+        "sha256": "2c8392d57281f6022ddada89124f2a05e7d3b43caf3adf09a5c9fcabffc1049b"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/model-picker.test.ts",
+        "state": "present",
+        "sha256": "9b0ca015a9162c5d604c2e1ce20a6584cfc15d9457be831158b86489938389d3"
+      },
+      {
+        "path": "src/lib/model-picker.ts",
+        "state": "present",
+        "sha256": "a2d09acff40b5f38417c65f0ddf93c5de6d804b626a8884251f910db1caa873b"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
+  },
   "§chat.model-menu/saved-default": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",

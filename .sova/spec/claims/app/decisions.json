@@ -85,7 +85,8 @@
       "server/decide-availability.test.ts",
       "src/components/Sidebar.tsx",
       "src/lib/signals.ts",
-      "src/lib/signals.test.ts"
+      "src/lib/signals.test.ts",
+      "server/attention-signals-wiring.ts"
     ],
     "requires": [
       "§app.decisions/interface",
@@ -148,7 +149,10 @@
     "code": [
       "server/decide-secret.ts",
       "server/decide-routes.ts",
-      "server/overseer-redact.ts"
+      "server/overseer-redact.ts",
+      "shared/decision-limits.ts",
+      "server/settings-proof/bindings/decisions.test.helper.ts",
+      "server/settings-limits-parity.test.ts"
     ],
     "requires": []
   },
@@ -393,7 +397,9 @@
       "server/session-tags.ts",
       "server/sessions-index.ts",
       "server/session-tags.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/decide-routes.ts",
+      "src/lib/decision-form.ts"
     ],
     "requires": [
       "§app.decisions/interface",
@@ -403,7 +409,34 @@
       "by": "naomarik",
       "at": "2026-11-29T01:52Z",
       "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_6c3ff5e9-6eeb-4b30-b634-69c151a1814c",
+        "ask": "An old saved \"tag sessions\" value can still make Decisions show its \"nobody can answer\" warning, with no switch left on screen to clear it. Should that old value stop counting?",
+        "chosenOption": "Stop counting it",
+        "recommendation": "Stop counting it",
+        "rationale": "It is the one leftover we found that still shows on screen, and the rebuild's rule is that a removed setting can't affect anything.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T11:51:51.747Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Stop counting it"
+      },
+      {
+        "id": "dec_6c8d7c92-337e-4eae-8963-ae09fef9ab80",
+        "at": "2026-12-20T08:44:16.803Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "An old saved tag-sessions value can still make Decisions warn that nobody can answer, with no switch on screen. Should it stop counting?",
+        "chosenOption": "Stop counting it",
+        "statement": "A stored automatic-tags switch stops counting: it is kept in the file as it is and gates nothing, the warning included.",
+        "recommendation": "Stop counting it",
+        "supersedes": "dec_6c3ff5e9-6eeb-4b30-b634-69c151a1814c"
+      }
+    ]
   },
   "§app.decisions/team-stall": {
     "kind": "behavior",

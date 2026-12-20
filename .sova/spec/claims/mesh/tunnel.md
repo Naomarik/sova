@@ -77,8 +77,8 @@ loopback socket for the operator. `SOVA_SHARE_PUBLIC_URL` and the other routes j
   its end, at most 3 times an hour, then only on demand; never by systemd. Its new address is a new
   one, and the links handed out before it are reported broken (§mesh.public/broken-links). A start
   that fails (no network) is tried again after 30 seconds, 2 minutes and 10 minutes, then left
-  until the next demand. An Account tunnel's address never changes, and systemd restarts it with
-  no Sova involvement. cloudflared always runs with its updater off.
+  until the next demand. An Account tunnel's address doesn't change when it ends (only a saved
+  address changes it, §mesh.tunnel/account), and systemd restarts it with no Sova involvement. cloudflared always runs with its updater off.
 
 ## §mesh.tunnel/cloudflared — Getting cloudflared
 
@@ -135,6 +135,14 @@ loopback socket for the operator. `SOVA_SHARE_PUBLIC_URL` and the other routes j
   route chosen outright that isn't Account, discards it. Otherwise (no Account, or one unverified or
   broken) a pasted token applies at once and a running Account tunnel restarts on it. Removing the
   token removes both.
+- **A new address for a running Account tunnel.** An address saved onto an Account that isn't
+  verified yet applies at once, and a running Account share tunnel takes it at its next demand (the
+  save's own): it runs for the new address and checks it from outside as at its connect, with no
+  restart, since cloudflared routes by its token and every connection stays. Settings → Public
+  links then shows the new address and its own check, never the old one's. As at any new Account
+  address, links handed out before it are reported broken (§mesh.public/broken-links). An address
+  saved onto a verified Account waits as a candidate (above) and never reaches the running tunnel
+  this way; a demand at the same address checks nothing again.
 - The dashboard points at exactly the share port (`sharePort`, 4802 by default), so the Account
   tunnel forwards there and nowhere else: a port that is taken is the listener failure
   (§mesh.public/listener-failure), never another port. Free's own tunnel takes any free port when

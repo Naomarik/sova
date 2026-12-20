@@ -53,9 +53,10 @@
       "src/lib/settings-nav.test.ts",
       "src/lib/settings-draft.test.ts",
       "shared/mesh-limits.ts",
-      "src/lib/mesh-draft.test.ts",
       "server/mesh/mesh.test.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "src/lib/settings/pages/mesh.ts",
+      "server/mesh/peers.ts"
     ]
   },
   "§mesh/ui": {

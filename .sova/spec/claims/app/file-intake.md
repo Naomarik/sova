@@ -27,7 +27,7 @@ it with them, and the project overseer and the operator take it from there
 - **Kind.** The first bytes name the kind only, to label it ("zip archive", "gzip archive", "tar
   archive", "PDF document", "PNG image", "JPEG image", "GIF image", "WebP image", "JSON",
   "CSV text", "text", "binary file"); nothing is refused for its type.
-- **Caps.** One file is at most the host's largest file setting (Settings → Organizations,
+- **Caps.** One file is at most the host's largest file setting (Settings → Hand-off defaults,
   §app.settings-dialog/organizations: 1–25 MB, default 25). Per person in one gathering session, at
   most 20 files and 200 MB, staged, received and still uploading together. The host keeps at most
   10 GB of files and takes none while its disk has under 2 GB free (`SOVA_PROJECT_FILES_MAX_MB`,

@@ -174,17 +174,42 @@
     ],
     "note": "Read and compared at f1b62996c. Read saveBuiltinAsYours, saveMine, resetToBuiltin, deleteHalves and resetDefaultTo; corrected one word, the default file holds the id. Run by me at f1b62996c, passing: profile-reset-modes.test.ts (16, with shipped values that change after the save), profile-editor.test.ts (34), profile-editor-routes.test.ts (6), joined-profiles.test.ts (11), profiles-settings.test.ts (18). By the team on a running server, cc9d1389d: 38 Reset checks. Not verified: macOS, real logins, linked computers."
   },
+  "§chat.subagent-profiles/editor-rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "f9ea902b117e98f5447ee6c85796f8ae91a2c1a548debcc2f54ae7d132092f76",
+    "wordsSha256": "c65c97eaa08898e811a37b2dabc4c5783f8e3900197c08f37203f11566fc8fe6",
+    "files": [
+      {
+        "path": "src/components/ProfilesSettings.css",
+        "state": "present",
+        "sha256": "52e9ac7ab2093e097b40c0b916b59e98f588b29d9cb92a092a3658b360e664a1"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/components/WorkerSlotRow.tsx",
+        "state": "present",
+        "sha256": "fca2d75829783ecd259e4b3091a625dbd5c9b9741c0fd584af19a6f0ecc8d795"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+  },
   "§chat.subagent-profiles/menu": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "276ae2b399239afc53984a13036f81e6304c67b2df8b1a817ab3a66265efce54",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "dbcce5973acff16478a896016e1a968df441f7e23888736ce7909ba313bd0b71",
     "wordsSha256": "71f141efbe67f0b79966fe11d0d4c5896f4294e048931f1ef07ed593a23762e7",
     "files": [
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
       },
       {
         "path": "server/default-start-builtin-update.test.ts",
@@ -219,7 +244,7 @@
       {
         "path": "server/subagent-profiles.ts",
         "state": "present",
-        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
       },
       {
         "path": "src/components/ModeMenu.tsx",
@@ -227,9 +252,9 @@
         "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
       },
       {
-        "path": "src/components/SubagentProfilesSettings.tsx",
+        "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
       },
       {
         "path": "src/design/base.css",
@@ -239,7 +264,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       },
       {
         "path": "src/lib/mode-menu.test.ts",
@@ -249,7 +274,7 @@
       {
         "path": "src/lib/mode-menu.ts",
         "state": "present",
-        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+        "sha256": "b67f54504f07fa9505f016992871c01e22699debb5e18e55e74e83abd580e2ab"
       },
       {
         "path": "src/lib/profile-switch.test.ts",
@@ -264,10 +289,10 @@
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
       }
     ],
-    "note": "Read and compared at f1b62996c. Read the changed parts: the Yours chip, updateOffered and Reset to Defaults beside Update. Run by me at f1b62996c, passing: profile-switch.test.ts (16), mode-menu.test.ts (23), profile-menu-browser.integration.test.ts (4). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). The picker and the gears were not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
   },
   "§chat.subagent-profiles/no-helper-profile": {
     "by": "the user (Land)",
@@ -363,6 +388,56 @@
       }
     ],
     "note": "Read and compared at f1b62996c. Read DELEGATE_OFF_KINDS and TEAM_KINDS_OFF in mode/prompt.ts, and modelCatalog and claudeOffered in subagents/index.ts. Run by me at f1b62996c, passing: subagents/index.test.ts (192), default-profile-accounts.test.ts (5). mode/modes.test.ts passes 55 of 55 with plain node --test; pnpm test refuses 3 of its cases, which start the spec tools, unrelated to this promise. By the team on f358ec4aa: a real worker ran on the chat's own model. What a model does with the text was not tested. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.subagent-profiles/replaced": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "f5df37fe431e41540584d03cc073e4dc1d78df9be641a62db4369291abcd8e09",
+    "wordsSha256": "aa977878cfb0266d5d0517c076d38c21ec85ecc19b8cae8092f6f773a0b064cc",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
+      },
+      {
+        "path": "server/sync/docs.test.ts",
+        "state": "present",
+        "sha256": "a673150331c13cc1461d6df67c4c0b02f611e6496aacd0330e23ebab3a49a31d"
+      },
+      {
+        "path": "shared/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "139fe4ec04bff528f4b7b3fbb3d7d7fa7e65ad8d516950d5821e3a7e31c3c45c"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/subagent-replaced.test.ts",
+        "state": "present",
+        "sha256": "a373703df434f3e502d1cd48f00d251fa0725b7b874b03ab32bcafc34d41c5df"
+      },
+      {
+        "path": "src/lib/subagent-replaced.ts",
+        "state": "present",
+        "sha256": "a3482deb86f222aad37454d83f0624702f1bbc071a1a53c1d7505a71f98b0a1e"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
   },
   "§chat.subagent-profiles/resolution": {
     "by": "the user (Land)",
@@ -471,20 +546,20 @@
   },
   "§chat.subagent-profiles/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "0dde0f0fc81c162dd8d10db9fc6cabc10f3128df24984dace9011f8a2d0a9472",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "6cbde110113a7f097e3862963e2745ecaf3e84d7da6593a02c6f98a0cc0725c9",
     "wordsSha256": "08c0fe21b894d4f519fc0df78fd3f4ca04558fd1b368e12d58cc27e8503116a6",
     "files": [
       {
         "path": "server/settings-browser.integration.test.ts",
         "state": "present",
-        "sha256": "d67f16feeb1afaabb505e4af89634515c06822669032ea0a44b70ad8e7d96154"
+        "sha256": "be35d5a2ec334b8f7fe7bf79338f548ace5440c07a4e258c9ca4e6355701d025"
       },
       {
         "path": "server/subagent-profiles.ts",
         "state": "present",
-        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
       },
       {
         "path": "shared/subagent-limits.ts",
@@ -499,27 +574,22 @@
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
-      },
-      {
-        "path": "src/components/SubagentProfilesSettings.tsx",
-        "state": "present",
-        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/components/WorkerSlotRow.tsx",
         "state": "present",
-        "sha256": "d87087809eb7f2dc600f2b52c07ac63e201b100b73d66e02fed2ae23df5ae32c"
+        "sha256": "fca2d75829783ecd259e4b3091a625dbd5c9b9741c0fd584af19a6f0ecc8d795"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
       },
       {
         "path": "src/design/base.css",
@@ -529,27 +599,27 @@
       {
         "path": "src/lib/profiles-draft.ts",
         "state": "present",
-        "sha256": "f59db7ad07570a2c8680fd308f6f90ef6fd173646ee1d8b7c630334761d6438c"
+        "sha256": "8f178bfe0bd4f8568213bf41df5023a456d3853fd358234e97e85427669dfbbb"
       },
       {
         "path": "src/lib/profiles-settings.ts",
         "state": "present",
-        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+        "sha256": "e01af26532de34dca1e1ea89da5b5394de744a5b37354b8d9b01734eec1e5e4b"
       },
       {
         "path": "src/lib/settings-forms-roundtrip.test.ts",
         "state": "present",
-        "sha256": "ad839ea89caef45ab23d09e897bebb30e0078aaf9fffe223c5dc480c0911ea91"
+        "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
       },
       {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
-        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
       },
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
       },
       {
         "path": "src/lib/subagent-editor.test.ts",
@@ -559,12 +629,12 @@
       {
         "path": "src/lib/subagent-editor.ts",
         "state": "present",
-        "sha256": "8eb795bb30858e95b0aa075ccf730a7116f1404ea66ecb82bf7efd25526cc361"
+        "sha256": "004e8018907b3ee785eef84b47d30521d3a8e2ddeb87fd199b8753f0fb2d99ab"
       },
       {
         "path": "src/lib/subagent-profiles-draft.test.ts",
         "state": "present",
-        "sha256": "8f74da6d877481f8f1a023b0d89b7822601dcb18637bd0fb06ec3b780283906b"
+        "sha256": "b279aed756a435ce4d71ae8476a1f352be4d287e26e15d476f7edb1f6f95bf00"
       },
       {
         "path": "src/lib/subagent-profiles-draft.ts",
@@ -572,7 +642,7 @@
         "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
       }
     ],
-    "note": "Read and compared at f1b62996c. Only the button's name changed; ProfilesSettings.tsx reads Reset to Defaults. Run by me at f1b62996c, passing: profiles-settings.test.ts (18). The rest was not checked again."
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
   },
   "§chat.subagent-profiles/shadowing": {
     "by": "the user (Land)",

@@ -84,6 +84,91 @@
     ],
     "note": "The design sessions added to the list only. Read against batch.ts specFor, which loads the extension beside the worker mark. provider-gate.integration, provider-gate-cold.integration and provider-gate-late.integration tests pass for zai, Claude Code and Codex with stand-in providers: a design waits under its own session id, takes one slot and gives it back. Checker, live: 9 zai designs with the limit at 1 waited their turns. Not verified live: Claude Code and Codex designs (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
   },
+  "§app.provider-limits/setting": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3d2c3a4bdebffba117e83ad975b83f6d3c1ad1bb3cb622b2a8c3acf9ec2a1a12",
+    "wordsSha256": "27b8cc9d13a7996009680e4c2539ddcab5ccc4244b811d41ba20717da2854dea",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/provider-limits.test.ts",
+        "state": "present",
+        "sha256": "da5b2f53d0df20d2060d3d49409d3f5277bf91728e7141a40f506c8b980040a5"
+      },
+      {
+        "path": "server/provider-limits.ts",
+        "state": "present",
+        "sha256": "26ae5cef0d23480d8b123eb4144fba7c7325008ac9f4e991b0b6bfa16ab5628f"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "shared/provider-limits.ts",
+        "state": "present",
+        "sha256": "afae36d51d817aa62607b81bee2b6d72ddb00f9bbdafdca6ceda6d850d8dcf1a"
+      },
+      {
+        "path": "src/components/ModelsSettings.tsx",
+        "state": "present",
+        "sha256": "f198cb8acfa85222c07a7c0de6b5f9b1499245cd087392c00e37bd911ae20b92"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/models-draft.ts",
+        "state": "present",
+        "sha256": "7fd42d6fb550d8c27ba53cf73e57d1decc6a7ada25aa027c2d640ff6ebb23670"
+      },
+      {
+        "path": "src/lib/provider-groups.ts",
+        "state": "present",
+        "sha256": "86c7e8b620d0392d54d587b6e6754882792643e481f034ab0d39027200d10f4a"
+      },
+      {
+        "path": "src/lib/provider-limits.test.ts",
+        "state": "present",
+        "sha256": "c1a707eb46877c3baa2c44bbe1316f0f51e008183c2755eb36cf1dc6261ed98f"
+      },
+      {
+        "path": "src/lib/provider-limits.ts",
+        "state": "present",
+        "sha256": "d3ac28e66246807652fc687f8c8c6b3aaae2f8dc9a0bed8767209b37617c3944"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-models.md."
+  },
   "§app.provider-limits/waiting-shown": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:23:59.183Z",

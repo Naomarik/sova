@@ -1,0 +1,47 @@
+{
+  "§app/markdown-viewer": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "935bdcbcbf62c7b55288723a63772892d4ab958a62b3ffc395be04eacc30fac6",
+    "wordsSha256": "78b7649a6e52b7aa461936a9a77b7660dd9711e12b47d6f3ebfc14a92cfcbee8",
+    "files": [
+      {
+        "path": "src/components/GlobalRegions.tsx",
+        "state": "present",
+        "sha256": "a0d751ae29b0f315d774576cffb83bc8393a298ae3ff872a8f16f3f5c8f15fd5"
+      },
+      {
+        "path": "src/components/MarkdownViewer.tsx",
+        "state": "present",
+        "sha256": "8805c20fc5dc36ffb7dcc40a94dc078bd4195ae8bcf75c1d1e5a22cd0f19c11e"
+      },
+      {
+        "path": "src/design/markdown-viewer.css",
+        "state": "present",
+        "sha256": "53697f716eed3d8a1819cdffac9e494a7f0fc437089f8ccdcd755d8d1b045e69"
+      },
+      {
+        "path": "src/lib/folder-viewer.test.ts",
+        "state": "present",
+        "sha256": "d8ffe63ef301d81c4f0ced6c13f3c3a7140446c05e91d7c93150fd742b6069d9"
+      },
+      {
+        "path": "src/lib/folder-viewer.ts",
+        "state": "present",
+        "sha256": "d0c49f2ef561c1c2681b2d0112fc623d1b4d17682e3b99631400a8e0435fe00d"
+      },
+      {
+        "path": "src/lib/markdown-viewer.test.ts",
+        "state": "present",
+        "sha256": "ce9e7a4dd2beaee525f30c6d8c515d5ed9036050c48d5a041d912d1b3aba4956"
+      },
+      {
+        "path": "src/lib/markdown-viewer.ts",
+        "state": "present",
+        "sha256": "a2a03ff66b11181125d37b5530c6503124691699df1bf183b2546eb316579dd1"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662."
+  }
+}

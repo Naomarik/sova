@@ -1,0 +1,227 @@
+{
+  "§app.web-search/local-service": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "fb0b12357c9b988693c459c7a5467c2143edaec676438f8dd876fc01d9570c7d",
+    "wordsSha256": "99699725d7dc14ddac97c37316bb7e5bc1ff79bc37d0072f927525bd778bbd04",
+    "files": [
+      {
+        "path": "scripts/run-tests.mjs",
+        "state": "present",
+        "sha256": "befdb971a3a9237c93c17552acca02005603c1895d2f1d6efdac8fbe13aa88df"
+      },
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "f0232c28da56aec2bf8837815ed58372362dfbf4f8a4c73658fe69827f8828d4"
+      },
+      {
+        "path": "server/testing/hermetic-server.ts",
+        "state": "present",
+        "sha256": "818338e77ce23f634ccbd94d19b6e1c0c8a0c1972bbd180a1550b4899fdc3687"
+      },
+      {
+        "path": "server/web/local-engine.ts",
+        "state": "present",
+        "sha256": "0a2e91432e563783e34594e29dc7dab5b6d2121df248fc8fbf02b75c4e6fc60a"
+      },
+      {
+        "path": "server/web/local-service.integration.test.ts",
+        "state": "present",
+        "sha256": "35ac30b46433d8567625051bb185578400bb7743b0e05ccd2ae65156e9bd0a05"
+      },
+      {
+        "path": "server/web/local-service.test.ts",
+        "state": "present",
+        "sha256": "4a4d4a7d2b2c42d667b2f7f5d9d6566d62e24fb829de01074f5d7bbf7788ecdd"
+      },
+      {
+        "path": "server/web/local-service.ts",
+        "state": "present",
+        "sha256": "a667cb6ea39082adff100e5fffe8b66cfa5d049b86462967a1df1e99d33c98c4"
+      },
+      {
+        "path": "server/web/readers.test.ts",
+        "state": "present",
+        "sha256": "0b1e6d9542a3447d21bb0a90b47b0f214754b25262096dc3e152b2d0f58ee8e7"
+      },
+      {
+        "path": "server/web/readers.ts",
+        "state": "present",
+        "sha256": "af72fd7fb24f67117c985bb6e192b9bab09e0dda01ecae3ecaad43068a100d49"
+      },
+      {
+        "path": "server/web/sharp-search-source.test.ts",
+        "state": "present",
+        "sha256": "a8bf64402fd8401227f766f133ad1fd464c2a91ad5fadf91edfe5bb6c3aead38"
+      },
+      {
+        "path": "server/web/tools.ts",
+        "state": "present",
+        "sha256": "8d903949fdcd7b54e44b055889e01b988f06d0c802e8a9396a8bf0535f0d725f"
+      },
+      {
+        "path": "services/sharp-search/Dockerfile",
+        "state": "present",
+        "sha256": "c5e7217f8b47554512b989891149ed4e68278669f33c0c1eec8b83dbdab2d9b2"
+      },
+      {
+        "path": "services/sharp-search/LICENSE",
+        "state": "present",
+        "sha256": "d3cf5ba52568c622a0aef459c4c1a32ac6d0e761635a57290ee9d4d271262e95"
+      },
+      {
+        "path": "services/sharp-search/SOVA.md",
+        "state": "present",
+        "sha256": "f7fab91b7273e22c7c7b04fcf59a369775de847a9964a182df27815486653a7c"
+      },
+      {
+        "path": "services/sharp-search/challenge/challenge.mjs",
+        "state": "present",
+        "sha256": "6bc5de3d749afe8f3660d6f90ebf372de44c28a129e7aff6d93dda7b416dc08e"
+      },
+      {
+        "path": "services/sharp-search/challenge/deno.lock",
+        "state": "present",
+        "sha256": "d5fcd2af512d6966a5bf36cb6f84504e12dfbf784c70025e61e7cb1a0d7914ae"
+      },
+      {
+        "path": "services/sharp-search/challenge/package.json",
+        "state": "present",
+        "sha256": "4d9eea4421f894acaf4dcf547c3cd364c76cb35bedad4f66c5b03fdd2c4b3f46"
+      },
+      {
+        "path": "services/sharp-search/searxng/settings.yml",
+        "state": "present",
+        "sha256": "dd57526c70d3d14db6ea6c2283f0619966427b4f0cbdbb259dd175f28a1b8b19"
+      },
+      {
+        "path": "services/sharp-search/src/fetch.py",
+        "state": "present",
+        "sha256": "47910ed06b0bc3154781378abe8dc96b2f3cc22e221cf9748657d44befd855d4"
+      },
+      {
+        "path": "services/sharp-search/src/server.py",
+        "state": "present",
+        "sha256": "2dfe0812d93cca2d0ee0db77a9a7457d847f2212ce04a32518e8e2fe3a93201a"
+      }
+    ],
+    "note": "Added reads at every call, the last state kept on an unusable file (q16) and a save over a damaged file; checked against server/web/local-service.ts (searchInForce, on, setOn) at 1c6450662, tests server/settings-proof/read-point-search.test.ts and server/web/local-service.test.ts."
+  },
+  "§app.web-search/settings": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3c3eb9ac2c38203de5576d777444deb5157d7a1271bcf7d3de784fed25c9294a",
+    "wordsSha256": "07d4ddd14fa835677de81ec926f299add5fba7e7835f6d9881a14cfa5232f71a",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "3a3aac18c0e53cd0b820d263f145803c7b894dd2cdbc6e7e275846c5ab6c784b"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/tools.md",
+        "state": "present",
+        "sha256": "9123c27c226d62b4a6de21199900ff2de8b5181df2bf1fa32b7c078a2dda8e0e"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/commands-settings.test.ts",
+        "state": "present",
+        "sha256": "0a9d3846714024c3cabf53f12cc8cc4e20b13fef954fa5e643fa599afeba90e3"
+      },
+      {
+        "path": "server/create-guide-growth.json",
+        "state": "present",
+        "sha256": "e7f9b75b0b048e41f32c1a0e78186b6c466422f00c73d3878f6df03d9af6c667"
+      },
+      {
+        "path": "server/web/helpers.ts",
+        "state": "present",
+        "sha256": "20d7f1f56db60e39cd98b1a50e4ad397b3000aa7c7da5c630947d0dd68c1acee"
+      },
+      {
+        "path": "server/web/search-settings-routes.test.ts",
+        "state": "present",
+        "sha256": "11f959deb367af2d30455af76ba1aa24508cbc8c2a308aaa941bd517dedfd482"
+      },
+      {
+        "path": "server/web/search-settings-routes.ts",
+        "state": "present",
+        "sha256": "9f7c1b7319c1b45c79198bd5647b2867dd4adc72e2d6f4597600861ad55ec3ce"
+      },
+      {
+        "path": "server/web/search-settings.integration.test.ts",
+        "state": "present",
+        "sha256": "f8badd3200cfafdc00d1aa3cabe5404c3e6a98a5b90d315a0af9ffcf92d658e1"
+      },
+      {
+        "path": "shared/commands/other.ts",
+        "state": "present",
+        "sha256": "a713c1d0c96eba6e7f44d52a9f859ddc5474970b4c58d3656b5d1428240dc664"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/SearchSettings.css",
+        "state": "present",
+        "sha256": "28c12d9aafb2b1c6de45b3b8efaf3e8f9b8743edde3edb7d21ea1ed695964c5b"
+      },
+      {
+        "path": "src/components/SearchSettings.tsx",
+        "state": "present",
+        "sha256": "c595eae87ed1aba6f9478a72d60f2631fbd3ce8c329f60793f71f01105a13a9f"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/search-screen.ts",
+        "state": "present",
+        "sha256": "977b9a42cb937eae579f9609804f9d316e324e46867a0831e2cbe234eefc2097"
+      },
+      {
+        "path": "src/lib/search-settings.test.ts",
+        "state": "present",
+        "sha256": "cac834635d879bd7ab66f5926cf497c879b4860375612c409b0c47c6d11dd5b4"
+      },
+      {
+        "path": "src/lib/search-settings.ts",
+        "state": "present",
+        "sha256": "bc12c7fcc3fc83df274178675c826bc927a8f3198295606159220b7b73ecad42"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/search.ts",
+        "state": "present",
+        "sha256": "d069ed4583b9b0fef62f839f37d55c983337fed06ffd1b73b31b645ea89bc637"
+      }
+    ],
+    "note": "Added the overall reading, counts line, headed counts and Stored in with Copy Path; checked against src/lib/search-settings.ts (overallReading, tallyLine), src/components/SearchSettings.tsx and src/lib/settings-pages/search.ts at 1c6450662, test src/lib/search-settings.test.ts; review screen-search.md rounds 1-3."
+  }
+}

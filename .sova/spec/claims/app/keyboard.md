@@ -243,7 +243,7 @@ Sova's defaults can change from one release to the next; the keys in the saved s
 
 ## §app.keyboard/settings-tab — Settings → Keyboard
 
-A Settings tab, **Keyboard**, right after Themes in the rail (§app/settings-dialog). It saves each
+A Settings tab, **Keyboard**, whose place in the rail is the screen list's (§app/settings-dialog). It saves each
 change as it is made, with no Save Changes (§app.settings-dialog/save-bar). Ways in: the rail, the
 palette's Edit keys and its "Settings → Keyboard" view, a palette row's **Change key…**
 (§app.command-palette/row-menu), and the shortcut sheet's **Edit Keys**.

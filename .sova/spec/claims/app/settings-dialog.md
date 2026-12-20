@@ -8,19 +8,147 @@ the session stays behind, closed by the scrim, Esc, or its Close button (Cancel 
 is unsaved, which discards it, §app.settings-dialog/save-bar). A number box in a form that waits
 for Save keeps whatever you type in it, red until it is valid (§app.settings-dialog/number-boxes).
 
-The rail is the structure: each settings screen is one tab — General, Models, Accounts, MCP Servers, Search, Extensions,
-Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Keyboard, Mesh, Public links, Outreach, Voice, Experimental. Keyboard holds the person's keys and keyboard sets (§app.keyboard/settings-tab). An older Sova's rail has Extensions, Subagents, Alignment there.
+The rail is the structure: each settings screen is one tab, 22 in five groups, each under its
+group's name: **Personal settings** (General, Themes, Keyboard, Notifications, Voice), **Models and
+access** (Accounts, Models, Profiles), **Agent behavior** (Alignment, Overseer, Decisions, Summaries,
+Memory), **Tools and services** (Extensions, MCP Servers, Search, Experimental) and **Projects and
+sharing** (Merge Queue, Hand-off defaults, Mesh, Public links, Outreach). A screen's name is the same
+everywhere: in the rail, as the title at the top of its panel, and in every "Settings → Name" a screen,
+a message or the Overseer prints, all read from one table (`shared/settings-screen-names.ts`); a
+screen's address (`#/settings/<id>`) keeps its id whatever its name. Keyboard holds the person's keys and keyboard sets (§app.keyboard/settings-tab).
+While the rail can't show every tab, a row under it says how many are below and the group the
+first of them is in ("9 more below", "Tools and services"); pressing it brings that group to the top,
+and it goes once the last tab shows. A tab whose screen holds unsaved changes ends in a small dot,
+and its name says so ("Overseer, unsaved changes").
 Merge Queue shows one project's queue settings at a time (§app.merge-queue/settings): a project's
 **Queue Settings** opens it on that project, and its picker switches project.
-Tabs move with the arrow keys as well as the pointer, and the selected tab has focus on open: the
-two have to name the same screen. The gear opens General; the mode menu's **Configure Delegate** gear
+Tabs move with the arrow keys, in the rail's order, as well as the pointer, and the selected tab has focus on open: the
+two have to name the same screen. When a link inside a screen switches to another screen (Accounts' Open Models)
+while focus was in the old panel, the new screen's title takes focus, its heading focusable for that; a rail click
+keeps focus on the rail, a section request leaves focus to the section scroller, and Try Again keeps its own focus. The gear opens General; the mode menu's **Configure Delegate** gear
 (§chat/mode-menu) opens Profiles directly, on that chat's profile at its Models part, and nothing else about the chat changes. Which tab is open lives in
 `src/lib/settings-nav.ts`, so a control deep in a pane can open it without a callback chain. The
 active tab is the only filled thing in the rail — an accent tint, never an accent label, because
 §design/ground-rules spends accent on the primary, live, and focus — and the rail carries no fill of its own, so
-that tint has something to read against in both themes. Under 768px the same markup arrives as a
-sheet: the panel draws the sheet's grip, the rail turns into a horizontal strip above it, and the
-active tab keeps its tint.
+that tint has something to read against in both themes. Hovering a tab changes its ink only, never a
+fill or an underline. Under 768px the same markup arrives as a sheet: the panel draws the sheet's
+grip, and the rail turns into one line above it, the screens' names with each group's short name
+inline (Personal, Models, Agents, Tools, Projects) and a rule where a group starts; that line scrolls
+sideways and the sheet never does, every tab a 44px target, and the active tab keeps its tint.
+Every button inside a screen's panel is at least 44px tall on a phone too.
+Inside the frame every screen wears design J's look: a radio is round with its
+words beside it, the chosen one a ring inside the accent; a choice card (a theme, a merge queue
+choice) has one even outline, the accent's when chosen, never a thicker edge on any side, and
+hovering it changes the outline, never a fill; a status chip shows a dot and its word.
+Where a screen already shows a file or folder path (its "Stored in" line, an extension's folder), a
+**Copy Path** button sits beside it; no screen shows a path only to offer one.
+The head holds **Find a setting** (§app.settings-dialog/find) and, beside each screen's title, where its
+settings are kept and how they save (§app.settings-dialog/screen-head). Each screen loads when it is first
+opened (§app.settings-dialog/screen-loading), and a link can open a screen at one of its sections
+(§app.settings-dialog/section-addresses).
+
+## §app.settings-dialog/find — Find a setting
+
+**The dialog's head holds "Find a setting · all 22" beside its title**, the count read from the
+screen list. Pressing it, or `/` anywhere in the dialog but where you are typing (a switch, a radio
+or a button is not typing), opens a box under the head
+with the cursor in a search field. Empty, the box lists every screen in its group, the five groups
+side by side (two columns in the folded sheet), the open screen's row ending in "Open" and a screen
+holding unsaved changes in "Changed". Typed into, it lists what the words find, best first: a screen
+by its name or an old name ("Organizations" finds Hand-off defaults), a headed section of a screen by
+its heading ("Limits"; every screen is rebuilt on the kit and offers every section its page lists), a setting, button or fact by its label, its words and its old names, each row
+saying which screen it is on, and the section where its screen names one ("In Overseer"). A setting whose section
+hit would say the same thing is one hit with the section — when it is the section's only item, or its label is the
+section's heading — carrying the setting's words and opening the section at that row; the one hit reads the setting's
+own name when it differs from the section's heading ("Ingress port", not "Through another computer") and the heading
+when they agree, and otherwise the section and the setting stay two hits. A folded hit found by its section's heading
+shows the section's name on its line too, beside the screen ("Ingress port" with "In Public links · Through another
+computer"). The index
+is built only from the declarations' fixed words, the screen list and the screens' sections: a secret
+is never listed, and a setting another setting hides, or this computer can't have, is listed only
+while the server says it is shown and available here, a section only while something in it is; when
+that can't be read, or the server hasn't answered within 2 seconds, it is left out. A setting is shown
+only while its own condition holds and the setting its condition names is itself shown, following the
+whole chain (Mesh's Sync subscriptions follows Logins, which follows the mesh being on); an unknown
+fact in the chain leaves everything below it out. A section or a view whose page condition fails —
+over a setting's draft or a probe fact — is hidden, and its rows are left out of the find box. No saved value (a server, a login, a model, a project) can ever
+be a hit. Arrow keys move through the rows, Enter opens the
+chosen one (when none is, the first match; on the empty list, nothing), a press on a row opens it, and the line under the rows says
+what to do or how many match ("2 matches. Enter opens the first.", "Nothing matches "x". Clear the
+box to see all 22."). Opening a row shows its screen, and where the row names a section, scrolls
+the screen to it and puts focus on its heading; when the row is one declaration in that section (a setting, a button,
+a fact), the section scrolls the declaration's row into view and the row takes focus instead (General's Server,
+the Overseer's Limits, a profile's Spec writer). A section without a heading is a destination too when the destination
+is the section itself: opening its section address, or an item hit whose row is never drawn, scrolls to the section
+and focuses its first row (made focusable for the moment when it can't take focus; e.g. Alignment's reset block,
+Outreach's manage card); an untitled section adds no words of its own to search, only its items' existing words
+finding it. An item hit whose row is drawn scrolls to and focuses that row whatever kind of section holds it. A hit
+whose row is never drawn gives up one second after the screen has drawn — its section in the panel, or, for a hit
+naming no section, its code and read landed — and lands on its section (its heading, or its first row when it has
+none), or on the screen's top and title when the hit names no section; a section that may still come is never given
+up on. From a focused heading or row (tabindex
+-1), Tab goes to the next tabbable control after it in document order and Shift+Tab to the one before, never back to
+the top of the dialog. Esc, a press outside it, or a second press on the trigger closes the box
+alone, never the dialog; Esc does so even after Tab has taken focus out of the box, and only the
+next Esc closes the dialog.
+
+## §app.settings-dialog/screen-head — Where a screen is kept and how it saves
+
+**Beside each screen's title, the screen says once where its settings are kept and how a change to
+them is saved, when every setting it draws agrees.** The place is a tag in Sova's one chip, its word
+the place's own name (This browser, This computer, This host, Project file, Per project); how it
+saves is one fixed phrase per kind of save (Applies when you save, Saves immediately, Applies after
+you confirm, Acts immediately, Read-only), after a small icon of its kind: a bolt where a change
+takes effect at once (saved or acted), a pencil where it waits for Save Changes, a check where it
+waits for its own confirm, a lock where nothing can change. The icon is decoration; the phrase says it. Only the settings the screen draws count: its buttons act and
+its facts are read, so neither decides the head. A setting the screen doesn't draw never decides it
+either: one its page doesn't place (a screen the kit draws hands its page's placed settings), or one
+hidden now (its visibleWhen fails, or the setting that condition names is hidden). The head reads no
+values, so an unknown condition reads as not holding, as it does for Find with no facts; a screen not
+yet kit-drawn keeps its declared settings, less the hidden ones. Being set outside Settings doesn't
+by itself leave a setting out: Summaries' line model is set elsewhere only for its limits and is
+drawn on its screen. A screen whose settings are kept in two places
+says no place at its head, and one whose settings save two ways says no phrase; its rows say it
+where they differ. When a change takes effect is said only where that timing is proven; no screen
+has that proof yet, so no screen prints a when-line (the user's decision), and one function decides
+it for every row once a source of proven timings exists. Whether a kept place is synced to other
+computers isn't shown at the head yet. Folded, the words go on their own line under the title, never
+beside it.
+
+## §app.settings-dialog/section-addresses — A link to a section
+
+**`#/settings/<screen>/section/<id>` opens Settings at one section of a screen**, over the page it was
+followed from, as `#/settings/<screen>` opens the screen; the screen's id stays whatever its name
+(the retired `subagents` still opens Profiles). A section's id is the one its screen's page list gives
+it, and it never changes, so an old link keeps naming the same section. Every way in that opened
+Settings before keeps opening what it did: a screen, a project's queue (`#/settings/merge-queue/<project>`),
+a provider's account (`#/settings/accounts/<provider>`). A link naming a section its screen doesn't have,
+one hidden right now, or one this computer can't have opens the screen instead, which says why in a
+line at its top until another screen opens; a link whose section part isn't a section id at all says
+only that the link isn't valid, never repeating what it held. An unknown screen opens nothing. The sections a link can name are the
+ones each screen's page lists, and the places inside them its items answer to (a profile's Spec writer);
+whether one is hidden or unavailable comes from the settings it holds, as the server says when the link
+is followed; an answer that hasn't come within 2 seconds counts as unknown, so a link never waits on it.
+The whole visibleWhen chain decides: a setting is hidden when its condition fails or the setting it
+names is hidden, and the notice gives the first failing link's reason (Mesh's Sync subscriptions under
+a mesh that is off says "Turn on the mesh first."). Every screen is rebuilt on the kit and gives every section its page
+lists, and the places inside them its items answer to (General's Server, the Overseer's Limits and a
+profile's Spec writer open there as they did). Opening a section scrolls the screen to it and puts focus
+on its heading. If the sections can't be read, the link opens its screen.
+
+## §app.settings-dialog/screen-loading — A screen loads when it opens
+
+**Opening Settings loads its frame and the open screen, never every screen.** The frame is the head, the
+rail, the footer and the find box's trigger; each screen loads when its tab first opens, and starts
+sooner when the pointer or focus reaches its rail row, or when it is the open tab's neighbour in the
+rail, so stepping to it rarely waits. While a screen loads, its panel already shows its title with
+"Loading Name…" under it; the head's where-kept and save words come with the screen. A screen that
+can't load keeps its title and says "Couldn't load Name." with "Check the connection to Sova, then
+try again." and **Try Again**, which loads it afresh. A link to a section waits for its screen, then
+scrolls to the section. The find box's index loads the first time the box opens, or sooner when its
+trigger is pointed at or focused; until it comes a search says "Loading the search…", and when it
+can't load, "Couldn't load the search. Close the box and open it again to try again." The app's first load carries none of
+Settings but its openers.
 
 ## §app.settings-dialog/one-height — One height
 
@@ -285,7 +413,8 @@ Where they sit and how they are labelled is §chat.subagent-profiles/editor-rows
   returns to Profiles and holds with **Your Profiles changes aren't saved.** "Save them, or
   discard them and close." [Keep Editing] [Discard and Close]. A closed dialog forgets the draft;
   reopening starts from what's saved. The save replaces the whole library; a changed device
-  default is written separately, and a failure after the library save reports the partial write. The server
+  default is written separately, and a failure after the library save says its reason, then "Your
+  other changes were saved." (§app.settings-dialog/save-bar). The server
   refuses a **changed** row its backend answered it can't run (model not offered — for Claude Code,
   only a shape-invalid id — or effort not taken) and names it; a row that can't be checked, or that
   the policy refuses, saves with a warn banner "Saved, with notes." A row left as it was stored
@@ -406,7 +535,7 @@ the sweep's next run.
 
 ## §app.settings-dialog/memory — Memory
 
-The tab after Summaries: which model writes memory's summaries (§chat.memory/summarizer), in
+A tab whose place in the rail is the screen list's (§app/settings-dialog): which model writes memory's summaries (§chat.memory/summarizer), in
 `<agent dir>/mode-memory.json` (`GET`/`PUT /api/settings/memory`). Its heading, **Summarizer**, has
 the "How memory works" `?` beside it (§chat.memory/help); an intro says that with memory on a small
 model summarizes each message into lines the chat's model works from, and that a change applies
@@ -573,38 +702,47 @@ offers Retry and the built-in themes list anyway — the app's own themes don't 
 
 ## §app.settings-dialog/alignment — Alignment
 
-The tab after Extensions, and the align mode's settings (§chat/alignment). It opens with one line:
-"How the align mode plans with you." Four groups follow, staged and saved with the dialog's Save
-Changes like every gated form (§app.settings-dialog/save-bar):
+A tab whose place in the rail is the screen list's (§app/settings-dialog), and the align mode's settings (§chat/alignment). It opens with one line:
+"How the align mode plans with you." Its sections follow, drawn by the Settings kit
+(§design.forms/settings-pages), staged and saved with the dialog's Save Changes like every gated form
+(§app.settings-dialog/save-bar):
 
-- **Eagerness**, first, a radiogroup of two, each option its name then " · " and a one-line
-  description on the same line, as the Overseer's Proactivity (§chat.alignment/eagerness): **Eager** "Opens an alignment card for any request that implies
-  work, and leans toward asking first.", **Careful** "Opens one when you want something changed;
-  questions get their answer in chat." A file with no saved Eagerness shows as Eager. Under it the
-  hint "Either way, nothing is built until you confirm a card. Reaches open chats at their next
-  message."
-- **Writing style**, a radiogroup of three, each option drawn the same way:
-  **Project manager** "Screens, wording and behaviour only; no code. Technical detail folded into
-  notes.", **Simplified** "Short sentences in everyday words, fewer items.", **Technical** "Files,
-  code and technical trade-offs in the plan." A saved `default` shows as Technical. Under it the hint "Reaches open chats at their
-  next message."
-- **Visuals**, one switch, "Draw when it helps", with the hint "The align mode draws a wireframe or a
-  flow on the alignment card when a picture explains faster than words. Applies to sessions you start
-  after saving."
-- **Review**, one switch, "Adversarial review", with no chip, and
-  today's line, ending in when it applies: "In align sessions, a read-only reviewer checks the plan
-  and the diff of risky work, at most once each per alignment. Applies to sessions you start after
-  saving." (§chat.alignment-review/flag)
+- **Plan choices**:
+  - **Eagerness**, a choice of two cards, each its name over a one-line description
+    (§chat.alignment/eagerness): **Eager** "Opens an alignment card for any request that implies
+    work, and leans toward asking first.", **Careful** "Opens one when you want something changed;
+    questions get their answer in chat." A file with no saved Eagerness shows as Eager. Under it the
+    hint "Either way, nothing is built until you confirm a card. Reaches open chats at their next
+    message."
+  - **Writing style**, three cards drawn the same way: **Project manager** "Screens, wording and
+    behaviour only; no code. Technical detail folded into notes.", **Simplified** "Short sentences
+    in everyday words, fewer items.", **Technical** "Files, code and technical trade-offs in the
+    plan." A saved `default` shows as Technical. Under it the hint "Reaches open chats at their next
+    message."
+  - **Visuals**, one switch, "Draw when it helps", with the hint "The align mode draws a wireframe or
+    a flow on the alignment card when a picture explains faster than words. Applies to sessions you
+    start after saving."
+- **Adversarial review**, one switch, "Adversarial review", with no chip, and today's line, ending
+  in when it applies: "In align sessions, a read-only reviewer checks the plan and the diff of risky
+  work, at most once each per alignment. Applies to sessions you start after saving."
+  (§chat.alignment-review/flag)
+- **Connected settings**, one line: "A profile can set its own eagerness, writing style and visuals
+  (Settings → Profiles, its Models part)."
+- Last, with no heading, one quiet button, **Reset Alignment to Defaults**, which puts Plan choices
+  (Eagerness, Writing style and Draw when it helps, not Adversarial review) back to their defaults in
+  the draft; Save Changes writes them, as any edit. It is off while all three already hold their
+  defaults, with nothing half typed.
 
-Under the groups one line says "A profile can set its own eagerness, writing style and visuals, in
-its Models part (Settings → Profiles)." (It named Settings → Subagents before that tab went.) Eagerness, Style and Visuals are stored in `<agent
-dir>/mode-align.json` (§chat.alignment/settings-file), Review in Sova's settings; one Save writes
-both, and a failure of either keeps the form's draft and shows the save-failed banner at its end.
-The defaults are Eager, Project manager, Visuals off and Review off.
+Eagerness, Style and Visuals are stored in `<agent dir>/mode-align.json`
+(§chat.alignment/settings-file), Review in Sova's settings; one Save writes each that changed. A
+failure keeps the form's draft and shows the save-failed banner at its end; when one of the two
+was written and the other wasn't, the banner says the reason then "Your other changes were saved." and what
+was written no longer shows as changed. The defaults are Eager, Project manager, Visuals off and
+Review off.
 
 ## §app.settings-dialog/profiles — Profiles
 
-The tab after Alignment, and the one place profiles are listed and edited: every profile a chat in
+A tab whose place in the rail is the screen list's (§app/settings-dialog), and the one place profiles are listed and edited: every profile a chat in
 the open session's folder can use (§chat.profiles/joined), both parts. It replaces the Subagents tab,
 which this Sova no longer has (§chat.subagent-profiles/settings). The tab is a list beside an editor:
 the list on the left, the picked profile's editor on the right (§app.settings-dialog/profile-editor);
@@ -775,7 +913,8 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
 - **Quick actions**: the hint reads "The Quick Actions button in the Overseer's composer foot lists
   these. Picking one sends its prompt." One line per action: its label, its description, and
   **Edit**, which opens that row alone (Label, Description, Prompt; Move Up, Move Down, Remove) and
-  becomes **Done**. **Add Quick Action**, under the list, adds a row already open, its label
+  becomes **Done**. Several rows may be open at once; each time the screen opens every row starts
+  closed, and leaving the screen (another tab, or Settings closed) closes them. **Add Quick Action**, under the list, adds a row already open, its label
   focused; at 12 actions it is disabled. **Reset to
   Defaults** puts back the two defaults, Get Things Moving and Tidy Up
   (§app.overseer/default-quick-actions).
@@ -900,11 +1039,13 @@ In this order:
   ("Asks Jev, then Claude Code · Haiku 4.5.", a paused provider with when it retries, or the
   unavailable sentence).
 - **Features.** **Flag sessions that need you**, off by default (there is no Tag sessions switch:
-  automatic tags are retired, §app.decisions/session-tags), then **Label your messages**, off by
+  automatic tags are retired, §app.decisions/session-tags), then **Reconcile decisions**, on by
+  default (§app.requirements/reconciler), then **Label your messages**, off by
   default and independent of the first (§app.message-labels/labelling). With a
   feature on while nothing can answer, the switch stays on and its hint is replaced, in warn, by
   the unavailable sentence ("Unavailable: Jev is off and no fallback model is set. Nothing is
-  checked.", or Jev can't answer and why). The server's note that a feature on stays unavailable
+  checked.", or Jev can't answer and why). Saving Reconcile decisions on while nothing can answer
+  is quiet: the save adds no warning of its own, and the switch's line alone says so. The server's note that a feature on stays unavailable
   shows in warn under the switches, only when the switches aren't already saying so.
 - **Never send.** A **Never send TUI sessions** switch (sessions started in the pi terminal) and
   a Folders textarea, one full path per line (`/…`, `~` or `~/…`). A line that isn't a full path,
@@ -948,15 +1089,15 @@ Folders box or the tab writes nothing.
 ## §app.settings-dialog/save-bar — One Save in the footer, one close-hold
 
 Every Settings tab that writes a file on the server is Save-gated: **Models**, **Profiles**
-(both halves and the default), **Overseer**, **Notifications** (the **Phone Notifications** form), **Decisions**, **Summaries**, **Memory**, **Organizations**,
+(both halves and the default), **Overseer**, **Notifications** (the **Phone Notifications** form), **Decisions**, **Summaries**, **Memory**, **Hand-off defaults**,
 **Mesh** and **Alignment**, and on General the **Updates** form (§app/updates). A change on them is staged, never written as it is made. No form has a Save or
 Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Servers (§app.mcp/settings-tab), Extensions (§app.settings-dialog/extensions) and Keyboard (§app.keyboard/settings-tab, each change saved as it is made) are the tabs that save on their own.
 
-- **The footer.** Left to right: a status line, then **Save Changes**
-  (primary; **Saving…** while it writes) and **Cancel** (ghost), while any gated form on any tab holds
+- **The footer.** Left to right: a status line, then **Cancel** (ghost) and **Save Changes**
+  (primary; **Saving…** while it writes) at the trailing edge, while any gated form on any tab holds
   unsaved changes; with none, only the status line and **Close**. Every tab shows the same footer,
-  General, Themes and Typography included. Folded, the status line keeps Cancel beside it and
-  Save Changes takes the next line at the trailing edge, every button 44px tall.
+  General, Themes and Typography included. Folded, with unsaved changes the status line takes its own
+  row and Cancel and Save Changes share the next, every button 44px tall.
 - **Save Changes writes every dirty form on every tab** — the one showing, and every other, mounted
   or not. Each form writes its own file, at the same time as the others, and keeps its own rules:
   a form that rebases (Models, Overseer, Decisions, Summaries) reads its file afresh first; Mesh
@@ -970,12 +1111,15 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
 - **The status line** says, first match wins: **Saving…**; why Save waits; a failed save ("Saved
   Models; Profiles failed.", or "Profiles failed." when nothing else was written); what is unsaved
   ("Unsaved: Models, Decisions", form names in rail order); what the last save wrote ("Saved
-  Models and Decisions."); or nothing. The outcome of a save is announced to screen readers in the
+  Models and Decisions."); an edit a screen saves on its own, not saved yet ("Unsaved: Merge Queue.
+  Save it on its own screen."); else **No unsaved changes.** The outcome of a save is announced to screen readers in the
   same words.
 - **A failed save keeps its draft, and only its own.** Forms that saved stay saved. The dialog goes
   to the first tab, in rail order, whose save failed — unless the one showing did — and that form
-  shows its error banner at its end: what failed and that what's saved is unchanged (Overseer:
-  "Your other changes were saved." when part of it landed). The failure stays until the form is
+  shows its error banner at its end: what failed and that what's saved is unchanged (a save that
+  landed in part says "Your other changes were saved." after the reason instead, for every form, and
+  what landed no longer shows as changed, §design.forms/settings-pages). The
+  failure stays until the form is
   edited, discarded or saved. After a save lands, the form is what the server answered, and it
   reads clean. A form's "Saved, with notes." banner and its "Stored in …" line stay at the form's
   end.
@@ -1032,21 +1176,37 @@ reads "Save them on their tab, or discard them and close."
 ## §app.settings-dialog/experimental — Experimental's switches stage with the footer
 
 Settings → Experimental holds the unfinished features, each off until it is turned on, under one
-intro line: **Antigravity (Google)** (§app.antigravity-provider/switch), and **Team briefing** with,
-while it is on, **How the coordinator briefs**: **All at once** (the default) or **One at a time**
-(§app.team-briefing/switch, §app.team-briefing/mode, §design.copy-deck/settings-experimental). A
-change here is staged, never written as it is made: it is one gated form, named "Experimental" in the
-footer's status line and in the close-hold (§app.settings-dialog/save-bar).
+intro line, in one section **Features**: **Antigravity (Google)** (§app.antigravity-provider/switch),
+**Team briefing** with, while it is on, **How the coordinator briefs** drawn as round choice cards:
+**All at once** (the default) or **One at a time** (§app.team-briefing/switch,
+§app.team-briefing/mode, §design.copy-deck/settings-experimental), and **Hand a chat's plan to its
+workers** (§chat.alignment/worker-handoff). The screen mixes two places, so the where-kept word sits
+together with its parts: **This host** for Antigravity and **This computer** for Team briefing and the
+plan hand-off; all four settings save when you save. A change here is staged, never written as it is
+made: it is one gated form, named "Experimental" in the footer's status line and in the close-hold
+(§app.settings-dialog/save-bar).
 
-- **What Save Changes writes.** Antigravity to Sova's settings file (`experimental.antigravity`,
-  §app.claude-code-provider/always-on), and Team briefing with its mode to its own file at the agent
-  dir root, `<agent dir>/team-briefing.json`, through the subagents extension's writer — a refusal
-  there is the save's refusal and leaves both files as they were. The form is what the server
-  answers, and it reads clean.
+- **What Save Changes writes.** One PUT writes all three stores: Antigravity to Sova's settings file
+  (`experimental.antigravity`, §app.claude-code-provider/always-on), Team briefing with its mode to
+  its own file at the agent dir root, `<agent dir>/team-briefing.json`, through the subagents
+  extension's writer — a refusal there is the save's refusal and leaves both files as they were — and
+  the plan hand-off to `<agent dir>/align-worker-card.json`, written last. A plan hand-off file that
+  refuses its key leaves everything else written, and the save error's reason says so (partial); the
+  form is what the server answers, and it reads clean.
 - **Turning Antigravity on** asks the program at once and lists its models; turning it off drops them
-  from every list at once (§app.antigravity-provider/catalog).
-- **The mode is shown only while Team briefing is on**; one saved with the switch off is kept, unread,
-  for when it is turned back on (§app.team-briefing/mode).
+  from every list at once. After a save that changes Antigravity the browser reads the model list
+  again at once, and again 5 seconds later when it was turned on
+  (§app.antigravity-provider/catalog).
+- **The Antigravity Account link**, shown while Antigravity is saved on, opens Accounts at the
+  Antigravity provider part.
+- **The mode is shown only while Team briefing is on** (by the draft switch), so it hides while the
+  switch is turned off and its value is kept, unread, for when it is turned back on
+  (§app.team-briefing/mode).
+- **A failed read** shows "Couldn't read the experimental settings." with "Nothing was changed." and
+  **Try Again**, which reloads the switches. A failed save shows "Couldn't save the experimental
+  settings." with the server's reason; when nothing landed it ends "Your saved choice is unchanged.",
+  and when part of the save landed the reason says what was written instead
+  (§design.copy-deck/settings-experimental).
 - **The switches that left this tab.** **Slim tools** is gone because every main chat Sova hosts gets
   the slim tool forms (§app.settings-dialog/slim-tools). **Sova runs chat modes** is gone because Sova
   runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial review moved to Alignment
@@ -1057,7 +1217,7 @@ footer's status line and in the close-hold (§app.settings-dialog/save-bar).
 
 ## §app.settings-dialog/extensions — The Extensions tab
 
-Settings gains **Extensions**, the tab after MCP Servers. It lists this computer's extensions, one row each,
+Settings gains **Extensions**, a tab whose place in the rail is the screen list's (§app/settings-dialog). It lists this computer's extensions, one row each,
 under **Add Extension**. The tab saves on its own: every action and switch on it applies at once, and none
 waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-extensions.
 
@@ -1115,7 +1275,7 @@ Models' "No limit") the box is red (`aria-invalid`), its own message says so, an
 the status line naming the form; typing a valid number clears all three. Only Reset to Defaults,
 Cancel and a save replace the text. The boxes are text fields with a numeric keyboard
 (`inputmode="numeric"`), never `type="number"`, whose browsers empty or alter what a half-typed
-value holds. They are Models' requests at once per provider, Organizations' message limit, photo
+value holds. They are Models' requests at once per provider, Hand-off defaults' message limit, photo
 and file limits, Overseer's nine limits, Session titles' two minute fields, Public links' ports,
 Profiles' team numbers (where "1.", "1e" and "-" are no number either) and Merge
 Queue's check time limits.
@@ -1134,9 +1294,10 @@ like the rest that keeps what was typed while you type: it has no Save to wait o
 as you type, so leaving it still repairs an unusable value to the
 nearest count that works, as that section says.
 
-## §app.settings-dialog/organizations — Organizations
+## §app.settings-dialog/organizations — Hand-off defaults
 
-The tab after Summaries: **Hand-off sessions**, the defaults for new baton sessions
+The tab named **Hand-off defaults** (until now Organizations: its id and its address `#/settings/organizations` stay, and every
+text that names it, "Settings → Hand-off defaults", is built from that one name, `shared/settings-screen-names.ts`): **Hand-off sessions**, the defaults for new baton sessions
 (§app.baton/goal-and-loadout). First **Message limit** — how many messages a hand-off
 session takes in, from everyone, before it comes back to the operator; a whole number from 1 to
 1000, default 60. The hint says it applies to new sessions only ("New sessions only; sessions
@@ -1145,7 +1306,7 @@ already started keep theirs."). Every number box on the tab is the form kit's (�
 (`shared/baton-limits.ts`): while a box holds anything but a whole number in its range it is red,
 with its own sentence under it ("Message limit must be a whole number from 1 to 1,000."), and
 Save-gated: the dialog's footer saves the tab (§app.settings-dialog/save-bar), and while a box is
-red Save Changes is disabled and the status line names the first in page order, "Organizations:
+red Save Changes is disabled and the status line names the first in page order, "Hand-off defaults:
 {its sentence}". The server refuses an out-of-range value in the same sentence. A failed save shows "Couldn't save the message limit." at the
 form's end, with the reason and "Your saved limit is unchanged."
 Below it, **Photos in gathering chats** (§app.baton/images): **People can send photos** (on by
@@ -1159,7 +1320,8 @@ Below it, **Files in gathering chats** (§app.baton/files): **Largest file (MB)*
 with the hint "Applies to gathering sessions that take files, from the next upload." Checked the
 same way: "Largest file (MB) must be a whole number from 1 to 25."
 Below it, **Project Assistant** (§app.project-assistant/models): one control, **Default model**,
-showing the default's model and thinking level ("Opus 5.5 · medium") with its price once saved, or
+showing the default's model and thinking level ("Opus 5.5 · medium") with its price once saved (a
+price that can't be read says "Couldn't read the price.", never the server's own text), or
 `Choose Model` while there is none; it opens the chat composer's model picker (the model row and
 its thinking ladder, then providers and models). The hint says "Every organization uses it unless
 it picks its own." Under it, when the model can't see images: "This model can't see photos:
@@ -1307,7 +1469,8 @@ catalog but not a row (§chat.voice/decoding).
   least 2 of the self-test clip's 4 words, case ignored. Then the model becomes active for the
   whole host. If it
   fails, the old model stays active and the row says so, with what it heard. Refused (409) for a
-  model not downloaded, while any job runs, and while a calibration sweep runs.
+  model not downloaded, while any job runs, and while a calibration sweep runs. A refused switch shows its
+  reason once and reads the host's voice status again, so the rows show what is true now.
 - **Delete.** `Delete Model` (destructive, outline, never beside the primary) confirms inline in a
   banner-warn; the file and any partial download go. Calibration results for that model stay, in
   case it comes back. The model in use has no Delete; its row's `title` says to switch first.

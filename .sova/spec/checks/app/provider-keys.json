@@ -131,9 +131,9 @@
   },
   "§app.provider-keys/key-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "cc53ca29ef37d4b2ebbad9538044df5c1286bca795226530fb0e74c33a7f1170",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "5709bf895f2e3fd7e706476c5ee777bf222b9ead5f696fc223855979a7379307",
     "wordsSha256": "44a46f8196d696f4453d714d1237e364f395354df191db62614e524551cfe89d",
     "files": [
       {
@@ -144,12 +144,12 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8c2a19437820926fd295d91301222ae2865964c01979731273109baec119bd76"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/auth-status.ts",
         "state": "present",
-        "sha256": "44dfcf274398b1b2a89905e3b5c2cb2bb9ed394b31761af0974e91de4adf35c1"
+        "sha256": "0813ea30c6c817cfc603164e8c271d09b485baf7d592b5a964122721eabd60d1"
       },
       {
         "path": "server/fireworks/keys.test.ts",
@@ -179,47 +179,77 @@
       {
         "path": "server/provider-keys.ts",
         "state": "present",
-        "sha256": "47e229e5c956682c27be1294c26eebda2c4e2ab79d12eedb61d5341ee23b3e5a"
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
         "path": "src/components/FireworksModels.tsx",
         "state": "present",
-        "sha256": "c52798183ff187610ef763589daa6c5c8fa2e7de46d7dabd570199f826c873a0"
+        "sha256": "907741b0a3a3a3f99a62987f50176f582257d0d013b068246df37aef3b0b17f3"
       },
       {
         "path": "src/components/ProviderKeys.css",
         "state": "present",
-        "sha256": "09f8eb8fc8d2fc0822ae3c1fadce7fdf847b124bb3049a5d490f0e7510e22d81"
+        "sha256": "d9e4caf831232fabd50bc4be84f5ab81c66dc9327709551b3fd5f6516ed6de66"
       },
       {
-        "path": "src/components/ProviderKeys.tsx",
+        "path": "src/components/ProviderKeysBody.css",
         "state": "present",
-        "sha256": "b57adfef943f0272d5a0a3c94ed5b3f9546a9b10a398d16d28696ed66d42ffa7"
+        "sha256": "aec936512f7ddd9b19dad9bbe770d713917ab4af46ceda1f67be7791e70bb000"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "38439958fde99dde2dcc7593ab2f3dca8ce37eeba741f399666766026be9134a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/accounts-key-actions.ts",
+        "state": "present",
+        "sha256": "1a1803fbabdfc0cd1bfe33dc8c0e387bb453ddf61e869c598a65c1cd768a808a"
+      },
+      {
+        "path": "src/lib/accounts-key-row.tsx",
+        "state": "present",
+        "sha256": "1e437fcdba71e29a34a73508897a062fe7a97595ec7967ec4bc03345135d967b"
+      },
+      {
+        "path": "src/lib/accounts-part-keys.tsx",
+        "state": "present",
+        "sha256": "61116d34bacbd25299d8aae553a083234ccd49b63a2f716f85b627c9257cbd38"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      },
+      {
+        "path": "src/lib/accounts-slice-keys.ts",
+        "state": "present",
+        "sha256": "1a5dc6443700ee4c8a80866a797bf603f277ef30cdce81ec7ef0b2691ca4fbc3"
+      },
+      {
+        "path": "src/lib/ago.ts",
+        "state": "present",
+        "sha256": "edd69e62ae427895863641afaeb11860152566fbcd07fb088dfae4ff3e648b84"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "0274d6a6b054cc1b4a1f799f9d5d37f5d6bf9f8800da2626d848623bda76853d"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       },
       {
         "path": "src/lib/fireworks-check.ts",
         "state": "present",
-        "sha256": "84aeae8e3ca0e66b5bd550d36932bcb260bd85b32b9aaa703e44ed430dd111d8"
+        "sha256": "83e3d22cc298d7bfe4f42ac2b7f30d4de9c9c8182933a08ca8d4931c69cfcff5"
       },
       {
         "path": "src/lib/fireworks-status.ts",
@@ -227,44 +257,39 @@
         "sha256": "538508986bf3e768284495b16d349e40ed625a4895a5f1d9067c17dd8889813f"
       },
       {
+        "path": "src/lib/provider-keys-row.ts",
+        "state": "present",
+        "sha256": "b4ad76bc056970cd41869fadb7de347ab88afa33a9e734030b543c32dace89bc"
+      },
+      {
+        "path": "src/lib/provider-keys-view.ts",
+        "state": "present",
+        "sha256": "de8cbbea32aa8a7a83dd38e62cdbfd1412c6d5738c2be45303113ef73fc54d44"
+      },
+      {
         "path": "src/lib/provider-keys.test.ts",
         "state": "present",
-        "sha256": "8e5cf746e45dd6bcbe3f022d2123e178c196d246274175f1089085d43a4b1307"
+        "sha256": "7465c93c6ddc1d6d79557048b2615c1b1dd1b5e7185e7e422595fef1a1497baa"
       },
       {
         "path": "src/lib/provider-keys.ts",
         "state": "present",
-        "sha256": "6f0d547ee9045176c6ae79c07cf1d14c8b433b466390d65a95584e85df93e682"
+        "sha256": "7f82c36d2c3c267f89d98e0ea171400b8898bbd6ae9e5f43e586e7bfaaacbc27"
       }
     ],
-    "note": "Read KeyRow and FireworksKeyFindings. keys.test.ts asserts the row's status, its environment variable and that Test asks for Fireworks' key list alone, with no model asked about. At 9640a7a75 the warning no longer stands beside Key refused. At f7391ba05, read lastCheckOf, linkFireworksReading and keyWord: the row goes by the newer of the key's own check and the last models check that got an answer about the key. keys.test.ts asserts that two models checks without an answer leave a Key refused row as it was, time included, that a newer Test turns it to Connected, and that a key with no earlier answer reads Not checked yet. Since the test trim at 1aaaa738e and 775cedaad (one proof per behaviour), no real-process test covers the first. That a Test without an answer resets the chip, whatever it read before, was read in test() and lastCheckOf, not tested. On f7391ba05, run by the parent chat: typecheck clean; 102 unit tests across 11 files and 36 integration tests across 7 files pass. The full gate below ran on 8093028b0, not on f7391ba05. An independent review of the diff at 8093028b0 found nothing blocking; f7391ba05 fixes its two smaller findings. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb: a made-up key was refused with a 401 and not saved; the real key was accepted and saved through the Accounts tab. What else the tab showed was not part of that report. That live check ran on 97846fb31 or earlier; its repeat on 9640a7a75 didn't report on this. Nothing was tried live on 8093028b0 or f7391ba05."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
-  "§app.provider-keys/remove": {
+  "§app.provider-keys/other": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "025e5eb728053a6f9b667a15b22362ec8cc4fba210fd13fb27358b078cae0def",
-    "wordsSha256": "94c77696daba7e29a554c898c68f0e71604fbd8bfc2793da7632ed4a70a2b12b",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "b5a408bb390d43f2d6f5cfe901a24987608de14d5038d984e206e2db50b8ad82",
+    "wordsSha256": "3fd042ebed5d72f9c08c805f64b7b3074c42862b1d987446af4457e008460a04",
     "files": [
-      {
-        "path": "server/app.ts",
-        "state": "present",
-        "sha256": "8c2a19437820926fd295d91301222ae2865964c01979731273109baec119bd76"
-      },
-      {
-        "path": "server/fireworks/keys.test.ts",
-        "state": "present",
-        "sha256": "732df2bfcc18a23fda46c80fb32f44500ec92f17de8393f4b2766f4847124d26"
-      },
-      {
-        "path": "server/harness/pi/fireworks.ts",
-        "state": "present",
-        "sha256": "575dc732be1436619c16c8d6cd5ed5e6746c45850c7fde32995734bc0843a34d"
-      },
       {
         "path": "server/harness/pi/sign-in.ts",
         "state": "present",
-        "sha256": "5b7d2458a8ec562553cc1ab435c12dc5560b14d4c0a4b0390cbe583c51dfa3df"
+        "sha256": "97e48066e5e355386275667c0762afb07a779923a7a427781ab2f1e84428bed8"
       },
       {
         "path": "server/provider-keys.test.ts",
@@ -274,87 +299,252 @@
       {
         "path": "server/provider-keys.ts",
         "state": "present",
-        "sha256": "47e229e5c956682c27be1294c26eebda2c4e2ab79d12eedb61d5341ee23b3e5a"
-      },
-      {
-        "path": "shared/protocol.ts",
-        "state": "present",
-        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
-        "path": "src/components/ProviderKeys.tsx",
+        "path": "src/lib/accounts-other-provider.tsx",
         "state": "present",
-        "sha256": "b57adfef943f0272d5a0a3c94ed5b3f9546a9b10a398d16d28696ed66d42ffa7"
+        "sha256": "0fc05545565de3ee89f0f4eb54054473114760f2000e468078f200d395c075d4"
+      },
+      {
+        "path": "src/lib/accounts-part-other.tsx",
+        "state": "present",
+        "sha256": "c5a78208c38a001e8facad4fa8eda82f66d01d809a08396e98ddf69a611752e5"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app.provider-keys/pay-as-you-go": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "c3fd5b3d17374efc2d8fb5244e88c07efe7e76fd957083a2868aa4eac3378b95",
+    "wordsSha256": "5229433a613ce1b5796970c31c7c1071fe386b8b7af8f839acd94cfcefc627d1",
+    "files": [
+      {
+        "path": "server/provider-keys.test.ts",
+        "state": "present",
+        "sha256": "84c2e1e84368bd9341dc4e01701e04a7f397d98246f453c2fcacb808ec47b3b8"
+      },
+      {
+        "path": "server/provider-keys.ts",
+        "state": "present",
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
+      },
+      {
+        "path": "src/lib/accounts-key-row.tsx",
+        "state": "present",
+        "sha256": "1e437fcdba71e29a34a73508897a062fe7a97595ec7967ec4bc03345135d967b"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app.provider-keys/remove": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "01103ab3adba672936ecf94ac91ff12f60f537f446a291fc261ff5c1a2ab78cf",
+    "wordsSha256": "94c77696daba7e29a554c898c68f0e71604fbd8bfc2793da7632ed4a70a2b12b",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/fireworks/keys.test.ts",
+        "state": "present",
+        "sha256": "732df2bfcc18a23fda46c80fb32f44500ec92f17de8393f4b2766f4847124d26"
+      },
+      {
+        "path": "server/harness/pi/fireworks.ts",
+        "state": "present",
+        "sha256": "6e8ebf41fad7667e749ab48b0b56d183d72582674cce8699fef487076bec6857"
+      },
+      {
+        "path": "server/harness/pi/sign-in.ts",
+        "state": "present",
+        "sha256": "97e48066e5e355386275667c0762afb07a779923a7a427781ab2f1e84428bed8"
+      },
+      {
+        "path": "server/provider-keys.test.ts",
+        "state": "present",
+        "sha256": "84c2e1e84368bd9341dc4e01701e04a7f397d98246f453c2fcacb808ec47b3b8"
+      },
+      {
+        "path": "server/provider-keys.ts",
+        "state": "present",
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "38439958fde99dde2dcc7593ab2f3dca8ce37eeba741f399666766026be9134a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/accounts-key-actions.ts",
+        "state": "present",
+        "sha256": "1a1803fbabdfc0cd1bfe33dc8c0e387bb453ddf61e869c598a65c1cd768a808a"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
       },
       {
         "path": "src/lib/provider-keys.test.ts",
         "state": "present",
-        "sha256": "8e5cf746e45dd6bcbe3f022d2123e178c196d246274175f1089085d43a4b1307"
+        "sha256": "7465c93c6ddc1d6d79557048b2615c1b1dd1b5e7185e7e422595fef1a1497baa"
       },
       {
         "path": "src/lib/provider-keys.ts",
         "state": "present",
-        "sha256": "6f0d547ee9045176c6ae79c07cf1d14c8b433b466390d65a95584e85df93e682"
+        "sha256": "7f82c36d2c3c267f89d98e0ea171400b8898bbd6ae9e5f43e586e7bfaaacbc27"
       }
     ],
-    "note": "Read removeDetail and the removal path. provider-keys.test.ts asserts both sentences; fireworks-keys.integration.test.ts asserts that nothing is offered until the environment's key has been checked. Read again at 9640a7a75. Compared with f7391ba05: the removal path is untouched. On f7391ba05, run by the parent chat: typecheck clean; 102 unit tests across 11 files and 36 integration tests across 7 files pass. The full gate below ran on 8093028b0, not on f7391ba05. An independent review of the diff at 8093028b0 found nothing blocking; f7391ba05 fixes its two smaller findings. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb: with the key removed, an open chat kept its model and its message failed with the no-key text. Not covered live: an environment key taking over, or login sync. That live check ran on 97846fb31 or earlier; its repeat on 9640a7a75 didn't report on this. Nothing was tried live on 8093028b0 or f7391ba05."
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
-  "§app.provider-keys/tabs": {
+  "§app.provider-keys/show-copy": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "7d7145cec5a6b46058cba428fb33d916a7b86e020d2bd54c8189c73daab80bd4",
-    "wordsSha256": "95edd4c4f5db4c56574e6887e0aa80af2c29353ff99e4d4bebc62e0897a76854",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "b35c9e26e1ed0cef836bfaaa364f5e6d618e7fb95e837ecd204a2cef45aea78c",
+    "wordsSha256": "d9e79416643ad25899b16cac4739213799814b825c24fad370943b6a519d73bc",
     "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/provider-keys.test.ts",
+        "state": "present",
+        "sha256": "84c2e1e84368bd9341dc4e01701e04a7f397d98246f453c2fcacb808ec47b3b8"
+      },
       {
         "path": "server/provider-keys.ts",
         "state": "present",
-        "sha256": "47e229e5c956682c27be1294c26eebda2c4e2ab79d12eedb61d5341ee23b3e5a"
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
-      },
-      {
-        "path": "src/App.tsx",
-        "state": "present",
-        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
-      },
-      {
-        "path": "src/components/MeshView.tsx",
-        "state": "present",
-        "sha256": "2050c2c20ff75e4b95a579d7d7a351c11a13cc827cc89fa495fb031effe6045b"
-      },
-      {
-        "path": "src/components/ProviderKeys.css",
-        "state": "present",
-        "sha256": "09f8eb8fc8d2fc0822ae3c1fadce7fdf847b124bb3049a5d490f0e7510e22d81"
-      },
-      {
-        "path": "src/components/ProviderKeys.tsx",
-        "state": "present",
-        "sha256": "b57adfef943f0272d5a0a3c94ed5b3f9546a9b10a398d16d28696ed66d42ffa7"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "38439958fde99dde2dcc7593ab2f3dca8ce37eeba741f399666766026be9134a"
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/accounts-key-actions.ts",
+        "state": "present",
+        "sha256": "1a1803fbabdfc0cd1bfe33dc8c0e387bb453ddf61e869c598a65c1cd768a808a"
+      },
+      {
+        "path": "src/lib/accounts-key-row.tsx",
+        "state": "present",
+        "sha256": "1e437fcdba71e29a34a73508897a062fe7a97595ec7967ec4bc03345135d967b"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      },
+      {
+        "path": "src/lib/provider-keys.test.ts",
+        "state": "present",
+        "sha256": "7465c93c6ddc1d6d79557048b2615c1b1dd1b5e7185e7e422595fef1a1497baa"
+      },
+      {
+        "path": "src/lib/provider-keys.ts",
+        "state": "present",
+        "sha256": "7f82c36d2c3c267f89d98e0ea171400b8898bbd6ae9e5f43e586e7bfaaacbc27"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app.provider-keys/tabs": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "7d3a43344a6c1c07bd23e649f54b1ef2c154ee06eaa3061bcea0a299cbc6edee",
+    "wordsSha256": "c31e7ee0dfde2da480080f7954c8d417fefd0cccc9304f5b73344ae8b23951ae",
+    "files": [
+      {
+        "path": "server/provider-keys.ts",
+        "state": "present",
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
+      },
+      {
+        "path": "src/components/MeshView.tsx",
+        "state": "present",
+        "sha256": "cd44aa8cd2cedc1b7161670fbb4b16c43a22fcfb4db173bcea72b16531c10ab9"
+      },
+      {
+        "path": "src/components/ProviderKeys.css",
+        "state": "present",
+        "sha256": "d9e4caf831232fabd50bc4be84f5ab81c66dc9327709551b3fd5f6516ed6de66"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
       },
       {
         "path": "src/design/base.css",
@@ -362,51 +552,131 @@
         "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
+        "path": "src/lib/accounts-action.ts",
+        "state": "present",
+        "sha256": "b165c6f043db8ab8825b1d0a9b442f50138a4e7c2cdf93a9abc3b19b37427176"
+      },
+      {
+        "path": "src/lib/accounts-editor.tsx",
+        "state": "present",
+        "sha256": "7d2b743082b0bba5ad5e8fe1de80c4c0ad4ec5af5283a3f1e16c5da7b0ff6b86"
+      },
+      {
+        "path": "src/lib/accounts-form-spec.ts",
+        "state": "present",
+        "sha256": "ac4304a882f8304ab41318d73603669893df8c0c297f9cffc3f881727de1edfc"
+      },
+      {
+        "path": "src/lib/accounts-lazy.tsx",
+        "state": "present",
+        "sha256": "1c55e4bca51e110d6c28a1332fc72ab6abc4f4dad02d428ea7c233a3de922bc5"
+      },
+      {
+        "path": "src/lib/accounts-loaded.ts",
+        "state": "present",
+        "sha256": "1c41c34172ad1383532cad167b2729502074561cda6f868cb5890af1d29dfa54"
+      },
+      {
+        "path": "src/lib/accounts-part-utils.ts",
+        "state": "present",
+        "sha256": "000fec7394a24db45e87d49fda9108409b89f57efd2d39d142d42e62c414cd3d"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      },
+      {
+        "path": "src/lib/accounts-runtime.ts",
+        "state": "present",
+        "sha256": "157758b922c83a339aa76c0521248471a9422136352bd59c6ea01bf54b2982c5"
+      },
+      {
+        "path": "src/lib/accounts-screen.tsx",
+        "state": "present",
+        "sha256": "098840bbd35be57bf12713e53e0f7dbe597756e43de39756d40995db9eb1a3f0"
+      },
+      {
+        "path": "src/lib/accounts-shell.tsx",
+        "state": "present",
+        "sha256": "a246c279847e901ea3c3dc84d20b14230ecf38dd3b42b5653d6b1aeb9ddcffc8"
+      },
+      {
+        "path": "src/lib/accounts-text.ts",
+        "state": "present",
+        "sha256": "6498ff8d8d0e572df54cddef250899675866689f4e917c6ee7a8cf90156cf4f1"
+      },
+      {
+        "path": "src/lib/accounts-view.tsx",
+        "state": "present",
+        "sha256": "3710b5b2908c12b06320b713d682a5691b7dcf5c7ef7e357dcb277e0f8c961a8"
+      },
+      {
+        "path": "src/lib/accounts-write.ts",
+        "state": "present",
+        "sha256": "dd6d80ea721140c93f36ee65ced9e6f2981f7fd4d91fe9951bd8281b7cab320f"
+      },
+      {
         "path": "src/lib/provider-keys.test.ts",
         "state": "present",
-        "sha256": "8e5cf746e45dd6bcbe3f022d2123e178c196d246274175f1089085d43a4b1307"
+        "sha256": "7465c93c6ddc1d6d79557048b2615c1b1dd1b5e7185e7e422595fef1a1497baa"
       },
       {
         "path": "src/lib/provider-keys.ts",
         "state": "present",
-        "sha256": "6f0d547ee9045176c6ae79c07cf1d14c8b433b466390d65a95584e85df93e682"
+        "sha256": "7f82c36d2c3c267f89d98e0ea171400b8898bbd6ae9e5f43e586e7bfaaacbc27"
+      },
+      {
+        "path": "src/lib/settings-forms/accounts.ts",
+        "state": "present",
+        "sha256": "6a38db5093c797852b725ad4ebf05c82c313eb8804ccc34101cc2af17073db93"
       },
       {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
-        "sha256": "011a1909796a659ee74953846d182957eee77c50a505ad86be7a7103c8331ac8"
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
       },
       {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
-        "sha256": "fa0c0531e698427d688b90a41985730a3cd74eb5cae1c14320faf80c6cc219e4"
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings-pages/accounts.ts",
+        "state": "present",
+        "sha256": "1e1cb27b90a96b01f4682bf4616c6de9fe886f953baee8b1b3efd4edeafdce49"
       }
     ],
-    "note": "Read ACCOUNT_TABS and its labels; settings-nav.test.ts asserts the order with Fireworks between Z.ai and Other provider. Read again at 9640a7a75. Compared with f7391ba05: the tabs are untouched; a tab's mark follows its chip. On f7391ba05, run by the parent chat: typecheck clean; 102 unit tests across 11 files and 36 integration tests across 7 files pass. The full gate below ran on 8093028b0, not on f7391ba05. An independent review of the diff at 8093028b0 found nothing blocking; f7391ba05 fixes its two smaller findings. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "Rewritten from tabs to one page of provider parts (plan a12): folds drawn while reading, Antigravity only with Experimental's switch on, a link opens and scrolls without changing the remembered part, reads coalesce per endpoint, bodies kept once seen, a closed part drops a typed key; checked against src/lib/accounts-parts.tsx, src/components/AccountsSettings.tsx and src/lib/accounts-screen.tsx at 7fc52f0bf; tests accounts-provider-on-open.test.ts, settings-kit-accounts.test.ts and server/forms-accounts-browser.integration.test.ts; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
   "§app/provider-keys": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "2ee0d1b238bf2d3a8562a851a401ec89ef869ac9e272dc61178354177c300a99",
-    "wordsSha256": "5aec9fc971b240a082054a02c5c14bfd25c5828897a6189996eee3f9d6a0400a",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "32dee412f96dc49252e906d2ced6c2fdcf3b096e2802e73e46325a453f76ad17",
+    "wordsSha256": "bb2df39321861dc1854100296f1ee6711065a3c28ae5884724c72df3537c31b0",
     "files": [
       {
         "path": "server/provider-keys.ts",
         "state": "present",
-        "sha256": "47e229e5c956682c27be1294c26eebda2c4e2ab79d12eedb61d5341ee23b3e5a"
+        "sha256": "9db6c6da0c472a63257416af33fb09bf24f8553c2f32fc6f9551232af3e5486b"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
       },
       {
-        "path": "src/components/ProviderKeys.tsx",
+        "path": "src/lib/accounts-parts.tsx",
         "state": "present",
-        "sha256": "b57adfef943f0272d5a0a3c94ed5b3f9546a9b10a398d16d28696ed66d42ffa7"
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      },
+      {
+        "path": "src/lib/accounts-screen.tsx",
+        "state": "present",
+        "sha256": "098840bbd35be57bf12713e53e0f7dbe597756e43de39756d40995db9eb1a3f0"
       }
     ],
-    "note": "Read ProviderKeys.tsx and TAB_PROVIDERS: Fireworks is a key tab like the other four. Compared with f7391ba05: the overview stays true. On f7391ba05, run by the parent chat: typecheck clean; 102 unit tests across 11 files and 36 integration tests across 7 files pass. The full gate below ran on 8093028b0, not on f7391ba05. An independent review of the diff at 8093028b0 found nothing blocking; f7391ba05 fixes its two smaller findings. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "Lede now says Accounts is one page with a part per provider, and that a provider's tab elsewhere in the spec is its part; checked against src/components/AccountsSettings.tsx at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   }
 }

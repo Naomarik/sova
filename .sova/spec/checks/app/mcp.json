@@ -1,0 +1,252 @@
+{
+  "§app.mcp/add-server": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "8c606c0fe8e24dc873a0aeada58726216026d1c2b76a6a8e1041b4a367b1da69",
+    "wordsSha256": "a0a4a310abf32cb1b56855fce49ff143cc27f8600ed9985577bc7131affdf2ce",
+    "files": [
+      {
+        "path": "server/mcp/config.ts",
+        "state": "present",
+        "sha256": "223fbb1135453bc40f49a3e2ba23481874d8b97cd2784db7b4dca74de9d8f83e"
+      },
+      {
+        "path": "server/mcp/mcp.test.ts",
+        "state": "present",
+        "sha256": "209fa0a1a20e5d0505cb9bb658bf90746a470a2547a0e0ac51534383d75ef8f6"
+      },
+      {
+        "path": "server/mcp/routes.ts",
+        "state": "present",
+        "sha256": "6ddb95b3654405834cb1a40b0969028d51ced8ab1a62860ce5f42637947248bc"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "c457f3f9040d81ef3f854b1f664943194d5dad7936c7f121800d7ff0b75da4a7"
+      },
+      {
+        "path": "shared/mcp-limits.ts",
+        "state": "present",
+        "sha256": "78edf89ef905efefce34ee467bd8a17465218a7ec95fa2b757dae58f416ca78a"
+      },
+      {
+        "path": "shared/mcp.ts",
+        "state": "present",
+        "sha256": "8bd68aebf1975a30b10093e6414c1ca7b600b5a19d88171934e884f240615791"
+      },
+      {
+        "path": "src/components/McpSettings.tsx",
+        "state": "present",
+        "sha256": "f93f3a375bb0bdd2ce7a6d52aacf15028f97c13cf695e0285458f4475e23ffb4"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/mcp-servers-screen.ts",
+        "state": "present",
+        "sha256": "94adf494905db32c4d1da11bba4f17cc653ff102036a46a533dcd72db9dc5206"
+      },
+      {
+        "path": "src/lib/mcp.test.ts",
+        "state": "present",
+        "sha256": "b7e75d63121dbde8bea0cffaf380ffed72ba3ff847fe4a9b766bd003ac5a2a60"
+      },
+      {
+        "path": "src/lib/mcp.ts",
+        "state": "present",
+        "sha256": "35dd025935e1b29100d45e2439e4d3238f28bb069c97e8ceefb3939a69588317"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-mcp-servers.md."
+  },
+  "§app.mcp/rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "6b5f83be8f92dfc21f8ac3dfa10c25af2b51da15d2e651b26992d2f438891083",
+    "wordsSha256": "466834ae46d73565ded649526b8e11cc185f60e442b1753832460e8338991091",
+    "files": [
+      {
+        "path": "server/mcp/forget-sign-in.ts",
+        "state": "present",
+        "sha256": "25936a0827e12d21fa8e51b69dffc1d4ff4c719b70bd4b49005c66f44ff03422"
+      },
+      {
+        "path": "server/mcp/ids.ts",
+        "state": "present",
+        "sha256": "c32410ef968fbc0ceb37cb4aeceb44917a80804d75ca1e561ccc3fa6f24e5e92"
+      },
+      {
+        "path": "server/mcp/resolve.ts",
+        "state": "present",
+        "sha256": "8059d363e772e35acfdf4c25b73b5e985a6e9261c0c1d4f7c98606461aa0392d"
+      },
+      {
+        "path": "server/mcp/rows.ts",
+        "state": "present",
+        "sha256": "91e1002e3f841c9524312aa772cf217bfdc2941da73c4849c8ba048b289d359f"
+      },
+      {
+        "path": "server/mcp/store.ts",
+        "state": "present",
+        "sha256": "9974049dcef85797be27d189564bd719e0041b9306788b331281e96a1710912e"
+      },
+      {
+        "path": "server/mcp/view.ts",
+        "state": "present",
+        "sha256": "f45bb806cc1776031ef21e649ea38bda5310896d5da5f00a75b81f8756727c18"
+      },
+      {
+        "path": "shared/mcp.ts",
+        "state": "present",
+        "sha256": "8bd68aebf1975a30b10093e6414c1ca7b600b5a19d88171934e884f240615791"
+      },
+      {
+        "path": "src/components/McpServerRow.tsx",
+        "state": "present",
+        "sha256": "0e4ff60f946ba137ab442c3b7e95c0c51e5fa8d2688af2534c3e5c792636bba3"
+      },
+      {
+        "path": "src/components/McpSettings.tsx",
+        "state": "present",
+        "sha256": "f93f3a375bb0bdd2ce7a6d52aacf15028f97c13cf695e0285458f4475e23ffb4"
+      },
+      {
+        "path": "src/lib/mcp.ts",
+        "state": "present",
+        "sha256": "35dd025935e1b29100d45e2439e4d3238f28bb069c97e8ceefb3939a69588317"
+      }
+    ],
+    "note": "Added the closed row's one next action (Check Again, Sign In, Review; none for Off or a refused entry); checked against src/components/McpSettings.tsx ClosedAction at 1c6450662; review screen-mcp-servers.md."
+  },
+  "§app.mcp/settings-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "f66bd2cdd7cec5338e18c1910584ad00435a85aa2e17f342c360a9dab7f3a8f5",
+    "wordsSha256": "5e42336464662bae0c6144fc1115977385804b7d124320ffdbe9d1cd6d11932c",
+    "files": [
+      {
+        "path": "server/mcp/routes.ts",
+        "state": "present",
+        "sha256": "6ddb95b3654405834cb1a40b0969028d51ced8ab1a62860ce5f42637947248bc"
+      },
+      {
+        "path": "src/components/McpServers.css",
+        "state": "present",
+        "sha256": "a232b5cb6cbea6a02b6a08f0aa62930a905572b5a2d2c164343a45291cdf8d9f"
+      },
+      {
+        "path": "src/components/McpServersSettings.css",
+        "state": "present",
+        "sha256": "1eb63f5bd937dc608d854105d5cf71a3e4bca19f0899edb467ebac436c50bfab"
+      },
+      {
+        "path": "src/components/McpSettings.tsx",
+        "state": "present",
+        "sha256": "f93f3a375bb0bdd2ce7a6d52aacf15028f97c13cf695e0285458f4475e23ffb4"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/mcp-servers-parts.ts",
+        "state": "present",
+        "sha256": "7884aa2ae169bebba76b1c2ccd630f233ae0384a165cefc64d549d9a4a3c71f0"
+      },
+      {
+        "path": "src/lib/mcp-servers-rows.ts",
+        "state": "present",
+        "sha256": "ca0e6d9f111b8086c68c65542e11f6816548a7ce6b3f8420cc222d3bbba43fbf"
+      },
+      {
+        "path": "src/lib/mcp-servers-screen.ts",
+        "state": "present",
+        "sha256": "94adf494905db32c4d1da11bba4f17cc653ff102036a46a533dcd72db9dc5206"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/mcp-servers.ts",
+        "state": "present",
+        "sha256": "a11eb1e47697b389183882a2d2b46da732da116f88044a08d883445e132cba60"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-mcp-servers.md."
+  },
+  "§app.mcp/tool-list": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "045323ff7585c7d5c91a84d9f385c41a1d2a54d9180909c509e4dbfcf60f92fd",
+    "wordsSha256": "f7fb197e3dea267f2d36029fa57d2b53df5d1e27615ea9e49f75e880af51868e",
+    "files": [
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
+      },
+      {
+        "path": "server/harness/pi/mcp.ts",
+        "state": "present",
+        "sha256": "02015c6965a4ec0cf74d9a2b8b3f62bb87524d98d8a6f7790faef355772ff83e"
+      },
+      {
+        "path": "server/harness/state-kinds.ts",
+        "state": "present",
+        "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
+      },
+      {
+        "path": "server/mcp/chat.ts",
+        "state": "present",
+        "sha256": "e3f183f965887cf4998a89cc8e44b6c24bb549df56bd51d6e72869f8ef1d9651"
+      },
+      {
+        "path": "server/mcp/list-shape.ts",
+        "state": "present",
+        "sha256": "f9445b5d791b1f25c5192adcd6d03723865ec3ec206de41f162fefc429853c47"
+      },
+      {
+        "path": "server/mcp/list.ts",
+        "state": "present",
+        "sha256": "4c3d26cc28557cdc4b10e76d5538c80c7106b3699941f431b08cfc2c7dc7bcfe"
+      },
+      {
+        "path": "server/mcp/store.ts",
+        "state": "present",
+        "sha256": "9974049dcef85797be27d189564bd719e0041b9306788b331281e96a1710912e"
+      },
+      {
+        "path": "server/session-loadout.ts",
+        "state": "present",
+        "sha256": "5d5b6da59cfa8fd7dd0f59346a56525ae3cc9ac27325f4943a4d75812af7db90"
+      },
+      {
+        "path": "server/session-setup.ts",
+        "state": "present",
+        "sha256": "280f6cb687bdaedb0040f71277185c9caeae9594c148be1fe041b613c520e508"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-mcp-servers.md."
+  }
+}

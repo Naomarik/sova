@@ -301,7 +301,9 @@ login in the device's order.
   project's, §app.claude-logins/project-login — or `null` when the registry can't name one) after
   every hello, whatever the chat's model: the login on a device with several logins, else `null`;
   and whenever a `claude-login` entry is appended or the waiting pick changes, so a failover moves
-  the indicator in the same turn. A hello doesn't clear the indicator: it shows the known login
+  the indicator in the same turn. It is sent again to every open chat whenever this device's logins
+  change (a login added, removed or renamed, its Use switched, the order changed in Settings →
+  Accounts), so a page already open shows the login in force at once, without reconnecting. A hello doesn't clear the indicator: it shows the known login
   (§chat.composer/known-on-switch) until that message replaces it; from an older server or peer,
   which sends it only with several logins, the known login stays until about 2 seconds pass with
   no further message after the hello, then none shows. A switch still shows its note row.
@@ -781,7 +783,8 @@ and OpenAI's button becomes the main one. Its wording is §design.copy-deck/setu
 - **What counts as an account that works.** A provider pi lists models of, except Claude Code
   (always listed) and Antigravity (listed while its switch is on); a Claude login whose files are
   signed in and that a chat started on this page runs on (a login reserved for a group counts only
-  where that group lists this page, §app.claude-logins/reserved); a mesh-pool login this device can
+  where that group lists this page, §app.claude-logins/reserved), whatever its Use: a signed-in
+  login switched off in Settings → Accounts still counts, since connected means signed in; a mesh-pool login this device can
   borrow; Claude Code's own `claude auth status --json` saying it is logged in (asked only when no
   login's files say signed in, and kept 30 seconds); Antigravity switched on and signed in. Claude
   counts only while its program is here (on the server's `PATH`, else `~/.local/bin/claude`,

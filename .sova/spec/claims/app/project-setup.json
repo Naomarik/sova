@@ -305,7 +305,7 @@
       "src/components/MergeQueueTab.tsx",
       "src/components/ReleasesTab.tsx",
       "src/components/ProjectDeployPanel.tsx",
-      "src/components/settings/MergeQueueSettings.tsx",
+      "src/components/MergeQueueSettings.tsx",
       "src/components/settings/MergeQueueSettings.css",
       "src/components/ProjectPage.tsx",
       "src/lib/setup-chat.test.ts",

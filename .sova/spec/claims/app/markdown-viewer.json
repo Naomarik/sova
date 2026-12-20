@@ -8,7 +8,7 @@
       "src/lib/markdown-viewer.test.ts",
       "src/components/MarkdownViewer.tsx",
       "src/design/markdown-viewer.css",
-      "src/components/ui.tsx",
+      "src/components/GlobalRegions.tsx",
       "src/lib/folder-viewer.ts",
       "src/lib/folder-viewer.test.ts"
     ],

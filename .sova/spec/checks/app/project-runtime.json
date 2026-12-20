@@ -104,6 +104,171 @@
     ],
     "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
   },
+  "§app.project-runtime/review": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3dfe8f55f8888ee8102fb8fc30ab39dcb1c865c45948ac851ac766745b2ba4d6",
+    "wordsSha256": "96b283b146880d722382dc8d5873ced069750ed03accba26e30ab96f1b372de9",
+    "files": [
+      {
+        "path": "server/attention.test.ts",
+        "state": "present",
+        "sha256": "d073f9bd3765d16b147af781ba6c99c79778d24c227a19a745309e17f935f778"
+      },
+      {
+        "path": "server/attention.ts",
+        "state": "present",
+        "sha256": "4434cd6a31732a4f75c76253afac4279b1ece7cdb32b79b541d3f80e96bc1ecc"
+      },
+      {
+        "path": "server/needs-you-rows-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "2f5edd2d447c7c83f09c2c2e459fc544be10c47c6cc5f39354f7f6bcc3cca941"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "server/projects/playbook-review.integration.test.ts",
+        "state": "present",
+        "sha256": "e897597135018e86815d82005ad1fa9c7b24b83732396cc8cc677c83f64ff959"
+      },
+      {
+        "path": "server/projects/playbook-review.ts",
+        "state": "present",
+        "sha256": "82bb24ddf87653e26a996dea7ed350bf0bef8ab1e53d262394513772b43ec38f"
+      },
+      {
+        "path": "server/projects/runtime.ts",
+        "state": "present",
+        "sha256": "f01fed713cb9cab9116e8ca5e825fb98088751e05fefe69020fee6536623bad0"
+      },
+      {
+        "path": "server/projects/setup-chat-open.test.ts",
+        "state": "present",
+        "sha256": "bb844fded84055ecf69260d76a4305ab81321432f31ddad1a92b2d51514bc3d6"
+      },
+      {
+        "path": "server/projects/setup-chat.ts",
+        "state": "present",
+        "sha256": "f14f205cffa6dd80680700a3a3acc882660ddb0517980374fe01080a975ecf5c"
+      },
+      {
+        "path": "server/push-store.ts",
+        "state": "present",
+        "sha256": "240c5feba46ded4580a6fb3cf45ccb132d07086c751ec0d7b0711d4f1dfa5972"
+      },
+      {
+        "path": "server/push.test.ts",
+        "state": "present",
+        "sha256": "f0559595dccf85b4aa21c91a23add4aacb6d2e2c286b347485d0e16876d90d00"
+      },
+      {
+        "path": "server/push.ts",
+        "state": "present",
+        "sha256": "a976b59d4d47362501953c768437b10357ef5257e65752cafc5c71571d72bb10"
+      },
+      {
+        "path": "shared/playbook-review.test.ts",
+        "state": "present",
+        "sha256": "9ab2c7f1171a63fd81651b3e8bd5165feb212d9efdcff8dec6051a409d6001d4"
+      },
+      {
+        "path": "shared/playbook-review.ts",
+        "state": "present",
+        "sha256": "1ff67faf997bf2b7efb15019bf39aa3808cc4c66176ae335a1745e99cd45485a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+      },
+      {
+        "path": "src/components/NeedsYouRow.tsx",
+        "state": "present",
+        "sha256": "997e2fb127aa69d76bda5ca3dbb824ebc00d20655e82876fe113aa6ffca8739a"
+      },
+      {
+        "path": "src/components/NotificationsSettings.tsx",
+        "state": "present",
+        "sha256": "45a51498380ff296e77fd35051ed85fe8bcc88e9c08dc9aee18a825194cff140"
+      },
+      {
+        "path": "src/components/PlaybookReview.tsx",
+        "state": "present",
+        "sha256": "b7e047c35c2357507ae7ada36d6d8b9c96137597d4396921f8eadd533a7305d6"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/components/SetupChat.tsx",
+        "state": "present",
+        "sha256": "500ff8466eae38d61570fb0a0ff39bb3849941716d4b519635de033f75b39102"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
+      },
+      {
+        "path": "src/lib/needs-you-row.test.ts",
+        "state": "present",
+        "sha256": "444f96c74e79bb06765092096abf3018cc08c7fac4857ec6f7782eb2a9a9e42a"
+      },
+      {
+        "path": "src/lib/needs-you-row.ts",
+        "state": "present",
+        "sha256": "65e484f3b2fc6ab31339bf4aa84462bb24ea8b311c1e4478d1bfbb1cb456809d"
+      },
+      {
+        "path": "src/lib/needs-you.test.ts",
+        "state": "present",
+        "sha256": "95443d02f026d13b1e471a2d04ee0989ac97c3de4a28c0c1e0e58609749b1604"
+      },
+      {
+        "path": "src/lib/needs-you.ts",
+        "state": "present",
+        "sha256": "84c757da8bcd07c8fc177dc112713078024d63971cc6a99baa240d609f90ee7e"
+      },
+      {
+        "path": "src/lib/project-software.test.ts",
+        "state": "present",
+        "sha256": "96f11408bcd657130f9fabaf09af7a6151bf7c5dbe6808843ab0d3eed67c9957"
+      },
+      {
+        "path": "src/lib/project-software.ts",
+        "state": "present",
+        "sha256": "b727110ec0e9de3444f6dae990a47b2c39b59c1d9275759aafe005351abe98b5"
+      },
+      {
+        "path": "src/lib/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "9aa4ac94e58eedc57ebcb116068b619c440e24ffe362521dcd4e78e3cf8fc79e"
+      },
+      {
+        "path": "src/lib/setup-chat.ts",
+        "state": "present",
+        "sha256": "ee72e38940bd93ea658caa7d2400feff5c983a6876f0018c9d3a45f9e1bb4320"
+      },
+      {
+        "path": "src/projects.css",
+        "state": "present",
+        "sha256": "5b52e52add40e104ee8d1fa60d2e4c29e74b0ab9c50b0f5087d0ed93f230f5bd"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662."
+  },
   "§app.project-runtime/run-report": {
     "by": "the user (Land)",
     "at": "2026-12-17T12:14:08.637Z",

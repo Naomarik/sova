@@ -274,7 +274,7 @@
       "src/lib/signals.ts",
       "src/lib/signals.test.ts",
       "src/components/Sidebar.tsx",
-      "src/components/PushSettings.tsx",
+      "src/components/NotificationsSettings.tsx",
       "src/lib/agents-board.ts",
       "src/lib/summary-diff.ts",
       "src/design/base.css",
@@ -553,7 +553,6 @@
       "pi-config/extensions/sessions/workers.ts",
       "pi-config/extensions/sessions/index.ts",
       "server/align-worker-card.integration.test.ts",
-      "src/lib/experimental-draft.test.ts",
       "src/lib/subagent-row-plan-dom.test.ts"
     ],
     "requires": [

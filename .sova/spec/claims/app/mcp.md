@@ -15,7 +15,7 @@ outside it. Which chats get servers is §app.mcp/who-gets; how the words read is
 
 ## §app.mcp/settings-tab — The MCP Servers tab
 
-Settings gains **MCP Servers**, the tab after Accounts. It lists this computer's servers, one row
+Settings gains **MCP Servers**, a tab whose place in the rail is the screen list's (§app/settings-dialog). It lists this computer's servers, one row
 each (§app.mcp/rows), under **Add Server**, and says that each project's own servers are on its
 project page. Its list is `mcp.json` in the agent dir, so a server added from a terminal or by a
 chat shows here too, as Waiting for You. The tab saves on its own: every action and switch on it
@@ -97,6 +97,11 @@ Check. That is an entry named `sova` (§app.mcp/add-server) and an unusable entr
 `type`, no command or address, a field of the wrong shape, or an `auth` key in a project's file. An
 unusable entry's row names the field and says it can't be used (§design.copy-deck/mcp-servers). A
 refused entry is on no setup card (§chat.transcript/setup-card-toggles).
+
+Closed, a row offers its state's one next action beside it: **Check Again** while it is Connected,
+Failed or has no Check yet, **Sign In** while it needs a sign-in (for a server that signs in), and
+**Review** while it waits for you, which opens the row at its approval (Approve stays inside, beside
+what it runs). An Off row and a refused entry offer none.
 
 A row opens to its tools, each with its own off switch, and to its last error lines, with **Check
 Again**, **Sign In** (for a server that signs in), **Edit** and **Remove**. Error lines come from the
@@ -255,6 +260,11 @@ with no search step. The per-tool off switches and the setup card are how a list
 - **New Chats.** Each row has a **New Chats** switch, on by default. A server starts on in every new
   chat while it's on and off while it's not. Either way the setup card switches it for that chat
   (§chat.transcript/setup-card-toggles).
+- **A row's saved settings edited by hand.** Each row's settings are kept in its own file under
+  `<state root>/mcp/`. A value there that Sova can't use reads as its default: a New Chats that
+  isn't true or false is on, and switched-off tools that aren't a list of names switch nothing off.
+  So a bad edit never fails a chat's list. Reading never rewrites the file; Sova's next change to
+  the row (a switch, a Check) writes it as it was read.
 - **Token cost.** The setup card shows each server's cost as measured at its last Check, for its
   tools that are on.
 - **Fixed when the chat starts.** A chat's tool list is settled when its first message is sent and

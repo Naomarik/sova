@@ -127,7 +127,20 @@
       "by": "naomarik",
       "at": "2026-12-06T10:08Z",
       "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_4ff56401-7527-44cd-8d56-5f4348a10c8a",
+        "at": "2026-12-20T08:44:11.587Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "What should local search do when its settings file breaks?",
+        "chosenOption": "Keep its last state",
+        "statement": "When the local search service's settings file becomes unusable, the service keeps its last state; only a file saying off, or a deleted file, turns it off."
+      }
+    ]
   },
   "§app.web-search/outside-sandbox": {
     "kind": "behavior",
@@ -261,7 +274,9 @@
       "pi-config/extensions/mode/create/tools.md",
       "server/create-guide-growth.json",
       "docs/commands.md",
-      "server/commands-settings.test.ts"
+      "server/commands-settings.test.ts",
+      "src/lib/search-screen.ts",
+      "src/lib/settings/pages/search.ts"
     ],
     "requires": [
       "§app/settings-dialog",

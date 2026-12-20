@@ -263,7 +263,7 @@
     "code": [
       "server/web-settings.ts",
       "shared/protocol.ts",
-      "src/components/ChatStorageSetting.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/components/SettingsDialog.tsx",
       "server/chat-homes/place.ts",
       "server/archive-compress/auto.ts"

@@ -61,3 +61,14 @@ the server's save applies: the name can't be blank and is at most 80 characters;
 when set, is an http:// or https:// address of a scheme, host and port only. While either fails,
 its box is red, its line says why and Save waits ("Mesh: {why}"); a save that reaches the server
 anyway is refused in the same words.
+These settings live in `peers.json` and are read afresh at every use, a hand edit included. When the
+file becomes missing or unusable while Sova runs (not JSON, half-written, a wrong value, or a valid file of
+another computer's), Sova keeps the settings of its last good read, with the peer list it holds, until the
+mesh reloads, and then the mesh turns off, as before: a damaged file never reads as the defaults (every
+sync category on), so a Logins switch turned off stays off and no login is sent. The screen shows those
+last good settings too, and a Save over a file that can't be read is refused: "The mesh settings file
+can't be read; fix or remove it first." A Save while the file is missing starts from those last good settings (the
+name, the four switches, subscriptions and the front door, never the old peers), so what the screen
+shows is what is saved and the mesh stays off. A file from another folder holding no peers, on this
+computer or one with no machine id, counts as this host's own once Sova notices it (the mesh reloads);
+one holding peers, or another computer's file, stays unusable.

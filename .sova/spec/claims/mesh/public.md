@@ -578,8 +578,8 @@ mesh off. Copy is §design.copy-deck/public-links.
 
 ## §mesh.public/broken-links — Which sent links broke
 
-- When a tunnel's address changes (a Free tunnel that started again, or a Sova start that found its
-  tunnel gone), Sova says which sent links no longer open. It judges each live link by when its full
+- When a tunnel's address changes (a Free tunnel that started again, a Sova start that found its
+  tunnel gone, or a running Account tunnel taking a newly saved address, §mesh.tunnel/account), Sova says which sent links no longer open. It judges each live link by when its full
   URL last left Sova: in a mint's answer that carried a public URL, in an outreach send, or by a Copy
   Link click (the page reports those while the route is Free). A link that last left before its
   tunnel's current address began is broken; one copied or sent since is not.

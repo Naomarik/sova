@@ -1,0 +1,97 @@
+{
+  "§chat.merge-queue/sova-restart": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "329242a16d396805f63f3cd265b706f7a772045f8266ec4b83d839c8318e3a0e",
+    "wordsSha256": "8e72362913e7404839a442416a7d223ad44b4877bc73551b62fe4a6a14406042",
+    "files": [
+      {
+        "path": ".sova/playbook-config/merge-queue/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "759ffaff2e15c3c7fc8df5e10adbc88880440b66760ac92b51d99ad5596e90ed"
+      },
+      {
+        "path": ".sova/playbook-config/merge-queue/references/noting.md",
+        "state": "present",
+        "sha256": "0df604d2361ef45f5380f043d97a7820e1cb056315c120baaeba9678dee4658c"
+      },
+      {
+        "path": ".sova/playbook-config/release/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "6677f5a1598ad445df0717cf18b2ed2c1de162ef2462334ef7568263ebb300b8"
+      },
+      {
+        "path": "server/merge-queue/cpu-limit.ts",
+        "state": "present",
+        "sha256": "ea6580677ad47c37acffb47f77a9b70567cdcd6a6edaa52bcb52d0348e19bf15"
+      },
+      {
+        "path": "server/merge-queue/queue-strict.test.ts",
+        "state": "present",
+        "sha256": "e63adb29b0414b65a67b03364c8761c6715ac82e2f7da032ab7695420f786ea2"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/restart.integration.test.ts",
+        "state": "present",
+        "sha256": "91788b5ddc6e318703bea683950c73f3658900775ec0787b0317ab6e86564bd4"
+      },
+      {
+        "path": "server/merge-queue/restart.test.ts",
+        "state": "present",
+        "sha256": "78113f881618283ca3d498e397ba98ad0575876264d4cc9ee8463bacde79ef17"
+      },
+      {
+        "path": "server/merge-queue/restart.ts",
+        "state": "present",
+        "sha256": "148e5ba671d289ad686de2d127da1132d23b56ad88684a2ec9bf8b4c1df28a50"
+      },
+      {
+        "path": "server/merge-queue/routes.ts",
+        "state": "present",
+        "sha256": "7cf322d630cd83fd78ad4cc3bcc5b67cce22f219a5f1b591588918d43df7b03a"
+      },
+      {
+        "path": "server/merge-queue/thread-sandbox.integration.test.ts",
+        "state": "present",
+        "sha256": "588c983c06c3c9c8831aa38430f45ee69627c68c9f568d39cfb8a1302496dc4e"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "04b95d9a60fa760cf8234d2c6de18cda7c7a714eca4c8eb350952cf2e48e0ff4"
+      },
+      {
+        "path": "server/restart-paths-walk.ts",
+        "state": "present",
+        "sha256": "b68f57b52609230421b1d5066c1c64e85d16b42248a6bba6bb8cd7de841faff2"
+      },
+      {
+        "path": "server/restart-paths.test.ts",
+        "state": "present",
+        "sha256": "d963439bede1ece447e4a7d25085a94078747c9b459698bc1784fc58fe87ed88"
+      },
+      {
+        "path": "server/restart-paths.ts",
+        "state": "present",
+        "sha256": "b392e7de682b91acdd9b770ce70df0074116c620fa897c0b802b1b38e87a42af"
+      },
+      {
+        "path": "system-playbooks/merge-queue/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "b8b9234550f02d616d51b498fa5ec77075d91d17d91b9cef096c26556f78cbab"
+      }
+    ],
+    "note": "Prose now names test helpers and the test-only typing fixture as needing no restart; checked against server/restart-paths.ts (TEST_ONLY_SERVER_FIXTURE, test-helper rule) and its test server/restart-paths.test.ts at 1c6450662."
+  }
+}

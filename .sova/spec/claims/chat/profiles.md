@@ -657,7 +657,10 @@ closes.
   for that one's end.
 - **The profile it is on, again.** Picking the chat's own profile while it isn't "(edited)" changes
   nothing and shows no line, busy or idle; while another switch waits, it drops that one (the chat
-  stays as it is).
+  stays as it is). A chat on a profile by its helpers alone (one made while no default was chosen,
+  below) still has its own model and effort, so picking that profile, or no profile when it is the
+  default, is a switch when the profile sets a model or effort other than the chat's: the chat takes
+  them, as any switch does.
 - **Once it applies**, the same place in the thread, above the composer, says "This chat and its
   helpers are on {name}." Its next turn, its
   next team action and every worker started from then on use the new profile; workers already

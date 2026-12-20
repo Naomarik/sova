@@ -135,8 +135,7 @@
       "server/session-titles-settings.ts",
       "server/sova-settings.ts",
       "server/app.ts",
-      "src/components/SessionTitleSettings.tsx",
-      "src/components/SummarizerSettings.tsx",
+      "src/components/SummariesSettings.tsx",
       "src/components/OverseerSettings.tsx",
       "server/overseer.ts",
       "server/project-overseer-store.ts",
@@ -233,12 +232,15 @@
       "src/lib/api.ts",
       "src/lib/antigravity-account.ts",
       "src/lib/antigravity-account.test.ts",
-      "src/components/AntigravityAccount.tsx",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-part-antigravity.tsx",
+      "src/components/AccountsSettings.tsx",
+      "src/lib/accounts-parts.tsx",
       "src/components/ProviderKeys.css",
       "src/lib/settings-nav.ts",
       "src/lib/settings-nav.test.ts",
-      "src/lib/provider-keys.ts"
+      "src/lib/provider-keys.ts",
+      "src/lib/accounts-slice-antigravity.ts",
+      "src/lib/antigravity-chip.ts"
     ],
     "agreed": {
       "by": "user",
@@ -269,7 +271,9 @@
       "shared/antigravity.ts",
       "src/lib/antigravity-switch.ts",
       "server/antigravity/switch-off.integration.test.ts",
-      "server/antigravity/switch-off-default.integration.test.ts"
+      "server/antigravity/switch-off-default.integration.test.ts",
+      "src/lib/antigravity-refresh.ts",
+      "src/lib/experimental-account-link.ts"
     ],
     "agreed": {
       "by": "user",
@@ -312,7 +316,7 @@
       "server/app.ts",
       "shared/antigravity.ts",
       "shared/antigravity.test.ts",
-      "src/components/AntigravityAccount.tsx",
+      "src/lib/accounts-part-antigravity.tsx",
       "src/lib/antigravity-account.ts",
       "src/lib/antigravity-account.test.ts"
     ],

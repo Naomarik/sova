@@ -1,9 +1,554 @@
 {
+  "§app.updates/auto-upgrade": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "e9bc1ed3c5bb610cbdc533a3b85c9cb5d322e888e6e7529f2eebeb0676a3dd1a",
+    "wordsSha256": "9c7a8173cd6f342a9722fb3e828e46d2144987887aaff81e185d2b54afd5e004",
+    "files": [
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager.test.ts",
+        "state": "present",
+        "sha256": "55fab03eb38baca12be0fc9118a9252947821489cc713bd5c1f63c48dc336898"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "413147e7427b43ed6f8bdf86d7ba35ab007455dccef7089c55e530219e20da93"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/check": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "d336dcd32285f171daa2eb7569ae62d2a3327d33a41306f6b1243204944b0312",
+    "wordsSha256": "16e15feccae6c2934f6a590b020524f67dfd006004a198432a8fc6aabde1cd03",
+    "files": [
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "060994ec34986dcb1bd57e38391be5a105afb375fc8437588fe5f82b57ff06cc"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/updates/check.test.ts",
+        "state": "present",
+        "sha256": "345538459a43baf6e15c94c2ecdb9b52b322d7eb82a7e0023d4b0f140a2cbfe1"
+      },
+      {
+        "path": "server/updates/check.ts",
+        "state": "present",
+        "sha256": "31c3ba82b4b73a1888d1cd985d24fadcd8b477613771c602780e3cb2286ba770"
+      },
+      {
+        "path": "server/updates/git.ts",
+        "state": "present",
+        "sha256": "fd887b4bb1d1b8a5924d5d3193958a292f38c719e9158741feb91d3884f5d396"
+      },
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager.test.ts",
+        "state": "present",
+        "sha256": "55fab03eb38baca12be0fc9118a9252947821489cc713bd5c1f63c48dc336898"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/releases.test.ts",
+        "state": "present",
+        "sha256": "07da3f8cb36db4a76ee94d8c0ff366c0939b963a1d54be623830edac051485f6"
+      },
+      {
+        "path": "server/updates/releases.ts",
+        "state": "present",
+        "sha256": "2448333d0a9ca4aa6325275261fe82183e994ad1a7a3f662906030a015a660bf"
+      },
+      {
+        "path": "server/updates/state.test.ts",
+        "state": "present",
+        "sha256": "310ba881e3a4f84aef939f20a94039e9203b2a61e0a271c90bbf5fdb83a9692b"
+      },
+      {
+        "path": "server/updates/state.ts",
+        "state": "present",
+        "sha256": "6f8edc3608a6545d9ae5e0f0c032db83f9c72535ff89055d97cb053d07ea3024"
+      },
+      {
+        "path": "server/updates/testing.ts",
+        "state": "present",
+        "sha256": "2fea02c50972bbd21fcf070c5b7bf34fe8edf3bf84b7870ac670ccd2f67aadbb"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/updates.test.ts",
+        "state": "present",
+        "sha256": "b53a0adf311b18c0bd32d711baba2782cc1779d054a18f15fc719688184ff588"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/held-release": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "64681e522077f405cb8b24dfa3fbd576546253e435cd91d536a96671241d7a2b",
+    "wordsSha256": "b55594dd2d878631e613d04a5832f7641763017bc3d6252869231b16e399db52",
+    "files": [
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/releases.test.ts",
+        "state": "present",
+        "sha256": "07da3f8cb36db4a76ee94d8c0ff366c0939b963a1d54be623830edac051485f6"
+      },
+      {
+        "path": "server/updates/releases.ts",
+        "state": "present",
+        "sha256": "2448333d0a9ca4aa6325275261fe82183e994ad1a7a3f662906030a015a660bf"
+      },
+      {
+        "path": "server/updates/state.test.ts",
+        "state": "present",
+        "sha256": "310ba881e3a4f84aef939f20a94039e9203b2a61e0a271c90bbf5fdb83a9692b"
+      },
+      {
+        "path": "server/updates/state.ts",
+        "state": "present",
+        "sha256": "6f8edc3608a6545d9ae5e0f0c032db83f9c72535ff89055d97cb053d07ea3024"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/indicator": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "0c12cc9bb0fed70079dfd395219c310832a0223a19769b90151d3ae56257438f",
+    "wordsSha256": "b40b0f3272efbd2a3e70677664c976e39055f4565dc56399fa693be878cdab9c",
+    "files": [
+      {
+        "path": "server/settings-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "be35d5a2ec334b8f7fe7bf79338f548ace5440c07a4e258c9ca4e6355701d025"
+      },
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/release-notes": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "2134f2280da1bb6cfa2ac3a2098e02d64a9cc5ff3a20105489ce9419a3c232de",
+    "wordsSha256": "d1732ec769e1639406b2482c3308d7ed9231b6619fae760d654bc7574ce1e4cb",
+    "files": [
+      {
+        "path": "server/updates/check.test.ts",
+        "state": "present",
+        "sha256": "345538459a43baf6e15c94c2ecdb9b52b322d7eb82a7e0023d4b0f140a2cbfe1"
+      },
+      {
+        "path": "server/updates/check.ts",
+        "state": "present",
+        "sha256": "31c3ba82b4b73a1888d1cd985d24fadcd8b477613771c602780e3cb2286ba770"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/routes.test.ts",
+        "state": "present",
+        "sha256": "b8da5d00d5963a75c8b56dcacd55804e62f075392ad4357293c1a04a65a789ed"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "9c250a84e585bfdd39039b060214f9442f7a0ad09f2fbf2446514129c4e21ef3"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/restart": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "8e45b35734451eb6408c46f98b55183441233525482d93b5d1ef3630ac532002",
+    "wordsSha256": "db8de440d5a522f88db51d84e03643bdb74787a38e58c743670f3649d46e3f43",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/merge-queue/restart.test.ts",
+        "state": "present",
+        "sha256": "78113f881618283ca3d498e397ba98ad0575876264d4cc9ee8463bacde79ef17"
+      },
+      {
+        "path": "server/merge-queue/restart.ts",
+        "state": "present",
+        "sha256": "148e5ba671d289ad686de2d127da1132d23b56ad88684a2ec9bf8b4c1df28a50"
+      },
+      {
+        "path": "server/updates/disk-ahead.test.ts",
+        "state": "present",
+        "sha256": "3af49e09c5470f00e60d58b91eedae42d3b24bff53e62be2851f3dd2cc8d8b7d"
+      },
+      {
+        "path": "server/updates/disk-ahead.ts",
+        "state": "present",
+        "sha256": "f15466e0456631f21457579804a4b46cef13f947d9b96d12ac47d552d47e2bec"
+      },
+      {
+        "path": "server/updates/install-kind.test.ts",
+        "state": "present",
+        "sha256": "132da2eef29e0d16cd1333ae5fd41f4f6b38bc98a70742412c9854e0e7b2ddbe"
+      },
+      {
+        "path": "server/updates/manager-restart.test.ts",
+        "state": "present",
+        "sha256": "3257715c26f32bab1499f4fa81a99ff895cce9c42998011449a2e266c445bf8d"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/restart-route.test.ts",
+        "state": "present",
+        "sha256": "3532bc3f3c66af2c88bc5a7ad6058c2e7789ff4f8a6c72ff7374d281dd9cd9c4"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "9c250a84e585bfdd39039b060214f9442f7a0ad09f2fbf2446514129c4e21ef3"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/restart.test.ts",
+        "state": "present",
+        "sha256": "699815dbb62953cefd7202228caed524dac77dfc0d20e580d81f4b0b822cf73a"
+      },
+      {
+        "path": "src/lib/restart.ts",
+        "state": "present",
+        "sha256": "e7ff0571cb4783f2a681dc637540cc2cabe40c4b3d36ca1bf81d01d7f40a6ea6"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/running": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "ca93b4cd7224499234ab00352536b6d734a3438918b0ac84d786ff6f4542aa06",
+    "wordsSha256": "b68cb1df26eea91023b258246de75d7f72399b3ec11908f09158cf9969fc7aa8",
+    "files": [
+      {
+        "path": "server/updates/check.ts",
+        "state": "present",
+        "sha256": "31c3ba82b4b73a1888d1cd985d24fadcd8b477613771c602780e3cb2286ba770"
+      },
+      {
+        "path": "server/updates/install-kind.test.ts",
+        "state": "present",
+        "sha256": "132da2eef29e0d16cd1333ae5fd41f4f6b38bc98a70742412c9854e0e7b2ddbe"
+      },
+      {
+        "path": "server/updates/install-kind.ts",
+        "state": "present",
+        "sha256": "60fe427d1a49a1ce1734c0a188f2edc5946b1f6f71fc782b20ccb8094ddc8bd4"
+      },
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/releases.ts",
+        "state": "present",
+        "sha256": "2448333d0a9ca4aa6325275261fe82183e994ad1a7a3f662906030a015a660bf"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app.updates/source": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "000031783af8b068c089b2f3402e1ef50682b9aa6b8545bf30cdad4098e60d83",
+    "wordsSha256": "b41faf574a9bdbbebb367bc052336f03ab4d7a94af1c0b285689396c22cbd113",
+    "files": [
+      {
+        "path": "server/updates/check.test.ts",
+        "state": "present",
+        "sha256": "345538459a43baf6e15c94c2ecdb9b52b322d7eb82a7e0023d4b0f140a2cbfe1"
+      },
+      {
+        "path": "server/updates/check.ts",
+        "state": "present",
+        "sha256": "31c3ba82b4b73a1888d1cd985d24fadcd8b477613771c602780e3cb2286ba770"
+      },
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/releases.test.ts",
+        "state": "present",
+        "sha256": "07da3f8cb36db4a76ee94d8c0ff366c0939b963a1d54be623830edac051485f6"
+      },
+      {
+        "path": "server/updates/releases.ts",
+        "state": "present",
+        "sha256": "2448333d0a9ca4aa6325275261fe82183e994ad1a7a3f662906030a015a660bf"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "9c250a84e585bfdd39039b060214f9442f7a0ad09f2fbf2446514129c4e21ef3"
+      },
+      {
+        "path": "server/updates/state.test.ts",
+        "state": "present",
+        "sha256": "310ba881e3a4f84aef939f20a94039e9203b2a61e0a271c90bbf5fdb83a9692b"
+      },
+      {
+        "path": "server/updates/state.ts",
+        "state": "present",
+        "sha256": "6f8edc3608a6545d9ae5e0f0c032db83f9c72535ff89055d97cb053d07ea3024"
+      },
+      {
+        "path": "server/updates/testing.ts",
+        "state": "present",
+        "sha256": "2fea02c50972bbd21fcf070c5b7bf34fe8edf3bf84b7870ac670ccd2f67aadbb"
+      },
+      {
+        "path": "shared/branch-name.ts",
+        "state": "present",
+        "sha256": "9ec3c304ac72ddb8fe2b66200cb32230d1d56c788121de8d2706c7fb77b9cb4e"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "413147e7427b43ed6f8bdf86d7ba35ab007455dccef7089c55e530219e20da93"
+      },
+      {
+        "path": "src/lib/settings-forms-roundtrip.test.ts",
+        "state": "present",
+        "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
   "§app.updates/upgrade": {
     "by": "the user (Land)",
-    "at": "2026-12-17T21:49:45.586Z",
-    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
-    "recordSha": "b25faf48240860d2ce1550faa57d870ce48b4f0bbc4d402d854fe9033519ba5c",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "867c1c1beb02f859e40c7e6399895354e7753fb160559790fe813e6c1a3be134",
     "wordsSha256": "6e4e2af7062d22d9921921730e2d1cf2da2ca0c83ce80a6831a78297c556799a",
     "files": [
       {
@@ -34,7 +579,7 @@
       {
         "path": "server/updates/manager.ts",
         "state": "present",
-        "sha256": "7a2145edce9967219671e55dbcc68097dd9f5a697aef23264ab1ab4e030f9006"
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
       },
       {
         "path": "server/updates/releases.ts",
@@ -44,7 +589,7 @@
       {
         "path": "server/updates/routes.ts",
         "state": "present",
-        "sha256": "7166e1e540073b9ad2b8216ebf036ed6439f652b97b8a3d21153ad727b4c3908"
+        "sha256": "9c250a84e585bfdd39039b060214f9442f7a0ad09f2fbf2446514129c4e21ef3"
       },
       {
         "path": "server/updates/runner.integration.test.ts",
@@ -67,19 +612,14 @@
         "sha256": "2fea02c50972bbd21fcf070c5b7bf34fe8edf3bf84b7870ac670ccd2f67aadbb"
       },
       {
-        "path": "src/components/UpdatesSettings.tsx",
+        "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "ec3cee941095b0262f09285c7175e9b34ce8c9dd2ad2d67a9f03644f537d97f0"
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
-      },
-      {
-        "path": "src/lib/updates-draft.test.ts",
-        "state": "present",
-        "sha256": "789bc23d93b845817f1096b3ad19e507e6d23cd3eb5a81aa1be08d5d20ed1801"
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
       },
       {
         "path": "src/lib/updates.test.ts",
@@ -89,9 +629,64 @@
       {
         "path": "src/lib/updates.ts",
         "state": "present",
-        "sha256": "055d3183a6989e86689589c35dcf83404175bea8ad0965dc6ed87d33af09fbf4"
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
       }
     ],
-    "note": "Code list only. scripts/install.sh at 5cd508670 keeps SOVA_KEEP_PREVIOUS, the literal --dir --bin --port --service --no-service --no-extensions --no-app-entry arms and the 'installing dependencies'/'building' lines. The v0.22.1 upgrade run is the container script's case 4 (harness), not run by me."
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  },
+  "§app/updates": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "7e2cdc742e6b5a54185609c75ae3e90c74d57be8a0c26d5957ae7140529aa87e",
+    "wordsSha256": "661379724ee74cbf47fe83a9cee1d658f831558029431a5f8a8b79f16762eb67",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/updates/check.ts",
+        "state": "present",
+        "sha256": "31c3ba82b4b73a1888d1cd985d24fadcd8b477613771c602780e3cb2286ba770"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "55e5ebc1c236e67bb04afd09d2e12c6229add5012d3b69d5e7624238416a460c"
+      },
+      {
+        "path": "server/updates/releases.ts",
+        "state": "present",
+        "sha256": "2448333d0a9ca4aa6325275261fe82183e994ad1a7a3f662906030a015a660bf"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "413147e7427b43ed6f8bdf86d7ba35ab007455dccef7089c55e530219e20da93"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
   }
 }

@@ -650,5 +650,265 @@
       }
     ],
     "note": "Read a41c5ca6d: the shared board row and ProjectSessionsTab's reduced row pass quietEmpty from their label items, so neither says No branch beside a labels line. Per ui-builder: the project row test green."
+  },
+  "§app.project-overseer/settings": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "0fb4740cb688ac43fa71701b988f856b85918ca0dbd1555c3738aff81d4d21de",
+    "wordsSha256": "c97398e27f53648d4e266841ccbe6da4aef7d9217889bad9b988add3a2298106",
+    "files": [
+      {
+        "path": "server/agent-loadouts.snapshot.json",
+        "state": "present",
+        "sha256": "50399a6ac9c193068c920bb055b756bac8297f52e4c2f1577134a44282718b28"
+      },
+      {
+        "path": "server/approvals.test.ts",
+        "state": "present",
+        "sha256": "b844b368b670e0f0a66d23abe25a4031a7323dbad9d59cef4d0c324709281edd"
+      },
+      {
+        "path": "server/approvals.ts",
+        "state": "present",
+        "sha256": "adf90b9bda2deef16cc3ec41996f5e439ee88f82deba025963a66f5246e0a904"
+      },
+      {
+        "path": "server/create-settings-cards.test.ts",
+        "state": "present",
+        "sha256": "3ee3328700ca85a6b238fb6970b1ffab62bebf4b56cfa013fddb360e4d4a4404"
+      },
+      {
+        "path": "server/harness/pi/golden/special-model-view.json",
+        "state": "present",
+        "sha256": "8dfb71e076ab90affbcdc874ae6bb1facfe69d955e910807d8a1dcd47e579d07"
+      },
+      {
+        "path": "server/merge-queue/queue-held-card.test.ts",
+        "state": "present",
+        "sha256": "bebba6b85151de1f8932c34d097fdaf720431deec08f94c4088f9806c0094876"
+      },
+      {
+        "path": "server/overseer-org-part.ts",
+        "state": "present",
+        "sha256": "964b00eeadfc741c5ca18e91ff026b607ad0a31ea3ccc9f558d66ff779f6e70d"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
+      },
+      {
+        "path": "server/project-overseer-prompt.md",
+        "state": "present",
+        "sha256": "fccb2bb91ade77a04e00348e9ee2a93f70872ec91edba2b9879c3fce1d2e9b00"
+      },
+      {
+        "path": "server/project-overseer-routes.ts",
+        "state": "present",
+        "sha256": "05a46c9eeafbdcebcfaad703bd9e8b868771bf0f1fa32b81a0953372605ebccf"
+      },
+      {
+        "path": "server/project-overseer-store.ts",
+        "state": "present",
+        "sha256": "f3fd0f5350ef5a76e79c2e0d6e3b68f71363a4911ab2d98cf80383852aff3d42"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+      },
+      {
+        "path": "server/project-services/copy-limit.ts",
+        "state": "present",
+        "sha256": "6465b1854c3feeece9fab48b6ef2d32c457729f331abd89b04e93eb8d2126814"
+      },
+      {
+        "path": "server/project-settings-git.test.ts",
+        "state": "present",
+        "sha256": "e52b97248defc19d826101cbc8226a3fa5bb800fe4a59566bc5e4a8944872355"
+      },
+      {
+        "path": "server/project-settings-git.ts",
+        "state": "present",
+        "sha256": "02725c7681711556fdd8593592e879b9ef4473755be41d9196f4498d3b706051"
+      },
+      {
+        "path": "server/project-settings-routes.ts",
+        "state": "present",
+        "sha256": "6823911a68294d287ead63a693708881ba79b448a167126159fb3bb02c792c8f"
+      },
+      {
+        "path": "server/project-settings-tool.ts",
+        "state": "present",
+        "sha256": "3c10dd9fea7fc97944fbf8de1ad61115bbbcaa014abc5bbcc1ab98669d8d600b"
+      },
+      {
+        "path": "server/project-settings.test.ts",
+        "state": "present",
+        "sha256": "bac598e54146d6aac61b077c97ac9d2dcc8f0a4b5a33a7de5441256da7adfaf5"
+      },
+      {
+        "path": "server/project-settings.ts",
+        "state": "present",
+        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+      },
+      {
+        "path": "server/projects/routes.ts",
+        "state": "present",
+        "sha256": "337c00ea3e7b3e38a90100f922075bb8fc6bc2c469fdf4861f1005a7363deaab"
+      },
+      {
+        "path": "server/projects/skills.ts",
+        "state": "present",
+        "sha256": "969ff42692fa5cbbf8ae3293ec91f809a66b68c0f71ed4e40234432bc9c51447"
+      },
+      {
+        "path": "shared/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "b18d96b560b5d2da8c0f8c205143f86c923fca7c8a06a79b9fd5f9c7d139168c"
+      },
+      {
+        "path": "shared/project-settings.ts",
+        "state": "present",
+        "sha256": "832974bc76b57ad71a49ae2fbaeef6e1f4718d6dd9bdc67fbdf9241703bb82a2"
+      },
+      {
+        "path": "shared/settings-reference.test.ts",
+        "state": "present",
+        "sha256": "c93c36ad27c74f7b83d6b849ee24cb4fe19e4345a5c3ab36e2f1e40836a0919e"
+      },
+      {
+        "path": "shared/settings-reference.ts",
+        "state": "present",
+        "sha256": "fc8b7bb1ae01da3b0b104a8476fec9c68a555917ebba5cc17e5c5caf024a4d7e"
+      },
+      {
+        "path": "shared/settings/references-files.test.helper.ts",
+        "state": "present",
+        "sha256": "2970df18ba8c891888796c92503dd5e63a93e82d7b385d8a53862f47d60365c8"
+      },
+      {
+        "path": "shared/settings/references.test.ts",
+        "state": "present",
+        "sha256": "ca194d94d96d16d940cd132b3c84c2152e8cc33a975a5ab73fa6e7504e3f40e6"
+      },
+      {
+        "path": "shared/settings/references/project/claude-login.json",
+        "state": "present",
+        "sha256": "3299e54b57726a143b6469b51f3fb85a18512337234ecfee7e19e594de9b73b2"
+      },
+      {
+        "path": "shared/settings/references/project/entries/context-approval.json",
+        "state": "present",
+        "sha256": "12ddf162109f3c99428f8f21a217ff94d266e679c5e852cb440390b66ea3a585"
+      },
+      {
+        "path": "shared/settings/references/project/entries/context-files.json",
+        "state": "present",
+        "sha256": "95ba4ad87bc909bf17772b3976961614191d63658587cddb7042e74d984ca27c"
+      },
+      {
+        "path": "shared/settings/references/project/entries/copies.json",
+        "state": "present",
+        "sha256": "ff618ea2dcb7fd87730ee03e3e441e8007b841d5cc2c62956d673937d5478e9c"
+      },
+      {
+        "path": "shared/settings/references/project/entries/merge-queue.json",
+        "state": "present",
+        "sha256": "07d4d523181dd3a79746edcfefdc9ccb917ea1d15957218e969adfc09f201da6"
+      },
+      {
+        "path": "shared/settings/references/project/entries/mode.json",
+        "state": "present",
+        "sha256": "4704477df47edd0eba43045e3f730a2b7373756512abd5c3e0f2eb6987abff53"
+      },
+      {
+        "path": "shared/settings/references/project/entries/offers.json",
+        "state": "present",
+        "sha256": "da75dc631b2a1e4a4f39c0fa6375d8b09a2d3c156aaf0a7759d048bb4676d8e0"
+      },
+      {
+        "path": "shared/settings/references/project/entries/overseer.json",
+        "state": "present",
+        "sha256": "60de8824ca4d6b41184a5bde3718da06d792e1c888235b3c2724e1c9b24476fc"
+      },
+      {
+        "path": "shared/settings/references/project/entries/playbook.json",
+        "state": "present",
+        "sha256": "e9674991adb4fdfd218b3f8cd4438ca4f295d2600a46dd6c6051cf7d0e1fda8f"
+      },
+      {
+        "path": "shared/settings/references/project/entries/profile.json",
+        "state": "present",
+        "sha256": "893bf2c8e30102477f233527c7f3546ef523a69f3fe92eac9409c0340a10c3e4"
+      },
+      {
+        "path": "shared/settings/references/project/entries/project.json",
+        "state": "present",
+        "sha256": "607da1783fab877370e8cab5189af4c680a0f974899989d0b419a1552614592e"
+      },
+      {
+        "path": "shared/settings/references/project/entries/schedule.json",
+        "state": "present",
+        "sha256": "2846d1a657d3b4a59660db248e3be7a02549c43bff4d333b7a518cd409e67fd3"
+      },
+      {
+        "path": "shared/settings/references/project/entries/services.json",
+        "state": "present",
+        "sha256": "e1c3c15a0951ae52446c165a032ddcda6843928cc296251dc1ce86e02648a75b"
+      },
+      {
+        "path": "shared/settings/references/project/entries/skills.json",
+        "state": "present",
+        "sha256": "166877615e8cbd211ebc7d12d0de5ac8e68865ead65ff112ff7153516102b0ef"
+      },
+      {
+        "path": "src/components/NewerSovaBox.tsx",
+        "state": "present",
+        "sha256": "a2e8e43dbf614fc4eb68bd585403657f4043138bb5c21d66c395903e51fcf4aa"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/components/ProjectSettingsCards.tsx",
+        "state": "present",
+        "sha256": "a73bd3cc3f2572853772d3a3fdf0c926046d3c8fa9e84a8decf781381fbfd27e"
+      },
+      {
+        "path": "src/components/SettingsChangeCard.tsx",
+        "state": "present",
+        "sha256": "4a54e578f89d5799673c5b7bc360ac54bd976b4d68a2d37d051b76b782f17016"
+      },
+      {
+        "path": "src/components/SettingsToolCardLazy.tsx",
+        "state": "present",
+        "sha256": "8bcc5fcccf08c331b1a23982879c35c2a503124beda3b985f0fafe63868568dd"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "192678260dca4e1fba3d9c7fa2221b96b76a30c676dcac4ce8ecc629ac6e5970"
+      },
+      {
+        "path": "src/components/settings-card-context.ts",
+        "state": "present",
+        "sha256": "79d71f42135a2d98908da8f2ab8d0956487201ffa6e76cd019c40f1edea56045"
+      },
+      {
+        "path": "src/lib/settings-card-lazy-dom.test.ts",
+        "state": "present",
+        "sha256": "269fb2cebdcc58415a4549ca6611b099a8d4239f1f153aea6266f5576c7e89a4"
+      }
+    ],
+    "note": "Settings cards in a chat (Frame and foundation team prose: the card loads on demand, its failure and newer-Sova boxes); code list updated (NewerSovaBox.tsx) and checked at 1c6450662."
   }
 }

@@ -398,6 +398,18 @@ test("the page draws the brief's sections in order, with today's hints, about li
   assert.ok(!/Paused|Suggests|Acts|Turns per chat|Paired chats per session/.test(out), "none of J's sample content");
 });
 
+test("the notes and extra-instructions boxes keep their names read aloud, not drawn (Kit 75a hideLabel; OVR-045/052)", async () => {
+  const { form } = await loaded();
+  const out = renderPage(form, { shows: [], folds: ["advanced"] });
+  const labelOf = (id: string) => {
+    const m = out.match(new RegExp(`data-item="${id.replace(/\./g, "\\.")}">[\\s\\S]*?<label class="([^"]+)"[^>]*>([^<]*)</label>`));
+    assert.ok(m, `${id}: its row and label are drawn`);
+    return { cls: m[1], text: m[2] };
+  };
+  assert.deepEqual(labelOf("overseer.notes"), { cls: "visually-hidden", text: "Standing notes" }, "the standing notes row's label is read aloud, not drawn (OVR-045)");
+  assert.deepEqual(labelOf("overseer.extra-instructions"), { cls: "visually-hidden", text: "Extra instructions" }, "the extra instructions row's label is read aloud, not drawn (OVR-052)");
+});
+
 test("each Reset to Defaults stages its own group's defaults only, is off at defaults and on once edited, and writes nothing", async () => {
   const { s, form } = await loaded();
   type ResetItem = { reset: readonly string[]; label: string; part?: string };

@@ -148,6 +148,8 @@ export function SettingsDialog(props: {
     setLastSaved(saved);
     announce(status());
     if (failed.length > 0) {
+      // A failure on a screen not showing stays through the read that opens it, so that screen still says why.
+      for (const f of failed) if (f.tab !== tab()) f.keepFailure?.();
       // To the first form that failed, unless the one showing already did; its banner says why.
       if (!failed.some((f) => f.tab === tab())) setTab(failed[0]!.tab);
       requestAnimationFrame(() => {

@@ -185,6 +185,11 @@ export interface FormStatus {
   /** Why the last save failed, until the next edit, discard or save. */
   error(): SaveFailure | null;
   /**
+   * Its Save Changes failed while another screen showed: keep that failure through the read that opens its own screen
+   * (a successful read clears a save error otherwise), so the screen the dialog brings forward still says why.
+   */
+  keepFailure?(): void;
+  /**
    * What the last save that landed said (the server's notes, possibly none), while nothing is unsaved; null before
    * one, after an edit, a failed save, a discard or a reset. The page's "Saved, with notes." banner shows it.
    */

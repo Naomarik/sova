@@ -176,13 +176,6 @@ export function clearFormSaveError(form: object): void {
   ERROR_CLEARERS.get(form)?.();
 }
 
-/** Kit-internal: how many pages draw each form now (page.tsx counts a visit's start and end). */
-const DRAWN = new WeakMap<object, number>();
-export function formDrawn(form: object, delta: 1 | -1): void {
-  DRAWN.set(form, Math.max(0, (DRAWN.get(form) ?? 0) + delta));
-}
-const drawnNow = (form: object): boolean => (DRAWN.get(form) ?? 0) > 0;
-
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit`);
@@ -224,8 +217,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const typed = cells.cell<Readonly<Record<string, string>>>({});
   const saving = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
-  /** The save error was raised while no page drew the form (Save Changes from another screen): the read that opens
-   * the visit the dialog then brings it to keeps it (save-bar); any read after that clears it (item 92). */
+  /** The dialog asked to keep the save error (keepFailure: Save Changes failed this form while another screen showed):
+   * the read that opens its screen keeps it (save-bar); any read after that clears it (item 92). */
   let unseenError = false;
   const loadError = cells.cell<string | null>(null);
   /** What the last save that landed said (its notes), until the next write, edit, discard or reset. */
@@ -461,7 +454,6 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         return { status: "saved", notes: a.notes ?? [] };
       }
       error.set({ message: a.message, partial: a.partial, ...(a.setting ? { setting: a.setting } : {}) });
-      unseenError = !drawnNow(form);
       if (a.partial) {
         // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
         // the rest stay edits. A read that fails here leaves the last one.
@@ -474,10 +466,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
-      if (gen === generation) {
-        error.set({ message, partial: false });
-        unseenError = !drawnNow(form);
-      }
+      if (gen === generation) error.set({ message, partial: false });
       await rereadAfterFailure();
       return { status: "failed", message, partial: false };
     } finally {
@@ -760,6 +749,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     problem: formProblem,
     saving: () => saving.get(),
     error: () => error.get(),
+    keepFailure() {
+      unseenError = u(error.get) !== null;
+    },
     said: () => (dirty() ? null : landed.get()),
     save: publicSave,
     discard() {

@@ -59,6 +59,39 @@ test("a staged kit form joins the footer: Save Changes writes it, waits while it
   assert.equal(form.loaded(), false, "the dialog's close forgets the read too");
 });
 
+test("a joined kit form whose save fails offers keepFailure: the read that opens its screen keeps the failure, a later read clears it", async () => {
+  const { form } = setup();
+  const leave = joinFooter(form);
+  await form.load();
+  const failing: Transport = async (_path, init) => (init?.method ? Response.json({ error: "Injected failure" }, { status: 500 }) : Response.json({ "overseer.running-at-once": 10, "overseer.sessions-created": 5 }));
+  const failingSpec: FormSpec<Ids> = {
+    screen: "overseer",
+    label: "Kit test failing",
+    save: "staged",
+    settings: IDS,
+    read: async (tr) => ({ values: (await readRoute(tr, "/api/y")) as never }),
+    async write(tr, next) {
+      const a = await route<Record<string, unknown>>(tr, "/api/y", { method: "PUT", body: next });
+      return a.ok ? { ok: true, read: { values: a.body as never } } : { ok: false, outcome: a.outcome, message: a.message, partial: false };
+    },
+  };
+  const failed = createForm(failingSpec, failing, solidCells);
+  const leaveFailed = joinFooter(failed);
+  await failed.load();
+  failed.field("overseer.running-at-once").input("11");
+  const out = await saveAllDrafts();
+  assert.deepEqual(out.failed.map((g) => g.label), ["Kit test failing"]);
+  assert.equal(typeof out.failed[0]!.keepFailure, "function", "a kit form offers the keep");
+  out.failed[0]!.keepFailure!();
+  await failed.load();
+  assert.ok(failed.error() !== null, "the opening read keeps the failure");
+  await failed.load();
+  assert.equal(failed.error(), null, "a later read clears it");
+  leaveFailed();
+  leave();
+  resetAllDrafts();
+});
+
 test("only a form that saves with the footer can join it", () => {
   const { form } = setup();
   const immediate = { ...form, saves: "immediate" as const };

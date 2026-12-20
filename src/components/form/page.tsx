@@ -19,7 +19,7 @@ import type { Condition, Decl, Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
-import { clearFormSaveError, formDrawn, same } from "../../lib/settings-kit/form";
+import { clearFormSaveError, same } from "../../lib/settings-kit/form";
 import { clearActionConfirms, clearActionErrors, PARTIAL_SAVE_SENTENCE, partialSaveWords, sentence } from "../../lib/settings-kit/action-state";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
@@ -672,17 +672,8 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   // whose form here failed brings the dialog to this screen, which must still show that failure (save-bar).
   if (!isServer) {
     const pageActions = () => Object.values(view.actions ?? {});
-    let drawn: readonly FormBinding<any>[] = [];
-    onMount(() => {
-      drawn = [...view.forms];
-      for (const f of drawn) formDrawn(f, 1);
-      endVisit([], pageActions());
-    });
-    onCleanup(() => {
-      for (const f of drawn) formDrawn(f, -1);
-      drawn = [];
-      endVisit(view.forms, pageActions());
-    });
+    onMount(() => endVisit([], pageActions()));
+    onCleanup(() => endVisit(view.forms, pageActions()));
   }
   /** Item 50(b): the screen's drawer draws a form's needs-write banner; required only while some form says it needs one. */
   const needsWriteBanners = (): JSX.Element => {

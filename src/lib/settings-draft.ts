@@ -130,6 +130,9 @@ export interface GatedForm {
   save(): Promise<SaveStatus>;
   discard(): void;
   reset(): void;
+  /** Its save failed on a screen not showing: keep the failure through the read that opens that screen (a kit form's
+   * read clears a save error; a draft store's never does, so it has none). */
+  keepFailure?(): void;
 }
 
 const registry: GatedForm[] = [];
@@ -224,6 +227,7 @@ export function joinFooter(form: FormStatus): () => void {
     },
     discard: form.discard,
     reset: form.reset,
+    keepFailure: () => form.keepFailure?.(),
   });
 }
 

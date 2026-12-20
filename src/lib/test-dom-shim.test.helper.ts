@@ -6,8 +6,17 @@
  * Limits (plain data nodes, not a browser):
  * - No layout, no CSS, no real DOM APIs beyond what the screen uses: elements carry `tag`, `props`, `children`,
  *   `parent`, `id`, `value`, `disabled`, `selectionStart`/`selectionEnd`, and methods `focus()`, `select()`,
- *   `contains()`, `querySelector()`, `setAttribute()`, `getAttribute()`, `scrollIntoView()`.
- * - `querySelector` supports only `[data-item="…"]`, `[data-item="…"] <tag>`, `#id` and `<tag>` selectors.
+ *   `contains()`, `querySelector()`, `querySelectorAll()`, `setAttribute()`, `getAttribute()`, `hasAttribute()`,
+ *   `removeAttribute()`, `addEventListener()`, `removeEventListener()`, `scrollIntoView()`.
+ * - `querySelector`/`querySelectorAll` support only `[data-item="…"]`, `[data-item="…"] <tag>`, `#id` and `<tag>`
+ *   selectors (descendant parts, no classes or pseudo-selectors); they search descendants, never the node itself,
+ *   and `querySelectorAll` does not de-duplicate a node reached through nested matches of an earlier part.
+ * - `hasAttribute`/`removeAttribute` read and write the `props` bag (false, null and undefined count as absent;
+ *   removing `id` also clears `node.id`), not a separate attribute store.
+ * - `addEventListener`/`removeEventListener` on nodes and `document` are no-ops: they store nothing and never
+ *   dispatch; tests drive handlers through props (`onClick`, `onKeyDown`, …) with `mouseClick`, `keyDown`,
+ *   `typeText` and `fireBubble`.
+ * - `Portal` renders its children inline in the same tree, with no separate mount target or ordering.
  * - The focus order is only what the test fires: `mouseClick` fires the real order — `pointerdown`, then `focus()`
  *   (which bubbles `focusout` on the old node with relatedTarget new, sets `activeElement`, then bubbles `focusin` on
  *   the new node with relatedTarget old), then pointerup and `click` — and respects a cancelled `pointerdown` (no

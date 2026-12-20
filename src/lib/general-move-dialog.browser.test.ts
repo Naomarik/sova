@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
-import { createTestDom, createUniversalCompiler, installTestDom, type DomNode, type TestDom } from "./test-dom-shim.test.helper";
+import { byMark, createTestDom, createUniversalCompiler, findAll, installTestDom, textOf, type DomNode, type TestDom } from "./test-dom-shim.test.helper";
 import type { FormBinding, FormSpec } from "../../shared/settings-kit";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -107,6 +107,14 @@ test("Change… opens the folder picker at the chats folder's parent, not Home",
     await tick(10);
     assert.deepEqual(asked.slice(0, 1), ["/home/u"], "the picker's first read is the chats folder's parent (/home/u)");
     assert.equal(asked.includes(null), false, "the picker never starts at Home (no folder asked)");
+    const dialog = byMark(root, "general.move-chats#escape")[0];
+    assert.ok(dialog, "the Move chats dialog is mounted inside its Portal");
+    const picker = findAll(dialog!, (n) => n.kind === "el" && String(n.props?.class ?? "").split(/\s+/).includes("folder-picker"))[0];
+    assert.ok(picker, "the FolderPicker's DOM is mounted inside the dialog's Portal");
+    const current = findAll(picker!, (n) => n.kind === "el" && String(n.props?.class ?? "").split(/\s+/).includes("folder-crumb-current"))[0];
+    assert.ok(current, "the picker shows its current folder");
+    assert.equal(current!.props?.title, "/home/u", "the picker's folder shows the chats folder's parent");
+    assert.match(textOf(picker!), /Use This Folder/, "the picker's controls are in the mounted DOM");
   } finally {
     dispose();
   }

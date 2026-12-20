@@ -74,8 +74,8 @@ export type PageItem<S extends Screen> =
    * action's or fact's mark is).
    */
   | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
-  /** Rows under one legend, with a line saying what they share. */
-  | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
+  /** Rows under one legend, with a line saying what they share; `fold` folds the group under a summary disclosure (item 68). */
+  | ({ group: string; hint?: string; fold?: FoldSpec<S>; items: readonly PageItem<S>[] } & Addressed)
   /**
    * A group whose legend is the switch's own row (item 21; Experimental's three Features parts): the switch's label
    * and control in the legend, marked `<id>`, with `copy` for its words (hint, notes, title). The items under it are
@@ -109,6 +109,27 @@ export interface PageCondition {
 }
 
 /**
+ * A folded disclosure on a section or a group page item (item 68): closed by default, its body opened by its summary
+ * button. Plain data; drawn by the screen's fold drawer (FOLD_DRAWER from src/components/form/fold.tsx, passed as
+ * PageView's rowDrawers.fold; a fold without it throws naming the prop).
+ */
+export interface FoldSpec<S extends Screen = Screen> {
+  /** The summary line beside the toggle (plain words). */
+  summary: string;
+  /** Starts open when nothing else says; left out, closed (a blocking problem inside opens it on its own). */
+  open?: boolean;
+  /** A view (name in PageView views) drawn inside the summary after its words: a live dot and word or count. */
+  status?: string;
+  /**
+   * An exclusive fold group (Accounts' provider parts): this member is open while the choice setting `field` holds
+   * `value`; opening it picks `value` through the field's binding (the form saves as that setting does), and another
+   * member sharing the field closes it, so one is open at a time. A body mounts when first opened and stays mounted
+   * (hidden) while the screen is open, never unmounted by closing or another opening. `open` is not used with it.
+   */
+  exclusive?: { field: SettingIdsOf<S>; value: string };
+}
+
+/**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the
  * section's heading, none for a screen's opening section. Where its values are kept and when they apply are drawn
  * from its rows' declarations, never written here.
@@ -126,13 +147,28 @@ export interface Section<S extends Screen> {
   hint?: string;
   /** Shown only while this condition holds (item 115): a page-level condition over the draft or a probe fact. */
   when?: PageCondition;
+  /** Folded under its summary disclosure (item 68): the section's heading is its summary and its items its body. */
+  fold?: FoldSpec<S>;
+  /**
+   * A Reset to Defaults button drawn in the section's head beside its title, in place of a reset item at the end (item
+   * 75, change 59): stages these settings' defaults through the same field bindings as a reset item (Save writes
+   * them), off while every setting named already holds its default or a save runs. Plain data; drawn by the screen's
+   * reset drawer (rowDrawers.reset, RESET_ITEM_DRAWER from src/components/form/reset-button.tsx) in the section's
+   * head, with the part's parity mark; without the drawer PageView throws naming the prop.
+   */
+  reset?: { settings: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> };
   items: readonly PageItem<S>[];
 }
 
-/** A screen's page. `intro`: the line under its title (`frame:<screen>#intro`). */
+/**
+ * A screen's page. `intro`: the line under its title (`frame:<screen>#intro`); `introView` (item 74, change 61) names
+ * one of the screen's views whose drawn text is that line instead (a line that follows the screen's live data). One of
+ * the two, never both (rule test).
+ */
 export interface Page<S extends Screen> {
   screen: S;
   intro?: string;
+  introView?: string;
   sections: readonly Section<S>[];
 }
 

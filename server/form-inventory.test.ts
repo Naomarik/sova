@@ -101,9 +101,7 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/OverseerSettings.tsx": 12,
   "src/components/ProfilesSettings.tsx": 10,
   "src/components/ProviderKeys.tsx": 3,
-  "src/components/SessionTitleSettings.tsx": 6,
   "src/components/SubagentProfilesSettings.tsx": 15,
-  "src/components/SummarizerSettings.tsx": 5,
   "src/components/settings/QueueSwitch.tsx": 1,
 };
 

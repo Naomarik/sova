@@ -153,8 +153,17 @@ export async function loadModelPolicy(host?: string | null): Promise<ModelPolicy
 }
 
 /** Fetches once; later calls resolve against the cache while nothing refreshes it. */
+const policyLoads = new Map<string, Promise<ModelPolicy>>();
 export async function ensureModelPolicy(host?: string | null): Promise<ModelPolicy> {
-  return modelPolicy(host) ?? (await loadModelPolicy(host));
+  const known = modelPolicy(host);
+  if (known) return known;
+  const key = policyKey(host);
+  let pending = policyLoads.get(key);
+  if (!pending) {
+    pending = loadModelPolicy(host).finally(() => policyLoads.delete(key));
+    policyLoads.set(key, pending);
+  }
+  return pending;
 }
 
 /**

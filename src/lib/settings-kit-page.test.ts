@@ -17,6 +17,7 @@ const { renderToString } = await import("solid-js/web");
 const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 // Item 138: a page drawing a model row passes its drawer (ModelRow's own module); this test's fixtures draw one.
 const modelRow = await importSsr(new URL("../components/form/model-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const groupDrawer = await importSsr(new URL("../components/form/group.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -213,7 +214,7 @@ test("item 21: a { switch } group draws the switch row once in its legend with i
       },
     ],
   };
-  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." } }));
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, rowDrawers: { group: groupDrawer.GROUP_DRAWER } }));
   const out = draw();
   assert.equal(out.split('data-item="experimental.team-briefing"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
   const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);
@@ -657,4 +658,28 @@ test("item 132: the page's reading line goes to the first section that isn't hid
   assert.equal((out.match(/Not read yet\./g) ?? []).length, 1, "the reading line draws once, in the first shown section");
   const shownSec = /<section[^>]*data-section="shown"[\s\S]*?<\/section>/.exec(out)?.[0] ?? "";
   assert.match(shownSec, /id="settings-alignment-not-read"/, "the reading line sits in the shown section's head");
+});
+
+test("item 74: Page.introView draws the named view's text inside frame:<screen>#intro in place of intro; a missing view throws", async () => {
+  const { form } = await staged();
+  const words = { readFailed: "Couldn't read the test settings." };
+  // No intro or introView: no intro element at all.
+  const bare: Page<"alignment"> = { screen: "alignment", sections: [{ id: "a", title: "A", items: [{ row: "alignment.visuals" }] }] };
+  assert.doesNotMatch(html(() => kit.PageView({ page: bare, forms: [form], words })), /settings-intro/);
+  // intro: the plain string, as before.
+  const plain: Page<"alignment"> = { ...bare, intro: "A plain line." };
+  assert.match(html(() => kit.PageView({ page: plain, forms: [form], words })), /<p class="settings-intro" data-item="frame:alignment#intro">A plain line\.<\/p>/);
+  // introView: the view's text, inside the same marked intro element, the view given the page's context.
+  const viewed: Page<"alignment"> = { ...bare, introView: "lead" };
+  const views = {
+    lead: (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => `Lead for ${ctx.forms[0]!.screen}, ${ctx.reading() ? "reading" : "read"}.`,
+  };
+  const out = html(() => kit.PageView({ page: viewed, forms: [form], words, views }));
+  assert.match(out, /<p class="settings-intro" data-item="frame:alignment#intro">Lead for alignment, read\.<\/p>/);
+  assert.doesNotMatch(out, /A plain line\./, "the view's line stands in place of intro");
+  // A view name the screen doesn't draw throws as any named view does.
+  assert.throws(
+    () => html(() => kit.PageView({ page: viewed, forms: [form], words, views: {} })),
+    /settings kit: alignment's page names the view lead, which the screen doesn't draw/,
+  );
 });

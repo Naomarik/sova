@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SummarizerSettings } from "../../shared/protocol";
 import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEnabled, type ModelPolicy } from "./model-policy";
 import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
-import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
-import { setSummarizerDraft, setSummarizerSaved, summarizerDraft } from "./summarizer-draft";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
 import "./decisions-draft";
 import "./alignment-draft";
@@ -12,7 +9,7 @@ import "./mesh-draft";
 import "./models-draft";
 import "./overseer-draft";
 import "./profiles-draft";
-import "./summarizer-draft";
+import "./summaries-draft";
 
 interface Doc {
   a: number;
@@ -61,7 +58,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Session titles", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");
@@ -72,13 +69,13 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
 test("dirtyForms names what holds edits; resetAllDrafts forgets every form", () => {
   resetAllDrafts();
   assert.deepEqual(dirtyForms(), []);
-  const saved: SummarizerSettings = { primary: { backend: "claude-code", model: "haiku" }, fallback: null };
-  setSummarizerSaved(saved);
+  const s = createDraftStore<Doc, Doc>({ tab: "models", label: "Test Dirty", toDraft: (d) => ({ ...d }), same });
+  s.setSaved({ a: 1, b: 1 });
   assert.deepEqual(dirtyForms(), [], "loaded, unedited: nothing held");
-  setSummarizerDraft({ ...saved, primary: { backend: "pi", model: "zai/glm-5.3" } });
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Summaries"]);
+  s.setDraft({ a: 2, b: 1 });
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Test Dirty"]);
   resetAllDrafts();
-  assert.equal(summarizerDraft(), null);
+  assert.equal(s.draft(), null);
   assert.deepEqual(dirtyForms(), []);
 });
 
@@ -114,18 +111,6 @@ test("model policy: the same rules in any order or case; a rebase keeps the TUI'
   assert.deepEqual(rebasePolicy(off, p({ disabledModels: ["openai/a"] }), p({ disabledModels: ["openai/a"] })), off);
 });
 
-test("summaries: a slot the user left alone follows the file; Save waits for a whole, distinct chain", () => {
-  const haiku = { backend: "claude-code" as const, model: "haiku" };
-  const glm = { backend: "pi" as const, model: "zai/glm-5.3" };
-  const base: SummarizerSettings = { primary: haiku, fallback: null };
-  const fresh: SummarizerSettings = { primary: haiku, fallback: glm };
-  const mine: SummarizerSettings = { primary: { backend: "pi", model: "zai/glm-5.2" }, fallback: null };
-  assert.deepEqual(rebaseSummarizer(mine, base, fresh), { primary: mine.primary, fallback: glm });
-  assert.ok(sameSummarizer(rebaseSummarizer(base, base, fresh), fresh));
-  assert.ok(!summarizerComplete({ primary: { backend: "pi", model: "" }, fallback: null }), "a blank model");
-  assert.ok(!summarizerComplete({ primary: haiku, fallback: haiku }), "a fallback that is its own primary");
-  assert.ok(summarizerComplete({ primary: haiku, fallback: null }));
-});
 
 
 test("the footer's forms follow the rail: Frame's page list order, then name within a screen", async () => {

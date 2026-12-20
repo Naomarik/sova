@@ -34,7 +34,6 @@ const app = await testApp();
 
 const overseer = await import("../src/lib/overseer-draft");
 const providerLimits = await import("../src/lib/provider-limits");
-const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
 const { quietHoursProblem } = await import("../src/lib/notifications-screen");
 const links = await import("../src/lib/settings-forms/public-links");
@@ -241,7 +240,8 @@ const LIMITS: Limit[] = [
   ...(["intervalMinutes", "quietMinutes"] as const).map(
     (key): Limit => ({
       ...ruled(titleLimits.TITLE_RULES[key]),
-      client: (v) => titles.titleDraftProblem({ ...titles.toTitleDraft(fresh.titles.settings), [key]: String(v) }),
+      // The kit form's number field checks the shared rule (src/lib/settings-forms/summaries.ts → form.ts).
+      client: (v) => problemOf(titleLimits.TITLE_RULES[key], String(v)),
       server: (v) => putStatus("/api/settings/session-titles", { ...fresh.titles.settings, [key]: v }),
     }),
   ),

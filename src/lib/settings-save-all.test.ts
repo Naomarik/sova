@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SummarizerSettings } from "../../shared/protocol";
 import { profilesProblem, type LibraryDraft } from "./subagent-profiles-draft";
 import {
   createDraftStore,
@@ -14,8 +13,6 @@ import {
   SaveFailed,
   savingAny,
 } from "./settings-draft";
-import { summarizerDraftProblem } from "./summarizer-draft";
-import { summarizerComplete } from "./summarizer-form";
 
 interface Doc {
   v: number;
@@ -237,18 +234,4 @@ test("Profiles' problem is null exactly when every worker row is complete and no
   const conflict = structuredClone(lib);
   conflict.profiles[0]!.delegate.routine.fallback = full("opus[1m]", "low");
   assert.match(profilesProblem(conflict)!, /fallback is its primary/);
-});
-
-test("Summaries' problems match its old gate", () => {
-  const haiku = { backend: "claude-code" as const, model: "haiku" };
-  const chains: [SummarizerSettings, string | null][] = [
-    [{ primary: haiku, fallback: null }, null],
-    [{ primary: { ...haiku, model: "" }, fallback: null }, "Summaries needs a primary model."],
-    [{ primary: haiku, fallback: { backend: "pi", model: "" } }, "Summaries needs a fallback model."],
-    [{ primary: haiku, fallback: haiku }, "Summaries has a fallback that's the same model as its primary."],
-  ];
-  for (const [d, want] of chains) {
-    assert.equal(summarizerDraftProblem(d), want);
-    assert.equal(summarizerDraftProblem(d) === null, summarizerComplete(d));
-  }
 });

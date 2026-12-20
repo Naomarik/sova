@@ -355,9 +355,16 @@ export function createUniversalCompiler(rootDir: string): { out: string; shimUrl
   const stub = join(OUT, "empty.mjs");
   writeFileSync(stub, "export default {};\n");
   const stubUrl = pathToFileURL(stub).href;
-  const universalUrl = import.meta.resolve("solid-js/universal");
-  const webUrl = import.meta.resolve("solid-js/web");
-  const solidUrl = import.meta.resolve("solid-js");
+  // Under Node/Bun's "node" condition these resolve to the server builds; the universal renderer needs the
+  // client builds for effects and signals to react.
+  const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+  const webUrl = new URL("./web.js", import.meta.resolve("solid-js/web")).href;
+  const universalSrc = readFileSync(new URL("./universal.js", import.meta.resolve("solid-js/universal")), "utf8").replace(
+    /from ['"]solid-js['"]/g,
+    `from ${JSON.stringify(solidUrl)}`,
+  );
+  const universalUrl = pathToFileURL(join(OUT, "universal-client.mjs")).href;
+  writeFileSync(join(OUT, "universal-client.mjs"), universalSrc);
   const shim = join(OUT, "universal-shim.mjs");
   writeFileSync(
     shim,
@@ -454,6 +461,8 @@ const renderer = createRenderer({
       const i = parent.children.indexOf(anchor);
       if (i < 0) parent.children.push(node); else parent.children.splice(i, 0, node);
     }
+    // A select's value is its selected option's value (as a browser's select.value is).
+    if (node.tag === "option" && node.props.selected === true && parent.tag === "select") parent.value = String(node.props.value ?? "");
   },
   removeNode: (parent, node) => remove(node),
   setProperty(node, name, value) {
@@ -461,6 +470,13 @@ const renderer = createRenderer({
     if (name === "id") node.id = value == null ? "" : String(value);
     if (name === "value") node.value = value == null ? "" : String(value);
     if (name === "disabled") node.disabled = !!value;
+    if (name === "selected" && node.tag === "option" && node.parent?.tag === "select") {
+      if (value === true) node.parent.value = String(node.props.value ?? "");
+      else if (node.parent.value === String(node.props.value ?? "")) {
+        const picked = node.parent.children.find((c) => c.tag === "option" && c.props.selected === true);
+        node.parent.value = picked ? String(picked.props.value ?? "") : "";
+      }
+    }
   },
   getParentNode: (n) => n.parent,
   getFirstChild: (n) => n.children[0] ?? null,
@@ -469,7 +485,13 @@ const renderer = createRenderer({
     const i = p.children.indexOf(n); return p.children[i + 1] ?? null;
   },
 });
-export const { render, insert, spread, createElement, createTextNode, insertNode, setProp, mergeProps, effect, memo, createComponent, use } = renderer;
+const baseRender = renderer.render;
+// Rendering into a root replaces what was drawn there before (so a disposed fixture's nodes don't linger under a new one).
+export const render = (code, element) => {
+  for (const c of [...(element.children ?? [])]) if (c.parent === element) remove(c);
+  return baseRender(code, element);
+};
+export const { insert, spread, createElement, createTextNode, insertNode, setProp, mergeProps, effect, memo, createComponent, use } = renderer;
 export const Show = web.Show, For = web.For, Switch = web.Switch, Match = web.Match, Index = web.Index;
 export const Dynamic = (props) => {
   const component = createMemo(() => props.component);
@@ -504,6 +526,8 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
     const locate = (spec: string, from: string): string => {
       if (spec.endsWith(".css")) return stubUrl;
       if (spec === "solid-js/web") return shimUrl;
+      if (spec === "solid-js") return solidUrl;
+      if (spec === "solid-js/store") return new URL("./store.js", import.meta.resolve("solid-js/store")).href;
       if (!spec.startsWith(".")) return import.meta.resolve(spec);
       const base = join(dirname(from), spec);
       const found = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile());

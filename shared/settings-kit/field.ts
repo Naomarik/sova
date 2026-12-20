@@ -17,7 +17,8 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, EditVariantId, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { FoldSpec, Section } from "./page";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -441,6 +442,51 @@ export interface ActionPartBinding {
 /** What a button row is drawn over: a declared action or a part of one. */
 export type ButtonBinding = ActionBinding | ActionPartBinding;
 
+/**
+ * A composite edit action's handle (item 156), as a composite editor's button reads it: never an Action or a Setting.
+ * Its mark is `<setting id>#<key>` (e.g. profiles.yours#new, profiles.helpers#fallback); its words are the declaration's
+ * parts entry, its label or a declared variant filled from the binding's plain-data values (item 142). Its press stages
+ * a draft change through the composite's field binding (no server write); a declared effect runs at the form's save.
+ */
+export interface EditPartDecl {
+  readonly id: `${SettingOnlyId}#${string}`;
+  /** The composite setting the declared part belongs to. */
+  readonly of: Setting<unknown>;
+  /** Its visible words and accessible name, filled from the binding's plain-data values (142's rule). */
+  readonly label: string;
+  /** The declaration's part spec (or the declared variant's own), plain data (stages and any declared server effect). */
+  readonly edit: EditActionSpec;
+  /** Item 160: the declared variant this binding draws (a declared variant id), when one is passed; left out, the part itself. */
+  readonly variant?: EditVariantId;
+  /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
+  readonly icon?: string;
+  /** Its icon drawn small (16px). */
+  readonly iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm`. */
+  readonly size?: "sm";
+  /** Its look beyond the plain `.button` (base.css `button-destructive` / `button-ghost` / `button-primary`). */
+  readonly look?: "destructive" | "quiet" | "primary";
+}
+
+/** A declared server effect a staged edit carries to the form's save (item 156): route, method and filled body. */
+export interface StagedEditEffect {
+  /** The composite setting whose staged draft value carries the effect (its value in `next` still equals the staged one). */
+  readonly setting: SettingOnlyId;
+  readonly route: string;
+  readonly method: "POST" | "PUT";
+  /** The body, its string templates filled from the binding's plain-data values; absent when the effect declares none. */
+  readonly body?: Record<string, string | number | boolean>;
+}
+
+/** A composite edit action's binding (item 156): made by createEditPart (src/lib/settings-kit/composite-edit.ts). */
+export interface EditPartBinding {
+  readonly decl: EditPartDecl;
+  /** Why it can't be pressed now (the screen's own reason, or its field's), or null. */
+  disabled(): string | null;
+  /** Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off. */
+  press(): void;
+}
+
 /** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */
 export interface RowConfirmCopy {
   /** The Cancel button's words; left out, "Cancel". */
@@ -513,10 +559,27 @@ export interface ModelWords {
   choose?: string;
   /** A worker row's empty model option while the list still loads ("Checking…"). */
   checking?: string;
+  /**
+   * A worker row's line under `<id>#loading` while the backends still load ("Loading the backends…", item 73; plain
+   * text, required with `offer: "overseer"`).
+   */
+  loading?: string;
+  /**
+   * A worker row's line under `<id>#loading` when the backends couldn't be read (item 73; required with
+   * `offer: "overseer"`): a 101 template filled from the row's draft value with `{backend}`, `{model}` (its option
+   * label when the list holds it, else the stored id/ref through namedModel) and `{effort}` ("Couldn't load the
+   * backends. Saved: {backend} · {model} · {effort}."); an unknown placeholder throws.
+   */
+  failed?: string;
   /** An effort select's empty option when no effort is picked yet ("Choose"). */
   chooseEffort?: string;
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
+  /**
+   * After a model the global model policy turned off, under `offer: "background"` (" — turned off", item 61): still
+   * choosable. Unlike `offForSubagents` (Delegate's subagent switch), a background job obeys only the global policy.
+   */
+  turnedOff?: string;
   /** After a stored model the list doesn't hold and couldn't verify (" — not verified"). */
   notVerified?: string;
   /** After a stored model the backend no longer offers (" — not offered"). */
@@ -637,6 +700,17 @@ export interface ReorderProps<T> {
 }
 
 /**
+ * A number row's ∞ Unlimited button's words (item 70, change 62): the button beside the box is marked `<id>#unlimited`,
+ * shows ∞, has the tooltip "Unlimited" and the accessible name `label` ("Unlimited: Notes each way, per pairing");
+ * pressed while the value is null, the box is disabled and reads "No limit"; a press picks null through the field
+ * binding and a second press picks the last valid number typed before it (else the declaration's default). Plain data;
+ * only on a number setting that may hold null (rule test holds the kind; the type holds the kind and null).
+ */
+export interface UnlimitedCopy {
+  label: string;
+}
+
+/**
  * The words a page adds to a declared row: the declaration has the label, never its hint or its options' words.
  * A setting whose value is a union of literals (a choice) must give every option's words; the type checker
  * holds it. `notes`: lines drawn under the row, each under its parity part ("profiles": the profile line).
@@ -658,6 +732,20 @@ export type RowCopy<T> = {
    * declaration's rule's own sentence (at most 100 folders, each starting with / or ~/) is the row's. Plain data.
    */
   lines?: { rows: number };
+  /**
+   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
+   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
+   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
+   * but a text row (rule test).
+   */
+  hideLabel?: true;
+  /**
+   * A number row's live line after the box (item 71, change 65): the name of one of the page's views (PageView's
+   * `views`) or bound facts (`facts`) drawn in the row's after slot inside `<id>#after` (Overseer's "Now: <running>
+   * of <limit> running."); the view reads the page's fact and the draft field value. A name the page draws neither
+   * throws at render naming it. Plain data, number rows only (rule test).
+   */
+  after?: string;
   /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
@@ -702,9 +790,27 @@ export type RowCopy<T> = {
    */
   picker?: "worker" | "pick" | "ref";
   /**
+   * A worker picker without the Effort select (item 61, Summaries' summary line SUM-010): Backend and Model only, its
+   * pick `{ backend, model }` with no effort key, and a backend change picks `{ backend, model: "" }` at once (the
+   * model blanks and Save waits). Left out, Backend, Model and Effort. Plain data; refused on any other row (rule test).
+   */
+  effort?: false;
+  /**
+   * A worker picker's offer mode (item 61): `"delegate"` (left out) keeps Delegate's options and subagent marks as
+   * today; `"background"` lists the models a background job may run on (Antigravity's left out), marked " — turned
+   * off" by the global model policy only, never Delegate's subagent denial (SUM-032), and needs the screen's `words`
+   * (turnedOff, notVerified, notOffered, choose, checking); `"overseer"` (item 73, Overseer's idea explorer) keeps
+   * Delegate's options and subagent marks but drops Claude Opus 5 (never offered for the explorer), keeping the
+   * saved/current choice listed, and needs the screen's `words` loading and failed (the backends' line under
+   * `<id>#loading`). Plain data; refused on any other row (rule test).
+   */
+  offer?: "delegate" | "background" | "overseer";
+  /**
    * A model row's plain-data words (item 113): the worker picker's empty options and option suffixes, and the ref
    * picker's first option, Claude Code label suffix, effort select and labels. Left out, the kit's own wording stays
-   * (today's Delegate words and the model list's). Plain data; ignored on other rows.
+   * (today's Delegate words and the model list's). Required with `offer: "background"` (item 61: turnedOff, notVerified,
+   * notOffered, choose, checking) and with `offer: "overseer"` (item 73: loading, failed). Plain data; ignored on other
+   * rows.
    */
   words?: ModelWords;
   /**
@@ -735,12 +841,28 @@ export type RowCopy<T> = {
        *   picker, nothing picked until a whole choice is (the row's own state).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
-       *   cards' `some` does (the model row's own behaviour, no half-made value): the value stays null until a whole
-       *   model is picked, and turning it off picks null.
+       *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
+       *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
-      none?: { form?: "cards"; none: OptionCopy; some: OptionCopy } | { form: "switch"; label: string; offLine: string };
+      none?:
+        | { form?: "cards"; none: OptionCopy; some: OptionCopy }
+        | {
+            form: "switch";
+            label: string;
+            offLine: string;
+            /**
+             * Item 163: the model choice staged when the switch turns on, so a fallback starts on another row's
+             * computed value (Summaries' Fallback starts as master's fallbackFor(primary) = { backend:
+             * primary.backend, model: "", effort: "" }) instead of staying null. Plain data, never functions: each
+             * field is a 101 template filled from the row's `RowProps.values` map; `model` and `effort` left out are
+             * "". Only on a worker picker's switch-form none (refused at render on another picker).
+             */
+            seed?: ModelNoneSeed;
+          };
     }
   : { none?: never }) &
+  // Item 70 (change 62): a number setting that may hold null (Overseer's Notes each way) can offer ∞ Unlimited.
+  ([T] extends [number | null] ? (null extends T ? { unlimited?: UnlimitedCopy } : { unlimited?: never }) : { unlimited?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */
@@ -754,11 +876,23 @@ export interface RowProps<T> {
   /**
    * The screen's template values for this row (item 24, PageView's `values[id]`): a function from the stored or
    * drafted value to the `{…}` placeholder values of `copy.outside` / `copy.outsideHint` (Memory's computed range and
-   * token count). Called at render and re-evaluated when the value changes. Functions in props are allowed; wording
-   * stays data.
+   * token count) and of a model row's switch-form none seed (item 163: `{ backend: primary.backend }`). Called at
+   * render and re-evaluated when the value changes (a seed is filled at the press, from the map then current).
+   * Functions in props are allowed; wording stays data.
    */
   values?: (value: T) => Readonly<Record<string, string>>;
 }
+/**
+ * Item 163: a switch-form none's seed, plain data (RowCopy.none switch `seed`): the worker choice staged when the
+ * switch turns on, its strings 101 templates filled from the row's `RowProps.values` map; `model` and `effort` left
+ * out are "". Summaries' Fallback uses `{ backend: "{backend}" }` with a values map reading the primary row's backend.
+ */
+export interface ModelNoneSeed {
+  backend: string;
+  model?: string;
+  effort?: string;
+}
+
 /**
  * What PageView hands a screen's row drawer for a page row it leaves to the screen's own module: the row's field, its
  * copy, the page's live offer read (model rows) and the page's row template values (a select row's outside label and
@@ -777,6 +911,11 @@ export interface RowDrawerProps {
   offer?: OfferRead;
   /** The page's template values for this row (PageView's `values[id]`, item 24). */
   values?: (value: unknown) => Readonly<Record<string, string>>;
+  /**
+   * The page as drawn: its forms, named views and bound facts (item 71, change 65: a number row's `copy.after` names
+   * a view or fact drawn in its after slot; the screen's NUMBER_ROW_DRAWER reads it, other drawers ignore it).
+   */
+  page?: { forms: readonly FormBinding<any>[]; views?: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>>; facts?: Readonly<Record<string, FactBinding>> };
 }
 /** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;
@@ -790,6 +929,86 @@ export interface FactRowProps {
  * (Themes, Organizations, Summaries, Overseer); PageView throws `PageView needs rowDrawers.fact for <id>` without it.
  */
 export type FactDrawer = (props: FactRowProps) => unknown;
+
+/**
+ * What PageView hands a screen's fold drawer (item 68): the folded section or group, the page as drawn (its forms,
+ * views, openFolds) and a callback that renders the folded items. The screen's own module supplies FOLD_DRAWER
+ * (src/components/form/fold.tsx) as PageView's `rowDrawers.fold`; PageView throws `PageView needs rowDrawers.fold for
+ * <id>` (the section id, or `<section id>/<index>` for a folded group) when a page folds without it.
+ */
+export interface FoldView {
+  page: { screen: Screen };
+  forms: readonly FormBinding<any>[];
+  views?: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>>;
+  openFolds?: readonly string[];
+}
+export interface FoldDrawerProps {
+  /** The page as drawn. */
+  view: FoldView;
+  /** The fold's key: the section id for a folded section, `<section id>/<index>` for a folded group. */
+  id: string;
+  /** The section the fold sits in (same as id for a folded section): a section ask or find pick opens it. */
+  sectionId: string;
+  kind: "section" | "group";
+  fold: FoldSpec<any>;
+  /** A folded section's declaration (title, suffix view, hint, items). */
+  section?: Section<any>;
+  /** A folded group's legend words, hint and items. */
+  group?: { legend: string; hint?: string; items: readonly unknown[] };
+  /** The section's or group's derived where words. */
+  where?: string;
+  /** The first section's reading line node (PageView's ReadLine). */
+  head?: () => unknown;
+  /** Renders the folded items (nested groups included) under the path prefix. */
+  renderItems: (items: readonly unknown[], prefix: string) => unknown;
+  prefix: string;
+}
+/** A component drawing a folded section or group (item 68): FOLD_DRAWER from src/components/form/fold.tsx. */
+export type FoldDrawer = (props: FoldDrawerProps) => unknown;
+
+/** What PageView hands a screen's button-item drawer (item 147 trim, item 151's pattern): a page `button` item. The
+ * screen's own module supplies BUTTON_ITEM_DRAWER (src/components/form/button-item.tsx) as PageView's
+ * `rowDrawers.button`; PageView throws `PageView needs rowDrawers.button for <id>` without it. */
+export interface ButtonItemDrawerProps {
+  action: ButtonBinding;
+  hint?: string;
+}
+export type ButtonItemDrawer = (props: ButtonItemDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's group drawer (item 68 trim): a page `group` item (its legend or switch head, hint,
+ * optional fold and items) and the page as drawn. The screen's own module supplies GROUP_DRAWER
+ * (src/components/form/group.tsx) as PageView's `rowDrawers.group`; PageView throws `PageView needs
+ * rowDrawers.group for <path>` without it.
+ */
+export interface GroupDrawerProps {
+  view: FoldView;
+  /** The group's legend words, or the switch whose own row heads it. */
+  group: string | { switch: string };
+  copy?: RowCopy<any>;
+  hint?: string;
+  fold?: FoldSpec<any>;
+  items?: readonly unknown[];
+  sectionId: string;
+  /** The group's path key (item 68: its fold id prefix). */
+  path: string;
+  where?: string;
+  renderItems: (items: readonly unknown[], prefix: string) => unknown;
+}
+export type GroupDrawer = (props: GroupDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's reset-item drawer (item 68 trim, item 151's pattern): a page `reset` item's staged
+ * defaults button. The screen's own module supplies RESET_ITEM_DRAWER (src/components/form/reset-button.tsx) as
+ * PageView's `rowDrawers.reset`; PageView throws `PageView needs rowDrawers.reset for <item>` without it.
+ */
+export interface ResetDrawerProps {
+  screen: Screen;
+  label: string;
+  part?: string;
+  fields: readonly FieldBinding<unknown>[];
+}
+export type ResetDrawer = (props: ResetDrawerProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;

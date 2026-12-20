@@ -173,6 +173,6 @@ test("every screen with model rows reads them through the live list", () => {
   });
   const direct = files(src).filter((f) => /\bgetDelegateOptions\b/.test(readFileSync(f, "utf8"))).map((f) => f.slice(src.length + 1)).sort();
   assert.deepEqual(direct, ["lib/api.ts", "lib/claude-catalog.ts"], "a screen that calls getDelegateOptions itself needs its tab reopened to see a new model");
-  for (const screen of ["ProfilesSettings", "OverseerSettings", "SummarizerSettings", "SessionTitleSettings"])
+  for (const screen of ["ProfilesSettings", "OverseerSettings", "SummariesSettings"])
     assert.match(readFileSync(join(src, "components", `${screen}.tsx`), "utf8"), /= liveDelegateOptions\(\);/, screen);
 });

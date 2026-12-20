@@ -82,19 +82,15 @@ const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
+await import("./summaries-draft");
 await import("./baton-settings-draft");
 await import("./decisions-draft");
 await import("./memory-draft");
 const overseer = await import("./overseer-draft");
-const titles = await import("./session-title-settings-draft");
-const titleForm = await import("./session-title-settings-form");
-const { TITLE_RULES } = await import("../../shared/session-title-limits");
 const { PAIR_NOTES_MAX } = await import("../../shared/overseer-limits");
 const profiles = await import("./profiles-draft");
 /** The first library half's id in the Profiles draft. */
 const lib0 = (d: Json): string => Object.keys(d.library)[0]!;
-const summarizer = await import("./summarizer-draft");
-const summarizerForm = await import("./summarizer-form");
 
 type Json = any;
 /** A value, or one made from the field's current value (a box held as text or as a number). */
@@ -239,34 +235,6 @@ const ROWS: Row[] = [
       { name: "Idea explorer", apply: overseer.resetExplorer },
     ],
   },
-  {
-    label: "Session titles",
-    load: async () => titles.setTitleSettingsSaved((await api.getSessionTitleSettings()).settings),
-    draft: () => titles.titleSettingsDraft(),
-    setDraft: titles.setTitleSettingsDraft,
-    fields: {
-      version: { fixed: "the file's version" },
-      enabled: { valid: false },
-      intervalMinutes: { valid: num(1440), invalid: [typed(""), typed("1e"), typed("0"), typed("1.5"), num(1441)] },
-      quietMinutes: { valid: num(0), invalid: [typed(""), typed("a5"), typed("-1"), num(1441)] },
-      primary: { valid: pick("claude-code", "claude-haiku-5-5", "low"), invalid: [pick("claude-code", "", "low")] },
-      fallback: { valid: null },
-    },
-    defaults: async () => (await api.getSessionTitleSettings()).defaults,
-    resets: [{ name: "Session titles", apply: (_d, def) => titleForm.toTitleDraft(def), spoil: { intervalMinutes: typed("1e") } }],
-  },
-  {
-    label: "Summaries",
-    load: async () => summarizer.setSummarizerSaved((await api.getSummarizerSettings()).settings),
-    draft: () => summarizer.summarizerDraft(),
-    setDraft: summarizer.setSummarizerDraft,
-    fields: {
-      primary: { valid: { backend: "claude-code", model: "claude-haiku-5-5" }, invalid: [{ backend: "pi", model: "" }] },
-      fallback: { valid: null, invalid: [{ backend: "pi", model: "" }] },
-    },
-    defaults: async () => (await api.getSummarizerSettings()).defaults,
-    resets: [{ name: "Summaries", apply: (_d, def) => summarizerForm.cloneSummarizer(def), spoil: { primary: { backend: "pi", model: "" } } }],
-  },
 ];
 
 describe("the table covers every Save-gated form and every field of each", () => {
@@ -278,6 +246,8 @@ describe("the table covers every Save-gated form and every field of each", () =>
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Hand-off defaults"), "Hand-off defaults is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Decisions"), "Decisions is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Memory"), "Memory is the kit's");
+    // Summaries' two forms are the kit's: src/lib/settings-forms/summaries.ts, proved by settings-kit-summaries and R2.
+    for (const label of ["Summaries", "Session titles"]) assert.ok(gatedForms().some((f) => f.kit && f.label === label), `${label} is the kit's`);
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {
@@ -391,8 +361,6 @@ interface NumberBox {
 const NUMBER_BOXES: NumberBox[] = [
   ...overseer.CAP_KEYS.map((k): NumberBox => ({ label: "Overseer", path: `settings.caps.${k}`, max: overseer.CAP_MAX, reset: "Limits" })),
   { label: "Overseer", path: "settings.pairNotesEachWay", max: PAIR_NOTES_MAX, reset: "Limits" },
-  { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
-  { label: "Session titles", path: "quietMinutes", max: TITLE_RULES.quietMinutes.max, reset: "Session titles" },
 ];
 
 describe("every number box: each raw string stays as typed, is a problem, and clears", () => {

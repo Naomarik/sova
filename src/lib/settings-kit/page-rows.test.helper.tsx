@@ -4,3 +4,6 @@
 export { PageView, endVisit } from "../../components/form/page";
 export { FACT_ROW_DRAWER, FactRow } from "../../components/form/fact-row";
 export { ReadingScope } from "../../components/form/rows";
+export { BUTTON_ITEM_DRAWER } from "../../components/form/button-item";
+export { GROUP_DRAWER } from "../../components/form/group";
+export { RESET_ITEM_DRAWER } from "../../components/form/reset-button";

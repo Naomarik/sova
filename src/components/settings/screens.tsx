@@ -64,16 +64,9 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
   // Like Profiles: it asks the same backend discovery.
   decisions: () =>
     Promise.all([import("../DecisionSettings"), import("../../../shared/settings/decisions")]).then(([m, d]) => ({ view: () => <m.DecisionSettingsSection />, decls: own(d.DECISIONS) })),
+  // Both of its stores are read when it opens.
   summaries: () =>
-    Promise.all([import("../SummarizerSettings"), import("../SessionTitleSettings"), import("../../../shared/settings/summaries")]).then(([m, t, d]) => ({
-      view: () => (
-        <>
-          <m.SummarizerSettingsSection />
-          <t.SessionTitleSettingsSection />
-        </>
-      ),
-      decls: own(d.SUMMARIES),
-    })),
+    Promise.all([import("../SummariesSettings"), import("../../../shared/settings/summaries")]).then(([m, d]) => ({ view: () => <m.SummariesSettings />, decls: own(d.SUMMARIES) })),
   memory: () =>
     Promise.all([import("../MemorySettings"), import("../../../shared/settings/memory")]).then(([m, d]) => ({ view: () => <m.MemorySettings />, decls: own(d.MEMORY) })),
   organizations: () =>

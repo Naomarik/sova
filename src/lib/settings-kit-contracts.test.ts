@@ -3,9 +3,10 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
-import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
+import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
+import type { CompositeEditButtonProps } from "../components/form/composite-edit";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -108,6 +109,11 @@ export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: 
 export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
 // @ts-expect-error the only switch form is "checkbox"
 export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
+// Item 75 (change 57): a text box whose label is read aloud, not drawn (RowCopy.hideLabel, plain data, only true).
+export const TEXT_HIDE_LABEL: RowCopy<string> = { hideLabel: true, hint: "Read before every decision." };
+// @ts-expect-error hideLabel is only true
+const TEXT_HIDE_LABEL_FALSE: RowCopy<string> = { hideLabel: false };
+void TEXT_HIDE_LABEL_FALSE;
 
 // Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
 // (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
@@ -224,8 +230,49 @@ export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", 
 // to stay focusable while declared-disabled; a field's options() answers its choice options; an optionsFrom choice
 // names its source setting's key and label fields.
 export const PART_VARIANTS: ActionPartSpec = { key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" };
+// Item 156: a composite setting's declared edit action (stages, plus a declared effect: route and plain-data body).
+export const EDIT_PART: ActionPartSpec = { key: "new", label: "New Profile", edit: { stages: ["rows", "library"] } };
+export const EDIT_PART_EFFECT: ActionPartSpec = {
+  key: "reset",
+  label: "Reset to Defaults",
+  edit: { stages: ["rows"], effect: { route: "/api/profiles/mine/delete", method: "PUT", body: { key: "{key}", reset: true } } },
+};
+// @ts-expect-error an effect body's values are plain data (string, number or boolean), never a function
+export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", body: { f: () => 1 } } } };
+// @ts-expect-error an effect's method is POST or PUT
+export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
+// Item 163: a switch-form none's seed (ModelNoneSeed): plain-data 101 templates filled from the row's values map,
+// staged when the switch turns on (Summaries' Fallback starts as fallbackFor(primary)); never on a cards none.
+export const NONE_SEED: ModelNoneSeed = { backend: "{backend}", model: "", effort: "" };
+export const ROW_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: NONE_SEED } };
+// @ts-expect-error a seed is plain data (a string template), never a function
+export const NONE_SEED_FN: ModelNoneSeed = { backend: (p: { backend: string }) => p.backend };
+// @ts-expect-error a seed's backend is a string template, never a number
+export const NONE_SEED_BAD_BACKEND: ModelNoneSeed = { backend: 1 };
+// Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
+// the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
+export const EDIT_PART_VARIANTS: ActionPartSpec = {
+  key: "fallback",
+  label: "Add Fallback",
+  edit: { stages: ["library"] },
+  editVariants: [
+    { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+    { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } },
+  ],
+};
+export const EDIT_VARIANT_SPEC: EditVariantSpec = { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } };
+export const EDIT_VARIANT_ID: EditVariantId = "remove";
+// @ts-expect-error a variant id is one of the declared ids (add, remove), never a misspelt one
+export const EDIT_VARIANT_ID_BAD: EditVariantId = "remvoe";
+// @ts-expect-error a variant's id is a declared variant id, never a misspelt one
+export const EDIT_VARIANT_BAD_ID: EditVariantSpec = { id: "remvoe", label: "Remove Fallback", edit: { stages: ["library"] } };
+// @ts-expect-error a variant carries its own declared staged change
+export const EDIT_VARIANT_NO_EDIT: EditVariantSpec = { id: "remove", label: "Remove Fallback" };
+export const EDIT_BUTTON_VARIANT: CompositeEditButtonProps["variant"] = "remove";
+// @ts-expect-error the screen passes a declared variant id: a misspelt one fails the type checker
+export const EDIT_BUTTON_VARIANT_BAD: CompositeEditButtonProps["variant"] = "remvoe";
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
 export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
 export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();
@@ -272,6 +319,31 @@ export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WO
 export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
 // @ts-expect-error a ref row's words are plain text, never a function
 export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+
+// Item 61: a worker picker without Effort (`effort: false`) and its background offer (`offer: "background"`), with the
+// screen's plain-data words (turnedOff for a model the global policy turned off; notVerified/notOffered/choose/checking).
+export const ROW_WORKER_NO_EFFORT: RowCopy<WorkerChoice> = { picker: "worker", effort: false };
+export const ROW_BACKGROUND_OFFER: RowCopy<WorkerChoice> = {
+  picker: "worker",
+  offer: "background",
+  words: { turnedOff: " — turned off", notVerified: " — not verified", notOffered: " — not offered", choose: "Choose a model", checking: "Checking…" },
+};
+// @ts-expect-error effort is only false: a worker picker shows the Effort select or leaves it out
+export const ROW_EFFORT_TRUE: RowCopy<WorkerChoice> = { picker: "worker", effort: true };
+// @ts-expect-error offer is "delegate", "background" or "overseer"
+export const ROW_OFFER_BAD: RowCopy<WorkerChoice> = { picker: "worker", offer: "other" };
+// @ts-expect-error a model row's words are plain data, never a function
+export const MODEL_TURNED_OFF_FN: ModelWords = { turnedOff: () => " — turned off" };
+// Item 73: a worker picker's overseer offer with its loading and failed words (failed a {backend}/{model}/{effort} template).
+export const ROW_OVERSEER_OFFER: RowCopy<WorkerChoice> = {
+  picker: "worker",
+  offer: "overseer",
+  words: { loading: "Loading the backends…", failed: "Couldn't load the backends. Saved: {backend} · {model} · {effort}." },
+};
+// @ts-expect-error a model row's words are plain data, never a function (loading)
+export const MODEL_LOADING_FN: ModelWords = { loading: () => "Loading the backends…" };
+// @ts-expect-error a model row's words are plain data, never a function (failed)
+export const MODEL_FAILED_FN: ModelWords = { failed: () => "Couldn't load the backends." };
 // A model part: PartSpec.kind is "model", its value the row's model shape (ref string or null, a pair, a pick, a worker choice).
 export const MODEL_PART: PartSpec<{ m?: string | null }, string | null> = { key: "m", label: "M", kind: "model" };
 export const CHAT_PART_SPEC: PartSpec<{ chat?: ModelRefPick }, ModelRefPick> = { key: "chat", label: "This chat model", kind: "model" };
@@ -282,6 +354,31 @@ export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+// Item 70 (change 62): the ∞ Unlimited button's words on a number row whose setting may hold null (RowCopy.unlimited).
+export const ROW_UNLIMITED: RowCopy<number | null> = { unlimited: { label: "Unlimited: Notes each way, per pairing" } };
+// @ts-expect-error a number row that can't hold null has no Unlimited (a plain number)
+export const ROW_UNLIMITED_NUMBER: RowCopy<number> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error nor a text that may hold null
+export const ROW_UNLIMITED_TEXT: RowCopy<string | null> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error a model row that may hold none has no Unlimited either
+export const ROW_UNLIMITED_MODEL: RowCopy<WorkerChoice | null> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error the button's words are plain data, never a function
+export const ROW_UNLIMITED_FN: RowCopy<number | null> = { unlimited: { label: () => "Unlimited" } };
+// Item 71 (change 65): a number row's live after line names a page view or fact (RowCopy.after, plain data).
+export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
+// @ts-expect-error after names a view or fact, never a function
+export const ROW_AFTER_FN: RowCopy<number> = { after: () => "Now: 3 of 10 running." };
+// Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
+export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
+// @ts-expect-error introView names a view, never a function
+export const PAGE_INTRO_VIEW_FN: Page<"alignment"> = { screen: "alignment", introView: () => "Hello.", sections: [] };
+// Item 75b (change 59): a section's head reset (Section.reset) names its screen's settings, its label and its mark.
+export const SECTION_RESET: Page<"alignment"> = {
+  screen: "alignment",
+  sections: [{ id: "defaults", title: "Defaults", reset: { settings: ["alignment.eagerness", "alignment.style"], label: "Reset Alignment to Defaults", part: "alignment.reset" }, items: [] }],
+};
+// @ts-expect-error a head reset names only its screen's own settings
+export const SECTION_RESET_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "defaults", reset: { settings: ["general.recent-count"], label: "Reset to Defaults" }, items: [] }] };
 
 // Item 146: a card grid's declared copy (CompositeGridCopy): its marks, disabled reason/spoken plain words, and
 // declared sub-marks; the page editor's copy carries it under `grid`.

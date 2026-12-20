@@ -17,16 +17,35 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
   const switchId = typeof props.group === "object" && props.group !== null ? props.group.switch : undefined;
   if (props.fold) {
     if (switchId !== undefined) throw new Error(`settings kit: ${screen}'s group ${switchId} folds: only a plain group folds`);
+    // Item 173: getters keep the group drawer's reactive props (the where words) when they reach foldView.
     return foldView({
-      view,
-      id: props.path,
-      sectionId: props.sectionId,
-      kind: "group",
-      fold: props.fold,
-      group: { legend: props.group as string, hint: props.hint, items: props.items ?? [] },
-      where: props.where,
-      renderItems: props.renderItems,
-      prefix: props.path,
+      get view() {
+        return view;
+      },
+      get id() {
+        return props.path;
+      },
+      get sectionId() {
+        return props.sectionId;
+      },
+      get kind() {
+        return "group" as const;
+      },
+      get fold() {
+        return props.fold!;
+      },
+      get group() {
+        return { legend: props.group as string, hint: props.hint, items: props.items ?? [] };
+      },
+      get where() {
+        return props.where;
+      },
+      get renderItems() {
+        return props.renderItems;
+      },
+      get prefix() {
+        return props.path;
+      },
     });
   }
   return (

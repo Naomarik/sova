@@ -4,7 +4,7 @@
  * MODEL_PICK_ROW_DRAWER is the PageView drawer for a page pick row. ModelRow re-exports chooseProvider for the
  * combined entry. Own module.
  */
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, mergeProps, onMount, Show } from "solid-js";
 import type { ModelPick } from "../../../shared/powers";
 import { loadModelPolicy } from "../../lib/model-policy";
 import type { RowDrawer, RowDrawerProps, RowProps } from "../../../shared/settings-kit";
@@ -131,15 +131,17 @@ export function ModelPickRow<T>(props: ModelRowProps<T>) {
   const picker = props.copy?.picker;
   if (picker !== undefined && picker !== "pick") throw new Error(`settings kit: ${id} is a ${picker} model row: pass ${picker === "worker" ? "MODEL_WORKER_ROW_DRAWER as rowDrawers.modelWorker" : "MODEL_REF_ROW_DRAWER as rowDrawers.model"} (or MODEL_ROW_DRAWER as rowDrawers.model)`);
   onMount(() => ensureModelCatalogue());
-  return ModelRowShell({
-    ...props,
-    kind: "pick",
-    Picker: PickPicker,
-    retryCatalog: () => {
-      void loadModels().catch(() => undefined);
-      void loadModelPolicy().catch(() => undefined);
-    },
-  } as never);
+  // Item 173: mergeProps keeps the drawer's reactive getters (optionsFailed/retryOptions) instead of freezing them.
+  return ModelRowShell(
+    mergeProps(props, {
+      kind: "pick",
+      Picker: PickPicker,
+      retryCatalog: () => {
+        void loadModels().catch(() => undefined);
+        void loadModelPolicy().catch(() => undefined);
+      },
+    }) as never,
+  );
 }
 
 /** PageView's drawer for a page pick model row (item 168): draw with rowDrawers.modelPick. */

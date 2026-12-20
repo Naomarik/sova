@@ -86,6 +86,28 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     assert.match(out, /<select[^>]*\sdisabled[^>]*id="setting-memory\.fallback-effort"/);
   });
 
+  test("item 165: copy.words.backends orders the Backend select in the screen's plain-data order and starts a blank row on its first backend; unlisted backends follow in the server's order", async () => {
+    const piFirst = [
+      { id: "pi" as const, label: "pi", efforts: ["off", "low", "high"] },
+      { id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] },
+    ];
+    await loadDelegateCatalog(async () => ({ backends: [...OPTIONS.backends].reverse() }), async () => ({ backends: piFirst }));
+    try {
+      const field = await bindForTest("memory.fallback", { stored: null });
+      const backendOptions = (out: string) => [...out.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map((m) => `${m[1]}:${m[2]}`);
+      const plain = html(() => rows.ModelRow({ field, copy: { picker: "worker" } }));
+      assert.deepEqual(backendOptions(plain).slice(0, 2), ["pi:pi", "claude-code:Claude Code"], "left out, the server's order (pi first)");
+      assert.match(plain, /<option value="pi" selected>pi<\/option>/, "a blank row starts on the server's first backend");
+      const ordered = html(() => rows.ModelRow({ field, copy: { picker: "worker", words: { backends: ["claude-code", "pi"] } } }));
+      assert.deepEqual(backendOptions(ordered).slice(0, 2), ["claude-code:Claude Code", "pi:pi"], "copy.words.backends orders the Backend select (master's summary line [claude-code, pi])");
+      assert.match(ordered, /<option value="claude-code" selected>Claude Code<\/option>/, "a blank row starts on the screen's first backend");
+      const one = html(() => rows.ModelRow({ field, copy: { picker: "worker", words: { backends: ["claude-code"] } } }));
+      assert.deepEqual(backendOptions(one).slice(0, 2), ["claude-code:Claude Code", "pi:pi"], "a backend the screen doesn't list follows the listed ones in the server's order");
+    } finally {
+      await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: BACKENDS }));
+    }
+  });
+
   test("changed, problem and disabled-with-why: Changed word, one sentence wired to the selects, all wait with the reason", async () => {
     const changedField = await bindForTest("memory.summarizer", { stored: haiku, picked: sonnet });
     assert.equal(changedField.dirty(), true);

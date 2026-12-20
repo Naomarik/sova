@@ -7,6 +7,7 @@ import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionP
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
 import type { CompositeEditButtonProps } from "../components/form/composite-edit";
+import type { ActionErrorSlotProps } from "../components/form/action-error-slot";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -278,6 +279,15 @@ export const EDIT_BUTTON_VARIANT: CompositeEditButtonProps["variant"] = "remove"
 // @ts-expect-error the screen passes a declared variant id: a misspelt one fails the type checker
 export const EDIT_BUTTON_VARIANT_BAD: CompositeEditButtonProps["variant"] = "remvoe";
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
+// Item 161 (contract field): a button row may route its failure to the screen's ActionErrorSlot instead of the row.
+export const BUTTON_ERROR_SLOT: ButtonRowProps = { action: null as never, errorPlacement: "slot" };
+// @ts-expect-error errorPlacement is only "slot" (the kit's ActionErrorSlot draws the failure there)
+const BUTTON_ERROR_OTHER: ButtonRowProps = { action: null as never, errorPlacement: "body" };
+void BUTTON_ERROR_OTHER;
+export const SLOT_PROPS: ActionErrorSlotProps = { action: null as never as ActionBinding };
+// @ts-expect-error a slot names the binding whose failure it draws
+const SLOT_NO_ACTION: ActionErrorSlotProps = {};
+void SLOT_NO_ACTION;
 export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
 export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();
 export const ROW_CONFIRM_ASK = (b: RowConfirmBinding): Promise<ConfirmAnswer> => b.ask(["Use it anyway?"]);
@@ -323,6 +333,11 @@ export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WO
 export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
 // @ts-expect-error a ref row's words are plain text, never a function
 export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+// Item 165 (contract field): a worker row's plain-data backend order (copy.words.backends), e.g. master's summary
+// line [claude-code, pi] (SummarizerSettings.tsx BACKENDS).
+export const MODEL_WORDS_BACKENDS: ModelWords = { choose: "Choose a model", backends: ["claude-code", "pi"] };
+// @ts-expect-error backends are plain backend ids (strings)
+export const MODEL_WORDS_BACKENDS_BAD: ModelWords = { backends: [1] };
 
 // Item 61: a worker picker without Effort (`effort: false`) and its background offer (`offer: "background"`), with the
 // screen's plain-data words (turnedOff for a model the global policy turned off; notVerified/notOffered/choose/checking).

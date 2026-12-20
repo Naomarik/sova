@@ -34,7 +34,7 @@ import { changedId, checkboxChange, NumberField, readLineId, TextArea, TextField
 import { Banner } from "../ui";
 
 /** A choice value as its copy key: "eager", "30", "null". */
-const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
+export const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
 /** The copy of a page's row, loosely, for the shared parts (hint, hints by state and notes, the row's title). */
 export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string; hideLabel?: true; byState?: { readonly [K in string]?: string } };
@@ -229,13 +229,13 @@ export function AtOnceLines(props: { field: RowBinding<any>; fid: string }): JSX
   );
 }
 
-/** A switch's or choice's common tail: its problem, its hint by state, its why line and its immediate-save lines. */
-function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowCopy<any>; fid: string; stateKey: () => string | undefined }) {
+/** A switch's or choice's common tail: its problem, its hint by state (or the chosen option's), its why line and its immediate-save lines. */
+export function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowCopy<any>; fid: string; stateKey: () => string | undefined; hint?: () => string | undefined }) {
   return (
     <>
       <Show when={props.field.problem()}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
-        <RowLines id={props.id} copy={props.copy as LinesCopy | undefined} state={props.stateKey()} />
+        <RowLines id={props.id} copy={props.copy as LinesCopy | undefined} state={props.stateKey()} hint={props.hint?.()} />
       </span>
       <WhyLine field={props.field} fid={props.fid} />
       <AtOnceLines field={props.field} fid={props.fid} />

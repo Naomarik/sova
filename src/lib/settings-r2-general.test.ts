@@ -10,14 +10,14 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "node:test";
-import type { FormSpec, SettingOnlyId, Transport } from "../../shared/settings-kit";
+import type { FormBinding, FormSpec, SettingOnlyId, Transport } from "../../shared/settings-kit";
 import type { FormOptions } from "./settings-kit/form";
 import { declOf, isSetting } from "../../shared/settings/index";
 import { r2RemoveStored, r2StoreDoc, r2Suite, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { FORMS } from "./settings-forms/index";
-import { GENERAL_FORM_OPTIONS } from "./settings-forms/general";
+import { GENERAL_FORM_OPTIONS, TAG_PART } from "./settings-forms/general";
 
 // Agents' CPU's route needs a stand-in AgentCpu (no systemd or process is started in the unit tier): the real
 // installed-service shape, Linux, 4096 cores (the declaration's rule's max), with a systemd that holds the slices.
@@ -52,10 +52,60 @@ const ownersP = import("../../server/settings-owners.test.helper");
 const updatesP = import("../../server/updates/routes");
 const authP = import("../../server/auth");
 const cpuP = import("../../server/agent-cpu");
-const [app, { STORE_OWNERS, OWNERS }, updates, auth, cpu] = await Promise.all([appP, ownersP, updatesP, authP, cpuP]);
-updates.setInstallForTest({ kind: "check-only", whyNot: "test", checkout: null, unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false });
+const updatesStateP = import("../../server/updates/state");
+const updatesManagerP = import("../../server/updates/manager");
+const [app, { STORE_OWNERS, OWNERS }, updates, auth, cpu, updatesStateMod, updatesManagerMod] = await Promise.all([appP, ownersP, updatesP, authP, cpuP, updatesStateP, updatesManagerP]);
 cpu.setAgentCpuForTest(
   new cpu.AgentCpu({ exec: standInSystemd, env: {}, platform: "linux", cores: () => 4096, ownCgroup: () => "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-runtime.service\n", legacyBusy: () => false, ppid: () => 4321 }),
+);
+
+// Seed at least one live release so the generated choicesFrom-part edges run a live pick, not only the refused one,
+// and serve the Updates routes from a stand-in manager whose git answers the seeded releases (no process, no socket).
+const seededReleases = [
+  { tag: "v0.19.0", sha: "a".repeat(40), date: "2026-11-01", newest: true, running: false, older: false, withdrawn: null, notesUrl: null },
+  { tag: "v0.18.2", sha: "b".repeat(40), date: "2026-10-01", newest: false, running: false, older: false, withdrawn: null, notesUrl: null },
+];
+/** Each generated check starts from the form's defaults with the seeded release list. */
+const seedUpdatesFile = () =>
+  updatesStateMod.writeUpdatesFile(updatesStateMod.updatesFile(), {
+    source: { kind: "stable" },
+    autoCheck: true,
+    autoUpgrade: false,
+    lastCheck: null,
+    lastUpgrade: null,
+    releases: { at: "2026-12-01T00:00:00Z", releases: seededReleases },
+    holdAfter: null,
+  });
+seedUpdatesFile();
+const fakeGit = async (args: string[]) => {
+  const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
+  if (args[0] === "ls-remote") return ok(`${seededReleases[0]!.sha}\trefs/tags/v0.19.0\n${seededReleases[1]!.sha}\trefs/tags/v0.18.2\n${"c".repeat(40)}\trefs/tags/stable\n`);
+  if (args[0] === "rev-parse" && args[1] === "--is-shallow-repository") return ok("false\n");
+  if (args[0] === "-c") return ok("");
+  if (args[0] === "for-each-ref" && (args[1] ?? "").includes("creatordate:short")) return ok("v0.19.0\t2026-11-01\nv0.18.2\t2026-10-01\n");
+  return { code: 1, stdout: "", stderr: "" };
+};
+updates.setUpdatesForTest(
+  new updatesManagerMod.UpdatesManager({
+    file: updatesStateMod.updatesFile(),
+    jobsDir: join(agentDir, "sova", "updates", "jobs"),
+    repo: "file:///r2-general",
+    checksOff: true,
+    startedHead: null,
+    install: async () => ({ kind: "check-only", whyNot: null, checkout: "/r2-general-checkout", unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false }),
+    git: () => fakeGit,
+    now: () => Date.parse("2026-12-01T12:00:00Z"),
+    timers: { set: () => 0, clear: () => {} },
+    startDelayMs: 0,
+    launch: async () => null,
+    port: () => 47_917,
+    healthUrl: () => "http://127.0.0.1:47917/api/health",
+    pid: 4321,
+    uid: 1000,
+    jobEnv: () => ({}),
+    serverLog: join(agentDir, "sova", "app-server.log"),
+    log: () => {},
+  }),
 );
 const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = auth;
 const port = 47_917;
@@ -86,14 +136,22 @@ if (!g.localStorage) {
   };
 }
 after(() => {
-  updates.setInstallForTest(null);
+  updates.setUpdatesForTest(null);
   cpu.setAgentCpuForTest(null);
   rmSync(agentDir, { recursive: true, force: true });
 });
 const formOptions = (spec: FormSpec<any>): FormOptions => GENERAL_FORM_OPTIONS(spec, () => []);
 const world: R2World = {
-  makeForm: (spec) => createForm(spec, transport, plainCells, formOptions(spec)),
+  makeForm: (spec) => {
+    seedUpdatesFile();
+    return createForm(spec, transport, plainCells, formOptions(spec));
+  },
   transport,
+  choicesOf: (decl) => {
+    const setting = decl.id.includes("#") ? decl.id.slice(0, decl.id.indexOf("#")) : decl.id;
+    const spec = (FORMS.general as readonly FormSpec<any>[]).find((s) => (s.settings as readonly string[]).includes(setting));
+    return spec ? formOptions(spec).choicesNow?.(decl.id) : undefined;
+  },
   readOwner: (id) => {
     const mod = (FORMS.general as readonly FormSpec<any>[]).length;
     assert.ok(mod > 0);
@@ -112,4 +170,9 @@ const world: R2World = {
   },
 };
 
-await r2Suite("general", FORMS.general, { world, formOptions });
+await r2Suite("general", FORMS.general, {
+  world,
+  formOptions,
+  parts: (decl, form) =>
+    decl.id === "general.update-source" ? [(form as FormBinding<"general.update-source">).part("general.update-source", TAG_PART)] : [],
+});

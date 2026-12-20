@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
-import type { InstallKind, UpdateCheckResult, UpdateJob, UpdateRelease, UpdateSource, UpdatesState, UpdateTarget } from "../../shared/protocol";
+import type { InstallKind, UpdateCheckResult, UpdateJob, UpdateRelease, UpdateSource, UpdatesSettings, UpdatesState, UpdateTarget } from "../../shared/protocol";
+import type { PartSpec } from "../../shared/settings-kit";
 import { attentionFor, settingsName, type SettingsAttention } from "./settings-nav";
 import { getUpdates } from "./api";
 import { calendarDay, relativeTime } from "./format";
@@ -179,6 +180,51 @@ export function releaseChoices(list: readonly UpdateRelease[] | null | undefined
   if (tag && !rows.some((r) => r.tag === tag)) rows.push({ tag, label: tag, disabled: false });
   return rows;
 }
+
+/** The Branch part of Settings → General's Update from: a branch name git takes. */
+export const BRANCH_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
+  key: "branch-name",
+  label: "Branch",
+  kind: "text",
+  rule: { kind: "custom", label: "Branch", issue: (raw) => (!raw ? "Name the branch." : /\s|\.\.|^[-/]|[~^:?*[\\]/.test(raw) ? `${raw} isn't a branch name git takes.` : null) },
+  read: (w) => (w?.kind === "branch" ? (w.branch ?? "") : ""),
+  toValue: (_, branch) => ({ kind: "branch", branch }),
+};
+
+/** The Release part of Settings → General's Update from: its choices come at render time from the page's release-choices view (Kit 67). */
+export const TAG_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
+  key: "tag",
+  label: "Release",
+  kind: "choice",
+  choices: [],
+  choicesFrom: "release-choices",
+  read: (w) => (w?.kind === "release" && w.tag ? w.tag : undefined),
+  toValue: (_, tag) => ({ kind: "release", tag }),
+};
+
+/**
+ * The release list as dynamic choices (Kit 67): the live listed releases this copy can hold, in the list's order,
+ * with releaseOptionLabel's words; none while the list is unread, failed or empty. A stored tag outside it is drawn
+ * by ChoiceFromRow as its own raw, selected #outside option.
+ */
+export const releaseTagChoices = (): { value: string; label: string }[] => {
+  const list = updatesState()?.releases;
+  if (!list || list.error || list.releases.length === 0) return [];
+  return releaseChoices(list.releases, "")
+    .filter((r) => !r.disabled)
+    .map((r) => ({ value: r.tag, label: r.label }));
+};
+
+/** The PUT body of Settings → General's Updates form: holding a release saves Upgrade automatically off, whatever the switch held. */
+export const updatesBodyOf = (next: {
+  "general.update-source": { kind: string; branch?: string; tag?: string };
+  "general.auto-check": boolean;
+  "general.auto-upgrade": boolean;
+}): UpdatesSettings => ({
+  source: next["general.update-source"] as UpdatesSettings["source"],
+  autoCheck: next["general.auto-check"],
+  autoUpgrade: next["general.update-source"].kind === "release" ? false : next["general.auto-upgrade"],
+});
 
 /** The sentence list joined the way a person says it: "v0.19.0", "v0.19.0 and v0.18.3", "a, b, and c". Pure. */
 export const sayList = (xs: string[]): string => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")}, and ${xs[xs.length - 1]}`);

@@ -151,8 +151,9 @@ export interface ViewContext {
   /** True while any form is being read (not read yet and no read error): a view's own control waits then. */
   reading: () => boolean;
 }
-/** A screen's own part that saves nothing, drawn from the page's context. `() => JSX.Element` still fits. */
-export type View = (ctx: ViewContext) => JSX.Element;
+/** A screen's own part that saves nothing, drawn from the page's context. `() => JSX.Element` still fits; a
+    choicesFrom view answers its DynamicChoice[] list (item 67). */
+export type View = (ctx: ViewContext) => unknown;
 
 export interface PageViewProps<S extends Screen> {
   page: Page<S>;

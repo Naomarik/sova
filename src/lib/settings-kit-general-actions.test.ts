@@ -930,6 +930,48 @@ test("Update from is the composite choice (Kit 47) with today's four options; Br
   assert.equal(calls.filter((c) => c.path === "/api/updates/settings").length, 0, "saves went through the form's own transport");
 });
 
+test("General's Release list is Kit 67's choicesFrom view: live labels in order, withdrawn omitted, a stored tag outside draws #outside raw and selected, and the listing lines stay", async () => {
+  reset();
+  const live = [release("v0.19.0", { newest: true, date: null }), release("v0.18.2", { running: true, date: null }), release("v0.17.0", { withdrawn: { why: "bad build", at: ISO }, date: null })];
+  const releases = { at: ISO, releases: live };
+  const open = async (state: UpdatesState) => {
+    reset();
+    const { t } = standIn(baseRoutes({ updates: () => state }));
+    const forms = formsOver(t);
+    await Promise.all(forms.map((f) => f.load()));
+    const screen = helper.screenOver(forms, t);
+    const form = formOf(forms, "Updates");
+    return { form, page: () => render(forms, screen), pick: (v: unknown) => (form.field("general.update-source") as never as { pick(v: unknown): void }).pick(v) };
+  };
+
+  const listed = await open(updates({ releases }));
+  listed.pick({ kind: "release", tag: "" });
+  const out = listed.page();
+  const a = out.indexOf('data-item="general.update-source#tag#v0.19.0"');
+  const b = out.indexOf('data-item="general.update-source#tag#v0.18.2"');
+  assert.ok(a >= 0 && b > a, "the live releases draw as cards in the list's order");
+  assert.ok(out.includes("v0.19.0 · newest"), "the label is releaseOptionLabel's");
+  assert.ok(out.includes("v0.18.2 · runs now"), "the label carries runs now");
+  assert.equal(out.includes("v0.17.0"), false, "a withdrawn release isn't offered");
+  assert.equal(out.includes('data-item="general.update-source#tag#outside"'), false, "no empty outside card while no release is chosen");
+  assert.ok(out.includes('data-item="general.update-source#listing"') && out.includes("Choose a release"), "GEN-070's line stays");
+
+  const stored = await open(updates({ settings: { source: { kind: "release", tag: "v0.16.0" }, autoCheck: true, autoUpgrade: false }, releases }));
+  const outsideOut = stored.page();
+  const card = /<label class="choice" data-item="general\.update-source#tag#outside">[\s\S]*?<\/label>/.exec(outsideOut)?.[0] ?? "";
+  assert.ok(card, "the stored tag outside the live list draws #outside");
+  assert.match(card, /<input[^>]*checked/, "the outside tag is selected");
+  assert.match(card, /v0\.16\.0/, "the outside tag is labelled by its raw text");
+  assert.ok(outsideOut.includes('data-item="general.update-source#tag#v0.19.0"'), "the live options still draw beside the outside tag");
+
+  const none = await open(updates({ releases: { at: ISO, releases: [] } }));
+  none.pick({ kind: "release", tag: "" });
+  assert.ok(none.page().includes('data-item="general.update-source#no-release"') && none.page().includes("No release this copy can install was found."), "the no-release line stays");
+  const failed = await open(updates({ releases: { at: ISO, releases: [], error: "the repository isn't reachable" } }));
+  failed.pick({ kind: "release", tag: "" });
+  assert.ok(failed.page().includes('data-item="general.update-source#list-error"') && failed.page().includes("Couldn't list the releases. the repository isn't reachable"), "the list-error line stays");
+});
+
 test("opening General makes today's five reads, once each, and no browser-prefs request", async () => {
   reset();
   const seen: string[] = [];

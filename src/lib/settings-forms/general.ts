@@ -14,8 +14,11 @@ import { readRowHoverCard, setRowHoverCard } from "../row-hover-card";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route } from "../settings-kit/http";
 import { readShowSummaries, setShowSummaries } from "../summary-line";
-import { setUpdatesState } from "../updates";
+import { releaseTagChoices, setUpdatesState, updatesBodyOf } from "../updates";
 import { readStoredCompressWork, setCompressWork } from "../work-compression";
+
+export { BRANCH_PART, TAG_PART } from "../updates";
+export { releaseTagChoices, updatesBodyOf };
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(GENERAL);
@@ -161,13 +164,6 @@ const updateValues = (s: UpdatesSettings): Values<UpdatesIds> => ({
  * switch held before. A branch name is checked by the branch rule before Save; a release needs one chosen. The answer
  * (GET /api/updates, PUT /api/updates/settings) is also what the app knows of updates now.
  */
-/** The PUT body of the Updates form: holding a release saves Upgrade automatically off, whatever the switch held. */
-export const updatesBodyOf = (next: Values<UpdatesIds>): UpdatesSettings => ({
-  source: next["general.update-source"] as UpdatesSettings["source"],
-  autoCheck: next["general.auto-check"],
-  autoUpgrade: next["general.update-source"].kind === "release" ? false : next["general.auto-upgrade"],
-});
-
 export const UPDATES_FORM: FormSpec<UpdatesIds> & { readonly screen: "general" } = {
   screen: "general",
   label: "Updates",
@@ -206,8 +202,8 @@ export const UPDATES_FORM: FormSpec<UpdatesIds> & { readonly screen: "general" }
  * The forms' own options, as the screen and the render check make each form: Agents' CPU is disabled with its reason
  * when this computer can't limit the agents' CPU (the GET/PUT answer's `available` and `why`).
  */
-export const GENERAL_FORM_OPTIONS: ScreenFormOptions = (spec) =>
-  spec === AGENT_CPU_FORM
+export const GENERAL_FORM_OPTIONS: ScreenFormOptions = (spec) => ({
+  ...(spec === AGENT_CPU_FORM
     ? {
         // Kit item 11: the declared availability condition (agent-cpu holds unless this computer's answer says not). The
         // server's own why stays the screen's reason through locked(), as today.
@@ -217,7 +213,10 @@ export const GENERAL_FORM_OPTIONS: ScreenFormOptions = (spec) =>
           return s && !s.available ? (s.why ?? "This computer can't limit the agents' CPU.") : null;
         },
       }
-    : {};
+    : {}),
+  // Kit 67: General's release tag part allows only the same live list its release-choices view draws.
+  choicesNow: (id) => (id === "general.update-source#tag" ? releaseTagChoices().map((c) => c.value) : undefined),
+});
 
 /**
  * The words each form's banners say (GEN-009, GEN-030, GEN-036, GEN-046, GEN-076): today's own sentences. When two or

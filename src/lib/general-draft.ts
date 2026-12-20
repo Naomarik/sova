@@ -14,5 +14,5 @@ export const browserForm = createForm(BROWSER_FORM, pageTransport, solidCells);
 export const chatHomesForm = createForm(CHAT_HOMES_FORM, pageTransport, solidCells);
 export const contextForm = createForm(CONTEXT_FORM, pageTransport, solidCells);
 export const agentCpuForm = createForm(AGENT_CPU_FORM, pageTransport, solidCells, GENERAL_FORM_OPTIONS(AGENT_CPU_FORM, () => []));
-export const updatesForm = createForm(UPDATES_FORM, pageTransport, solidCells);
+export const updatesForm = createForm(UPDATES_FORM, pageTransport, solidCells, GENERAL_FORM_OPTIONS(UPDATES_FORM, () => []));
 joinFooter(updatesForm);

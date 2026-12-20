@@ -7,7 +7,7 @@ import type { ActionBinding, EditorProps, FieldBinding, FormBinding, FormStatus,
 import { GENERAL } from "../../shared/settings/general";
 import type { WholeRule } from "../../shared/form-rules";
 import type { Action } from "../../shared/settings/declare";
-import { GENERAL_FORM_OPTIONS, GENERAL_WORDS } from "../lib/settings-forms/general";
+import { GENERAL_FORM_OPTIONS, GENERAL_WORDS, releaseTagChoices, TAG_PART } from "../lib/settings-forms/general";
 import { agentCpuForm, browserForm, chatHomesForm, contextForm, updatesForm } from "../lib/general-draft";
 import { agentCpuInfo } from "../lib/general-state";
 import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT } from "../lib/agent-cpu";
@@ -44,6 +44,7 @@ import { createDisclosure } from "../lib/settings-kit/disclosures";
 import { route } from "../lib/settings-kit/http";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import {
+  BRANCH_PART,
   goBackConfirm,
   goBackLabel,
   goBackWhyNot,
@@ -51,8 +52,6 @@ import {
   offerOf,
   recentJob,
   refreshUpdates,
-  releaseChoices,
-  releaseOptionLabel,
   resultLine,
   runningLine,
   sameSource,
@@ -68,7 +67,8 @@ import { PAGE } from "../lib/settings-pages/general";
 import { PageView, type PageWords } from "./form/page";
 import { CompositeChoice } from "./form/composite-choice";
 import { DisclosureRow } from "./form/disclosure-row";
-import { ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
+import { NumberRow, SwitchRow, TextRow } from "./form/rows";
+import { ChoiceFromRow } from "./form/choice-from";
 import { ButtonRow } from "./form/button-row";
 import { NUMBER_ROW_DRAWER } from "./form/number-row";
 import { FolderPicker } from "./FolderPicker";
@@ -159,24 +159,6 @@ export const generalUiSetters = {
 } as const;
 
 // ---- The composite parts of Update from and Agents' CPU (made once: the form binds each part once) -------------
-
-const BRANCH_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
-  key: "branch-name",
-  label: "Branch",
-  kind: "text",
-  rule: { kind: "custom", label: "Branch", issue: (raw) => (!raw ? "Name the branch." : /\s|\.\.|^[-/]|[~^:?*[\\]/.test(raw) ? `${raw} isn't a branch name git takes.` : null) },
-  read: (w) => (w?.kind === "branch" ? (w.branch ?? "") : ""),
-  toValue: (_, branch) => ({ kind: "branch", branch }),
-};
-
-const TAG_PART: PartSpec<{ kind: string; branch?: string; tag?: string }, string> = {
-  key: "tag",
-  label: "Release",
-  kind: "choice",
-  choices: [] as string[],
-  read: (w) => (w?.kind === "release" ? (w.tag ?? "") : ""),
-  toValue: (_, tag) => ({ kind: "release", tag }),
-};
 
 /** 1 to the computer's cores: the rule follows the last answer's core count (4096 until read, as the declaration). */
 const CPU_CORES_RULE: WholeRule = {
@@ -277,13 +259,13 @@ const SOURCE_OPTIONS = [
 /**
  * Update from (G3, GEN-064…GEN-073): the four options are the kit's composite choice (item 47) over the declared
  * field, each a round card picking its own value; Branch is a kit text row over its part, and Release lists the
- * eligible releases as kit choice cards over its tag part, with the listing / no-release / list-error lines today's
- * screen says. The release list's choices are still pushed into the part's spec at render time (the interim named for
- * Kit item 67, not on the tip): the tag part is one binding, its choices refreshed in place before the row draws.
+ * eligible releases as kit choice cards over its tag part through Kit 67's choicesFrom row and the page's
+ * release-choices view, with the listing / no-release / list-error lines today's screen says. A stored tag outside
+ * the live list draws as its raw, selected #outside option.
  */
 export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX.Element {
   const field = p.fields["general.update-source"];
-  const form = field.form;
+  const form = field.form as FormBinding<any>;
   const part = <P,>(spec: PartSpec<any, P>): PartBinding<P> => p.part("general.update-source", spec as never);
   const value = () => field.value() ?? { kind: "stable" };
   const kind = () => value().kind;
@@ -292,7 +274,6 @@ export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX
   const releases = () => updatesState()?.releases;
   const tagPart = part(TAG_PART);
   const branchPart = part(BRANCH_PART);
-  const eligible = () => releaseChoices(releases()?.releases, tag()).filter((r) => !r.disabled);
   const optionValue = (key: (typeof SOURCE_OPTIONS)[number][0]) =>
     key === "branch"
       ? { kind: "branch", branch: kind() === "branch" ? (value().branch ?? "") : "" }
@@ -344,36 +325,20 @@ export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX
             </>
           }
         >
-          <Show keyed when={releases()}>
-            {(l) => {
-              // Fill the part's choices in place before the choice cards render (same spec, one binding).
-              const tags = eligible().map((r) => r.tag);
-              const choices = TAG_PART.choices as string[];
-              if (choices.length !== tags.length || choices.some((x, i) => x !== tags[i])) {
-                choices.length = 0;
-                choices.push(...tags);
-              }
-              const words = Object.fromEntries(l.releases.map((r) => [r.tag, { label: releaseOptionLabel(r) }]));
-              return (
-                <>
-                  <ChoiceRow field={tagPart} copy={{ choices: words } as never} />
-                  <Show when={!tag()}>
-                    <p class="field-hint" data-item="general.update-source#listing">
-                      Choose a release
-                    </p>
-                  </Show>
-                  <Show when={listError() || releases()?.error}>
-                    {(e) => (
-                      <p class="field-error" data-item="general.update-source#list-error">
-                        Couldn't list the releases. {e()}
-                      </p>
-                    )}
-                  </Show>
-                  <Show when={releaseHintText()}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-                </>
-              );
-            }}
+          <ChoiceFromRow field={tagPart} copy={{ choicesFrom: "release-choices" }} page={{ forms: [form], views: GENERAL_VIEWS }} />
+          <Show when={!tag()}>
+            <p class="field-hint" data-item="general.update-source#listing">
+              Choose a release
+            </p>
           </Show>
+          <Show when={listError() || releases()?.error}>
+            {(e) => (
+              <p class="field-error" data-item="general.update-source#list-error">
+                Couldn't list the releases. {e()}
+              </p>
+            )}
+          </Show>
+          <Show when={releaseHintText()}>{(h) => <p class="field-hint">{h()}</p>}</Show>
         </Show>
       </Show>
       <Show when={form.problem()}>{(pr) => <span class="field-error" data-item="general.update-source#problems">{pr()}</span>}</Show>
@@ -1255,10 +1220,11 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     );
   };
 
-  const views: Record<string, () => JSX.Element> = {
+  const views: Record<string, () => unknown> = {
     "chats-folder": () => <Show when={ready()}>{(ChatsFolder as () => JSX.Element)()}</Show>,
     server: Server,
     updates: Updates,
+    "release-choices": () => releaseTagChoices(),
   };
 
   return {

@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AgentCpuState } from "../../shared/agent-cpu";
-import type { UpdatesSettings, UpdatesState } from "../../shared/protocol";
-import type { FieldBinding, FormBinding, Transport } from "../../shared/settings-kit";
+import type { UpdateRelease, UpdatesSettings, UpdatesState } from "../../shared/protocol";
+import type { FieldBinding, FormBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import { announcement, unannounce } from "./ui-state";
 import { noteAgentCpu } from "./general-state";
 import { repairRecentCount } from "./recent";
@@ -109,6 +109,50 @@ test("a refused Updates save keeps the edits and says the server's words", async
   assert.equal(form.error()?.message, s.fail.error);
   assert.ok(form.dirty(), "the edit stays to fix");
   assert.equal(updatesBodyOf({ "general.update-source": { kind: "release", tag: "v0.18.2" }, "general.auto-check": true, "general.auto-upgrade": true }).autoUpgrade, false);
+});
+
+test("General's release choices provider holds the live list: a live pick is taken, an outside pick is refused in the part's words, a saved outside tag stays pickable", async () => {
+  const SHA = "a".repeat(40);
+  const live: UpdateRelease[] = [
+    { tag: "v0.19.0", sha: SHA, date: null, newest: true, running: false, older: false, withdrawn: null, notesUrl: null },
+    { tag: "v0.18.2", sha: SHA, date: null, newest: false, running: true, older: false, withdrawn: null, notesUrl: null },
+  ];
+  const s = { settings: { source: { kind: "stable" }, autoCheck: true, autoUpgrade: false } as UpdatesSettings };
+  const t: Transport = async (path, req) => {
+    if (path === "/api/updates" && !req?.method) return Response.json({ ...stateOf(s.settings), releases: { at: "2026-12-01T10:00:00Z", releases: live } });
+    if (path === "/api/updates/settings" && req?.method === "PUT") {
+      s.settings = JSON.parse(String(req.body)) as UpdatesSettings;
+      return Response.json({ ...stateOf(s.settings), releases: { at: "2026-12-01T10:00:00Z", releases: live } });
+    }
+    return new Response("no route", { status: 404 });
+  };
+  const form = createForm(UPDATES_FORM, t, plainCells, GENERAL_FORM_OPTIONS(UPDATES_FORM, () => []));
+  await form.load();
+  const options = GENERAL_FORM_OPTIONS(UPDATES_FORM, () => []);
+  assert.deepEqual(options.choicesNow?.("general.update-source#tag"), ["v0.19.0", "v0.18.2"], "the provider answers the live list's tags");
+  assert.equal(options.choicesNow?.("general.update-source#branch-name"), undefined, "another part has no live choices");
+  const TAG: PartSpec<{ kind: string; tag?: string }, string> = {
+    key: "tag",
+    label: "Release",
+    kind: "choice",
+    choices: [],
+    choicesFrom: "release-choices",
+    read: (w) => (w?.kind === "release" && w.tag ? w.tag : undefined),
+    toValue: (_, tag) => ({ kind: "release", tag }),
+  };
+  const tag = form.part("general.update-source", TAG);
+  tag.pick("v0.18.2");
+  assert.equal(tag.value(), "v0.18.2", "a live pick is taken");
+  assert.throws(
+    () => tag.pick("v0.99.0"),
+    (err: unknown) => err instanceof Error && err.message === 'settings kit: general.update-source#tag has no choice "v0.99.0"',
+    "a pick outside the live list is refused in the part's own words",
+  );
+  // A saved tag outside the live list stays pickable (and is labelled outside by the row).
+  s.settings = { source: { kind: "release", tag: "v0.16.0" }, autoCheck: true, autoUpgrade: false };
+  await form.load();
+  tag.pick("v0.16.0");
+  assert.equal(tag.value(), "v0.16.0", "the saved tag outside the live list stays pickable");
 });
 
 test("Sessions in Recent is a page number row with Kit 66's repairOnBlur (GEN-004), not its interim editor", async () => {

@@ -44,6 +44,8 @@ export const PAGE = {
           row: "memory.fallback",
           copy: {
             picker: "worker",
+            // Kit 164: the legend "Fallback" repeats the none switch's own label, so it is read aloud only.
+            hideLabel: true,
             none: {
               form: "switch",
               label: "Fallback",

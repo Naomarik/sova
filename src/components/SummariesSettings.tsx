@@ -246,6 +246,11 @@ export function screenOver(forms: readonly FormBinding<any>[], liveAction?: Acti
         </Show>
       );
     },
+    "long-titles-hint": () => (
+      <p class="field-hint" data-item="summaries.long-titles">
+        Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.
+      </p>
+    ),
     "stored-in": () => (
       <Show when={titlesInfoNow() !== null}>
         <p class="settings-delegate-file" data-item="frame:summaries#stored-in">

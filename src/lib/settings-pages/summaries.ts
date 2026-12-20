@@ -103,10 +103,11 @@ export const PAGE = {
         },
         { view: "titles-policy", parts: ["summaries.titles-primary#policy"] },
         { view: "shorten-titles", parts: ["summaries.shorten-titles#block", "summaries.shorten-titles#failed"], actions: ["summaries.shorten-titles"] },
-        {
-          fact: "summaries.long-titles",
-          hint: "Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.",
-        },
+        // S1 (desk 5 W1): today's order is the count (and done line) first, then its hint (master
+        // src/components/SessionTitleSettings.tsx:221-225); the kit fact row draws a hint above its value, so the
+        // fact row carries no hint and the hint is the view right after it, marked with the fact (SUM-029).
+        { fact: "summaries.long-titles" },
+        { view: "long-titles-hint", parts: ["summaries.long-titles"] },
         { view: "stored-in", parts: ["frame:summaries#stored-in"] },
       ],
     },

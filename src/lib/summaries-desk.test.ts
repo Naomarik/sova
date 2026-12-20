@@ -263,10 +263,14 @@ test("request counts per open, save, Try Again and Shorten match master (master 
   state.setSummariesModelList(list.port);
   server.s.calls.length = 0;
   await draft.openSummaries();
+  // A later visit in the page makes 4 calls: these 3 from the factory (both forms' reads — master
+  // SummarizerSettings.tsx:44, SessionTitleSettings.tsx:32 — and the count read, master :188; the policy is cached
+  // from the first open, master :48 ensureModelPolicy), plus the page's mounted shared GET
+  // /api/settings/delegate/options read again (pinned in summaries-later-visit.browser.test.ts; desk 5 S5/N2).
   assert.deepEqual(
     methodsOf(server.s),
     ["GET /api/settings/session-titles", "GET /api/settings/summarizer", "POST /api/sessions/shorten-titles"],
-    "open: each form's read once (master SummarizerSettings.tsx:44, SessionTitleSettings.tsx:32) and one count read (master :188); the policy is cached from the first open (master :48 ensureModelPolicy)",
+    "later visit: the factory's 3 reads (both forms + count; policy cached); the page's shared delegate-options GET on mount makes 4 (summaries-later-visit.browser.test.ts)",
   );
   assert.equal(dryCalls(server.s).length, 1, "one dry run per open");
 
@@ -408,6 +412,23 @@ test("the real SummariesSettings component hands PageView its forms, views, edit
   assert.ok(source.includes("offer={SUMMARIES_OFFER}"), "PageView gets the screen's live offer read");
   assert.ok(source.includes("actions={SUMMARIES_ACTIONS}"), "PageView gets the page's actions, so endVisit clears the Shorten error");
   state.setSummariesModelList(null);
+});
+
+test("S1: the Long titles count draws before its hint, as master (SessionTitleSettings.tsx:221-225)", async () => {
+  const list = modelList();
+  state.setSummariesModelList(list.port);
+  server.s.summarizerFail = false;
+  server.s.titlesFail = false;
+  server.s.dryFail = null;
+  server.s.dry = [{ path: "/a", outcome: "would-name" }, { path: "/b", outcome: "would-name" }];
+  await draft.openSummaries();
+  await draft.longTitlesFact.reload();
+  const out = render();
+  const count = out.indexOf("2 titles are longer than 36 characters.");
+  const hint = out.indexOf("Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.");
+  assert.ok(count >= 0, "the count line is drawn");
+  assert.ok(hint >= 0, "the hint sentence is drawn");
+  assert.ok(count < hint, "the count is drawn before the hint, as master (SessionTitleSettings.tsx:221-225)");
 });
 
 test("SUM-019: the neither-title-model warning follows today's condition and words", () => {

@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, EditVariantId, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
 import type { FoldSpec, Section } from "./page";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
@@ -454,8 +454,10 @@ export interface EditPartDecl {
   readonly of: Setting<unknown>;
   /** Its visible words and accessible name, filled from the binding's plain-data values (142's rule). */
   readonly label: string;
-  /** The declaration's part spec, plain data (stages and any declared server effect). */
+  /** The declaration's part spec (or the declared variant's own), plain data (stages and any declared server effect). */
   readonly edit: EditActionSpec;
+  /** Item 160: the declared variant this binding draws (a declared variant id), when one is passed; left out, the part itself. */
+  readonly variant?: EditVariantId;
   /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
   readonly icon?: string;
   /** Its icon drawn small (16px). */
@@ -698,6 +700,17 @@ export interface ReorderProps<T> {
 }
 
 /**
+ * A number row's ∞ Unlimited button's words (item 70, change 62): the button beside the box is marked `<id>#unlimited`,
+ * shows ∞, has the tooltip "Unlimited" and the accessible name `label` ("Unlimited: Notes each way, per pairing");
+ * pressed while the value is null, the box is disabled and reads "No limit"; a press picks null through the field
+ * binding and a second press picks the last valid number typed before it (else the declaration's default). Plain data;
+ * only on a number setting that may hold null (rule test holds the kind; the type holds the kind and null).
+ */
+export interface UnlimitedCopy {
+  label: string;
+}
+
+/**
  * The words a page adds to a declared row: the declaration has the label, never its hint or its options' words.
  * A setting whose value is a union of literals (a choice) must give every option's words; the type checker
  * holds it. `notes`: lines drawn under the row, each under its parity part ("profiles": the profile line).
@@ -821,12 +834,28 @@ export type RowCopy<T> = {
        *   picker, nothing picked until a whole choice is (the row's own state).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
-       *   cards' `some` does (the model row's own behaviour, no half-made value): the value stays null until a whole
-       *   model is picked, and turning it off picks null.
+       *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
+       *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
-      none?: { form?: "cards"; none: OptionCopy; some: OptionCopy } | { form: "switch"; label: string; offLine: string };
+      none?:
+        | { form?: "cards"; none: OptionCopy; some: OptionCopy }
+        | {
+            form: "switch";
+            label: string;
+            offLine: string;
+            /**
+             * Item 163: the model choice staged when the switch turns on, so a fallback starts on another row's
+             * computed value (Summaries' Fallback starts as master's fallbackFor(primary) = { backend:
+             * primary.backend, model: "", effort: "" }) instead of staying null. Plain data, never functions: each
+             * field is a 101 template filled from the row's `RowProps.values` map; `model` and `effort` left out are
+             * "". Only on a worker picker's switch-form none (refused at render on another picker).
+             */
+            seed?: ModelNoneSeed;
+          };
     }
   : { none?: never }) &
+  // Item 70 (change 62): a number setting that may hold null (Overseer's Notes each way) can offer ∞ Unlimited.
+  ([T] extends [number | null] ? (null extends T ? { unlimited?: UnlimitedCopy } : { unlimited?: never }) : { unlimited?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */
@@ -840,11 +869,23 @@ export interface RowProps<T> {
   /**
    * The screen's template values for this row (item 24, PageView's `values[id]`): a function from the stored or
    * drafted value to the `{…}` placeholder values of `copy.outside` / `copy.outsideHint` (Memory's computed range and
-   * token count). Called at render and re-evaluated when the value changes. Functions in props are allowed; wording
-   * stays data.
+   * token count) and of a model row's switch-form none seed (item 163: `{ backend: primary.backend }`). Called at
+   * render and re-evaluated when the value changes (a seed is filled at the press, from the map then current).
+   * Functions in props are allowed; wording stays data.
    */
   values?: (value: T) => Readonly<Record<string, string>>;
 }
+/**
+ * Item 163: a switch-form none's seed, plain data (RowCopy.none switch `seed`): the worker choice staged when the
+ * switch turns on, its strings 101 templates filled from the row's `RowProps.values` map; `model` and `effort` left
+ * out are "". Summaries' Fallback uses `{ backend: "{backend}" }` with a values map reading the primary row's backend.
+ */
+export interface ModelNoneSeed {
+  backend: string;
+  model?: string;
+  effort?: string;
+}
+
 /**
  * What PageView hands a screen's row drawer for a page row it leaves to the screen's own module: the row's field, its
  * copy, the page's live offer read (model rows) and the page's row template values (a select row's outside label and

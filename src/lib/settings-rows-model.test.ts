@@ -163,6 +163,31 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     assert.equal(none.dirty(), false, "off at none stages nothing");
   });
 
+  test("item 163: chooseNone stages a switch seed on some; fillNoneSeed fills its templates or throws naming the seed field", async () => {
+    const seeded = await bindForTest("memory.fallback", { stored: null });
+    let choosing = false;
+    rows.chooseNone(seeded, "some", (v: boolean) => (choosing = v), { backend: "claude-code", model: "", effort: "" });
+    assert.equal(choosing, true);
+    assert.deepEqual(seeded.value(), { backend: "claude-code", model: "", effort: "" });
+    assert.equal(seeded.dirty(), true, "the seed is staged, not a half-made value");
+    assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, { backend: "claude-code" }), { backend: "claude-code", model: "", effort: "" });
+    assert.deepEqual(rows.fillNoneSeed("memory.fallback", { backend: "pi", model: "{m}", effort: "high" }, { m: "zai/glm-5.3" }), { backend: "pi", model: "zai/glm-5.3", effort: "high" });
+    assert.equal(rows.fillNoneSeed("memory.fallback", undefined, {}), undefined);
+    assert.throws(() => rows.fillNoneSeed("memory.fallback", { backend: "{backend}" }, {}), /memory\.fallback's seed backend needs a value for \{backend\}/);
+  });
+
+  test("item 163: a switch seed renders on a worker picker and is refused on another picker", async () => {
+    const field = await bindForTest("memory.fallback", { stored: null });
+    const out = html(() =>
+      rows.ModelRow({ field, copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "{backend}" } } } }),
+    );
+    assert.match(out, /data-item="memory\.fallback#none"/);
+    assert.throws(
+      () => rows.ModelRow({ field, copy: { picker: "ref", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "pi" } } } }),
+      /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
+    );
+  });
+
   test("none cards holding none: None (#none) and A model (#model) cards, None checked and the picker hidden", async () => {
     const field = await bindForTest("decisions.fallback", { stored: null });
     const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } } }));

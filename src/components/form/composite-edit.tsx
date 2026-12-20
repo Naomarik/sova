@@ -9,6 +9,7 @@
  */
 import { Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
+import type { EditVariantId } from "../../../shared/settings/declare";
 import { createEditPart, editOff, type EditPartOptions } from "../../lib/settings-kit/composite-edit";
 import { Icon } from "../ui";
 import type { IconName } from "../../lib/icon-names";
@@ -19,6 +20,8 @@ export interface CompositeEditButtonProps extends EditPartOptions {
   field: FieldBinding<unknown>;
   /** The declared part's key (e.g. "new", "fallback"); its mark is `<field id>#<part>`. */
   part: string;
+  /** Item 160: a declared variant id of that part (e.g. "add" | "remove"); its own label and declared change are used. */
+  variant?: EditVariantId;
   /** Its accessible name when the visible label repeats across rows, plain data; left out, its label names it. */
   name?: string;
 }
@@ -35,6 +38,7 @@ export function CompositeEditButton(props: CompositeEditButtonProps): JSX.Elemen
       stage: props.stage,
       ...(props.fields !== undefined ? { fields: props.fields } : {}),
       ...(props.values !== undefined ? { values: props.values } : {}),
+      ...(props.variant !== undefined ? { variant: props.variant } : {}),
       ...(props.disabled !== undefined ? { disabled: props.disabled } : {}),
     });
   const whyId = () => `edit-part-${props.field.decl.id}-${props.part}-why`;
@@ -47,6 +51,7 @@ export function CompositeEditButton(props: CompositeEditButtonProps): JSX.Elemen
         class={`button button-sm${lookClass(binding().decl.look)}`}
         data-item={binding().decl.id}
         data-edit-part={props.field.decl.id}
+        data-edit-variant={props.variant}
         aria-label={props.name}
         disabled={state().disabled}
         aria-disabled={state().ariaDisabled}

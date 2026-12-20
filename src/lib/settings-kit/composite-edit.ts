@@ -8,7 +8,7 @@
  * the screen's FormSpec.write sends it; when the press stages no change (the same value, e.g. Reset on an unsaved
  * copy), no effect is carried. Pure: no DOM, no Solid. Own module, never imported by the shared page chunk.
  */
-import type { ActionPartSpec, Setting } from "../../../shared/settings/declare";
+import type { ActionPartSpec, EditVariantId, EditVariantSpec, Setting } from "../../../shared/settings/declare";
 import type { EditPartBinding, EditPartDecl, FieldBinding, SettingOnlyId, StagedEditEffect } from "../../../shared/settings-kit";
 import { fillTemplate } from "./action-state";
 import { same } from "./form";
@@ -29,6 +29,8 @@ export interface EditPartOptions {
   fields?: readonly FieldBinding<unknown>[];
   /** Plain data for the declared label/variants and effect body templates (101's rule: a missing key throws by name). */
   values?: Readonly<Record<string, string>>;
+  /** Item 160: the declared variant to draw and press (its own label and declared change); left out, the part itself. */
+  variant?: EditVariantId;
   /** The screen's own reason it can't be pressed now, plain data, or null. */
   disabled?: string | null;
 }
@@ -41,13 +43,24 @@ function fillable(template: string, values: Readonly<Record<string, string>> | u
   return true;
 }
 
+/** One declared variant of an edit part (item 160); throws naming the part and its declared ids when absent. */
+function editVariantOf(id: string, part: ActionPartSpec, variant: EditVariantId): EditVariantSpec {
+  const found = part.editVariants?.find((v) => v.id === variant);
+  if (!found) throw new Error(`settings kit: ${id} has no declared variant "${variant}"${part.editVariants?.length ? ` (declared: ${part.editVariants.map((v) => v.id).join(", ")})` : " (it declares no variants)"}`);
+  return found;
+}
+
 /**
  * A declared edit part's label for these values (item 142's rule, as actions.ts's partLabel): the first
  * placeholder-bearing template of the label and its variants that `values` fills, else the first without
- * placeholders; a missing placeholder throws naming the part.
+ * placeholders; a missing placeholder throws naming the part. With a declared variant (item 160), that variant's
+ * own label alone is used; an undeclared variant throws naming the part and its declared ids.
  */
-export function editPartLabel(id: string, part: ActionPartSpec, values: Readonly<Record<string, string>> | undefined): string {
-  const templates = [part.label, ...(part.variants ?? [])];
+export function editPartLabel(id: string, part: ActionPartSpec, values: Readonly<Record<string, string>> | undefined, variant?: EditVariantId): string {
+  const templates =
+    variant !== undefined
+      ? [editVariantOf(id, part, variant).label]
+      : [part.label, ...(part.variants ?? []), ...(part.editVariants ?? []).map((v) => v.label)];
   const chosen = templates.filter(hasPlaceholder).find((t) => fillable(t, values)) ?? templates.find((t) => !hasPlaceholder(t));
   return fillTemplate(id, chosen ?? part.label, values, "label");
 }
@@ -60,15 +73,17 @@ export function editPartSpec(decl: Setting<unknown>, key: string): ActionPartSpe
   return part;
 }
 
-/** A declared edit part's handle: mark, filled label, the owning setting and its plain-data change spec. */
-export function editPartDecl(decl: Setting<unknown>, key: string, values?: Readonly<Record<string, string>>): EditPartDecl {
+/** A declared edit part's handle: mark, filled label, the owning setting and its plain-data change spec (or variant's). */
+export function editPartDecl(decl: Setting<unknown>, key: string, values?: Readonly<Record<string, string>>, variant?: EditVariantId): EditPartDecl {
   const part = editPartSpec(decl, key);
   const id = `${String(decl.id)}#${key}` as EditPartDecl["id"];
+  const chosen = variant !== undefined ? editVariantOf(id, part, variant) : undefined;
   return {
     id,
     of: decl,
-    label: editPartLabel(id, part, values),
-    edit: part.edit!,
+    label: editPartLabel(id, part, values, variant),
+    edit: chosen ? chosen.edit : part.edit!,
+    ...(variant !== undefined ? { variant } : {}),
     ...(part.icon !== undefined ? { icon: part.icon } : {}),
     ...(part.iconSmall !== undefined ? { iconSmall: part.iconSmall } : {}),
     ...(part.size !== undefined ? { size: part.size } : {}),
@@ -129,7 +144,7 @@ export function editEffects(next: Readonly<Record<string, unknown>>): readonly S
  */
 export function createEditPart(field: FieldBinding<unknown>, key: string, opts: EditPartOptions): EditPartBinding {
   const values = opts.values ?? {};
-  const decl = editPartDecl(field.decl as unknown as Setting<unknown>, key, values);
+  const decl = editPartDecl(field.decl as unknown as Setting<unknown>, key, values, opts.variant);
   const fields = [field, ...(opts.fields ?? []).filter((f) => f !== field)];
   const effect = decl.edit.effect ? filledEffect(decl.id, decl.edit.effect, values) : null;
   const own = () => opts.disabled ?? null;

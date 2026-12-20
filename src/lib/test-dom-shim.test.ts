@@ -4,7 +4,7 @@
 // focus -> click), including a cancelled pointerdown. No layout, no real browser APIs (see the helper's header).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byMark, byText, click, contains, createTestDom, findAll, fireBubble, installTestDom, keyDown, makeNode, mouseClick, pointerDown, removeNode, tabTo, textOf, typeText } from "./test-dom-shim.test.helper";
+import { byMark, byText, click, contains, createTestDom, createUniversalCompiler, findAll, fireBubble, installTestDom, keyDown, makeNode, mouseClick, pointerDown, removeNode, tabTo, textOf, typeText, type DomNode } from "./test-dom-shim.test.helper";
 
 test("the shim's document: focus, disabled focus, select (selection only), removal clears activeElement", () => {
   const doc = createTestDom();
@@ -159,6 +159,88 @@ test("mouseClick clicks nothing when the focus change removes the clicked node",
   stays.props!.onClick = () => clicks++;
   mouseClick(doc, stays);
   assert.equal(clicks, 1, "a node still in the document when the click runs receives it");
+});
+
+test("the compiled shim's nodes: hasAttribute/removeAttribute, querySelectorAll, no-op listeners and Portal", async () => {
+  const doc = createTestDom();
+  const restore = installTestDom(doc);
+  const compiler = createUniversalCompiler(process.cwd());
+  try {
+    const shim = (await import(compiler.shimUrl)) as {
+      createElement: (tag: string) => DomNode & {
+        hasAttribute(name: string): boolean;
+        removeAttribute(name: string): void;
+        addEventListener(type: string, fn: unknown): void;
+        removeEventListener(type: string, fn: unknown): void;
+        querySelectorAll(sel: string): DomNode[];
+      };
+      Portal: (props: { children: unknown }) => unknown;
+    };
+
+    // Attribute helpers read and write the props bag; false/null/undefined are absent; removing id clears node.id.
+    const el = shim.createElement("div");
+    el.setAttribute!("data-on", "yes");
+    el.setAttribute!("data-off", false);
+    el.setAttribute!("data-null", null);
+    el.setAttribute!("id", "box");
+    assert.equal(el.hasAttribute!("data-on"), true);
+    assert.equal(el.hasAttribute!("data-off"), false, "false is not an attribute");
+    assert.equal(el.hasAttribute!("data-null"), false, "null is not an attribute");
+    assert.equal(el.hasAttribute!("data-missing"), false);
+    assert.equal(el.hasAttribute!("id"), true);
+    assert.equal(el.id, "box");
+    el.removeAttribute!("data-on");
+    assert.equal("data-on" in el.props!, false, "removeAttribute deletes the prop");
+    assert.equal(el.getAttribute!("data-on"), null);
+    assert.equal(el.hasAttribute!("data-on"), false);
+    el.removeAttribute!("id");
+    assert.equal(el.id, "", "removeAttribute('id') clears the node id");
+    assert.equal(el.hasAttribute!("id"), false);
+
+    // querySelectorAll returns every matching descendant, supports descendant parts and a node scope, never itself.
+    const root = shim.createElement("root");
+    const left = shim.createElement("div");
+    left.props!["data-item"] = "left";
+    const l1 = shim.createElement("button");
+    l1.id = "l1";
+    const l2 = shim.createElement("button");
+    l2.id = "l2";
+    left.children!.push(l1, l2);
+    l1.parent = left;
+    l2.parent = left;
+    const right = shim.createElement("div");
+    right.props!["data-item"] = "right";
+    const r1 = shim.createElement("button");
+    r1.id = "r1";
+    right.children!.push(r1);
+    r1.parent = right;
+    root.children!.push(left, right);
+    left.parent = root;
+    right.parent = root;
+    assert.deepEqual(root.querySelectorAll!("button").map((n) => n.id), ["l1", "l2", "r1"]);
+    assert.deepEqual(root.querySelectorAll!("div button").map((n) => n.id), ["l1", "l2", "r1"]);
+    assert.deepEqual(root.querySelectorAll!('[data-item="left"] button').map((n) => n.id), ["l1", "l2"]);
+    assert.deepEqual(left.querySelectorAll!("button").map((n) => n.id), ["l1", "l2"], "a node's querySelectorAll searches descendants, not itself");
+    assert.deepEqual(left.querySelectorAll!("p").map((n) => n.id), [], "no match answers []");
+
+    // Node listeners are accepted and removed without error, and never stored or dispatched by the event helpers.
+    let heard = 0;
+    const handler = () => heard++;
+    assert.doesNotThrow(() => el.addEventListener!("click", handler));
+    el.addEventListener!("keydown", handler);
+    el.removeEventListener!("click", handler);
+    click(el);
+    fireBubble(el, ["onClick"], { type: "click" });
+    assert.equal(heard, 0, "listeners are no-ops: the shim dispatches props through its event helpers");
+
+    // Portal renders its children (the compile shim mounts them in the same tree's parent).
+    const child: DomNode = { kind: "el", tag: "p", props: {}, children: [], parent: null };
+    assert.equal(shim.Portal({ children: child }), child, "Portal renders its children");
+    assert.equal(shim.Portal({ children: "inside" }), "inside");
+  } finally {
+    restore();
+    compiler.dispose();
+  }
 });
 
 test("tabTo fires the Tab keydown, runs a microtask checkpoint, then moves focus (unless the keydown is cancelled)", async () => {

@@ -280,7 +280,7 @@ test("D1: provider folds are drawn and usable while the screen reads, a fold cli
   page.on("request", onReq);
   const readCount = (p: string) => gets.filter((x) => x === p).length;
   const delay = async (route: import("playwright-core").Route) => {
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 1500));
     try {
       await route.continue();
     } catch {
@@ -295,7 +295,7 @@ test("D1: provider folds are drawn and usable while the screen reads, a fold cli
     gets = [];
     await page.goto("about:blank");
     await page.goto(`${s.base}/#/settings/accounts/claude`);
-    await page.locator("#settings-panel-accounts").waitFor();
+    await page.locator('[data-testid="accounts-panel"]').waitFor();
     // The reads are still delayed: the seven folds (Antigravity waits for its switch's read) are drawn, visible and enabled.
     const reading = await foldsOf(page);
     assert.deepEqual(reading.map((f) => f.name), ["Claude", "OpenAI", "Ollama Cloud", "DeepSeek", "Z.ai", "Fireworks", "Other provider"], `while reading the seven folds are drawn: ${JSON.stringify(reading)}`);
@@ -315,7 +315,7 @@ test("D1: provider folds are drawn and usable while the screen reads, a fold cli
     gets = [];
     await page.goto("about:blank");
     await page.goto(`${s.base}/#/settings/accounts/claude`);
-    await page.locator("#settings-panel-accounts").waitFor();
+    await page.locator('[data-testid="accounts-panel"]').waitFor();
     await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
     await until("OpenAI opens while the screen is still reading", async () => (await page.locator('[data-fold-group="providers-openai"] .fold-summary').getAttribute("aria-expanded")) === "true", 3_000);
     await until("the delayed reads land and status marks draw", async () => (await page.locator("#settings-panel-accounts .accounts-part-mark").count()) === 8, 15_000);

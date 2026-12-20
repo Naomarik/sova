@@ -4,6 +4,7 @@ import { openAntigravityAccount } from "../lib/experimental-account-link";
 import { experimentalForm } from "../lib/experimental-draft";
 import { PAGE } from "../lib/settings-pages/experimental";
 import { PageView, type FormWords } from "./form/page";
+import { GROUP_DRAWER } from "./form/group";
 
 /** The words Experimental's form failures are said in. */
 export const EXPERIMENTAL_WORDS: FormWords = {
@@ -31,6 +32,9 @@ export function experimentalViews(form: FormBinding<any>): Readonly<Record<strin
 /** Experimental's views over the page's live form. */
 export const EXPERIMENTAL_VIEWS = experimentalViews(experimentalForm);
 
+/** The page's row drawers (Kit item 68): its three feature parts are groups, imported here so their code lands in this screen's chunk. */
+export const EXPERIMENTAL_ROW_DRAWERS = { group: GROUP_DRAWER };
+
 /**
  * Settings → Experimental (§app.settings-dialog/experimental): unfinished features, off until turned on. Drawn by the
  * Settings kit from its page (src/lib/settings-pages/experimental.ts) over its one staged form
@@ -40,5 +44,5 @@ export const EXPERIMENTAL_VIEWS = experimentalViews(experimentalForm);
  */
 export function ExperimentalSettings() {
   onMount(() => void experimentalForm.load());
-  return <PageView page={PAGE} forms={[experimentalForm]} words={EXPERIMENTAL_WORDS} views={EXPERIMENTAL_VIEWS} />;
+  return <PageView page={PAGE} forms={[experimentalForm]} words={EXPERIMENTAL_WORDS} views={EXPERIMENTAL_VIEWS} rowDrawers={EXPERIMENTAL_ROW_DRAWERS} />;
 }

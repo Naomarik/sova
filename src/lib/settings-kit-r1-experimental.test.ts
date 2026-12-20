@@ -16,20 +16,22 @@ await r1Render("experimental", {
   component: new URL("../components/ExperimentalSettings.tsx", import.meta.url),
   words: "EXPERIMENTAL_WORDS",
   views: "EXPERIMENTAL_VIEWS",
+  rowDrawers: "EXPERIMENTAL_ROW_DRAWERS",
 });
 
 const { renderToString } = await import("solid-js/web");
-const { PageView, words, views } = await loadR1Screen("experimental", {
+const { PageView, words, views, rowDrawers } = await loadR1Screen("experimental", {
   component: new URL("../components/ExperimentalSettings.tsx", import.meta.url),
   words: "EXPERIMENTAL_WORDS",
   views: "EXPERIMENTAL_VIEWS",
+  rowDrawers: "EXPERIMENTAL_ROW_DRAWERS",
 });
 
 test("item 21: the Features parts are their switches' own groups — each switch drawn once in its legend, where tags derived from the stores", async () => {
   const forms = formsOver(FORMS.experimental);
   for (const f of forms) await f.load();
   forms[0]!.field("experimental.team-briefing").pick(true as never);
-  const out = renderToString(() => PageView({ page: PAGE, forms, words, views }) as never)
+  const out = renderToString(() => PageView({ page: PAGE, forms, words, views, rowDrawers }) as never)
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
   // One mark per setting: a switch drawn twice (its group head and a row inside) repeats its mark.

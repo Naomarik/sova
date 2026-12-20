@@ -17,10 +17,11 @@ import { loadR1Screen } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const { PageView, words, views, tryAgain } = await loadR1Screen("experimental", {
+const { PageView, words, views, rowDrawers, tryAgain } = await loadR1Screen("experimental", {
   component: new URL("../components/ExperimentalSettings.tsx", import.meta.url),
   words: "EXPERIMENTAL_WORDS",
   views: "EXPERIMENTAL_VIEWS",
+  rowDrawers: "EXPERIMENTAL_ROW_DRAWERS",
 });
 
 interface State {
@@ -151,7 +152,7 @@ const html = (f: () => unknown) =>
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 /** The page as the screen draws it, over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views }));
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views, rowDrawers }));
 
 test("the Features section, the intro and every hint are today's words; J's sample controls are not built", async () => {
   const { form } = await loaded({ on: true });

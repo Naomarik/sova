@@ -700,6 +700,17 @@ export interface ReorderProps<T> {
 }
 
 /**
+ * A number row's ∞ Unlimited button's words (item 70, change 62): the button beside the box is marked `<id>#unlimited`,
+ * shows ∞, has the tooltip "Unlimited" and the accessible name `label` ("Unlimited: Notes each way, per pairing");
+ * pressed while the value is null, the box is disabled and reads "No limit"; a press picks null through the field
+ * binding and a second press picks the last valid number typed before it (else the declaration's default). Plain data;
+ * only on a number setting that may hold null (rule test holds the kind; the type holds the kind and null).
+ */
+export interface UnlimitedCopy {
+  label: string;
+}
+
+/**
  * The words a page adds to a declared row: the declaration has the label, never its hint or its options' words.
  * A setting whose value is a union of literals (a choice) must give every option's words; the type checker
  * holds it. `notes`: lines drawn under the row, each under its parity part ("profiles": the profile line).
@@ -843,6 +854,8 @@ export type RowCopy<T> = {
           };
     }
   : { none?: never }) &
+  // Item 70 (change 62): a number setting that may hold null (Overseer's Notes each way) can offer ∞ Unlimited.
+  ([T] extends [number | null] ? (null extends T ? { unlimited?: UnlimitedCopy } : { unlimited?: never }) : { unlimited?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */

@@ -191,7 +191,7 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
-    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
     openFolds?: readonly string[];
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
@@ -211,7 +211,7 @@ export interface R1Screen {
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; number?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, PageAction>;
@@ -493,7 +493,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
   const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
   const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
-  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, fact, fold, reset, group, button })`);
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.number || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, number, fact, fold, reset, group, button })`);
   const valuesRead = parts.values ? from(parts.values) : null;
   const values = valuesRead?.value as R1Screen["values"] | undefined;
   if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);

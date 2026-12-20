@@ -354,6 +354,16 @@ export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+// Item 70 (change 62): the ∞ Unlimited button's words on a number row whose setting may hold null (RowCopy.unlimited).
+export const ROW_UNLIMITED: RowCopy<number | null> = { unlimited: { label: "Unlimited: Notes each way, per pairing" } };
+// @ts-expect-error a number row that can't hold null has no Unlimited (a plain number)
+export const ROW_UNLIMITED_NUMBER: RowCopy<number> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error nor a text that may hold null
+export const ROW_UNLIMITED_TEXT: RowCopy<string | null> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error a model row that may hold none has no Unlimited either
+export const ROW_UNLIMITED_MODEL: RowCopy<WorkerChoice | null> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error the button's words are plain data, never a function
+export const ROW_UNLIMITED_FN: RowCopy<number | null> = { unlimited: { label: () => "Unlimited" } };
 // Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
 export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
 // @ts-expect-error introView names a view, never a function

@@ -138,45 +138,5 @@ export function CopyButton(props: {
   );
 }
 
-/** Keeps Tab inside `root` and returns focus to whatever was focused before, on cleanup. It focuses the first control,
-    or with `focus: "root"` the dialog itself, so a key press meant for the page behind it presses nothing. */
-export function trapFocus(root: HTMLElement, opts: { focus?: "first" | "root" } = {}) {
-  const opener = document.activeElement as HTMLElement | null;
-  const focusables = () => [...root.querySelectorAll<HTMLElement>("button, input, textarea, select, [href], [tabindex]:not([tabindex='-1'])")].filter(
-    (el) => !el.hasAttribute("disabled") && el.tabIndex >= 0 && el.offsetParent !== null,
-  );
-  const previousTabIndex = root.getAttribute("tabindex");
-  if (previousTabIndex === null) root.tabIndex = -1;
-  queueMicrotask(() => {
-    if (root.isConnected && !root.contains(document.activeElement)) ((opts.focus === "root" ? null : focusables()[0]) ?? root).focus();
-  });
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Tab") return;
-    const focusable = focusables();
-    if (focusable.length === 0) {
-      e.preventDefault();
-      root.focus();
-      return;
-    }
-    const first = focusable[0]!;
-    const last = focusable[focusable.length - 1]!;
-    if (!focusable.includes(document.activeElement as HTMLElement)) {
-      e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    } else if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-  root.addEventListener("keydown", onKey);
-  onCleanup(() => {
-    root.removeEventListener("keydown", onKey);
-    if (previousTabIndex === null) root.removeAttribute("tabindex");
-    // Give focus back only if nothing else claimed it (e.g. a composer that just mounted).
-    const active = document.activeElement;
-    if (opener?.isConnected && (!active || active === document.body || root.contains(active))) opener.focus();
-  });
-}
+export { trapFocus } from "../lib/trap-focus";
+

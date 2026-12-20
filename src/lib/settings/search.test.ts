@@ -328,10 +328,11 @@ test("no runtime or stray text enters an entry: its words are its own static fie
       const p = PAGES.find((x) => x.id === e.screen)!;
       assert.equal(e.text, normalizeWords([p.title, ...(p.aliases ?? [])].join(" ")));
     } else if (e.kind === "section") {
-      // A section's words are its own plus the static words of a row folded into it (opened at that row).
+      // A section's words are its own plus the static words of a row folded into it (opened at that row). The hit's
+      // label is the setting's own name when it differs from the section's heading, so the heading comes from sectionTitle.
       const row = e.item ? declOf(e.item)! : undefined;
       const folded = row ? [...new Set([row.label, searchLabelOf(row)]), ...(row.words ?? []), ...(row.aliases ?? [])] : [];
-      assert.equal(e.text, normalizeWords([e.label, e.section!.replace(/-/g, " "), ...folded].join(" ")));
+      assert.equal(e.text, normalizeWords([e.sectionTitle ?? e.label, e.section!.replace(/-/g, " "), ...folded].join(" ")));
     } else {
       const d = declOf(e.id!);
       if (d) {

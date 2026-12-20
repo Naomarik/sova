@@ -10,6 +10,7 @@ const REPO = fileURLToPath(new URL("..", import.meta.url));
 test("the src/ files the server loads are exactly the list: a new import of src/ fails here until it is listed", () => {
   const walked = serverImportedSrc(REPO);
   assert.ok(walked.includes("src/lib/message.ts") && walked.includes("src/lib/summary-diff.ts"), "the walk reaches the known imports");
+  assert.ok(!walked.includes("src/components/form/page.tsx"), "the test-only typing fixture's imports are not the server's (server/typing-fixture/)");
   assert.deepEqual(walked.filter((f) => !SERVER_SRC_IMPORTS.includes(f)), [], "server-imported src/ files missing from SERVER_SRC_IMPORTS (server/restart-paths.ts)");
   assert.deepEqual(SERVER_SRC_IMPORTS.filter((f) => !walked.includes(f)), [], "SERVER_SRC_IMPORTS lists files the server no longer loads");
   assert.deepEqual([...SERVER_SRC_IMPORTS], [...SERVER_SRC_IMPORTS].sort(), "kept sorted");
@@ -50,6 +51,17 @@ test("needsRestart: server code, shared, pi-config, migrations, the server's src
   for (const f of ["src/app.tsx", "src/components/Sidebar.tsx", "src/lib/message.test.ts", "server/README.md", "pi-config/extensions/mode/spec-mode.md", "server/attention.test.ts", "server/x.integration.test.ts", ".sova/spec/manifest.json", "docs/commands.md", "index.html", "migrations/README.md"])
     assert.equal(needsRestart(f), false, f);
   assert.equal(readiness.needsRestart, needsRestart, "merge-readiness reads the same rule");
+});
+
+test("the test-only typing fixture is no server code: its files need neither restart nor build", () => {
+  const fixture = ["server/typing-fixture/entry.tsx", "server/typing-fixture/Fixture.tsx", "server/typing-fixture/data.ts"];
+  for (const f of fixture) {
+    assert.equal(needsRestart(f), false, f);
+    assert.equal(needsBuild(f), false, f);
+  }
+  assert.equal(restartPlan(fixture).action, "nothing");
+  // Real code in a fixture-looking name still counts.
+  assert.equal(needsRestart("server/typing-fixture.ts"), true);
 });
 
 test("§chat.merge-queue/sova-restart: a test helper (*.test.helper.*) is a test, so a landing of helpers alone restarts and builds nothing", () => {

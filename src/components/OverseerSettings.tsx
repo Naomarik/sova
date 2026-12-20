@@ -1,4 +1,5 @@
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
+import { DEFAULT_CAPS } from "../../shared/overseer-limits";
 import type { EditorProps, FormBinding, OfferRead } from "../../shared/settings-kit";
 import { OVERSEER } from "../../shared/settings/overseer";
 import { liveDelegateOptions } from "../lib/claude-catalog";

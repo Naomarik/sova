@@ -2595,7 +2595,7 @@ export function escapeProblems(screen: Screen, out: string, actions: readonly Pa
   if (none !== null || second.stopped || second.prevented) problems.push("a second Escape with no confirm open was stopped instead of reaching Settings");
   else settingsCalls++;
   if (settingsCalls === 0) problems.push("a second Escape with no confirm open didn't reach Settings");
-  for (const a of asking) if (a.running()) problems.push(`confirm ${a.decl.id}: Escape fired the action (it is running)`);
+  for (const a of asking) if ("running" in a && a.running()) problems.push(`confirm ${a.decl.id}: Escape fired the action (it is running)`);
   return problems;
 }
 

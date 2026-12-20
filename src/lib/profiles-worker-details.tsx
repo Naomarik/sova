@@ -5,6 +5,7 @@ import type { WorkerChoice } from "../../shared/protocol";
 import type { FormBinding, PartBinding, PartSpec } from "../../shared/settings-kit";
 import { TEAM_NUMBERS } from "../../shared/subagent-limits";
 import { ModelWorkerRow } from "../components/form/model-worker";
+import { followField } from "../components/form/follow-field";
 import { CompositeEditButton } from "../components/form/composite-edit";
 import { PartPickButton } from "../components/form/part-pick";
 import { NumberRow, SwitchRow, TextRow } from "../components/form/rows";
@@ -41,29 +42,31 @@ export type WorkerDetailsProps = WorkerDetailsBase &
   );
 
 function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormBinding<any>; label?: string; fallback?: boolean; other?: WorkerChoice | null; unchecked?: UncheckedCopy }) {
-  const info = () => profilesDelegateSettingsNow();
-  const choice = () => props.field.value() ?? null;
-  const issue = () =>
-    info() && choice()
-      ? slotIssue(info()!, profilesOptionsNow(), choice() as never, (props.other ?? null) as never, props.fallback ? "fallback" : "primary", "Delegate", true, "asks")
-      : null;
-  return (
-    <div class="profile-worker-row" data-item={props.field.decl.id}>
-      <Show when={props.label}>
-        <span class="profile-worker-slot" data-item={props.label === "Primary" || props.label === "Fallback" ? "profiles.helpers#row-labels" : undefined}>
-          {props.label}
-        </span>
-      </Show>
-      <ModelWorkerRow field={props.field as never} copy={{ picker: "worker", ...(props.unchecked ? { unchecked: props.unchecked } : {}) } as never} />
-      <Show when={issue()}>
-        {(i) => (
-          <p class={`settings-delegate-issue settings-delegate-issue-${i().tone}`} data-item="profiles.helpers#row-problems">
-            {i().text}
-          </p>
-        )}
-      </Show>
-    </div>
-  );
+  return followField(props, (p) => {
+    const info = () => profilesDelegateSettingsNow();
+    const choice = () => p.field.value() ?? null;
+    const issue = () =>
+      info() && choice()
+        ? slotIssue(info()!, profilesOptionsNow(), choice() as never, (p.other ?? null) as never, p.fallback ? "fallback" : "primary", "Delegate", true, "asks")
+        : null;
+    return (
+      <div class="profile-worker-row" data-item={p.field.decl.id}>
+        <Show when={p.label}>
+          <span class="profile-worker-slot" data-item={p.label === "Primary" || p.label === "Fallback" ? "profiles.helpers#row-labels" : undefined}>
+            {p.label}
+          </span>
+        </Show>
+        <ModelWorkerRow field={p.field as never} copy={{ picker: "worker", ...(p.unchecked ? { unchecked: p.unchecked } : {}) } as never} />
+        <Show when={issue()}>
+          {(i) => (
+            <p class={`settings-delegate-issue settings-delegate-issue-${i().tone}`} data-item="profiles.helpers#row-problems">
+              {i().text}
+            </p>
+          )}
+        </Show>
+      </div>
+    );
+  });
 }
 
 export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {

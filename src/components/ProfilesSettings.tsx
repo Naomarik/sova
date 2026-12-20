@@ -55,6 +55,7 @@ import { adversarialReview as adversarialReviewSignal } from "../lib/align-revie
 import { clearProfilesRequest, clearSettingsSection, profilesRequest, settingsSection, settingsSectionAsk } from "../lib/settings-nav";
 import { PageView, type FormWords } from "./form/page";
 import { ButtonRow } from "./form/button-row";
+import { followField } from "./form/follow-field";
 import { ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
 import { ModelRefRow } from "./form/model-ref";
 import { ChoiceSelectRow } from "./form/choice-select";
@@ -259,32 +260,33 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
 // ---- The editor head ------------------------------------------------------------------------------------------------
 
 function DefaultField(props: { field: PartBinding<string> | ReturnType<FormBinding<any>["field"]>; row: ListRow | undefined; form: FormBinding<any> }) {
-  const f = () => props.field;
-  const saving = () => f().form.saving();
-  return (
-    <fieldset class="field profiles-default" data-item="profiles.default" aria-busy={rowBusy(f() as never)}>
-      <legend class="visually-hidden">Make Default</legend>
-      <Show when={f().dirty()}>
-        {" "}
-        <ChangedMark fid="setting-profiles.default" />
-      </Show>
-      <span data-item="profiles.default#choose" aria-describedby={f().dirty() ? changedId("setting-profiles.default") : undefined}>
-        <Show
-          when={props.row?.isDefault}
-          fallback={
-            <PartPickButton
-              field={props.field as never}
-              part="make-default"
-              value={(props.row ? defaultPickOf(props.row) : "") as never}
-              label="Make Default"
-            />
-          }
-        >
-          <Chip tone="accent">Default</Chip>
+  return followField(props, (p) => {
+    const f = () => p.field;
+    return (
+      <fieldset class="field profiles-default" data-item="profiles.default" aria-busy={rowBusy(f() as never)}>
+        <legend class="visually-hidden">Make Default</legend>
+        <Show when={f().dirty()}>
+          {" "}
+          <ChangedMark fid="setting-profiles.default" />
         </Show>
-      </span>
-    </fieldset>
-  );
+        <span data-item="profiles.default#choose" aria-describedby={f().dirty() ? changedId("setting-profiles.default") : undefined}>
+          <Show
+            when={p.row?.isDefault}
+            fallback={
+              <PartPickButton
+                field={p.field as never}
+                part="make-default"
+                value={(p.row ? defaultPickOf(p.row) : "") as never}
+                label="Make Default"
+              />
+            }
+          >
+            <Chip tone="accent">Default</Chip>
+          </Show>
+        </span>
+      </fieldset>
+    );
+  });
 }
 
 function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">) {

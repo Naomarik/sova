@@ -6,6 +6,7 @@
 import { createEffect, createMemo, createUniqueId, For, type JSX, Show, splitProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { count, measured, problemOf, type Rule } from "../../../shared/form-rules";
+import type { ConfirmOptionAsk } from "../../../shared/settings-kit";
 
 interface FieldProps {
   label: JSX.Element;
@@ -162,6 +163,51 @@ export const changedId = (fid: string): string => `${fid}-changed`;
 
 /** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
 export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
+/** A confirm option's props: the action whose question is open, the options offered, and their values. */
+export interface ConfirmOptionsProps {
+  /** The action's id: each option's mark is `<id>#<key>` (EXT-069: `extensions.remove#delete-data`). */
+  id: string;
+  /** The options the ask offered (ConfirmOptionAsk: key, label, default). */
+  options: readonly ConfirmOptionAsk[];
+  /** Each option's value by key; a key left out is its `default`. */
+  values: Readonly<Record<string, boolean>>;
+  /** A checkbox changed. */
+  onChange(key: string, on: boolean): void;
+  /** While the action runs or the screen is busy: the boxes wait. */
+  disabled?: boolean;
+}
+
+/**
+ * The checkboxes a button's confirm asks beside its question. ButtonRow draws them inline, and a screen that shows
+ * its own confirm draws them the same way (its `ask` answers `{ yes, options }` from them), so no rebuilt screen
+ * draws a raw checkbox. Each is labelled with its declared words, inside `<label class="confirm-option">` carrying
+ * `data-item="<action id>#<key>"`, checked by `default` (or the value given).
+ */
+export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
+  return (
+    <Show when={props.options.length}>
+      <div class="confirm-options">
+        <For each={props.options}>
+          {(o) => (
+            <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
+              <input
+                type="checkbox"
+                checked={props.values[o.key] ?? o.default}
+                aria-disabled={props.disabled ? "true" : undefined}
+                onClick={(e) => props.disabled && e.preventDefault()}
+                onChange={(e) =>
+                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
+                }
+              />
+              <span class="confirm-option-label">{o.label}</span>
+            </label>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+}
 
 /** A one-line text box. */
 export const TextField = (props: TextFieldProps) => <Box tag="input" {...props} />;

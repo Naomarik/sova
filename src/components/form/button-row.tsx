@@ -18,54 +18,10 @@ import type { ConfirmGate } from "../../../shared/settings/declare";
 import { actionLook, fillConfirmName } from "../../lib/settings-kit/action-state";
 import { Icon } from "../ui";
 import type { IconName } from "../../lib/icon-names";
-import { TextField } from "./index";
-import { checkboxChange, PageReading, readLineId } from "./rows";
+import { ConfirmOptions, TextField } from "./index";
+import { PageReading, readLineId } from "./rows";
 
-
-/** A confirm option's props: the action whose question is open, the options offered, and their values. */
-export interface ConfirmOptionsProps {
-  /** The action's id: each option's mark is `<id>#<key>` (EXT-069: `extensions.remove#delete-data`). */
-  id: string;
-  /** The options the ask offered (ConfirmOptionAsk: key, label, default). */
-  options: readonly ConfirmOptionAsk[];
-  /** Each option's value by key; a key left out is its `default`. */
-  values: Readonly<Record<string, boolean>>;
-  /** A checkbox changed. */
-  onChange(key: string, on: boolean): void;
-  /** While the action runs or the screen is busy: the boxes wait. */
-  disabled?: boolean;
-}
-
-/**
- * The checkboxes a button's confirm asks beside its question. ButtonRow draws them inline, and a screen that shows
- * its own confirm draws them the same way (its `ask` answers `{ yes, options }` from them), so no rebuilt screen
- * draws a raw checkbox. Each is labelled with its declared words, inside `<label class="confirm-option">` carrying
- * `data-item="<action id>#<key>"`, checked by `default` (or the value given).
- */
-export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
-  return (
-    <Show when={props.options.length}>
-      <div class="confirm-options">
-        <For each={props.options}>
-          {(o) => (
-            <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
-              <input
-                type="checkbox"
-                checked={props.values[o.key] ?? o.default}
-                aria-disabled={props.disabled ? "true" : undefined}
-                onClick={(e) => props.disabled && e.preventDefault()}
-                onChange={(e) =>
-                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
-                }
-              />
-              <span class="confirm-option-label">{o.label}</span>
-            </label>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
-}
+export { ConfirmOptions };
 
 
 /**

@@ -16,7 +16,7 @@ import type { FieldBinding, FormBinding, FormSpec, Transport } from "../../share
 import { plainCells } from "./settings-kit/cells";
 import { knowDeclarations } from "./settings-kit/declarations";
 import { createForm } from "./settings-kit/form";
-import { sharedPageBudgetCheck, sharedPageBudgetProblem, sharedPageChunk, SHARED_PAGE_BUDGET_BYTES, SHARED_PAGE_MODULE } from "./settings-kit/page-budget";
+import { sharedPageBudgetCheck, sharedPageBudgetProblem, sharedPageChunk, sharedPageSourceModules, SHARED_PAGE_BUDGET_BYTES, SHARED_PAGE_MODULE } from "./settings-kit/page-budget";
 import { optionsFromField } from "./settings-kit/options-from";
 
 // @ts-expect-error untyped .mjs import
@@ -128,7 +128,7 @@ test("item 147: the shared page closure's 17 KB budget is recorded in one place 
   try {
     mkdirSync(join(dir, "assets"), { recursive: true });
     writeFileSync(join(dir, "assets", "page-big.js"), randomBytes(40_000));
-    writeFileSync(join(dir, "assets", "sova-chunks.json"), JSON.stringify({ graph: { "/assets/page-big.js": { module: null, modules: [SHARED_PAGE_MODULE] } } }));
+    writeFileSync(join(dir, "assets", "sova-chunks.json"), JSON.stringify({ graph: { "/assets/page-big.js": { module: null, modules: sharedPageSourceModules() } } }));
     assert.equal(sharedPageBudgetCheck(dir), false, "a big shared page chunk fails the check");
     writeFileSync(join(dir, "assets", "page-big.js"), "x");
     assert.equal(sharedPageBudgetCheck(dir), true, "a small one passes");

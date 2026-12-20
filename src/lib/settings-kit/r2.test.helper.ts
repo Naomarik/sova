@@ -30,6 +30,7 @@ import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
 import { createForm, type FormOptions } from "./form";
 import { createHeld } from "./held";
+import { clearEditEffects } from "./composite-edit";
 import { optionsFromLabel, optionsFromProblem, optionsFromValue } from "./options-from";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
@@ -1300,6 +1301,27 @@ export const R2_CHECKS: readonly R2Check[] = [
             }
           }
           if (changed.length === 0 && otherChanges === 0) continue;
+          // Item 162b: a press that leaves the screen's own check with a problem staged the declared change, but Save is
+          // blocked in the form's own words (skipped invalid, nothing written) and a declared effect never runs. Don't
+          // save it: a draft the screen already refuses (Profiles' Add Fallback with no model chosen yet) is in progress,
+          // not a failed save. The staged change stays in the draft; the declared effect is dropped with the pending edit.
+          const problem = form.problem();
+          if (problem !== null) {
+            assert.ok(f.dirty(), `${mark}: its press staged a blocked draft the form doesn't see as dirty (problem: ${problem})`);
+            assert.deepEqual(f.value(), after, `${mark}: its blocked staged change isn't kept in the draft`);
+            const nSave = world.requests?.length ?? 0;
+            if (form.spec.save === "own-confirm") {
+              const held = createHeld(form);
+              assert.equal(held.begin(), false, `${mark}: a blocked draft (${problem}) opened the screen's own confirm`);
+            } else {
+              const blocked = await form.save();
+              assert.deepEqual(blocked, { status: "skipped", why: "invalid" }, `${mark}: Save of a draft the form refuses (${problem}) answered ${shown(blocked)}, not refused invalid`);
+            }
+            assert.equal(world.requests?.length ?? 0, nSave, `${mark}: Save of a blocked draft (${problem}) sent a request`);
+            form.discard();
+            clearEditEffects();
+            continue;
+          }
           const out = await sendForm(form);
           assert.equal(out.status, "saved", `${mark}: saving its staged change answered ${shown(out)}`);
           const effect = edit.effect;

@@ -1252,6 +1252,67 @@ describe("R2 generator: a part's declared stages across the form's composites (i
   });
 });
 
+describe("R2 generator: a blocked staged edit is proven staged but not saved (item 162b)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  type BlockDoc = { rows: { id: string }[] };
+  const BLOCK = setting<BlockDoc>({
+    id: "organizations.r2-block",
+    kind: "composite",
+    label: "R2 blocked",
+    default: { rows: [] },
+    store: "baton",
+    key: "r2Block",
+    save: "staged",
+    followers: followers2,
+    parts: [{ key: "incomplete", label: "Add Incomplete", edit: { stages: ["rows"], effect: { route: "/api/r2/blocked", body: { why: "incomplete" } } } }],
+  });
+  knowDeclarations({ [BLOCK.id]: BLOCK });
+  test("a press that leaves the form's own check with a problem stages its declared change, Save is refused invalid with no write, and the declared effect never runs", async () => {
+    clearEditEffects();
+    const base = stubWorld([BLOCK]);
+    base.seedStored!(BLOCK, { rows: [{ id: "a" }] });
+    const requests: { method: string; route: string; body?: unknown }[] = [];
+    const transport: Transport = async (path, init) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      requests.push({ method, route: path, ...(body !== undefined ? { body } : {}) });
+      if (path.startsWith("/api/r2/blocked")) return Response.json({ ok: true });
+      return base.transport(path, init);
+    };
+    const baseSpec = stubSpec([BLOCK], "organizations", "R2 blocked", "staged");
+    const spec: FormSpec<any> = {
+      ...baseSpec,
+      check: (next: Record<string, unknown>) => ((next[BLOCK.id] as BlockDoc | undefined)?.rows ?? []).some((r) => r.id === "incomplete") ? "Choose a model." : null,
+      async write(t, next, fresh) {
+        for (const e of editEffects(next as Record<string, unknown>)) await t(e.route, { method: e.method, ...(e.body !== undefined ? { body: JSON.stringify(e.body) } : {}) });
+        return baseSpec.write(t, next, fresh);
+      },
+    };
+    const world: R2World = {
+      ...base,
+      transport,
+      requests,
+      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
+      editParts: (_decl, form) => {
+        const field = form.field(BLOCK.id as SettingOnlyId) as FieldBinding<BlockDoc>;
+        return [
+          createEditPart(field, "incomplete", {
+            stage: (whole) => ({ [BLOCK.id]: { rows: [...(whole[BLOCK.id] as BlockDoc).rows, { id: "incomplete" }] } }),
+          }),
+        ];
+      },
+    };
+    await R2_CHECKS.find((c) => c.key === "edits")!.run(BLOCK, spec, world);
+    assert.deepEqual(requests.filter((r) => r.method !== "GET"), [], "the blocked press writes nothing and its declared effect never runs");
+    assert.deepEqual(await world.readOwner(BLOCK.id as SettingOnlyId), { rows: [{ id: "a" }] }, "the stored value is unchanged");
+    // Without the screen's own check problem, the same part saves and its declared effect runs at save.
+    clearEditEffects();
+    const unchecked = { ...spec, check: undefined } as FormSpec<any>;
+    await assert.doesNotReject(R2_CHECKS.find((c) => c.key === "edits")!.run(BLOCK, unchecked, world));
+    assert.ok(requests.some((r) => r.route === "/api/r2/blocked"), "with no problem the same part saves and its declared effect runs");
+  });
+});
+
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
 
 describe("R2 generator: forms with a secret, and settings drawn in a screen's editor", () => {

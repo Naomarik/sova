@@ -444,10 +444,17 @@ export interface R2World {
    */
   seedSource?(decl: Setting<any>, form: FormBinding<any>): void | Promise<void>;
   /**
-   * Item 67: the live allowed values of a setting whose form declares `choicesFrom` (its `choicesNow` answer for the
-   * setting's id, after the source is seeded); undefined for any other setting.
+   * Item 67: the live allowed values of a setting or part declared `choicesFrom` (its `choicesNow` answer for the id:
+   * the setting's id, or a part's `<setting>#<key>`, after the source is seeded); undefined for any other.
    */
-  choicesOf?(decl: Setting<any>): readonly unknown[] | undefined;
+  choicesOf?(decl: { readonly id: string }): readonly unknown[] | undefined;
+  /**
+   * Item 178: a composite setting's part bindings the screen's editor binds (`form.part` over its own PartSpecs),
+   * for the generated choicesFrom part edges: a part with `PartSpec.choicesFrom` gets one live edge per value
+   * `choicesOf` answers for its `<setting>#<key>` (picked, saved, re-read equal) and one outside edge refused at pick
+   * in the part's own words. Required when an editor binds a choicesFrom part; left out, no part edges are generated.
+   */
+  parts?(decl: Setting<any>, form: FormBinding<any>): readonly PartBinding<any>[];
 }
 
 /** A setting's generated edges in this world: its declaration's, with the owner's samples for a text with no rule. */
@@ -831,9 +838,21 @@ function switchItemSpec(decl: Setting<any>, item: string): PartSpec<any, any> {
   };
 }
 
+/**
+ * Item 178: a choicesFrom part's edges from the world's live values: one live edge per value, then one value outside
+ * the list refused at pick in the part's own words (`settings kit: <setting>#<key> has no choice "<v>"`).
+ */
+export function choicesFromPartEdges(live: readonly unknown[], defaultValue: unknown): R2Edge[] {
+  const bad = live.includes("__r2_not_a_choice__") ? "__r2_other__" : "__r2_not_a_choice__";
+  return ordered(
+    [...live.map((v): R2Edge => ({ pick: v, valid: true, value: v, why: `live choice ${shown(v)}` })), { pick: bad, pickRefused: true, valid: false, why: `not a live choice: ${shown(bad)}` }],
+    defaultValue,
+  );
+}
+
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
-  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by" | "switch-list" | "edits";
+  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by" | "switch-list" | "edits" | "choices-from-part";
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
@@ -1370,6 +1389,58 @@ export const R2_CHECKS: readonly R2Check[] = [
       }
     },
   },
+  {
+    key: "choices-from-part",
+    title: (id) => `${id}: each choicesFrom part saves a live pick (re-read equal) and refuses an outside pick in the part's own words`,
+    applies: (decl, world) => decl.kind === "composite" && world?.parts !== undefined,
+    regardlessOfExemption: true,
+    async run(decl, spec, world) {
+      const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
+      const form = await loadedForm(decl, spec, world);
+      try {
+        await prepareConditions(decl, form, world);
+        const parts = world.parts!(decl, form).filter((p) => p.decl.choicesFrom !== undefined);
+        for (const part of parts) {
+          const partId = part.decl.id;
+          const live = world.choicesOf?.(part.decl);
+          assert.ok(live !== undefined, `${partId}: its part declares choicesFrom, so the world must answer choicesOf (its live values)`);
+          const f = declOfForm(decl, form, rowKey) as FieldBinding<any>;
+          // Item 178: one live edge per live value, then one outside value refused at pick in the part's own words.
+          for (const edge of choicesFromPartEdges(live, decl.default)) {
+            await prepareConditions(decl, form, world);
+            if (edge.pickRefused) {
+              const before = await world.readOwner(decl.id as SettingOnlyId, rowKey);
+              const draft = f.value();
+              assert.throws(
+                () => part.pick(edge.pick),
+                (err: unknown) => err instanceof Error && err.message === `settings kit: ${partId} has no choice ${JSON.stringify(edge.pick)}`,
+                `${partId}: ${edge.why} must be refused at pick in the part's own words`,
+              );
+              assert.deepEqual(f.value(), draft, `${partId}: a refused pick changed the draft`);
+              assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId, rowKey), before, `${partId}: a refused pick wrote to the owner`);
+              continue;
+            }
+            await quiesce(form);
+            form.discard();
+            part.pick(edge.pick);
+            await quiesce(form);
+            assert.equal(part.problem(), null, `${partId}: ${edge.why} has a problem: ${part.problem()}`);
+            assert.equal(form.problem(), null, `${partId}: the form refuses ${edge.why}: ${form.problem()}`);
+            assert.deepEqual(part.value(), edge.value, `${partId}: the part's value for ${edge.why} is not the picked live value`);
+            const out = await sendForm(form);
+            assert.equal(out.status, "saved", `${decl.id}: saving ${partId} ${edge.why} answered ${shown(out)}`);
+            assert.equal(form.error(), null, `${decl.id}: saving ${partId} ${edge.why} failed: ${form.error()?.message}`);
+            assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId, rowKey), f.value(), `${decl.id}: after saving ${partId} ${edge.why} the owner doesn't hold the form's composite`);
+            await form.load();
+            assert.equal(form.loadError(), null, `${decl.id}: reloading after saving ${partId} ${edge.why} failed: ${form.loadError()}`);
+            assert.deepEqual(part.value(), edge.value, `${partId}: reloading after saving ${edge.why} doesn't read the picked value back equal`);
+          }
+        }
+      } finally {
+        form.reset();
+      }
+    },
+  },
 ];
 
 /**
@@ -1412,6 +1483,12 @@ export interface R2SuiteOptions {
    * the form's fields, with the screen's own stage functions and plain-data values). Passed to the world as editParts.
    */
   editParts?(decl: Setting<any>, form: FormBinding<any>): readonly EditPartBinding[];
+  /**
+   * Item 178: the screen's composite part bindings for its choicesFrom parts (`form.part` over its own PartSpecs,
+   * e.g. General's release tag part). Passed to the world as `parts`; a composite with a choicesFrom part gets the
+   * generated choicesFrom-part edges. Omitted: no part edges.
+   */
+  parts?(decl: Setting<any>, form: FormBinding<any>): readonly PartBinding<any>[];
   /** The page whose drawn rows the suite covers. Omitted: PAGES[screen]. */
   page?: Page<Screen>;
   /**
@@ -1535,8 +1612,13 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
       factAnswers.set(id, value);
     },
     choicesOf: (decl) => {
-      const spec = specs.find((s) => ((s.choicesFrom as readonly string[] | undefined) ?? []).includes(decl.id));
-      return spec ? specOptions.get(spec)?.choicesNow?.(decl.id) : undefined;
+      const id = decl.id;
+      // Item 178: a part key (`<setting>#<key>`) takes its live values from the form holding its setting; a setting
+      // only from a form that names it in FormSpec.choicesFrom.
+      const spec = id.includes("#")
+        ? specs.find((s) => (s.settings as readonly string[]).includes(id.slice(0, id.indexOf("#"))))
+        : specs.find((s) => ((s.choicesFrom as readonly string[] | undefined) ?? []).includes(id));
+      return spec ? specOptions.get(spec)?.choicesNow?.(id) : undefined;
     },
     transport,
     readOwner: (id, rowKey) => {
@@ -1680,7 +1762,7 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
   const specs = Array.isArray(forms) ? forms : [forms];
   const page = opts.page ?? (PAGES[screen] as unknown as Page<Screen>);
   const base = opts.world ?? (await defaultWorld(specs, opts.formOptions));
-  const world: R2World = opts.editParts ? { ...base, editParts: opts.editParts } : base;
+  const world: R2World = { ...base, ...(opts.editParts ? { editParts: opts.editParts } : {}), ...(opts.parts ? { parts: opts.parts } : {}) };
   const rows = drawnRows(page);
   const editors = editorSettings(page);
   /** Drawn by a row, or inside a screen's own editor over its field binding: either way its form saves it. */

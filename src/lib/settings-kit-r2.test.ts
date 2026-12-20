@@ -1528,3 +1528,75 @@ describe("R2 generator: choicesFrom — a choice's options from a view at render
     assert.throws(() => createForm(spec, transport, plainCells), /organizations\.r2-live: choicesNow/);
   });
 });
+
+describe("R2 generator: choicesFrom parts — a composite editor's part takes its options from a view (item 178)", () => {
+  test("a General-shaped composite with a choicesFrom tag part gets generated edges: each live value saves and re-reads equal, an outside value is refused at pick in the part's own words; an unwired guard or provider is caught", async () => {
+    const UPDATE = setting<{ kind: string; tag?: string }>({
+      id: "organizations.r2-update",
+      kind: "composite",
+      label: "Update from",
+      default: { kind: "stable" },
+      store: "baton",
+      key: "r2Update",
+      save: "staged",
+      followers,
+    });
+    knowDeclarations({ "organizations.r2-update": UPDATE });
+    const TAG: import("../../shared/settings-kit").PartSpec<{ kind: string; tag?: string }, string> = {
+      key: "tag",
+      label: "Release",
+      kind: "choice",
+      choices: [],
+      choicesFrom: "release-choices",
+      read: (w) => (w?.kind === "release" ? (w.tag ?? "") : ""),
+      toValue: (_, tag) => ({ kind: "release", tag }),
+    };
+    const store = new Map<string, unknown>([["organizations.r2-update", { kind: "stable" }]]);
+    let live = ["v0.19.0", "v0.18.2"];
+    const readValues = () => ({ "organizations.r2-update": store.get("organizations.r2-update") ?? UPDATE.default });
+    const writes: unknown[] = [];
+    const transport: Transport = async (_path, init) => {
+      if ((init?.method ?? "GET") === "GET") return Response.json({ values: readValues() });
+      const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      for (const [id, value] of Object.entries(next)) store.set(id, value);
+      writes.push(next["organizations.r2-update"]);
+      return Response.json({ ok: true, read: { values: readValues() } } satisfies WriteAnswer<any>);
+    };
+    const spec: FormSpec<any> = stubSpec([UPDATE], "organizations", "Organizations");
+    const baseWorld: R2World = {
+      makeForm: (s) => createForm(s, transport, plainCells, { choicesNow: (id) => (id === "organizations.r2-update#tag" ? live : undefined) }) as FormBinding<any> as never,
+      transport,
+      readOwner: (id) => (store.has(id) ? store.get(id) : UPDATE.default),
+      remove: (id) => void store.delete(id),
+      choicesOf: (decl) => (decl.id === "organizations.r2-update#tag" ? live : undefined),
+      parts: (decl, form) => (decl.id === UPDATE.id ? [form.part(UPDATE.id as never, TAG as never)] : []),
+    };
+    const check = R2_CHECKS.find((c) => c.key === "choices-from-part");
+    assert.ok(check, "item 178: R2 has a generated choicesFrom-part check");
+    // The old generator keyed choicesFrom only on form settings: a composite (exempt) had no generated check at all.
+    for (const c of R2_CHECKS) if (c.key !== "choices-from-part") assert.equal(r2RunsCheck(UPDATE, c, baseWorld), false, `no other generated check ran on the composite before item 178 (${c.key})`);
+    assert.equal(r2RunsCheck(UPDATE, check, baseWorld), true, "the choicesFrom-part check runs on a composite whose editor binds a choicesFrom part");
+    assert.equal(r2Applies(check, UPDATE, { ...baseWorld, parts: undefined }), false, "a world that hands no parts gets no part edges");
+    // The edges: one live pick per live value, then one outside value refused at pick.
+    const edges = (await import("./settings-kit/r2.test.helper")).choicesFromPartEdges(live, UPDATE.default);
+    assert.equal(edges.length, live.length + 1, "two live edges + one refused edge for the General-shaped fixture");
+    await check.run(UPDATE, spec, baseWorld);
+    assert.equal(writes.length, live.length, "each live pick saved once");
+    const saved = store.get("organizations.r2-update") as { kind: string; tag?: string };
+    assert.equal(saved.kind, "release", "the saved composite holds the picked release");
+    assert.ok(live.includes(saved.tag!), `the saved release is one of the live values (${saved.tag})`);
+    assert.deepEqual(await baseWorld.readOwner("organizations.r2-update" as never), saved, "the owner reads the saved composite back equal");
+    // Unwiring the guard: a part binding whose pick never refuses lets an outside value through — the new check catches it
+    // (the old generator noticed nothing, having no part edges at all).
+    const guardless: R2World = {
+      ...baseWorld,
+      parts: (_decl, form) => {
+        const real = form.part(UPDATE.id as never, TAG as never) as unknown as import("../../shared/settings-kit").PartBinding<any>;
+        return [{ ...real, pick: (v: unknown) => { if (typeof v === "string" && live.includes(v)) real.pick(v as never); } }];
+      },
+    };
+    await assert.rejects(check.run(UPDATE, spec, guardless), /must be refused at pick in the part's own words/);
+    // Unwiring the provider: a world that answers no live values for the part key fails closed.
+    await assert.rejects(check.run(UPDATE, spec, { ...baseWorld, choicesOf: undefined }), /must answer choicesOf/);
+  });
+});

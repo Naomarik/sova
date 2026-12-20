@@ -2,531 +2,111 @@
   "screen": "accounts",
   "prefix": "ACC",
   "items": {
-    "ACC-001": {
-      "kind": "control",
-      "text": "A row of provider tabs, in order: \"Claude\", \"OpenAI\", \"Antigravity\" (listed only while Experimental's Antigravity switch is on), \"Ollama Cloud\", \"DeepSeek\", \"Z.ai\", Fireworks, \"Other provider\" — saves: n/a; kept: n/a; src/lib/settings-nav.ts:60, src/lib/provider-keys.ts (ACCOUNT_TAB_LABELS), src/components/ProviderKeys.tsx:59, :104",
-      "to": "accounts.tab"
-    },
-    "ACC-002": {
-      "kind": "state",
-      "text": "Opens on the tab a link asked for, else the one last open in this browser, else Claude; an asked or remembered Antigravity tab with the switch off opens on Claude — saves: at once; kept: browser (sova.settings.accountsTab); src/lib/provider-keys.ts (initialAccountTab), src/components/ProviderKeys.tsx:54-63, :69-76",
-      "to": "accounts.tab#opens"
-    },
-    "ACC-003": {
-      "kind": "fact",
-      "text": "Each tab has a coloured dot and a spoken status: \"Signed in\", \"Not signed in\", \"API key: <chip words>\", a key tab's chip words, \"<n> keys saved\" or \"No key\" on Other provider, Antigravity's chip words — saves: n/a; kept: n/a; src/lib/provider-keys.ts (tabMark), src/components/ProviderKeys.tsx:64-68, :116, :126",
-      "to": "accounts.tab#marks"
-    },
-    "ACC-004": {
-      "kind": "keyboard",
-      "text": "Left and Right arrows on a tab move to the next or previous tab, wrap round, and move focus — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:84-90, :120",
-      "to": "accounts.tab#keys"
-    },
-    "ACC-005": {
-      "kind": "state",
-      "text": "On a phone the tab row scrolls sideways and the open tab scrolls into view — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:91",
-      "to": "accounts.tab#phone"
-    },
-    "ACC-006": {
-      "kind": "state",
-      "text": "A sign-in section stays alive once opened, hidden on another tab, so a sign-in waiting for its code survives a tab switch; closing Settings cancels it. A key row is rebuilt on each visit, so a shown key hides — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:77-82, :139-146",
-      "to": "accounts.tab#kept-alive"
-    },
-    "ACC-007": {
-      "kind": "warning",
-      "text": "\"Couldn't load this computer's API keys.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:134",
-      "to": "frame:accounts#load-error"
-    },
-    "ACC-008": {
-      "kind": "state",
-      "text": "Nothing on this screen waits for the footer: every change saves or acts at once — saves: at once; kept: computer; src/components/AccountsSettings.tsx:578-582",
-      "to": "frame:accounts#form"
-    },
-    "ACC-009": {
-      "kind": "fact",
-      "text": "Heading \"Claude Logins\"; intro without a mesh: \"Every Claude process on <this device's name> runs on the first ready login in this order. When one hits a usage limit or its sign-in fails, the work moves to the next.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:719-729",
-      "to": "accounts.claude-logins#intro"
-    },
-    "ACC-010": {
-      "kind": "fact",
-      "text": "Intro with the mesh on: \"Every device on the mesh shares these logins, one device at a time. A device that needs Claude borrows a free one from the keeper, and gives it back after a usage limit, when you ask, or, on a device other than the keeper, after 30 minutes idle unless a chat there picked it. Claude Code's own login on each device is its last resort.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:732-735",
-      "to": "accounts.pool-logins#intro"
-    },
-    "ACC-011": {
-      "kind": "warning",
-      "text": "\"Couldn't load the Claude logins.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:738",
-      "to": "frame:accounts#load-error"
-    },
-    "ACC-012": {
-      "kind": "warning",
-      "text": "\"The Claude accounts file can't be read, so every Claude process uses Claude Code's own login.\" + reason; Add Login is disabled — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:750, :835",
-      "to": "accounts.claude-logins#unreadable"
-    },
-    "ACC-013": {
-      "kind": "warning",
-      "text": "A red line under the lists when an action failed (the reason as a sentence); the lists are read again — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:595-606, :822",
-      "to": "accounts.claude-logins#action-failed"
-    },
-    "ACC-014": {
-      "kind": "state",
-      "text": "While any login action runs, every login control on the tab is disabled — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:587, :757",
-      "to": "accounts.claude-logins#busy"
-    },
-    "ACC-015": {
-      "kind": "control",
-      "text": "Select \"Keeper\": every device, marked \" (this device)\" or \" (offline)\"; \"Choose a device\" while none is chosen — saves: at once; kept: host, shared with linked computers; src/components/AccountsSettings.tsx:331-352",
-      "to": "accounts.pool-keeper"
-    },
-    "ACC-016": {
-      "kind": "fact",
-      "text": "Under it: \"Keeps every free login and never runs Claude on them. A device borrows from it when it needs Claude.\"; with the keeper offline: \"<keeper> is offline: no device can borrow until it's back. Devices holding a login keep working.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:353-360",
-      "to": "accounts.pool-keeper#about"
-    },
-    "ACC-017": {
-      "kind": "fact",
-      "text": "Info banner on a device that syncs keys only: \"This device syncs API keys only, so it never borrows or keeps a Claude login.\" \"Its Claude processes use Claude Code's own login here.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:362",
-      "to": "accounts.pool-logins#keys-only"
-    },
-    "ACC-018": {
-      "kind": "empty",
-      "text": "\"No logins in the pool yet. Add one below: it starts on this device; away from the keeper it goes back when it's idle.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:367",
-      "to": "accounts.pool-logins#empty"
-    },
-    "ACC-019": {
-      "kind": "fact",
-      "text": "One block per account: its email (or \"Unknown account\"), then organization · plan · \"<n> logins share one quota\", and its latest usage (\"5h <n>% · weekly <n>%\") while those windows are current — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:96-106, src/lib/claude-pool.ts (usageText, accountUsage), src/lib/claude-login-groups.ts:79",
-      "to": "accounts.pool-order#account"
-    },
-    "ACC-020": {
-      "kind": "button",
-      "text": "\"Up\" / \"Down\" on an account block (only with more than one account): moves the whole account in the order every Claude process tries; first and last are disabled — saves: at once; kept: host; src/components/AccountsSettings.tsx:108-122, :379",
-      "to": "accounts.pool-order#order"
-    },
-    "ACC-021": {
-      "kind": "fact",
-      "text": "A login's where-it-is chip: \"Free\" (\"Kept by <keeper> for any device that needs it.\"), \"This device\" (\"Every Claude process here runs on it.\"), \"<device>\" (\"<device> is using it.\"), \"Stuck on <device>\" (\"<device> is offline with this login. It frees when <device> is back, or when you sign it in again on another device.\"), \"<device> · not shared\" (with why) — saves: n/a; kept: n/a; src/lib/claude-pool.ts:17-25",
-      "to": "accounts.pool-logins#where"
-    },
-    "ACC-022": {
-      "kind": "fact",
-      "text": "A login's moving line, one of: \"Returning after the current turn\", \"<device> didn't return it\", \"<device> couldn't hand it over | return it: its keychain is locked | its keychain didn't answer in time | it couldn't read the login from its keychain | it couldn't send the login\", \"Leaving this device (<hit its limit | sign-in failed | asked to return | pinned to another device | idle for 30 minutes | moving to the new keeper | removed | signed in again elsewhere>): waiting for its Claude processes to finish\", \"Waiting for the keeper to take it back (<why>)\", \"Leaving this device\", \"Arriving here\", \"Being lent\", \"This device doesn't share logins with <device>, so it can't ask for this login.\", \"<device> doesn't share logins with this device, so it can't ask for this login.\" — saves: n/a; kept: n/a; src/lib/claude-pool.ts:10-14, :27-36, :88-105",
-      "to": "accounts.pool-logins#moving"
-    },
-    "ACC-023": {
-      "kind": "control",
-      "text": "Select on a login, \"Always give <login> to\": \"No pin\" or \"Pin to <device>\"; not offered when the holder doesn't share logins with this device — saves: at once; kept: host; src/components/AccountsSettings.tsx:407-417, src/lib/claude-pool.ts:137-147",
-      "to": "accounts.pool-logins"
-    },
-    "ACC-024": {
-      "kind": "button",
-      "text": "\"Return\" (tooltip \"<device> returns it to the keeper after its current turn.\"): only for a login another device holds and hasn't been asked for — saves: action; kept: host; src/components/AccountsSettings.tsx:418-427",
-      "to": "accounts.return-login"
-    },
-    "ACC-025": {
-      "kind": "button",
-      "text": "\"Open Mesh\" (tooltip \"The Mesh page, where <device>'s Sync logins switch is.\"): closes Settings and opens the Mesh page; only when this device's own switch is why the login can't be asked for — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:429-441",
-      "to": "accounts.pool-logins#open-mesh"
-    },
-    "ACC-026": {
-      "kind": "button",
-      "text": "\"Sign In Again\": starts the sign-in for that login; when it is stuck, apart, or its sign-in failed — saves: action; kept: computer; src/components/AccountsSettings.tsx:442-446",
-      "to": "accounts.sign-in-again"
-    },
-    "ACC-027": {
-      "kind": "confirm",
-      "text": "Remove on a pool login: \"<login> leaves the pool on every device: the device that has it stops its Claude processes on it and deletes its copy. Transcripts stay.\" — saves: action; kept: host; src/components/AccountsSettings.tsx:457",
-      "to": "accounts.remove-login#pool-confirm"
-    },
-    "ACC-028": {
-      "kind": "fact",
-      "text": "Its name: its label, else \"Login <n>\" within its account, with \"added <date>\" — saves: n/a; kept: n/a; src/lib/claude-login-groups.ts:65-76, src/components/AccountsSettings.tsx:188-190",
-      "to": "accounts.claude-logins#name"
-    },
-    "ACC-029": {
-      "kind": "fact",
-      "text": "Standing chip: \"Ready\", \"Off\" (ready but not used), \"Limited until <time>\" (tooltip \"5h limit\", \"Weekly limit\", \"Weekly Opus limit\", \"Weekly Sonnet limit\" or \"Usage limit\"), \"Sign in again\" (tooltip: the reason), \"Not signed in\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:45-71",
-      "to": "accounts.claude-logins#standing"
-    },
-    "ACC-030": {
-      "kind": "fact",
-      "text": "\"Used by: <projects and organizations>\" and \"Reserved for <group>\" when they apply — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:227-232",
-      "to": "accounts.claude-logins#used-by"
-    },
-    "ACC-031": {
-      "kind": "button",
-      "text": "\"Rename\": the name becomes a text box (up to 80 characters, the current name as placeholder, its text selected) with \"Save Name\" and \"Cancel\"; a blank name clears the label; a too-long name stays whole and red and Save Name waits — saves: at once; kept: computer; src/components/AccountsSettings.tsx:162-225, shared/account-limits.ts:7",
-      "to": "accounts.claude-logins#rename"
-    },
-    "ACC-032": {
-      "kind": "keyboard",
-      "text": "In the rename box, Enter saves and Escape cancels without closing Settings; focus returns to Rename — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:170-173, :194-214",
-      "to": "accounts.claude-logins#rename-keys"
-    },
-    "ACC-033": {
-      "kind": "button",
-      "text": "\"Up\" / \"Down\" on a login (only with more than one login in its account): moves it within the account — saves: at once; kept: computer or host; src/components/AccountsSettings.tsx:243-256",
-      "to": "accounts.claude-order#move"
-    },
-    "ACC-034": {
-      "kind": "control",
-      "text": "Switch \"Use\" (read aloud as \"Use <login>\"): whether Claude processes may run on it — saves: at once; kept: computer; src/components/AccountsSettings.tsx:257, :944",
-      "to": "accounts.claude-logins"
-    },
-    "ACC-035": {
-      "kind": "button",
-      "text": "\"Clear\": clears a limit or sign-in mark; shown only while the login isn't ready — saves: action; kept: computer; src/components/AccountsSettings.tsx:258",
-      "to": "accounts.clear-login"
-    },
-    "ACC-036": {
-      "kind": "button",
-      "text": "\"Remove\" (destructive): asks first — saves: action; kept: computer; src/components/AccountsSettings.tsx:263",
-      "to": "accounts.remove-login"
-    },
-    "ACC-037": {
-      "kind": "confirm",
-      "text": "Inline: \"Used by <names>: they go back to No preference.\" (when used) + what goes and what stays, with \"Cancel\" and \"Remove Login\"; for a login on this device: \"Sova signs <login> out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login.\" — saves: action; kept: computer; src/components/AccountsSettings.tsx:267-288, :513",
-      "to": "accounts.remove-login#confirm"
-    },
-    "ACC-038": {
-      "kind": "fact",
-      "text": "Heading \"This device's own login\": \"Claude Code's own login\" (or its email), its organization · plan · \"Claude Code's own directory\", \"Same account as <email> above: they share one quota.\", \"Used by: …\", and its standing chip — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:33-43, :782-793",
-      "to": "accounts.claude-order#own-login"
-    },
-    "ACC-039": {
-      "kind": "control",
-      "text": "Its \"Use\" switch and, while not ready, \"Clear\"; it has no Rename, no Up/Down and no Remove — saves: at once; kept: computer; src/components/AccountsSettings.tsx:794-801",
-      "to": "accounts.claude-order"
-    },
-    "ACC-040": {
-      "kind": "fact",
-      "text": "On macOS when its keychain can't be read: \"On macOS, add your Claude login under Settings → Accounts → Claude.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:805",
-      "to": "accounts.claude-order#keychain"
-    },
-    "ACC-041": {
-      "kind": "warning",
-      "text": "\"Login reservations on this Sova can't be read right now, so chats here don't run. Fix or remove login-reservations.json.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:812",
-      "to": "accounts.claude-logins#reservations-unreadable"
-    },
-    "ACC-042": {
-      "kind": "fact",
-      "text": "Without a mesh: \"<n> other login(s) belong(s) to another device and isn't/aren't used here.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:815",
-      "to": "accounts.claude-order#other-devices"
-    },
-    "ACC-043": {
-      "kind": "fact",
-      "text": "List \"Logins moved to another Sova\" (not drawn when empty): each with its name, facts (\"<email> · <plan> · moved <date>\") and state: \"On <Sova>\", \"On <Sova>. This computer is no longer linked to it. Link this same computer to it again, then take the login back.\", \"Already back on this computer. <Sova> hasn't confirmed deleting its copy yet. Take Back asks it again.\", \"Already back on this computer. The copy on <Sova> stays unused, but this computer is no longer linked to it. Link this same computer to it again to finish removing that copy.\" — saves: n/a; kept: n/a; src/lib/take-back.ts:10-22, src/components/AccountsSettings.tsx:531-560",
-      "to": "accounts.take-back#list"
-    },
-    "ACC-044": {
-      "kind": "button",
-      "text": "\"Take Back\" (\"Taking Back…\"): asks the other Sova for the login; a second press does nothing; while it waits: \"Waiting for <Sova>. A reply using this login there finishes first, so this can take up to 3 minutes.\"; a refusal stays on its row; the rest of the tab stays usable; not offered when this computer is no longer linked — saves: action; kept: computer; src/components/AccountsSettings.tsx:545-566",
-      "to": "accounts.take-back"
-    },
-    "ACC-045": {
-      "kind": "fact",
-      "text": "Line under the Claude tab: \"Checking for the Claude Code CLI…\", \"Claude Code CLI: <error>\", \"Claude Code CLI <version> · <n> models in the picker.\", or \"Claude Code CLI <version> found, but no models are registered yet — start a session, or restart the server.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:459-473",
-      "to": "accounts.claude-cli"
-    },
-    "ACC-046": {
-      "kind": "fact",
-      "text": "\"Sign in to another Claude subscription.\" (\"your\" while Claude isn't signed in here) + \"It starts on this device and joins the pool.\" or \"Claude Code keeps its sign-in in its own directory on this device.\" — saves: n/a; kept: n/a; src/lib/account-setup.ts:77",
-      "to": "accounts.add-login#intro"
-    },
-    "ACC-047": {
-      "kind": "button",
-      "text": "\"Add Login\": starts Claude Code's own sign-in; disabled while an action runs or the accounts file can't be read — saves: action; kept: computer; src/components/AccountsSettings.tsx:835",
-      "to": "accounts.add-login"
-    },
-    "ACC-048": {
-      "kind": "state",
-      "text": "Claude Code not installed: \"Signing in to Claude needs Claude Code, which isn't installed here. Run this in a terminal:\" with the install command and \"Copy Command\"; the button comes back when the program is found — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:832-842, shared/account-setup.ts:25, src/components/ConnectAccountCard.tsx:12-15",
-      "to": "accounts.add-login#not-installed"
-    },
-    "ACC-049": {
-      "kind": "state",
-      "text": "Step 1: \"Starting Claude Code's sign-in…\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:848",
-      "to": "accounts.add-login#starting"
-    },
-    "ACC-050": {
-      "kind": "state",
-      "text": "Step 2: \"Open this link in any browser, sign in, then paste the code the page shows.\" with the link (opens in a new tab), \"Copy Link\" (\"Copied\" for a moment), a \"Code\" box, \"Cancel\" and \"Finish Sign-In\" (\"Signing In…\"); a refused code shows its reason under the box — saves: action; kept: computer; src/components/AccountsSettings.tsx:851-895",
-      "to": "accounts.add-login#code"
-    },
-    "ACC-051": {
-      "kind": "keyboard",
-      "text": "Enter in the Code box finishes the sign-in — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:876",
-      "to": "accounts.add-login#code-keys"
-    },
-    "ACC-052": {
-      "kind": "state",
-      "text": "Done: chip \"Added\" (or \"Signed in again\") with the login's name and facts; when the account is already here: \"This account is already here, so the two share usage limits: the new login only helps when the other one's sign-in fails.\"; button \"Done\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:897-919",
-      "to": "accounts.add-login#done"
-    },
-    "ACC-053": {
-      "kind": "state",
-      "text": "Failed: \"<reason> Nothing was added.\" with \"Close\" and \"Try Again\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:921-931",
-      "to": "accounts.add-login#failed"
-    },
-    "ACC-054": {
-      "kind": "state",
-      "text": "Closing Settings in the middle of a sign-in cancels it — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:702-705",
-      "to": "accounts.add-login#cancel-on-close"
-    },
-    "ACC-055": {
-      "kind": "fact",
-      "text": "Title \"<Provider> API key\" (\"Anthropic API key\", \"OpenAI API key\") with a chip: \"Connected\", \"Key refused\", \"Not checked yet\", \"Saved, not checked\", \"No key\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:148, :159, :164, :303-314, src/lib/provider-keys.ts (chipOf)",
-      "to": "accounts.api-keys#chip"
-    },
-    "ACC-056": {
-      "kind": "fact",
-      "text": "On Claude: \"Pay-as-you-go: billed per token by Anthropic, apart from any Claude subscription.\"; on OpenAI: \"Pay-as-you-go: billed per token by OpenAI, apart from your ChatGPT subscription.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:148, :159",
-      "to": "accounts.api-keys#billing"
-    },
-    "ACC-057": {
-      "kind": "fact",
-      "text": "\"Key in use: Saved here | Environment (<variable>) | None\", plus \". The saved key wins over <variable>.\" when both exist — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:316-321, src/lib/provider-keys.ts (sourceText)",
-      "to": "accounts.api-keys#in-use"
-    },
-    "ACC-058": {
-      "kind": "fact",
-      "text": "\"<Provider> holds a sign-in of another kind on this computer, so no key can be saved over it here.\" (the paste box and Save are then disabled) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:322, :377, :387",
-      "to": "accounts.api-keys#other-sign-in"
-    },
-    "ACC-059": {
-      "kind": "control",
-      "text": "With no key, or after Replace: password box \"Paste the <provider> key\", placeholder \"Paste the key\" — saves: action; kept: computer (shared with mesh computers that get logins, when that is on); src/components/ProviderKeys.tsx:367-385",
-      "to": "accounts.api-keys"
-    },
-    "ACC-060": {
-      "kind": "keyboard",
-      "text": "Enter in the paste box saves, when it isn't blank — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:382",
-      "to": "accounts.api-keys#paste-keys"
-    },
-    "ACC-061": {
-      "kind": "button",
-      "text": "\"Save\" (\"Checking…\" for a provider Sova can check, else \"Saving…\"): checks then stores the key; then the model list is read again — saves: action; kept: computer; src/components/ProviderKeys.tsx:252-268, :387",
-      "to": "accounts.api-keys#save"
-    },
-    "ACC-062": {
-      "kind": "warning",
-      "text": "A refused paste stays in the box: \"<reason> Nothing was saved; the saved key stays | no key is saved.\" and the chip reads \"Key refused\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:256-259, :398",
-      "to": "accounts.api-keys#refused"
-    },
-    "ACC-063": {
-      "kind": "button",
-      "text": "\"Cancel\" beside Save, only while replacing — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:390",
-      "to": "accounts.api-keys#cancel"
-    },
-    "ACC-064": {
-      "kind": "fact",
-      "text": "With a key saved: a read-only box showing \"••••••••<last 4>\", or \"A command saved on this computer\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:329-338, src/lib/provider-keys.ts (maskKey)",
-      "to": "accounts.api-keys#masked"
-    },
-    "ACC-065": {
-      "kind": "button",
-      "text": "\"Show\": reveals the key in the box for 30 seconds, then hides it; only on this computer and not for a command key; then \"Copy\" (\"Copied\" for 2 seconds) and \"Hide\" — saves: action; kept: n/a; src/components/ProviderKeys.tsx:340-355, src/lib/provider-keys.ts (REVEAL_MS)",
-      "to": "accounts.api-keys#show"
-    },
-    "ACC-066": {
-      "kind": "fact",
-      "text": "Where Show isn't allowed: \"Keys can only be read back on this computer.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:35, :400",
-      "to": "accounts.api-keys#show-here-only"
-    },
-    "ACC-067": {
-      "kind": "warning",
-      "text": "\"Couldn't copy the key. Select it in the field and copy it instead.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:289",
-      "to": "accounts.api-keys#copy-failed"
-    },
-    "ACC-068": {
-      "kind": "button",
-      "text": "\"Replace\": hides a shown key and shows the paste box — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:357",
-      "to": "accounts.api-keys#replace"
-    },
-    "ACC-069": {
-      "kind": "button",
-      "text": "\"Remove\" (destructive): asks first — saves: action; kept: computer; src/components/ProviderKeys.tsx:360",
-      "to": "accounts.remove-key"
-    },
-    "ACC-070": {
-      "kind": "confirm",
-      "text": "Inline: \"Remove the <provider> key from this computer?\" or \"Remove the <provider> key here and on your mesh computers?\" + \"<Provider's> models leave the model menu until a key is saved again.\" or \"<variable> still serves <provider>, so its models stay in the model menu.\" (Fireworks with an environment key: \"… models leave the model menu. <variable> takes over, and the models it can use join once they are checked.\"), with \"Cancel\" and \"Remove Key\" — saves: action; kept: computer; src/components/ProviderKeys.tsx:404-417, src/lib/provider-keys.ts (removeQuestion, removeDetail)",
-      "to": "accounts.remove-key#confirm"
-    },
-    "ACC-071": {
-      "kind": "fact",
-      "text": "Last check line (providers Sova can check, with a key in use): \"Checking…\", \"A command key isn't checked.\", \"Not checked yet\", \"Checked <ago>: accepted | refused | couldn't reach the provider\" (+ \" · <reason>\" when not accepted) — saves: n/a; kept: server; src/components/ProviderKeys.tsx:420-425, src/lib/provider-keys.ts (lastCheckedText)",
-      "to": "accounts.test-key#last-check"
-    },
-    "ACC-072": {
-      "kind": "button",
-      "text": "\"Test\": checks the key in use now; disabled for a command key — saves: action; kept: server; src/components/ProviderKeys.tsx:426",
-      "to": "accounts.test-key"
-    },
-    "ACC-073": {
-      "kind": "state",
-      "text": "A key in use that was never checked is checked once when its row opens — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:292-295",
-      "to": "accounts.test-key#first-open"
-    },
-    "ACC-074": {
-      "kind": "fact",
-      "text": "With the mesh sharing logins: \"Shared with the computers in your mesh that get logins.\" and the link \"Mesh settings\" (opens Settings → Mesh) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:434-440",
-      "to": "accounts.api-keys#shared"
-    },
-    "ACC-075": {
-      "kind": "fact",
-      "text": "When the provider is off in Models: \"<Provider> is switched off in Settings → Models, so its models aren't offered.\" and the link \"Open Models\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:442-448",
-      "to": "accounts.api-keys#provider-off"
-    },
-    "ACC-076": {
-      "kind": "warning",
-      "text": "A red line for any failed action on the row (the reason) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:240-251, :399",
-      "to": "accounts.api-keys#action-failed"
-    },
-    "ACC-077": {
-      "kind": "warning",
-      "text": "\"This key can use no Fireworks models.\" \"Fireworks accepts the key but refused every model Sova checked. Settings → Models lists each one with the reason.\", button \"Open Models\" — saves: n/a; kept: n/a; src/components/FireworksModels.tsx:92-102",
-      "to": "accounts.test-key#fireworks-none"
-    },
-    "ACC-078": {
-      "kind": "fact",
-      "text": "The Fireworks check line (as on Models), or for a command key \"A command key isn't checked, so no Fireworks models are offered with it.\"; links \"Try Again\" (when the last check couldn't load) and \"Open Models\" — saves: n/a; kept: server; src/components/FireworksModels.tsx:104-118",
-      "to": "accounts.test-key#fireworks-check"
-    },
-    "ACC-079": {
-      "kind": "fact",
-      "text": "\"This account uses US-hosted models only.\" when that is so — saves: n/a; kept: n/a; src/components/FireworksModels.tsx:119",
-      "to": "accounts.test-key#fireworks-us"
-    },
-    "ACC-080": {
-      "kind": "fact",
-      "text": "Heading \"Other provider\"; intro \"Save a key for any other provider your chats can use. Sova saves it as given and doesn't check it.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:187-193",
-      "to": "accounts.api-keys#other-intro"
-    },
-    "ACC-081": {
-      "kind": "control",
-      "text": "Select \"Provider\": \"Choose a provider\", then every provider that takes a key, one with a key marked \"<name> · key saved\"; opens on the first provider that has a key — saves: n/a; kept: not kept; src/components/ProviderKeys.tsx:176-208",
-      "to": "frame:accounts#scope"
-    },
-    "ACC-082": {
-      "kind": "state",
-      "text": "The chosen provider's key row appears below (no Test and no last-check line: these keys aren't checked) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:184, :210-212",
-      "to": "accounts.api-keys#other-row"
-    },
-    "ACC-083": {
-      "kind": "fact",
-      "text": "Heading \"OpenAI\"; intro \"Sova's chats use OpenAI's models through your ChatGPT subscription. Sign in once on this device; chats pick it up on their next message.\" or, with the mesh sharing logins, \"… Sign in once here; it's shared with your mesh computers that get logins, and chats pick it up on their next message.\" — saves: n/a; kept: n/a; src/lib/openai-login.ts (introText), src/components/OpenAiAccount.tsx:241-245",
-      "to": "accounts.openai-sign-in#intro"
-    },
-    "ACC-084": {
-      "kind": "warning",
-      "text": "\"Couldn't load the OpenAI sign-in.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:247",
-      "to": "frame:accounts#load-error"
-    },
-    "ACC-085": {
-      "kind": "fact",
-      "text": "One row: the signed-in email or \"ChatGPT subscription\"; when signed in, its plan · \"Sign-in renews by <time>\"; notes \"This device shares API keys only, so this sign-in stays on this device.\" or \"The Codex app is signed in here, but Sova's chats need their own sign-in.\"; chip \"Not signed in\", \"Signed in\" or \"Sign in again\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:181-203, src/lib/openai-login.ts (sectionNote, signedInFacts, standingOf)",
-      "to": "accounts.openai"
-    },
-    "ACC-086": {
-      "kind": "button",
-      "text": "\"Sign In\" (when not signed in or it stopped working): starts the sign-in — saves: action; kept: computer; src/components/OpenAiAccount.tsx:209",
-      "to": "accounts.openai-sign-in"
-    },
-    "ACC-087": {
-      "kind": "button",
-      "text": "\"Sign Out\" (destructive): asks first — saves: action; kept: computer; src/components/OpenAiAccount.tsx:214",
-      "to": "accounts.openai-sign-out"
-    },
-    "ACC-088": {
-      "kind": "confirm",
-      "text": "Inline: \"Sova signs <email | OpenAI> out on this device.\" or \"… out here and on the other devices that share sign-ins.\" + \"Chats on ChatGPT models stop until you sign in again. The Codex app's sign-in and other providers' stay.\", with \"Cancel\" and \"Sign Out of OpenAI\" — saves: action; kept: computer; src/components/OpenAiAccount.tsx:220-231, src/lib/openai-login.ts (signOutText)",
-      "to": "accounts.openai-sign-out#confirm"
-    },
-    "ACC-089": {
-      "kind": "state",
-      "text": "Sign-in, starting: \"Starting OpenAI's sign-in…\", \"Cancel\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:261",
-      "to": "accounts.openai-sign-in#starting"
-    },
-    "ACC-090": {
-      "kind": "state",
-      "text": "Sign-in by code: \"Open this link on any device, sign in, and enter this code.\", the code in large type, the link with \"Copy Link\", \"We'll finish here once OpenAI accepts the code.\", \"Cancel\"; the screen checks by itself until it moves on — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:267-280, :76-93",
-      "to": "accounts.openai-sign-in#by-code"
-    },
-    "ACC-091": {
-      "kind": "state",
-      "text": "Sign-in by browser: an optional reason line, \"Open this link, sign in, then paste the address the page ends on.\", the link \"Open OpenAI's sign-in page\" with \"Copy Link\", a box \"Address after signing in\" (placeholder \"http://localhost:1455/auth/callback?code=…\"), \"Cancel\" and \"Finish Sign-In\"; a refused address keeps the step with its reason — saves: action; kept: computer; src/components/OpenAiAccount.tsx:282-308, :106-122",
-      "to": "accounts.openai-sign-in#by-browser"
-    },
-    "ACC-092": {
-      "kind": "keyboard",
-      "text": "Enter in the address box finishes the sign-in — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:297",
-      "to": "accounts.openai-sign-in#address-keys"
-    },
-    "ACC-093": {
-      "kind": "state",
-      "text": "\"Signing in…\" with \"Cancel\"; then chip \"Signed in\" with the email and \"Done\"; the ChatGPT models join the model menu — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:310-329, :59-64",
-      "to": "accounts.openai-sign-in#done"
-    },
-    "ACC-094": {
-      "kind": "state",
-      "text": "Expired: \"The sign-in was left alone for 15 minutes and ended. Nothing was saved.\" with \"Close\" and \"Try Again\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:331-340, src/lib/openai-login.ts (EXPIRED_TEXT)",
-      "to": "accounts.openai-sign-in#expired"
-    },
-    "ACC-095": {
-      "kind": "state",
-      "text": "Failed: \"<reason> Nothing was saved.\" with \"Close\" and \"Try Again\"; a sign-in that ended elsewhere reads \"The sign-in ended.\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:342-355, :85",
-      "to": "accounts.openai-sign-in#failed"
-    },
-    "ACC-096": {
-      "kind": "state",
-      "text": "A sign-in another tab started shows its step here; closing Settings in the middle cancels it — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:48-52, :133-137",
-      "to": "accounts.openai-sign-in#other-tab"
-    },
-    "ACC-097": {
-      "kind": "fact",
-      "text": "Heading \"Antigravity\"; intro \"Sova asks Google's Antigravity program (agy) whether you're signed in. It never reads the sign-in itself.\" — saves: n/a; kept: n/a; src/components/AntigravityAccount.tsx:79-83, src/lib/antigravity-account.ts (ANTIGRAVITY_INTRO)",
-      "to": "accounts.antigravity#intro"
-    },
-    "ACC-098": {
-      "kind": "warning",
-      "text": "\"Couldn't read Antigravity's status.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/AntigravityAccount.tsx:85",
-      "to": "frame:accounts#load-error"
-    },
-    "ACC-099": {
-      "kind": "fact",
-      "text": "One row \"Google's Antigravity program\" with a chip: \"Signed in\", \"Not signed in\", \"Not installed\", \"Update Antigravity\", \"Couldn't check\", \"Off\", \"Not checked yet\"; facts when signed in (\"agy <version>\", the plan, and more); \"Checked <ago>\" — saves: n/a; kept: server; src/components/AntigravityAccount.tsx:97-115, src/lib/antigravity-account.ts (antigravityChip, antigravityFacts, checkedText)",
-      "to": "accounts.antigravity#status"
-    },
-    "ACC-100": {
-      "kind": "fact",
-      "text": "What to do, one of: \"Sova didn't find the agy program on this computer. Install Antigravity, then Check Again.\", \"agy <version> is older than <oldest>, the oldest Sova runs. Run `agy update` in your terminal, then Check Again.\", \"Run `agy` in your terminal and sign in, then Check Again.\", \"<reason>. Check Again asks agy once more.\", \"Check Again asks agy whether you're signed in.\" — saves: n/a; kept: n/a; src/lib/antigravity-account.ts (antigravityLine)",
-      "to": "accounts.antigravity#what-to-do"
-    },
-    "ACC-101": {
-      "kind": "button",
-      "text": "\"Check Again\" (\"Checking…\"): asks agy now, then reads the model list again; a press while checking does nothing; a check the server started is followed until it ends — saves: action; kept: server; src/components/AntigravityAccount.tsx:51-74, :117",
-      "to": "accounts.antigravity-check"
-    },
-    "ACC-102": {
-      "kind": "fact",
-      "text": "\"Usage limits\" (when agy reports any): per group its name and models, and per window a meter \"5-hour\" / \"Weekly\" / agy's own name with \"<n>% used\" (amber from 80%, red at 100%) and when it resets; \"Couldn't read usage: <reason>.\"; \"Updated <ago> · next check in <n>m\" — saves: n/a; kept: server; src/components/AntigravityAccount.tsx:125-159, src/lib/antigravity-account.ts",
-      "to": "accounts.antigravity#usage"
-    },
-    "ACC-103": {
-      "kind": "way-in",
-      "text": "Opens on the Claude tab from: the Usage view's link, the Mesh page's login chip, and the composer menu's account entry — saves: n/a; kept: n/a; src/components/UsageView.tsx:263, src/components/MeshView.tsx:67, src/components/ComposerMenu.tsx:231",
-      "to": "frame:accounts#way-in"
-    },
-    "ACC-104": {
-      "kind": "way-in",
-      "text": "Opens on a named provider's tab from: a chat that can't send (\"Open Accounts\"), the Connect an account card, and Models' \"Add a key in Accounts\" (Fireworks) — saves: n/a; kept: n/a; src/components/ChatView.tsx:2085, src/components/ConnectAccountCard.tsx:25, src/components/FireworksModels.tsx:33",
-      "to": "frame:accounts#way-in"
-    },
-    "ACC-105": {
-      "kind": "way-in",
-      "text": "The address #/settings/accounts/<provider> opens that provider's tab — saves: n/a; kept: n/a; src/lib/settings-nav.ts:150",
-      "to": "frame:accounts#way-in"
-    }
+    "ACC-001": { "kind": "control", "text": "A row of provider tabs, in order: \"Claude\", \"OpenAI\", \"Antigravity\" (listed only while Experimental's Antigravity switch is on), \"Ollama Cloud\", \"DeepSeek\", \"Z.ai\", Fireworks, \"Other provider\" — saves: n/a; kept: n/a; src/lib/settings-nav.ts:60, src/lib/provider-keys.ts (ACCOUNT_TAB_LABELS), src/components/ProviderKeys.tsx:59, :104", "to": "accounts.tab" },
+    "ACC-002": { "kind": "state", "text": "Opens on the tab a link asked for, else the one last open in this browser, else Claude; an asked or remembered Antigravity tab with the switch off opens on Claude — saves: at once; kept: browser (sova.settings.accountsTab); src/lib/provider-keys.ts (initialAccountTab), src/components/ProviderKeys.tsx:54-63, :69-76", "to": "accounts.tab#opens" },
+    "ACC-003": { "kind": "fact", "text": "Each tab has a coloured dot and a spoken status: \"Signed in\", \"Not signed in\", \"API key: <chip words>\", a key tab's chip words, \"<n> keys saved\" or \"No key\" on Other provider, Antigravity's chip words — saves: n/a; kept: n/a; src/lib/provider-keys.ts (tabMark), src/components/ProviderKeys.tsx:64-68, :116, :126", "to": "accounts.tab#marks" },
+    "ACC-004": { "kind": "keyboard", "text": "Left and Right arrows on a tab move to the next or previous tab, wrap round, and move focus — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:84-90, :120", "to": "accounts.tab#keys" },
+    "ACC-005": { "kind": "state", "text": "On a phone the tab row scrolls sideways and the open tab scrolls into view — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:91", "to": "accounts.tab#phone" },
+    "ACC-006": { "kind": "state", "text": "A sign-in section stays alive once opened, hidden on another tab, so a sign-in waiting for its code survives a tab switch; closing Settings cancels it. A key row is rebuilt on each visit, so a shown key hides — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:77-82, :139-146", "to": "accounts.tab#kept-alive" },
+    "ACC-007": { "kind": "warning", "text": "\"Couldn't load this computer's API keys.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:134", "to": "frame:accounts#load-error" },
+    "ACC-008": { "kind": "state", "text": "Nothing on this screen waits for the footer: every change saves or acts at once — saves: at once; kept: computer; src/components/AccountsSettings.tsx:578-582", "to": "frame:accounts#form" },
+    "ACC-009": { "kind": "fact", "text": "Heading \"Claude Logins\"; intro without a mesh: \"Every Claude process on <this device's name> runs on the first ready login in this order. When one hits a usage limit or its sign-in fails, the work moves to the next.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:719-729", "to": "accounts.claude-logins#intro" },
+    "ACC-010": { "kind": "fact", "text": "Intro with the mesh on: \"Every device on the mesh shares these logins, one device at a time. A device that needs Claude borrows a free one from the keeper, and gives it back after a usage limit, when you ask, or, on a device other than the keeper, after 30 minutes idle unless a chat there picked it. Claude Code's own login on each device is its last resort.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:732-735", "to": "accounts.pool-logins#intro" },
+    "ACC-011": { "kind": "warning", "text": "\"Couldn't load the Claude logins.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:738", "to": "frame:accounts#load-error" },
+    "ACC-012": { "kind": "warning", "text": "\"The Claude accounts file can't be read, so every Claude process uses Claude Code's own login.\" + reason; Add Login is disabled — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:750, :835", "to": "accounts.claude-logins#unreadable" },
+    "ACC-013": { "kind": "warning", "text": "A red line under the lists when an action failed (the reason as a sentence); the lists are read again — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:595-606, :822", "to": "accounts.claude-logins#action-failed" },
+    "ACC-014": { "kind": "state", "text": "While any login action runs, every login control on the tab is disabled — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:587, :757", "to": "accounts.claude-logins#busy" },
+    "ACC-015": { "kind": "control", "text": "Select \"Keeper\": every device, marked \" (this device)\" or \" (offline)\"; \"Choose a device\" while none is chosen — saves: at once; kept: host, shared with linked computers; src/components/AccountsSettings.tsx:331-352", "to": "accounts.pool-keeper" },
+    "ACC-016": { "kind": "fact", "text": "Under it: \"Keeps every free login and never runs Claude on them. A device borrows from it when it needs Claude.\"; with the keeper offline: \"<keeper> is offline: no device can borrow until it's back. Devices holding a login keep working.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:353-360", "to": "accounts.pool-keeper#about" },
+    "ACC-017": { "kind": "fact", "text": "Info banner on a device that syncs keys only: \"This device syncs API keys only, so it never borrows or keeps a Claude login.\" \"Its Claude processes use Claude Code's own login here.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:362", "to": "accounts.pool-logins#keys-only" },
+    "ACC-018": { "kind": "empty", "text": "\"No logins in the pool yet. Add one below: it starts on this device; away from the keeper it goes back when it's idle.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:367", "to": "accounts.pool-logins#empty" },
+    "ACC-019": { "kind": "fact", "text": "One block per account: its email (or \"Unknown account\"), then organization · plan · \"<n> logins share one quota\", and its latest usage (\"5h <n>% · weekly <n>%\") while those windows are current — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:96-106, src/lib/claude-pool.ts (usageText, accountUsage), src/lib/claude-login-groups.ts:79", "to": "accounts.pool-order#account" },
+    "ACC-020": { "kind": "button", "text": "\"Up\" / \"Down\" on an account block (only with more than one account): moves the whole account in the order every Claude process tries; first and last are disabled — saves: at once; kept: host; src/components/AccountsSettings.tsx:108-122, :379", "to": "accounts.pool-order#order" },
+    "ACC-021": { "kind": "fact", "text": "A login's where-it-is chip: \"Free\" (\"Kept by <keeper> for any device that needs it.\"), \"This device\" (\"Every Claude process here runs on it.\"), \"<device>\" (\"<device> is using it.\"), \"Stuck on <device>\" (\"<device> is offline with this login. It frees when <device> is back, or when you sign it in again on another device.\"), \"<device> · not shared\" (with why) — saves: n/a; kept: n/a; src/lib/claude-pool.ts:17-25", "to": "accounts.pool-logins#where" },
+    "ACC-022": { "kind": "fact", "text": "A login's moving line, one of: \"Returning after the current turn\", \"<device> didn't return it\", \"<device> couldn't hand it over | return it: its keychain is locked | its keychain didn't answer in time | it couldn't read the login from its keychain | it couldn't send the login\", \"Leaving this device (<hit its limit | sign-in failed | asked to return | pinned to another device | idle for 30 minutes | moving to the new keeper | removed | signed in again elsewhere>): waiting for its Claude processes to finish\", \"Waiting for the keeper to take it back (<why>)\", \"Leaving this device\", \"Arriving here\", \"Being lent\", \"This device doesn't share logins with <device>, so it can't ask for this login.\", \"<device> doesn't share logins with this device, so it can't ask for this login.\" — saves: n/a; kept: n/a; src/lib/claude-pool.ts:10-14, :27-36, :88-105", "to": "accounts.pool-logins#moving" },
+    "ACC-023": { "kind": "control", "text": "Select on a login, \"Always give <login> to\": \"No pin\" or \"Pin to <device>\"; not offered when the holder doesn't share logins with this device — saves: at once; kept: host; src/components/AccountsSettings.tsx:407-417, src/lib/claude-pool.ts:137-147", "to": "accounts.pool-logins" },
+    "ACC-024": { "kind": "button", "text": "\"Return\" (tooltip \"<device> returns it to the keeper after its current turn.\"): only for a login another device holds and hasn't been asked for — saves: action; kept: host; src/components/AccountsSettings.tsx:418-427", "to": "accounts.return-login" },
+    "ACC-025": { "kind": "button", "text": "\"Open Mesh\" (tooltip \"The Mesh page, where <device>'s Sync logins switch is.\"): closes Settings and opens the Mesh page; only when this device's own switch is why the login can't be asked for — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:429-441", "to": "accounts.pool-logins#open-mesh" },
+    "ACC-026": { "kind": "button", "text": "\"Sign In Again\": starts the sign-in for that login; when it is stuck, apart, or its sign-in failed — saves: action; kept: computer; src/components/AccountsSettings.tsx:442-446", "to": "accounts.sign-in-again" },
+    "ACC-027": { "kind": "confirm", "text": "Remove on a pool login: \"<login> leaves the pool on every device: the device that has it stops its Claude processes on it and deletes its copy. Transcripts stay.\" — saves: action; kept: host; src/components/AccountsSettings.tsx:457", "to": "accounts.remove-login#pool-confirm" },
+    "ACC-028": { "kind": "fact", "text": "Its name: its label, else \"Login <n>\" within its account, with \"added <date>\" — saves: n/a; kept: n/a; src/lib/claude-login-groups.ts:65-76, src/components/AccountsSettings.tsx:188-190", "to": "accounts.claude-logins#name" },
+    "ACC-029": { "kind": "fact", "text": "Standing chip: \"Ready\", \"Off\" (ready but not used), \"Limited until <time>\" (tooltip \"5h limit\", \"Weekly limit\", \"Weekly Opus limit\", \"Weekly Sonnet limit\" or \"Usage limit\"), \"Sign in again\" (tooltip: the reason), \"Not signed in\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:45-71", "to": "accounts.claude-logins#standing" },
+    "ACC-030": { "kind": "fact", "text": "\"Used by: <projects and organizations>\" and \"Reserved for <group>\" when they apply — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:227-232", "to": "accounts.claude-logins#used-by" },
+    "ACC-031": { "kind": "button", "text": "\"Rename\": the name becomes a text box (up to 80 characters, the current name as placeholder, its text selected) with \"Save Name\" and \"Cancel\"; a blank name clears the label; a too-long name stays whole and red and Save Name waits — saves: at once; kept: computer; src/components/AccountsSettings.tsx:162-225, shared/account-limits.ts:7", "to": "accounts.claude-logins#rename" },
+    "ACC-032": { "kind": "keyboard", "text": "In the rename box, Enter saves and Escape cancels without closing Settings; focus returns to Rename — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:170-173, :194-214", "to": "accounts.claude-logins#rename-keys" },
+    "ACC-033": { "kind": "button", "text": "\"Up\" / \"Down\" on a login (only with more than one login in its account): moves it within the account — saves: at once; kept: computer or host; src/components/AccountsSettings.tsx:243-256", "to": "accounts.claude-order#move" },
+    "ACC-034": { "kind": "control", "text": "Switch \"Use\" (read aloud as \"Use <login>\"): whether Claude processes may run on it — saves: at once; kept: computer; src/components/AccountsSettings.tsx:257, :944", "to": "accounts.claude-logins" },
+    "ACC-035": { "kind": "button", "text": "\"Clear\": clears a limit or sign-in mark; shown only while the login isn't ready — saves: action; kept: computer; src/components/AccountsSettings.tsx:258", "to": "accounts.clear-login" },
+    "ACC-036": { "kind": "button", "text": "\"Remove\" (destructive): asks first — saves: action; kept: computer; src/components/AccountsSettings.tsx:263", "to": "accounts.remove-login" },
+    "ACC-037": { "kind": "confirm", "text": "Inline: \"Used by <names>: they go back to No preference.\" (when used) + what goes and what stays, with \"Cancel\" and \"Remove Login\"; for a login on this device: \"Sova signs <login> out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login.\" — saves: action; kept: computer; src/components/AccountsSettings.tsx:267-288, :513", "to": "accounts.remove-login#confirm" },
+    "ACC-038": { "kind": "fact", "text": "Heading \"This device's own login\": \"Claude Code's own login\" (or its email), its organization · plan · \"Claude Code's own directory\", \"Same account as <email> above: they share one quota.\", \"Used by: …\", and its standing chip — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:33-43, :782-793", "to": "accounts.claude-order#own-login" },
+    "ACC-039": { "kind": "control", "text": "Its \"Use\" switch and, while not ready, \"Clear\"; it has no Rename, no Up/Down and no Remove — saves: at once; kept: computer; src/components/AccountsSettings.tsx:794-801", "to": "accounts.claude-order" },
+    "ACC-040": { "kind": "fact", "text": "On macOS when its keychain can't be read: \"On macOS, add your Claude login under Settings → Accounts → Claude.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:805", "to": "accounts.claude-order#keychain" },
+    "ACC-041": { "kind": "warning", "text": "\"Login reservations on this Sova can't be read right now, so chats here don't run. Fix or remove login-reservations.json.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:812", "to": "accounts.claude-logins#reservations-unreadable" },
+    "ACC-042": { "kind": "fact", "text": "Without a mesh: \"<n> other login(s) belong(s) to another device and isn't/aren't used here.\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:815", "to": "accounts.claude-order#other-devices" },
+    "ACC-043": { "kind": "fact", "text": "List \"Logins moved to another Sova\" (not drawn when empty): each with its name, facts (\"<email> · <plan> · moved <date>\") and state: \"On <Sova>\", \"On <Sova>. This computer is no longer linked to it. Link this same computer to it again, then take the login back.\", \"Already back on this computer. <Sova> hasn't confirmed deleting its copy yet. Take Back asks it again.\", \"Already back on this computer. The copy on <Sova> stays unused, but this computer is no longer linked to it. Link this same computer to it again to finish removing that copy.\" — saves: n/a; kept: n/a; src/lib/take-back.ts:10-22, src/components/AccountsSettings.tsx:531-560", "to": "accounts.take-back#list" },
+    "ACC-044": { "kind": "button", "text": "\"Take Back\" (\"Taking Back…\"): asks the other Sova for the login; a second press does nothing; while it waits: \"Waiting for <Sova>. A reply using this login there finishes first, so this can take up to 3 minutes.\"; a refusal stays on its row; the rest of the tab stays usable; not offered when this computer is no longer linked — saves: action; kept: computer; src/components/AccountsSettings.tsx:545-566", "to": "accounts.take-back" },
+    "ACC-045": { "kind": "fact", "text": "Line under the Claude tab: \"Checking for the Claude Code CLI…\", \"Claude Code CLI: <error>\", \"Claude Code CLI <version> · <n> models in the picker.\", or \"Claude Code CLI <version> found, but no models are registered yet — start a session, or restart the server.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:459-473", "to": "accounts.claude-cli" },
+    "ACC-046": { "kind": "fact", "text": "\"Sign in to another Claude subscription.\" (\"your\" while Claude isn't signed in here) + \"It starts on this device and joins the pool.\" or \"Claude Code keeps its sign-in in its own directory on this device.\" — saves: n/a; kept: n/a; src/lib/account-setup.ts:77", "to": "accounts.add-login#intro" },
+    "ACC-047": { "kind": "button", "text": "\"Add Login\": starts Claude Code's own sign-in; disabled while an action runs or the accounts file can't be read — saves: action; kept: computer; src/components/AccountsSettings.tsx:835", "to": "accounts.add-login" },
+    "ACC-048": { "kind": "state", "text": "Claude Code not installed: \"Signing in to Claude needs Claude Code, which isn't installed here. Run this in a terminal:\" with the install command and \"Copy Command\"; the button comes back when the program is found — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:832-842, shared/account-setup.ts:25, src/components/ConnectAccountCard.tsx:12-15", "to": "accounts.add-login#not-installed" },
+    "ACC-049": { "kind": "state", "text": "Step 1: \"Starting Claude Code's sign-in…\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:848", "to": "accounts.add-login#starting" },
+    "ACC-050": { "kind": "state", "text": "Step 2: \"Open this link in any browser, sign in, then paste the code the page shows.\" with the link (opens in a new tab), \"Copy Link\" (\"Copied\" for a moment), a \"Code\" box, \"Cancel\" and \"Finish Sign-In\" (\"Signing In…\"); a refused code shows its reason under the box — saves: action; kept: computer; src/components/AccountsSettings.tsx:851-895", "to": "accounts.add-login#code" },
+    "ACC-051": { "kind": "keyboard", "text": "Enter in the Code box finishes the sign-in — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:876", "to": "accounts.add-login#code-keys" },
+    "ACC-052": { "kind": "state", "text": "Done: chip \"Added\" (or \"Signed in again\") with the login's name and facts; when the account is already here: \"This account is already here, so the two share usage limits: the new login only helps when the other one's sign-in fails.\"; button \"Done\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:897-919", "to": "accounts.add-login#done" },
+    "ACC-053": { "kind": "state", "text": "Failed: \"<reason> Nothing was added.\" with \"Close\" and \"Try Again\" — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:921-931", "to": "accounts.add-login#failed" },
+    "ACC-054": { "kind": "state", "text": "Closing Settings in the middle of a sign-in cancels it — saves: n/a; kept: n/a; src/components/AccountsSettings.tsx:702-705", "to": "accounts.add-login#cancel-on-close" },
+    "ACC-055": { "kind": "fact", "text": "Title \"<Provider> API key\" (\"Anthropic API key\", \"OpenAI API key\") with a chip: \"Connected\", \"Key refused\", \"Not checked yet\", \"Saved, not checked\", \"No key\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:148, :159, :164, :303-314, src/lib/provider-keys.ts (chipOf)", "to": "accounts.api-keys#chip" },
+    "ACC-056": { "kind": "fact", "text": "On Claude: \"Pay-as-you-go: billed per token by Anthropic, apart from any Claude subscription.\"; on OpenAI: \"Pay-as-you-go: billed per token by OpenAI, apart from your ChatGPT subscription.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:148, :159", "to": "accounts.api-keys#billing" },
+    "ACC-057": { "kind": "fact", "text": "\"Key in use: Saved here | Environment (<variable>) | None\", plus \". The saved key wins over <variable>.\" when both exist — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:316-321, src/lib/provider-keys.ts (sourceText)", "to": "accounts.api-keys#in-use" },
+    "ACC-058": { "kind": "fact", "text": "\"<Provider> holds a sign-in of another kind on this computer, so no key can be saved over it here.\" (the paste box and Save are then disabled) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:322, :377, :387", "to": "accounts.api-keys#other-sign-in" },
+    "ACC-059": { "kind": "control", "text": "With no key, or after Replace: password box \"Paste the <provider> key\", placeholder \"Paste the key\" — saves: action; kept: computer (shared with mesh computers that get logins, when that is on); src/components/ProviderKeys.tsx:367-385", "to": "accounts.api-keys" },
+    "ACC-060": { "kind": "keyboard", "text": "Enter in the paste box saves, when it isn't blank — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:382", "to": "accounts.api-keys#paste-keys" },
+    "ACC-061": { "kind": "button", "text": "\"Save\" (\"Checking…\" for a provider Sova can check, else \"Saving…\"): checks then stores the key; then the model list is read again — saves: action; kept: computer; src/components/ProviderKeys.tsx:252-268, :387", "to": "accounts.api-keys#save" },
+    "ACC-062": { "kind": "warning", "text": "A refused paste stays in the box: \"<reason> Nothing was saved; the saved key stays | no key is saved.\" and the chip reads \"Key refused\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:256-259, :398", "to": "accounts.api-keys#refused" },
+    "ACC-063": { "kind": "button", "text": "\"Cancel\" beside Save, only while replacing — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:390", "to": "accounts.api-keys#cancel" },
+    "ACC-064": { "kind": "fact", "text": "With a key saved: a read-only box showing \"••••••••<last 4>\", or \"A command saved on this computer\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:329-338, src/lib/provider-keys.ts (maskKey)", "to": "accounts.api-keys#masked" },
+    "ACC-065": { "kind": "button", "text": "\"Show\": reveals the key in the box for 30 seconds, then hides it; only on this computer and not for a command key; then \"Copy\" (\"Copied\" for 2 seconds) and \"Hide\" — saves: action; kept: n/a; src/components/ProviderKeys.tsx:340-355, src/lib/provider-keys.ts (REVEAL_MS)", "to": "accounts.api-keys#show" },
+    "ACC-066": { "kind": "fact", "text": "Where Show isn't allowed: \"Keys can only be read back on this computer.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:35, :400", "to": "accounts.api-keys#show-here-only" },
+    "ACC-067": { "kind": "warning", "text": "\"Couldn't copy the key. Select it in the field and copy it instead.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:289", "to": "accounts.api-keys#copy-failed" },
+    "ACC-068": { "kind": "button", "text": "\"Replace\": hides a shown key and shows the paste box — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:357", "to": "accounts.api-keys#replace" },
+    "ACC-069": { "kind": "button", "text": "\"Remove\" (destructive): asks first — saves: action; kept: computer; src/components/ProviderKeys.tsx:360", "to": "accounts.remove-key" },
+    "ACC-070": { "kind": "confirm", "text": "Inline: \"Remove the <provider> key from this computer?\" or \"Remove the <provider> key here and on your mesh computers?\" + \"<Provider's> models leave the model menu until a key is saved again.\" or \"<variable> still serves <provider>, so its models stay in the model menu.\" (Fireworks with an environment key: \"… models leave the model menu. <variable> takes over, and the models it can use join once they are checked.\"), with \"Cancel\" and \"Remove Key\" — saves: action; kept: computer; src/components/ProviderKeys.tsx:404-417, src/lib/provider-keys.ts (removeQuestion, removeDetail)", "to": "accounts.remove-key#confirm" },
+    "ACC-071": { "kind": "fact", "text": "Last check line (providers Sova can check, with a key in use): \"Checking…\", \"A command key isn't checked.\", \"Not checked yet\", \"Checked <ago>: accepted | refused | couldn't reach the provider\" (+ \" · <reason>\" when not accepted) — saves: n/a; kept: server; src/components/ProviderKeys.tsx:420-425, src/lib/provider-keys.ts (lastCheckedText)", "to": "accounts.test-key#last-check" },
+    "ACC-072": { "kind": "button", "text": "\"Test\": checks the key in use now; disabled for a command key — saves: action; kept: server; src/components/ProviderKeys.tsx:426", "to": "accounts.test-key" },
+    "ACC-073": { "kind": "state", "text": "A key in use that was never checked is checked once when its row opens — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:292-295", "to": "accounts.test-key#first-open" },
+    "ACC-074": { "kind": "fact", "text": "With the mesh sharing logins: \"Shared with the computers in your mesh that get logins.\" and the link \"Mesh settings\" (opens Settings → Mesh) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:434-440", "to": "accounts.api-keys#shared" },
+    "ACC-075": { "kind": "fact", "text": "When the provider is off in Models: \"<Provider> is switched off in Settings → Models, so its models aren't offered.\" and the link \"Open Models\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:442-448", "to": "accounts.api-keys#provider-off" },
+    "ACC-076": { "kind": "warning", "text": "A red line for any failed action on the row (the reason) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:240-251, :399", "to": "accounts.api-keys#action-failed" },
+    "ACC-077": { "kind": "warning", "text": "\"This key can use no Fireworks models.\" \"Fireworks accepts the key but refused every model Sova checked. Settings → Models lists each one with the reason.\", button \"Open Models\" — saves: n/a; kept: n/a; src/components/FireworksModels.tsx:92-102", "to": "accounts.test-key#fireworks-none" },
+    "ACC-078": { "kind": "fact", "text": "The Fireworks check line (as on Models), or for a command key \"A command key isn't checked, so no Fireworks models are offered with it.\"; links \"Try Again\" (when the last check couldn't load) and \"Open Models\" — saves: n/a; kept: server; src/components/FireworksModels.tsx:104-118", "to": "accounts.test-key#fireworks-check" },
+    "ACC-079": { "kind": "fact", "text": "\"This account uses US-hosted models only.\" when that is so — saves: n/a; kept: n/a; src/components/FireworksModels.tsx:119", "to": "accounts.test-key#fireworks-us" },
+    "ACC-080": { "kind": "fact", "text": "Heading \"Other provider\"; intro \"Save a key for any other provider your chats can use. Sova saves it as given and doesn't check it.\" — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:187-193", "to": "accounts.api-keys#other-intro" },
+    "ACC-081": { "kind": "control", "text": "Select \"Provider\": \"Choose a provider\", then every provider that takes a key, one with a key marked \"<name> · key saved\"; opens on the first provider that has a key — saves: n/a; kept: not kept; src/components/ProviderKeys.tsx:176-208", "to": "frame:accounts#scope" },
+    "ACC-082": { "kind": "state", "text": "The chosen provider's key row appears below (no Test and no last-check line: these keys aren't checked) — saves: n/a; kept: n/a; src/components/ProviderKeys.tsx:184, :210-212", "to": "accounts.api-keys#other-row" },
+    "ACC-083": { "kind": "fact", "text": "Heading \"OpenAI\"; intro \"Sova's chats use OpenAI's models through your ChatGPT subscription. Sign in once on this device; chats pick it up on their next message.\" or, with the mesh sharing logins, \"… Sign in once here; it's shared with your mesh computers that get logins, and chats pick it up on their next message.\" — saves: n/a; kept: n/a; src/lib/openai-login.ts (introText), src/components/OpenAiAccount.tsx:241-245", "to": "accounts.openai-sign-in#intro" },
+    "ACC-084": { "kind": "warning", "text": "\"Couldn't load the OpenAI sign-in.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:247", "to": "frame:accounts#load-error" },
+    "ACC-085": { "kind": "fact", "text": "One row: the signed-in email or \"ChatGPT subscription\"; when signed in, its plan · \"Sign-in renews by <time>\"; notes \"This device shares API keys only, so this sign-in stays on this device.\" or \"The Codex app is signed in here, but Sova's chats need their own sign-in.\"; chip \"Not signed in\", \"Signed in\" or \"Sign in again\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:181-203, src/lib/openai-login.ts (sectionNote, signedInFacts, standingOf)", "to": "accounts.openai" },
+    "ACC-086": { "kind": "button", "text": "\"Sign In\" (when not signed in or it stopped working): starts the sign-in — saves: action; kept: computer; src/components/OpenAiAccount.tsx:209", "to": "accounts.openai-sign-in" },
+    "ACC-087": { "kind": "button", "text": "\"Sign Out\" (destructive): asks first — saves: action; kept: computer; src/components/OpenAiAccount.tsx:214", "to": "accounts.openai-sign-out" },
+    "ACC-088": { "kind": "confirm", "text": "Inline: \"Sova signs <email | OpenAI> out on this device.\" or \"… out here and on the other devices that share sign-ins.\" + \"Chats on ChatGPT models stop until you sign in again. The Codex app's sign-in and other providers' stay.\", with \"Cancel\" and \"Sign Out of OpenAI\" — saves: action; kept: computer; src/components/OpenAiAccount.tsx:220-231, src/lib/openai-login.ts (signOutText)", "to": "accounts.openai-sign-out#confirm" },
+    "ACC-089": { "kind": "state", "text": "Sign-in, starting: \"Starting OpenAI's sign-in…\", \"Cancel\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:261", "to": "accounts.openai-sign-in#starting" },
+    "ACC-090": { "kind": "state", "text": "Sign-in by code: \"Open this link on any device, sign in, and enter this code.\", the code in large type, the link with \"Copy Link\", \"We'll finish here once OpenAI accepts the code.\", \"Cancel\"; the screen checks by itself until it moves on — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:267-280, :76-93", "to": "accounts.openai-sign-in#by-code" },
+    "ACC-091": { "kind": "state", "text": "Sign-in by browser: an optional reason line, \"Open this link, sign in, then paste the address the page ends on.\", the link \"Open OpenAI's sign-in page\" with \"Copy Link\", a box \"Address after signing in\" (placeholder \"http://localhost:1455/auth/callback?code=…\"), \"Cancel\" and \"Finish Sign-In\"; a refused address keeps the step with its reason — saves: action; kept: computer; src/components/OpenAiAccount.tsx:282-308, :106-122", "to": "accounts.openai-sign-in#by-browser" },
+    "ACC-092": { "kind": "keyboard", "text": "Enter in the address box finishes the sign-in — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:297", "to": "accounts.openai-sign-in#address-keys" },
+    "ACC-093": { "kind": "state", "text": "\"Signing in…\" with \"Cancel\"; then chip \"Signed in\" with the email and \"Done\"; the ChatGPT models join the model menu — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:310-329, :59-64", "to": "accounts.openai-sign-in#done" },
+    "ACC-094": { "kind": "state", "text": "Expired: \"The sign-in was left alone for 15 minutes and ended. Nothing was saved.\" with \"Close\" and \"Try Again\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:331-340, src/lib/openai-login.ts (EXPIRED_TEXT)", "to": "accounts.openai-sign-in#expired" },
+    "ACC-095": { "kind": "state", "text": "Failed: \"<reason> Nothing was saved.\" with \"Close\" and \"Try Again\"; a sign-in that ended elsewhere reads \"The sign-in ended.\" — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:342-355, :85", "to": "accounts.openai-sign-in#failed" },
+    "ACC-096": { "kind": "state", "text": "A sign-in another tab started shows its step here; closing Settings in the middle cancels it — saves: n/a; kept: n/a; src/components/OpenAiAccount.tsx:48-52, :133-137", "to": "accounts.openai-sign-in#other-tab" },
+    "ACC-097": { "kind": "fact", "text": "Heading \"Antigravity\"; intro \"Sova asks Google's Antigravity program (agy) whether you're signed in. It never reads the sign-in itself.\" — saves: n/a; kept: n/a; src/components/AntigravityAccount.tsx:79-83, src/lib/antigravity-account.ts (ANTIGRAVITY_INTRO)", "to": "accounts.antigravity#intro" },
+    "ACC-098": { "kind": "warning", "text": "\"Couldn't read Antigravity's status.\" + reason, \"Try Again\" — saves: n/a; kept: n/a; src/components/AntigravityAccount.tsx:85", "to": "frame:accounts#load-error" },
+    "ACC-099": { "kind": "fact", "text": "One row \"Google's Antigravity program\" with a chip: \"Signed in\", \"Not signed in\", \"Not installed\", \"Update Antigravity\", \"Couldn't check\", \"Off\", \"Not checked yet\"; facts when signed in (\"agy <version>\", the plan, and more); \"Checked <ago>\" — saves: n/a; kept: server; src/components/AntigravityAccount.tsx:97-115, src/lib/antigravity-account.ts (antigravityChip, antigravityFacts, checkedText)", "to": "accounts.antigravity#status" },
+    "ACC-100": { "kind": "fact", "text": "What to do, one of: \"Sova didn't find the agy program on this computer. Install Antigravity, then Check Again.\", \"agy <version> is older than <oldest>, the oldest Sova runs. Run `agy update` in your terminal, then Check Again.\", \"Run `agy` in your terminal and sign in, then Check Again.\", \"<reason>. Check Again asks agy once more.\", \"Check Again asks agy whether you're signed in.\" — saves: n/a; kept: n/a; src/lib/antigravity-account.ts (antigravityLine)", "to": "accounts.antigravity#what-to-do" },
+    "ACC-101": { "kind": "button", "text": "\"Check Again\" (\"Checking…\"): asks agy now, then reads the model list again; a press while checking does nothing; a check the server started is followed until it ends — saves: action; kept: server; src/components/AntigravityAccount.tsx:51-74, :117", "to": "accounts.antigravity-check" },
+    "ACC-102": { "kind": "fact", "text": "\"Usage limits\" (when agy reports any): per group its name and models, and per window a meter \"5-hour\" / \"Weekly\" / agy's own name with \"<n>% used\" (amber from 80%, red at 100%) and when it resets; \"Couldn't read usage: <reason>.\"; \"Updated <ago> · next check in <n>m\" — saves: n/a; kept: server; src/components/AntigravityAccount.tsx:125-159, src/lib/antigravity-account.ts", "to": "accounts.antigravity#usage" },
+    "ACC-103": { "kind": "way-in", "text": "Opens on the Claude tab from: the Usage view's link, the Mesh page's login chip, and the composer menu's account entry — saves: n/a; kept: n/a; src/components/UsageView.tsx:263, src/components/MeshView.tsx:67, src/components/ComposerMenu.tsx:231", "to": "frame:accounts#way-in" },
+    "ACC-104": { "kind": "way-in", "text": "Opens on a named provider's tab from: a chat that can't send (\"Open Accounts\"), the Connect an account card, and Models' \"Add a key in Accounts\" (Fireworks) — saves: n/a; kept: n/a; src/components/ChatView.tsx:2085, src/components/ConnectAccountCard.tsx:25, src/components/FireworksModels.tsx:33", "to": "frame:accounts#way-in" },
+    "ACC-105": { "kind": "way-in", "text": "The address #/settings/accounts/<provider> opens that provider's tab — saves: n/a; kept: n/a; src/lib/settings-nav.ts:150", "to": "frame:accounts#way-in" }
   },
   "dropped": {}
 }

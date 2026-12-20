@@ -2,101 +2,25 @@
   "screen": "memory",
   "prefix": "MEM",
   "items": {
-    "MEM-001": {
-      "kind": "fact",
-      "text": "Intro: \"With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it, and a fallback for when it can't run. A change applies from each chat's next summary.\" — saves: n/a; kept: n/a; src/lib/settings-pages/memory.ts",
-      "to": "frame:memory#intro"
-    },
-    "MEM-002": {
-      "kind": "state",
-      "text": "One form for the summarizer and the sizes, footer name \"Memory\" — saves: footer; kept: computer, ~a/mode-memory.json; takes effect at the next summary; src/lib/memory-settings-draft.ts:63, shared/sova-settings-reference.ts:83",
-      "to": "frame:memory#heading"
-    },
-    "MEM-003": {
-      "kind": "button",
-      "text": "\"?\" beside the heading, \"How memory works\": a help card with two tabs (UniiChat, Zoomable compaction), opening on the saved default type, else UniiChat; each tab has sentences, drawings and, where there is one, a credit line with the link \"Read the design ↗\"; below, \"What the settings change\" as a term list — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:217-287, src/lib/memory-help.ts",
-      "to": "memory.how-it-works#open"
-    },
-    "MEM-004": {
-      "kind": "keyboard",
-      "text": "In the help card's tabs, Left and Right arrows move between the two tabs and move focus — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:241",
-      "to": "memory.how-it-works#keyboard"
-    },
-    "MEM-005": {
-      "kind": "button",
-      "text": "\"Reset to Defaults\" (summarizer): Claude Code's Haiku at low, as the server's defaults say; disabled at the defaults or while saving — saves: footer; kept: n/a; src/components/MemorySettings.tsx:67, server/memory/settings.ts:20",
-      "to": "memory.summarizer#reset"
-    },
-    "MEM-006": {
-      "kind": "warning",
-      "text": "\"Couldn't load the memory settings.\" \"Nothing was changed.\", \"Try Again\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:83",
-      "to": "frame:memory#load-error"
-    },
-    "MEM-007": {
-      "kind": "warning",
-      "text": "\"Couldn't check which models are offered.\" \"Your saved choices stay, marked not verified.\", \"Check Again\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:91",
-      "to": "memory.summarizer#options-unchecked"
-    },
-    "MEM-008": {
-      "kind": "control",
-      "text": "Primary worker row (Backend, Model, Effort); a denied pick says \"… Memory uses the fallback, or summaries wait until one can.\" — saves: footer; kept: ~a/mode-memory.json; src/components/MemorySettings.tsx:103",
-      "to": "memory.summarizer"
-    },
-    "MEM-009": {
-      "kind": "control",
-      "text": "Switch \"Fallback\": on adds a fallback row; off shows \"No fallback: when the primary can't run, summaries wait until it can.\" — saves: footer; kept: same; src/components/MemorySettings.tsx:115-123",
-      "to": "memory.fallback"
-    },
-    "MEM-010": {
-      "kind": "warning",
-      "text": "Footer problems: \"Memory needs a primary model.\", \"Memory needs an effort for its primary model.\", \"Memory needs a fallback model.\", \"Memory needs an effort for its fallback model.\", \"Memory has a fallback that's the same model as its primary.\" — saves: n/a; kept: n/a; src/lib/memory-settings-draft.ts:46",
-      "to": "frame:memory#field-problems"
-    },
-    "MEM-011": {
-      "kind": "warning",
-      "text": "\"Couldn't save the memory settings.\" + reason + \"Your saved choice is unchanged.\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:143",
-      "to": "frame:memory#save-error"
-    },
-    "MEM-012": {
-      "kind": "warning",
-      "text": "\"Saved, with notes.\" + each note the server sent — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:146",
-      "to": "frame:memory#save-notes"
-    },
-    "MEM-013": {
-      "kind": "fact",
-      "text": "\"Stored in <path>.\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:147",
-      "to": "frame:memory#stored-in"
-    },
-    "MEM-014": {
-      "kind": "button",
-      "text": "\"Reset to Defaults\" (sizes): UniiChat 128, Zoomable compaction 32; disabled at the defaults or while saving — saves: footer; kept: n/a; src/components/MemorySettings.tsx:183, shared/memory.ts:23, :32",
-      "to": "memory.size-uniichat#reset"
-    },
-    "MEM-015": {
-      "kind": "control",
-      "text": "Select \"UniiChat\": 16, 32, 64, 128 or 256, shown as a range (\"64–128 KB\" for 128), the default marked \"(default)\"; a stored size outside the list stays listed; hint \"How much summary the model reads each message. Bigger keeps more of the chat in fine detail but costs more each message (<range> is about <n> tokens); smaller merges older lines sooner and leans on the model opening them.\" — saves: footer; kept: ~a/mode-memory.json; src/components/MemorySettings.tsx:164-195, src/lib/memory-ui.ts:24-30, src/lib/memory-help.ts:25",
-      "to": "memory.size-uniichat"
-    },
-    "MEM-016": {
-      "kind": "control",
-      "text": "Select \"Zoomable compaction\": 16, 32, 64, 128 or 256 KB, default 32; hint \"How much a compaction keeps. Bigger keeps more detail, but the next compaction comes sooner.\" — saves: footer; kept: same; src/components/MemorySettings.tsx:196, src/lib/memory-help.ts:27",
-      "to": "memory.size-zoomable"
-    },
-    "MEM-017": {
-      "kind": "fact",
-      "text": "\"Applies from each chat's next message (UniiChat) or next compaction. Nothing is deleted: making it bigger keeps finer detail from now on, and older lines stay merged.\" — saves: n/a; kept: n/a; src/lib/memory-help.ts:28",
-      "to": "memory.size-uniichat#applies"
-    },
-    "MEM-018": {
-      "kind": "way-in",
-      "text": "The composer's memory status line opens this screen (\"… Opens Settings → Memory.\") — saves: n/a; kept: n/a; src/components/Composer.tsx:1058",
-      "to": "frame:memory#way-in"
-    },
-    "MEM-019": {
-      "kind": "fact",
-      "text": "Heading \"Summarizer\" — saves: n/a; kept: n/a; src/lib/settings-pages/memory.ts (the Summarizer section's heading)",
-      "to": "frame:memory#section-summarizer"
-    }
+    "MEM-001": { "kind": "fact", "text": "Intro: \"With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it, and a fallback for when it can't run. A change applies from each chat's next summary.\" — saves: n/a; kept: n/a; src/lib/settings-pages/memory.ts", "to": "frame:memory#intro" },
+    "MEM-002": { "kind": "state", "text": "One form for the summarizer and the sizes, footer name \"Memory\" — saves: footer; kept: computer, ~a/mode-memory.json; takes effect at the next summary; src/lib/memory-settings-draft.ts:63, shared/sova-settings-reference.ts:83", "to": "frame:memory#heading" },
+    "MEM-003": { "kind": "button", "text": "\"?\" beside the heading, \"How memory works\": a help card with two tabs (UniiChat, Zoomable compaction), opening on the saved default type, else UniiChat; each tab has sentences, drawings and, where there is one, a credit line with the link \"Read the design ↗\"; below, \"What the settings change\" as a term list — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:217-287, src/lib/memory-help.ts", "to": "memory.how-it-works#open" },
+    "MEM-004": { "kind": "keyboard", "text": "In the help card's tabs, Left and Right arrows move between the two tabs and move focus — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:241", "to": "memory.how-it-works#keyboard" },
+    "MEM-005": { "kind": "button", "text": "\"Reset to Defaults\" (summarizer): Claude Code's Haiku at low, as the server's defaults say; disabled at the defaults or while saving — saves: footer; kept: n/a; src/components/MemorySettings.tsx:67, server/memory/settings.ts:20", "to": "memory.summarizer#reset" },
+    "MEM-006": { "kind": "warning", "text": "\"Couldn't load the memory settings.\" \"Nothing was changed.\", \"Try Again\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:83", "to": "frame:memory#load-error" },
+    "MEM-007": { "kind": "warning", "text": "\"Couldn't check which models are offered.\" \"Your saved choices stay, marked not verified.\", \"Check Again\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:91", "to": "memory.summarizer#options-unchecked" },
+    "MEM-008": { "kind": "control", "text": "Primary worker row (Backend, Model, Effort); a denied pick says \"… Memory uses the fallback, or summaries wait until one can.\" — saves: footer; kept: ~a/mode-memory.json; src/components/MemorySettings.tsx:103", "to": "memory.summarizer" },
+    "MEM-009": { "kind": "control", "text": "Switch \"Fallback\": on adds a fallback row; off shows \"No fallback: when the primary can't run, summaries wait until it can.\" — saves: footer; kept: same; src/components/MemorySettings.tsx:115-123", "to": "memory.fallback" },
+    "MEM-010": { "kind": "warning", "text": "Footer problems: \"Memory needs a primary model.\", \"Memory needs an effort for its primary model.\", \"Memory needs a fallback model.\", \"Memory needs an effort for its fallback model.\", \"Memory has a fallback that's the same model as its primary.\" — saves: n/a; kept: n/a; src/lib/memory-settings-draft.ts:46", "to": "frame:memory#field-problems" },
+    "MEM-011": { "kind": "warning", "text": "\"Couldn't save the memory settings.\" + reason + \"Your saved choice is unchanged.\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:143", "to": "frame:memory#save-error" },
+    "MEM-012": { "kind": "warning", "text": "\"Saved, with notes.\" + each note the server sent — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:146", "to": "frame:memory#save-notes" },
+    "MEM-013": { "kind": "fact", "text": "\"Stored in <path>.\" — saves: n/a; kept: n/a; src/components/MemorySettings.tsx:147", "to": "frame:memory#stored-in" },
+    "MEM-014": { "kind": "button", "text": "\"Reset to Defaults\" (sizes): UniiChat 128, Zoomable compaction 32; disabled at the defaults or while saving — saves: footer; kept: n/a; src/components/MemorySettings.tsx:183, shared/memory.ts:23, :32", "to": "memory.size-uniichat#reset" },
+    "MEM-015": { "kind": "control", "text": "Select \"UniiChat\": 16, 32, 64, 128 or 256, shown as a range (\"64–128 KB\" for 128), the default marked \"(default)\"; a stored size outside the list stays listed; hint \"How much summary the model reads each message. Bigger keeps more of the chat in fine detail but costs more each message (<range> is about <n> tokens); smaller merges older lines sooner and leans on the model opening them.\" — saves: footer; kept: ~a/mode-memory.json; src/components/MemorySettings.tsx:164-195, src/lib/memory-ui.ts:24-30, src/lib/memory-help.ts:25", "to": "memory.size-uniichat" },
+    "MEM-016": { "kind": "control", "text": "Select \"Zoomable compaction\": 16, 32, 64, 128 or 256 KB, default 32; hint \"How much a compaction keeps. Bigger keeps more detail, but the next compaction comes sooner.\" — saves: footer; kept: same; src/components/MemorySettings.tsx:196, src/lib/memory-help.ts:27", "to": "memory.size-zoomable" },
+    "MEM-017": { "kind": "fact", "text": "\"Applies from each chat's next message (UniiChat) or next compaction. Nothing is deleted: making it bigger keeps finer detail from now on, and older lines stay merged.\" — saves: n/a; kept: n/a; src/lib/memory-help.ts:28", "to": "memory.size-uniichat#applies" },
+    "MEM-018": { "kind": "way-in", "text": "The composer's memory status line opens this screen (\"… Opens Settings → Memory.\") — saves: n/a; kept: n/a; src/components/Composer.tsx:1058", "to": "frame:memory#way-in" },
+    "MEM-019": { "kind": "fact", "text": "Heading \"Summarizer\" — saves: n/a; kept: n/a; src/lib/settings-pages/memory.ts (the Summarizer section's heading)", "to": "frame:memory#section-summarizer" }
   },
   "dropped": {}
 }

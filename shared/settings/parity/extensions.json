@@ -2,361 +2,77 @@
   "screen": "extensions",
   "prefix": "EXT",
   "items": {
-    "EXT-001": {
-      "kind": "way-in",
-      "text": "Extensions tab or #/settings/extensions — saves: n/a; kept: computer; src/lib/settings-nav.ts:8",
-      "to": "frame:extensions#way-in"
-    },
-    "EXT-002": {
-      "kind": "way-in",
-      "text": "Missing extension page links to Extensions — saves: n/a; kept: computer; src/components/ExtensionView.tsx:297",
-      "to": "frame:extensions#way-in"
-    },
-    "EXT-003": {
-      "kind": "fact",
-      "text": "“On this computer, for every project and chat. Install only what you trust.” — saves: n/a; kept: computer; src/lib/extensions-settings.ts:7",
-      "to": "frame:extensions#intro"
-    },
-    "EXT-004": {
-      "kind": "fact",
-      "text": "When installed cards exist: new chats can use cards; open chats keep their original ones; page, chips and commands work immediately — saves: n/a; kept: computer; src/lib/extensions-settings.ts:8",
-      "to": "extensions.installed#when-it-applies"
-    },
-    "EXT-005": {
-      "kind": "empty",
-      "text": "“No extensions yet. Add one by choosing its folder.” — saves: n/a; kept: computer; src/lib/extensions-settings.ts:9",
-      "to": "frame:extensions#empty"
-    },
-    "EXT-006": {
-      "kind": "warning",
-      "text": "“Couldn't read the extension list.” with “Nothing was changed.” and reason if no previous data — saves: n/a; kept: computer; src/lib/extensions-settings.ts:10",
-      "to": "frame:extensions#load-error"
-    },
-    "EXT-007": {
-      "kind": "state",
-      "text": "“These extensions are on {computer}. To change them, open Sova on that computer.” Hides Add, local actions and switches — saves: n/a; kept: computer; src/lib/extensions-settings.ts:61",
-      "to": "extensions.installed#other-computer"
-    },
-    "EXT-008": {
-      "kind": "state",
-      "text": "List refreshes while open; no rows until first answer; state changes refresh the page’s extensions — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:462",
-      "to": "frame:extensions#loading"
-    },
-    "EXT-009": {
-      "kind": "button",
-      "text": "“Add Extension” opens folder selection — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:498",
-      "to": "extensions.add#start"
-    },
-    "EXT-010": {
-      "kind": "warning",
-      "text": "Review failure at list level shows the reason — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:510",
-      "to": "extensions.add#review-failed"
-    },
-    "EXT-011": {
-      "kind": "fact",
-      "text": "“On Other Computers” only if nonempty: title, optional “From {host}”, “Not Installed Here” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:522",
-      "to": "extensions.installed#other-computers"
-    },
-    "EXT-012": {
-      "kind": "fact",
-      "text": "Choose among folders on the computer running Sova — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:261",
-      "to": "extensions.add#folder"
-    },
-    "EXT-013": {
-      "kind": "keyboard",
-      "text": "Folder dialog contains focus; Escape closes it — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:254",
-      "to": "extensions.add#folder-keys"
-    },
-    "EXT-014": {
-      "kind": "state",
-      "text": "“Loading folders…” while fetching, otherwise folder contents or reported error — saves: n/a; kept: computer; src/components/FolderPicker.tsx:151",
-      "to": "extensions.add#folder-loading"
-    },
-    "EXT-015": {
-      "kind": "button",
-      "text": "Start at “Recent folders”, or open a breadcrumb ancestor, current path shown — saves: action; kept: computer; src/components/FolderPicker.tsx:255",
-      "to": "extensions.add#folder-nav"
-    },
-    "EXT-016": {
-      "kind": "keyboard",
-      "text": "Arrow movement and Home/End navigate folders; Escape leaves picker — saves: n/a; kept: computer; src/components/FolderPicker.tsx:187",
-      "to": "extensions.add#folder-nav-keys"
-    },
-    "EXT-017": {
-      "kind": "button",
-      "text": "“Choose Another Folder” reopens picker after selection — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:273",
-      "to": "extensions.add#another-folder"
-    },
-    "EXT-018": {
-      "kind": "state",
-      "text": "Successful inspection: “Found an extension: {name}” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:281",
-      "to": "extensions.add#found"
-    },
-    "EXT-019": {
-      "kind": "warning",
-      "text": "If folder is not usable, show inspection reason — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:281",
-      "to": "extensions.add#not-usable"
-    },
-    "EXT-020": {
-      "kind": "button",
-      "text": "“Cancel” leaves without installing — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:287",
-      "to": "extensions.add#cancel"
-    },
-    "EXT-021": {
-      "kind": "button",
-      "text": "“Review” only enabled after successful inspection; opens approval — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:298",
-      "to": "extensions.add#review"
-    },
-    "EXT-022": {
-      "kind": "confirm",
-      "text": "“Add {title}?” before installation — saves: n/a; kept: computer; src/lib/extensions-settings.ts:56",
-      "to": "extensions.add#confirm"
-    },
-    "EXT-023": {
-      "kind": "confirm",
-      "text": "“Approve {title}?” on an existing extension — saves: n/a; kept: computer; src/lib/extensions-settings.ts:56",
-      "to": "extensions.approve#confirm"
-    },
-    "EXT-024": {
-      "kind": "confirm",
-      "text": "“Use this folder for {title}?” after changing folders — saves: n/a; kept: computer; src/lib/extensions-settings.ts:56",
-      "to": "extensions.choose-folder#confirm"
-    },
-    "EXT-025": {
-      "kind": "warning",
-      "text": "“This extension changed, so it needs your approval again.” — saves: n/a; kept: computer; src/lib/extensions-settings.ts:13",
-      "to": "extensions.approve#changed"
-    },
-    "EXT-026": {
-      "kind": "keyboard",
-      "text": "Review keeps focus in dialog; Escape closes — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:85",
-      "to": "extensions.approve#review-keys"
-    },
-    "EXT-027": {
-      "kind": "fact",
-      "text": "Optional description; omit unrequested permissions and absent parts throughout — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:100",
-      "to": "extensions.approve#description"
-    },
-    "EXT-028": {
-      "kind": "fact",
-      "text": "“Folder” path when available — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:107",
-      "to": "extensions.approve#folder"
-    },
-    "EXT-029": {
-      "kind": "warning",
-      "text": "“It runs” lists program and arguments “on this computer, as you, with no sandbox.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:115",
-      "to": "extensions.approve#runs"
-    },
-    "EXT-030": {
-      "kind": "warning",
-      "text": "“Its page” uses Sova’s address, can do what you can including adding extensions — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:122",
-      "to": "extensions.approve#page"
-    },
-    "EXT-031": {
-      "kind": "warning",
-      "text": "“Its key” opens nearly all of Sova; calls recorded under extension’s name — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:128",
-      "to": "extensions.approve#key"
-    },
-    "EXT-032": {
-      "kind": "fact",
-      "text": "“Cards” requested — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:135",
-      "to": "extensions.approve#cards"
-    },
-    "EXT-033": {
-      "kind": "fact",
-      "text": "“Drawings” requested — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:143",
-      "to": "extensions.approve#drawings"
-    },
-    "EXT-034": {
-      "kind": "fact",
-      "text": "“Commands” offered — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:151",
-      "to": "extensions.approve#commands"
-    },
-    "EXT-035": {
-      "kind": "fact",
-      "text": "“Overseer” commands exposed to Overseer — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:159",
-      "to": "extensions.approve#overseer"
-    },
-    "EXT-036": {
-      "kind": "fact",
-      "text": "“Places” lists only requested additions to replies, session rows, home card, list, top of list or New Session — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:167",
-      "to": "extensions.approve#places"
-    },
-    "EXT-037": {
-      "kind": "warning",
-      "text": "“Chats” covers every conversation, title, tag, memory, attachment and helper’s work but not unsent drafts — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:176",
-      "to": "extensions.approve#chats"
-    },
-    "EXT-038": {
-      "kind": "warning",
-      "text": "“Records” covers who started chats and typed messages by computer, never sent to model — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:182",
-      "to": "extensions.approve#records"
-    },
-    "EXT-039": {
-      "kind": "fact",
-      "text": "“Rules” required and installed versions — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:189",
-      "to": "extensions.approve#rules"
-    },
-    "EXT-040": {
-      "kind": "fact",
-      "text": "“Left out” lists excluded capabilities — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:196",
-      "to": "extensions.approve#left-out"
-    },
-    "EXT-041": {
-      "kind": "warning",
-      "text": "Without service manager, stopped program returns when Sova starts, not at login — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:203",
-      "to": "extensions.approve#no-service-manager"
-    },
-    "EXT-042": {
-      "kind": "warning",
-      "text": "Approval error shown inline; changed since review requires inspection and approval again — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:207",
-      "to": "extensions.approve#failed"
-    },
-    "EXT-043": {
-      "kind": "button",
-      "text": "“Cancel” drops approval — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:214",
-      "to": "extensions.approve#cancel"
-    },
-    "EXT-044": {
-      "kind": "button",
-      "text": "“Install and Turn On” on first installation; disabled while working, refreshes list then announces on — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:217",
-      "to": "extensions.add"
-    },
-    "EXT-045": {
-      "kind": "button",
-      "text": "“Approve” accepts changed version or replacement folder; waits while working — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:217",
-      "to": "extensions.approve"
-    },
-    "EXT-046": {
-      "kind": "fact",
-      "text": "Title and optional shortened folder path on each row — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:349",
-      "to": "extensions.installed#row"
-    },
-    "EXT-047": {
-      "kind": "fact",
-      "text": "Optional status explanation — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:368",
-      "to": "extensions.installed#status"
-    },
-    "EXT-048": {
-      "kind": "control",
-      "text": "“Turn on {title}” if extension supports switching locally; disabled while busy. Installs on; enabling reports on and whether only new chats gain cards — saves: at once; kept: computer; src/components/ExtensionsSettings.tsx:356",
-      "to": "extensions.installed"
-    },
-    "EXT-049": {
-      "kind": "control",
-      "text": "“Let {title} link computers without asking” when available locally; disabled while busy. Permits adding or widening links including full access without a dialog — saves: at once; kept: computer; src/components/ExtensionsSettings.tsx:375",
-      "to": "extensions.link-trust"
-    },
-    "EXT-050": {
-      "kind": "state",
-      "text": "“Not Usable” offers removal only — saves: n/a; kept: computer; src/lib/extensions-settings.ts:39",
-      "to": "extensions.installed#not-usable"
-    },
-    "EXT-051": {
-      "kind": "state",
-      "text": "“Folder Not Found” offers choosing folder or removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:40",
-      "to": "extensions.installed#folder-not-found"
-    },
-    "EXT-052": {
-      "kind": "state",
-      "text": "“Needs a Newer Sova” offers updates or removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:41",
-      "to": "extensions.installed#needs-newer"
-    },
-    "EXT-053": {
-      "kind": "state",
-      "text": "“Waiting for You” offers review or removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:42",
-      "to": "extensions.installed#waiting"
-    },
-    "EXT-054": {
-      "kind": "state",
-      "text": "“Changed” offers review, log if program and removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:43",
-      "to": "extensions.installed#changed"
-    },
-    "EXT-055": {
-      "kind": "state",
-      "text": "“Off” offers removal only — saves: n/a; kept: computer; src/lib/extensions-settings.ts:44",
-      "to": "extensions.installed#off"
-    },
-    "EXT-056": {
-      "kind": "state",
-      "text": "“Stopped” offers start and log if program, also removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:45",
-      "to": "extensions.installed#stopped"
-    },
-    "EXT-057": {
-      "kind": "state",
-      "text": "“Starting” offers log if program and removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:46",
-      "to": "extensions.installed#starting"
-    },
-    "EXT-058": {
-      "kind": "state",
-      "text": "“Running” offers restart and log if program, also removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:47",
-      "to": "extensions.installed#running"
-    },
-    "EXT-059": {
-      "kind": "button",
-      "text": "“Review” opens current approval, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:390",
-      "to": "extensions.approve#open"
-    },
-    "EXT-060": {
-      "kind": "button",
-      "text": "“Start” starts stopped program, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:395",
-      "to": "extensions.program"
-    },
-    "EXT-061": {
-      "kind": "button",
-      "text": "“Restart Program” restarts running program, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:400",
-      "to": "extensions.program#restart"
-    },
-    "EXT-062": {
-      "kind": "button",
-      "text": "“View Log” toggles log lines, fetches on opening — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:405",
-      "to": "extensions.installed#log"
-    },
-    "EXT-063": {
-      "kind": "empty",
-      "text": "“Nothing in its log yet.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:431",
-      "to": "extensions.installed#log-empty"
-    },
-    "EXT-064": {
-      "kind": "button",
-      "text": "“Choose Folder” replaces missing folder through review; disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:410",
-      "to": "extensions.choose-folder"
-    },
-    "EXT-065": {
-      "kind": "button",
-      "text": "“Restart Sova” when restart available, otherwise “Open Updates”; goes to General — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:415",
-      "to": "extensions.installed#restart-sova"
-    },
-    "EXT-066": {
-      "kind": "warning",
-      "text": "Per-row error after failed action or log read — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:438",
-      "to": "extensions.installed#action-failed"
-    },
-    "EXT-067": {
-      "kind": "button",
-      "text": "“Remove” opens inline confirmation unless busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:420",
-      "to": "extensions.remove"
-    },
-    "EXT-068": {
-      "kind": "confirm",
-      "text": "“Remove {title}? Its program stops and its key stops working. Old cards say it's no longer installed. Your folder stays.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:442",
-      "to": "extensions.remove#confirm"
-    },
-    "EXT-069": {
-      "kind": "option",
-      "text": "“Also delete its data” unchecked initially, applied only on confirmation — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:443",
-      "to": "extensions.remove#delete-data"
-    },
-    "EXT-070": {
-      "kind": "button",
-      "text": "“Remove” confirms removal and optional deletion, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:446",
-      "to": "extensions.remove#confirm-button"
-    },
-    "EXT-071": {
-      "kind": "button",
-      "text": "“Keep” cancels removal — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:449",
-      "to": "extensions.remove#keep"
-    }
+    "EXT-001": { "kind": "way-in", "text": "Extensions tab or #/settings/extensions — saves: n/a; kept: computer; src/lib/settings-nav.ts:8", "to": "frame:extensions#way-in" },
+    "EXT-002": { "kind": "way-in", "text": "Missing extension page links to Extensions — saves: n/a; kept: computer; src/components/ExtensionView.tsx:297", "to": "frame:extensions#way-in" },
+    "EXT-003": { "kind": "fact", "text": "“On this computer, for every project and chat. Install only what you trust.” — saves: n/a; kept: computer; src/lib/extensions-settings.ts:7", "to": "frame:extensions#intro" },
+    "EXT-004": { "kind": "fact", "text": "When installed cards exist: new chats can use cards; open chats keep their original ones; page, chips and commands work immediately — saves: n/a; kept: computer; src/lib/extensions-settings.ts:8", "to": "extensions.installed#when-it-applies" },
+    "EXT-005": { "kind": "empty", "text": "“No extensions yet. Add one by choosing its folder.” — saves: n/a; kept: computer; src/lib/extensions-settings.ts:9", "to": "frame:extensions#empty" },
+    "EXT-006": { "kind": "warning", "text": "“Couldn't read the extension list.” with “Nothing was changed.” and reason if no previous data — saves: n/a; kept: computer; src/lib/extensions-settings.ts:10", "to": "frame:extensions#load-error" },
+    "EXT-007": { "kind": "state", "text": "“These extensions are on {computer}. To change them, open Sova on that computer.” Hides Add, local actions and switches — saves: n/a; kept: computer; src/lib/extensions-settings.ts:61", "to": "extensions.installed#other-computer" },
+    "EXT-008": { "kind": "state", "text": "List refreshes while open; no rows until first answer; state changes refresh the page’s extensions — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:462", "to": "frame:extensions#loading" },
+    "EXT-009": { "kind": "button", "text": "“Add Extension” opens folder selection — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:498", "to": "extensions.add#start" },
+    "EXT-010": { "kind": "warning", "text": "Review failure at list level shows the reason — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:510", "to": "extensions.add#review-failed" },
+    "EXT-011": { "kind": "fact", "text": "“On Other Computers” only if nonempty: title, optional “From {host}”, “Not Installed Here” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:522", "to": "extensions.installed#other-computers" },
+    "EXT-012": { "kind": "fact", "text": "Choose among folders on the computer running Sova — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:261", "to": "extensions.add#folder" },
+    "EXT-013": { "kind": "keyboard", "text": "Folder dialog contains focus; Escape closes it — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:254", "to": "extensions.add#folder-keys" },
+    "EXT-014": { "kind": "state", "text": "“Loading folders…” while fetching, otherwise folder contents or reported error — saves: n/a; kept: computer; src/components/FolderPicker.tsx:151", "to": "extensions.add#folder-loading" },
+    "EXT-015": { "kind": "button", "text": "Start at “Recent folders”, or open a breadcrumb ancestor, current path shown — saves: action; kept: computer; src/components/FolderPicker.tsx:255", "to": "extensions.add#folder-nav" },
+    "EXT-016": { "kind": "keyboard", "text": "Arrow movement and Home/End navigate folders; Escape leaves picker — saves: n/a; kept: computer; src/components/FolderPicker.tsx:187", "to": "extensions.add#folder-nav-keys" },
+    "EXT-017": { "kind": "button", "text": "“Choose Another Folder” reopens picker after selection — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:273", "to": "extensions.add#another-folder" },
+    "EXT-018": { "kind": "state", "text": "Successful inspection: “Found an extension: {name}” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:281", "to": "extensions.add#found" },
+    "EXT-019": { "kind": "warning", "text": "If folder is not usable, show inspection reason — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:281", "to": "extensions.add#not-usable" },
+    "EXT-020": { "kind": "button", "text": "“Cancel” leaves without installing — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:287", "to": "extensions.add#cancel" },
+    "EXT-021": { "kind": "button", "text": "“Review” only enabled after successful inspection; opens approval — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:298", "to": "extensions.add#review" },
+    "EXT-022": { "kind": "confirm", "text": "“Add {title}?” before installation — saves: n/a; kept: computer; src/lib/extensions-settings.ts:56", "to": "extensions.add#confirm" },
+    "EXT-023": { "kind": "confirm", "text": "“Approve {title}?” on an existing extension — saves: n/a; kept: computer; src/lib/extensions-settings.ts:56", "to": "extensions.approve#confirm" },
+    "EXT-024": { "kind": "confirm", "text": "“Use this folder for {title}?” after changing folders — saves: n/a; kept: computer; src/lib/extensions-settings.ts:56", "to": "extensions.choose-folder#confirm" },
+    "EXT-025": { "kind": "warning", "text": "“This extension changed, so it needs your approval again.” — saves: n/a; kept: computer; src/lib/extensions-settings.ts:13", "to": "extensions.approve#changed" },
+    "EXT-026": { "kind": "keyboard", "text": "Review keeps focus in dialog; Escape closes — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:85", "to": "extensions.approve#review-keys" },
+    "EXT-027": { "kind": "fact", "text": "Optional description; omit unrequested permissions and absent parts throughout — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:100", "to": "extensions.approve#description" },
+    "EXT-028": { "kind": "fact", "text": "“Folder” path when available — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:107", "to": "extensions.approve#folder" },
+    "EXT-029": { "kind": "warning", "text": "“It runs” lists program and arguments “on this computer, as you, with no sandbox.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:115", "to": "extensions.approve#runs" },
+    "EXT-030": { "kind": "warning", "text": "“Its page” uses Sova’s address, can do what you can including adding extensions — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:122", "to": "extensions.approve#page" },
+    "EXT-031": { "kind": "warning", "text": "“Its key” opens nearly all of Sova; calls recorded under extension’s name — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:128", "to": "extensions.approve#key" },
+    "EXT-032": { "kind": "fact", "text": "“Cards” requested — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:135", "to": "extensions.approve#cards" },
+    "EXT-033": { "kind": "fact", "text": "“Drawings” requested — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:143", "to": "extensions.approve#drawings" },
+    "EXT-034": { "kind": "fact", "text": "“Commands” offered — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:151", "to": "extensions.approve#commands" },
+    "EXT-035": { "kind": "fact", "text": "“Overseer” commands exposed to Overseer — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:159", "to": "extensions.approve#overseer" },
+    "EXT-036": { "kind": "fact", "text": "“Places” lists only requested additions to replies, session rows, home card, list, top of list or New Session — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:167", "to": "extensions.approve#places" },
+    "EXT-037": { "kind": "warning", "text": "“Chats” covers every conversation, title, tag, memory, attachment and helper’s work but not unsent drafts — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:176", "to": "extensions.approve#chats" },
+    "EXT-038": { "kind": "warning", "text": "“Records” covers who started chats and typed messages by computer, never sent to model — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:182", "to": "extensions.approve#records" },
+    "EXT-039": { "kind": "fact", "text": "“Rules” required and installed versions — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:189", "to": "extensions.approve#rules" },
+    "EXT-040": { "kind": "fact", "text": "“Left out” lists excluded capabilities — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:196", "to": "extensions.approve#left-out" },
+    "EXT-041": { "kind": "warning", "text": "Without service manager, stopped program returns when Sova starts, not at login — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:203", "to": "extensions.approve#no-service-manager" },
+    "EXT-042": { "kind": "warning", "text": "Approval error shown inline; changed since review requires inspection and approval again — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:207", "to": "extensions.approve#failed" },
+    "EXT-043": { "kind": "button", "text": "“Cancel” drops approval — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:214", "to": "extensions.approve#cancel" },
+    "EXT-044": { "kind": "button", "text": "“Install and Turn On” on first installation; disabled while working, refreshes list then announces on — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:217", "to": "extensions.add" },
+    "EXT-045": { "kind": "button", "text": "“Approve” accepts changed version or replacement folder; waits while working — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:217", "to": "extensions.approve" },
+    "EXT-046": { "kind": "fact", "text": "Title and optional shortened folder path on each row — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:349", "to": "extensions.installed#row" },
+    "EXT-047": { "kind": "fact", "text": "Optional status explanation — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:368", "to": "extensions.installed#status" },
+    "EXT-048": { "kind": "control", "text": "“Turn on {title}” if extension supports switching locally; disabled while busy. Installs on; enabling reports on and whether only new chats gain cards — saves: at once; kept: computer; src/components/ExtensionsSettings.tsx:356", "to": "extensions.installed" },
+    "EXT-049": { "kind": "control", "text": "“Let {title} link computers without asking” when available locally; disabled while busy. Permits adding or widening links including full access without a dialog — saves: at once; kept: computer; src/components/ExtensionsSettings.tsx:375", "to": "extensions.link-trust" },
+    "EXT-050": { "kind": "state", "text": "“Not Usable” offers removal only — saves: n/a; kept: computer; src/lib/extensions-settings.ts:39", "to": "extensions.installed#not-usable" },
+    "EXT-051": { "kind": "state", "text": "“Folder Not Found” offers choosing folder or removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:40", "to": "extensions.installed#folder-not-found" },
+    "EXT-052": { "kind": "state", "text": "“Needs a Newer Sova” offers updates or removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:41", "to": "extensions.installed#needs-newer" },
+    "EXT-053": { "kind": "state", "text": "“Waiting for You” offers review or removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:42", "to": "extensions.installed#waiting" },
+    "EXT-054": { "kind": "state", "text": "“Changed” offers review, log if program and removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:43", "to": "extensions.installed#changed" },
+    "EXT-055": { "kind": "state", "text": "“Off” offers removal only — saves: n/a; kept: computer; src/lib/extensions-settings.ts:44", "to": "extensions.installed#off" },
+    "EXT-056": { "kind": "state", "text": "“Stopped” offers start and log if program, also removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:45", "to": "extensions.installed#stopped" },
+    "EXT-057": { "kind": "state", "text": "“Starting” offers log if program and removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:46", "to": "extensions.installed#starting" },
+    "EXT-058": { "kind": "state", "text": "“Running” offers restart and log if program, also removal — saves: n/a; kept: computer; src/lib/extensions-settings.ts:47", "to": "extensions.installed#running" },
+    "EXT-059": { "kind": "button", "text": "“Review” opens current approval, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:390", "to": "extensions.approve#open" },
+    "EXT-060": { "kind": "button", "text": "“Start” starts stopped program, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:395", "to": "extensions.program" },
+    "EXT-061": { "kind": "button", "text": "“Restart Program” restarts running program, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:400", "to": "extensions.program#restart" },
+    "EXT-062": { "kind": "button", "text": "“View Log” toggles log lines, fetches on opening — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:405", "to": "extensions.installed#log" },
+    "EXT-063": { "kind": "empty", "text": "“Nothing in its log yet.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:431", "to": "extensions.installed#log-empty" },
+    "EXT-064": { "kind": "button", "text": "“Choose Folder” replaces missing folder through review; disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:410", "to": "extensions.choose-folder" },
+    "EXT-065": { "kind": "button", "text": "“Restart Sova” when restart available, otherwise “Open Updates”; goes to General — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:415", "to": "extensions.installed#restart-sova" },
+    "EXT-066": { "kind": "warning", "text": "Per-row error after failed action or log read — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:438", "to": "extensions.installed#action-failed" },
+    "EXT-067": { "kind": "button", "text": "“Remove” opens inline confirmation unless busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:420", "to": "extensions.remove" },
+    "EXT-068": { "kind": "confirm", "text": "“Remove {title}? Its program stops and its key stops working. Old cards say it's no longer installed. Your folder stays.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:442", "to": "extensions.remove#confirm" },
+    "EXT-069": { "kind": "option", "text": "“Also delete its data” unchecked initially, applied only on confirmation — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:443", "to": "extensions.remove#delete-data" },
+    "EXT-070": { "kind": "button", "text": "“Remove” confirms removal and optional deletion, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:446", "to": "extensions.remove#confirm-button" },
+    "EXT-071": { "kind": "button", "text": "“Keep” cancels removal — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:449", "to": "extensions.remove#keep" }
   },
   "dropped": {}
 }

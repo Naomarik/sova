@@ -2,96 +2,24 @@
   "screen": "alignment",
   "prefix": "ALN",
   "items": {
-    "ALN-001": {
-      "kind": "fact",
-      "text": "Intro: \"How the align mode plans with you.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:38",
-      "to": "frame:alignment#intro"
-    },
-    "ALN-002": {
-      "kind": "state",
-      "text": "One form, footer name \"Alignment\", written to two places at once; if one write fails after the other landed the save reads as partly saved — saves: footer; kept: computer; src/lib/alignment-draft.ts:42-70, :76",
-      "to": "frame:alignment#form"
-    },
-    "ALN-003": {
-      "kind": "state",
-      "text": "Every control is disabled while a save runs or before the settings have loaded — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:30",
-      "to": "frame:alignment#loading"
-    },
-    "ALN-004": {
-      "kind": "warning",
-      "text": "Can't read: \"Couldn't read the alignment settings.\" \"Nothing was changed.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:93",
-      "to": "frame:alignment#load-error"
-    },
-    "ALN-005": {
-      "kind": "warning",
-      "text": "Save failed: \"Couldn't save the change.\" + reason + \"Your saved setting is unchanged.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:96",
-      "to": "frame:alignment#save-error"
-    },
-    "ALN-006": {
-      "kind": "fact",
-      "text": "Closing line: \"A profile can set its own eagerness, writing style and visuals (Settings → Profiles, its Models part).\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:90",
-      "to": "alignment.eagerness#profiles"
-    },
-    "ALN-007": {
-      "kind": "control",
-      "text": "Choice \"Eagerness\", default Eager (a file with no value reads as Eager) — saves: footer; kept: computer, ~a/mode-align.json, synced when sync is on; reaches open chats at their next message; src/components/AlignmentSettings.tsx:42, src/lib/alignment-draft.ts:40, shared/sova-settings-reference.ts:81",
-      "to": "alignment.eagerness"
-    },
-    "ALN-008": {
-      "kind": "option",
-      "text": "\"Eager\": \"Opens an alignment card for any request that implies work, and leans toward asking first.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:31",
-      "to": "alignment.eagerness#eager"
-    },
-    "ALN-009": {
-      "kind": "option",
-      "text": "\"Careful\": \"Opens one when you want something changed; questions get their answer in chat.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:32",
-      "to": "alignment.eagerness#careful"
-    },
-    "ALN-010": {
-      "kind": "fact",
-      "text": "Hint: \"Either way, nothing is built until you confirm a card. Reaches open chats at their next message.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:49",
-      "to": "alignment.eagerness#applies"
-    },
-    "ALN-011": {
-      "kind": "control",
-      "text": "Choice \"Writing style\", default Project manager (a missing or broken file reads as Project manager) — saves: footer; kept: ~a/mode-align.json; reaches open chats at their next message; src/components/AlignmentSettings.tsx:54, pi-config/extensions/mode/align-settings.ts:102",
-      "to": "alignment.style"
-    },
-    "ALN-012": {
-      "kind": "option",
-      "text": "\"Project manager\": \"Screens, wording and behaviour only; no code. Technical detail folded into notes.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:24",
-      "to": "alignment.style#pm"
-    },
-    "ALN-013": {
-      "kind": "option",
-      "text": "\"Simplified\": \"Short sentences in everyday words, fewer items.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:25",
-      "to": "alignment.style#simplified"
-    },
-    "ALN-014": {
-      "kind": "option",
-      "text": "\"Technical\" (stored as \"default\"): \"Files, code and technical trade-offs in the plan.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:26",
-      "to": "alignment.style#technical"
-    },
-    "ALN-015": {
-      "kind": "fact",
-      "text": "Hint: \"Reaches open chats at their next message.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:61",
-      "to": "alignment.style#applies"
-    },
-    "ALN-016": {
-      "kind": "control",
-      "text": "Switch \"Draw when it helps\", default off; hint \"The align mode draws a wireframe or a flow on the alignment card when a picture explains faster than words. Applies to sessions you start after saving.\" — saves: footer; kept: ~a/mode-align.json; takes effect in sessions started after; src/components/AlignmentSettings.tsx:66",
-      "to": "alignment.visuals"
-    },
-    "ALN-017": {
-      "kind": "control",
-      "text": "Switch \"Adversarial review\", default off; hint \"In align sessions, a read-only reviewer checks the plan and the diff of risky work, at most once each per alignment. Applies to sessions you start after saving.\" — saves: footer; kept: computer, ~s/settings.json (alignment.review; an older file's Experimental value is read when it has none), synced when sync is on; takes effect in chats started after; src/components/AlignmentSettings.tsx:79, server/web-settings.ts:77, shared/sova-settings-reference.ts:82",
-      "to": "alignment.review"
-    },
-    "ALN-018": {
-      "kind": "button",
-      "text": "New in the rebuild, not on today's screen (design J's J-093, al_1 a16): \"Reset Alignment to Defaults\" stages Eagerness, Writing style and Draw when it helps back to their defaults; Adversarial review keeps its value; Save Changes writes them as any edit — saves: footer; kept: n/a; today: nothing (src/components/AlignmentSettings.tsx has no reset)",
-      "to": "alignment.reset"
-    }
+    "ALN-001": { "kind": "fact", "text": "Intro: \"How the align mode plans with you.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:38", "to": "frame:alignment#intro" },
+    "ALN-002": { "kind": "state", "text": "One form, footer name \"Alignment\", written to two places at once; if one write fails after the other landed the save reads as partly saved — saves: footer; kept: computer; src/lib/alignment-draft.ts:42-70, :76", "to": "frame:alignment#form" },
+    "ALN-003": { "kind": "state", "text": "Every control is disabled while a save runs or before the settings have loaded — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:30", "to": "frame:alignment#loading" },
+    "ALN-004": { "kind": "warning", "text": "Can't read: \"Couldn't read the alignment settings.\" \"Nothing was changed.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:93", "to": "frame:alignment#load-error" },
+    "ALN-005": { "kind": "warning", "text": "Save failed: \"Couldn't save the change.\" + reason + \"Your saved setting is unchanged.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:96", "to": "frame:alignment#save-error" },
+    "ALN-006": { "kind": "fact", "text": "Closing line: \"A profile can set its own eagerness, writing style and visuals (Settings → Profiles, its Models part).\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:90", "to": "alignment.eagerness#profiles" },
+    "ALN-007": { "kind": "control", "text": "Choice \"Eagerness\", default Eager (a file with no value reads as Eager) — saves: footer; kept: computer, ~a/mode-align.json, synced when sync is on; reaches open chats at their next message; src/components/AlignmentSettings.tsx:42, src/lib/alignment-draft.ts:40, shared/sova-settings-reference.ts:81", "to": "alignment.eagerness" },
+    "ALN-008": { "kind": "option", "text": "\"Eager\": \"Opens an alignment card for any request that implies work, and leans toward asking first.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:31", "to": "alignment.eagerness#eager" },
+    "ALN-009": { "kind": "option", "text": "\"Careful\": \"Opens one when you want something changed; questions get their answer in chat.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:32", "to": "alignment.eagerness#careful" },
+    "ALN-010": { "kind": "fact", "text": "Hint: \"Either way, nothing is built until you confirm a card. Reaches open chats at their next message.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:49", "to": "alignment.eagerness#applies" },
+    "ALN-011": { "kind": "control", "text": "Choice \"Writing style\", default Project manager (a missing or broken file reads as Project manager) — saves: footer; kept: ~a/mode-align.json; reaches open chats at their next message; src/components/AlignmentSettings.tsx:54, pi-config/extensions/mode/align-settings.ts:102", "to": "alignment.style" },
+    "ALN-012": { "kind": "option", "text": "\"Project manager\": \"Screens, wording and behaviour only; no code. Technical detail folded into notes.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:24", "to": "alignment.style#pm" },
+    "ALN-013": { "kind": "option", "text": "\"Simplified\": \"Short sentences in everyday words, fewer items.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:25", "to": "alignment.style#simplified" },
+    "ALN-014": { "kind": "option", "text": "\"Technical\" (stored as \"default\"): \"Files, code and technical trade-offs in the plan.\" — saves: footer; kept: same; src/lib/alignment-draft.ts:26", "to": "alignment.style#technical" },
+    "ALN-015": { "kind": "fact", "text": "Hint: \"Reaches open chats at their next message.\" — saves: n/a; kept: n/a; src/components/AlignmentSettings.tsx:61", "to": "alignment.style#applies" },
+    "ALN-016": { "kind": "control", "text": "Switch \"Draw when it helps\", default off; hint \"The align mode draws a wireframe or a flow on the alignment card when a picture explains faster than words. Applies to sessions you start after saving.\" — saves: footer; kept: ~a/mode-align.json; takes effect in sessions started after; src/components/AlignmentSettings.tsx:66", "to": "alignment.visuals" },
+    "ALN-017": { "kind": "control", "text": "Switch \"Adversarial review\", default off; hint \"In align sessions, a read-only reviewer checks the plan and the diff of risky work, at most once each per alignment. Applies to sessions you start after saving.\" — saves: footer; kept: computer, ~s/settings.json (alignment.review; an older file's Experimental value is read when it has none), synced when sync is on; takes effect in chats started after; src/components/AlignmentSettings.tsx:79, server/web-settings.ts:77, shared/sova-settings-reference.ts:82", "to": "alignment.review" },
+    "ALN-018": { "kind": "button", "text": "New in the rebuild, not on today's screen (design J's J-093, al_1 a16): \"Reset Alignment to Defaults\" stages Eagerness, Writing style and Draw when it helps back to their defaults; Adversarial review keeps its value; Save Changes writes them as any edit — saves: footer; kept: n/a; today: nothing (src/components/AlignmentSettings.tsx has no reset)", "to": "alignment.reset" }
   },
   "dropped": {}
 }

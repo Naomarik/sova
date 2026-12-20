@@ -2,221 +2,49 @@
   "screen": "decisions",
   "prefix": "DEC",
   "items": {
-    "DEC-001": {
-      "kind": "fact",
-      "text": "Heading \"Decisions\"; intro \"Sova can ask a small classifier about your sessions, for the features switched on below. Nothing is sent until Jev or a fallback model can answer.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:190-198",
-      "to": "frame:decisions#heading"
-    },
-    "DEC-002": {
-      "kind": "state",
-      "text": "One form, footer name \"Decisions\"; the Jev key is outside it and acts at once — saves: footer; kept: computer, ~s/decisions.json; takes effect at the next check; src/lib/decision-draft.ts:31, shared/sova-settings-reference.ts:87",
-      "to": "frame:decisions#form"
-    },
-    "DEC-003": {
-      "kind": "warning",
-      "text": "Can't load: \"Couldn't load the decision settings.\" \"Nothing was changed.\", button \"Try Again\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:200",
-      "to": "frame:decisions#load-error"
-    },
-    "DEC-004": {
-      "kind": "fact",
-      "text": "Privacy line: \"Each check sends a short, redacted excerpt of one session — at most its title, the last exchange, and recent tool names — to Jev (TypeSafe) or your fallback model; never whole transcripts, images, or files. The Overseer's own sessions are never checked.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:210",
-      "to": "frame:decisions#intro"
-    },
-    "DEC-005": {
-      "kind": "warning",
-      "text": "Save failed: \"Couldn't save the decision settings.\" + reason + \"Your saved settings are unchanged.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:447",
-      "to": "frame:decisions#save-error"
-    },
-    "DEC-006": {
-      "kind": "warning",
-      "text": "\"Saved, with notes.\" + notes that name no section, while nothing is unsaved — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:450",
-      "to": "frame:decisions#save-notes"
-    },
-    "DEC-007": {
-      "kind": "fact",
-      "text": "\"Stored in <path>. The key is stored separately, readable by you only.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:454",
-      "to": "frame:decisions#stored-in"
-    },
-    "DEC-008": {
-      "kind": "fact",
-      "text": "\"TypeSafe's classifier. Fast and cheap — about $0.0001 a check.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:218",
-      "to": "decisions.jev#about"
-    },
-    "DEC-009": {
-      "kind": "control",
-      "text": "Switch \"Use Jev\", default on — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:221, server/decide-settings.ts:21",
-      "to": "decisions.jev"
-    },
-    "DEC-010": {
-      "kind": "fact",
-      "text": "Jev's status chip, one of: \"Off\", \"No key\", \"Rejected\", \"Out of credit\", \"Paused\", \"Working\", \"Not checked\"; \"Checking\" while a key action runs — saves: n/a; kept: server; src/lib/decision-form.ts:215, src/components/DecisionSettings.tsx:224",
-      "to": "decisions.jev-status"
-    },
-    "DEC-011": {
-      "kind": "fact",
-      "text": "Jev's fact line: \"No key stored.\", \"Jev rejected this key. Replace it, or turn Jev off.\", \"Key ending <last 4> · checked <ago>.\", \"… · not checked yet.\", \"… · couldn't check it: <reason>.\" (with \" (from SOVA_JEV_KEY)\" for an environment key), \"Jev says this account is out of credit.\", \"<what failed>. Trying again in <time>.\"; \"Checking the key…\" while busy — saves: n/a; kept: server; src/lib/decision-form.ts:185-229",
-      "to": "decisions.jev-status"
-    },
-    "DEC-012": {
-      "kind": "state",
-      "text": "Key from the server's environment: \"The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.\" and only Test Decisions is offered — saves: n/a; kept: server environment; src/components/DecisionSettings.tsx:231",
-      "to": "decisions.jev-key#from-env"
-    },
-    "DEC-013": {
-      "kind": "control",
-      "text": "Password box \"Jev key\", placeholder \"Paste a key\"; shown when no key is stored or after Replace Key; problems \"Paste a key.\", \"A key has no spaces.\", \"That doesn't look like a Jev key.\" (20 to 512 characters) — saves: action; kept: computer, a separate file readable by the user only; src/components/DecisionSettings.tsx:268, src/lib/decision-form.ts:162",
-      "to": "decisions.jev-key"
-    },
-    "DEC-014": {
-      "kind": "keyboard",
-      "text": "Enter in the key box saves the key — saves: action; kept: n/a; src/components/DecisionSettings.tsx:283",
-      "to": "decisions.jev-key#enter"
-    },
-    "DEC-015": {
-      "kind": "button",
-      "text": "\"Save Key\" (\"Checking…\" while it runs): checks the key with Jev, then stores it; says \"Jev key saved.\" to screen readers — saves: action; kept: as above; src/components/DecisionSettings.tsx:103, :301",
-      "to": "decisions.save-key"
-    },
-    "DEC-016": {
-      "kind": "warning",
-      "text": "\"Jev didn't accept that key, so it wasn't saved.\" (+ Jev's message), or \"<reason> The key wasn't saved.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:110, :119",
-      "to": "decisions.jev-key#refused"
-    },
-    "DEC-017": {
-      "kind": "fact",
-      "text": "\"Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:306",
-      "to": "decisions.jev-key#about"
-    },
-    "DEC-018": {
-      "kind": "button",
-      "text": "\"Cancel\" beside the key box, only when a key is already stored: leaves the stored key — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:287",
-      "to": "decisions.jev-key#cancel"
-    },
-    "DEC-019": {
-      "kind": "button",
-      "text": "\"Replace Key\": shows the key box — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:244",
-      "to": "decisions.jev-key#replace"
-    },
-    "DEC-020": {
-      "kind": "button",
-      "text": "Button \"Remove Key\" (destructive): asks first; \"Removing…\" while removing; on failure \"<reason> The key is still stored.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:247",
-      "to": "decisions.remove-key"
-    },
-    "DEC-021": {
-      "kind": "confirm",
-      "text": "Inline: \"The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.\" with \"Cancel\" and \"Remove Key\"; says \"Jev key removed.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:254-262, :124",
-      "to": "decisions.remove-key#confirm"
-    },
-    "DEC-022": {
-      "kind": "button",
-      "text": "\"Test Decisions\" (\"Asking…\"): one canned check through the saved chain; disabled while it runs, while a save runs, or when nobody can answer — saves: action; kept: n/a; src/components/DecisionSettings.tsx:168",
-      "to": "decisions.test"
-    },
-    "DEC-023": {
-      "kind": "fact",
-      "text": "Test result: \"Answered by <who> in <seconds> s.\", \"Answered by <who> in <seconds> s, after <what failed>.\", or \"No answer. <what failed>. <message>.\"; failures in words (\"was rate-limited\", \"timed out\", \"was unreachable\", \"rejected the key\", \"was out of credit\", \"was overloaded\", \"had a server error\", \"gave an unusable answer\", \"was sent too much to read\", \"couldn't be used\", \"had no auth\", \"was asked a malformed question\") — saves: n/a; kept: n/a; src/lib/decision-form.ts:233-272",
-      "to": "decisions.test#result"
-    },
-    "DEC-024": {
-      "kind": "fact",
-      "text": "\"Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:324",
-      "to": "decisions.fallback#about"
-    },
-    "DEC-025": {
-      "kind": "control",
-      "text": "Choice \"Fallback model\", default None — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:335, server/decide-settings.ts:21",
-      "to": "decisions.fallback"
-    },
-    "DEC-026": {
-      "kind": "option",
-      "text": "\"None\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:339",
-      "to": "decisions.fallback#none"
-    },
-    "DEC-027": {
-      "kind": "option",
-      "text": "\"A model\": shows one worker row (Backend, Model, Effort), named by the Fallback model legend on the row — saves: footer; kept: same; src/components/DecisionSettings.tsx:340-358",
-      "to": "decisions.fallback#model"
-    },
-    "DEC-028": {
-      "kind": "warning",
-      "text": "\"Couldn't check which models are offered.\" \"Your saved choice stays, marked not verified.\", \"Check Again\" (only when a fallback is set) — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:327",
-      "to": "decisions.fallback#options-unchecked"
-    },
-    "DEC-029": {
-      "kind": "warning",
-      "text": "A fallback the server refused stays in its row with \"<reason> Your saved fallback model is unchanged.\" until changed — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:361",
-      "to": "decisions.fallback#refused"
-    },
-    "DEC-030": {
-      "kind": "warning",
-      "text": "Notes from the last save about the fallback, under its row — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:368",
-      "to": "decisions.fallback#notes"
-    },
-    "DEC-031": {
-      "kind": "button",
-      "text": "\"Suggested:\" then one button per suggestion this computer can run, \"Use <model> (<backend>)\"; disabled when it is already the choice; none while the lists load — saves: footer; kept: same; src/components/DecisionSettings.tsx:369, src/lib/decision-form.ts:284-300",
-      "to": "decisions.fallback#suggested"
-    },
-    "DEC-032": {
-      "kind": "fact",
-      "text": "Chain line: \"Asks <first>, then <second>.\" (a paused one reads \"(paused, retrying in <time>)\"), or \"Unavailable: Jev is off and no fallback model is set. Nothing is checked.\", or \"Unavailable: Jev can't answer (no key) and no fallback model is set. Nothing is checked until one of them can.\", or \"Unavailable: nothing can answer right now. Nothing is checked.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145, :274",
-      "to": "decisions.chain"
-    },
-    "DEC-033": {
-      "kind": "control",
-      "text": "Switch \"Flag sessions that need you\", default off; hint \"After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.\" — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:393",
-      "to": "decisions.attention"
-    },
-    "DEC-034": {
-      "kind": "control",
-      "text": "Switch \"Reconcile decisions\", on unless saved off; hint \"Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent.\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:401, shared/decisions.ts:232",
-      "to": "decisions.reconcile"
-    },
-    "DEC-035": {
-      "kind": "control",
-      "text": "Switch \"Label your messages\", default off; hint \"Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:409",
-      "to": "decisions.message-labels"
-    },
-    "DEC-036": {
-      "kind": "warning",
-      "text": "While a switch is on and nobody can answer, its hint is replaced by the \"Unavailable: …\" line in warning colour — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:175-186, src/lib/decision-form.ts:155",
-      "to": "decisions.chain#unavailable"
-    },
-    "DEC-037": {
-      "kind": "warning",
-      "text": "Notes from the last save about the features, shown only when the switches don't already say it — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:418",
-      "to": "frame:decisions#save-notes"
-    },
-    "DEC-038": {
-      "kind": "state",
-      "text": "A leftover saved \"tag sessions\" value (no switch on screen) still counts as a feature that is on for the \"Unavailable\" warning — saves: n/a; kept: ~s/decisions.json (features.tags); src/lib/decision-form.ts:156, server/decide-routes.ts:49",
-      "to": "retired:decisions:features.tags"
-    },
-    "DEC-039": {
-      "kind": "control",
-      "text": "Switch \"Never send TUI sessions\", default off; hint \"Sessions started in the pi terminal stay on this machine.\" — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:425",
-      "to": "decisions.never-send-tui"
-    },
-    "DEC-040": {
-      "kind": "control",
-      "text": "Text box \"Folders\", 3 rows, placeholder \"~/work/client\"; hint \"One per line. Sessions in these folders, and their subfolders, are never checked.\"; at most 100; each must start with / or ~/ ; problems \"That's <n> folders. Use at most 100.\" and \"\"<path>\" isn't a full path. Start it with / or ~/.\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:432, shared/decision-limits.ts",
-      "to": "decisions.exclusions"
-    },
-    "DEC-041": {
-      "kind": "state",
-      "text": "Edited fields preserved on reread, untouched fields follow newer choices — saves: footer; kept: computer; src/lib/decision-form.test.ts:75",
-      "to": "frame:decisions#form"
-    },
-    "DEC-042": {
-      "kind": "fact",
-      "text": "Chain line with Jev's key rejected and no fallback model: \"Unavailable: Jev can't answer (key rejected) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine",
-      "to": "decisions.chain"
-    },
-    "DEC-043": {
-      "kind": "fact",
-      "text": "Chain line with Jev not answering (out of credit, paused or an error) and no fallback model: \"Unavailable: Jev can't answer (not answering) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine",
-      "to": "decisions.chain"
-    }
+    "DEC-001": { "kind": "fact", "text": "Heading \"Decisions\"; intro \"Sova can ask a small classifier about your sessions, for the features switched on below. Nothing is sent until Jev or a fallback model can answer.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:190-198", "to": "frame:decisions#heading" },
+    "DEC-002": { "kind": "state", "text": "One form, footer name \"Decisions\"; the Jev key is outside it and acts at once — saves: footer; kept: computer, ~s/decisions.json; takes effect at the next check; src/lib/decision-draft.ts:31, shared/sova-settings-reference.ts:87", "to": "frame:decisions#form" },
+    "DEC-003": { "kind": "warning", "text": "Can't load: \"Couldn't load the decision settings.\" \"Nothing was changed.\", button \"Try Again\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:200", "to": "frame:decisions#load-error" },
+    "DEC-004": { "kind": "fact", "text": "Privacy line: \"Each check sends a short, redacted excerpt of one session — at most its title, the last exchange, and recent tool names — to Jev (TypeSafe) or your fallback model; never whole transcripts, images, or files. The Overseer's own sessions are never checked.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:210", "to": "frame:decisions#intro" },
+    "DEC-005": { "kind": "warning", "text": "Save failed: \"Couldn't save the decision settings.\" + reason + \"Your saved settings are unchanged.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:447", "to": "frame:decisions#save-error" },
+    "DEC-006": { "kind": "warning", "text": "\"Saved, with notes.\" + notes that name no section, while nothing is unsaved — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:450", "to": "frame:decisions#save-notes" },
+    "DEC-007": { "kind": "fact", "text": "\"Stored in <path>. The key is stored separately, readable by you only.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:454", "to": "frame:decisions#stored-in" },
+    "DEC-008": { "kind": "fact", "text": "\"TypeSafe's classifier. Fast and cheap — about $0.0001 a check.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:218", "to": "decisions.jev#about" },
+    "DEC-009": { "kind": "control", "text": "Switch \"Use Jev\", default on — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:221, server/decide-settings.ts:21", "to": "decisions.jev" },
+    "DEC-010": { "kind": "fact", "text": "Jev's status chip, one of: \"Off\", \"No key\", \"Rejected\", \"Out of credit\", \"Paused\", \"Working\", \"Not checked\"; \"Checking\" while a key action runs — saves: n/a; kept: server; src/lib/decision-form.ts:215, src/components/DecisionSettings.tsx:224", "to": "decisions.jev-status" },
+    "DEC-011": { "kind": "fact", "text": "Jev's fact line: \"No key stored.\", \"Jev rejected this key. Replace it, or turn Jev off.\", \"Key ending <last 4> · checked <ago>.\", \"… · not checked yet.\", \"… · couldn't check it: <reason>.\" (with \" (from SOVA_JEV_KEY)\" for an environment key), \"Jev says this account is out of credit.\", \"<what failed>. Trying again in <time>.\"; \"Checking the key…\" while busy — saves: n/a; kept: server; src/lib/decision-form.ts:185-229", "to": "decisions.jev-status" },
+    "DEC-012": { "kind": "state", "text": "Key from the server's environment: \"The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.\" and only Test Decisions is offered — saves: n/a; kept: server environment; src/components/DecisionSettings.tsx:231", "to": "decisions.jev-key#from-env" },
+    "DEC-013": { "kind": "control", "text": "Password box \"Jev key\", placeholder \"Paste a key\"; shown when no key is stored or after Replace Key; problems \"Paste a key.\", \"A key has no spaces.\", \"That doesn't look like a Jev key.\" (20 to 512 characters) — saves: action; kept: computer, a separate file readable by the user only; src/components/DecisionSettings.tsx:268, src/lib/decision-form.ts:162", "to": "decisions.jev-key" },
+    "DEC-014": { "kind": "keyboard", "text": "Enter in the key box saves the key — saves: action; kept: n/a; src/components/DecisionSettings.tsx:283", "to": "decisions.jev-key#enter" },
+    "DEC-015": { "kind": "button", "text": "\"Save Key\" (\"Checking…\" while it runs): checks the key with Jev, then stores it; says \"Jev key saved.\" to screen readers — saves: action; kept: as above; src/components/DecisionSettings.tsx:103, :301", "to": "decisions.save-key" },
+    "DEC-016": { "kind": "warning", "text": "\"Jev didn't accept that key, so it wasn't saved.\" (+ Jev's message), or \"<reason> The key wasn't saved.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:110, :119", "to": "decisions.jev-key#refused" },
+    "DEC-017": { "kind": "fact", "text": "\"Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:306", "to": "decisions.jev-key#about" },
+    "DEC-018": { "kind": "button", "text": "\"Cancel\" beside the key box, only when a key is already stored: leaves the stored key — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:287", "to": "decisions.jev-key#cancel" },
+    "DEC-019": { "kind": "button", "text": "\"Replace Key\": shows the key box — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:244", "to": "decisions.jev-key#replace" },
+    "DEC-020": { "kind": "button", "text": "Button \"Remove Key\" (destructive): asks first; \"Removing…\" while removing; on failure \"<reason> The key is still stored.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:247", "to": "decisions.remove-key" },
+    "DEC-021": { "kind": "confirm", "text": "Inline: \"The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.\" with \"Cancel\" and \"Remove Key\"; says \"Jev key removed.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:254-262, :124", "to": "decisions.remove-key#confirm" },
+    "DEC-022": { "kind": "button", "text": "\"Test Decisions\" (\"Asking…\"): one canned check through the saved chain; disabled while it runs, while a save runs, or when nobody can answer — saves: action; kept: n/a; src/components/DecisionSettings.tsx:168", "to": "decisions.test" },
+    "DEC-023": { "kind": "fact", "text": "Test result: \"Answered by <who> in <seconds> s.\", \"Answered by <who> in <seconds> s, after <what failed>.\", or \"No answer. <what failed>. <message>.\"; failures in words (\"was rate-limited\", \"timed out\", \"was unreachable\", \"rejected the key\", \"was out of credit\", \"was overloaded\", \"had a server error\", \"gave an unusable answer\", \"was sent too much to read\", \"couldn't be used\", \"had no auth\", \"was asked a malformed question\") — saves: n/a; kept: n/a; src/lib/decision-form.ts:233-272", "to": "decisions.test#result" },
+    "DEC-024": { "kind": "fact", "text": "\"Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.\" — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:324", "to": "decisions.fallback#about" },
+    "DEC-025": { "kind": "control", "text": "Choice \"Fallback model\", default None — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:335, server/decide-settings.ts:21", "to": "decisions.fallback" },
+    "DEC-026": { "kind": "option", "text": "\"None\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:339", "to": "decisions.fallback#none" },
+    "DEC-027": { "kind": "option", "text": "\"A model\": shows one worker row (Backend, Model, Effort), named by the Fallback model legend on the row — saves: footer; kept: same; src/components/DecisionSettings.tsx:340-358", "to": "decisions.fallback#model" },
+    "DEC-028": { "kind": "warning", "text": "\"Couldn't check which models are offered.\" \"Your saved choice stays, marked not verified.\", \"Check Again\" (only when a fallback is set) — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:327", "to": "decisions.fallback#options-unchecked" },
+    "DEC-029": { "kind": "warning", "text": "A fallback the server refused stays in its row with \"<reason> Your saved fallback model is unchanged.\" until changed — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:361", "to": "decisions.fallback#refused" },
+    "DEC-030": { "kind": "warning", "text": "Notes from the last save about the fallback, under its row — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:368", "to": "decisions.fallback#notes" },
+    "DEC-031": { "kind": "button", "text": "\"Suggested:\" then one button per suggestion this computer can run, \"Use <model> (<backend>)\"; disabled when it is already the choice; none while the lists load — saves: footer; kept: same; src/components/DecisionSettings.tsx:369, src/lib/decision-form.ts:284-300", "to": "decisions.fallback#suggested" },
+    "DEC-032": { "kind": "fact", "text": "Chain line: \"Asks <first>, then <second>.\" (a paused one reads \"(paused, retrying in <time>)\"), or \"Unavailable: Jev is off and no fallback model is set. Nothing is checked.\", or \"Unavailable: Jev can't answer (no key) and no fallback model is set. Nothing is checked until one of them can.\", or \"Unavailable: nothing can answer right now. Nothing is checked.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145, :274", "to": "decisions.chain" },
+    "DEC-033": { "kind": "control", "text": "Switch \"Flag sessions that need you\", default off; hint \"After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.\" — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:393", "to": "decisions.attention" },
+    "DEC-034": { "kind": "control", "text": "Switch \"Reconcile decisions\", on unless saved off; hint \"Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent.\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:401, shared/decisions.ts:232", "to": "decisions.reconcile" },
+    "DEC-035": { "kind": "control", "text": "Switch \"Label your messages\", default off; hint \"Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:409", "to": "decisions.message-labels" },
+    "DEC-036": { "kind": "warning", "text": "While a switch is on and nobody can answer, its hint is replaced by the \"Unavailable: …\" line in warning colour — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:175-186, src/lib/decision-form.ts:155", "to": "decisions.chain#unavailable" },
+    "DEC-037": { "kind": "warning", "text": "Notes from the last save about the features, shown only when the switches don't already say it — saves: n/a; kept: n/a; src/components/DecisionSettings.tsx:418", "to": "frame:decisions#save-notes" },
+    "DEC-038": { "kind": "state", "text": "A leftover saved \"tag sessions\" value (no switch on screen) still counts as a feature that is on for the \"Unavailable\" warning — saves: n/a; kept: ~s/decisions.json (features.tags); src/lib/decision-form.ts:156, server/decide-routes.ts:49", "to": "retired:decisions:features.tags" },
+    "DEC-039": { "kind": "control", "text": "Switch \"Never send TUI sessions\", default off; hint \"Sessions started in the pi terminal stay on this machine.\" — saves: footer; kept: ~s/decisions.json; src/components/DecisionSettings.tsx:425", "to": "decisions.never-send-tui" },
+    "DEC-040": { "kind": "control", "text": "Text box \"Folders\", 3 rows, placeholder \"~/work/client\"; hint \"One per line. Sessions in these folders, and their subfolders, are never checked.\"; at most 100; each must start with / or ~/ ; problems \"That's <n> folders. Use at most 100.\" and \"\"<path>\" isn't a full path. Start it with / or ~/.\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:432, shared/decision-limits.ts", "to": "decisions.exclusions" },
+    "DEC-041": { "kind": "state", "text": "Edited fields preserved on reread, untouched fields follow newer choices — saves: footer; kept: computer; src/lib/decision-form.test.ts:75", "to": "frame:decisions#form" },
+    "DEC-042": { "kind": "fact", "text": "Chain line with Jev's key rejected and no fallback model: \"Unavailable: Jev can't answer (key rejected) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine", "to": "decisions.chain" },
+    "DEC-043": { "kind": "fact", "text": "Chain line with Jev not answering (out of credit, paused or an error) and no fallback model: \"Unavailable: Jev can't answer (not answering) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine", "to": "decisions.chain" }
   },
   "dropped": {}
 }

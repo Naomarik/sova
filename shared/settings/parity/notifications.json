@@ -2,191 +2,43 @@
   "screen": "notifications",
   "prefix": "NOT",
   "items": {
-    "NOT-001": {
-      "kind": "way-in",
-      "text": "Notifications tab or #/settings/notifications — saves: n/a; kept: browser; src/lib/settings-nav.ts:8",
-      "to": "frame:notifications#way-in"
-    },
-    "NOT-002": {
-      "kind": "fact",
-      "text": "Can notify phone even with Sova closed. Devices and settings appear after load — saves: n/a; kept: computer; src/components/PushSettings.tsx:100",
-      "to": "frame:notifications#intro"
-    },
-    "NOT-003": {
-      "kind": "warning",
-      "text": "“Couldn't load the notification settings.” plus reason — saves: n/a; kept: computer; src/components/PushSettings.tsx:105",
-      "to": "frame:notifications#load-error"
-    },
-    "NOT-004": {
-      "kind": "button",
-      "text": "“Try Again” reloads notification settings — saves: action; kept: computer; src/components/PushSettings.tsx:107",
-      "to": "frame:notifications#load-error"
-    },
-    "NOT-005": {
-      "kind": "warning",
-      "text": "iPhone/iPad: add to Home Screen then open there to enable — saves: n/a; kept: browser; src/components/PushSettings.tsx:121",
-      "to": "notifications.enable-device#home-screen"
-    },
-    "NOT-006": {
-      "kind": "warning",
-      "text": "Insecure connection: needs https or localhost — saves: n/a; kept: browser; src/components/PushSettings.tsx:123",
-      "to": "notifications.enable-device#insecure"
-    },
-    "NOT-007": {
-      "kind": "warning",
-      "text": "Development server: needs built app and service worker — saves: n/a; kept: browser; src/components/PushSettings.tsx:125",
-      "to": "notifications.enable-device#dev-server"
-    },
-    "NOT-008": {
-      "kind": "warning",
-      "text": "“This browser can't receive push notifications.” when unsupported — saves: n/a; kept: browser; src/components/PushSettings.tsx:126",
-      "to": "notifications.enable-device#unsupported"
-    },
-    "NOT-009": {
-      "kind": "warning",
-      "text": "Browser blocking notifications: allow there before turning on — saves: n/a; kept: browser; src/components/PushSettings.tsx:133",
-      "to": "notifications.enable-device#blocked"
-    },
-    "NOT-010": {
-      "kind": "state",
-      "text": "“Off” “Not on for this device.” or “On” “On for this device.” — saves: n/a; kept: device; src/components/PushSettings.tsx:140",
-      "to": "notifications.this-device"
-    },
-    "NOT-011": {
-      "kind": "button",
-      "text": "“Enable on This Device” requests permission and subscribes, “Turning On…” while busy — saves: action; kept: device and computer; src/components/PushSettings.tsx:143",
-      "to": "notifications.enable-device"
-    },
-    "NOT-012": {
-      "kind": "button",
-      "text": "“Turn Off on This Device” unsubscribes, “Turning Off…” while busy — saves: action; kept: device and computer; src/components/PushSettings.tsx:152",
-      "to": "notifications.disable-device"
-    },
-    "NOT-013": {
-      "kind": "warning",
-      "text": "Action failure shows reason and refreshes subscriptions; other actions disabled while busy — saves: n/a; kept: computer; src/components/PushSettings.tsx:70",
-      "to": "notifications.enable-device#failed"
-    },
-    "NOT-014": {
-      "kind": "empty",
-      "text": "“No devices yet.” — saves: n/a; kept: computer; src/components/PushSettings.tsx:163",
-      "to": "frame:notifications#empty"
-    },
-    "NOT-015": {
-      "kind": "fact",
-      "text": "Device label, this-device marker, added time and last delivery when known — saves: n/a; kept: computer; src/components/PushSettings.tsx:170",
-      "to": "notifications.devices"
-    },
-    "NOT-016": {
-      "kind": "warning",
-      "text": "“Last try failed:” with error if latest attempt failed — saves: n/a; kept: computer; src/components/PushSettings.tsx:181",
-      "to": "notifications.devices#last-failed"
-    },
-    "NOT-017": {
-      "kind": "button",
-      "text": "“Remove” deletes selected subscription directly, also unsubscribes browser for this device — saves: action; kept: computer; src/components/PushSettings.tsx:188",
-      "to": "notifications.remove-device"
-    },
-    "NOT-018": {
-      "kind": "button",
-      "text": "“Send Test” to registered devices even if sending off. Disabled if busy/no devices; “Save a contact address first.” when missing. “Sending…” in progress — saves: action; kept: computer; src/components/PushSettings.tsx:209",
-      "to": "notifications.send-test"
-    },
-    "NOT-019": {
-      "kind": "state",
-      "text": "“Sent to {n} of {total} devices.” plus failures — saves: n/a; kept: computer; src/components/PushSettings.tsx:89",
-      "to": "notifications.send-test#result"
-    },
-    "NOT-020": {
-      "kind": "control",
-      "text": "“Send phone notifications” default on. Off disables normal sends, not Send Test. Form fields disabled while saving — saves: footer; kept: computer; src/components/PushSettings.tsx:237",
-      "to": "notifications.enabled"
-    },
-    "NOT-021": {
-      "kind": "control",
-      "text": "“Contact address” optional blank default, required to deliver; mailto or https URL, max 200 characters — saves: footer; kept: computer; src/components/PushSettings.tsx:246",
-      "to": "notifications.contact"
-    },
-    "NOT-022": {
-      "kind": "warning",
-      "text": "Invalid scheme, malformed URL, credentials, incomplete host or length beyond 200 individually explained — saves: n/a; kept: browser; shared/push-limits.ts:14",
-      "to": "notifications.contact#problems"
-    },
-    "NOT-023": {
-      "kind": "control",
-      "text": "“Needs input” on, dialog open — saves: footer; kept: computer; src/components/PushSettings.tsx:22",
-      "to": "notifications.needs-input"
-    },
-    "NOT-024": {
-      "kind": "control",
-      "text": "“Open questions” on, alignment waiting — saves: footer; kept: computer; src/components/PushSettings.tsx:23",
-      "to": "notifications.open-questions"
-    },
-    "NOT-025": {
-      "kind": "control",
-      "text": "“Error” on, last turn stopped in error — saves: footer; kept: computer; src/components/PushSettings.tsx:24",
-      "to": "notifications.error"
-    },
-    "NOT-026": {
-      "kind": "control",
-      "text": "“Baton” on, baton session waits for you — saves: footer; kept: computer; src/components/PushSettings.tsx:25",
-      "to": "notifications.baton"
-    },
-    "NOT-027": {
-      "kind": "control",
-      "text": "“Subagent error” off, helper ended in error — saves: footer; kept: computer; src/components/PushSettings.tsx:26",
-      "to": "notifications.worker-error"
-    },
-    "NOT-028": {
-      "kind": "control",
-      "text": "“Playbook needs you” on, proposed change to approve and merge — saves: footer; kept: computer; src/components/PushSettings.tsx:27",
-      "to": "notifications.playbook-review"
-    },
-    "NOT-029": {
-      "kind": "control",
-      "text": "“WhatsApp down” on, blocked, stopped, logged out or unreachable — saves: footer; kept: computer; src/components/PushSettings.tsx:28",
-      "to": "notifications.whatsapp-down"
-    },
-    "NOT-030": {
-      "kind": "control",
-      "text": "“App down” on, owner tells Project Assistant about outage — saves: footer; kept: computer; src/components/PushSettings.tsx:29",
-      "to": "notifications.owner-outage"
-    },
-    "NOT-031": {
-      "kind": "control",
-      "text": "“Quiet hours” off by default, server clock. Events in that period never sent, even later — saves: footer; kept: computer; src/components/PushSettings.tsx:282",
-      "to": "notifications.quiet-hours"
-    },
-    "NOT-032": {
-      "kind": "control",
-      "text": "“From” 24-hour start, default 22:00; disabled with quiet hours off — saves: footer; kept: computer; src/components/PushSettings.tsx:288",
-      "to": "notifications.quiet-hours"
-    },
-    "NOT-033": {
-      "kind": "control",
-      "text": "“To” 24-hour end, default 07:00; disabled with quiet hours off — saves: footer; kept: computer; src/components/PushSettings.tsx:289",
-      "to": "notifications.quiet-hours"
-    },
-    "NOT-034": {
-      "kind": "warning",
-      "text": "Both times required, cannot start and end at same time — saves: n/a; kept: browser; src/lib/push-draft.ts:53",
-      "to": "notifications.quiet-hours#problems"
-    },
-    "NOT-035": {
-      "kind": "warning",
-      "text": "“Couldn't save the notification settings.” reason, previous choices unchanged — saves: n/a; kept: computer; src/components/PushSettings.tsx:297",
-      "to": "frame:notifications#save-error"
-    },
-    "NOT-036": {
-      "kind": "fact",
-      "text": "“Stored in” path shortened to home — saves: n/a; kept: computer; src/components/PushSettings.tsx:300",
-      "to": "frame:notifications#stored-in"
-    },
-    "NOT-037": {
-      "kind": "state",
-      "text": "Incoming update retains user edits per notification kind, follows saved values for other kinds — saves: footer; kept: computer; src/lib/push-draft.test.ts:15",
-      "to": "frame:notifications#form"
-    }
+    "NOT-001": { "kind": "way-in", "text": "Notifications tab or #/settings/notifications — saves: n/a; kept: browser; src/lib/settings-nav.ts:8", "to": "frame:notifications#way-in" },
+    "NOT-002": { "kind": "fact", "text": "Can notify phone even with Sova closed. Devices and settings appear after load — saves: n/a; kept: computer; src/components/PushSettings.tsx:100", "to": "frame:notifications#intro" },
+    "NOT-003": { "kind": "warning", "text": "“Couldn't load the notification settings.” plus reason — saves: n/a; kept: computer; src/components/PushSettings.tsx:105", "to": "frame:notifications#load-error" },
+    "NOT-004": { "kind": "button", "text": "“Try Again” reloads notification settings — saves: action; kept: computer; src/components/PushSettings.tsx:107", "to": "frame:notifications#load-error" },
+    "NOT-005": { "kind": "warning", "text": "iPhone/iPad: add to Home Screen then open there to enable — saves: n/a; kept: browser; src/components/PushSettings.tsx:121", "to": "notifications.enable-device#home-screen" },
+    "NOT-006": { "kind": "warning", "text": "Insecure connection: needs https or localhost — saves: n/a; kept: browser; src/components/PushSettings.tsx:123", "to": "notifications.enable-device#insecure" },
+    "NOT-007": { "kind": "warning", "text": "Development server: needs built app and service worker — saves: n/a; kept: browser; src/components/PushSettings.tsx:125", "to": "notifications.enable-device#dev-server" },
+    "NOT-008": { "kind": "warning", "text": "“This browser can't receive push notifications.” when unsupported — saves: n/a; kept: browser; src/components/PushSettings.tsx:126", "to": "notifications.enable-device#unsupported" },
+    "NOT-009": { "kind": "warning", "text": "Browser blocking notifications: allow there before turning on — saves: n/a; kept: browser; src/components/PushSettings.tsx:133", "to": "notifications.enable-device#blocked" },
+    "NOT-010": { "kind": "state", "text": "“Off” “Not on for this device.” or “On” “On for this device.” — saves: n/a; kept: device; src/components/PushSettings.tsx:140", "to": "notifications.this-device" },
+    "NOT-011": { "kind": "button", "text": "“Enable on This Device” requests permission and subscribes, “Turning On…” while busy — saves: action; kept: device and computer; src/components/PushSettings.tsx:143", "to": "notifications.enable-device" },
+    "NOT-012": { "kind": "button", "text": "“Turn Off on This Device” unsubscribes, “Turning Off…” while busy — saves: action; kept: device and computer; src/components/PushSettings.tsx:152", "to": "notifications.disable-device" },
+    "NOT-013": { "kind": "warning", "text": "Action failure shows reason and refreshes subscriptions; other actions disabled while busy — saves: n/a; kept: computer; src/components/PushSettings.tsx:70", "to": "notifications.enable-device#failed" },
+    "NOT-014": { "kind": "empty", "text": "“No devices yet.” — saves: n/a; kept: computer; src/components/PushSettings.tsx:163", "to": "frame:notifications#empty" },
+    "NOT-015": { "kind": "fact", "text": "Device label, this-device marker, added time and last delivery when known — saves: n/a; kept: computer; src/components/PushSettings.tsx:170", "to": "notifications.devices" },
+    "NOT-016": { "kind": "warning", "text": "“Last try failed:” with error if latest attempt failed — saves: n/a; kept: computer; src/components/PushSettings.tsx:181", "to": "notifications.devices#last-failed" },
+    "NOT-017": { "kind": "button", "text": "“Remove” deletes selected subscription directly, also unsubscribes browser for this device — saves: action; kept: computer; src/components/PushSettings.tsx:188", "to": "notifications.remove-device" },
+    "NOT-018": { "kind": "button", "text": "“Send Test” to registered devices even if sending off. Disabled if busy/no devices; “Save a contact address first.” when missing. “Sending…” in progress — saves: action; kept: computer; src/components/PushSettings.tsx:209", "to": "notifications.send-test" },
+    "NOT-019": { "kind": "state", "text": "“Sent to {n} of {total} devices.” plus failures — saves: n/a; kept: computer; src/components/PushSettings.tsx:89", "to": "notifications.send-test#result" },
+    "NOT-020": { "kind": "control", "text": "“Send phone notifications” default on. Off disables normal sends, not Send Test. Form fields disabled while saving — saves: footer; kept: computer; src/components/PushSettings.tsx:237", "to": "notifications.enabled" },
+    "NOT-021": { "kind": "control", "text": "“Contact address” optional blank default, required to deliver; mailto or https URL, max 200 characters — saves: footer; kept: computer; src/components/PushSettings.tsx:246", "to": "notifications.contact" },
+    "NOT-022": { "kind": "warning", "text": "Invalid scheme, malformed URL, credentials, incomplete host or length beyond 200 individually explained — saves: n/a; kept: browser; shared/push-limits.ts:14", "to": "notifications.contact#problems" },
+    "NOT-023": { "kind": "control", "text": "“Needs input” on, dialog open — saves: footer; kept: computer; src/components/PushSettings.tsx:22", "to": "notifications.needs-input" },
+    "NOT-024": { "kind": "control", "text": "“Open questions” on, alignment waiting — saves: footer; kept: computer; src/components/PushSettings.tsx:23", "to": "notifications.open-questions" },
+    "NOT-025": { "kind": "control", "text": "“Error” on, last turn stopped in error — saves: footer; kept: computer; src/components/PushSettings.tsx:24", "to": "notifications.error" },
+    "NOT-026": { "kind": "control", "text": "“Baton” on, baton session waits for you — saves: footer; kept: computer; src/components/PushSettings.tsx:25", "to": "notifications.baton" },
+    "NOT-027": { "kind": "control", "text": "“Subagent error” off, helper ended in error — saves: footer; kept: computer; src/components/PushSettings.tsx:26", "to": "notifications.worker-error" },
+    "NOT-028": { "kind": "control", "text": "“Playbook needs you” on, proposed change to approve and merge — saves: footer; kept: computer; src/components/PushSettings.tsx:27", "to": "notifications.playbook-review" },
+    "NOT-029": { "kind": "control", "text": "“WhatsApp down” on, blocked, stopped, logged out or unreachable — saves: footer; kept: computer; src/components/PushSettings.tsx:28", "to": "notifications.whatsapp-down" },
+    "NOT-030": { "kind": "control", "text": "“App down” on, owner tells Project Assistant about outage — saves: footer; kept: computer; src/components/PushSettings.tsx:29", "to": "notifications.owner-outage" },
+    "NOT-031": { "kind": "control", "text": "“Quiet hours” off by default, server clock. Events in that period never sent, even later — saves: footer; kept: computer; src/components/PushSettings.tsx:282", "to": "notifications.quiet-hours" },
+    "NOT-032": { "kind": "control", "text": "“From” 24-hour start, default 22:00; disabled with quiet hours off — saves: footer; kept: computer; src/components/PushSettings.tsx:288", "to": "notifications.quiet-hours" },
+    "NOT-033": { "kind": "control", "text": "“To” 24-hour end, default 07:00; disabled with quiet hours off — saves: footer; kept: computer; src/components/PushSettings.tsx:289", "to": "notifications.quiet-hours" },
+    "NOT-034": { "kind": "warning", "text": "Both times required, cannot start and end at same time — saves: n/a; kept: browser; src/lib/push-draft.ts:53", "to": "notifications.quiet-hours#problems" },
+    "NOT-035": { "kind": "warning", "text": "“Couldn't save the notification settings.” reason, previous choices unchanged — saves: n/a; kept: computer; src/components/PushSettings.tsx:297", "to": "frame:notifications#save-error" },
+    "NOT-036": { "kind": "fact", "text": "“Stored in” path shortened to home — saves: n/a; kept: computer; src/components/PushSettings.tsx:300", "to": "frame:notifications#stored-in" },
+    "NOT-037": { "kind": "state", "text": "Incoming update retains user edits per notification kind, follows saved values for other kinds — saves: footer; kept: computer; src/lib/push-draft.test.ts:15", "to": "frame:notifications#form" }
   },
   "dropped": {}
 }

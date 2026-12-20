@@ -42,8 +42,16 @@ const gone = Object.keys(items).filter((id) => !seen.has(id) && !(all.dropped ??
 const known = new Set(docs.map(({ doc }) => doc.prefix));
 const orphan = Object.keys(items).filter((id) => !known.has(id.split("-")[0]));
 if (orphan.length) throw new Error(`no parity file for these prefixes: ${[...new Set(orphan.map((id) => id.split("-")[0]))].join(", ")}`);
+// One named item (or dropped decision) per line: wording and mapping changes stay one-line diffs.
+const inline = (value) => `{ ${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(", ")} }`;
+const entries = (record) => {
+  const rows = Object.entries(record);
+  if (!rows.length) return "{}";
+  return `{\n${rows.map(([k, v], i) => `    ${JSON.stringify(k)}: ${typeof v === "object" && v !== null ? inline(v) : JSON.stringify(v)}${i < rows.length - 1 ? "," : ""}`).join("\n")}\n  }`;
+};
+const render = (doc) => `{\n${Object.entries(doc).map(([k, v]) => `  ${JSON.stringify(k)}: ${k === "items" || k === "dropped" ? entries(v) : JSON.stringify(v)}`).join(",\n")}\n}\n`;
 for (const { name, doc } of docs) {
   const mine = Object.fromEntries(Object.entries(items).filter(([id]) => id.startsWith(`${doc.prefix}-`)).sort(([a], [b]) => a.localeCompare(b)));
-  writeFileSync(join(dir, name), `${JSON.stringify({ ...doc, items: mine }, null, 2)}\n`);
+  writeFileSync(join(dir, name), render({ ...doc, items: mine }));
 }
 console.log(`${Object.keys(items).length} items, ${added} new${gone.length ? `; no longer in the inventory (kept): ${gone.join(", ")}` : ""}`);

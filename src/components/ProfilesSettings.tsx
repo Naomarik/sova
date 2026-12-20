@@ -450,8 +450,6 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
               >
                 <summary
                   class="button button-sm button-ghost"
-                  role="button"
-                  tabIndex={0}
                   onClick={(e) => {
                     e.preventDefault();
                     setMore(!profilesMoreOpenNow());
@@ -556,6 +554,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
   });
   const listing = () => profilesListingNow();
   const options = () => profilesOptionsNow();
+  const unchecked = () => (props.copy as { unchecked?: { title: string; body: string; retry: string } } | undefined)?.unchecked;
   const shared = () => {
     const l = lib();
     if (!l) return null;
@@ -600,7 +599,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
               <span class="profile-model-muted">Not set</span>
             </Show>
             <Show when={isOpen(key)}>
-              <LazyRowDetails kind="delegate" form={form()} lib={lib()!} route={key} label={label} readOnly={readOnly()} />
+              <LazyRowDetails kind="delegate" form={form()} lib={lib()!} route={key} label={label} readOnly={readOnly()} unchecked={unchecked()} />
             </Show>
           </div>
         )}
@@ -612,7 +611,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       <RowToggle label={r.label} open={isOpen(r.id)} form={form()} onToggle={() => setOpen(r.id, !isOpen(r.id))} />
       <span class="profile-model-muted">{r.on ? "On" : r.off}</span>
       <Show when={isOpen(r.id)}>
-        <LazyRowDetails kind="review" form={form()} lib={lib()!} id={r.id} readOnly={readOnly()} />
+        <LazyRowDetails kind="review" form={form()} lib={lib()!} id={r.id} readOnly={readOnly()} unchecked={unchecked()} />
       </Show>
     </div>
   );
@@ -775,7 +774,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                       <div class="profile-model-row" classList={{ "is-open": isOpen(role) }} id={`profiles-row-${role}`}>
                         <RowToggle label={name} open={isOpen(role)} form={form()} onToggle={() => setOpen(role, !isOpen(role))} />
                         <Show when={isOpen(role)}>
-                          <LazyRowDetails kind="team" form={form()} lib={lib()!} role={role} label={name} readOnly={readOnly()} />
+                          <LazyRowDetails kind="team" form={form()} lib={lib()!} role={role} label={name} readOnly={readOnly()} unchecked={unchecked()} />
                         </Show>
                       </div>
                     );

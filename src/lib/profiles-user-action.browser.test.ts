@@ -41,9 +41,14 @@ after(() => {
 test("opening Profiles loads neither lazy chunk; each loads only after its click, or on mount at the Spec address, keeping focus and aria-expanded", async () => {
   assert.ok(STARTS_ADDRESS.includes("/section/starts") && SPEC_ADDRESS.includes("/section/spec"));
   const world = listingFixture();
+  let failNextOptions = false;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = raw.startsWith("http") ? new URL(raw).pathname + new URL(raw).search : raw;
+    if (failNextOptions && path === "/api/settings/delegate/options") {
+      failNextOptions = false;
+      throw new TypeError("Failed to fetch");
+    }
     return world.transport(path, init);
   }) as typeof fetch;
 
@@ -131,11 +136,21 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     assert.ok(planning, "the Planning row toggle is drawn");
     assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded before the toggle");
     assert.equal(planning!.props?.["aria-expanded"], false);
+    // The worker row's own live read fails once: its couldn't-check banner follows the read, and Check Again clears it.
+    failNextOptions = true;
     mouseClick(doc, planning!);
     await until("./profiles-worker-details loads after the Planning row toggle", () => lazy.workerDetailsNow() !== null);
     await until("the worker row is drawn", () => findAll(root, (n) => n.kind === "el" && String(n.props?.["data-item"] ?? "").startsWith("profiles.helpers#delegate-planning-primary:")).length > 0);
     assert.equal(planning!.props?.["aria-expanded"], true, "the row toggle keeps today's aria-expanded");
     assert.equal(doc.activeElement, planning, "focus stays on the row toggle after the chunk arrives");
+    const unchecked = () => findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === "profiles.helpers#delegate-planning-primary:mine#options-unchecked");
+    await until("the worker picker's couldn't-check banner follows its failed live read", () => unchecked().length > 0);
+    assert.ok(textOf(unchecked()[0]!).includes("Couldn't check which models are offered."), "the row banner says couldn't check");
+    const checkAgain = findAll(root, (n) => n.kind === "el" && n.tag === "button" && textOf(n).trim() === "Check Again")[0];
+    assert.ok(checkAgain, "Check Again is drawn in the row's banner");
+    mouseClick(doc, checkAgain!);
+    await until("Check Again clears the worker picker's banner after the read succeeds", () => unchecked().length === 0);
+    planning!.focus?.();
     // The worker picker still works on the first toggle: its model select loads the saved model and picks another.
     const workerModel = findAll(root, (n) => n.kind === "el" && n.tag === "select" && String(n.props?.["id"] ?? "").includes("delegate-planning-primary") && String(n.props?.["id"] ?? "").endsWith("-model"))[0];
     assert.ok(workerModel, "the worker picker's model select is drawn on the first toggle");

@@ -31,12 +31,16 @@ import {
   teamRolePart,
 } from "./profiles-worker-parts";
 
-export type WorkerDetailsProps =
-  | { kind: "delegate"; form: FormBinding<any>; lib: string; route: DelegateRouteKey; label: string; readOnly: boolean }
-  | { kind: "team"; form: FormBinding<any>; lib: string; role: "coordinator" | "monitor"; label: string; readOnly: boolean }
-  | { kind: "review"; form: FormBinding<any>; lib: string; id: "spec" | "reviewer"; readOnly: boolean };
+type UncheckedCopy = { title: string; body: string; retry: string };
+type WorkerDetailsBase = { form: FormBinding<any>; lib: string; readOnly: boolean; unchecked?: UncheckedCopy };
+export type WorkerDetailsProps = WorkerDetailsBase &
+  (
+    | { kind: "delegate"; route: DelegateRouteKey; label: string }
+    | { kind: "team"; role: "coordinator" | "monitor"; label: string }
+    | { kind: "review"; id: "spec" | "reviewer" }
+  );
 
-function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormBinding<any>; label?: string; fallback?: boolean; other?: WorkerChoice | null }) {
+function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormBinding<any>; label?: string; fallback?: boolean; other?: WorkerChoice | null; unchecked?: UncheckedCopy }) {
   const info = () => profilesDelegateSettingsNow();
   const choice = () => props.field.value() ?? null;
   const issue = () =>
@@ -50,7 +54,7 @@ function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormB
           {props.label}
         </span>
       </Show>
-      <ModelWorkerRow field={props.field as never} copy={{ picker: "worker" }} />
+      <ModelWorkerRow field={props.field as never} copy={{ picker: "worker", ...(props.unchecked ? { unchecked: props.unchecked } : {}) } as never} />
       <Show when={issue()}>
         {(i) => (
           <p class={`settings-delegate-issue settings-delegate-issue-${i().tone}`} data-item="profiles.helpers#row-problems">
@@ -85,9 +89,9 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
       <Show when={route()}>
         {(rt) => (
           <div class="profile-model-more">
-            <WorkerRow field={part((l) => delegatePrimaryPart(l, props.route)) as never} form={form()} label={rt().fallback ? "Primary" : props.label} />
+            <WorkerRow field={part((l) => delegatePrimaryPart(l, props.route)) as never} form={form()} label={rt().fallback ? "Primary" : props.label} unchecked={props.unchecked} />
             <Show when={rt().fallback}>
-              <WorkerRow field={part((l) => delegateFallbackPart(l, props.route)) as never} form={form()} label="Fallback" fallback other={rt().primary} />
+              <WorkerRow field={part((l) => delegateFallbackPart(l, props.route)) as never} form={form()} label="Fallback" fallback other={rt().primary} unchecked={props.unchecked} />
             </Show>
             {fallbackAction(rt().fallback, { kind: "delegate", route: props.route })}
           </div>
@@ -101,9 +105,9 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
       <Show when={teams()}>
         {(t) => (
           <div class="profile-model-more">
-            <WorkerRow field={part((l) => teamPrimaryPart(l, props.role)) as never} form={form()} label={props.label} />
+            <WorkerRow field={part((l) => teamPrimaryPart(l, props.role)) as never} form={form()} label={props.label} unchecked={props.unchecked} />
             <Show when={t()[props.role].fallback}>
-              <WorkerRow field={part((l) => teamFallbackPart(l, props.role)) as never} form={form()} label="Fallback" fallback />
+              <WorkerRow field={part((l) => teamFallbackPart(l, props.role)) as never} form={form()} label="Fallback" fallback unchecked={props.unchecked} />
             </Show>
             <Show when={props.role === "monitor"}>
               <div class="subagent-editor-sub">
@@ -166,9 +170,9 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
             ? "Without a fallback, the session writes the spec itself when the writer can't run."
             : "Without a fallback, the review is recorded incomplete when the reviewer can't run."}
         </p>
-        <WorkerRow field={part((l) => (props.id === "spec" ? specPrimaryPart(l) : reviewerPrimaryPart(l))) as never} form={form()} label={props.id === "spec" ? "Spec writer" : "Reviewer"} />
+        <WorkerRow field={part((l) => (props.id === "spec" ? specPrimaryPart(l) : reviewerPrimaryPart(l))) as never} form={form()} label={props.id === "spec" ? "Spec writer" : "Reviewer"} unchecked={props.unchecked} />
         <Show when={fallback()}>
-          <WorkerRow field={part((l) => (props.id === "spec" ? specFallbackPart(l) : reviewerFallbackPart(l))) as never} form={form()} label="Fallback" fallback />
+          <WorkerRow field={part((l) => (props.id === "spec" ? specFallbackPart(l) : reviewerFallbackPart(l))) as never} form={form()} label="Fallback" fallback unchecked={props.unchecked} />
         </Show>
         {fallbackAction(fallback() as WorkerChoice | null, { kind: "review", id: props.id })}
       </Show>

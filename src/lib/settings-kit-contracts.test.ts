@@ -395,6 +395,15 @@ export const MODEL_THINKING_FN: ModelThinkingCopy = { hint: () => "Applies when 
 export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
 // @ts-expect-error after names a view or fact, never a function
 export const ROW_AFTER_FN: RowCopy<number> = { after: () => "Now: 3 of 10 running." };
+// Item 66: a number row's repair on blur, with the sentence it announces (RowCopy.repairOnBlur, plain data).
+export const ROW_REPAIR: RowCopy<number> = { repairOnBlur: { announce: "Recent shows {n} sessions." } };
+export const ROW_REPAIR_NULL: RowCopy<number | null> = { repairOnBlur: { announce: "Recent shows {n} sessions." } };
+// @ts-expect-error repairOnBlur is only on a number row (a text has no count to repair)
+export const ROW_REPAIR_TEXT: RowCopy<string> = { repairOnBlur: { announce: "Recent shows {n} sessions." } };
+// @ts-expect-error the announcement is plain words, never a function
+export const ROW_REPAIR_FN: RowCopy<number> = { repairOnBlur: { announce: () => "Recent shows 5 sessions." } };
+// @ts-expect-error repairOnBlur needs its announce sentence
+export const ROW_REPAIR_NO_ANNOUNCE: RowCopy<number> = { repairOnBlur: {} };
 // Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
 export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
 // @ts-expect-error introView names a view, never a function

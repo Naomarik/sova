@@ -370,19 +370,18 @@ describe("part rows' errors (item 91)", () => {
     const out = html(() => rows.TextRow({ field: part as never }));
     const d = domOf(out);
     const input = d.one("input");
-    assert.equal(d.labelText(input), "Public address", "the label is the label alone");
-    assert.ok(d.byId("setting-public-links.gateway#url-changed"), "Changed stays drawn as separate text");
-    assert.equal(d.text(d.byId("setting-public-links.gateway#url-changed")!), "Changed");
+    const label = d.labelFor(input)!;
+    assert.equal(d.attr(label, "for"), d.attr(input, "id"), "the label's for names the box's rendered id");
+    assert.equal(d.text(label), "Public address", "the label is the label alone");
+    assert.equal(d.labelText(input), "Public address", "the box's accessible name is the label alone");
+    const changed = d.byId("setting-public-links.gateway#url-changed")!;
+    assert.equal(d.text(changed), "Changed", "Changed stays drawn as separate text");
     assert.ok(d.describedBy(input).includes("setting-public-links.gateway#url-changed"));
+    const inside = (root: unknown, node: unknown): boolean => root === node || ((root as { children?: unknown[] }).children ?? []).some((c) => inside(c, node));
+    assert.equal(inside(label, changed), false, "Changed stays outside the label");
+    assert.equal(label.children.every((c) => c.tag === "#text"), true, "the label carries its words alone");
     const { rowNameOf } = await import("./settings-kit/r1.test.helper");
     assert.equal(rowNameOf(out, out), "Public address", "R1 names the part row by its label alone");
-    // R1 pins it: with Changed back inside the label the name is "Public address Changed Changed", so the old markup is red.
-    const leaked = out.replace(
-      /<label class="field-label" for="([^"]+)">Public address<\/label>(<span class="chip row-changed"[\s\S]*?<\/span>\s*<span class="visually-hidden"[^>]*>Changed<\/span>)/,
-      '<label class="field-label" for="$1">Public address $2</label>',
-    );
-    assert.notEqual(leaked, out);
-    assert.equal(rowNameOf(leaked, leaked), "Public address Changed Changed");
   });
 });
 

@@ -144,3 +144,24 @@ test("item 70: pressing ∞ picks null through the field binding; pressing again
     cleanup();
   }
 });
+
+test("item 71: a number row's after slot draws the named view's text (or a bound fact's, marked by its id) inside <id>#after; a missing name throws", async () => {
+  const field = await bindForTest("overseer.running-at-once", { stored: 10 });
+  const forms = [field.form];
+  const out = html(() => numberRow.UnlimitedNumberRow({ field, copy: { after: "running-now" }, page: { forms, views: { "running-now": () => `Now: 3 of 10 running.` } } }));
+  assert.match(out, /<span class="row-after" data-item="overseer\.running-at-once#after">Now: 3 of 10 running\.<\/span>/, "the view's text is drawn in the after slot under its mark");
+  assert.match(out, /<div class="num-line"><input[^>]*><span class="row-after"/, "the after line sits beside the box in the num-line");
+  assert.equal(attr(out, "button", "class"), undefined, "no ∞ button without copy.unlimited");
+  // A bound fact draws its text under the fact's own mark inside the after slot; an unreadable fact draws nothing.
+  const { SETTINGS } = await import("../../shared/settings/index");
+  const fact = { decl: SETTINGS["overseer.running-now"], text: () => "3 running.", loading: () => false, error: () => null };
+  const factOut = html(() => numberRow.UnlimitedNumberRow({ field, copy: { after: "overseer.running-now" }, page: { forms, facts: { "overseer.running-now": fact } } }));
+  assert.match(factOut, /data-item="overseer\.running-at-once#after"><span data-item="overseer\.running-now">3 running\.<\/span><\/span>/);
+  const quietOut = html(() => numberRow.UnlimitedNumberRow({ field, copy: { after: "overseer.running-now" }, page: { forms, facts: { "overseer.running-now": { ...fact, text: () => null } } } }));
+  assert.match(quietOut, /data-item="overseer\.running-at-once#after"><\/span>/, "an unreadable fact draws no line");
+  assert.throws(
+    () => html(() => numberRow.UnlimitedNumberRow({ field, copy: { after: "nope" }, page: { forms, views: {} } })),
+    /settings kit: overseer's page names the view nope, which the screen doesn't draw/,
+    "a name the page draws neither throws naming it",
+  );
+});

@@ -364,6 +364,10 @@ export const ROW_UNLIMITED_TEXT: RowCopy<string | null> = { unlimited: { label: 
 export const ROW_UNLIMITED_MODEL: RowCopy<WorkerChoice | null> = { unlimited: { label: "Unlimited" } };
 // @ts-expect-error the button's words are plain data, never a function
 export const ROW_UNLIMITED_FN: RowCopy<number | null> = { unlimited: { label: () => "Unlimited" } };
+// Item 71 (change 65): a number row's live after line names a page view or fact (RowCopy.after, plain data).
+export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
+// @ts-expect-error after names a view or fact, never a function
+export const ROW_AFTER_FN: RowCopy<number> = { after: () => "Now: 3 of 10 running." };
 // Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
 export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
 // @ts-expect-error introView names a view, never a function

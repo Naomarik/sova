@@ -228,11 +228,12 @@ function Row(props: {
   offer?: OfferRead;
   drawers?: PageViewProps<Screen>["rowDrawers"];
   values?: (value: unknown) => Readonly<Record<string, string>>;
+  page?: RowDrawerProps["page"];
 }): JSX.Element {
   const kind = props.field.decl.kind;
-  if (kind === "model" || kind === "list" || (kind === "number" && props.copy?.unlimited)) {
+  if (kind === "model" || kind === "list" || (kind === "number" && (props.copy?.unlimited || props.copy?.after))) {
     const Drawer = drawerOf(props.drawers, (kind === "number" ? "number" : kind) as "model", props.field.decl.id) as unknown as Component<RowDrawerProps>;
-    return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} />;
+    return <Drawer field={props.field} copy={props.copy} offer={props.offer} values={props.values} page={props.page} />;
   }
   // Items 24, 142 (147): a choice drawn as a select or with its options from another setting's live value is the
   // screen's choice-select drawer; without it PageView throws, never a silent blank or card row.
@@ -241,7 +242,7 @@ function Row(props: {
     const optionsFrom = (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined;
     if (copy?.as === "select" || optionsFrom) {
       const Drawer = drawerOf(props.drawers, "select", props.field.decl.id) as unknown as Component<RowDrawerProps>;
-      return <Drawer field={props.field} copy={props.copy} values={props.values} />;
+      return <Drawer field={props.field} copy={props.copy} values={props.values} page={props.page} />;
     }
   }
   const p = props as never;
@@ -271,6 +272,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
         offer={props.view.offer}
         drawers={props.view.rowDrawers}
         values={props.view.values?.[item.row]}
+        page={props.view}
       />,
     );
   if ("fact" in item) {
@@ -398,7 +400,7 @@ function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
 const pageDecls = (view: PageViewProps<any>): Decl[] => view.forms.flatMap((f) => (f.spec.settings as readonly string[]).map((id) => f.field(id as SettingOnlyId).decl));
 
 /** One of the screen's views by name (item 59's suffix, item 74's intro, a view item): throws when the screen doesn't draw it. */
-function viewOf(screen: Screen, views: PageViewProps<any>["views"], name: string, forms: readonly FormBinding<any>[], reading: () => boolean): unknown {
+export function viewOf(screen: Screen, views: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>> | undefined, name: string, forms: readonly FormBinding<any>[], reading: () => boolean): unknown {
   const draw = views?.[name];
   if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${name}, which the screen doesn't draw`);
   return draw({ forms, reading });

@@ -12,7 +12,7 @@
  */
 import { createEffect, createSignal, Show, type JSX } from "solid-js";
 import type { FieldBinding, FoldDrawerProps, FoldSpec } from "../../../shared/settings-kit";
-import { fieldOf } from "./page";
+import { fieldOf, viewOf as pageViewOf } from "./page";
 
 type Itemish = { row?: string; editor?: string; settings?: readonly string[]; group?: unknown; items?: readonly Itemish[] };
 
@@ -64,11 +64,7 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   });
   const mounted = (): boolean => isOpen() || seen();
   /** One of the screen's views for this fold (its suffix or status view): throws when the screen doesn't draw it. */
-  const viewOf = (name: string): unknown => {
-    const draw = view.views?.[name];
-    if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${name}, which the screen doesn't draw`);
-    return draw({ forms: view.forms, reading: () => view.forms.some((f) => !f.loaded() && f.loadError() === null) });
-  };
+  const viewOf = (name: string): unknown => pageViewOf(screen, view.views, name, view.forms, () => view.forms.some((f) => !f.loaded() && f.loadError() === null));
   const bodyId = `fold-${screen}-${props.id.replace(/[^\w-]/g, "-")}`;
   const title = (): JSX.Element => (
     <>

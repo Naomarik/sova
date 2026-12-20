@@ -740,6 +740,13 @@ export type RowCopy<T> = {
    */
   hideLabel?: true;
   /**
+   * A number row's live line after the box (item 71, change 65): the name of one of the page's views (PageView's
+   * `views`) or bound facts (`facts`) drawn in the row's after slot inside `<id>#after` (Overseer's "Now: <running>
+   * of <limit> running."); the view reads the page's fact and the draft field value. A name the page draws neither
+   * throws at render naming it. Plain data, number rows only (rule test).
+   */
+  after?: string;
+  /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
    * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.
@@ -904,6 +911,11 @@ export interface RowDrawerProps {
   offer?: OfferRead;
   /** The page's template values for this row (PageView's `values[id]`, item 24). */
   values?: (value: unknown) => Readonly<Record<string, string>>;
+  /**
+   * The page as drawn: its forms, named views and bound facts (item 71, change 65: a number row's `copy.after` names
+   * a view or fact drawn in its after slot; the screen's NUMBER_ROW_DRAWER reads it, other drawers ignore it).
+   */
+  page?: { forms: readonly FormBinding<any>[]; views?: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>>; facts?: Readonly<Record<string, FactBinding>> };
 }
 /** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;

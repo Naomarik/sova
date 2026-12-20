@@ -1080,6 +1080,24 @@ test("item 156: R1 checks a composite edit action's button words against its dec
   ]);
 });
 
+test("item 160: R1 checks a declared edit variant draws its own label, and a variant the part declares", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { settingsList } = await import("../../shared/settings/index");
+  const decls = settingsList();
+  const btn = (mark: string, label: string, variant?: string) =>
+    `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}"${variant !== undefined ? ` data-edit-variant="${variant}"` : ""}>${label}</button></div>`;
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback", "remove")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "add")], decls), []);
+  // The drawn variant's label must be that variant's own label, not the other's.
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "remove")], decls), [
+    'profiles.helpers#fallback: named "Add Fallback", not the declared variant "remove" label "Remove Fallback"',
+  ]);
+  // A variant id the part doesn't declare is red.
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "bogus")], decls), [
+    'profiles.helpers#fallback: draws variant "bogus", not a declared variant of the part',
+  ]);
+});
+
 test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
   const { confirmProblems } = await import("./settings-kit/r1.test.helper");
   const { createActionPart } = await import("./settings-kit/actions");
@@ -1484,4 +1502,19 @@ test("item 75: R1 checks a section's head reset is drawn inside the section head
   ]);
   assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
   assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
+});
+
+test("item 71: R1 checks a number row's after mark carries the text of the view or fact it names", async () => {
+  const { afterProblems } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "overseer", sections: [{ id: "limits", items: [{ row: "overseer.running-at-once", copy: { after: "running-now" } }] }] } as never;
+  const row = '<div class="row-number" data-item="overseer.running-at-once"><input><span class="row-after" data-item="overseer.running-at-once#after">Now: 3 of 10 running.</span></div>';
+  const text = (name: string) => (name === "running-now" ? "Now: 3 of 10 running." : null);
+  assert.deepEqual(afterProblems("overseer", page, row, text), []);
+  assert.deepEqual(afterProblems("overseer", page, row.replace(' data-item="overseer.running-at-once#after"', ""), text), ["overseer.running-at-once: its after mark overseer.running-at-once#after isn't drawn"]);
+  assert.deepEqual(afterProblems("overseer", page, row.replace("3 of 10", "4 of 10"), text), ['overseer.running-at-once: its after mark doesn\'t carry the view\'s text "Now: 3 of 10 running." (drew "Now: 4 of 10 running.")']);
+  assert.deepEqual(afterProblems("overseer", page, row, () => null), ["overseer.running-at-once: names the after view or fact running-now, which the page doesn't draw"]);
+  const empty = '<div class="row-number" data-item="overseer.running-at-once"><input><span class="row-after" data-item="overseer.running-at-once#after"></span></div>';
+  assert.deepEqual(afterProblems("overseer", page, empty, () => ""), [], "a view that says nothing draws an empty after mark");
+  assert.deepEqual(afterProblems("overseer", page, row, () => ""), ['overseer.running-at-once: its after view said nothing, but the after mark draws "Now: 3 of 10 running."']);
+  assert.deepEqual(afterProblems("overseer", page, "", text), [], "a row not drawn in this state is checked in its own state");
 });

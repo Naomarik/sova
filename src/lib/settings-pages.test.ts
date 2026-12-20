@@ -251,6 +251,67 @@ test("item 75: hideLabel is true and only on a text row", () => {
   assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
 });
 
+/** Item 70: `unlimited` is only on a number row, with a non-blank label. */
+function unlimitedProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const u = (i.copy as { unlimited?: { label?: unknown } } | undefined)?.unlimited;
+    if (u === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for unlimited but it is a ${kind} (only a number row has ∞ Unlimited)`);
+    if (typeof u.label !== "string" || !u.label.trim()) bad.push(`${screen}: ${i.row}'s unlimited has no label`);
+  }
+  return bad;
+}
+
+test("item 70: unlimited is only on a number row, with a label", () => {
+  for (const s of SCREENS) assert.deepEqual(unlimitedProblems(s, pageOf(s)), [], `${s}: unlimited`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: "Unlimited: Notes each way, per pairing" } } }])), []);
+  assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.auto-resume", copy: { unlimited: { label: "Unlimited" } } }])).some((x) => x.includes("only a number row")));
+  assert.ok(unlimitedProblems("overseer", page([{ row: "overseer.pair-notes", copy: { unlimited: { label: " " } } }])).some((x) => x.includes("no label")));
+});
+
+/** Item 71: `after` is only on a number row and names a non-blank view or fact. */
+function afterCopyProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const after = (i.copy as { after?: unknown } | undefined)?.after;
+    if (after === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (kind !== "number") bad.push(`${screen}: ${i.row} asks for after but it is a ${kind} (only a number row takes an after view)`);
+    if (typeof after !== "string" || !after.trim()) bad.push(`${screen}: ${i.row}'s after names no view or fact`);
+  }
+  return bad;
+}
+
+test("item 71: after is only on a number row and names a view or fact", () => {
+  for (const s of SCREENS) assert.deepEqual(afterCopyProblems(s, pageOf(s)), [], `${s}: after`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: "running-now" } }])), []);
+  assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.auto-resume", copy: { after: "running-now" } }])).some((x) => x.includes("only a number row")));
+  assert.ok(afterCopyProblems("overseer", page([{ row: "overseer.running-at-once", copy: { after: " " } }])).some((x) => x.includes("names no view or fact")));
+});
+
+/** Item 74: a page gives at most one of intro and introView, and an introView is a non-blank view name. */
+function introViewProblems(screen: string, page: Page<Screen> & { introView?: unknown }): string[] {
+  const bad: string[] = [];
+  if (page.intro !== undefined && page.introView !== undefined) bad.push(`${screen}: the page gives both intro and introView`);
+  if (page.introView !== undefined && (typeof page.introView !== "string" || !page.introView.trim())) bad.push(`${screen}: the page's introView is blank`);
+  return bad;
+}
+
+test("item 74: a page gives at most one of intro and introView, and an introView is a non-blank name", () => {
+  for (const s of SCREENS) assert.deepEqual(introViewProblems(s, pageOf(s) as Page<Screen> & { introView?: unknown }), [], `${s}: introView`);
+  const fixture = (intro: unknown, introView: unknown) => ({ screen: "alignment", intro, introView, sections: [] }) as unknown as Page<Screen> & { introView?: unknown };
+  assert.deepEqual(introViewProblems("alignment", fixture("Hi.", undefined)), []);
+  assert.deepEqual(introViewProblems("alignment", fixture(undefined, "intro")), []);
+  assert.ok(introViewProblems("alignment", fixture("Hi.", "intro")).some((x) => x.includes("both intro and introView")));
+  assert.ok(introViewProblems("alignment", fixture(undefined, " ")).some((x) => x.includes("introView is blank")));
+});
+
 /** Item 75: a section's head reset names its screen's settings and a label; its mark, when given, is a reset mark. */
 function sectionResetProblems(screen: string, page: Page<Screen>): string[] {
   const bad: string[] = [];
@@ -281,7 +342,15 @@ test("item 75: a section's head reset names its own settings and a label, and it
 
 test("item 156: Profiles' composite edit actions are declared parts of its composites, with what each stages and Reset's save effect", () => {
   const partsOf = (id: string) => {
-    const d = declOf(id as never) as { parts?: readonly { key: string; label: string; variants?: readonly string[]; edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[] };
+    const d = declOf(id as never) as {
+      parts?: readonly {
+        key: string;
+        label: string;
+        variants?: readonly string[];
+        edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } };
+        editVariants?: readonly { id: string; label: string; edit: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[];
+      }[];
+    };
     return (d.parts ?? [])
       .filter((p) => p.edit !== undefined)
       .map((p) => ({
@@ -290,6 +359,16 @@ test("item 156: Profiles' composite edit actions are declared parts of its compo
         ...(p.variants !== undefined ? { variants: [...p.variants] } : {}),
         stages: [...p.edit!.stages],
         ...(p.edit!.effect !== undefined ? { effect: p.edit!.effect } : {}),
+        ...(p.editVariants !== undefined
+          ? {
+              editVariants: p.editVariants.map((v) => ({
+                id: v.id,
+                label: v.label,
+                stages: [...v.edit.stages],
+                ...(v.edit.effect !== undefined ? { effect: v.edit.effect } : {}),
+              })),
+            }
+          : {}),
       }));
   };
   assert.deepEqual(partsOf("profiles.yours"), [
@@ -304,7 +383,15 @@ test("item 156: Profiles' composite edit actions are declared parts of its compo
     { mark: "profiles.yours#delete", label: "Delete", stages: ["rows", "library"] },
   ]);
   assert.deepEqual(partsOf("profiles.helpers"), [
-    { mark: "profiles.helpers#fallback", label: "Add Fallback", variants: ["Remove Fallback"], stages: ["library"] },
+    {
+      mark: "profiles.helpers#fallback",
+      label: "Add Fallback",
+      stages: ["library"],
+      editVariants: [
+        { id: "add", label: "Add Fallback", stages: ["library"] },
+        { id: "remove", label: "Remove Fallback", stages: ["library"] },
+      ],
+    },
     { mark: "profiles.helpers#choose-helpers", label: "Choose Helpers", stages: ["rows", "library"] },
     { mark: "profiles.helpers#choose-models", label: "Choose Models", stages: ["library"] },
   ]);

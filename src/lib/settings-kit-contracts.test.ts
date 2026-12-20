@@ -3,9 +3,10 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelNoneSeed, type ModelRefPick, type ModelWords, type Page, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
-import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
+import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
+import type { CompositeEditButtonProps } from "../components/form/composite-edit";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -242,6 +243,36 @@ export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: 
 export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
+// Item 163: a switch-form none's seed (ModelNoneSeed): plain-data 101 templates filled from the row's values map,
+// staged when the switch turns on (Summaries' Fallback starts as fallbackFor(primary)); never on a cards none.
+export const NONE_SEED: ModelNoneSeed = { backend: "{backend}", model: "", effort: "" };
+export const ROW_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: NONE_SEED } };
+// @ts-expect-error a seed is plain data (a string template), never a function
+export const NONE_SEED_FN: ModelNoneSeed = { backend: (p: { backend: string }) => p.backend };
+// @ts-expect-error a seed's backend is a string template, never a number
+export const NONE_SEED_BAD_BACKEND: ModelNoneSeed = { backend: 1 };
+// Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
+// the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
+export const EDIT_PART_VARIANTS: ActionPartSpec = {
+  key: "fallback",
+  label: "Add Fallback",
+  edit: { stages: ["library"] },
+  editVariants: [
+    { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+    { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } },
+  ],
+};
+export const EDIT_VARIANT_SPEC: EditVariantSpec = { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } };
+export const EDIT_VARIANT_ID: EditVariantId = "remove";
+// @ts-expect-error a variant id is one of the declared ids (add, remove), never a misspelt one
+export const EDIT_VARIANT_ID_BAD: EditVariantId = "remvoe";
+// @ts-expect-error a variant's id is a declared variant id, never a misspelt one
+export const EDIT_VARIANT_BAD_ID: EditVariantSpec = { id: "remvoe", label: "Remove Fallback", edit: { stages: ["library"] } };
+// @ts-expect-error a variant carries its own declared staged change
+export const EDIT_VARIANT_NO_EDIT: EditVariantSpec = { id: "remove", label: "Remove Fallback" };
+export const EDIT_BUTTON_VARIANT: CompositeEditButtonProps["variant"] = "remove";
+// @ts-expect-error the screen passes a declared variant id: a misspelt one fails the type checker
+export const EDIT_BUTTON_VARIANT_BAD: CompositeEditButtonProps["variant"] = "remvoe";
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
 export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
 export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();
@@ -323,6 +354,24 @@ export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+// Item 70 (change 62): the ∞ Unlimited button's words on a number row whose setting may hold null (RowCopy.unlimited).
+export const ROW_UNLIMITED: RowCopy<number | null> = { unlimited: { label: "Unlimited: Notes each way, per pairing" } };
+// @ts-expect-error a number row that can't hold null has no Unlimited (a plain number)
+export const ROW_UNLIMITED_NUMBER: RowCopy<number> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error nor a text that may hold null
+export const ROW_UNLIMITED_TEXT: RowCopy<string | null> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error a model row that may hold none has no Unlimited either
+export const ROW_UNLIMITED_MODEL: RowCopy<WorkerChoice | null> = { unlimited: { label: "Unlimited" } };
+// @ts-expect-error the button's words are plain data, never a function
+export const ROW_UNLIMITED_FN: RowCopy<number | null> = { unlimited: { label: () => "Unlimited" } };
+// Item 71 (change 65): a number row's live after line names a page view or fact (RowCopy.after, plain data).
+export const ROW_AFTER: RowCopy<number> = { after: "running-now" };
+// @ts-expect-error after names a view or fact, never a function
+export const ROW_AFTER_FN: RowCopy<number> = { after: () => "Now: 3 of 10 running." };
+// Item 74 (change 61): a page's intro may be a view's text (Page.introView, a view name) instead of its `intro`.
+export const PAGE_INTRO_VIEW: Page<"alignment"> = { screen: "alignment", introView: "intro", sections: [] };
+// @ts-expect-error introView names a view, never a function
+export const PAGE_INTRO_VIEW_FN: Page<"alignment"> = { screen: "alignment", introView: () => "Hello.", sections: [] };
 // Item 75b (change 59): a section's head reset (Section.reset) names its screen's settings, its label and its mark.
 export const SECTION_RESET: Page<"alignment"> = {
   screen: "alignment",

@@ -41,7 +41,7 @@ import { liveDelegateOptions } from "../../lib/claude-catalog";
 import { sharedRead } from "./shared-read";
 import type { DelegateBackendId, DelegateOptions } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
-import type { ModelRefPick, ModelWords, OptionCopy, RowCopy, RowDrawer, RowProps } from "../../../shared/settings-kit";
+import type { ModelNoneSeed, ModelRefPick, ModelWords, OptionCopy, RowCopy, RowDrawer, RowProps } from "../../../shared/settings-kit";
 import { backendModels, effortSelectOptions, findListedModel, modelSelectOptions, sessionScoped, unlistedClaudeAlias, withModel, type DraftChoice, type SelectOption } from "../../lib/delegate-form";
 import { loadModels, modelByRef, modelList, thinkingLevelsFor } from "../../lib/models";
 import { refLabel, refLabels } from "../../lib/model-names";
@@ -601,13 +601,30 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
 }
 
 /**
+ * A switch-form none's seed filled from the row's values map (item 163), or undefined when it declares none: each
+ * field is a 101 template (`{backend}` from the screen's values map); `model` and `effort` left out are "". A missing
+ * placeholder throws naming the setting and the seed field.
+ */
+export function fillNoneSeed(id: string, seed: ModelNoneSeed | undefined, values: Readonly<Record<string, string>> | undefined): Record<string, string> | undefined {
+  if (seed === undefined) return undefined;
+  return {
+    backend: fillTemplate(id, seed.backend, values, "seed backend"),
+    model: fillTemplate(id, seed.model ?? "", values, "seed model"),
+    effort: fillTemplate(id, seed.effort ?? "", values, "seed effort"),
+  };
+}
+
+/**
  * Choosing "none" or a model in a row that may hold none (`copy.none`): `"none"` (the None card, or a switch turned
  * off) picks null when the draft holds a model, and stages nothing when it already holds none; `"some"` (the "A
  * model" card, or the switch turned on) starts choosing — the picker shows and the value stays null until a whole
- * model is picked, so no half-made value is ever staged. The row's switch on is `value !== null || choosing`.
+ * model is picked (with a declared switch `seed`, item 163, that filled choice is staged at once). The row's switch
+ * on is `value !== null || choosing`.
  */
-export function chooseNone(field: RowProps<unknown>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void): void {
+export function chooseNone(field: RowProps<unknown>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void, seed?: unknown): void {
   if (choice === "some") {
+    // Stage the seed before opening the picker, so its first draw reads the seeded backend.
+    if (seed !== undefined) field.pick(seed as never);
     setChoosing(true);
     return;
   }
@@ -642,6 +659,8 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   }
   const copy = () => props.copy as RowCopy<T> | undefined;
   const none = copy()?.none;
+  // Item 163: a none seed stages a worker choice { backend, model, effort }; it is refused on another picker at render.
+  if (none?.form === "switch" && none.seed !== undefined && picker !== "worker") throw new Error(`settings kit: ${id} names a none seed but is a ${picker} row: a seed is for a worker picker`);
   const [choosing, setChoosing] = createSignal(props.startChoosing === true);
   // Back to what is read (a discard or a landed save): the start-choosing state ends, so a row holding none shows off.
   let wasDirty = false;
@@ -668,7 +687,13 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked).
   const on = () => value() !== null || choosing();
   const showPicker = () => none === undefined || on();
-  const choose = (which: "none" | "some") => chooseNone(field as RowProps<unknown>["field"], which, setChoosing);
+  const choose = (which: "none" | "some") =>
+    chooseNone(
+      field as RowProps<unknown>["field"],
+      which,
+      setChoosing,
+      which === "some" ? fillNoneSeed(id, none?.form === "switch" ? none.seed : undefined, props.values?.(field.value() as T)) : undefined,
+    );
   // copy.unusable: the plain-data warning state (SUM-019), drawn under the row while the screen passes it.
   const unusable = () => copy()?.unusable;
   // copy.unchecked: the warn banner while the options list couldn't be read and the value isn't none.
@@ -868,6 +893,9 @@ export const MODEL_ROW_DRAWER: RowDrawer = (props) =>
     },
     get copy() {
       return props.copy;
+    },
+    get values() {
+      return props.values;
     },
     get optionsFailed() {
       return props.offer?.failed() === true;

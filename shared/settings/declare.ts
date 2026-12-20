@@ -237,6 +237,23 @@ export interface EditEffectSpec {
   body?: Readonly<Record<string, string | number | boolean>>;
 }
 
+/**
+ * The variant ids a composite edit part may declare (item 160): Profiles' fallback flips between adding one and
+ * removing one. A screen's `variant` prop/option is typed as this union, so a misspelt id fails the type checker.
+ */
+export const EDIT_VARIANT_IDS = ["add", "remove"] as const;
+export type EditVariantId = (typeof EDIT_VARIANT_IDS)[number];
+
+/** One declared variant of a composite edit part (item 160): its own id, label and declared staged change. */
+export interface EditVariantSpec {
+  /** The variant's id (one of EDIT_VARIANT_IDS), passed as CompositeEditButton's/`createEditPart`'s `variant`. */
+  id: EditVariantId;
+  /** Its visible label and accessible name (a plain-data template, 142's rule); blank refused. */
+  label: string;
+  /** Its own declared change: the composite keys it may change and any declared server effect (156's EditActionSpec). */
+  edit: EditActionSpec;
+}
+
 export interface ActionPartSpec {
   /** The part, after "#": the mark is `<id>#<key>`; unique on its declaration (`entry`, `revert`, `cancel`). */
   key: string;
@@ -271,6 +288,12 @@ export interface ActionPartSpec {
    * value): what it stages and the server effect it carries at save. Only on a composite setting's parts.
    */
   edit?: EditActionSpec;
+  /**
+   * Item 160: a composite edit part's declared variants — each its own id, its own label and its own declared change
+   * (stages and any effect). The screen passes `variant` to pick one; the part's own `label`/`edit` stay the default
+   * when none is passed. Only on an edit part (which must also carry `edit`). Plain data.
+   */
+  editVariants?: readonly EditVariantSpec[];
 }
 
 /** The looks a button or part may draw (base.css classes only). */
@@ -298,29 +321,44 @@ function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void
     if (p.size !== undefined && p.size !== "sm") throw new Error(`settings: ${id}'s part "${p.key}" says size: ${String(p.size)}: only size: "sm" is allowed`);
     if (p.look !== undefined && !(ACTION_PART_LOOKS as readonly string[]).includes(p.look)) throw new Error(`settings: ${id}'s part "${p.key}" says look: ${String(p.look)}: only ${ACTION_PART_LOOKS.join(", ")} are allowed`);
     if (p.find !== undefined && p.find !== false) throw new Error(`settings: ${id}'s part "${p.key}" says find: ${String(p.find)}: only find: false is allowed`);
-    if (p.edit !== undefined) editOk(id, p.key, p.edit);
+    if (p.editVariants !== undefined) {
+      if (p.edit === undefined) throw new Error(`settings: ${id}'s part "${p.key}" declares editVariants but no edit: variants belong to a composite edit part`);
+      if (!Array.isArray(p.editVariants) || p.editVariants.length === 0) throw new Error(`settings: ${id}'s edit part "${p.key}" names no variants`);
+      const ids = new Set<string>();
+      const labels = new Set<string>();
+      for (const v of p.editVariants) {
+        if (typeof v.id !== "string" || !(EDIT_VARIANT_IDS as readonly string[]).includes(v.id)) throw new Error(`settings: ${id}'s edit part "${p.key}" variant id "${String(v.id)}" isn't one of ${EDIT_VARIANT_IDS.join(", ")}`);
+        if (ids.has(v.id)) throw new Error(`settings: ${id}'s edit part "${p.key}" names variant "${v.id}" twice`);
+        ids.add(v.id);
+        if (typeof v.label !== "string" || !v.label.trim()) throw new Error(`settings: ${id}'s edit part "${p.key}" variant "${v.id}" has no label`);
+        if (labels.has(v.label)) throw new Error(`settings: ${id}'s edit part "${p.key}" names variant label "${v.label}" twice`);
+        labels.add(v.label);
+        editOk(id, `edit part "${p.key}" variant "${v.id}"`, v.edit);
+      }
+    }
+    if (p.edit !== undefined) editOk(id, `edit part "${p.key}"`, p.edit);
   }
 }
 
 /** A composite edit action's declared change (item 156): its stages and its declared server effect, plain data. */
-function editOk(id: string, key: string, edit: EditActionSpec): void {
-  if (!Array.isArray(edit.stages) || edit.stages.length === 0) throw new Error(`settings: ${id}'s edit part "${key}" names no stages (the composite keys its press changes)`);
+function editOk(id: string, what: string, edit: EditActionSpec): void {
+  if (!Array.isArray(edit.stages) || edit.stages.length === 0) throw new Error(`settings: ${id}'s ${what} names no stages (the composite keys its press changes)`);
   const seen = new Set<string>();
   for (const k of edit.stages) {
-    if (typeof k !== "string" || !k.trim() || k !== k.trim() || /[{}]/.test(k)) throw new Error(`settings: ${id}'s edit part "${key}" stages "${String(k)}": give a composite key or "*"`);
-    if (seen.has(k)) throw new Error(`settings: ${id}'s edit part "${key}" names stage "${k}" twice`);
+    if (typeof k !== "string" || !k.trim() || k !== k.trim() || /[{}]/.test(k)) throw new Error(`settings: ${id}'s ${what} stages "${String(k)}": give a composite key or "*"`);
+    if (seen.has(k)) throw new Error(`settings: ${id}'s ${what} names stage "${k}" twice`);
     seen.add(k);
   }
   const effect = edit.effect;
   if (effect === undefined) return;
-  if (typeof effect.route !== "string" || !effect.route.startsWith("/") || /\s/.test(effect.route)) throw new Error(`settings: ${id}'s edit part "${key}" effect route "${String(effect.route)}" needs a path starting with /`);
-  if (effect.method !== undefined && effect.method !== "POST" && effect.method !== "PUT") throw new Error(`settings: ${id}'s edit part "${key}" effect method "${String(effect.method)}": only POST or PUT is allowed`);
+  if (typeof effect.route !== "string" || !effect.route.startsWith("/") || /\s/.test(effect.route)) throw new Error(`settings: ${id}'s ${what} effect route "${String(effect.route)}" needs a path starting with /`);
+  if (effect.method !== undefined && effect.method !== "POST" && effect.method !== "PUT") throw new Error(`settings: ${id}'s ${what} effect method "${String(effect.method)}": only POST or PUT is allowed`);
   if (effect.body === undefined) return;
-  if (!effect.body || typeof effect.body !== "object" || Array.isArray(effect.body)) throw new Error(`settings: ${id}'s edit part "${key}" effect body needs a plain object`);
+  if (!effect.body || typeof effect.body !== "object" || Array.isArray(effect.body)) throw new Error(`settings: ${id}'s ${what} effect body needs a plain object`);
   for (const [k, v] of Object.entries(effect.body)) {
-    if (!k.trim()) throw new Error(`settings: ${id}'s edit part "${key}" effect body has a blank key`);
-    if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") throw new Error(`settings: ${id}'s edit part "${key}" effect body "${k}" must be plain data (string, number or boolean)`);
-    if (typeof v === "string" && v === "") throw new Error(`settings: ${id}'s edit part "${key}" effect body "${k}" is blank`);
+    if (!k.trim()) throw new Error(`settings: ${id}'s ${what} effect body has a blank key`);
+    if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") throw new Error(`settings: ${id}'s ${what} effect body "${k}" must be plain data (string, number or boolean)`);
+    if (typeof v === "string" && v === "") throw new Error(`settings: ${id}'s ${what} effect body "${k}" is blank`);
   }
 }
 
@@ -595,7 +633,7 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
   partsOk(spec.id, spec.parts);
   // Item 156: an edit part stages a draft change of a composite setting's value; a plain setting's parts are actions' runs.
-  if (spec.parts?.some((p) => p.edit !== undefined) && spec.kind !== "composite") throw new Error(`settings: ${spec.id} has an edit part but is a ${spec.kind}: edit parts belong to a composite setting`);
+  if (spec.parts?.some((p) => p.edit !== undefined || p.editVariants !== undefined) && spec.kind !== "composite") throw new Error(`settings: ${spec.id} has an edit part but is a ${spec.kind}: edit parts belong to a composite setting`);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
 

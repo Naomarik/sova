@@ -125,8 +125,11 @@ export function ModelRowShell<T>(props: ModelRowShellProps<T>): JSX.Element {
   const ctl = () => controlOff(field);
   const describedBy = rowDescribedBy(field, fid, why);
   const value = () => field.value() as unknown;
-  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked).
-  const on = () => value() !== null || choosing();
+  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked). While the
+  // form still reads, the value is undefined (item 170): the none control draws unchecked / None with the picker
+  // hidden, matching master (no fallback control before the read lands: SummarizerSettings.tsx:139,154;
+  // SessionTitleSettings.tsx:99,147).
+  const on = () => (value() !== undefined && value() !== null) || choosing();
   const showPicker = () => none === undefined || on();
   const choose = (which: "none" | "some") =>
     chooseNone(

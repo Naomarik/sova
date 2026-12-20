@@ -52,6 +52,28 @@ function turnedOffByPolicy(policy: ModelPolicy | null, backend: DelegateBackendI
 }
 
 /**
+ * A worker row's Backends in the screen's plain-data order (item 165, copy.words.backends): the ids it names first in
+ * that order, then any other backend the server lists in the server's order; left out, the server's order. Each keeps
+ * the server's label.
+ */
+function orderedBackends(
+  list: readonly { id: DelegateBackendId; label: string }[],
+  words: ModelWords | undefined,
+): { value: DelegateBackendId; label: string }[] {
+  const options = list.map((b) => ({ value: b.id, label: b.label }));
+  const order = words?.backends;
+  if (!order?.length) return options;
+  const rank = (id: string) => {
+    const i = order.indexOf(id);
+    return i < 0 ? order.length : i;
+  };
+  return options
+    .map((o, i) => [o, i] as const)
+    .sort((a, b) => rank(a[0].value) - rank(b[0].value) || a[1] - b[1])
+    .map(([o]) => o);
+}
+
+/**
  * A background offer's model options (item 61; today's Summaries words and labels, src/lib/summarizer-form.ts
  * summarizerModelOptions): the models a background job may run on (Antigravity's left out), marked " — turned off"
  * by the global model policy only — never Delegate's subagent `denied` — and a stored model the list doesn't hold
@@ -165,12 +187,13 @@ function WorkerPicker(props: {
    * own list minus Claude Opus 5. */
   const offerOptions = () => (background ? forBackgroundJobs(options()) : overseer ? explorerOfferOptions(options()) : options());
   const info = () => ({ backends: delegateBackends() ?? [] });
+  const backends = () => orderedBackends(info().backends, props.words);
   const word = <K extends keyof ModelWords>(key: K, fallback: string): string => (props.words?.[key] as string | undefined) ?? fallback;
   // With Effort, browsing stays local until a whole choice is picked: a backend or an effort alone stages nothing.
   // Without it (effort: false, item 61), a backend change picks { backend, model: "" } at once (the model blanks).
   const [browsingBackend, setBrowsingBackend] = createSignal<string | null>(null);
   const [browsingEffort, setBrowsingEffort] = createSignal<string | null>(null);
-  const backend = () => browsingBackend() ?? value()?.backend ?? (info().backends[0]?.id ?? "claude-code");
+  const backend = () => browsingBackend() ?? value()?.backend ?? (backends()[0]?.value ?? "claude-code");
   const model = () => value()?.model ?? "";
   const effort = () => (noEffort ? "" : (browsingEffort() ?? value()?.effort ?? ""));
   const choice = (): DraftChoice => ({ backend: backend() as DelegateBackendId, model: model(), effort: effort() });
@@ -201,7 +224,7 @@ function WorkerPicker(props: {
         describedBy={props.describedBy}
         label="Backend"
         value={choice().backend}
-        options={info().backends.map((b) => ({ value: b.id, label: b.label }))}
+        options={backends()}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
         onChange={(v) => {

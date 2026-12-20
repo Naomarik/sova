@@ -323,6 +323,11 @@ export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WO
 export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
 // @ts-expect-error a ref row's words are plain text, never a function
 export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+// Item 165 (contract field): a worker row's plain-data backend order (copy.words.backends), e.g. master's summary
+// line [claude-code, pi] (SummarizerSettings.tsx BACKENDS).
+export const MODEL_WORDS_BACKENDS: ModelWords = { choose: "Choose a model", backends: ["claude-code", "pi"] };
+// @ts-expect-error backends are plain backend ids (strings)
+export const MODEL_WORDS_BACKENDS_BAD: ModelWords = { backends: [1] };
 
 // Item 61: a worker picker without Effort (`effort: false`) and its background offer (`offer: "background"`), with the
 // screen's plain-data words (turnedOff for a model the global policy turned off; notVerified/notOffered/choose/checking).

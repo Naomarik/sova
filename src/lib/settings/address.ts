@@ -74,6 +74,14 @@ export interface AddressOptions {
 const SECTION_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** `#/settings/merge-queue/<project id>`: project ids are `prj_` and never the reserved word `section`. */
 const PROJECT_ID = /^prj_[A-Za-z0-9_-]+$/;
+/** The screen a project's queue link opens, its hash prefix, its form and a concrete example id. */
+const PROJECT_SCREEN: Screen = "merge-queue";
+const PROJECT_PREFIX = `#/settings/${PROJECT_SCREEN}/`;
+const PROJECT_FORM = `${PROJECT_PREFIX}<prj_…>`;
+const PROJECT_EXAMPLE_ID = "prj_0";
+/** The screen an account provider's tab opens and its hash prefix: `#/settings/accounts/<provider>`. */
+const ACCOUNT_SCREEN: Screen = "accounts";
+const ACCOUNT_PREFIX = `#/settings/${ACCOUNT_SCREEN}/`;
 /** The words a screen shows for a `/section…` tail that is not a section id: fixed, never the link's text. */
 const INVALID_SECTION_REASON = "That section link isn't valid. This screen is open instead.";
 /** The words a screen shows for a section id its page list does not have: fixed, never the link's text. */
@@ -101,12 +109,12 @@ export function parseSettingsAddress(hash: string, opts: AddressOptions): Parsed
     return parts.length === 3 && id !== undefined && SECTION_ID.test(id) ? { screen, section: id } : { screen, section: null, invalidSection: true };
   }
   // #/settings/merge-queue/<prj_…>
-  if (parts.length === 2 && parts[0] === "merge-queue" && PROJECT_ID.test(parts[1]!)) {
-    return { screen: "merge-queue", section: null, project: parts[1]! };
+  if (parts.length === 2 && parts[0] === PROJECT_SCREEN && PROJECT_ID.test(parts[1]!)) {
+    return { screen: PROJECT_SCREEN, section: null, project: parts[1]! };
   }
   // #/settings/accounts/<provider>
-  if (parts.length === 2 && parts[0] === "accounts" && opts.accounts.includes(parts[1]!)) {
-    return { screen: "accounts", section: null, account: parts[1]! };
+  if (parts.length === 2 && parts[0] === ACCOUNT_SCREEN && opts.accounts.includes(parts[1]!)) {
+    return { screen: ACCOUNT_SCREEN, section: null, account: parts[1]! };
   }
   return null;
 }
@@ -136,4 +144,44 @@ export function resolveSettingsAddress(hash: string, sections: SectionsOf, opts:
   if (entry.hidden) return stop(entry.reason ?? "That section is hidden right now.");
   if (entry.unavailable) return stop(entry.reason ?? "That section isn't available here.");
   return parsed;
+}
+
+/** One screen-qualified address the router opens besides a plain screen and its sections, with a concrete example hash
+    the parser opens. `form` is how the size guard names it: a project id varies, so its form carries a placeholder. */
+export interface ScreenQualifiedAddress {
+  screen: Screen;
+  kind: "account" | "project";
+  /** The address as listed and registered: the account tab's hash, or the project form with a placeholder. */
+  form: string;
+  /** A concrete hash the router's own parser must open as this screen's part. */
+  example: string;
+  /** The provider tab an account form names; absent for the project form. */
+  id?: string;
+  /** True when `form` carries a placeholder segment (the project id) rather than one exact hash. */
+  pattern: boolean;
+}
+
+/**
+ * The screen-qualified address forms the router opens besides a plain screen and its sections: each of the caller's
+ * account provider tabs (`#/settings/accounts/<provider>`) and a project's queue (`#/settings/merge-queue/<prj_…>`).
+ * Each is checked with `parseSettingsAddress`, the router's own parser, so a form the parser stops opening throws here
+ * instead of going missing from the size guard's address list.
+ */
+export function screenQualifiedAddresses(opts: AddressOptions): ScreenQualifiedAddress[] {
+  const out: ScreenQualifiedAddress[] = [];
+  const project = `${PROJECT_PREFIX}${PROJECT_EXAMPLE_ID}`;
+  const at = parseSettingsAddress(project, opts);
+  if (at?.screen !== PROJECT_SCREEN || at.project !== PROJECT_EXAMPLE_ID) {
+    throw new Error(`the project route form "${PROJECT_FORM}" is not a route parseSettingsAddress opens: fix the router or the screen-address list`);
+  }
+  out.push({ screen: PROJECT_SCREEN, kind: "project", form: PROJECT_FORM, example: project, pattern: true });
+  for (const account of opts.accounts) {
+    const hash = `${ACCOUNT_PREFIX}${account}`;
+    const opened = parseSettingsAddress(hash, opts);
+    if (opened?.screen !== ACCOUNT_SCREEN || opened.account !== account) {
+      throw new Error(`the account route "${hash}" is not a route parseSettingsAddress opens: fix the router or the screen-address list`);
+    }
+    out.push({ screen: ACCOUNT_SCREEN, kind: "account", form: hash, example: hash, id: account, pattern: false });
+  }
+  return out;
 }

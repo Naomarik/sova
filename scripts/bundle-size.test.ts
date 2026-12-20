@@ -576,7 +576,7 @@ test("a screen with user-action entries and no world fixture is red naming the f
   const noWorld = addressFixture({ source: MARKED_SOURCE, registry: { "src/components/AlignmentScreen.tsx:./Action": { screen: "alignment", addresses: [], click: { text: "Load" } } } });
   await assert.rejects(measureSettings(noWorld, noWorld), /has no world fixture: add "world": "src\/lib\/<screen>-r1\.test\.helper\.ts"/);
   const missingWorld = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([], { world: "src/lib/missing-world.test.helper.ts" }) });
-  await assert.rejects(measureSettings(missingWorld, missingWorld), /user-action world fixture "src\/lib\/missing-world\.test\.helper\.ts" for screen "alignment" does not exist/);
+  await assert.rejects(measureSettings(missingWorld, missingWorld), /user-action world fixture "src\/lib\/missing-world\.test\.helper\.ts" does not exist under the source root \(screen alignment\)/);
   const twoWorlds = addressFixture({
     source: MARKED_SOURCE,
     registry: {
@@ -587,6 +587,19 @@ test("a screen with user-action entries and no world fixture is red naming the f
   writeFileSync(join(twoWorlds, "src", "lib", "other-world.test.helper.ts"), "export const WORLD = {};\n");
   writeFileSync(join(twoWorlds, "src", "components", "Action.tsx"), 'export const load = () => import(/* user-action */ "./ActionSub");\n');
   await assert.rejects(measureSettings(twoWorlds, twoWorlds), /name different world fixtures .* a screen has one world/);
+});
+
+test("world rules at the guard: a test-helper world must export WORLD with a fetch function; click.loads names only entries of the screen", async () => {
+  const arbitrary = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([], { world: "src/components/Action.tsx" }) });
+  await assert.rejects(measureSettings(arbitrary, arbitrary), /has no world fixture: add "world": "src\/lib\/<screen>-r1\.test\.helper\.ts"/);
+  const noExport = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([]) });
+  writeFileSync(join(noExport, "src", "lib", "alignment-world.test.helper.ts"), "export const NOT_WORLD = 1;\n");
+  await assert.rejects(measureSettings(noExport, noExport), /user-action world fixture "src\/lib\/alignment-world\.test\.helper\.ts" must export WORLD/);
+  const noFetch = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([]) });
+  writeFileSync(join(noFetch, "src", "lib", "alignment-world.test.helper.ts"), "export const WORLD = {};\n");
+  await assert.rejects(measureSettings(noFetch, noFetch), /WORLD must have a fetch function/);
+  const badLoads = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([], { click: { text: "Load", loads: ["src/components/AlignmentScreen.tsx:./Other"] } }) });
+  await assert.rejects(measureSettings(badLoads, badLoads), /click\.loads names "src\/components\/AlignmentScreen\.tsx:\.\/Other", which is not a user-action import of screen "alignment"/);
 });
 
 test("EMPTY_SCREEN_CHUNKS / MISSING_SCREENS / MISSING_SCREEN_ENTRY and unlistable addresses fail closed", async () => {

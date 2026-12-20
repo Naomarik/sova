@@ -16,7 +16,7 @@ import { SETTINGS_TABS as SCREENS, type SettingsTab as Screen } from "../shared/
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
 import { KIT_PAGES_FILE, loadKitPages, openableAddressesOf, type ScreenAddress } from "./settings-address-listing";
-import { generatedProofPath, GENERATED_PROOF_PATH, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_GENERATOR, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
+import { generatedProofPath, GENERATED_PROOF_PATH, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_GENERATOR, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
 /** The measured first load on this branch (955,589 B gzipped) + 5%: 1,003,369 B. */
 export const FIRST_LOAD_LIMIT = 1_003_369;
@@ -548,12 +548,12 @@ function checkUserActionAddresses(args: {
 /** Regenerates each screen's proof test from the registry and compares it byte for byte with the file on disk: a
     hand-edited, comment-only, no-op or stale generated file is red, naming the generator command. Also rejects a stale
     generated file that matches no screen in the registry. */
-function checkGeneratedProofs(args: {
+async function checkGeneratedProofs(args: {
   scan: DynamicScan;
   sourceRoot: string;
   addressesByScreen: Map<string, ScreenAddress[]>;
   problems: string[];
-}): void {
+}): Promise<void> {
   const { scan, sourceRoot, addressesByScreen, problems } = args;
   const byScreen = new Map<string, ProofEntry[]>();
   for (const key of [...scan.marked.keys()].sort()) {
@@ -582,9 +582,20 @@ function checkGeneratedProofs(args: {
       continue;
     }
     const world = worlds[0]!;
-    if (!existsSync(join(sourceRoot, world))) {
-      problems.push(`user-action world fixture "${world}" for screen "${screen}" does not exist: add the screen's test helper exporting WORLD (its fetch stub data) beside its R1 helper, or fix "world" in ${USER_ACTION_IMPORTS_FILE}`);
+    try {
+      await loadUserActionWorld(sourceRoot, world);
+    } catch (err) {
+      problems.push(`${err instanceof Error ? err.message : String(err)} (screen ${screen}): fix "world" in ${USER_ACTION_IMPORTS_FILE}`);
       continue;
+    }
+    for (const item of byScreenEntries) {
+      const entry = scan.marked.get(item.key)!.entry!;
+      for (const other of entry.click.loads ?? []) {
+        const otherEntry = scan.marked.get(other)?.entry;
+        if (!otherEntry || otherEntry.screen !== screen) {
+          problems.push(`user-action registry entry "${item.key}" click.loads names "${other}", which is not a user-action import of screen "${screen}": list only other entries of the same screen this click legitimately loads too in ${USER_ACTION_IMPORTS_FILE}`);
+        }
+      }
     }
     const addresses = (addressesByScreen.get(screen) ?? []).map((a) => a.address);
     const expected = proofFileText({ screen, world, addresses, entries: byScreenEntries });
@@ -778,7 +789,7 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   }
   const screened = screens ? screens.map((s) => s.screen) : null;
   const validAddresses = checkUserActionAddresses({ scan, screened, addressesByScreen, reachableByScreen, problems });
-  checkGeneratedProofs({ scan, sourceRoot, addressesByScreen, problems });
+  await checkGeneratedProofs({ scan, sourceRoot, addressesByScreen, problems });
   if (problems.length) throw new Error(problems.join("; "));
   const userActionAddresses = new Map<string, Map<string, Set<string>>>();
   for (const [key, addresses] of validAddresses) {

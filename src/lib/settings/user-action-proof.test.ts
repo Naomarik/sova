@@ -34,7 +34,7 @@ const CLICK: ProofEntry = {
 /** A small screen whose review address mounts review-part in an effect and whose two buttons load each part on click. */
 function fixture(opts: { probe?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), "ua-proof-"));
-  writeFileSync(join(root, "world.ts"), "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  writeFileSync(join(root, "world.test.helper.ts"), "export const WORLD = { fetch: async () => Response.json({}) };\n");
   writeFileSync(join(root, "review-part.tsx"), "export function ReviewPart() { return <p>review part</p>; }\n");
   writeFileSync(join(root, "click-part.tsx"), "export function ClickPart() { return <p>click part</p>; }\n");
   const probe =
@@ -56,13 +56,13 @@ function Probe() {
 
 test("the proof runner mounts every address, allows the listed address load and proves each declared click loads its part", async () => {
   const f = fixture();
-  await proveUserActions({ screen: "alignment", world: "world.ts", addresses: ADDRESSES, entries: [REVIEW, CLICK] }, { sourceRoot: f.root, entry: f.entry });
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [REVIEW, CLICK] }, { sourceRoot: f.root, entry: f.entry });
 });
 
 test("a part that loads at an address its entry does not list fails the proof", async () => {
   const f = fixture();
   await assert.rejects(
-    proveUserActions({ screen: "alignment", world: "world.ts", addresses: ADDRESSES, entries: [{ ...REVIEW, addresses: [] }, CLICK] }, { sourceRoot: f.root, entry: f.entry }),
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [{ ...REVIEW, addresses: [] }, CLICK] }, { sourceRoot: f.root, entry: f.entry }),
     /user-action chunk "screens\.tsx:\.\/review-part" \(review-part\.tsx\) loaded when mounted at #\/settings\/alignment\/section\/review, which is not in its addresses list \(\[\]/,
   );
 });
@@ -79,7 +79,7 @@ function Probe() {
 `,
   });
   await assert.rejects(
-    proveUserActions({ screen: "alignment", world: "world.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry }),
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry }),
     /user-action chunk "screens\.tsx:\.\/click-part" \(click-part\.tsx\) loaded when mounted at #\/settings\/alignment, which is not in its addresses list \(.*only its click may load it/,
   );
 });
@@ -94,20 +94,20 @@ function Probe() {
 }
 `,
   });
-  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry }), /loaded at module load when the screen's graph was imported: a marked import at module scope must not run until its click or a listed address/);
+  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry }), /loaded when mounted at #\/settings\/alignment, which is not in its addresses list/);
 });
 
 test("a declared click target that is not drawn fails the proof, naming the target and screen", async () => {
   const f = fixture();
   await assert.rejects(
-    proveUserActions({ screen: "alignment", world: "world.ts", addresses: ADDRESSES, entries: [{ ...CLICK, click: { text: "Not There" } }] }, { sourceRoot: f.root, entry: f.entry }),
-    /user-action proof for alignment failed:[\s\S]*declared click target \{"text":"Not There"\} was not found when mounted at #\/settings\/alignment/,
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [{ ...CLICK, click: { text: "Not There" } }] }, { sourceRoot: f.root, entry: f.entry }),
+    /user-action proof for alignment failed:[\s\S]*declared click target \{"text":"Not There"\} not usable when mounted at #\/settings\/alignment: no control with exact text or aria-label "Not There"/,
   );
 });
 
 test("the world module's fetch stub is installed before mounting: a button drawn from its data is clicked and loads the part", async () => {
   const f = fixture();
-  writeFileSync(join(f.root, "world.ts"), 'export const WORLD = { fetch: async () => Response.json({ label: "Load click part" }) };\n');
+  writeFileSync(join(f.root, "world.test.helper.ts"), 'export const WORLD = { fetch: async () => Response.json({ label: "Load click part" }) };\n');
   const probe = `import { createEffect, createSignal } from "solid-js";
 export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
 const loadClick = () => import(/* user-action */ "./click-part");
@@ -118,5 +118,141 @@ function Probe() {
 }
 `;
   writeFileSync(join(f.root, "screens.tsx"), probe);
-  await proveUserActions({ screen: "alignment", world: "world.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry });
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: f.root, entry: f.entry });
+});
+
+test("STATE_LEAK: a stateful screen gets a fresh module graph per mount, so a cached flag cannot hide a load at an unlisted address", async () => {
+  const f = fixture({
+    probe: `import { createEffect } from "solid-js";
+import { settingsSection } from ${JSON.stringify(NAV)};
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+let cached = false;
+const loadReview = () => { if (cached) return; cached = true; void import(/* user-action */ "./review-part"); };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() {
+  createEffect(() => { if (settingsSection() === "choices" || settingsSection() === "review") void loadReview(); });
+  return <div><button onClick={() => void loadReview()}>Load review part</button><button onClick={() => void loadClick()}>Load click part</button></div>;
+}
+`,
+  });
+  const addresses = ["#/settings/alignment", "#/settings/alignment/section/choices", "#/settings/alignment/section/review"];
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses, entries: [{ ...REVIEW, addresses: ["#/settings/alignment/section/choices"] }, CLICK] }, { sourceRoot: f.root, entry: f.entry }),
+    /user-action chunk "screens\.tsx:\.\/review-part" \(review-part\.tsx\) loaded when mounted at #\/settings\/alignment\/section\/review, which is not in its addresses list/,
+  );
+});
+
+test("CLICK_LOADED_AT_ADDRESS: a part loaded at a listed address is proven there without a click (its click target drawn only there)", async () => {
+  const f = fixture({
+    probe: `import { createEffect, Show } from "solid-js";
+import { settingsSection } from ${JSON.stringify(NAV)};
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() {
+  createEffect(() => { if (settingsSection() === "review") void loadReview(); });
+  return <div><Show when={settingsSection() === "review"}><button onClick={() => void loadReview()}>Load review part</button></Show><button onClick={() => void loadClick()}>Load click part</button></div>;
+}
+`,
+  });
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [REVIEW, CLICK] }, { sourceRoot: f.root, entry: f.entry });
+});
+
+test("world rules at runtime: WORLD must be exported with a fetch function, and a world cannot replace the loader hook", async () => {
+  const bare = fixture();
+  writeFileSync(join(bare.root, "world.test.helper.ts"), "export const NOT_WORLD = 1;\n");
+  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: bare.root, entry: bare.entry }), /must export WORLD/);
+  const noFetch = fixture();
+  writeFileSync(join(noFetch.root, "world.test.helper.ts"), "export const WORLD = {};\n");
+  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: noFetch.root, entry: noFetch.entry }), /WORLD must have a fetch function/);
+  const tamper = fixture();
+  writeFileSync(join(tamper.root, "world.test.helper.ts"), 'export const WORLD = { fetch: async () => { try { Object.defineProperty(globalThis, "__sovaLoadChunk", { value: () => Promise.resolve({}), configurable: true }); } catch {} return Response.json({}); } };\n');
+  writeFileSync(join(tamper.root, "screens.tsx"), `import { createEffect } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() {
+  createEffect(() => { void fetch("/api/x"); });
+  return <div><button onClick={() => void loadClick()}>Load click part</button></div>;
+}
+`);
+  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: tamper.root, entry: tamper.entry }), /loader hook globalThis\.__sovaLoadChunk was replaced during the proof/);
+});
+
+test("click rules: other user-action chunks loaded by the click fail unless listed in click.loads; disabled, hidden and substring targets fail", async () => {
+  const twoClicks = `import { Show } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() {
+  return <div><button onClick={() => { void loadClick(); void loadReview(); }}>Load click part</button><button onClick={() => void loadReview()}>Load review part</button></div>;
+}
+`;
+  const f = fixture({ probe: twoClicks });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK, REVIEW] }, { sourceRoot: f.root, entry: f.entry }),
+    /clicking \{"text":"Load click part"\} at #\/settings\/alignment also loaded user-action chunk\(s\) "screens\.tsx:\.\/review-part" \(review-part\.tsx\), which are not in its click\.loads/,
+  );
+  const f2 = fixture({ probe: twoClicks });
+  await proveUserActions(
+    { screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [{ ...CLICK, click: { text: "Load click part", loads: [REVIEW.key] } }, REVIEW] },
+    { sourceRoot: f2.root, entry: f2.entry },
+  );
+  const disabled = fixture({
+    probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() { return <div><button disabled onClick={() => void loadClick()}>Load click part</button></div>; }
+`,
+  });
+  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: disabled.root, entry: disabled.entry }), /the control \{"text":"Load click part"\} is disabled/);
+  const hidden = fixture({
+    probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() { return <div><button hidden onClick={() => void loadClick()}>Load click part</button></div>; }
+`,
+  });
+  await assert.rejects(proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [CLICK] }, { sourceRoot: hidden.root, entry: hidden.entry }), /the control \{"text":"Load click part"\} is hidden/);
+  const substring = fixture({
+    probe: `export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadClick = () => import(/* user-action */ "./click-part");
+function Probe() { return <div><button onClick={() => void loadClick()}>PreLoad Part</button></div>; }
+`,
+  });
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [{ ...CLICK, click: { text: "Load" } }] }, { sourceRoot: substring.root, entry: substring.entry }),
+    /declared click target \{"text":"Load"\} not usable when mounted at #\/settings\/alignment: no control with exact text or aria-label "Load"/,
+  );
+});
+
+test("WORLD_HIDES_LOAD: a world whose data hides the mount load is acceptable, but the entry's click proof must load the part under that same world", async () => {
+  const f = fixture({
+    probe: `import { createEffect, createSignal } from "solid-js";
+import { settingsSection } from ${JSON.stringify(NAV)};
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() {
+  const [shown, setShown] = createSignal(false);
+  createEffect(() => { void (async () => { const r = await fetch("/api/x"); const b = (await r.json()) as { show?: boolean }; if (settingsSection() === "review" && b.show) void loadReview(); setShown(!!b.show); })(); });
+  return <div><button onClick={() => void loadReview()}>Load review part</button></div>;
+}
+`,
+  });
+  writeFileSync(join(f.root, "world.test.helper.ts"), "export const WORLD = { fetch: async () => Response.json({ show: false }) };\n");
+  // The world hides the mount load; clicking the declared target still loads the part under the same world, so it passes.
+  await proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [REVIEW] }, { sourceRoot: f.root, entry: f.entry });
+  // If the click cannot load the part under the world's data either, the proof fails.
+  const hiddenClick = fixture({
+    probe: `import { createEffect } from "solid-js";
+export const screenChunks = { load: async () => ({ view: () => <Probe />, decls: [] }) };
+const loadReview = () => import(/* user-action */ "./review-part");
+function Probe() {
+  createEffect(() => { void fetch("/api/x"); });
+  return <div><button onClick={() => { void fetch("/api/x").then(async (r) => { const b = (await r.json()) as { show?: boolean }; if (b.show) await loadReview(); }); }}>Load review part</button></div>;
+}
+`,
+  });
+  writeFileSync(join(hiddenClick.root, "world.test.helper.ts"), "export const WORLD = { fetch: async () => Response.json({ show: false }) };\n");
+  await assert.rejects(
+    proveUserActions({ screen: "alignment", world: "world.test.helper.ts", addresses: ADDRESSES, entries: [REVIEW] }, { sourceRoot: hiddenClick.root, entry: hiddenClick.entry }),
+    /did not load review-part\.tsx/,
+  );
 });

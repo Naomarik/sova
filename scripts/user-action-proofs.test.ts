@@ -81,6 +81,8 @@ test("registry entries must be the generated-proof shape: screen, addresses and 
     [{ world: "src/lib/w.test.helper.ts", addresses: [], click: { text: "x" } }, /has no screen/],
     [{ screen: "bogus", world: "src/lib/w.test.helper.ts", addresses: [], click: { text: "x" } }, /names screen "bogus", which is not one of the Settings screens/],
     [{ screen: "alignment", addresses: [], click: { text: "x" } }, /has no world fixture/],
+    [{ screen: "alignment", world: "scripts/on-open-groups.json", addresses: [], click: { text: "x" } }, /has no world fixture/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { text: "x", loads: "not a list" } }, /click\.loads must be a list of other user-action import keys/],
     [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", click: { text: "x" } }, /addresses must be a list of openable address hashes/],
     [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: ["#/settings/alignment", "#/settings/alignment"], click: { text: "x" } }, /lists an address more than once/],
     [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [] }, /has no click target/],
@@ -90,4 +92,26 @@ test("registry entries must be the generated-proof shape: screen, addresses and 
     const res = parseUserActionEntry(key, raw);
     assert.ok(res.problems.some((p) => pattern.test(p)), `${JSON.stringify(raw)}: ${res.problems.join("; ")}`);
   }
+});
+
+
+test("the writer rejects a world that exports no WORLD or a non-function fetch, and click.loads keys that are not entries of the screen", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ua-proofs-world-"));
+  const write = (rel: string, text: string) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  write("src/components/Screen.tsx", 'const load = () => import(/* user-action */ "./Part");\nexport { load };\n');
+  write("src/components/Part.tsx", "export const part = 1;\n");
+  write("src/lib/settings-pages/index.ts", 'export const PAGES = { alignment: { screen: "alignment", sections: [] } };\n');
+  // Each world variant is a distinct file: Bun caches a module by path even across query strings.
+  write("src/lib/world-no-export.test.helper.ts", "export const NOT_WORLD = 1;\n");
+  write("scripts/user-action-imports.json", JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", world: "src/lib/world-no-export.test.helper.ts", addresses: [], click: { text: "Load" } } }));
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /must export WORLD/.test(p)));
+  write("src/lib/world-no-fetch.test.helper.ts", "export const WORLD = {};\n");
+  write("scripts/user-action-imports.json", JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", world: "src/lib/world-no-fetch.test.helper.ts", addresses: [], click: { text: "Load" } } }));
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /WORLD must have a fetch function/.test(p)));
+  write("src/lib/world-ok.test.helper.ts", "export const WORLD = { fetch: async () => Response.json({}) };\n");
+  write("scripts/user-action-imports.json", JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", world: "src/lib/world-ok.test.helper.ts", addresses: [], click: { text: "Load", loads: ["src/lib/other.ts:./Other"] } } }));
+  assert.ok((await buildProofFiles(root)).problems.some((p) => /click\.loads names "src\/lib\/other\.ts:\.\/Other", which is not a user-action import of screen "alignment"/.test(p)));
 });

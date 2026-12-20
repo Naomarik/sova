@@ -8,6 +8,7 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
+import { pathToFileURL } from "node:url";
 import { SETTINGS_TABS as SCREENS } from "../shared/settings-screen-names";
 
 export const USER_ACTION_IMPORTS_FILE = "scripts/user-action-imports.json";
@@ -20,7 +21,12 @@ export const GENERATED_PROOF_PATH = /^src\/lib\/user-action-[a-z0-9-]+\.generate
 export interface ProofClick {
   mark?: string;
   text?: string;
+  /** Other user-action import keys this click legitimately loads too; anything else it loads is a failure. */
+  loads?: string[];
 }
+
+/** The world fixture must be a test helper module (never product code or a data file). */
+export const USER_ACTION_WORLD_FILE = /\.test\.helper\.[cm]?[jt]sx?$/;
 
 export interface UserActionEntry {
   screen: string;
@@ -70,8 +76,8 @@ export function parseUserActionEntry(key: string, raw: unknown, screens: readonl
   else if (!screens.includes(obj.screen)) problems.push(`user-action registry entry "${key}" names screen "${obj.screen}", which is not one of the Settings screens: use one of ${screens.join(", ")}`);
   else screen = obj.screen;
   let world = "";
-  if (typeof obj.world !== "string" || !obj.world.trim() || obj.world.startsWith("/") || obj.world.split("/").includes("..")) {
-    problems.push(`user-action registry entry "${key}" has no world fixture: add "world": "src/lib/<screen>-r1.test.helper.ts" (the screen's existing R1 helper, or a test helper exporting WORLD with its fetch stub data) in ${USER_ACTION_IMPORTS_FILE}`);
+  if (typeof obj.world !== "string" || !obj.world.trim() || obj.world.startsWith("/") || obj.world.split("/").includes("..") || !USER_ACTION_WORLD_FILE.test(obj.world.trim())) {
+    problems.push(`user-action registry entry "${key}" has no world fixture: add "world": "src/lib/<screen>-r1.test.helper.ts" (a *.test.helper.ts(x) test module exporting WORLD with a fetch function for the screen's data) in ${USER_ACTION_IMPORTS_FILE}`);
   } else world = obj.world.trim();
   let addresses: string[] = [];
   if (!Array.isArray(obj.addresses) || !obj.addresses.every((a) => typeof a === "string" && a.trim().length > 0 && a === a.trim())) {
@@ -88,9 +94,15 @@ export function parseUserActionEntry(key: string, raw: unknown, screens: readonl
     const mark = typeof cobj.mark === "string" && cobj.mark.trim() ? cobj.mark.trim() : null;
     const text = typeof cobj.text === "string" && cobj.text.trim() ? cobj.text.trim() : null;
     const keys = Object.keys(cobj).filter((k) => cobj[k] !== undefined);
-    if ((mark === null && text === null) || (mark !== null && text !== null) || keys.some((k) => k !== "mark" && k !== "text")) {
+    let loads: string[] | undefined;
+    if (Object.hasOwn(cobj, "loads")) {
+      if (!Array.isArray(cobj.loads) || !cobj.loads.every((l) => typeof l === "string" && l.trim().length > 0) || new Set(cobj.loads).size !== cobj.loads.length) {
+        problems.push(`user-action registry entry "${key}" click.loads must be a list of other user-action import keys this click legitimately loads too: fix "click.loads" in ${USER_ACTION_IMPORTS_FILE}`);
+      } else loads = cobj.loads as string[];
+    }
+    if ((mark === null && text === null) || (mark !== null && text !== null) || keys.some((k) => k !== "mark" && k !== "text" && k !== "loads")) {
       problems.push(`user-action registry entry "${key}" click must name exactly one target: { "mark": "<data-item mark>" } or { "text": "<visible label>" } in ${USER_ACTION_IMPORTS_FILE}`);
-    } else click = mark !== null ? { mark } : { text: text! };
+    } else click = { ...(mark !== null ? { mark } : { text: text! }), ...(loads ? { loads } : {}) };
   }
   if (problems.length || !click || !screen || !world) return { problems };
   return { entry: { screen, world, addresses, click }, problems };
@@ -133,4 +145,27 @@ export function proofFileText(spec: ProofSpec): string {
     ``,
   ];
   return lines.join("\n");
+}
+
+let worldImportSeq = 0;
+
+/** Loads and validates a world fixture module: it must be a *.test.helper.ts(x) file exporting WORLD with a fetch
+    function (and reset/setup functions when present). Used by the guard, the proof writer and the proof runner. */
+export async function loadUserActionWorld(sourceRoot: string, world: string): Promise<{ fetch: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> }> {
+  if (!USER_ACTION_WORLD_FILE.test(world)) throw new Error(`user-action world fixture "${world}" must be a *.test.helper.ts(x) test helper module`);
+  const file = join(sourceRoot, world);
+  if (!existsSync(file)) throw new Error(`user-action world fixture "${world}" does not exist under the source root`);
+  let mod: unknown;
+  try {
+    mod = await import(pathToFileURL(file).href + "?world=" + ++worldImportSeq);
+  } catch (err) {
+    throw new Error(`user-action world fixture "${world}" could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const w = (mod as { WORLD?: unknown } | null)?.WORLD;
+  if (!w || typeof w !== "object" || Array.isArray(w)) throw new Error(`user-action world fixture "${world}" must export WORLD (an object with a fetch function)`);
+  const obj = w as Record<string, unknown>;
+  if (typeof obj.fetch !== "function") throw new Error(`user-action world fixture "${world}" WORLD must have a fetch function`);
+  if (obj.reset !== undefined && typeof obj.reset !== "function") throw new Error(`user-action world fixture "${world}" WORLD.reset must be a function when present`);
+  if (obj.setup !== undefined && typeof obj.setup !== "function") throw new Error(`user-action world fixture "${world}" WORLD.setup must be a function when present`);
+  return obj as never;
 }

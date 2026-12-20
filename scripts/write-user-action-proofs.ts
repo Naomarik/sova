@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
 import { screenQualifiedAddresses } from "../src/lib/settings/address";
 import { addressesForScreens } from "./settings-address-listing";
-import { GENERATED_PROOF_PATH, generatedProofPath, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
+import { GENERATED_PROOF_PATH, generatedProofPath, loadUserActionWorld, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
 /** Every generated proof file the registry calls for, by repo-relative path, plus any registry problem that stops it. */
 export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ files: Map<string, string>; problems: string[] }> {
@@ -28,10 +28,12 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
     }
   }
   const byScreen = new Map<string, { key: string; spec: string; target: string; entry: UserActionEntry }[]>();
+  const parsedEntries = new Map<string, UserActionEntry>();
   for (const key of Object.keys(registry).sort()) {
     const parsed = parseUserActionEntry(key, registry[key]);
     problems.push(...parsed.problems);
     if (!parsed.entry) continue;
+    parsedEntries.set(key, parsed.entry);
     const split = splitRegistryKey(key);
     if (!split) {
       problems.push(`user-action registry entry "${key}" is not "<file>:<specifier>"`);
@@ -45,6 +47,14 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
     let list = byScreen.get(parsed.entry.screen);
     if (!list) byScreen.set(parsed.entry.screen, (list = []));
     list.push({ key, spec: split.spec, target, entry: parsed.entry });
+  }
+  for (const [key, entry] of parsedEntries) {
+    for (const other of entry.click.loads ?? []) {
+      const otherEntry = parsedEntries.get(other);
+      if (!otherEntry || otherEntry.screen !== entry.screen) {
+        problems.push(`user-action registry entry "${key}" click.loads names "${other}", which is not a user-action import of screen "${entry.screen}": list only other entries of the same screen this click legitimately loads too in ${USER_ACTION_IMPORTS_FILE}`);
+      }
+    }
   }
   if (byScreen.size) {
     const opts = { accounts: ACCOUNT_TABS };
@@ -63,8 +73,10 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
         continue;
       }
       const world = worlds[0]!;
-      if (!existsSync(join(sourceRoot, world))) {
-        problems.push(`user-action world fixture "${world}" for screen ${screen} does not exist: add the screen's test helper exporting WORLD (its fetch stub data) beside its R1 helper, or fix "world" in ${USER_ACTION_IMPORTS_FILE}`);
+      try {
+        await loadUserActionWorld(sourceRoot, world);
+      } catch (err) {
+        problems.push(`${err instanceof Error ? err.message : String(err)} (screen ${screen}): fix "world" in ${USER_ACTION_IMPORTS_FILE}`);
         continue;
       }
       const addresses = (addressesByScreen.get(screen) ?? []).map((a) => a.address);

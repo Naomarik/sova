@@ -8,17 +8,22 @@
  *   - a marked import at module scope or one that runs at mount is caught by the mount pass (it loads at the plain
  *     open address, which no entry may list).
  *
- * The screen's .tsx graph is compiled for Solid's universal (client) renderer into a fresh temp context per mount,
- * so module state, lazy caches and the navigation signals reset per address. Every relative dynamic `import()` in the
- * compiled graph goes through `globalThis.__sovaLoadChunk(key, url)`, the test-only loader hook; `key` is the target
- * source module relative to the source root. No DOM or browser is needed.
+ * The screen's .tsx graph is compiled ONCE per run, but each mount evaluates a fresh module graph in its own temp
+ * context (new compiled file URLs), so module state, lazy caches, navigation signals and localStorage reset per
+ * address and per click proof. Every relative dynamic `import()` in the compiled graph goes through the frozen
+ * test-only loader hook `globalThis.__sovaLoadChunk(key, modUrl, directUrl)` (checked unchanged after each mount and
+ * click); `key` is the target source module relative to the source root. The world fixture is a *.test.helper.ts(x)
+ * module exporting WORLD with a fetch function (no default fallback), loaded fresh and installed as fetch per mount.
+ * Click targets match exactly (a mark, or exact text/aria-label), must be enabled and visible, and any other
+ * user-action chunk the click loads must be listed in its click.loads. A part that loads at a listed address is
+ * proven there without a click. No DOM or browser is needed.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { ProofClick, ProofEntry, ProofSpec } from "../../../scripts/user-action-proofs";
+import { loadUserActionWorld, type ProofClick, type ProofSpec } from "../../../scripts/user-action-proofs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)?|\bimport\s+)(["'])([^"'\s]+)\2/g;
@@ -168,10 +173,18 @@ export function findAll(root: DomNode, pred: (n: DomNode) => boolean): DomNode[]
 export const textOf = (node: DomNode): string => (node.kind === "text" ? node.text ?? "" : (node.children ?? []).map(textOf).join(""));
 
 export function mouseClick(doc: TestDom, node: DomNode): void {
+  if (disabledOf(node)) return;
   const root = doc.root();
   if (root && !containsNode(root, node)) return;
-  const fire = (names: string[], type: string) => {
-    const ev: Record<string, unknown> = { type, target: node, preventDefault() {}, stopPropagation() {} };
+  const fire = (names: string[], type: string): { defaultPrevented: boolean } => {
+    let defaultPrevented = false;
+    const ev: Record<string, unknown> = {
+      type,
+      target: node,
+      get defaultPrevented() { return defaultPrevented; },
+      preventDefault() { defaultPrevented = true; },
+      stopPropagation() {},
+    };
     for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
       ev.currentTarget = cur;
       for (const name of names) {
@@ -179,37 +192,56 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
         if (typeof h === "function") h(ev);
       }
     }
+    return { defaultPrevented };
   };
-  fire(["onPointerDown", "onpointerdown"], "pointerdown");
-  node.focus?.();
+  const down = fire(["onPointerDown", "onpointerdown"], "pointerdown");
+  if (!down.defaultPrevented) node.focus?.();
+  if (root && !containsNode(root, node)) return;
   fire(["onPointerUp", "onpointerup"], "pointerup");
   fire(["onClick", "onclick"], "click");
 }
 
 const CLICKABLE = new Set(["button", "a", "label", "summary", "input", "select", "textarea", "option"]);
-const isClickable = (n: DomNode): boolean => n.kind === "el" && (CLICKABLE.has(n.tag ?? "") || ["button", "tab", "radio", "checkbox", "option", "menuitem"].includes(String(n.props?.role ?? "")));
-const clickTargetOf = (root: DomNode, click: ProofClick): DomNode | null => {
+const CLICKABLE_ROLES = new Set(["button", "tab", "radio", "checkbox", "option", "menuitem", "switch"]);
+const isClickable = (n: DomNode): boolean =>
+  n.kind === "el" && (CLICKABLE.has(n.tag ?? "") || CLICKABLE_ROLES.has(String(n.props?.role ?? "")) || typeof n.props?.onClick === "function");
+const disabledOf = (node: DomNode): boolean => {
+  for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
+    if (cur.disabled === true || cur.props?.disabled === true || cur.props?.["aria-disabled"] === "true" || cur.props?.["aria-disabled"] === true) return true;
+  }
+  return false;
+};
+const hiddenOf = (node: DomNode): boolean => {
+  for (let cur: DomNode | null | undefined = node; cur; cur = cur.parent ?? null) {
+    const p = cur.props ?? {};
+    if (p.hidden === true || p.hidden === "") return true;
+    const style = typeof p.style === "string" ? p.style : "";
+    if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(style)) return true;
+  }
+  return false;
+};
+const normText = (s: string): string => s.replace(/\s+/g, " ").trim();
+
+/** Resolves a click target strictly: an exact declared mark, or exact visible/accessible text (never a substring or
+    ancestor/descendant fallback), and it must be an enabled, visible control. */
+const clickTargetOf = (root: DomNode, click: ProofClick): { node?: DomNode; error?: string } => {
+  let node: DomNode | undefined;
   if (click.mark) {
-    const marked = findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === click.mark);
-    for (const m of marked) {
-      if (isClickable(m)) return m;
-      const inner = findAll(m, isClickable)[0];
-      if (inner) return inner;
-      for (let cur = m.parent; cur; cur = cur.parent ?? null) if (isClickable(cur)) return cur;
-    }
-    return null;
+    const matched = findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === click.mark);
+    if (matched.length === 0) return { error: `no element with the declared mark "${click.mark}"` };
+    if (matched.length > 1) return { error: `the declared mark "${click.mark}" matches ${matched.length} elements (ambiguous)` };
+    node = matched[0]!;
+    if (!isClickable(node)) return { error: `the element marked "${click.mark}" (<${node.tag}>) is not a clickable control` };
+  } else {
+    const want = normText(click.text ?? "");
+    const matched = findAll(root, isClickable).filter((n) => normText(textOf(n)) === want || normText(String(n.props?.["aria-label"] ?? "")) === want);
+    if (matched.length === 0) return { error: `no control with exact text or aria-label "${want}"` };
+    if (matched.length > 1) return { error: `the declared text "${want}" matches ${matched.length} controls (ambiguous)` };
+    node = matched[0]!;
   }
-  const want = click.text ?? "";
-  for (const n of findAll(root, isClickable)) {
-    const text = textOf(n).replace(/\s+/g, " ").trim();
-    if (text === want || String(n.props?.["aria-label"] ?? "").trim() === want) return n;
-  }
-  // A marked element whose own text holds the label (e.g. a label wrapping a switch).
-  for (const n of findAll(root, isClickable)) {
-    const text = textOf(n).replace(/\s+/g, " ").trim();
-    if (text.includes(want)) return n;
-  }
-  return null;
+  if (disabledOf(node)) return { error: `the control ${JSON.stringify(click)} is disabled` };
+  if (hiddenOf(node)) return { error: `the control ${JSON.stringify(click)} is hidden` };
+  return { node };
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -355,14 +387,7 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
   const byFile = new Map<string, number>();
   const pendingByKey = new Map<string, string>();
   let nextId = 0;
-  let activeDir: string | null = null;
-  let written = new Set<number>();
   const keyOf = (file: string): string => relative(sourceRoot, file).split("\\").join("/");
-  const writeModule = (m: CompiledModule) => {
-    if (!activeDir || written.has(m.id)) return;
-    writeFileSync(join(activeDir, `${m.id}.mjs`), m.code);
-    written.add(m.id);
-  };
 
   const locate = (spec: string, from: string, dynamic: boolean): { id?: number; url?: string; key: string } => {
     if (spec.endsWith(".css")) return { url: stubUrl, key: spec };
@@ -421,9 +446,7 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
       if (target.id !== undefined) return `${head}${quote}${`./${target.id}.mjs`}${quote}`;
       return `${head}${quote}${target.url!}${quote}`;
     });
-    const compiled: CompiledModule = { id, code: rewritten };
-    modules.set(file, compiled);
-    writeModule(compiled);
+    modules.set(file, { id, code: rewritten });
     return id;
   };
 
@@ -434,9 +457,15 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
     modules,
     instantiate() {
       const dir = mkdtempSync(join(tmpdir(), "sova-ua-mount-"));
-      activeDir = dir;
-      written = new Set<number>();
-      for (const m of modules.values()) writeModule(m);
+      const written = new Set<number>();
+      const flush = (): void => {
+        for (const m of modules.values()) {
+          if (written.has(m.id)) continue;
+          writeFileSync(join(dir, `${m.id}.mjs`), m.code);
+          written.add(m.id);
+        }
+      };
+      flush();
       writeFileSync(join(dir, "empty.mjs"), "export default {};\n");
       const entryUrl = pathToFileURL(join(dir, `${byFile.get(entryPath)!}.mjs`)).href;
       return {
@@ -446,13 +475,10 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
           const target = pendingByKey.get(key);
           if (!target) throw new Error(`user-action proof: no dynamic target for "${key}" (was it compiled?)`);
           const id = compileFile(target);
-          if (!activeDir) throw new Error("user-action proof: context disposed");
-          return pathToFileURL(join(activeDir, `${id}.mjs`)).href;
+          flush();
+          return pathToFileURL(join(dir, `${id}.mjs`)).href;
         },
-        dispose: () => {
-          rmSync(dir, { recursive: true, force: true });
-          activeDir = null;
-        },
+        dispose: () => rmSync(dir, { recursive: true, force: true }),
       };
     },
     dispose() {},
@@ -495,11 +521,12 @@ function openAddress(nav: Record<string, (...a: unknown[]) => unknown>, screen: 
   nav.openSettings!(screen);
 }
 
-/** Runs the proof: mounts the screen at every address in `spec.addresses`, then clicks each entry's declared target
-    and checks its chunk loads. The screen graph is compiled and imported ONCE per run; each mount gets a fresh DOM root,
-    a cleared loader record, reset navigation signals and the world fixture's reset (if it exports one). The world
-    fixture (spec.world, repo-relative) exports WORLD: its fetch stub, optional reset and optional setup. `entry`
-    overrides the repo's screens.tsx bridge for unit tests. */
+/** Runs the proof: mounts the screen at every address in `spec.addresses`, then proves each entry (at a listed
+    address where it loads there without a click, else by performing its declared click). The screen graph is compiled
+    ONCE per run, but every mount evaluates a FRESH module graph in its own temp context (fresh signals, stores,
+    lazy caches, navigation and localStorage); the world fixture is validated and loaded fresh per mount, its fetch
+    function installed as global fetch, and its optional reset/setup called. The test-only loader hook is frozen and
+    checked unchanged after each mount/click. `entry` overrides the repo's screens.tsx bridge for unit tests. */
 export async function proveUserActions(
   spec: ProofSpec,
   opts: { sourceRoot?: string; entry?: { source: string; path: string } } = {},
@@ -511,144 +538,197 @@ export async function proveUserActions(
     opts.entry?.source ??
     `export * as nav from ${JSON.stringify(pathToFileURL(join(sourceRoot, "src/lib/settings-nav.ts")).href)};\nexport * as screens from ${JSON.stringify(pathToFileURL(join(sourceRoot, "src/components/settings/screens.tsx")).href)};\n`;
   const compiler = createChunkCompiler(bridgeSource, opts.entry ? opts.entry.path : bridgePath, sourceRoot);
-  const worldPath = join(sourceRoot, spec.world);
-  const worldMod = (await import(pathToFileURL(worldPath).href)) as {
-    WORLD?: { fetch?: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> };
-    default?: { fetch?: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> };
-  };
-  const world = worldMod.WORLD ?? worldMod.default ?? {};
+  // Validate the world fixture and the entries' click.loads references before mounting anything.
+  try {
+    await loadUserActionWorld(sourceRoot, spec.world);
+  } catch (err) {
+    throw new Error(`user-action proof for ${spec.screen} failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const entryByKey = new Map(spec.entries.map((e) => [e.key, e] as const));
+  for (const entry of spec.entries) {
+    for (const other of entry.click.loads ?? []) {
+      if (!entryByKey.has(other)) throw new Error(`user-action proof for ${spec.screen} failed: entry "${entry.key}" click.loads names "${other}", which is not a user-action import in this proof`);
+    }
+  }
   const doc = createTestDom();
+  const shim = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
   const g = globalThis as Record<string, unknown>;
   const priorDocument = g.document;
-  const priorHook = g.__sovaLoadChunk;
   const priorFetch = g.fetch;
+  const priorLocal = Object.getOwnPropertyDescriptor(g, "localStorage");
+  const priorHook = Object.getOwnPropertyDescriptor(g, "__sovaLoadChunk");
   g.document = doc;
-  const stubs: (() => void)[] = [];
-  if (!g.localStorage) {
-    const store = new Map<string, string>();
-    g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, String(v)), removeItem: (k: string) => void store.delete(k) };
-    stubs.push(() => delete g.localStorage);
-  }
-  const fetchWorld = world.fetch ?? (async () => Response.json({}));
-  g.fetch = (async (input: unknown, init?: unknown) => await fetchWorld(input, init)) as typeof fetch;
-  stubs.push(() => { g.fetch = priorFetch; });
   let recorded = new Set<string>();
   let activeEnsure: ((key: string) => string) | null = null;
-  g.__sovaLoadChunk = (key: string, modUrl: string | null, directUrl: string | null) => {
+  const hook = (key: string, modUrl: string | null, directUrl: string | null) => {
     recorded.add(key);
     if (directUrl) return import(directUrl);
-    if (!activeEnsure) throw new Error(`user-action proof: loader hook called for "${key}" outside a context`);
+    if (!activeEnsure) throw new Error(`user-action proof: loader hook called for "${key}" outside a mount`);
     return import(activeEnsure(key));
   };
+  Object.defineProperty(g, "__sovaLoadChunk", { value: hook, writable: false, configurable: true, enumerable: false });
+  let currentWorld: Awaited<ReturnType<typeof loadUserActionWorld>> | null = null;
+  g.fetch = (async (input: unknown, init?: unknown) => await currentWorld!.fetch(input, init)) as typeof fetch;
   const failures: string[] = [];
-  let disposeMount: (() => void) | undefined;
-  const unmount = async () => {
-    disposeMount?.();
-    disposeMount = undefined;
-    await settle();
+  let disposeActive: (() => Promise<void>) | null = null;
+  const noteHook = (): void => {
+    if (g.__sovaLoadChunk !== hook) failures.push(`the test-only loader hook globalThis.__sovaLoadChunk was replaced during the proof: a world or screen module must never replace it`);
   };
-  try {
+  const unmount = async (): Promise<void> => {
+    const dispose = disposeActive;
+    disposeActive = null;
+    if (dispose) await dispose();
+  };
+  const mount = async (address: string): Promise<{ root: DomNode }> => {
+    await unmount();
+    const world = await loadUserActionWorld(sourceRoot, spec.world);
+    await world.setup?.();
+    await world.reset?.();
+    currentWorld = world;
+    const store = new Map<string, string>();
+    Object.defineProperty(g, "localStorage", {
+      value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, String(v)), removeItem: (k: string) => void store.delete(k) },
+      writable: true,
+      configurable: true,
+      enumerable: false,
+    });
+    recorded = new Set<string>();
     const context = compiler.instantiate();
     activeEnsure = context.ensure;
+    let disposeMount: (() => void) | undefined;
+    const dispose = async (): Promise<void> => {
+      disposeMount?.();
+      disposeMount = undefined;
+      await settle();
+      noteHook();
+      activeEnsure = null;
+      context.dispose();
+    };
     try {
+      const root = makeNode(doc, "root");
+      doc.setRoot(root);
+      doc.activeElement = null;
       const mod = (await import(context.entryUrl)) as {
         nav?: Record<string, (...a: unknown[]) => unknown>;
         screens?: { screenChunks?: { load(screen: string): Promise<{ view(ctx: unknown): unknown }> } };
         mount?: (screen: string, address: string) => unknown;
       };
-      const shim = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
-      for (const entry of spec.entries) {
-        if (recorded.has(entry.target)) {
-          failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded at module load when the screen's graph was imported: a marked import at module scope must not run until its click or a listed address`);
-        }
-      }
       const nav = mod.nav ?? {};
       const screens = mod.screens ?? {};
-      await world.setup?.();
-      const mount = async (address: string): Promise<DomNode> => {
-        await unmount();
-        recorded = new Set<string>();
-        await world.reset?.();
-        const root = makeNode(doc, "root");
-        doc.setRoot(root);
-        doc.activeElement = null;
-        openAddress(nav, spec.screen, address);
-        if (screens.screenChunks?.load) {
-          const chunk = await screens.screenChunks.load(spec.screen);
-          disposeMount = shim.render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
-        } else if (typeof mod.mount === "function") {
-          disposeMount = shim.render(() => mod.mount!(spec.screen, address), root);
-        } else {
-          throw new Error(`the entry module exports neither screens.screenChunks nor mount`);
-        }
-        await settle();
-        return root;
-      };
-      // Address pass: at every openable address, no user-action chunk may load unless its entry lists that address.
-      for (const address of spec.addresses) {
-        try {
-          await mount(address);
-          for (const entry of spec.entries) {
-            if (recorded.has(entry.target) && !entry.addresses.includes(address)) {
-              failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded when mounted at ${address}, which is not in its addresses list (${entry.addresses.length ? entry.addresses.join(", ") : "[]: only its click may load it"})`);
-            }
-          }
-        } catch (err) {
-          failures.push(`mounting ${spec.screen} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`);
-        }
+      openAddress(nav, spec.screen, address);
+      if (screens.screenChunks?.load) {
+        const chunk = await screens.screenChunks.load(spec.screen);
+        disposeMount = shim.render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
+      } else if (typeof mod.mount === "function") {
+        disposeMount = shim.render(() => mod.mount!(spec.screen, address), root);
+      } else {
+        throw new Error(`the entry module exports neither screens.screenChunks nor mount`);
       }
-      await unmount();
-      // Click proof per entry, on a fresh mount of the screen's plain address (falling back to a listed address when
-      // the declared target is drawn only there).
-      const plain = `#/settings/${spec.screen}`;
-      for (const entry of spec.entries) {
-        const candidates = [plain, ...entry.addresses.filter((a) => a !== plain)];
-        let proved = false;
-        let lastDetail = "";
-        for (const address of candidates) {
-          try {
-            const root = await mount(address);
-            if (recorded.has(entry.target)) {
-              lastDetail = `it already loaded at ${address} before any click`;
-              continue;
-            }
-            const target = clickTargetOf(root, entry.click);
-            if (!target) {
-              lastDetail = `declared click target ${JSON.stringify(entry.click)} was not found when mounted at ${address}`;
-              continue;
-            }
-            mouseClick(doc, target);
-            let loaded = false;
-            for (let i = 0; i < 200; i++) {
-              if (recorded.has(entry.target)) {
-                loaded = true;
-                break;
-              }
-              await micro();
-              if (i % 20 === 19) await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
-            }
-            if (loaded) {
+      await settle();
+      noteHook();
+      disposeActive = dispose;
+      return { root };
+    } catch (err) {
+      await dispose();
+      throw err;
+    }
+  };
+  try {
+    const loadedAt = new Map<string, Set<string>>();
+    for (const address of spec.addresses) {
+      try {
+        await mount(address);
+        for (const entry of spec.entries) {
+          if (!recorded.has(entry.target)) continue;
+          if (!entry.addresses.includes(address)) {
+            failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded when mounted at ${address}, which is not in its addresses list (${entry.addresses.length ? entry.addresses.join(", ") : "[]: only its click may load it"})`);
+          } else {
+            let set = loadedAt.get(entry.key);
+            if (!set) loadedAt.set(entry.key, (set = new Set()));
+            set.add(address);
+          }
+        }
+        await unmount();
+      } catch (err) {
+        failures.push(`mounting ${spec.screen} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`);
+        await unmount();
+      }
+    }
+    const plain = `#/settings/${spec.screen}`;
+    for (const entry of spec.entries) {
+      // A part legitimately loaded at one of its listed addresses is proven there, without a click.
+      if (entry.addresses.length > 0 && (loadedAt.get(entry.key)?.size ?? 0) > 0) continue;
+      const candidates = [plain, ...entry.addresses.filter((a) => a !== plain)];
+      let proved = false;
+      let lastDetail = "";
+      for (const address of candidates) {
+        try {
+          const { root } = await mount(address);
+          if (recorded.has(entry.target)) {
+            if (entry.addresses.includes(address)) {
               proved = true;
+              await unmount();
               break;
             }
-            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} did not load ${entry.target}`;
-          } catch (err) {
-            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`;
+            lastDetail = `it loaded at ${address} before any click, which is not in its addresses list (${entry.addresses.length ? entry.addresses.join(", ") : "[]: only its click may load it"})`;
+            await unmount();
+            continue;
           }
+          const found = clickTargetOf(root, entry.click);
+          if (!found.node) {
+            lastDetail = `declared click target ${JSON.stringify(entry.click)} not usable when mounted at ${address}: ${found.error}`;
+            await unmount();
+            continue;
+          }
+          const before = new Set(recorded);
+          mouseClick(doc, found.node);
+          for (let i = 0; i < 200; i++) {
+            if (recorded.has(entry.target)) break;
+            await micro();
+            if (i % 20 === 19) await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
+          }
+          await settle();
+          noteHook();
+          const loaded = recorded.has(entry.target);
+          if (!loaded) {
+            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} did not load ${entry.target}`;
+            await unmount();
+            continue;
+          }
+          const newly = [...recorded].filter((k) => !before.has(k));
+          const allowedTargets = new Set((entry.click.loads ?? []).map((k) => entryByKey.get(k)?.target).filter((t): t is string => !!t));
+          const unexpected = newly.filter((k) => k !== entry.target && !allowedTargets.has(k));
+          if (unexpected.length) {
+            const named = unexpected
+              .map((k) => {
+                const owners = spec.entries.filter((e) => e.target === k);
+                return owners.length ? `"${owners[0]!.key}" (${k})` : k;
+              })
+              .join(", ");
+            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} also loaded user-action chunk(s) ${named}, which are not in its click.loads: list them in "click": {"loads": [...]} if this click legitimately loads them, or fix the click target`;
+            await unmount();
+            continue;
+          }
+          proved = true;
+          await unmount();
+          break;
+        } catch (err) {
+          lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`;
+          await unmount();
         }
-        if (!proved) failures.push(`user-action import "${entry.key}": ${lastDetail}`);
       }
-      await unmount();
-    } finally {
-      activeEnsure = null;
-      context.dispose();
+      if (!proved) failures.push(`user-action import "${entry.key}": ${lastDetail}`);
     }
+    await unmount();
     if (failures.length) throw new Error(`user-action proof for ${spec.screen} failed:\n- ${failures.join("\n- ")}`);
   } finally {
-    disposeMount?.();
+    await unmount().catch(() => undefined);
     g.document = priorDocument;
-    g.__sovaLoadChunk = priorHook;
-    for (const undo of stubs.splice(0).reverse()) undo();
+    g.fetch = priorFetch;
+    if (priorLocal) Object.defineProperty(g, "localStorage", priorLocal);
+    else delete g.localStorage;
+    if (priorHook) Object.defineProperty(g, "__sovaLoadChunk", priorHook);
+    else delete g.__sovaLoadChunk;
     void relative;
   }
 }

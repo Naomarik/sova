@@ -531,6 +531,14 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
         )}
 <WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
+        {/* Item 49(1): a secret's stored line, while a value is kept and nothing is being typed; hidden once saved. */}
+        <Show when={field.decl.secret === true && field.stored() && !field.dirty() ? props.copy?.stored : undefined}>
+          {(line) => (
+            <span class="field-hint row-stored" data-item={`${id}#stored`}>
+              {line()}
+            </span>
+          )}
+        </Show>
       </div>
     </Show>
   );
@@ -773,7 +781,7 @@ export function ButtonRow(props: ButtonRowProps) {
   const focusableOff = (): boolean => props.focusableWhenDisabled === true && declaredOff();
   return (
     <Show when={!look.hidden()}>
-      <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
+      <div class="field row-button" data-row={id} data-item={id} data-error-placement={props.errorPlacement} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
@@ -834,7 +842,8 @@ export function ButtonRow(props: ButtonRowProps) {
             );
           }}
         </Show>
-        <Show when={action.error()}>
+        {/* Item 161: errorPlacement "slot" leaves the failure to the screen's ActionErrorSlot (marked <id>#error). */}
+        <Show when={props.errorPlacement === "slot" ? null : action.error()}>
           {(err) => (
             <span class="field-error" role="alert">
               {err().message}

@@ -145,6 +145,12 @@ export interface R1Bindings {
   folds?: readonly string[];
 }
 
+/** A named state's read answer patch for one form (items 49(1), 50), by form label. */
+export interface R1ReadPatch {
+  /** Setting ids of that form whose value is stored but never read back (form.ts `FormRead.stored`). */
+  stored?: readonly string[];
+}
+
 /**
  * One named state of a screen, beyond the kit's own (read, reading, read failed, save failed, saving, saved in part).
  * R1 renders the page in it and checks it as it checks the read state.
@@ -152,6 +158,11 @@ export interface R1Bindings {
 export interface R1State {
   /** The parity targets drawn in this state: each must be found in it. An item only a state shows is found there. */
   shows: readonly string[];
+  /**
+   * Read answers the state's forms come from, by form label: merged into the in-memory read before load (item
+   * 49(1): a secret's `stored`; item 50: `needsWrite`). A form not named reads as before.
+   */
+  reads?: Readonly<Record<string, R1ReadPatch>>;
   /** Puts the screen in the state: starts from forms that are read (conditional rows shown); answers what to draw with. */
   enter(ctx: { forms: readonly FormBinding<any>[] }): R1Bindings | Promise<R1Bindings>;
   /**
@@ -565,12 +576,20 @@ export type WriteMode = "fail" | "partial" | "hang" | "notes";
 export const R1_READ_FAILED = "r1: the server could not answer";
 /** What the server says about a landed save in the saved-with-notes state. */
 export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
-function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
+/** The form's in-memory read answer with a named state's patch applied (item 49(1)). */
+function patchedRead(spec: FormSpec<any>, patch: R1ReadPatch | undefined): FormRead<any> {
+  const base = defaultsOf(spec);
+  if (!patch) return base;
+  const extra: Record<string, unknown> = {};
+  if (patch.stored !== undefined) extra.stored = Object.fromEntries(patch.stored.map((id) => [id, true]));
+  return { ...base, ...extra };
+}
+function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }, patch?: R1ReadPatch): FormSpec<any> {
   return {
     ...spec,
     read: (async () => {
       if (mode.read === "fail") throw new Error(R1_READ_FAILED);
-      return defaultsOf(spec);
+      return patchedRead(spec, patch);
     }) as FormSpec<any>["read"],
     write: (async (): Promise<WriteAnswer<any>> => {
       if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
@@ -592,10 +611,10 @@ function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = 
  * The render check's forms over these specs: each one in memory (fakeSpec), made with the screen's own options for it
  * (`R1Parts.options`), which see the whole list once made. Exported for the kit's own test of that wiring.
  */
-export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions): FormBinding<any>[] {
+export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions, reads?: Readonly<Record<string, R1ReadPatch>>): FormBinding<any>[] {
   const forms: FormBinding<any>[] = [];
   const all = (): readonly FormBinding<any>[] => forms;
-  for (const spec of specs) forms.push(recordParts(createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>));
+  for (const spec of specs) forms.push(recordParts(createForm(fakeSpec(spec, mode, reads?.[spec.label]), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>));
   return forms;
 }
 
@@ -1216,9 +1235,9 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[]> {
   const { PageView, words, views, editors, rowDrawers, values, facts, actions, options, offer, probe, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[]; slotProblems: string[]; views?: R1Screen["views"]; facts: Readonly<Record<string, FactBinding>> }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
@@ -1227,7 +1246,7 @@ export async function drawNamedStates(
   // with no confirm open on the actions seen so far, as a fresh visit does.
   const seenActions: PageAction[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
-    const forms = formsOver(specs, {}, options);
+    const forms = formsOver(specs, {}, options, state.reads);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();
@@ -1263,7 +1282,7 @@ export async function drawNamedStates(
     );
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => ("running" in a && a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all), slotProblems: actionErrorSlotProblems(out, Object.values(all)), ...(usedViews ? { views: usedViews } : {}), facts: usedFacts });
   }
   return named;
 }
@@ -2368,6 +2387,44 @@ export function reorderProblems(screen: Screen, page: Page<Screen>, states: read
 }
 
 /**
+ * Item 161: a button row placed with `errorPlacement: "slot"` draws no inline error; its binding's failure is drawn
+ * by exactly one ActionErrorSlot for the same binding — an error banner (`.banner.banner-error`, role="alert") with
+ * the action's own failure words, inside its mark `<id>#error`, not under the button (zero or two slots are red; the
+ * words are drawn exactly once in the whole render). Checks every slot-placed row in `out` whose binding (from
+ * `actions`) answers an error; one line per problem.
+ */
+export function actionErrorSlotProblems(out: string, actions: readonly PageAction[]): string[] {
+  const problems: string[] = [];
+  const rows = new Map<string, string[]>();
+  for (const m of out.matchAll(/<div\b[^>]*\bclass="[^"]*\brow-button\b[^"]*"[^>]*>/g)) {
+    const row = elementAt(out, m.index!) ?? "";
+    const tag = row.slice(0, row.indexOf(">") + 1);
+    if (!/\sdata-error-placement="slot"/.test(tag)) continue;
+    const id = /\sdata-row="([^"]+)"/.exec(tag)?.[1];
+    if (id) rows.set(id, [...(rows.get(id) ?? []), row]);
+  }
+  for (const [id, drawn] of rows) {
+    const binding = actions.find((a): a is ButtonBinding => "error" in a && a.decl.id === id);
+    const err = binding?.error();
+    if (!err) continue;
+    const words = err.message;
+    const slots = elementsOf(out, `${id}#error`);
+    if (slots.length !== 1) {
+      problems.push(`a button row for ${id} has errorPlacement "slot", but the render draws ${slots.length} ActionErrorSlot(s) marked ${id}#error for it (exactly one is required)`);
+      continue;
+    }
+    const slot = slots[0]!;
+    if (!/class="[^"]*\bbanner-error\b/.test(slot)) problems.push(`${id}#error isn't drawn as an error banner (.banner.banner-error)`);
+    if (!/\srole="alert"/.test(slot)) problems.push(`${id}#error isn't role="alert"`);
+    if (!textOf(slot).includes(words)) problems.push(`${id}#error doesn't say the action's failure words "${words}"`);
+    if (drawn.some((row) => textOf(row).includes(words))) problems.push(`the failed action ${id} is said under its button row, which errorPlacement "slot" leaves out`);
+    const total = textOf(out).split(words).length - 1;
+    if (total !== 1) problems.push(`the failed action ${id}'s words "${words}" are drawn ${total} times in the render, not once`);
+  }
+  return problems;
+}
+
+/**
  * Runs R1's checks for one screen and answers every failure it found, one line each. A run never stops at its first
  * failure: a missing mark must not hide a quote, a state or the reading line. Setup a screen needs to be checked at
  * all (a screen with no form, or no editable row for a state) still throws at once.
@@ -2476,10 +2533,15 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const savedWithNotes = drawNoted();
 
     const ready = render(readyForms);
+    // Item 161: a slot-placed button row in the read render (where its action holds a failure) has exactly one slot.
+    fail(actionErrorSlotProblems(ready, Object.values(actions ?? {})), `${screen}: action failures placed in a slot`);
     const readingForms = makeForms(screen, {}, options);
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
+    // Item 161: in a named failure state (checked as it is drawn, while that state's bindings hold their errors), a
+    // button row placed with errorPlacement "slot" has one ActionErrorSlot drawing the failure once inside <id>#error.
+    for (const n of named) fail(n.slotProblems, `${screen}: state ${n.name}: action failures placed in a slot`);
     // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
     // to it, in the read render or in a named state that shows the section (a section hidden by a condition is drawn
     // in its own route's state). An untitled section has no heading and needs none.

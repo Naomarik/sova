@@ -341,12 +341,46 @@ test("item 68: a section ask naming the section opens its fold; a blocking probl
     assert.equal(summary2.props?.["aria-expanded"], "false");
     setProblem("Choose a style first.");
     await tick();
-    assert.equal(summary2.props?.["aria-expanded"], "true", "a shown field with a problem opens its fold");
+    assert.equal(summary2.props?.["aria-expanded"], "true", "a shown field with a problem opens its fold on its own");
     assert.equal(fixture.PROBE.alive("problem"), 1);
+    // S2 (desk 6): the auto-open is latched for the visit without any press: fixing the problem leaves the fold open,
+    // as master's on(issuePlace) setAdvancedOpen(true) does; the person may fold it again.
+    setProblem(null);
+    await tick();
+    assert.equal(summary2.props?.["aria-expanded"], "true", "fixing the problem leaves the auto-opened fold open");
     click(summary2);
     await tick();
-    assert.equal(summary2.props?.["aria-expanded"], "true", "the problem keeps the fold open");
+    assert.equal(summary2.props?.["aria-expanded"], "false", "the person may fold it again after the fix");
+    // A problem still keeps the fold open against a press; fixing it leaves it open, and a new visit starts closed.
+    setProblem("Choose a style first.");
+    await tick();
+    click(summary2);
+    await tick();
+    assert.equal(summary2.props?.["aria-expanded"], "true", "the problem keeps the fold open against a press");
+    setProblem(null);
+    await tick();
+    assert.equal(summary2.props?.["aria-expanded"], "true", "the latch stays after the fix");
     dispose2();
+    const root3 = makeNode(fx.doc, "root3");
+    fx.doc.setRoot(root3);
+    const dispose3 = shim.render(
+      () =>
+        fixture.FOLD_VIEW({
+          view: { page: { screen: "alignment" }, forms: [fake], views: fixture.FIXTURE_VIEWS } as never,
+          id: "choices",
+          sectionId: "choices",
+          kind: "section",
+          fold: { summary: "Plan choices" },
+          section: { title: "Plan choices", items: [{ row: "alignment.style" }] } as never,
+          where: undefined,
+          renderItems: () => solid.createComponent(fixture.Probe, { name: "problem" }),
+          prefix: "choices",
+        }),
+      root3,
+    );
+    await tick();
+    assert.equal(findSummary(root3, "Plan choices").props?.["aria-expanded"], "false", "a new visit starts closed: the latch is the visit's alone");
+    dispose3();
   } finally {
     cleanup();
   }

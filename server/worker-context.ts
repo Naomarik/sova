@@ -205,10 +205,12 @@ export function toWorkerContext(fill: TailFill, w: Pick<WorkerInfo, "backend">, 
 /**
  * The catalog model a Claude Code worker was asked for, when another one answered (its row's model,
  * the transcript's): "claude-opus-5-5" asked, "claude-opus-4-8" answered → "claude-opus-5-5"
- * (§app.claude-code-provider/model-identity). Undefined when they agree or either is unknown.
+ * (§app.claude-code-provider/model-identity). Undefined when they agree or either is unknown. An old
+ * alias (`opus[1m]`) reads as the model it meant then (§app.claude-code-provider/legacy-ids): the
+ * answer decides when it is one of the alias's models, else `at`, the worker's first spawn.
  */
-export function askedOtherModel(model: string, spawn: string | undefined): string | undefined {
-  const asked = resolveClaude(spawn);
+export function askedOtherModel(model: string, spawn: string | undefined, at?: number): string | undefined {
+  const asked = resolveClaude(spawn, { answered: model, ...(at !== undefined ? { at } : {}) });
   const answered = claudeByAnswer(model);
   return asked && answered && asked.id !== answered.id ? asked.id : undefined;
 }
@@ -228,7 +230,7 @@ export function withWorkerContext(
 ): WorkerInfo[] {
   for (const w of workers) {
     const spawn = w.backend === "claude-code" ? spawnModel(w.id) : undefined;
-    const asked = w.model && spawn ? askedOtherModel(w.model, spawn) : undefined;
+    const asked = w.model && spawn ? askedOtherModel(w.model, spawn, w.startedAt) : undefined;
     if (asked) w.asked = asked;
     const window = w.contextWindow ?? workerWindow(w, resolve, spawn);
     if (window) w.contextWindow = window;

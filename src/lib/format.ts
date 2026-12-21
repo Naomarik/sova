@@ -57,11 +57,12 @@ export function modelProvider(model: string | null | undefined): string {
 /**
  * A model's name for display (§app.claude-code-provider/model-names): a Claude model under any
  * provider reads its catalog name, of the model that answered when that is known ("Opus 5.5",
- * "Haiku 4.5", an old alias read through the frozen legacy table); a Fireworks model reads its own, of the version
- * asked for, since Fireworks answers as the base model (§app.fireworks-provider/names); anything else its short id.
+ * "Haiku 4.5", an old alias read through the frozen legacy table, as of `at` when the record has a time); a
+ * Fireworks model reads its own, of the version asked for, since Fireworks answers as the base model
+ * (§app.fireworks-provider/names); anything else its short id.
  */
-export function modelLabel(model: string | null | undefined, answered?: string | null): string | null {
-  return claudeName(answered) ?? claudeName(model) ?? (model ? fireworksModelName(model) : null) ?? shortModel(model);
+export function modelLabel(model: string | null | undefined, answered?: string | null, at?: number): string | null {
+  return claudeName(answered) ?? claudeName(model, at !== undefined ? { at } : {}) ?? (model ? fireworksModelName(model) : null) ?? shortModel(model);
 }
 
 /**
@@ -69,7 +70,8 @@ export function modelLabel(model: string | null | undefined, answered?: string |
  * model than the one asked for (§app.claude-code-provider/model-identity), else null.
  */
 export function modelMismatch(asked: string | null | undefined, answered: string | null | undefined): string | null {
-  const a = resolveClaude(asked);
+  // An old alias asked for is the model that answered when that is one of the alias's models.
+  const a = resolveClaude(asked, { answered });
   const b = claudeByAnswer(answered);
   return a && b && a.id !== b.id ? `Asked for ${a.name}; ${b.name} answered.` : null;
 }
@@ -90,10 +92,11 @@ export function usageModelNote(row: { model: string; requested?: string[]; asked
  * catalog name ("anthropic/claude-haiku-4-5-20251001" → "Haiku 4.5", "claude-opus-5[1m]" → "Opus 5"), or a
  * Fireworks model's ("GLM 5.3 Flash (US)");
  * any other id without provider or dated build, with a dotted version ("openai/gpt-4-1" → "gpt-4.1").
- * Lossy on purpose: the full id belongs in the `title` next to it.
+ * Lossy on purpose: the full id belongs in the `title` next to it. `at`: the record's time, which
+ * names an old alias (`opus[1m]`) as the model it meant then (§app.claude-code-provider/legacy-ids).
  */
-export function compactModel(model: string | null | undefined): string | null {
-  const name = claudeName(model) ?? (model ? fireworksModelName(model) : null);
+export function compactModel(model: string | null | undefined, at?: number): string | null {
+  const name = claudeName(model, at !== undefined ? { at } : {}) ?? (model ? fireworksModelName(model) : null);
   if (name) return name;
   const short = shortModel(model);
   if (!short) return null;

@@ -65,15 +65,15 @@ test("an effort is named in a summary only where it isn't Low, by its menu's wor
   // opus: no levels offered (no menu): its name alone; haiku: Low by default; fable doesn't design.
   // In the picker's order (unranked ids go alphabetically here).
   // Claude models read by their catalog names, whatever alias the card holds.
-  assert.equal(designSections(s.models).find((x) => x.id === "claude")!.summary, "Haiku 4.5, Opus 5.5, Sonnet 5.5 · Extra High");
+  assert.equal(designSections(s.models).find((x) => x.id === "claude")!.summary, "Haiku 4.5, Opus 5.6, Sonnet 5.5 · Extra High");
   assert.deepEqual(["off", "low", "medium", "high", "xhigh", "max"].map(effortLabel), ["Off", "Low", "Medium", "High", "Extra High", "Max"]);
 });
 
 test("the closed Models row names every designer with its effort, the Creative Director and the count", () => {
   const s = setup({ models: [{ ...n("claude-code/opus", false, true), efforts: L }, { ...n("claude-code/sonnet"), efforts: L, effort: "high" }, { ...n("ollama-cloud/glm"), efforts: L }, n("zai/glm-5.3")] });
   // In the picker's order (Z.ai's section before Ollama Cloud's); glm-5.3 offers no levels, so it has no effort to name.
-  assert.deepEqual(modelsSummary(s), { designers: "Sonnet 5.5 High · glm-5.3 · glm Low", designerList: ["Sonnet 5.5 High", "glm-5.3", "glm Low"], coordinator: "Creative Director: Opus 5.5", count: "3 models" });
-  assert.deepEqual(modelsSummary(setup({ models: [n("claude-code/opus", false, true)] })), { designers: "None designing", designerList: [], coordinator: "Creative Director: Opus 5.5", count: "0 models" });
+  assert.deepEqual(modelsSummary(s), { designers: "Sonnet 5.5 High · glm-5.3 · glm Low", designerList: ["Sonnet 5.5 High", "glm-5.3", "glm Low"], coordinator: "Creative Director: Opus 5.6", count: "3 models" });
+  assert.deepEqual(modelsSummary(setup({ models: [n("claude-code/opus", false, true)] })), { designers: "None designing", designerList: [], coordinator: "Creative Director: Opus 5.6", count: "0 models" });
   assert.equal(modelsSummary(setup({ models: [m("claude-code/opus", true)] })).count, "1 model");
 });
 
@@ -133,7 +133,7 @@ test("a design's tile names the effort it started with; an older one's absent ef
   assert.equal(designEffortWord(d({ effort: null }), view), null, "the model's own");
   assert.equal(designEffortWord(d({}), view), "Low");
   assert.equal(designEffortWord(d({ model: "zai/glm-5.3" }), view), null, "no effort to pick, so none to name");
-  assert.equal(designMeta({ ...d({ effort: "high" }), modelName: "Opus", status: "queued", versions: [] } as DesignRecord, undefined, "High"), "Opus 5.5 · High");
+  assert.equal(designMeta({ ...d({ effort: "high" }), modelName: "Opus", status: "queued", versions: [] } as DesignRecord, undefined, "High"), "Opus 5.6 · High");
 });
 
 test("setting one model's effort changes that row only", () => {

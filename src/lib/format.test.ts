@@ -27,7 +27,8 @@ test("compactModel names a Claude model by its catalog name, under any provider 
   assert.equal(compactModel("claude-haiku-4-5-20251001"), "Haiku 4.5");
   assert.equal(compactModel("anthropic/claude-sonnet-5"), "Sonnet 5");
   assert.equal(compactModel("claude-opus-5"), "Opus 5");
-  assert.equal(compactModel("claude-code-cli/opus[1m]"), "Opus 5.5", "an old alias reads as the model it meant");
+  assert.equal(compactModel("claude-code-cli/opus[1m]", Date.parse("2026-12-01T00:00:00Z")), "Opus 5.5", "an old alias reads as the model it meant when the record started");
+  assert.equal(compactModel("claude-code-cli/opus[1m]"), "Opus 5.6", "no time: what it means today");
   assert.equal(compactModel("claude-opus-5-5[1m]"), "Opus 5.5", "no 1M: the window is the model's own");
   assert.equal(compactModel("claude-fable-5-1[1m]"), "Fable 5.1");
 });
@@ -39,7 +40,8 @@ test("compactModel shortens other ids: no provider, no dated build, a dotted ver
 });
 
 test("modelLabel: the catalog name, of the model that answered when known; else the short id", () => {
-  assert.equal(modelLabel("claude-code-cli/opus[1m]"), "Opus 5.5");
+  assert.equal(modelLabel("claude-code-cli/opus[1m]"), "Opus 5.6");
+  assert.equal(modelLabel("claude-code-cli/opus[1m]", undefined, Date.parse("2026-12-01T00:00:00Z")), "Opus 5.5", "a record's time names what the alias meant then");
   assert.equal(modelLabel("claude-code-cli/opus[1m]", "claude-opus-4-8"), "Opus 4.8", "the answer wins");
   assert.equal(modelLabel("claude-code-cli/claude-haiku-4-5", "claude-haiku-4-5-20251001"), "Haiku 4.5");
   assert.equal(modelLabel("zai/glm-5.3"), "glm-5.3");
@@ -49,7 +51,7 @@ test("modelLabel: the catalog name, of the model that answered when known; else 
 });
 
 test("modelMismatch only when another catalog model answered; usageModelNote says it and the ids asked for", () => {
-  assert.equal(modelMismatch("claude-code-cli/opus[1m]", "claude-opus-4-8"), "Asked for Opus 5.5; Opus 4.8 answered.");
+  assert.equal(modelMismatch("claude-code-cli/opus[1m]", "claude-opus-4-8"), "Asked for Opus 5.6; Opus 4.8 answered.");
   assert.equal(modelMismatch("claude-code-cli/opus[1m]", "claude-opus-5-5"), null);
   assert.equal(modelMismatch("claude-code-cli/claude-haiku-4-5", "claude-haiku-4-5-20251001"), null);
   assert.equal(modelMismatch("zai/glm-5.3", "glm-5.3"), null);

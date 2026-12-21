@@ -569,7 +569,7 @@ export function SubagentPane(props: {
                     {/* The model leads, bare: the route that serves it (`claude code` for that
                         backend, a pi ref's prefix or a catalog lookup otherwise) and the full id
                         are in its title. It is the only part that clips. */}
-                    <Show when={compactModel(w().model)}>
+                    <Show when={compactModel(w().model, w().startedAt)}>
                       {(m) => (
                         <span
                           class="text-mono meta-line-shrink"
@@ -681,7 +681,7 @@ export function SubagentPane(props: {
                     host={hostOf(props.path)}
                     parent={props.path}
                     name={label(w())}
-                    author={modelLabel(w().model) ?? label(w())}
+                    author={modelLabel(w().model, undefined, w().startedAt) ?? label(w())}
                     streaming={w().working}
                     awaitingBrief={memberOf(w())?.awaitingBrief === true}
                     onContext={(c) => setWatchedContext(transcriptContext(c, w()) ?? null)}
@@ -825,7 +825,7 @@ function StatusChip(props: { worker: WorkerInfo; member?: TeamMember | null; liv
     count beside it. */
 function WorkerMeta(props: { worker: WorkerInfo; spend: UsageSpend | null; liveSource: boolean; class: string }) {
   const provider = () => props.worker.provider;
-  const model = () => compactModel(props.worker.model);
+  const model = () => compactModel(props.worker.model, props.worker.startedAt);
   /** Its spend from the usage ledger (workerRowSpend); nothing recorded shows no tokens. */
   const usage = () => props.spend;
   const failed = () => memberStatus({ worker: props.worker } as TeamMember, props.liveSource).failed;

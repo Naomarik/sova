@@ -194,7 +194,7 @@ describe("routes", () => {
     const info = decisionsInfo(rt);
     assert.equal(JSON.stringify(info).includes(KEY), false);
     assert.equal(info.key.present, true);
-    assert.deepEqual(info.suggestions.map((s) => s.model), ["claude-sonnet-5-5", "ollama-cloud/deepseek-v4.1-flash"]);
+    assert.deepEqual(info.suggestions.map((s) => s.model), ["claude-sonnet-5-6", "ollama-cloud/deepseek-v4.1-flash"]);
     assert.equal(info.settings.fallback, null);
   });
   test("PUT key: a rejected key is not stored (422, DecisionKeyInfo body); a good one is, status ok", async () => {

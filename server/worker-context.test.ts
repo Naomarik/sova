@@ -191,7 +191,9 @@ describe("askedOtherModel", () => {
     assert.equal(askedOtherModel("claude-opus-5-5", "opus[1m]"), undefined, "an old id of the same model: no mismatch");
     assert.equal(askedOtherModel("claude-opus-5-5", "claude-opus-5-5[1m]"), undefined);
     assert.equal(askedOtherModel("claude-haiku-4-5-20251001", "claude-haiku-4-5"), undefined, "an answer id of the same model");
-    assert.equal(askedOtherModel("claude-opus-4-8", "opus[1m]"), "claude-opus-5-5", "Opus 4.8 answered a request for Opus 5.5");
+    assert.equal(askedOtherModel("claude-opus-4-8", "opus[1m]", Date.parse("2026-12-01T00:00:00Z")), "claude-opus-5-5", "Opus 4.8 answered a request for Opus 5.5");
+    assert.equal(askedOtherModel("claude-opus-4-8", "opus[1m]", Date.parse("2026-12-22T00:00:00Z")), "claude-opus-5-6", "spawned after Opus 5.6's release, the alias meant it");
+    assert.equal(askedOtherModel("claude-opus-5-5", "opus[1m]", Date.parse("2026-12-22T00:00:00Z")), undefined, "Opus 5.5 answered: one of the alias's models, so the answer decides, whatever the date");
     assert.equal(askedOtherModel("claude-opus-5-5", undefined), undefined);
     assert.equal(askedOtherModel("claude-opus-6", "claude-opus-5-5"), undefined, "an answer the catalog doesn't know says nothing");
   });

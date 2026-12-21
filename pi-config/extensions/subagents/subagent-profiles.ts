@@ -646,7 +646,7 @@ export function profilesReader(agentDir: string): () => { profiles: ProfilesStat
 
 // ── Footprints ───────────────────────────────────────────────────────────────
 
-/** A model's shortest readable form: a Claude model's catalog name (`opus[1m]` → Opus 5.5), else the id: `zai/glm-5.3` → glm-5.3. */
+/** A model's shortest readable form: a Claude model's catalog name (`opus[1m]` → Opus 5.6), else the id: `zai/glm-5.3` → glm-5.3. */
 export function shortModel(model: string): string {
 	const name = claudeName(model);
 	if (name) return name;

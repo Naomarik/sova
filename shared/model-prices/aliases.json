@@ -6,7 +6,8 @@
     "models: explicit refs, checked before the provider rule. '*/<id>' matches any provider. A list is dated: the first entry whose 'until' is after the message (or has none) wins. A recorded responseModel beats these.",
     "unpriced: tokens count, no dollars, never a sibling's price. free: $0 by nature.",
     "derive: rates models.dev doesn't list, as a multiple of input. Anthropic bills a 1-hour cache write at 2x input (docs.claude.com pricing); models.dev's cache_write is the 5-minute rate.",
-    "claude-code-cli/opus moved from Opus 5 to Opus 5.5 when Claude Code's alias did; the first Opus 5.5 reply seen on this host is 2026-09-21T18:42Z."
+    "claude-code-cli/opus moved from Opus 5 to Opus 5.5 when Claude Code's alias did; the first Opus 5.5 reply seen on this host is 2026-09-21T18:42Z.",
+    "claude-code-cli/opus moved from Opus 5.5 to Opus 5.6 at Opus 5.6's release, 2026-12-21T18:00Z, as Sova's legacy table reads the alias (catalog.ts LEGACY_CLAUDE_IDS)."
   ],
   "providers": {
     "anthropic": { "to": "anthropic" },
@@ -24,7 +25,8 @@
     "*/<synthetic>": { "free": "synthetic" },
     "claude-code-cli/opus": [
       { "until": "2026-09-21T18:00:00Z", "to": "anthropic/claude-opus-5" },
-      { "to": "anthropic/claude-opus-5-5" }
+      { "until": "2026-12-21T18:00:00Z", "to": "anthropic/claude-opus-5-5" },
+      { "to": "anthropic/claude-opus-5-6" }
     ],
     "claude-code-cli/sonnet": [
       { "until": "2026-10-01T18:00:00Z", "to": "anthropic/claude-sonnet-5" },

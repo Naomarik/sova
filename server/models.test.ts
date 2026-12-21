@@ -75,7 +75,7 @@ test("toModelInfo carries the context window, and leaves it out when nothing kno
 });
 
 test("an old Claude Code id is its catalog model's window (a session from before the catalog)", () => {
-  const runtime = { getModel: (p: string, id: string) => (p === "claude-code-cli" && id === "claude-opus-5-5" ? { contextWindow: 1_000_000 } : undefined) } as never;
+  const runtime = { getModel: (p: string, id: string) => (p === "claude-code-cli" && (id === "claude-opus-5-6" || id === "claude-opus-5-5") ? { contextWindow: 1_000_000 } : undefined) } as never;
   assert.equal(contextWindow("claude-code-cli/opus[1m]", runtime), 1_000_000);
   assert.equal(contextWindow("claude-code-cli/claude-opus-5-5", runtime), 1_000_000);
 });

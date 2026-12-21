@@ -23,7 +23,7 @@ test("defaults: on, 5 and 5 minutes, pi deepseek-v4.1-flash then Claude Code son
     intervalMinutes: 5,
     quietMinutes: 5,
     primary: { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" },
-    fallback: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" },
+    fallback: { backend: "claude-code", model: "claude-sonnet-5-6", effort: "low" },
   });
   assert.ok(!JSON.stringify(d).includes("claude-haiku-4-5"));
   assert.equal(s.sessionTitleSettingsFile(), file);

@@ -18,8 +18,8 @@ test("the model: asked wins (medium unless given); else the catalog's current Op
   assert.deepEqual(onboardModel({ model: "zai/glm-5.3", thinking: "high" }, []), { model: "zai/glm-5.3", thinking: "high" });
   // This host's list: Sova's Claude catalog.
   assert.deepEqual(
-    onboardModel({}, ["claude-code-cli/claude-sonnet-5-5", "claude-code-cli/claude-opus-5-5", "claude-code-cli/claude-haiku-4-5", "openai-codex/gpt-6-astra"]),
-    { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" },
+    onboardModel({}, ["claude-code-cli/claude-sonnet-5-5", "claude-code-cli/claude-opus-5-6", "claude-code-cli/claude-haiku-4-5", "openai-codex/gpt-6-astra"]),
+    { model: "claude-code-cli/claude-opus-5-6", thinking: "medium" },
   );
   assert.deepEqual(onboardModel({}, ["anthropic/claude-sonnet-5", "openai-codex/gpt-6-astra", "openai-codex/gpt-6.3-astra"]), { model: "openai-codex/gpt-6.3-astra", thinking: "medium" });
   // A host that turned 6.3 Astra off still gets GPT-6 Astra.
@@ -29,8 +29,8 @@ test("the model: asked wins (medium unless given); else the catalog's current Op
   // Nothing usable listed, or the list unreadable: no model, never a guess.
   assert.equal(onboardModel({ model: "  " }, ["zai/glm-5.3", "claude-code-cli/claude-sonnet-5-5"]), null);
   assert.equal(onboardModel({}, null), null);
-  assert.deepEqual([...onboardModels()], ["claude-code-cli/claude-opus-5-5", "openai-codex/gpt-6.3-astra", "openai-codex/gpt-6-astra"]);
-  assert.equal(noOnboardModel(), "No model for the Project verbs playbook: this host offers none of Claude Code Opus 5.5, openai-codex gpt-6.3-astra or gpt-6-astra. Pick a model to run it with.");
+  assert.deepEqual([...onboardModels()], ["claude-code-cli/claude-opus-5-6", "openai-codex/gpt-6.3-astra", "openai-codex/gpt-6-astra"]);
+  assert.equal(noOnboardModel(), "No model for the Project verbs playbook: this host offers none of Claude Code Opus 5.6, openai-codex gpt-6.3-astra or gpt-6-astra. Pick a model to run it with.");
   const none = onboardStartFrom(facts(), { why: "x" }, ["zai/glm-5.3"]);
   assert.equal(none.invalid, noOnboardModel());
   assert.equal(none.prompt, "");
@@ -41,7 +41,7 @@ test("refusals: a remote folder, then a missing one, then no playbook", () => {
   assert.equal(onboardInvalid(facts({ remote: "vps", rootExists: false, playbook: null })), "Motors's folder is on vps: the playbook runs only on a local folder.");
   assert.equal(onboardInvalid(facts({ rootExists: false, playbook: null })), "Motors's folder /w/motors is missing on this host.");
   assert.equal(onboardInvalid(facts({ playbook: null })), 'No playbook "project-verbs" is listed for Motors.');
-  const refused = onboardStartFrom(facts({ playbook: null }), { why: "first time" }, ["claude-code-cli/claude-opus-5-5"]);
+  const refused = onboardStartFrom(facts({ playbook: null }), { why: "first time" }, ["claude-code-cli/claude-opus-5-6"]);
   assert.equal(refused.prompt, "");
   assert.match(refused.invalid ?? "", /No playbook/);
 });
@@ -57,13 +57,13 @@ test("no Git refuses the Project verbs playbook only, with each reason in its ow
 });
 
 test("the first prompt is the playbook's turn plus the why; the title names the project", () => {
-  const s = onboardStartFrom(facts(), { why: "  bb.edn gained a worker  " }, ["claude-code-cli/claude-opus-5-5"]);
+  const s = onboardStartFrom(facts(), { why: "  bb.edn gained a worker  " }, ["claude-code-cli/claude-opus-5-6"]);
   assert.equal(s.invalid, undefined);
   assert.equal(s.title, "Project verbs: Motors");
   assert.ok(s.prompt.startsWith("Playbook: Project verbs — /x/playbooks/project-verbs\n"));
   assert.ok(s.prompt.endsWith("\n---\n\nbb.edn gained a worker\n"));
-  assert.equal(s.model, "claude-code-cli/claude-opus-5-5");
-  assert.ok(!onboardStartFrom(facts(), { why: " " }, ["claude-code-cli/claude-opus-5-5"]).prompt.includes("---"));
+  assert.equal(s.model, "claude-code-cli/claude-opus-5-6");
+  assert.ok(!onboardStartFrom(facts(), { why: " " }, ["claude-code-cli/claude-opus-5-6"]).prompt.includes("---"));
 });
 
 test("project-verbs is Sova's own: never in the Playbooks list, found by Sova's caller in system-playbooks/ with its PLAYBOOK.md body", async () => {
@@ -84,9 +84,9 @@ test("project-verbs is Sova's own: never in the Playbooks list, found by Sova's 
 });
 
 test("a run is keyed by its verb playbook: id, title, what it proposes; a playbook without proposes: is refused (§app.project-runtime/verb-playbooks)", () => {
-  const s = onboardStartFrom(facts(), {}, ["claude-code-cli/claude-opus-5-5"]);
+  const s = onboardStartFrom(facts(), {}, ["claude-code-cli/claude-opus-5-6"]);
   assert.deepEqual([s.playbookId, s.label, s.proposes], ["project-verbs", "Project verbs", "definition"]);
-  const deploy = onboardStartFrom(facts({ playbookId: "project-deploy", playbook: { title: "Project deploy", dir: "/x/playbooks/project-deploy", body: "# d\n", proposes: "deploy" } }), {}, ["claude-code-cli/claude-opus-5-5"]);
+  const deploy = onboardStartFrom(facts({ playbookId: "project-deploy", playbook: { title: "Project deploy", dir: "/x/playbooks/project-deploy", body: "# d\n", proposes: "deploy" } }), {}, ["claude-code-cli/claude-opus-5-6"]);
   assert.deepEqual([deploy.playbookId, deploy.label, deploy.proposes, deploy.title, deploy.invalid], ["project-deploy", "Project deploy", "deploy", "Project deploy: Motors", undefined]);
   const plain = facts({ playbookId: "tidy", playbook: { title: "Tidy", dir: "/x/playbooks/tidy", body: "# t\n" } });
   assert.equal(onboardInvalid(plain), "tidy is not a verb playbook: its PLAYBOOK.md says no proposes:.");

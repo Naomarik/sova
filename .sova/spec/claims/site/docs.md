@@ -215,7 +215,10 @@ being written (in one go or in steps, as the designer chooses, adding to it, cha
 part or reading it back, the tile following what it has written and redrawing in place when an
 earlier part changes, keeping the old picture until the new one is painted, and Sova checking the
 page at hand-in and sending it back to be fixed if something is wrong,
-§chat.design-mode/building-in-steps), Google Fonts only, Open and Chat (changing a design by telling it in its chat, an
+§chat.design-mode/building-in-steps; a designer cut off at its model's output limit, the most one
+reply may write with thinking included, saying so, before the page or partway through it, with the
+limit and the effort it ran at, its fixes and a Retry running at the effort you picked, which Sova
+never lowers, §chat.design-mode/failed-designs), Google Fonts only, Open and Chat (changing a design by telling it in its chat, an
 ended session starting again from its saved page; on a phone the chat folded to a bar with its
 latest message, one tap away, §chat.design-mode/chat-placement), More with Stop and Remove (a stopped design's
 still and Start Again, the folded Removed section and Restore, §chat.design-mode/stop-remove), the

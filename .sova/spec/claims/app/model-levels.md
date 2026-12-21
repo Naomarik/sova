@@ -13,8 +13,8 @@ The fix is a pi-config extension (`pi-config/extensions/model-levels/`), so it h
 every session Sova hosts and in every pi worker, whether Sova is running or not. Its core imports
 nothing but node builtins, and Sova's pi adapter imports the same core, so Sova's model list is right
 from boot (§app.model-levels/sova-boot). For `ollama-cloud` the same core also keeps the model list
-itself current: Sova's server checks Ollama Cloud's list once a day (§app.model-levels/server-check),
-new models join on their own (§app.model-levels/new-models) and Settings → Models says how the last
+itself current, and each model's output limit with it: Sova's server checks Ollama Cloud's list
+once a day (§app.model-levels/server-check), new models join on their own (§app.model-levels/new-models) and Settings → Models says how the last
 check went (§app.model-levels/settings-line).
 
 ## §app.model-levels/scope — Which providers it covers
@@ -29,10 +29,13 @@ check went (§app.model-levels/settings-line).
   (§app.model-levels/new-models). Nothing else is added or removed; the local `ollama` provider's
   list stays exactly what `models.json` says.
 - Of a model `models.json` lists, only three things change: `reasoning`, `thinkingLevelMap` and
-  `compat.supportsReasoningEffort`. Everything else, provider-level compat included (for example
-  `supportsDeveloperRole: false`, so the system prompt still goes as a `system` message), stays what
-  pi composed from `models.json`. A model the check added takes the provider's settings from
-  `models.json` the same way, and its own fields from the check.
+  `compat.supportsReasoningEffort`; for `ollama-cloud` a fourth, the output limit (`maxTokens`) of
+  an entry that writes none, which takes models.dev's (§app.model-levels/server-check) in place of
+  the 16,384 pi gives such an entry; until a check has read one, it stays 16,384. Everything else,
+  provider-level compat included (for example `supportsDeveloperRole: false`, so the system prompt
+  still goes as a `system` message), stays what pi composed from `models.json`. A model the check
+  added takes the provider's settings from `models.json` the same way, and its own fields from the
+  check.
 
 ## §app.model-levels/sources — Where a model's levels come from
 
@@ -66,8 +69,8 @@ check went (§app.model-levels/settings-line).
 
 ## §app.model-levels/precedence — What the user writes wins
 
-- A `reasoning`, `thinkingLevelMap` or `compat.supportsReasoningEffort` written on a model's own
-  entry in `models.json` is kept as written; only the fields it leaves out are filled in.
+- A `reasoning`, `thinkingLevelMap`, `compat.supportsReasoningEffort` or `maxTokens` written on a
+  model's own entry in `models.json` is kept as written; only the fields it leaves out are filled in.
 - `modelOverrides` still apply last, over the filled-in model, as pi applies them to any model.
 - A model added to `models.json` appears at the next session start (or the next turn). The
   metadata file has nothing for it yet, so its provider is fetched again in the background at once,
@@ -135,6 +138,15 @@ check went (§app.model-levels/settings-line).
   models.dev has the model, else 32,768 tokens), whether it takes images (Ollama's `vision`
   capability) and whether it thinks, with its levels (§app.model-levels/mapping). A model whose
   context size neither source gives is not added yet; the next check tries it again.
+- Every check, one that finds nothing new too, reads models.dev again and takes each Ollama Cloud
+  model's limits afresh: for a model that joined on its own (§app.model-levels/new-models), its
+  output limit (`limit.output`) and its context size (Ollama's show answer, else `limit.context`),
+  keeping when it first joined; for a model `models.json` lists, its output limit, which applies only
+  where that entry writes no `maxTokens` (§app.model-levels/scope). A limit no source gives this
+  time stays what it was. So a model that joined before models.dev knew it, on the 32,768 stand-in,
+  gets its real limit at the next check, or at once on Check Now. Every process registers a changed
+  limit the next time it applies levels (§app.model-levels/cache): a chat or design session already
+  open from its next turn.
 - What it learned, the time of the check and what changed (models new to the list, models it now
   reports retired) are written to the metadata file (§app.model-levels/cache).
 - If Ollama can't be reached or answers with an error, the last known list stays as it is, the
@@ -149,7 +161,8 @@ check went (§app.model-levels/settings-line).
 - A model Ollama Cloud's list names that `models.json` lacks (and that isn't retired) joins the
   model picker, Settings → Models and subagent model choices, named `<model> (Ollama Cloud)` (for
   example `glm-5.4 (Ollama Cloud)`), with the context size, output limit, image support and thinking
-  levels the check learned.
+  levels the check learned; its context size and output limit are read again at every check
+  (§app.model-levels/server-check).
 - It arrives switched on: the model policy has no entry for it, so it is enabled and allowed for
   subagents, unless the Ollama Cloud provider itself is off (§app.settings-dialog/models).
 - Settings → Models marks it **New** for a week from the check that first listed it.

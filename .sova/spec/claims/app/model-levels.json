@@ -137,7 +137,21 @@
       "at": "2026-11-05T16:57Z",
       "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
     },
-    "evidence": "verified"
+    "evidence": "verified",
+    "decisions": [
+      {
+        "id": "dec_ea65a2ea-8c14-4aa3-b387-0b43146e7a66",
+        "ask": "Correct the output limit only for models that joined Sova on their own, or for every Ollama Cloud model?",
+        "chosenOption": "Every Ollama Cloud model",
+        "recommendation": "Every Ollama Cloud model",
+        "rationale": "It is the same fault with the same result, and 16,384 tokens is less than many pages need even with no thinking at all. Fixing it once is cheaper than meeting it again model by model.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-20T12:05:19.248Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Every Ollama Cloud model"
+      }
+    ]
   },
   "§app.model-levels/settings-line": {
     "kind": "behavior",

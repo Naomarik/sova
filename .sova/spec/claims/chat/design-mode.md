@@ -843,6 +843,19 @@ What happens depends on whether the model can do anything about it.
   the fix waits for its provider, Queued and the waiting line (§chat.design-mode/design-sessions); a
   page refused at hand-in stays on show while it is fixed, after a restart too
   (§chat.design-mode/streaming).
+- **Cut off at the output limit.** A turn that lands no page and whose last reply the provider
+  stopped at the model's output limit reads "Ran out of output while thinking, before writing the
+  page" when none of a page was begun, or "Ran out of output partway through the page" when one was
+  (a page begun in the reply, a `design_stream` call, a draft, or a page that doesn't land), followed
+  by "(output limit 32,768 tokens a reply, effort Max)": the limit as Sova's model list holds it
+  (else the cut-off reply's own output count) and the effort the session runs at (left out when it
+  has none, or it is off). That reason is what the tile shows while it is fixed, what the fix tells
+  the designer, what the Creative Director's note says and the Failed reason; a request that changed
+  nothing says it too ("That didn't change the page: Ran out of output …"). It is sent back like any
+  reason the model can act on. "The model finished without writing a page." stays for a model that
+  simply ended its turn without one.
+- **The effort you picked stays.** A fix, a Retry and a Start Again all run at the effort the
+  design was given (§chat.design-mode/model-picker); Sova never lowers it to make a try succeed.
 - **Only a failed hand-in spends a try.** A page `design_hand_in` turns away counts as one of the 2,
   and so does a request that ends without a hand-in on a broken or unfinished draft, so a session that
   keeps handing in a broken page ends in Failed and its turn stops. Building the draft never spends

@@ -607,7 +607,8 @@
       "src/lib/design-ui.test.ts",
       "src/components/DesignCard.tsx",
       "src/components/DesignOpen.tsx",
-      "server/design/live.ts"
+      "server/design/live.ts",
+      "server/models.ts"
     ],
     "requires": [
       "§chat.design-mode/landing-checks",
@@ -615,9 +616,22 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:48Z",
-      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
-    }
+      "at": "2026-12-20T12:20Z",
+      "source": "pi-session:17c4d984-b812-4892-9565-2ad528655a2b#2c429658"
+    },
+    "decisions": [
+      {
+        "id": "dec_8839665b-fc18-414e-becf-7f3d7a36b9de",
+        "ask": "When a designer runs out of output before its page lands, what should Sova do next?",
+        "recommendation": "Retry one level lower, and say so",
+        "rationale": "A Lookbook is for getting pages to compare, and the 2 tries exist already; this makes them able to succeed. Nothing is hidden: the tile and the card show the effort really used. It doesn't undo \"nothing picked for you\", which is about what a new card starts with, not about recovering from a failure.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-20T12:05:19.248Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Sova never changes the effort you picked; fix the root cause (the wrong output limit) instead of stepping effort down on retries"
+      }
+    ]
   },
   "§chat.design-mode/gallery": {
     "kind": "behavior",
@@ -900,7 +914,20 @@
       "by": "user",
       "at": "2026-12-13T10:50Z",
       "source": "pi-session:e975831f-7b6d-4146-ad54-be68cd249a45#faa49af2"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_7f4a0e16-c960-4080-9d67-e77b9c226ad7",
+        "ask": "Should Setup warn you when the effort you pick is likely to run out of output on that model?",
+        "recommendation": "A caution line on the row",
+        "rationale": "It costs one line on the rare row it applies to, sits exactly where you now pick the effort, and covers the day or so a new model runs on Sova's stand-in limit before the catalog knows it.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-20T12:06:02.363Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "No caution at Setup; with the real output limits it is not needed"
+      }
+    ]
   },
   "§chat.design-mode/new-from-parents": {
     "kind": "behavior",

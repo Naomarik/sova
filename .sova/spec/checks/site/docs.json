@@ -66,18 +66,18 @@
   },
   "§site.docs/design": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
     "recordSha": "48473c5bb28bc173e3e2bf8753d49e7d497a1f1f4f1426ca3dd9c26ea93fafc6",
-    "wordsSha256": "d06a93d00b4f300e553390973267fc777d6b852f39995ba371ee8fd125e8211d",
+    "wordsSha256": "edbf63a9def0d391ecb2ad391d3a081a7db73102797d6efa749ad3d3dc384efc",
     "files": [
       {
         "path": "site/src/content/docs/modes/vis/lookbook.md",
         "state": "present",
-        "sha256": "69e90efdd82385c14124f99b6568776d3b480b7aedfa9dffaa500e38d69d21ea"
+        "sha256": "a398b464b131964cb06e67f47eb6bc17ce721d6e6ac2ef6ee2e2af8bdeed4645"
       }
     ],
-    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+    "note": "Checked at b5df668b9: the Lookbook docs page says a designer cut off at its output limit says so, before or partway through the page, with the limit and effort, and that fixes and Retry run at the picked effort; pnpm run build passes."
   },
   "§site.docs/extensions": {
     "by": "the user (Land)",

@@ -20,8 +20,8 @@ import { at } from "./tests/at.ts";
 
 /** The pinned contract, byte for byte as the Settings side writes it. */
 const CONTRACT = `{"version":1,
- "coordinator":{"role":"coordinator","primary":{"backend":"claude-code","model":"claude-opus-5-5","effort":"medium"},"fallback":null,"instructions":""},
- "monitor":{"role":"monitor","primary":{"backend":"pi","model":"ollama-cloud/deepseek-v4.1-flash","effort":"low"},"fallback":{"backend":"claude-code","model":"claude-sonnet-5-5","effort":"low"},"contextPct":60,"everyMinutes":10,"usage":{"enabled":true,"pausePct":90,"resumeMarginMinutes":5},"instructions":""},
+ "coordinator":{"role":"coordinator","primary":{"backend":"claude-code","model":"claude-opus-5-6","effort":"medium"},"fallback":null,"instructions":""},
+ "monitor":{"role":"monitor","primary":{"backend":"pi","model":"ollama-cloud/deepseek-v4.1-flash","effort":"low"},"fallback":{"backend":"claude-code","model":"claude-sonnet-5-6","effort":"low"},"contextPct":60,"everyMinutes":10,"usage":{"enabled":true,"pausePct":90,"resumeMarginMinutes":5},"instructions":""},
  "handover":{"retireTimeoutMinutes":10}}`;
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-team-defaults-"));
@@ -164,8 +164,8 @@ test("describeTeamDefaults names both roles and the model each uses, never says 
 	assert.match(malformed, /\/a\/t\.json is malformed .*this chat's own model/);
 	assert.match(malformed, /- x: bad\n {2}- y: worse\n/);
 	const on = describeTeamDefaults(effectiveTeamDefaults({ state: "ok", file: "/a/t.json", value: defaultTeamDefaults() }, chat));
-	assert.match(on, /Coordinator: role "coordinator", primary claude-code · claude-opus-5-5 · medium, fallback none/);
-	assert.match(on, /Monitor: role "monitor", primary pi · ollama-cloud\/deepseek-v4\.1-flash · low, fallback claude-code · claude-sonnet-5-5 · low/);
+	assert.match(on, /Coordinator: role "coordinator", primary claude-code · claude-opus-5-6 · medium, fallback none/);
+	assert.match(on, /Monitor: role "monitor", primary pi · ollama-cloud\/deepseek-v4\.1-flash · low, fallback claude-code · claude-sonnet-5-6 · low/);
 	assert.match(on, /after 10 min/);
 	for (const text of [absent, malformed, on]) assert.doesNotMatch(text, /\boff\b/);
 });

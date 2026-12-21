@@ -297,7 +297,7 @@ test("an older Claude Code worker (it ran the CLI's own tools) resumes on Sova's
 		const runner = second.workers.at(-1);
 		// Same id, group and seat; today's Claude worker: the provider's ref, its effort, Sova's tools, no CLI options.
 		assert.deepEqual([runner.id, runner.groupId, runner.backend, runner.cwd], ["ag_02", "run_01", "pi", proj]);
-		assert.equal(runner.model, "claude-code-cli/claude-opus-5-5");
+		assert.equal(runner.model, "claude-code-cli/claude-opus-5-6");
 		assert.equal(runner.effort, "high");
 		assert.deepEqual(runner.tools, ["read", "bash"], "WebFetch and MultiEdit have no equivalent: dropped, not refused");
 		assert.equal(runner.backendOptions, undefined, "acceptEdits means nothing on Sova's tools");
@@ -324,7 +324,7 @@ test("an older Claude Code worker (it ran the CLI's own tools) resumes on Sova's
 		assert.equal(resumed.backend, "pi");
 		assert.deepEqual([resumed.ref.kind, resumed.ref.locator], ["pi-session-file", seeded]);
 		assert.deepEqual([resumed.continuedFrom.backend, resumed.continuedFrom.ref.locator], ["claude-code", sid]);
-		assert.equal(resumed.launch.model, "claude-code-cli/claude-opus-5-5", "a later resume reopens the new session as a pi worker");
+		assert.equal(resumed.launch.model, "claude-code-cli/claude-opus-5-6", "a later resume reopens the new session as a pi worker");
 		assert.ok(fs.readFileSync(transcript, "utf8").includes("FINAL-WORDS"));
 		assert.equal(rev().teamId, "team_01");
 	} finally {

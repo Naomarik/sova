@@ -10,6 +10,7 @@ import { resolveRoleModel } from "../../shared/playbook-models";
 import { THINKING_LEVELS } from "../../shared/profiles";
 import type { ModelInfo, PlaybookInfo, WorkerChoice } from "../../shared/protocol";
 import { resolveSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
+import { shippedClaudeId } from "../../pi-config/extensions/claude-code/catalog.ts";
 import { chatHandle } from "../chat-handle";
 import { workerDenial } from "../delegate";
 import { modelDenial, readModelPolicy } from "../model-policy";
@@ -120,7 +121,10 @@ export async function liveEnv(spec: PlaybookSpec, info: PlaybookInfo, chatPath?:
     commandLabel: (id) => findCommand(id)?.label ?? id,
     commandChanges: (id) => findCommand(id)?.effect !== "looks",
     resolve: (input, as) => {
-      const r = resolveRoleModel(input, { routes, chat: chatModel, denial: (c) => {
+      // A Claude model the playbook lists that the installed Claude Code doesn't have runs as its family's
+      // newest one it has (shippedClaudeId); a pick on the card runs as picked.
+      const list = input.list.map((c) => (c.backend === "claude-code" ? { ...c, model: shippedClaudeId(c.model) } : c));
+      const r = resolveRoleModel({ ...input, list }, { routes, chat: chatModel, denial: (c) => {
         const why = denial(c, as);
         return why ? rest(c, why) : null;
       }, name: words });

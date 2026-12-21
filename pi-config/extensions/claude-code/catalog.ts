@@ -208,6 +208,8 @@ interface CatalogView {
 	readonly registered: readonly ClaudeModel[];
 	/** What built-in defaults follow, by family. */
 	readonly defaults: ReadonlyMap<string, ClaudeModel>;
+	/** Ids a whole table read says the installed Claude Code doesn't have. */
+	readonly dropped: ReadonlySet<string>;
 }
 
 function seedCurrent(family: string): ClaudeModel | undefined {
@@ -254,7 +256,7 @@ function buildView(data: ClaudeCatalogData, generation: number): CatalogView {
 		(a.family < b.family ? -1 : a.family > b.family ? 1 : 0) ||
 		compareVersions(b, a));
 	const registered = [...offer, ...[...byId.values()].filter((m) => dropped.has(m.id))];
-	return { generation, byId, byAnswer, offer: Object.freeze(offer), registered: Object.freeze(registered), defaults };
+	return { generation, byId, byAnswer, offer: Object.freeze(offer), registered: Object.freeze(registered), defaults, dropped };
 }
 
 let view: CatalogView | undefined;
@@ -287,6 +289,23 @@ export function latestClaude(family: KnownClaudeFamily): ClaudeModel;
 export function latestClaude(family: ClaudeFamily): ClaudeModel | undefined;
 export function latestClaude(family: ClaudeFamily): ClaudeModel | undefined {
 	return catalog().defaults.get(family) ?? claudeModel(seedCurrent(family)?.id);
+}
+
+/**
+ * A model Sova's shipped setup names (a built-in profile's, a playbook's list, what a plain alias means
+ * today) as the installed Claude Code can run it: when the table read says that Claude Code doesn't have
+ * it (dropped), its family's current model (`latestClaude`), else the id as given, provider prefix kept.
+ * With no table read (unread, macOS, no Claude Code) nothing is dropped and nothing changes. Never for a
+ * model the user chose by its id: that runs as chosen.
+ */
+export function shippedClaudeId(id: string): string {
+	const bare = claudeBareId(id);
+	const m = claudeByAnswer(bare);
+	const { dropped } = catalog();
+	if (!m || !dropped.has(m.id)) return id;
+	const current = latestClaude(m.family);
+	if (!current || current.id === m.id || dropped.has(current.id)) return id;
+	return id.slice(0, id.length - bare.length) + current.id;
 }
 
 /** Every model an id can resolve to: the offer, then what the table dropped (an old chat still opens on one). */
@@ -335,8 +354,10 @@ export function resolveLegacyClaude(id: string, o: { at?: number | string; answe
 	const answered = claudeByAnswer(o.answered);
 	if (answered && targets.some((t) => t.id === answered.id)) return answered;
 	const at = o.at === undefined ? undefined : typeof o.at === "number" ? o.at : Date.parse(o.at);
-	const pick = at === undefined || !Number.isFinite(at) ? targets[targets.length - 1]! : targets.find((t) => !t.until || at < Date.parse(t.until)) ?? targets[targets.length - 1]!;
-	return claudeModel(pick.id);
+	// A record's time names what the alias meant then, whatever this Claude Code has; with none it is
+	// today's meaning, which is a shipped choice: what the installed Claude Code can run.
+	if (at !== undefined && Number.isFinite(at)) return claudeModel((targets.find((t) => !t.until || at < Date.parse(t.until)) ?? targets[targets.length - 1]!).id);
+	return claudeModel(shippedClaudeId(targets[targets.length - 1]!.id));
 }
 
 /** Any Claude id or ref (catalog id, apiId, `[1m]` form, old alias) → its catalog model. */

@@ -3,7 +3,9 @@
  * account it runs on. Computed here, never stored in `subagent-profiles.json`, so they never sync and an
  * older reader never sees them. Each names fixed models: a newer model never moves them. One route follows
  * the account instead: Claude's Planning runs on Fable only where every Claude login is known to include it
- * (`ConnectedAccounts.claudeFable`), else on Opus.
+ * (`ConnectedAccounts.claudeFable`), else on Opus. A Claude model the installed Claude Code doesn't have
+ * (its table read dropped it) runs as its family's newest one it has (claude-code/catalog.ts shippedClaudeId),
+ * read at each call.
  *
  * Which ones a computer has, and which one a chat with no default falls back to, follow the accounts
  * connected here (`readConnectedAccounts`): a Claude sign-in, pi's own OpenAI sign-in, an Ollama Cloud key.
@@ -13,7 +15,8 @@
  * from it), else one with the same name, else, for Claude, the seeded starter (`my-setup`, which older
  * builds created for everyone), shown as "Claude".
  *
- * Node built-ins, builtins-only siblings (claude-code/accounts.ts, login-reservations.ts) and type-only imports only: the mode
+ * Node built-ins, builtins-only siblings (claude-code/accounts.ts, login-reservations.ts), the import-free
+ * claude-code/catalog.ts and type-only imports only: the mode
  * engine, the subagents extension and Sova's server all import this file.
  */
 import * as fs from "node:fs";
@@ -21,6 +24,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { claudeAccountsInForce, deviceEntry, heldHere, includesFable, poolActive, poolAgentAlive, readAccounts, readPlanFile, thisDeviceId, type ClaudeLoginIdentity } from "../claude-code/accounts.ts";
 import { claudeReserved, readReservations, reservationsPath } from "../claude-code/login-reservations.ts";
+import { shippedClaudeId } from "../claude-code/catalog.ts";
 import type { SubagentProfile, TeamsSetting } from "./subagent-profiles.ts";
 import type { DelegateProfile, WorkerChoice } from "../mode/delegate.ts";
 import type { WorkerTuple } from "./team-defaults.ts";
@@ -33,16 +37,22 @@ export const SEEDED_STARTER_ID = "my-setup";
 
 export const isBuiltinProfileId = (v: unknown): v is BuiltinProfileId => typeof v === "string" && (BUILTIN_PROFILE_IDS as readonly string[]).includes(v);
 
-const claude = (model: string, effort: string): WorkerChoice => ({ backend: "claude-code", model, effort });
+const claude = (model: string, effort: string): WorkerChoice => ({ backend: "claude-code", model: shippedClaudeId(model), effort });
 const pi = (model: string, effort: string): WorkerChoice => ({ backend: "pi", model, effort });
 const route = (primary: WorkerChoice): DelegateProfile => ({ primary, fallback: null });
 
-/** The chat's own model and effort each built-in profile starts a chat on (its session half's). */
+/** The chat's own model and effort each built-in profile names (its session half's); read through `builtinChatModel`. */
 export const BUILTIN_CHAT_MODELS: Record<BuiltinProfileId, { model: string; thinking: string }> = {
 	claude: { model: "claude-code-cli/claude-opus-5-6", thinking: "medium" },
 	openai: { model: "openai-codex/gpt-6.2-sol", thinking: "medium" },
 	deepseek: { model: "ollama-cloud/deepseek-v4.1-flash", thinking: "high" },
 };
+
+/** The chat's own model and effort a built-in profile starts a chat on: a Claude model the installed Claude Code can run. */
+export function builtinChatModel(id: BuiltinProfileId): { model: string; thinking: string } {
+	const m = BUILTIN_CHAT_MODELS[id];
+	return { model: shippedClaudeId(m.model), thinking: m.thinking };
+}
 
 const tuple = (w: WorkerChoice): WorkerTuple => ({ backend: w.backend, model: w.model, effort: w.effort as WorkerTuple["effort"] });
 function teams(coordinator: WorkerChoice, monitor: WorkerChoice): TeamsSetting {

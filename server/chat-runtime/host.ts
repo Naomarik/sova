@@ -222,6 +222,8 @@ export class ChatRuntimeHost {
   private poke: NodeJS.Timeout | null = null;
   private readonly ticker: NodeJS.Timeout;
   private closing = false;
+  /** Archive must not check for an empty file until the shell's bounded close has saved its record. */
+  private archiveAcks: Array<() => void> | null = null;
   /** Why it closes, once it does. */
   private closingFor: ExitCause | null = null;
   /** The chat is being reopened in place (reacquire with force): its close is not this process's end. */
@@ -1108,7 +1110,9 @@ export class ChatRuntimeHost {
 
   private async drain(link: Link, f: FrameOf<"drain">): Promise<void> {
     const answer = (frame: FrameOf<"drained">) => link.send(frame);
-    if (this.closing) return void answer({ t: "drained", id: f.id, ok: true });
+    const accepted = () => answer({ t: "drained", id: f.id, ok: true });
+    if (f.reason === "archived" && this.archiveAcks) return void this.archiveAcks.push(accepted);
+    if (this.closing) return void accepted();
     const chat = this.chat;
     if (chat && !chat.disposed && !f.force) {
       const quiet = this.quietOf(mirrorOf(chat), f.reason === "reload");
@@ -1123,7 +1127,10 @@ export class ChatRuntimeHost {
       // An open tab doesn't keep a quiet chat running (§app.chat-processes/idle-stop): its panes are
       // told it closed, and keep what they show until they need the chat again.
     }
-    answer({ t: "drained", id: f.id, ok: true });
+    // The server's coalesced mirror may not yet know about a just-started command. Its archive
+    // can delete a still-empty file immediately after `drained`, so rely on the chat's own state.
+    if (f.reason === "archived" && chat?.shell.inFlight()) this.archiveAcks = [accepted];
+    else accepted();
     const cause: ExitCause = f.reason;
     const message = f.reason === "reload" ? RELOAD_MESSAGE : f.reason === "archived" ? (f.message ?? "This chat was archived; reconnect") : f.message;
     await this.close(cause, { dispose: true, ...(message ? { message } : {}) });
@@ -1156,6 +1163,11 @@ export class ChatRuntimeHost {
       } catch (err) {
         this.log(`dispose failed: ${err instanceof Error ? err.message : String(err)}`);
       }
+    }
+    // Dispose waits for the shell. Acknowledge every waiting archive before exit closes the link.
+    if (this.archiveAcks) {
+      for (const ack of this.archiveAcks) ack();
+      this.archiveAcks = null;
     }
     // The run marker is the open chat's: a process that never opened it (a reload's replacement) leaves
     // the one the chat's own process wrote.

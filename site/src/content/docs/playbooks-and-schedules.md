@@ -21,6 +21,8 @@ Sova ships **Context audit** (`/context-audit`) to every project: it reads every
 
 A project's playbook can say when it runs by itself. Its header names the triggers and the profile its runs use. Only a project's playbooks can have a schedule, because a schedule needs a project to run its sessions in.
 
+A run starts in the modes its profile sets. A mode the profile doesn't set is the one you saved as your starting modes, else normal with no add-on modes, never the Delegate start a new user's chats get. On a new user's computer, a session keeps the modes it was made in, and a run is refused where they can't be set.
+
 Sova fires schedules itself, with no model involved. A run that fires reaches a session as a tagged wake-up, never as you. If the playbook's profile runs one session at a time, the run wakes that session, or starts it if none is running. Any other profile starts a new session for each run, titled after the playbook with "(scheduled)" added. A schedule never turns on one of the project's own [project modes](/docs/modes/project-modes/): only you or the Overseer turn one on.
 
 ### Triggers

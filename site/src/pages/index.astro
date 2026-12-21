@@ -102,7 +102,7 @@ const beyond = [
           <p class="lead">A browser workspace for the <a href={site.pi}>pi</a> coding agent. Hand work to subagents you can follow, and read every change as steps before it lands.</p>
           <div class="hero-actions">
             <InstallBlock id="install-hero" />
-            <p class="hero-note">Then run <code>sova</code>, and <code>sova open</code>. Needs Git and Node.js ≥22.19.</p>
+            <p class="hero-note">It starts Sova and opens it when it's done. No Node.js needed.</p>
             <p class="hero-links">
               <a href="/docs/install/#what-you-need">Full requirements</a>
               <a href={site.installScript}>Read the install script</a>
@@ -409,7 +409,7 @@ const beyond = [
             </ul>
           </div>
           <dl class="touches">
-            <div class="touch"><dt>Install</dt><dd><code>~/.local/share/sova</code> and a <code>~/.local/bin/sova</code> launcher. No <code>sudo</code>, no system packages, no shell-profile edits, no settings.</dd></div>
+            <div class="touch"><dt>Install</dt><dd><code>~/.local/share/sova</code> and a <code>~/.local/bin/sova</code> launcher, with Sova's own Bun and pnpm. The system programs it lists, with your package manager and your password once, only after your yes. No shell-profile edits, no settings.</dd></div>
             <div class="touch"><dt>App entry</dt><dd>A <strong>Sova</strong> entry in your app launcher that runs <code>sova app</code>: <code>sova.desktop</code> and its icon on Linux, <code>~/Applications/Sova.app</code> on macOS. Its window keeps a browser profile of its own, in <code>~/.config/sova-browser</code> (macOS: <code>~/Library/Application Support/sova-browser</code>). <code>--no-app-entry</code> skips the entry.</dd></div>
             <div class="touch"><dt>pi extensions</dt><dd>One link per Sova extension in <code>~/.pi/agent/extensions/</code>. <code>--no-extensions</code> skips this.</dd></div>
             <div class="touch"><dt>Chats</dt><dd>Each runs as a background process of its own, a user service on Linux where one is available and a detached process elsewhere. Stopping the server doesn't stop them; each exits once it has been idle for 30 minutes.</dd></div>
@@ -431,7 +431,7 @@ const beyond = [
         </div>
         <div class="closing-install">
           <InstallBlock id="install-closing" />
-          <p class="hero-note">Then run <code>sova</code>, and <code>sova open</code>.</p>
+          <p class="hero-note">It starts Sova and opens it when it's done.</p>
         </div>
 
         <!-- OPEN SOURCE -->

@@ -66,7 +66,10 @@ branch, and opens a file to read. It only reads; nothing in it runs.
 - **How it lands**: Merge locally (the default), Pull request on GitHub, Merge request on GitLab, or
   Push branch only. Sova suggests one from the project's `origin`, and changes nothing until you
   pick. When you pick another, you choose where to keep it: **This computer only** or **Project
-  file**. This computer's choice wins over the file's, and **Clear Override** removes it.
+  file**. This computer's choice wins over the file's, and **Clear Override** removes it. A request
+  that `origin` can't take is refused where you pick it, and nothing is saved: Pull request on
+  GitHub needs `origin` on GitHub, Merge request on GitLab needs it on GitLab, and the message names
+  the way that fits.
 - **The review and merge-thread models**, kept on this computer. Until you pick one, each uses the
   model new chats use. A change applies from the next review or the next fresh merge thread; one
   already running keeps its model.
@@ -97,7 +100,8 @@ Change those in a branch, and Land it, so the queue tests the change.
 
 A value kept on this computer saves as you pick it, with no commit.
 
-A change to the project's file is gathered on the tab first ("2 changes to the project file.", with
+A change to the project's file is gathered on the tab first, under **Proposed changes**, a part that
+shows only while something is staged, waiting or failed ("2 changes to the project file.", with
 **Discard Changes**), then **Save to master…** asks you to confirm, listing each change. It is saved
 as one commit straight onto the main branch, which changes only those values in the file. It applies
 from the next landing, isn't checked first, and goes to `origin` with the next landing.
@@ -113,6 +117,9 @@ from the next landing, isn't checked first, and goes to `origin` with the next l
   tab. Closing Settings, or switching the tab's project, over them asks first.
 - **A project that lands on its host** (by request, or by pushing a branch) gets the change as a
   request or a pushed branch of its own instead of a commit, and it applies once that is merged.
+  When `origin` can't serve the way in force (it was set by hand, or `origin` moved since), a save
+  that changes How it lands is a commit on the main branch, as on a project that merges locally,
+  so you can always switch back.
 
 A project the queue doesn't serve yet shows what setting it up changes here instead of the groups,
 with **Set Up with a Chat**, which closes Settings and opens the project's Setup chat.

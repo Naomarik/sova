@@ -37,6 +37,7 @@ A subagent you killed yourself isn't listed. A server restart ends no subagent, 
 - **The whole row is one link.** The buttons on a row are the **×** on a chat's row (see [Dismiss](#dismiss)), **Merge Branch** on a proposed playbook run and **Cancel** on an act the Overseer holds, on a line of their own under the title; pressing one doesn't navigate.
 - **A shortcut, not a place.** A row here has none of a session row's marks, menu or dragging. Every session listed here is still in its usual place: Folders, Scratch or the Archive, its group, and Recent when it moved lately. A row goes when the thing it waits on is done, or when you dismiss it.
 - **Only while it has rows.** An empty list isn't shown at all, so the list appearing is the signal. Open it and it stays open in that tab, through a reload, until you collapse it again; a search opens it so every hit shows.
+- **An extension's filter.** While an extension's filter on the session list is on, only the waiting sessions that pass it are listed, and a line says how many it leaves out ("5 more outside this filter"), so nothing that waits disappears without a word. The list then shows even when the filter left none.
 - **Refreshed every 10 seconds** while the tab is visible, and at once when you come back to it.
 
 Organization sessions wait in the Organizations section's own Needs you, not in this one. Its rows read the same slim way. The Overseer counts them too, so its "need you" number can be higher than this list's.

@@ -20,7 +20,9 @@ decisions and image descriptions.
 Each call is priced at its provider's published API rates, from [models.dev](https://models.dev),
 at the price in force when the call was made. Input, output, cache reads and cache writes each have
 their own rate. A model with no price on record is still counted, marked **unpriced**, and adds
-nothing to the dollars. A model running on your own hardware costs nothing.
+nothing to the dollars. A Fireworks call is priced by the version you asked for, since a US or fast
+version has a price of its own; a version with no price of its own is unpriced. A model running on
+your own hardware costs nothing.
 
 These figures are not your bill. Most chats run on subscriptions, which bill differently; the
 dollars say what the same work would cost at API prices.

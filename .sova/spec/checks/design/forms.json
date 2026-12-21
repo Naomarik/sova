@@ -15,6 +15,12 @@
         {
           "test": "src/lib/settings-kit-footer.test.ts",
           "state": "passing",
+          "revision": "0fb391425b235d14a01099303d09036d2868c4eb",
+          "day": "2026-12-21"
+        },
+        {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
           "revision": "48ec20654a5dd5c4e0e606588c9d67bf9c144ee7",
           "day": "2026-12-21"
         },
@@ -23,6 +29,12 @@
           "state": "passing",
           "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
           "day": "2026-12-20"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "0fb391425b235d14a01099303d09036d2868c4eb",
+          "day": "2026-12-21"
         },
         {
           "test": "src/lib/settings-kit-form.test.ts",

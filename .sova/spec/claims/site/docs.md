@@ -176,12 +176,15 @@ vis on, ask for a Lookbook, by name or in words that plainly mean it (an ordinar
 instead), never for workers; a run, from Lookbook · Setup (what to design, shown in two lines and
 changed in its editor with Save; models under one closed Models row, by provider with the Creative
 Director dropdown, only providers that can run now, Hide and Show for providers you keep off, and
-each designer's effort, Low unless changed and counted in the estimate; styles in their 5 families
-and the 12 layouts, Pair Up or Every Mix, the batch size, asking first above 12 designs and with no maximum
+each designer's effort, none picked for you, with one menu that sets every ticked designer at once,
+Start waiting until each has one, and counted in the estimate; styles in their 5 families, none
+ticked unless you named one, and the 12 layouts, Pair Up or Every Mix, the batch size, asking first above 12 designs and with no maximum
 (§chat.design-mode/launch-limits); asking the main chat to
 change the open card, the latest change winning the whole card, and which pictures it may add from
 where, §chat.design-mode/setup-card, §chat.design-mode/model-picker, §chat.design-mode/own-images)
-through Start Creative Director and Lookbook · Brief to Start, with the brief's **What Was Handed Over**
+through Start Creative Director and Lookbook · Brief to Start, the Models, Style and Layout rows
+staying on the card to change while the brief is prepared and on the brief, and read only once the
+designs run, each designer's effort shown beside its model, with the brief's **What Was Handed Over**
 list of what the Creative Director and each designer were given, in two groups, each item by name and,
 where Sova measured one, its size, opening read-only as it was taken; written files handed over by path
 from the places pictures come from, shown on the card's Material line by name and size and copied as

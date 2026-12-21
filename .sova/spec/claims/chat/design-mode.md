@@ -140,8 +140,12 @@ The guide also tells the main chat:
   places, until Start on the brief, and taken off by name; that Sova copies the text as taken, so
   the card, the messages and the brief show one text; and that a file written after Start stays out
   of the run and is passed on in words (§chat.design-mode/setup-card, §chat.design-mode/delivery).
-- **Efforts.** That each designer may get an effort, Low unless named
-  (§chat.design-mode/model-picker).
+- **Only what you said.** That it fills in a style or an effort only when your own words in that
+  chat name it or plainly describe that look, in the request or in a later ask such as "put Opus on
+  high", never from the page's subject; the rest stays for you to pick on the card
+  (§chat.design-mode/directions). It states no default effort and no default number of designs.
+- **Efforts.** That each designer may get an effort, none unless named, and that reading the card
+  back names the designers with none picked (§chat.design-mode/model-picker).
 - **Pictures after Start.** That a picture it passes on after Start reaches only the designs your
   words name, after their current work (§chat.design-mode/coordinator).
 
@@ -156,8 +160,11 @@ chat filled in, which keeps the main chat's context clean."
 - **The main chat fills in what it was asked.** `lookbook {op:"start", brief?, models?, modelGroups?,
   directions?, layouts?, coordinator?, material?}` (styles in `directions`, layouts you named in `layouts`,
   none unless you named some), with an effort for any designer you named one for
-  (§chat.design-mode/model-picker), creates the card and returns at once with the card's id and nothing
-  else. A group such as `ollama-cloud` or `claude` is resolved by the server into one section of the
+  (§chat.design-mode/model-picker), creates the card and returns at once with the card's id and
+  nothing else. As the user decided, a new card picks nothing for you: no style is ticked and no
+  designer has an effort unless you said it in the main chat (§chat.design-mode/directions,
+  §chat.design-mode/model-picker); models and layouts are ticked only when you named them, as
+  before. A card already on screen keeps what it holds. A group such as `ollama-cloud` or `claude` is resolved by the server into one section of the
   model picker, and a model named by its bare id ticks exactly one model
   (§chat.design-mode/model-picker), so the main chat never reads a model list.
 - **The user edits the rest by clicking.** The card holds **What Do You Want to Design**, the model
@@ -199,7 +206,7 @@ chat filled in, which keeps the main chat's context clean."
   Everything it doesn't name stays as it was. It changes the chat's newest run on Setup unless it
   names another, never opens a second card, never presses Start Creative Director, and changes only
   what you asked for. Its answer is short: what the card now holds (the count line, the designers with
-  their efforts, the images and the material by name) and each part it couldn't apply with why (a
+  their efforts, naming any with no effort picked yet, the images and the material by name) and each part it couldn't apply with why (a
   model the card doesn't offer, an effort a model doesn't take, a picture or a file refused,
   §chat.design-mode/own-images); it never gets the full model list. The card moves down to
   the chat's change as any update moves it (§chat.design-mode/card), and shows no line about the
@@ -220,9 +227,24 @@ chat filled in, which keeps the main chat's context clean."
   again (§chat.design-mode/launch-limits) and reads the text's links again for their rows
   (§chat.design-mode/link-modes); while the brief is open, it also renews the brief's plan line and
   estimate (§chat.design-mode/brief).
+- **The picks stay on the card.** From Start Creative Director until Start on the brief the closed
+  Models row and the Style and Layout rows stay on the card, opening on a click as on Setup: under
+  the line saying the Creative Director is preparing your brief, then as a standing section of the
+  brief (§chat.design-mode/brief), with no Change link, under the heading **Models and directions**
+  with the count line, and a row you opened stays open from the one to the other. While the brief is
+  prepared, the reason a designer still needs an effort shows under the count. There you may change the designers, their efforts, the styles, the layouts and
+  Pair Up or Every Mix; the Creative Director's model is shown but can't be changed once it has
+  started (§chat.design-mode/model-picker). As the user decided, once Start on the brief has
+  launched the designs the section stays on the card, read only, under the Design Brief row and
+  above the designs, saying "The designs started with these. They can't change now.": it shows the
+  plan the designs started from, each designer with its effort, and its rows open on a click to read,
+  with every control in them disabled and no Hide, Show, Shuffle or set-all menu. A run stopped
+  before its designs started, such as one whose brief a newer run's replaced, keeps the section read
+  only too and says so instead: "The run stopped before the designs started. These can't change
+  now."
 - **After Start Creative Director.** As the user decided, until Start on the brief the main chat may
-  still change the designers, their efforts, the styles, the layouts and Pair Up or Every Mix, which
-  is what Change on the brief lets you change (§chat.design-mode/brief), and the run's skills and
+  still change the designers, their efforts, the styles, the layouts and Pair Up or Every Mix, the
+  same things you may change on the card's rows, and the run's skills and
   material, which Sova itself tells the Creative Director of
   (§chat.design-mode/skills, §chat.design-mode/coordinator), or, when it can't be reached, the main
   chat's answer says so. A skill named then that can't be found is reported in the main chat's
@@ -241,9 +263,13 @@ chat filled in, which keeps the main chat's context clean."
   (§chat.design-mode/coordinator). It is a click on the card, never a main-chat turn. It
   starts only the Creative Director's preparing: no design is written until Start on the brief
   (§chat.design-mode/brief-start). The limits on a run are §chat.design-mode/launch-limits.
+- **Start waits for your picks.** Start Creative Director waits for a request, at least 1 model
+  designing, at least 1 style, a Creative Director and, as the user decided, an effort picked for
+  every designer whose model takes efforts (§chat.design-mode/model-picker); Sova refuses the start
+  with the same reason when one is missing.
 - **The bottom bar lines up.** The count line and Start Creative Director share one centre line. A
-  reason Start can't go yet ("Pick at least 1 model to design.") shows under the count only when
-  there is one, and the bar keeps the same height with or without it. On a phone the count sits
+  reason Start can't go yet ("Pick at least 1 model to design.", "Pick an effort for Opus 5.5.",
+  or for several "Pick an effort for 3 models.") shows under the count only when there is one, and the bar keeps the same height with or without it. On a phone the count sits
   above a full-width Start Creative Director, with the reason's room kept.
 
 ## §chat.design-mode/model-picker — The model picker and its Creative Director dropdown
@@ -256,17 +282,21 @@ checkbox on every row.
 
 - **Models starts as one closed row.** As the user decided, the whole picker starts closed, as one
   **Models** row: the designers by name, each with its effort ("Opus 5.5 High · glm-5.3 Low"; a
-  model with no efforts to pick by name alone), the Creative Director on a second line, and the
+  model with no efforts to pick by name alone; one whose effort isn't picked yet as "Haiku 5.5 (no
+  effort)"), the
+  Creative Director on a second line, and the
   count ("3 models"); a line breaks only between designers, never inside a name. On a phone the row
-  keeps the names, on up to three lines, and drops the count. Opened, it holds the Creative Director dropdown and Find a
-  model, then the providers' sections. Behind the brief's Change (§chat.design-mode/brief) it starts
-  open. Models are named as everywhere else in Sova: Claude models by name (Opus 5.5), Fireworks models
+  keeps the names, on up to three lines, and drops the count. Opened, it holds the Creative Director
+  dropdown, the set-all effort menu and Find a model, then the providers' sections. The same row
+  stays on the card from Start Creative Director through the brief, and read only once the designs
+  have started (§chat.design-mode/setup-card). Models are named as everywhere else in Sova: Claude models by name (Opus 5.5), Fireworks models
   by theirs (§app.fireworks-provider/names), others by their id.
 - **One section per provider, all closed at first.** Each provider has its own section, and Ollama
   on this computer and Ollama Cloud are two separate sections. Every section starts closed, however
   many of its models the main chat ticked. Closed, a section is one row of fixed height: the
   provider's name, how many of its models are designing ("7 of 7"), the designing models on one line,
-  each with its effort when that isn't Low ("Opus 5.5 · High, glm-5.3, +5", or "None designing"), an
+  each with its effort, or saying none is picked yet ("Opus 5.5 · High, glm-5.3 · no effort, +5", or
+  "None designing"; a run made before efforts could be left unpicked leaves Low out), an
   **All** checkbox that switches Design on or off for every model in that section, and an arrow
   that opens it. Open, its models show directly below its row, one model to a row at every width,
   then its **Hide {provider}** button (below); closing it takes them away again.
@@ -280,13 +310,29 @@ checkbox on every row.
   long one wraps onto a second line, so two models never read alike. A row that doesn't design keeps
   the menu's place empty, so ticking it never changes how its name wraps or the row's height; on a
   phone the menu is narrower, leaving the names more room.
-- **Each designer has an effort.** As the user decided, every designing model has its own effort, **Low**
-  unless you or the main chat chose another; a model that takes efforts but has no Low runs at its
-  own default, its menu reading **Its Own**. The menu offers only the levels that model takes; one
-  it doesn't take is refused with the levels it does. The designs a run launches on that model start
+- **Each designer has an effort, and you pick it.** As the user decided, every designing model has
+  its own effort, and none is picked for you: a designer ticked on a new card has no effort until you
+  pick one, or the main chat sets one you named (§chat.design-mode/setup-card), its menu reading
+  **Pick Effort** until you do; a model that takes efforts but has no Low is unpicked like the rest
+  (on an older run its menu still reads **Its Own**). A model that
+  takes no efforts needs none. As decided, every designer whose model takes efforts must have its
+  effort picked before Start Creative Director goes, and before Start on the brief for a designer
+  ticked after that (§chat.design-mode/brief-start). The menu offers only the levels that model
+  takes; one it doesn't take is refused with the levels it does.
+- **One menu sets them all.** As decided, the opened Models row has one set-all menu, **Effort for
+  All**, at its top beside the Creative Director, which sets every ticked designer's effort at once.
+  It offers each level some ticked designer takes, lowest first, and reads "All High" while every
+  ticked designer shares one level. A designer whose model doesn't take the level chosen keeps its
+  own, and the menu names it beside that level. A row can still be set apart afterwards, and a
+  designer ticked later starts unpicked. The menu shows only while at least one ticked designer
+  takes efforts, and never once the designs have started.
+- **Older runs keep Low.** A run made before efforts could be left unpicked reads a designer with no
+  effort as Low, as it always did, on the card, in its estimate and in its designs.
+- **What an effort does.** The designs a run launches on that model start
   at that effort, and so does a design the Creative Director adds later on that model without naming
-  an effort (§chat.design-mode/new-from-parents). You can change it at any time on the card, and the
-  main chat can set it when it opens the card and afterwards (§chat.design-mode/setup-card). The
+  an effort (§chat.design-mode/new-from-parents). You can change it on the card until Start on the
+  brief, and the main chat can set it when it opens the card and afterwards, until then
+  (§chat.design-mode/setup-card). The
   estimate counts it (§chat.design-mode/launch-limits).
 - **Best first, and still while you tick.** Within each section the user's favorites come first,
   the same favorites as the composer's model menu (§chat.model-menu/favorites), never a second list.
@@ -298,8 +344,11 @@ checkbox on every row.
   Director." The dropdown lists every model
   the picker offers, in the same sections and order, whether it is designing or not: choosing the
   Creative Director never ticks or unticks Design, and unticking Design never changes the Creative Director.
-  The main chat's pick is filled in, and on a later run the line under it says what changing the
-  Creative Director does (§chat.design-mode/coordinator).
+  As decided, it is always filled in, never left for you to pick: the main chat's pick, else the
+  first designing model, else the first model listed; a chat that already has a Creative Director
+  keeps showing it. On a later run the line under it says what changing the Creative Director does
+  (§chat.design-mode/coordinator). Once the Creative Director has started, its place shows its
+  model as plain text, with no menu, since it keeps its model.
 - **Search.** Typing in the search box shows only the models that match, each provider with a
   match open with only its matches, in place of the sections; with no match it says so ("No model
   matches “glx”."). Clearing it brings the sections back, each open or closed as the user left it.
@@ -370,10 +419,14 @@ the page is arranged). As the user decided, Setup offers both, with the styles s
   With no layout ticked it reads "No layout ticked: each designer arranges its own page."
 - **What a new card starts with.** As the user decided, no layout is ticked on a new card: the Layout
   row reads **Designer's Choice**, and a run is made exactly as it would be with styles alone. Style
-  starts as before, with the styles the main chat was asked for or a set of three. The main chat
-  ticks any layouts you name in your request ("try a compact and a bento version") the same way it
-  ticks styles (§chat.design-mode/setup-card).
-- **Change on the brief** opens these same controls (§chat.design-mode/brief).
+  starts the same way, as the user decided: no style is ticked unless you named one in the main
+  chat, or plainly described that look, and the Style row reads **None ticked** ("0 of 20"); Start
+  Creative Director waits for at least one (§chat.design-mode/setup-card). The main chat ticks any
+  layouts you name in your request ("try a compact and a bento version") the same way it ticks
+  styles (§chat.design-mode/setup-card).
+- **They stay on the card.** From Start Creative Director until Start on the brief the Style and
+  Layout rows stay on the card, under the preparing line and then on the brief, and you can still
+  change them; after Start on the brief they stay, read only (§chat.design-mode/setup-card).
 
 ## §chat.design-mode/layouts — The 12 layouts
 
@@ -436,7 +489,7 @@ disagree.
 
 ## §chat.design-mode/launch-limits — How big a run may be, and when it launches
 
-A run is as many designs as its plan makes (§chat.design-mode/pairing): 6 by default. As the user
+A run is as many designs as its plan makes (§chat.design-mode/pairing). As the user
 decided, a launch above 12 asks you to confirm first, and there is no maximum: any size starts once
 you confirm.
 
@@ -461,7 +514,8 @@ you confirm.
   costs, and each design's real spend shows on its tile (§chat.design-mode/card).
 - **The estimate counts effort.** As the user decided, the run's estimate prices each design by its
   model and its effort (§chat.design-mode/model-picker): a higher effort counts as costing more, by
-  a rough multiplier per level, so the same plan at High estimates more than at Low. It is worked
+  a rough multiplier per level, so the same plan at High estimates more than at Low; a designer whose
+  effort isn't picked yet is priced at Low until it is. It is worked
   out again on every change to the card, yours or the main chat's (§chat.design-mode/setup-card).
 - **The estimate counts pictures.** Each picture a designer that reads pictures is sent at Start
   adds to that design's estimate as input: about 1,200 tokens, counted twice since it is read again
@@ -488,7 +542,8 @@ states ("2 ready · 1 writing · 1 starting · 3 queued · 1 stopped"), each des
 "queued" counting only designs waiting for a provider, a Ready design at work again still counting as
 ready while it waits (§chat.design-mode/design-sessions); the
 **Design Brief** row
-(§chat.design-mode/brief); one tile per design; the folded **Removed · n** section
+(§chat.design-mode/brief); the read-only **Models and directions** section the designs started from
+(§chat.design-mode/setup-card); one tile per design; the folded **Removed · n** section
 (§chat.design-mode/stop-remove); the Creative Director's section (§chat.design-mode/coordinator-card);
 then the card's bottom bar.
 
@@ -512,7 +567,10 @@ Each tile holds the page as it is written (§chat.design-mode/streaming) and:
   (§chat.design-mode/failed-designs), **Ready** (**Working** while its session is at
   work again, a wait for its provider included), **Stopped** (**Not started** for one set aside
   before it began; §chat.design-mode/stop-remove) or **Failed**;
-- its model and what it cost, in tokens and in dollars from Sova's own price table, at API prices on
+- its model with the effort it runs at beside the name, while it runs and once it is finished, here
+  and in the head of the design opened full size ("Opus 5.5 · High · 11.8k tokens · $0.19"; a model
+  with no effort to name by name alone; a design from before efforts could be left unpicked reads
+  Low where its run's card offered Low for that model), and what it cost, in tokens and in dollars from Sova's own price table, at API prices on
   a subscription too, so an Ollama design shows a cost; while a page is being written the tile shows a
   live estimate of what its current reply has written (§chat.design-mode/streaming);
 - three places that never change size: **Open** (or, on a stopped or failed design, **Start Again**
@@ -819,6 +877,12 @@ hold still.
   arriving while the chat still follows is followed as ever.
 - **The Setup bar keeps its height.** The Setup card's bottom bar is the same height whether or not
   a reason shows under its count (§chat.design-mode/setup-card).
+- **The Creative Director's bar keeps its height.** Once the designs run, the card's bottom bar is
+  the same height whether or not a queued or undelivered note shows under the Creative Director's
+  name (§chat.design-mode/coordinator-card).
+- **The picks don't jump between states.** The Models and Directions rows that stay on the card
+  from Start Creative Director on (§chat.design-mode/setup-card) keep their heights from one state to
+  the next, and a row you opened stays open.
 - **The open view on a phone.** The chat folded to its bar (§chat.design-mode/chat-placement) is
   one fixed height whatever its latest message says, and showing or hiding the chat moves nothing
   above it.
@@ -1198,6 +1262,13 @@ Your main chat can still pass your words on (§chat.design-mode/main-chat).
 **While the brief is open** only its status, any yes-or-no question and **Chat with the Creative
 Director** show, so the two don't repeat each other. After Start, it reads as above.
 
+**The bar's centre line.** Once the designs run, "Creative Director" and its status ("Tracking 4
+designs") sit on the same centre line as **Chat with the Creative Director** in the card's bottom
+bar when there is no note; when a queued or undelivered note shows (§chat.design-mode/delivery), the
+name and the note centre together as two lines. No empty line is kept for a note, and the bar keeps
+its height either way (§chat.design-mode/steady-cards); on a narrow card, where the bar stacks, the
+note's room is kept.
+
 **Start is heard before the card changes.** At Start, Sova replaces the card with its own line naming
 the designs that started ("The designs started from the brief: A, B."). A card the Creative Director writes
 from a turn that hasn't yet heard of the Start is refused, with the news of the Start and which designs
@@ -1290,7 +1361,7 @@ on what it does as designs land: "No note, it reads when asked".
   sends the main chat a note or wakes it, one design at a time or as a batch.
 - **It reads the Setup card.** While its newest run is on Setup, `lookbook {op:"read"}` with no label
   returns what the card holds, only what is ticked: the count line, the designers with their
-  efforts, the Creative Director, the styles and layouts, the skills, and the images and the
+  efforts, naming each designer with no effort picked yet, the Creative Director, the styles and layouts, the skills, and the images and the
   material by name. It changes the card with `lookbook {op:"edit"}`
   (§chat.design-mode/setup-card).
 - **It hands over written files by path.** A Markdown or plain-text file it adds to a run comes from
@@ -1453,16 +1524,19 @@ opens on the same Lookbook card (**Lookbook · Brief**), then you press Start, a
   The Creative Director once Start Creative Director has run, The Designers until Start on the brief.
   Sova works it out from exactly what it sends, the same data the
   messages are built from, so the list can't drift from what was given.
-- **Change.** On that line, **Change** reopens the Setup card's model picker, with its Models row
-  open and each designer's effort (§chat.design-mode/model-picker), and direction picker
-  (§chat.design-mode/directions) in the card itself, so a
-  different plan doesn't mean starting again. Until Start the main chat may change the same things,
-  and the run's skills, when you ask it (§chat.design-mode/setup-card); its change renews the plan
-  line and estimate as yours does.
+- **The picks are on the brief.** The brief keeps the Setup card's closed Models row, with each
+  designer's effort (§chat.design-mode/model-picker), and the Style and Layout rows
+  (§chat.design-mode/directions) as a standing section, each opening on a click, so a different plan
+  doesn't mean starting again; there is no Change link. While a designer has no effort picked, the
+  bottom bar's second line says so ("Pick an effort for Opus 5.5."), even while Start's label names
+  another wait (§chat.design-mode/brief-start). Until Start the main chat may change the
+  same things, and the run's skills, when you ask it (§chat.design-mode/setup-card); its change
+  renews the plan line and estimate as yours does.
 - **After Start.** The brief becomes the **Design Brief** row above the designs, with its facts (how
   many images it used among them, and how many files it was handed) and the summary's first line. Its
   **Open Brief** opens the same dialog read only: what the designs were started from, the Full Prompt
-  included, and What Was Handed Over with the designers' group in the past tense.
+  included, and What Was Handed Over with the designers' group in the past tense. The Models and
+  Directions rows stay on the card, read only (§chat.design-mode/setup-card).
 - **A newer brief replaces an unstarted one.** A run whose brief a newer run's replaced reads Stopped,
   with the reason ("A newer run's brief replaced this one, so it wasn't started. Use the newer
   card."), and has no Start.
@@ -1530,7 +1604,11 @@ told in the box.
   Its Feel ("Choose Rebuild or Just Its Feel", §chat.design-mode/own-images), and while the brief waits
   for Keep My Prompt or Rewrite It (§chat.design-mode/brief-layers), a skills change the Creative
   Director hasn't taken in yet included (§chat.design-mode/skills; one it couldn't be told of reads
-  "The Creative Director Hasn't Written the Prompt"), and its label says why ("Answer 1
+  "The Creative Director Hasn't Written the Prompt"), and while a designer, such as one ticked after
+  Start Creative Director, has no effort picked (§chat.design-mode/model-picker; the server refuses
+  such a Start by the same rule, and pressing it opens the Models row and each provider holding an
+  unpicked designer and scrolls to the first one: "Pick an Effort for
+  Opus 5.5", or "Pick an Effort for 3 Models"), and its label says why ("Answer 1
   Question First", "Writing the Full Prompt", "The Creative Director Hasn't Written the Prompt", "Reading the page's images", "Describing the
   images"). The run's size never blocks it: above 12 designs Start asks first
   (§chat.design-mode/launch-limits).
@@ -1864,8 +1942,9 @@ launched, so combining earlier designs while a brief is open waits until after S
   can only fail, or one it doesn't know stays refused, and the Creative Director says why on its card.
   The new tile names its model like any other.
 - **Effort.** As the user decided, it runs at the effort you named ("on high"), else at the effort
-  that model has on the run's Setup card when it was ticked there (Low unless you or the main chat
-  chose another, §chat.design-mode/model-picker), else at the model's usual default.
+  that model has on the run's Setup card when it was ticked there (§chat.design-mode/model-picker;
+  on a run made before efforts could be left unpicked, Low unless you or the main chat chose
+  another), else at the model's usual default.
 - **Its pictures.** A design from the brief gets the run's picture set, as Start's designs did
   (§chat.design-mode/brief-start), and any images the Creative Director names in `images`. A design
   from parents gets the run's Rebuild This Screen screenshots and found screen, the pictures of the

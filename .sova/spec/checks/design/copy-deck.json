@@ -282,16 +282,22 @@
   },
   "§design.copy-deck/lookbook-setup": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
-    "recordSha": "6eeeea660c74c5ae173f8f5fa4de86180ce4329ee75c9abf36dcdbc32c647dc4",
-    "wordsSha256": "83cf75673bf3039cb1bbd75aa96d5481275283439ce541c13b01179574eed1ca",
+    "at": "2026-12-21T17:47:19.068Z",
+    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
+    "recordSha": "d3525efab0c14c624c2becbe04666f2fab3a84df21b98060584a599511ef62c4",
+    "wordsSha256": "f7deb27ae40aecc13befded7212f3151df2f189254ccfcff77b0a0608d9427a9",
     "files": [
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "d6a57b6e7da343a36d325b0376e108273b591016dfc7b6bc900ed8ee99847d0a",
+        "oid": "f1aba82eefdf7a2babe0cabfaae743f8077c50b0"
+      },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924",
-        "oid": "752818dc35f62d7710c3fc5b553f560cd7822a55"
+        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa",
+        "oid": "fb8209bed5053a69d39dec6aaf140567dcf5428b"
       },
       {
         "path": "src/components/DesignMaterial.tsx",
@@ -302,14 +308,14 @@
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f",
-        "oid": "69945a2af1a88512f290f76acfe628ba8f7b3829"
+        "sha256": "c4e80146bef02dc0ad8bd897e5fbba615aa613fe9f497d252edf3f8ac372dbe2",
+        "oid": "f4cb9e08bda1fc037ab1d8581075b7e892801a01"
       },
       {
         "path": "src/components/DesignSetupControls.tsx",
         "state": "present",
-        "sha256": "96bcb9fcef1e22e504449e965d7bae71d2cb6eb963bee6057827a3ebe4e35df5",
-        "oid": "08529f44b7306cadd4d116b78c67e0c867866208"
+        "sha256": "08486db97e7142609eb725be554c7ed8f9e52d26c01854ee64a0b2a6e18ac51b",
+        "oid": "62524b1907c88bfc8c98069aa21633c0c1a9f93e"
       },
       {
         "path": "src/lib/design-chat-bar.ts",
@@ -326,11 +332,11 @@
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f",
-        "oid": "1b9f8e715bf963661bd4bd2b470c347ca03ced11"
+        "sha256": "0046b84969bdd9fb48f1b0e516b91a0b59ab6568a2212636053a8c7276aada7d",
+        "oid": "3387b8dcb777bc0bcc378659180364a3b3e5ca63"
       }
     ],
-    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+    "note": "Strings compared against commits 0fe4c0f56 and 6d05bc51b (DesignSetupControls, DesignCard, DesignBrief, design-ui) and the server's effort reasons in 98543263a; the card's strings were seen in a browser on a hermetic copy."
   },
   "§design.copy-deck/mcp-servers": {
     "by": "the user (Land)",

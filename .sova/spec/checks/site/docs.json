@@ -66,18 +66,18 @@
   },
   "§site.docs/design": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:27:53.542Z",
-    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "at": "2026-12-21T17:47:19.068Z",
+    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
     "recordSha": "48473c5bb28bc173e3e2bf8753d49e7d497a1f1f4f1426ca3dd9c26ea93fafc6",
-    "wordsSha256": "edbf63a9def0d391ecb2ad391d3a081a7db73102797d6efa749ad3d3dc384efc",
+    "wordsSha256": "6e6e0c79a76a609421acd8f9aa6a69caac578ca4e4aaa7094ed668c1814d27dc",
     "files": [
       {
         "path": "site/src/content/docs/modes/vis/lookbook.md",
         "state": "present",
-        "sha256": "a398b464b131964cb06e67f47eb6bc17ce721d6e6ac2ef6ee2e2af8bdeed4645"
+        "sha256": "6e8f02297d4f3293a9123ae89582cdf5cc22a89dd7f07514b3f8c783bb3c0f55"
       }
     ],
-    "note": "Checked at b5df668b9: the Lookbook docs page says a designer cut off at its output limit says so, before or partway through the page, with the limit and effort, and that fixes and Retry run at the picked effort; pnpm run build passes."
+    "note": "Rebased onto current after model-output-limits landed: the declaration is current's text (with its output-limit sentence: cut off at the output limit says so with limit and effort, fixes and Retry at the picked effort, never lowered) plus this branch's two unchanged edits. Commit 98543263a: the Lookbook docs page says effort is never picked for you, with one menu for all designers and Start waiting for each, no style ticked unless named, and the picks staying on the card through the brief and read only once the designs run. The branch head 6d05bc51b merges cleanly with master 0fb3914 and the merged site/src/content/docs/modes/vis/lookbook.md carries both texts."
   },
   "§site.docs/extensions": {
     "by": "the user (Land)",

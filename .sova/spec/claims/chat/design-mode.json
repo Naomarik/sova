@@ -66,7 +66,8 @@
       "src/lib/design-handover.ts",
       "src/lib/design-handover.test.ts",
       "src/lib/design-material.ts",
-      "server/design/material.test.ts"
+      "server/design/material.test.ts",
+      "src/components/DesignSetupControls.tsx"
     ],
     "requires": [
       "§chat.design-mode/brief-layers",
@@ -191,7 +192,8 @@
       "pi-config/extensions/mode/design/session/task-pictures.md",
       "server/design/batch.test.ts",
       "server/design/store.ts",
-      "server/design/material.test.ts"
+      "server/design/material.test.ts",
+      "src/lib/design-ui.ts"
     ],
     "requires": [
       "§chat.design-mode/launch-limits",
@@ -292,7 +294,9 @@
       "src/lib/design-setup-view.browser.test.ts",
       "src/lib/pinned-bar.ts",
       "src/lib/design-waits.ts",
-      "src/lib/design-waits.browser.test.ts"
+      "src/lib/design-waits.browser.test.ts",
+      "src/components/DesignOpen.tsx",
+      "src/components/DesignSetupControls.tsx"
     ],
     "requires": [
       "§app.tours/one-card",
@@ -436,7 +440,8 @@
       "server/design/coordinator.test.ts",
       "src/components/DesignCard.tsx",
       "src/components/DesignBrief.tsx",
-      "src/lib/design-ui.ts"
+      "src/lib/design-ui.ts",
+      "src/components/DesignCard.css"
     ],
     "requires": [
       "§chat.design-mode/delivery",
@@ -580,7 +585,10 @@
       "src/lib/design-ui.ts",
       "pi-config/extensions/mode/vis/lookbook-directions.md",
       "pi-config/extensions/mode/design-guide.ts",
-      "server/design-layouts.test.ts"
+      "server/design-layouts.test.ts",
+      "server/design/setup.test.ts",
+      "src/components/DesignCard.tsx",
+      "src/components/DesignBrief.tsx"
     ],
     "requires": [
       "§chat.design-mode/model-picker",
@@ -902,7 +910,9 @@
       "src/lib/design-ui.test.ts",
       "src/lib/design-api.ts",
       "src/lib/design-setup-view.ts",
-      "src/lib/design-setup-view.browser.test.ts"
+      "src/lib/design-setup-view.browser.test.ts",
+      "src/components/DesignBrief.tsx",
+      "src/components/DesignCard.tsx"
     ],
     "requires": [
       "§chat.design-mode/refine",
@@ -926,6 +936,30 @@
         "at": "2026-12-20T12:06:02.363Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "No caution at Setup; with the real output limits it is not needed"
+      },
+      {
+        "id": "dec_07fbc19a-414d-4246-ae26-ce5d8ed7f200",
+        "ask": "When a designer is ticked and you haven't picked its effort, what should the card do?",
+        "chosenOption": "Must pick, with a set-all menu",
+        "recommendation": "Must pick, with a set-all menu",
+        "rationale": "It keeps effort something you always click, as asked, without turning a 12-model run into 12 clicks.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-20T11:50:25.360Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Must pick, with a set-all menu"
+      },
+      {
+        "id": "dec_6453c18e-d05b-44ef-997f-2086eba6962c",
+        "ask": "Should the Creative Director's model also start empty until you pick one, or stay filled in?",
+        "chosenOption": "Keep filling it in",
+        "recommendation": "Keep filling it in",
+        "rationale": "Exactly one is always needed, you didn't name it in the ask, and its line on the closed Models row already shows which model it is.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-20T11:50:25.360Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Keep filling it in"
       }
     ]
   },
@@ -1286,7 +1320,10 @@
       "src/components/DesignMaterial.tsx",
       "src/lib/design-skills.ts",
       "server/design/material.test.ts",
-      "src/lib/design-material.ts"
+      "src/lib/design-material.ts",
+      "src/components/DesignBrief.tsx",
+      "src/lib/design-ui.ts",
+      "src/lib/design-ui.test.ts"
     ],
     "requires": [
       "§chat.design-mode/model-picker",
@@ -1298,8 +1335,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:45Z",
-      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
+      "at": "2026-12-20T11:54Z",
+      "source": "pi-session:17c4d984-b812-4892-9565-2ad528655a2b#a0a09ab9"
     },
     "decisions": [
       {
@@ -1318,6 +1355,17 @@
         "recordedBy": "agent",
         "at": "2026-12-15T09:39:58.555Z",
         "statement": "It stays out of the run; the chat passes a note in words"
+      },
+      {
+        "id": "dec_83e7d6ed-d989-4d19-b2e0-580034b10cf9",
+        "ask": "Once you press Start on the brief and the designs are running, should the Models and Directions rows stay on the card?",
+        "recommendation": "Remove them, as today",
+        "rationale": "You asked for them to stay clickable; after the designs start they can't be, and a dead control reads as broken.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-20T11:50:25.360Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Keep the Models and Directions rows on the card after the designs start, read only"
       }
     ]
   },

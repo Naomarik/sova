@@ -24,6 +24,9 @@ To pin a version, set `SOVA_REF`:
 - `| SOVA_REF=v0.22.1 bash` installs that release, and a re-run with it stays there.
 - `| SOVA_REF=master bash`, or any other branch, updates to that branch's latest commit on each run.
 - A commit works too, as seven or more hex digits.
+- A release from before v0.23.0 can't be built by this script, which needs no Node.js: it stops,
+  changing nothing, and says to use that release's own script. Fetch `scripts/install.sh` from that
+  tag instead of `stable`, with the same `SOVA_REF`; that older script needs Node.js 22.19 or newer.
 
 A ref the repository doesn't have stops the install before anything is written. The closing message
 names what it installed, such as "installed v0.3.3 (1a2b3c4) in ~/.local/share/sova", or says the

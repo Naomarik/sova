@@ -44,7 +44,7 @@ test("no seeding: an absent library writes nothing; info lists the built-in prof
   assert.deepEqual(info.profiles.map((p) => p.id), [], "no account connected: no built-in profile, and no Off");
   assert.equal(info.default, "off");
   assert.deepEqual([info.current.id, info.current.source], ["off", "default"], "no helper profile, never the legacy files");
-  assert.equal(info.template.delegate.planning.primary.model, "claude-opus-5-5", "New Profile starts from the built-in Claude's helpers: no plan known to include Fable");
+  assert.equal(info.template.delegate.planning.primary.model, "claude-opus-5-6", "New Profile starts from the built-in Claude's helpers: no plan known to include Fable");
   assert.equal(existsSync(subagentProfilesPath(d)), false, "no library written");
   assert.equal(existsSync(subagentProfileDefaultPath(d)), false, "no default written");
   // With OpenAI signed in (pi's own sign-in), OpenAI is listed and is the default; Claude isn't listed.

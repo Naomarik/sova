@@ -103,8 +103,8 @@ describe("the joined list", () => {
     assert.equal(starter.name, "My setup");
     // A built-in row has both halves: the chat's own model and its helpers.
     const claude = rows([], []).find((x) => x.key === "sova:claude")!;
-    assert.equal(claude.session?.model, "claude-code-cli/claude-opus-5-5");
-    assert.equal(claude.library?.delegate.planning.primary.model, "claude-opus-5-5", "no login known to include Fable");
+    assert.equal(claude.session?.model, "claude-code-cli/claude-opus-5-6");
+    assert.equal(claude.library?.delegate.planning.primary.model, "claude-opus-5-6", "no login known to include Fable");
     const known = rows([], [], [], { claude: true, openai: true, ollamaCloud: true, claudeFable: true }).find((x) => x.key === "sova:claude")!;
     assert.equal(known.library?.delegate.planning.primary.model, "claude-fable-5-2", "every Claude login includes Fable");
     assert.equal(rows([], []).find((x) => x.key === "sova:openai")!.session?.model, "openai-codex/gpt-6.2-sol");

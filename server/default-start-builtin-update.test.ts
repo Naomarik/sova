@@ -90,7 +90,7 @@ test("Update Claude from a chat on the built-in: offered, the built-in becomes y
   assert.deepEqual([yours.key, yours.group, yours.name, yours.libraryId], ["user:claude", "yours", "Claude", "claude"]);
   assert.equal(saved.body.joined!.some((r) => r.key === "sova:claude"), false, "the built-in one is no longer listed beside it");
   const file = JSON.parse(readFileSync(join(agentDir, "sova", "session-profiles.json"), "utf8")) as { profiles: Record<string, unknown>[] };
-  assert.deepEqual([file.profiles[0]!.id, file.profiles[0]!.mode, file.profiles[0]!.minorModes, file.profiles[0]!.model], ["claude", "delegate", ["align", "spec"], "claude-code-cli/claude-opus-5-5"]);
+  assert.deepEqual([file.profiles[0]!.id, file.profiles[0]!.mode, file.profiles[0]!.minorModes, file.profiles[0]!.model], ["claude", "delegate", ["align", "spec"], "claude-code-cli/claude-opus-5-6"]);
   assert.ok(JSON.parse(readFileSync(join(agentDir, "subagent-profiles.json"), "utf8")).profiles.some((p: { id: string }) => p.id === "claude"));
   // The menu after the press: no offer, and the foot's confirmation from the answer.
   assert.equal(updateOffered(yours, { starts: startsOfRow(yours, saved.body.startsBase), chat: chatNow }), false);

@@ -92,8 +92,8 @@ test("a coding session on a default nobody chose takes the built-in profile whol
   try {
     signIn({ claude: true });
     const takes = codingTakesOf(codingDefaultProfile());
-    assert.deepEqual([takes.id, takes.model, takes.thinking, takes.subagents], ["claude", "claude-code-cli/claude-opus-5-5", "medium", "claude"]);
-    assert.deepEqual(codingChoice({}, settings, running, takes), { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" }, "no project coding model: the built-in's");
+    assert.deepEqual([takes.id, takes.model, takes.thinking, takes.subagents], ["claude", "claude-code-cli/claude-opus-5-6", "medium", "claude"]);
+    assert.deepEqual(codingChoice({}, settings, running, takes), { model: "claude-code-cli/claude-opus-5-6", thinking: "medium" }, "no project coding model: the built-in's");
     assert.deepEqual(codingChoice({}, { ...settings, codingModel: "openai/project-coder", codingThinking: "high" }, running, takes), { model: "openai/project-coder", thinking: "high" }, "the project's coding model wins");
     // Nothing connected: no default profile; no helpers, the older new-chat model.
     signIn({});

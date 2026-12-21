@@ -38,7 +38,7 @@ const SYSTEM_DIR = fileURLToPath(new URL("../profiles/system/", import.meta.url)
 export const PROJECT_PROFILES = join(".sova", "profiles");
 
 const BUILTIN_DESCRIPTIONS: Record<BuiltinProfileId, string> = {
-  claude: "Opus 5.5 for the chat, Fable 5.2 for planning and Opus 5.5 for the other helpers.",
+  claude: "Opus 5.6 for the chat, Fable 5.2 for planning and Opus 5.6 for the other helpers.",
   openai: "GPT-6.2 Sol for the chat and every helper.",
   deepseek: "DeepSeek V4.1 Flash on Ollama Cloud for the chat and every helper.",
 };

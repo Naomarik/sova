@@ -3,7 +3,7 @@
 // directory signed in; ~/.pi and ~/.claude are never read or written.
 //
 // A fresh computer with only Claude connected and no default chosen (§chat.profiles/default): a new chat starts on the
-// built-in Claude profile whole, its own model included: Claude Code's Opus 5.5 at medium, from its first message.
+// built-in Claude profile whole, its own model included: Claude Code's Opus 5.6 at medium, from its first message.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,7 +39,7 @@ after(async () => {
   await disposeAllChats();
 });
 
-test("a new chat on the default the accounts give (Claude only, none chosen): the whole built-in Claude profile, Opus 5.5 at medium", async () => {
+test("a new chat on the default the accounts give (Claude only, none chosen): the whole built-in Claude profile, Opus 5.6 at medium", async () => {
   const id = "0199dddd-0000-7000-8000-000000000001";
   const path = canonicalPath(join(sessionsDir, `2026-11-24T00-00-00-000Z_${id}.jsonl`));
   writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: "2026-11-24T00:00:00.000Z", cwd })}\n`);
@@ -48,7 +48,7 @@ test("a new chat on the default the accounts give (Claude only, none chosen): th
   const r = await startOnDefault(path, cwd, false);
   assert.deepEqual(r, { ok: true, applied: "whole" });
   const chat = await acquireChat(path, true);
-  assert.deepEqual([chat.harness.model()?.ref, chat.harness.thinking()], ["claude-code-cli/claude-opus-5-5", "medium"]);
+  assert.deepEqual([chat.harness.model()?.ref, chat.harness.thinking()], ["claude-code-cli/claude-opus-5-6", "medium"]);
   const state = await chat.chatProfileState();
   assert.deepEqual([state.current.key, state.current.name, state.current.edited], ["sova:claude", "Claude", false]);
   assert.equal(chat.subagentProfileInfo().current.id, "claude", "its helpers are the built-in Claude profile's");

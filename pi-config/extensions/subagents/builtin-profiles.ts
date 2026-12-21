@@ -39,7 +39,7 @@ const route = (primary: WorkerChoice): DelegateProfile => ({ primary, fallback: 
 
 /** The chat's own model and effort each built-in profile starts a chat on (its session half's). */
 export const BUILTIN_CHAT_MODELS: Record<BuiltinProfileId, { model: string; thinking: string }> = {
-	claude: { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" },
+	claude: { model: "claude-code-cli/claude-opus-5-6", thinking: "medium" },
 	openai: { model: "openai-codex/gpt-6.2-sol", thinking: "medium" },
 	deepseek: { model: "ollama-cloud/deepseek-v4.1-flash", thinking: "high" },
 };
@@ -68,13 +68,13 @@ export function builtinHelpers(id: BuiltinProfileId, accounts?: Pick<ConnectedAc
 			id, name,
 			delegate: {
 				planning: accounts?.claudeFable
-					? { primary: claude("claude-fable-5-2", "high"), fallback: claude("claude-opus-5-5", "high") }
-					: route(claude("claude-opus-5-5", "high")),
-				investigation: route(claude("claude-opus-5-5", "medium")),
-				routine: route(claude("claude-opus-5-5", "medium")),
-				complex: route(claude("claude-opus-5-5", "high")),
+					? { primary: claude("claude-fable-5-2", "high"), fallback: claude("claude-opus-5-6", "high") }
+					: route(claude("claude-opus-5-6", "high")),
+				investigation: route(claude("claude-opus-5-6", "medium")),
+				routine: route(claude("claude-opus-5-6", "medium")),
+				complex: route(claude("claude-opus-5-6", "high")),
 			},
-			teams: teams(claude("claude-opus-5-5", "medium"), claude("claude-haiku-5-5", "medium")),
+			teams: teams(claude("claude-opus-5-6", "medium"), claude("claude-haiku-5-5", "medium")),
 			members: null,
 			specWriter: null,
 		};

@@ -39,10 +39,10 @@ Sova's scripts load it in plain Node, so nothing it reaches may need more than t
 and DeepSeek helper profiles (never stored), which accounts are connected here (a Claude sign-in, pi's own OpenAI
 sign-in, an Ollama Cloud key; read from their files, stat-cached, never the keychain), and which profile of the user's takes a
 built-in one's place (same id, then same name, then the seeded `my-setup` for Claude, shown as "Claude").
-One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.5 fallback only when every
+One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.6 fallback only when every
 Claude login a chat here may run on is known to include Fable (`ConnectedAccounts.claudeFable`, from
 `accounts.ts` `includesFable`: Max and Ultra, and a Team seat whose own `userRateLimitTier` is Max 5x's, never the
-organization's tier), else Opus 5.5 with no fallback. Anything that can't be told counts as not included. One answer
+organization's tier), else Opus 5.6 with no fallback. Anything that can't be told counts as not included. One answer
 holds for every chat here, so where it would differ per chat it is Opus. Which logins count (`claudeFableKnown`):
 - Every login that is on and signed in here, Claude Code's own included.
 - With linked computers, every login one of them may lend here, read from the pool's own list

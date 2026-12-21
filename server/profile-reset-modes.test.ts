@@ -168,7 +168,7 @@ test("a reset of a copy under another id keeps a model or effort changed since, 
     assert.deepEqual([loadDefaults(), helpersDefault(), defaultNamed(), await starts()], [OWN, "night", "night", both("delegate", "align", "spec")]);
     if (Object.keys(since).length) saveDefaults(since);
     ok(await resetToBuiltin("user:night", deps));
-    assert.deepEqual(loadDefaults(), { model: "claude-code-cli/claude-opus-5-5", thinking: "medium", ...since }, `changed since: ${said(since)}`);
+    assert.deepEqual(loadDefaults(), { model: "claude-code-cli/claude-opus-5-6", thinking: "medium", ...since }, `changed since: ${said(since)}`);
     assert.deepEqual([helpersDefault(), defaultNamed(), await starts()], ["claude", "claude", both("normal")]);
     assert.equal((await resolveDefaultProfile()).row.key, "sova:claude");
   }
@@ -211,7 +211,7 @@ test("a model or effort taken off the chosen default in Settings is no longer sa
       assert.deepEqual({ ...loadDefaults() }, want, when);
       // A later reset finds nothing of the copy's left behind.
       ok(await resetToBuiltin("user:claude", deps));
-      const shipped = { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" };
+      const shipped = { model: "claude-code-cli/claude-opus-5-6", thinking: "medium" };
       for (const k of ["model", "thinking"] as const) assert.equal(loadDefaults()[k], k in off ? since[k] : shipped[k], `${when}; ${k} after the reset`);
     }
 });

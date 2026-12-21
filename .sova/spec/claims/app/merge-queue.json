@@ -2038,6 +2038,7 @@
       "shared/merge-queue-settings.ts",
       "src/components/MergeQueueSettings.tsx",
       "src/components/settings/MergeQueueSettings.css",
+      "server/forms-merge-queue-browser.integration.test.ts",
       "src/lib/merge-queue-settings.ts",
       "src/components/SettingsDialog.tsx",
       "src/lib/settings-nav.ts",
@@ -2076,9 +2077,19 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T23:05Z",
-      "source": "pi-session:7206bb23-860f-4c0b-bef2-3e2e6e4ec149#27089c56"
-    }
+      "at": "2026-12-20T21:57Z",
+      "source": "pi-session:ada723c7-9ceb-4108-be4f-0b86d7ae918b#a07bce51"
+    },
+    "decisions": [
+      {
+        "id": "dec_a4e59942-93e8-4429-9df4-15945e2455cd",
+        "at": "2026-12-20T21:57:56.427Z",
+        "statement": "Let the selected project and landing choices use the full available panel width.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "assistant"
+      }
+    ]
   },
   "§app.merge-queue/settings-save": {
     "kind": "behavior",

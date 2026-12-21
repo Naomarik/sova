@@ -1,10 +1,10 @@
 {
   "§app.claude-logins/accounts-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "a37014ebcbb0b3510734f6c32886535ac3614587b8cd21b93ea8b56b911859b3",
-    "wordsSha256": "fcf4148c6d7ebfabbe82446453a5c82816d3fcaa33771b942b8db5f71be880e9",
+    "at": "2026-12-21T01:20:27.397Z",
+    "commit": "990b36c86e71cea96e41cab624e68120e6181282",
+    "recordSha": "6444c5cd93f1c2d41c90dcfdbd852969fda327e9a221fe567a0bfd1dc8f149a3",
+    "wordsSha256": "10a82ef8c72b9db914eeddb42da7084bd8018389ab3ab0db2eed54587156b2df",
     "files": [
       {
         "path": "pi-config/extensions/subagents/builtin-profiles.ts",
@@ -47,6 +47,11 @@
         "sha256": "95da51a5b6d514154e87ca105dcd6468d43c20371fc62a47e41e04338b381166"
       },
       {
+        "path": "server/forms-accounts-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "ff445003a29b64f0773ebcb8e1918191bafcc10b5209c397318ad0c50d83fd94"
+      },
+      {
         "path": "server/forms-accounts-take-back-browser.integration.test.ts",
         "state": "present",
         "sha256": "127758430d59949706ab55143e0b22420998fa178405ea6e54be76bf37a7bb20"
@@ -87,6 +92,11 @@
         "sha256": "cd44aa8cd2cedc1b7161670fbb4b16c43a22fcfb4db173bcea72b16531c10ab9"
       },
       {
+        "path": "src/components/ProviderKeysBody.css",
+        "state": "present",
+        "sha256": "f7b567779569bdfe8769f02962407bc7f677aa95ed6a3c0533c6ebe7e672cc7f"
+      },
+      {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
         "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
@@ -109,7 +119,7 @@
       {
         "path": "src/lib/accounts-claude-flow.tsx",
         "state": "present",
-        "sha256": "85558be5160494794c01badb9fcb827dbeebf64ec894f2d432705f903a22fc42"
+        "sha256": "8afcddafc7e47096733adc346c7d427978497c04b8482b81821527f89ad1cacc"
       },
       {
         "path": "src/lib/accounts-claude-rows.tsx",
@@ -119,7 +129,7 @@
       {
         "path": "src/lib/accounts-part-claude.tsx",
         "state": "present",
-        "sha256": "c0c88683e8e29f303047c5b8d9f2e9a495e48ebdafc7e9e35e3ce8954013061e"
+        "sha256": "f37c78ef691b1f91d8f65a80e630008debe92d676fd952a41bfc1b7f866e3cc7"
       },
       {
         "path": "src/lib/accounts-parts.tsx",
@@ -130,6 +140,16 @@
         "path": "src/lib/accounts-rename-box.tsx",
         "state": "present",
         "sha256": "fb953ded6cfcb7340d5251a0117dbff6383071ee74693150ea39f2ef0c2bab9d"
+      },
+      {
+        "path": "src/lib/accounts-screen.tsx",
+        "state": "present",
+        "sha256": "49736760b15324deb57f3d8f9d8d6fdb2cd73aa7c578d9d5d075b1d3a169b095"
+      },
+      {
+        "path": "src/lib/accounts-sign-in.tsx",
+        "state": "present",
+        "sha256": "410b3758e4b01a349b8852f40425f59d92f05c4c28281302d53282b071f1fa82"
       },
       {
         "path": "src/lib/accounts-slice-claude.ts",
@@ -162,6 +182,11 @@
         "sha256": "d1a40f2b92afeeabc947a658a4faf0d357cc0fdf92facb7e3da50d5dbfa984cb"
       },
       {
+        "path": "src/lib/settings-forms/accounts.ts",
+        "state": "present",
+        "sha256": "84a8a27db1e9956c605f25f8332871ba7d5a8612e40f8d7ad895f4d018ab134b"
+      },
+      {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
         "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
@@ -187,7 +212,7 @@
         "sha256": "db4ce4ef18c0de7634ef6618f1fe5c95df0ef86dea12b88be2c54045415af5a6"
       }
     ],
-    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+    "note": "Chrome held a refresh with 14 logins on desktop and phone and verified no jump up, minimal reveal, aligned actions, and a long link. Account form and action tests passed."
   },
   "§app.claude-logins/active-login": {
     "by": "the user (Land)",

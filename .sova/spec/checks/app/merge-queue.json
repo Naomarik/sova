@@ -401,11 +401,16 @@
   },
   "§app.merge-queue/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "4cbaf72d9d06855ad48f756455f93a85d7df021d63d0716b9e6befdf845eeacf",
-    "wordsSha256": "e0c03b49b93e52d3d22e960325ed3847be9e2e3c280a256846afbae0c213e122",
+    "at": "2026-12-21T01:20:27.397Z",
+    "commit": "990b36c86e71cea96e41cab624e68120e6181282",
+    "recordSha": "41f2120dedc4d179d71e9336d4f622bb7cd7a3c2c2dc0efe5cf47ef62ba83030",
+    "wordsSha256": "57533d44f0e10ad63a1aa45eb0ec0d1e2e22464165d2c096d4a53d5cc1422e61",
     "files": [
+      {
+        "path": "server/forms-merge-queue-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "dbdf5f3b76d7d305267337cde528ee8ed6a18eb6808f1e3e11c047aea9797e6d"
+      },
       {
         "path": "server/merge-queue/queue-settings.test.ts",
         "state": "present",
@@ -514,7 +519,7 @@
       {
         "path": "src/components/settings/MergeQueueSettings.css",
         "state": "present",
-        "sha256": "1dfe3eeeae4b6167cbe055ade1ef536689e23b0aa2c2fd86bc970423f42503bb"
+        "sha256": "2554b8c2444f98fee7f08a2da0e8d1e783aa7264c419d2b79dc14f393b6e79be"
       },
       {
         "path": "src/components/settings/MergeQueueSummary.tsx",
@@ -597,7 +602,7 @@
         "sha256": "f0c15ad9071e861612045d00084a4a035a961ef7b32ff500f34387016871e031"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-merge-queue.md."
+    "note": "Chrome measured the project picker and landing cards at wide, medium, and phone sizes, both with and without proposed changes. Merge Queue settings and save tests passed."
   },
   "§app.merge-queue/settings-save": {
     "by": "the user (Land)",

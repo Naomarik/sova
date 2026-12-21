@@ -526,7 +526,12 @@ a panel with four states: starting ("Starting Claude Code's sign-in…"); waitin
 URL as a link with **Copy Link**, a **Code** field, **Finish Sign-In** and **Cancel**, and the
 reason when Claude Code refused a code, as the Code field's one sentence under it); done (**Added**, the new login's email, organization and
 plan, whether it shares an account already here, and **Done**); failed (the reason, "Nothing was
-added.", **Close** and **Try Again**). Closing Settings cancels a flow still waiting for its code.
+added.", **Close** and **Try Again**). Starting a sign-in keeps the list in place while it refreshes.
+Accounts scrolls only as far as needed to show the code step, not pulling you back if you've
+scrolled away while waiting. The link fits on
+one line beside **Copy Link**, which copies the whole URL. Under the field, a quiet **Cancel**
+sits beside the primary **Finish Sign-In** wherever the two fit.
+Closing Settings cancels a flow still waiting for its code.
 No Claude login's token or credential is ever shown or sent to the browser.
 While this computer has logins it moved to a linked Sova (§app.claude-logins/move-to-linked), a list
 under its logins names each and the Sova it is on, with **Take Back**. The row shows progress while

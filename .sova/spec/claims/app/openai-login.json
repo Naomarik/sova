@@ -94,11 +94,14 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-05T02:17Z",
-      "source": "pi-session:81302e3d-7b15-4fa0-95f1-97e31f1f4300#31e7455c"
+      "at": "2026-12-20T22:00Z",
+      "source": "pi-session:ada723c7-9ceb-4108-be4f-0b86d7ae918b#a07bce51"
     },
     "code": [
       "src/lib/accounts-part-openai.tsx",
+      "src/components/ProviderKeysBody.css",
+      "src/lib/accounts-sign-in.tsx",
+      "server/forms-accounts-browser.integration.test.ts",
       "src/lib/openai-login.ts",
       "src/design/base.css",
       "src/lib/api.ts",

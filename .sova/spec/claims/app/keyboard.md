@@ -271,7 +271,9 @@ palette's Edit keys and its "Settings → Keyboard" view, a palette row's **Chan
     sets. Delete one first." `Esc` in the name field closes it.
 - **The rows:** every action the table lets the person change, grouped **Navigation**, **Pages**,
   **Chat**, **Session details**, **Settings**, in the table's order: the action's name, what it
-  does, and its key in the set as a button ("Alt+D", "Alt+G then s", "No key"). On a Mac, a row whose
+  does, and its key in the set as a button ("Alt+D", "Alt+G then s", "No key"). The list is compact:
+  where there is room, the key sits beside the name and description rather than between them.
+  On a Mac, a row whose
   key is Alt with a key that types (a letter, a digit or punctuation; §app.keyboard/table) adds "Not
   while typing in a text box." to what it does. A row that fires in text boxes, whose key moves the
   caret there on this system, adds "In a text box it no longer moves the caret.": on a Mac, Next and
@@ -279,8 +281,8 @@ palette's Edit keys and its "Settings → Keyboard" view, a palette row's **Chan
   kept default has moved adds "Sova's default is now {key}." (or "… is now no key."), dismissed or not.
   **Find an action** ("Find an action or a key") narrows them: every word must be in the name, what
   it does, its group or its key. With none left: "{n} actions. None matches "{query}".", {n} being
-  the rows searched. On a narrow screen a row's words wrap and its key goes under them, so nothing a
-  row says is cut off.
+  the rows searched. On a narrow screen the key sits beside the name, with the description wrapping
+  underneath, so nothing a row says is cut off.
 - **Changing a key:** clicking it records a new one (§app.keyboard/recording). **Reset** on a row,
   **Reset All Keys** at the foot and the line about changed defaults are §app.keyboard/new-defaults.
 - **A clash already there:** a set made on another system can hold one here (a key it gave an

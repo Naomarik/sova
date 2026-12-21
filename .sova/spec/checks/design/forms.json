@@ -4,6 +4,20 @@
       "named": [
         "src/lib/settings-kit-footer.test.ts",
         "src/lib/settings-kit-form.test.ts"
+      ],
+      "results": [
+        {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
+          "day": "2026-12-20"
+        }
       ]
     }
   },

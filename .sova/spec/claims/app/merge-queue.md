@@ -3534,6 +3534,8 @@ time, picked in its head from the projects that aren't archived (opened any othe
 the heading stays on one line beside the picker at every width, the picker giving way. A row's tag
 (**Project file**, **This computer**, **Set by Sova**) is a chip at its own width: at the row's
 end, or under its value once a narrow screen stacks the row, never stretched across it.
+The project picker and settings fill the available width. Only a visible **Proposed changes**
+section takes space beside them, and only when the panel is wide enough.
 First in the project's area, the tab has the project's **Merge queue** switch, On or Off, tagged
 **This computer** (§app.merge-queue/switch). While it is off, the groups show read only under one line, "The
 merge queue is off for this project. Its chats merge branches into {target} themselves when you

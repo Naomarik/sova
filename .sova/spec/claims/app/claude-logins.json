@@ -37,6 +37,11 @@
       "src/lib/accounts-claude-rows.tsx",
       "src/lib/accounts-claude-actions.ts",
       "src/lib/accounts-claude-flow.tsx",
+      "src/lib/accounts-sign-in.tsx",
+      "src/components/ProviderKeysBody.css",
+      "src/lib/accounts-screen.tsx",
+      "src/lib/settings-forms/accounts.ts",
+      "server/forms-accounts-browser.integration.test.ts",
       "src/lib/accounts-rename-box.tsx",
       "src/lib/take-back-state.ts",
       "src/components/ClaudeInstallCommand.tsx"
@@ -48,8 +53,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-16T20:12Z",
-      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#aa1725d5"
+      "at": "2026-12-20T22:00Z",
+      "source": "pi-session:ada723c7-9ceb-4108-be4f-0b86d7ae918b#a07bce51"
     },
     "decisions": [
       {
@@ -64,6 +69,14 @@
         "at": "2026-12-16T20:09:36.825Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "Add it next"
+      },
+      {
+        "id": "dec_a956f0fd-8f6d-401b-835c-b27c202ca299",
+        "at": "2026-12-20T21:44:10.276Z",
+        "statement": "Keep Add Login in view through the sign-in refresh and arrange Cancel and Finish Sign-In side by side.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "assistant"
       }
     ]
   },

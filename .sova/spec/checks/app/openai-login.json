@@ -166,10 +166,10 @@
   },
   "§app.openai-login/sign-in": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "ce3658f26c2f80c6f3ee83000076651aecedb27ac5a2917d41ce442747229569",
-    "wordsSha256": "571f3c4be9ede8b7fe004666317e61e8051320ea8eb66f0454d056a4dcf7c34f",
+    "at": "2026-12-21T01:20:27.397Z",
+    "commit": "990b36c86e71cea96e41cab624e68120e6181282",
+    "recordSha": "b906cfc222f89772d1c82ad50096bd4360a56f92e60e68f6f7c1aff2ffc144be",
+    "wordsSha256": "a21b1fce1704bd1d169e2427b69ed1af8c68828af9f740d3c598b027234ae311",
     "files": [
       {
         "path": "docs/commands.md",
@@ -185,6 +185,11 @@
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
         "sha256": "49820b1b47deba2f91935ab90c07666255440af7ab684f1bc0bf435951c3cdb4"
+      },
+      {
+        "path": "server/forms-accounts-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "ff445003a29b64f0773ebcb8e1918191bafcc10b5209c397318ad0c50d83fd94"
       },
       {
         "path": "server/harness/pi/sign-in.integration.test.ts",
@@ -232,6 +237,11 @@
         "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       },
       {
+        "path": "src/components/ProviderKeysBody.css",
+        "state": "present",
+        "sha256": "f7b567779569bdfe8769f02962407bc7f677aa95ed6a3c0533c6ebe7e672cc7f"
+      },
+      {
         "path": "src/components/form/index.tsx",
         "state": "present",
         "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
@@ -244,7 +254,12 @@
       {
         "path": "src/lib/accounts-part-openai.tsx",
         "state": "present",
-        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+        "sha256": "39a44c3a762c6a87ca0dd75ff7fb0a8bc8374b8604cc42e42fd5a336d755cf94"
+      },
+      {
+        "path": "src/lib/accounts-sign-in.tsx",
+        "state": "present",
+        "sha256": "410b3758e4b01a349b8852f40425f59d92f05c4c28281302d53282b071f1fa82"
       },
       {
         "path": "src/lib/api.ts",
@@ -257,7 +272,7 @@
         "sha256": "eeca7f5cb60bbb7647cbc5010c410b2398d4c95fa8cc7314ed7f8e42724e9cc8"
       }
     ],
-    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+    "note": "Chrome exercised both device and browser steps at phone width and checked the full address shared with the clipboard. Account UI and action tests passed."
   },
   "§app.openai-login/sign-out": {
     "by": "the user (Land)",

@@ -198,6 +198,7 @@
   "§app.keyboard/settings-tab": {
     "kind": "behavior",
     "code": [
+      "server/forms-dialog-frame-browser.integration.test.ts",
       "src/components/KeyboardSettings.tsx",
       "src/components/KeyboardSettings.css",
       "src/lib/keyboard-sets.ts",
@@ -225,9 +226,19 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-16T01:51Z",
-      "source": "pi-session:80b72f11-88cc-4293-acfa-308dd86743ee#911c72d0"
-    }
+      "at": "2026-12-20T21:57Z",
+      "source": "pi-session:ada723c7-9ceb-4108-be4f-0b86d7ae918b#a07bce51"
+    },
+    "decisions": [
+      {
+        "id": "dec_244e0ad4-c6c4-46c6-a197-8c2221ba1264",
+        "at": "2026-12-20T21:57:50.933Z",
+        "statement": "Use much less vertical space for Keyboard settings.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "assistant"
+      }
+    ]
   },
   "§app.keyboard/table": {
     "kind": "behavior",

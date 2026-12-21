@@ -25,6 +25,13 @@ test("what Start waits for, in the order the card should say it", () => {
   assert.equal(designBriefBlock({ brief: b, setup: setup(), imagesBusy: "describing" })?.code, "images");
   assert.equal(designBriefBlock({ brief: b, setup: setup({ directions: [{ name: "D", on: false }] }) })?.code, "no-designs");
   assert.equal(designBriefBlock({ brief: undefined, setup: setup() })?.code, "writing");
+  // A card that picks effort: Start waits for each designer's, after what is missing altogether, naming the rows.
+  const picking = (models: DesignSetup["models"]) => setup({ pickEffort: true, models });
+  const m = (ref: string, over: Partial<DesignSetup["models"][number]> = {}) => ({ ref, name: ref.slice(2), design: true, coordinator: false, vision: true, route: "tool" as const, efforts: ["low", "high"], ...over });
+  assert.deepEqual(designBriefBlock({ brief: b, setup: picking([m("a/one"), m("a/two", { effort: "high" })]) }), { code: "effort", label: "Pick an Effort for one", refs: ["a/one"] });
+  assert.equal(designBriefBlock({ brief: b, setup: picking([m("a/one"), m("a/two")]) })?.label, "Pick an Effort for 2 Models");
+  assert.equal(designBriefBlock({ brief: b, setup: { ...picking([m("a/one")]), directions: [{ name: "D", on: false }] } })?.code, "no-designs");
+  assert.equal(designBriefBlock({ brief: b, setup: picking([m("a/one", { effort: "low" }), m("a/off", { efforts: ["off"] }), m("a/none", { design: false })]) }), null, "low picked, nothing to pick, not designing");
 });
 
 test("a person's saved prompt: any later word is a choice; a coordinator-owned one just goes back to being written", () => {

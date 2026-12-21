@@ -2,7 +2,7 @@
 // starts a turn in the main chat or writes to its context.
 import { existsSync } from "node:fs";
 import type { Context, Hono } from "hono";
-import { DESIGN_ASK_ABOVE, isDesignLabel, type DesignRun } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, designEffortReason, isDesignLabel, type DesignRun } from "../../shared/design";
 import { DESIGN_RUN } from "../harness/state-kinds";
 import { chatHandle, acquireChatHandle } from "../chat-handle";
 import { notPage } from "../page-only";
@@ -101,6 +101,9 @@ export function mountDesignRoutes(app: Hono): void {
     if (run.phase !== "setup") return c.json({ error: "This run has already started." }, 409);
     // The spending question waits for Start on the brief, when the plan is known.
     if (!designCount(run.setup)) return c.json({ error: "Pick at least one model and one style first." }, 400);
+    // Effort is never filled in for the user: each ticked designer's is picked before the Creative Director starts.
+    const effort = designEffortReason(run.setup);
+    if (effort) return c.json({ error: effort.sentence, refs: effort.refs }, 400);
     const started = runOf(p.sessionId, runId)!;
     try {
       await startCoordinator(p, started, cwdOf(p));

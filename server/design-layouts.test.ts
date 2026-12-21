@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { DESIGN_DEFAULT_DIRECTION_SETS, DESIGN_DIRECTIONS, DESIGN_LAYOUTS, designSessionPrompt } from "../pi-config/extensions/mode/design-guide.ts";
+import { DESIGN_DIRECTIONS, DESIGN_LAYOUTS, designSessionPrompt } from "../pi-config/extensions/mode/design-guide.ts";
 
 const UNFILLED = /\{\{\w+\}\}/;
 const KEEP_PLACES = /in similar logical positions|Follow the layout described/;
@@ -20,7 +20,6 @@ test("the 20 styles sit in 5 families, every name kept, and the 12 layouts are t
     ["Compact", "Spacious", "Single Column", "Split Screen", "Sidebar Navigation", "Card Grid", "Bento", "Dashboard", "Magazine", "Long-Scroll Story", "List and Detail", "Tabbed Panels"],
   );
   for (const l of DESIGN_LAYOUTS) assert.equal(l.family, undefined, `${l.name} is no style`);
-  for (const name of DESIGN_DEFAULT_DIRECTION_SETS.flat()) assert.ok(DESIGN_DIRECTIONS.some((d) => d.name === name), name);
 });
 
 describe("a design session's layout", () => {

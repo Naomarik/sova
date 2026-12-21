@@ -10,7 +10,7 @@ import { DESIGN_DEFAULT_EFFORT, designerSkills, designEffortOf, designPictureTok
 import { DESIGN_NEVER_IDS, DESIGN_NEVER_REFS, designInGroup, designModelOrder, designSectionOf, designSectionOfWord } from "../../shared/design-models";
 import { modelStanding, readHiddenSections, readStandings, type StandingReadings } from "./standing";
 import { retiredModelRefs } from "../harness/pi/model-sync";
-import { DESIGN_DEFAULT_DIRECTION_SETS, DESIGN_DIRECTIONS, DESIGN_LAYOUTS } from "../../pi-config/extensions/mode/design-guide.ts";
+import { DESIGN_DIRECTIONS, DESIGN_LAYOUTS } from "../../pi-config/extensions/mode/design-guide.ts";
 import { listModels } from "../models";
 import { modelAllowed, modelDenial, readModelPolicy } from "../model-policy";
 import type { ModelInfo, ModelPolicy } from "../../shared/protocol";
@@ -242,10 +242,11 @@ export async function setupCardFrom(input: SetupInput, context: SetupContext = {
   return { setup: setupWith(input, models), ...card };
 }
 
-function setupWith(input: SetupInput, models: DesignModelChoice[]): DesignSetup {
+/** A new card from the main chat's words and its model rows: only what was said is ticked, and no effort is picked. */
+export function setupWith(input: SetupInput, models: DesignModelChoice[]): DesignSetup {
   const asked = (input.directions ?? []).map((d) => d.toLowerCase());
-  const known = DESIGN_DIRECTIONS.filter((d) => asked.includes(d.name.toLowerCase())).map((d) => d.name);
-  const on = known.length ? known : [...DESIGN_DEFAULT_DIRECTION_SETS[Math.floor(Math.random() * DESIGN_DEFAULT_DIRECTION_SETS.length)]!];
+  // Only the styles the main chat passed on: nothing is ticked for the user.
+  const on = DESIGN_DIRECTIONS.filter((d) => asked.includes(d.name.toLowerCase())).map((d) => d.name);
   const layoutsAsked = (input.layouts ?? []).map((d) => d.toLowerCase());
   const brief = input.brief?.trim() ?? "";
   return {
@@ -255,6 +256,8 @@ function setupWith(input: SetupInput, models: DesignModelChoice[]): DesignSetup 
     layouts: DESIGN_LAYOUTS.map((d) => ({ name: d.name, on: layoutsAsked.includes(d.name.toLowerCase()) })),
     combine: "pair",
     links: linksFromText(brief, undefined, designLinksIn(brief)),
+    // No effort is filled in: each designer's waits to be picked (the main chat's edit sets the ones the user named).
+    pickEffort: true,
   };
 }
 
@@ -302,12 +305,13 @@ export function cleanSetup(previous: DesignSetup, next: unknown, briefOpen = fal
     const isHidden = hidden.includes(designSectionOf(m.ref).id);
     // The coordinator is already running by then: its seat stays where it is.
     const row: DesignModelChoice = { ...m, design: isHidden ? m.design : !!sent.design, coordinator: briefOpen || isHidden ? m.coordinator : !!sent.coordinator };
-    // Absent: as it was; null: back to the default; a level: one the model offers.
+    // Absent: as it was; null: not picked (on an older card, back to low); a level: one the model offers, kept as
+    // picked on a card that picks effort, low included.
     if (sent.effort === null) delete row.effort;
     else if (sent.effort !== undefined) {
       const e = effortProblem(m, sent.effort);
       if (e) refused ??= e;
-      else if (sent.effort === DESIGN_DEFAULT_EFFORT) delete row.effort;
+      else if (sent.effort === DESIGN_DEFAULT_EFFORT && !previous.pickEffort) delete row.effort;
       else row.effort = sent.effort as string;
     }
     return row;
@@ -335,7 +339,8 @@ export function cleanSetup(previous: DesignSetup, next: unknown, briefOpen = fal
     ...((n.pairSeed ?? previous.pairSeed) ? { pairSeed: n.pairSeed ?? previous.pairSeed } : {}),
   } satisfies Partial<DesignSetup>;
   if (briefOpen) return { ...previous, models, directions, ...combos };
-  return { brief: n.brief, models, directions, ...combos, links: linksFromText(n.brief, previous.links, designLinksIn(n.brief), n.links) };
+  // The marker is the card's own, never the save's: a card keeps how it reads an absent effort.
+  return { brief: n.brief, models, directions, ...combos, links: linksFromText(n.brief, previous.links, designLinksIn(n.brief), n.links), ...(previous.pickEffort ? { pickEffort: true as const } : {}) };
 }
 
 /** Why a Setup row can't take `effort`, in the words resolveDesignModel uses; null when it can. */
@@ -406,7 +411,7 @@ export function estimateUsd(setup: DesignSetup, now = Date.now(), skillTokens = 
   const each = new Map<string, number | null>();
   const rows = new Map(setup.models.map((m) => [m.ref, m]));
   for (const item of designPlan(setup).items) {
-    // Priced at the effort its designs run at: a row from before efforts runs at low.
+    // Priced at the effort its designs run at: a row from before efforts runs at low, and so does one not picked yet.
     const row = rows.get(item.model);
     const effort = row ? (row.efforts === undefined ? (row.effort ?? DESIGN_DEFAULT_EFFORT) : designEffortOf(row)) : DESIGN_DEFAULT_EFFORT;
     const seen = row?.vision ? designPictureTokens(pictures) : 0;

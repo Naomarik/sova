@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   DESIGN_COORDINATOR_PROMPT,
-  DESIGN_DEFAULT_DIRECTION_SETS,
   DESIGN_DIRECTIONS,
   DESIGN_LAYOUTS,
   DESIGN_PAGE_END,
@@ -82,10 +81,15 @@ test("a change the user asks for once the card is up is the chat's edit: only wh
   assert.doesNotMatch(core + setup, /Tell them to set it there|tell them to change it on the card/);
 });
 
-test("every default set names a real direction, among 20 distinct ones", () => {
-  const names = new Set(DESIGN_DIRECTIONS.map((d) => d.name));
-  assert.equal(names.size, 20);
-  for (const name of DESIGN_DEFAULT_DIRECTION_SETS.flat()) assert.ok(names.has(name), name);
+test("the guide fills in nothing the user didn't say: no effort or design count by default, and a style only from the user's own words", () => {
+  const core = visGuide("lookbook");
+  const setup = visGuide("lookbook-setup");
+  assert.doesNotMatch(core + setup, /designs at low|default is 6|by default|clearly described/i);
+  assert.match(core, /only when the user's own words in this chat name it or plainly describe that look/);
+  assert.match(setup, /only when the user's own words in this chat name them or plainly describe that look/);
+  assert.match(core + setup, /Start Creative Director waits/);
+  assert.match(core, /naming those with no effort picked yet/, "read says which designers have no effort");
+  assert.match(setup, /which have no effort picked yet/, "so does edit");
 });
 
 describe("a design session's prompt", () => {

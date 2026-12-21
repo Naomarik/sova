@@ -33,6 +33,7 @@ import {
   designNoteLine,
   designIsBusy,
   designLatest,
+  designEffortWord,
   designMeta,
   designNeverStarted,
   designQueuedLine,
@@ -59,8 +60,10 @@ import { Markdown } from "./Markdown";
 import {
   createSetupDraft,
   DesignLinkRow,
+  DesignPicksSection,
   DesignRequestField,
   DesignSetupPickers,
+  fixedSetup,
 } from "./DesignSetupControls";
 import {
   createFontsSettled,
@@ -368,6 +371,13 @@ function DesignRunBody(props: {
                 props.run.phase === "researching" ||
                 (props.run.phase === "brief" && !props.run.brief)
               }
+              fallback={
+                <>
+                  <DesignBriefRow run={props.run} store={props.store} nav={nav} />
+                  {/* Once the designs start, the plan they started from stays on the card, read only. */}
+                  <DesignPicksSection setup={fixedSetup(() => props.run)} run={props.run} store={props.store} mode="fixed" />
+                </>
+              }
             >
               <div class="empty design-card-waiting">
                 <p class="empty-body">
@@ -375,8 +385,8 @@ function DesignRunBody(props: {
                   until you press Start.
                 </p>
               </div>
+              <PreparingPicks run={props.run} store={props.store} />
             </Show>
-            <DesignBriefRow run={props.run} store={props.store} nav={nav} />
             <Show when={designs().length > 0}>
               <div class="design-card-body design-card-designs">
                 <DesignTiles
@@ -445,6 +455,12 @@ function DesignRunBody(props: {
   );
 }
 
+/** While the brief is prepared, the picks stay on the card and still change, all but the Creative Director's model. */
+function PreparingPicks(props: { run: DesignRunView; store: DesignStore }) {
+  const setup = createSetupDraft(() => props.run, props.store);
+  return <DesignPicksSection setup={setup} run={props.run} store={props.store} mode="brief" />;
+}
+
 function RunError(props: { text: string }) {
   return (
     <div class="banner banner-compact banner-error design-run-error" role="alert">
@@ -469,7 +485,8 @@ export function CoordinatorLine(props: { store: DesignStore }) {
                 {chip().text}
               </Chip>
             </span>
-            <span class="text-caption design-run-foot-note">
+            {/* With no note its line folds away, so the name sits on the bar's centre line; the bar keeps its height. */}
+            <span class="text-caption design-run-foot-note" data-empty={co().delivery ? undefined : ""}>
               <DesignDeliveryLine delivery={co().delivery} name="the Creative Director" />
             </span>
           </div>
@@ -817,7 +834,7 @@ export function DesignTile(props: {
   const retry = () => act(() => props.store.api.retry(props.d.label), "That didn't go through. Try again.");
   const restore = () => act(() => props.store.api.restore(props.d.label), `${props.d.label} couldn't be restored. Try again.`);
   const meta = () =>
-    designMeta(props.d, props.store.live(props.d.label)?.text.length);
+    designMeta(props.d, props.store.live(props.d.label)?.text.length, designEffortWord(props.d, props.store.view()));
   const removed = () => !!props.d.removed;
   // With nothing drawn yet the picture itself says what it waits for, in the same words.
   const drawn = () => props.d.status !== "queued" && (props.d.versions.length > 0 || !!props.store.live(props.d.label)?.text);

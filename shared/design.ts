@@ -1,6 +1,8 @@
 // Design mode's shapes (al_1): what the server keeps about a chat's designs, what the page reads, and
 // the constants both sides need. Pure data and pure helpers: no DOM, no Solid, no node builtins, so
 // both the server and the web app import it.
+import { claudeName } from "../pi-config/extensions/claude-code/catalog.ts";
+import { fireworksModelName } from "./fireworks";
 
 /** A design's life, as kept. queued: its session is being started, or its model's first reply hasn't begun;
     writing: its session is at work (a wait for its provider in the middle of a turn changes no status: the
@@ -169,23 +171,37 @@ export interface DesignModelChoice {
   route: DesignStreamRoute;
   /** One of the composer's favorites when the card was made: it leads its provider's section. */
   favorite?: boolean;
-  /** The thinking level its designs run at; absent: DESIGN_DEFAULT_EFFORT when it offers that. */
+  /** The thinking level its designs run at. Absent: not picked yet on a card with `pickEffort`; on an older card,
+      DESIGN_DEFAULT_EFFORT when it offers that. */
   effort?: string;
   /** The levels it offers, in order (its ModelInfo.thinkingLevels). Absent, empty or only "off": no effort to pick. */
   efforts?: string[];
 }
 
-/** The effort a designing model's designs run at when the card names none. */
+/** The effort a designing model's designs ran at when an older card (one without `pickEffort`) named none; what an
+    unpicked effort is priced at. */
 export const DESIGN_DEFAULT_EFFORT = "low";
 
 /** Whether a model row has an effort to pick: some level besides "off". */
 export const designHasEfforts = (m: Pick<DesignModelChoice, "efforts">): boolean => (m.efforts ?? []).some((l) => l !== "off");
 
-/** The level a model row's designs run at: its effort, else low when it offers that, else null (the model's own). */
+/** The level a model row is priced and launched at: its effort, else low when it offers that, else null (the model's
+    own). Whether a card's effort is picked at all is designRowEffort's. */
 export function designEffortOf(m: Pick<DesignModelChoice, "effort" | "efforts">): string | null {
   if (m.effort) return m.effort;
   return (m.efforts ?? []).includes(DESIGN_DEFAULT_EFFORT) ? DESIGN_DEFAULT_EFFORT : null;
 }
+
+/** The level a row of this card shows: a level; null: the model's own (it offers none to pick, or an older card's model
+    with no Low); undefined: not picked yet, which only a card with `pickEffort` can be. */
+export function designRowEffort(setup: Pick<DesignSetup, "pickEffort">, m: Pick<DesignModelChoice, "effort" | "efforts">): string | null | undefined {
+  if (!setup.pickEffort) return designEffortOf(m);
+  if (!designHasEfforts(m)) return null;
+  return m.effort || undefined;
+}
+
+/** The designing rows whose effort isn't picked yet, in the card's order: Start waits for each. */
+export const designUnpickedEfforts = (setup: Pick<DesignSetup, "pickEffort" | "models">): DesignModelChoice[] => setup.models.filter((m) => m.design && designRowEffort(setup, m) === undefined);
 
 /** Why a provider's section isn't on a Setup card: it can't run right now. */
 export type DesignLeftOutWhy = "signed-out" | "bad-key" | "no-key" | "not-running" | "not-downloaded";
@@ -226,6 +242,10 @@ export interface DesignSetup {
   pairSeed?: number;
   /** The addresses in what the person wants, each with how it is used. Absent on a run made before links. */
   links?: DesignLink[];
+  /** Effort is picked, never filled in: a designing row with efforts and no `effort` waits to be picked, and a picked
+      level is kept as it is, low included. Set on every card made since; absent on an older one, whose rows with no
+      `effort` run at low. */
+  pickEffort?: true;
 }
 
 /** How a link's page is used. images: its images are used (and the screen goes to designers that can read
@@ -634,8 +654,26 @@ export function handoverLines(run: DesignRun, facts: DesignHandoverFacts = {}): 
 
 /** Why Start can't be pressed: code to branch on, label for the button. */
 export interface DesignBriefBlock {
-  code: "question" | "writing" | "stalled" | "conflict" | "link-use" | "screenshot-use" | "look" | "images" | "no-designs";
+  code: "question" | "writing" | "stalled" | "conflict" | "link-use" | "screenshot-use" | "look" | "images" | "no-designs" | "effort";
   label: string;
+  /** effort: the designing rows whose effort isn't picked, by ref, in the card's order. */
+  refs?: string[];
+}
+
+/** A model's name in the Lookbook's words, as everywhere in Sova: a Claude model by its catalog name ("Opus 5.5"),
+    any other by the name the card holds (its id). */
+export const designModelName = (m: { ref: string; name: string }): string => claudeName(m.ref) ?? fireworksModelName(m.ref) ?? m.name;
+
+/** Why Start waits for effort, in a sentence: the designer or how many, or null when each is picked. */
+export function designEffortReason(setup: Pick<DesignSetup, "pickEffort" | "models">): { refs: string[]; sentence: string; label: string } | null {
+  const open = designUnpickedEfforts(setup);
+  if (!open.length) return null;
+  const one = open.length === 1 ? designModelName(open[0]!) : null;
+  return {
+    refs: open.map((m) => m.ref),
+    sentence: one ? `Pick an effort for ${one}.` : `Pick an effort for ${open.length} models.`,
+    label: one ? `Pick an Effort for ${one}` : `Pick an Effort for ${open.length} Models`,
+  };
 }
 
 /** The brief's named reason Start waits, or null: the server refuses Start by exactly this. `screenshots`: the names of
@@ -656,6 +694,8 @@ export function designBriefBlock(run: Pick<DesignRun, "brief" | "setup" | "image
   const models = run.setup.models.filter((m) => m.design).length;
   const directions = run.setup.directions.filter((d) => d.on).length;
   if (!models || !directions) return { code: "no-designs", label: "Pick a Model and a Direction" };
+  const effort = designEffortReason(run.setup);
+  if (effort) return { code: "effort", label: effort.label, refs: effort.refs };
   return null;
 }
 

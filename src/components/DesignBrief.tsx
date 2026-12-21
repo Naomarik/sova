@@ -3,7 +3,7 @@ import { namedModel } from "../../shared/fireworks";
 import type { DesignBriefQuestion, DesignLinkUse, DesignLook } from "../../shared/design";
 import type { DesignAsset, DesignAssetCatalogue } from "../../shared/design-assets";
 import { assetKind, shotWords } from "../../shared/design-assets";
-import { designBriefBlock } from "../../shared/design";
+import { designBriefBlock, designEffortReason } from "../../shared/design";
 import type { DesignSpendAsk } from "../lib/design-api";
 import { createSpendAsk } from "../lib/design-spend-ask";
 import { answerLine, assetsOfRun, briefFacts, pickIsRecommended, recommendedPick, runScreenshots, screenUseBy, screenUseOf, shotWordsText, shotWordsToSave, stagedAnswers, startLabel, usedCount, type StagedPick } from "../lib/design-brief";
@@ -13,7 +13,7 @@ import { coordinatorOf, setupCount, setupSummary, type DesignRunView } from "../
 import { Inline, QuestionChoices, type QuestionPicker } from "./AlignDocCard";
 import { coordinatorChip, DesignAskPanel } from "./DesignCoordinator";
 import { DesignCardFoot } from "./DesignCardFoot";
-import { createSetupDraft, DesignLinkRow, DesignSetupPickers, type SetupDraft } from "./DesignSetupControls";
+import { createSetupDraft, DesignLinkRow, DesignPicksSection, showUnpickedEfforts, type SetupDraft } from "./DesignSetupControls";
 import { createAssetCatalogue, DesignBriefImageDetail, DesignBriefImages } from "./DesignBriefImages";
 import { DesignSkillsLine } from "./DesignSkills";
 import { DesignHandover } from "./DesignHandover";
@@ -381,7 +381,6 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   const setup: SetupDraft = createSetupDraft(() => props.run, props.store);
   const [staged, setStaged] = createSignal<Record<string, StagedPick>>({});
   const [uses, setUses] = createSignal<Record<string, DesignLinkUse>>({});
-  const [changing, setChanging] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   const [openImage, setOpenImage] = createSignal<string | null>(null);
@@ -396,6 +395,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   const catalogue = createAssetCatalogue(props.store);
   const opened = () => catalogue()?.assets.find((a) => a.name === openImage());
   let questions: HTMLOListElement | undefined;
+  let region: HTMLDivElement | undefined;
   const brief = () => props.run.brief!;
   const urls = createMemo(() => (props.run.setup.links ?? []).map((l) => l.url), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
   const linkOf = (url: string) => props.run.setup.links?.find((l) => l.url === url);
@@ -425,6 +425,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   });
   const block = () => designBriefBlock({ brief: brief(), setup: setup.draft(), imagesBusy: props.run.imagesBusy }, shots());
   const designs = createMemo(() => setupCount(setup.draft()).designs);
+  const effortWaits = () => designEffortReason(setup.draft())?.sentence ?? "";
   const spend = createSpendAsk(designs);
   const ask = spend.ask;
   const guard = async (run: () => Promise<unknown>, fallback: string) => {
@@ -469,6 +470,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
     if (code === "question") questions?.querySelector("[data-open-q]")?.scrollIntoView({ block: "center", behavior: "smooth" });
     else if (code === "link-use") setDialog({ focus: ".design-link-row" });
     else if (code === "screenshot-use") setDialog({ focus: ".design-shot" });
+    else if (code === "effort") showUnpickedEfforts(props.run.id, setup.draft(), region);
   };
   const start = async () => {
     if (block()) return jumpToWhatBlocks();
@@ -521,7 +523,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   const waitingInside = () => (block()?.code === "link-use" ? "Choose how to use your link in the full brief." : block()?.code === "screenshot-use" ? "Choose how to use your screenshot in the full brief." : "");
   return (
     <>
-      <div class="design-brief-region">
+      <div class="design-brief-region" ref={region}>
         <section class="design-sect design-brief-preview" aria-label="Design Brief">
           <div class="design-sect-label">
             <h4 class="design-sect-title">Design Brief</h4>
@@ -538,22 +540,8 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
             </div>
           </div>
         </section>
-        <Show when={changing()}>
-          <section class="design-sect design-brief-change" aria-label="Change models and directions">
-            <div class="design-sect-label">
-              <h4 class="design-sect-title">Models and directions</h4>
-              <p class="text-caption text-muted design-sect-sub">{setupSummary(setupCount(setup.draft()))}</p>
-            </div>
-            <div class="design-sect-main design-setup">
-              <DesignSetupPickers setup={setup} run={props.run} store={props.store} openKey={`${props.run.id}:brief`} modelsOpen />
-              <div class="design-brief-change-foot">
-                <button type="button" class="button button-primary" onClick={() => setChanging(false)}>
-                  Done
-                </button>
-              </div>
-            </div>
-          </section>
-        </Show>
+        {/* The picks stay on the brief, closed rows that open on a click: they change until Start, all but the Creative Director. */}
+        <DesignPicksSection setup={setup} run={props.run} store={props.store} mode="brief" reasonElsewhere />
         <Show when={brief().questions.length > 0}>
           <section class="design-sect design-brief-questions-sect" aria-label="Questions">
             <div class="design-sect-label">
@@ -638,12 +626,10 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                     <span class="design-brief-count-text">{setupSummary(setupCount(setup.draft()))}{brief().estimateUsd ? " ·" : ""}</span>
                     <Show when={brief().estimateUsd}>{(usd) => <span class="design-brief-estimate">{`\u00a0about $${usd().toFixed(2)}`}</span>}</Show>
                   </span>
-                  <button type="button" class="design-brief-change-link" aria-expanded={changing()} onClick={() => setChanging(!changing())}>
-                    Change
-                  </button>
                 </span>
-                <span class={error() || setup.saving() === "error" ? "field-error" : "text-muted"} role={error() ? "alert" : undefined} title={error() || undefined}>
-                  {setup.saving() === "error" ? "This selection couldn't be saved. Your clicks are still here." : error()}
+                {/* A failure first; else an effort not picked, said here even while another reason holds Start's label. */}
+                <span class={error() || setup.saving() === "error" ? "field-error" : "text-muted"} role={error() ? "alert" : undefined} title={error() || effortWaits() || undefined}>
+                  {setup.saving() === "error" ? "This selection couldn't be saved. Your clicks are still here." : error() || effortWaits()}
                 </span>
               </>
             }
@@ -668,7 +654,8 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
             </button>
           </Show>
         </div>
-        <button type="button" class="button button-primary design-brief-start" aria-disabled={block() ? "true" : undefined} disabled={busy()} title={block()?.label} onClick={() => void start()}>
+        {/* Held for an effort, a press opens the Models row in place: the chat keeps its view rather than following the card's growth. */}
+        <button type="button" class="button button-primary design-brief-start" data-holds-view={block()?.code === "effort" ? "" : undefined} aria-disabled={block() ? "true" : undefined} disabled={busy()} title={block()?.label} onClick={() => void start()}>
           {/* A new node for each label: new words in the old node would re-centre it, and that counts as a shift. */}
           <Show when={ask() ? `Start ${ask()!.designs} Designs` : startLabel({ brief: brief(), setup: setup.draft(), imagesBusy: props.run.imagesBusy }, designs(), shots())} keyed>
             {(label) => <span>{label}</span>}

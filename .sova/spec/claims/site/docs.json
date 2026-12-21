@@ -364,6 +364,7 @@
       "§app.extensions/name-badge",
       "§app.extensions/not-you",
       "§app.settings-dialog/extensions",
+      "§app.extensions/shown-labels",
       "§app.access/your-click",
       "§site.docs/frame"
     ],

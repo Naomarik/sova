@@ -49,6 +49,7 @@ Delegate's workers, [team](/docs/teams/) members, the spec writer and the review
   and on your lock screen.
 - [The Overseer](/docs/overseer/): one chat that watches every session and acts for you.
 - [Check in from your phone](/docs/phone/): pair a phone, and pick up a terminal session in the browser.
+- [Fireworks](/docs/fireworks/): Fireworks' open models with your own key, only the ones it can use.
 - [Change direction](/docs/change-direction/): rewind, regenerate, fork from a reply, steer, switch
   models, and Focus on the conversation.
 - [Playbooks and schedules](/docs/playbooks-and-schedules/): written recipes an agent runs, by hand or

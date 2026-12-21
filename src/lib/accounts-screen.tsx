@@ -147,7 +147,8 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
 
   // ---- the live state's own reactions ----
   const refetchClaude = (): void => {
-    live.claude.set(null);
+    if (claudeFlow()) live.refreshClaude = true;
+    else live.claude.set(null);
     void form.load();
   };
   const claudeFailure = (msg: string): SaveOutcome => {

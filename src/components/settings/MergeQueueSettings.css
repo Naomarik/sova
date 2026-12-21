@@ -1,13 +1,22 @@
 /* Settings → Merge Queue: the form in the main column, Proposed changes sticky on the right (design J); a phone
    stacks one column with Proposed changes above the sections. */
-.mq-page .settings-page{display:grid;grid-template-columns:minmax(0,1fr) 280px;column-gap:var(--space-5);align-items:start}
-.mq-page .settings-page>*{grid-column:1;min-width:0}
-.mq-page .settings-page>[data-section="proposed"]{grid-column:2;grid-row:1/span 100;position:sticky;top:0}
+.mq-page .settings-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+.mq-page .settings-page > * { grid-column: 1; min-width: 0; }
+/* A hidden section must not reserve an empty second column. */
+@container settings-panel (min-width: 768px) {
+  .mq-has-proposed .settings-page { grid-template-columns: minmax(0, 1fr) 280px; column-gap: var(--space-5); align-items: start; }
+  .mq-has-proposed .settings-page > [data-section="proposed"] { grid-column: 2; grid-row: 1 / span 100; position: sticky; top: 0; }
+}
+@container settings-panel (width < 768px) {
+  .mq-page .settings-page > [data-section="proposed"] { order: -1; margin-bottom: var(--space-3); }
+  .mq-check-line { flex-direction: column; align-items: stretch; }
+  .mq-fact-row .field-label { min-width: 0; }
+}
 .mq-page:not(.mq-has-proposed) .settings-page>[data-section="proposed"]{display:none}
 .mq-page:not(.mq-bare) .settings-page>[data-section="setup"]{display:none}
 .mq-proposed>summary{display:none}
 .mqs-head,.mq-landhow,.mqs-confirm,.mqs-save{display:flex;flex-direction:column;gap:var(--space-2)}
-.mq-project{max-width:320px;min-width:0}
+.mqs-project{min-width:0}
 .mqs-from-row,.mq-landhow-head,.mq-fact-row,.mq-model-row .item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2);min-width:0}
 .mqs-from,.mqs-note,.mq-error,.mq-landhow-warn,.mq-landhow-suggest,.mqs-confirm p{margin:0}
 .mqs-blocked,.mq-landhow-warn{color:var(--status-warn)}
@@ -20,4 +29,9 @@
 .mqs-confirm-list{margin:0;padding-left:var(--space-5);font-size:var(--fs-caption)}
 .mqs-more{align-self:flex-start;margin-top:var(--space-1)}
 .mqs-save{border-top:1px solid var(--color-border);padding:var(--space-2) 0}
-@media (max-width:780px){.mq-page .settings-page{display:flex;flex-direction:column}.mq-proposed>summary{display:block;cursor:pointer;font-weight:600;padding:var(--space-2) 0}.mq-proposed[open]>summary{margin-bottom:var(--space-2)}.mq-page .settings-page>[data-section="proposed"] .sec-head{display:none}.mq-page .settings-page>[data-section="proposed"]{order:-1;position:static;width:100%;margin-bottom:var(--space-3)}.mq-check-line{flex-direction:column;align-items:stretch}.mq-fact-row .field-label{min-width:0}}
+/* The disclosure follows the same media query that opens it in MergeQueueProposed. */
+@media (max-width: 780px) {
+  .mq-proposed > summary { display: block; cursor: pointer; font-weight: var(--fw-semibold); padding: var(--space-2) 0; }
+  .mq-proposed[open] > summary { margin-bottom: var(--space-2); }
+  .mq-page .settings-page > [data-section="proposed"] .sec-head { display: none; }
+}

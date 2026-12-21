@@ -226,7 +226,9 @@
 }
 .settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
 .settings-modal .sec-title:focus-visible { outline-offset: 4px; }
-.settings-modal .sec-scope { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.settings-modal .sec-scope,
+.settings-modal .legend > .scope { font-size: var(--fs-caption); color: var(--color-ink-2); font-weight: var(--fw-regular); }
+.settings-modal .legend > .scope { margin-inline-start: var(--space-2); }
 .settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
 .settings-modal .sec-body > * { min-width: 0; }
 .settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.row-model, fieldset.editor) { border: 0; margin: 0; padding: 0; min-width: 0; }

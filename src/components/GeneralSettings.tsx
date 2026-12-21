@@ -765,7 +765,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
         <div class="chats-folder-row">
           <div data-item="general.chats-folder#path">
             <div class="chats-folder-main" data-item="general.chats-folder">
-              <span class="field-label" id="chats-folder-label">
+              <span class="field-label visually-hidden" id="chats-folder-label">
                 Chats folder
               </span>
               <Show when={i} fallback={<span class="text-muted">Reading…</span>}>

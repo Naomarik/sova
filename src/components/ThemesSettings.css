@@ -2,6 +2,12 @@
    preview cards — as many columns as the panel fits (one at phone width), each card carrying the meta line, the
    5-swatch strip and the Aa 0x1F sample in the theme's own faces. The kit's .choice rules draw the card's outline,
    selected tint and radio dot; the broken file stays listed, dimmed and not clickable. */
+/* The section already shows the label; retain it for the controls. */
+[data-item="themes.mode"] > legend,
+[data-item="themes.files"] > .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+}
 .settings-modal .composite-grid-list {
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   align-items: start;

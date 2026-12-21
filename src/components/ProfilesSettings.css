@@ -1,15 +1,4 @@
-/* Settings → Profiles (design J): the list beside the editor, under it on a narrow panel. */
-.profiles-layout {
-  display: grid;
-  grid-template-columns: minmax(200px, 0.8fr) minmax(0, 1.6fr);
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 767px) {
-  .profiles-layout {
-    grid-template-columns: 1fr;
-  }
-}
+/* Settings → Profiles: the list and editor are separate sections of the page. */
 .profiles-list-pane,
 .profiles-editor {
   min-width: 0;
@@ -70,6 +59,9 @@
 .profiles-row-error {
   color: var(--danger, #b42318);
 }
+/* No empty section or second divider while there's no profile in the editor. */
+#settings-profiles-editor-head:has(.editor-host:empty) { display: none; }
+
 .profiles-editor-head {
   display: flex;
   flex-wrap: wrap;

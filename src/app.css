@@ -743,6 +743,12 @@ html, body { overflow: clip; overscroll-behavior: none; }
    address, its state chip, its source. Front and Local port sit side by side where they fit. */
 .public-links-address { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; align-items: baseline; }
 .public-links-address dt { font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--color-ink-2); }
+.public-links-address dt.visually-hidden + dd { grid-column: 1 / -1; }
+/* These single-card groups repeat the card name. Keep the group's accessible heading. */
+.opens-at .choice-group-title:has(+ :is([data-item="public-links.route#own-web-server"], [data-item="public-links.route#off"]):last-child) {
+  position: absolute;
+  clip-path: inset(50%);
+}
 .public-links-address dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .public-links-url { overflow-wrap: anywhere; color: var(--color-ink); }
 .public-links-source { font-size: var(--fs-caption); color: var(--color-ink-muted); }
@@ -1369,7 +1375,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .setup-context + .setup-group { border-top: 1px solid var(--color-border); }
 /* Several numbers (§app.outreach/sender-list): the default's mark, Manage, the managed number's head, Add a Number. */
 .sender-row { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--space-3); row-gap: var(--space-1); }
-.sender-row > .toggle { flex: 1 1 18rem; min-width: 0; }
+.sender-row > .public-links-choice { flex: 1 1 14rem; min-width: 0; }
 .sender-row > .settings-field { flex-basis: 100%; }
 .sender-row-manage { flex: none; }
 .sender-row-default { font-size: var(--fs-caption); color: var(--color-ink-2); }

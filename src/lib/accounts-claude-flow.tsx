@@ -8,6 +8,7 @@ import * as claudeSlice from "./accounts-slice-claude";
 import { TextField } from "../components/form";
 import { ButtonRow } from "../components/form/button-row";
 import { Chip } from "../components/ui";
+import { revealSignIn, SignInLink } from "./accounts-sign-in";
 import { noteLoaded } from "./accounts-loaded";
 noteLoaded("accounts-claude-flow");
 
@@ -34,14 +35,11 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
         <p class="field-hint" data-item="accounts.add-login#starting">Starting Claude Code's sign-in…</p>
       </Show>
       <Show when={f()?.state === "waiting" || f()?.state === "finishing"}>
-        <div data-item="accounts.add-login#code">
+        <div data-item="accounts.add-login#code" ref={(el) => revealSignIn(el, !!target())}>
           <p class="field-hint">Open this link in any browser, sign in, then paste the code the page shows.</p>
           <Show when={(f() as { url?: string }).url}>
             {(url) => (
-              <p class="accounts-flow-url">
-                <a href={url()} target="_blank" rel="noopener noreferrer" class="text-mono">{url()}</a>
-                <button type="button" class="button button-sm button-ghost" data-local="Copy Link" onClick={() => void copyUrl(url())}>{copied() ? "Copied" : "Copy Link"}</button>
-              </p>
+              <SignInLink url={url()} copied={copied()} copy={copyUrl} />
             )}
           </Show>
           <div data-item="accounts.add-login#code-keys">
@@ -61,10 +59,10 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
               }}
             />
           </div>
-          <span class="button-row">
-            <ButtonRow action={cancelPart} />
-            <ButtonRow action={ctx.addLogin} label={f()?.state === "finishing" ? "Signing In…" : "Finish Sign-In"} />
-          </span>
+          <div class="cluster accounts-flow-actions">
+            <ButtonRow action={cancelPart} look="quiet" size="sm" />
+            <ButtonRow action={ctx.addLogin} look="primary" size="sm" label={f()?.state === "finishing" ? "Signing In…" : "Finish Sign-In"} />
+          </div>
         </div>
       </Show>
       <Show when={f()?.state === "done"}>
@@ -76,16 +74,18 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
           <Show when={(f() as Extract<ClaudeLoginFlowState, { state: "done" }>).sharedAccount}>
             <p class="field-hint">This account is already here, so the two share usage limits: the new login only helps when the other one's sign-in fails.</p>
           </Show>
-          <button type="button" class="button button-sm" data-local="Done Claude Sign-In" onClick={() => setFlow(null)}>Done</button>
+          <div class="cluster accounts-flow-actions">
+            <button type="button" class="button button-sm" data-local="Done Claude Sign-In" onClick={() => setFlow(null)}>Done</button>
+          </div>
         </div>
       </Show>
       <Show when={f()?.state === "failed"}>
         <div data-item="accounts.add-login#failed">
           <p class="field-error">{sentence((f() as { error: string }).error)} Nothing was added.</p>
-          <span class="button-row">
+          <div class="cluster accounts-flow-actions">
             <button type="button" class="button button-sm button-ghost" data-local="Close Claude Sign-In" onClick={() => setFlow(null)}>Close</button>
-            <ButtonRow action={ctx.addLogin} label="Try Again" />
-          </span>
+            <ButtonRow action={ctx.addLogin} label="Try Again" look="primary" size="sm" />
+          </div>
         </div>
       </Show>
     </div>

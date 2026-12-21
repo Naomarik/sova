@@ -371,6 +371,36 @@ test("SOVA_CHAT_TEST_FAIL_OPEN=<build>: that build refuses every open, as a brok
   }
 });
 
+test("an archive drain waits for a command to be saved even before the server sees it running", async () => {
+  const t = await setup();
+  const shell = t.host.heldChat()!.shell;
+  // Hold the command's final write. Archive rechecks the file for an empty chat as soon as it gets drained.
+  let release!: () => void;
+  const writing = new Promise<void>((resolve) => { release = resolve; });
+  let saved = false;
+  shell.inFlight = () => !saved;
+  shell.close = async () => {
+    await writing;
+    saved = true;
+  };
+  const answers = collect(t.ctl.server, "drained");
+  const exit = awaitFrame(t.ctl.server, "exit", 5_000);
+  try {
+    for (const id of ["first", "again"]) t.ctl.server.send({ t: "drain", id, reason: "archived", force: true });
+    // A non-archive drain still answers immediately; its reply proves both previous requests reached the host.
+    const other = awaitFrame(t.ctl.server, "drained", 2_000, (f) => f.id === "other");
+    t.ctl.server.send({ t: "drain", id: "other", reason: "operator", force: true });
+    await other;
+    assert.deepEqual(answers.map((f) => f.id), ["other"], "no archive may inspect an unfinished shell record");
+  } finally {
+    release();
+    await exit;
+    t.ctl.server.close();
+  }
+  assert.equal(saved, true);
+  assert.deepEqual(answers.map((f) => [f.id, f.ok]), [["other", true], ["first", true], ["again", true]]);
+});
+
 test("drain: a pane attached doesn't hold an idle close (§app.chat-processes/idle-stop); the chat closes and says why", async () => {
   const t = await setup();
   t.ctl.server.send({ t: "client.attach", clientId: "k1", client: { clientId: "k1" } });

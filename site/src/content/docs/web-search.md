@@ -96,11 +96,17 @@ back to it when Exa is busy, and Read reads pages through it.
   and Read uses the plain reader and says so. After a failed start, it tries again a minute later.
 - **Local and locked down.** It listens on `127.0.0.1` only, with a read-only file system, no added
   privileges and a 512 MB memory cap.
+- **Read at every call.** The switch is read from its file each time it may be used, so an edit by
+  hand acts at once. A file it can't use (half-written, not JSON) changes nothing: the service keeps
+  its last state.
 
 ## Settings → Search
 
 The **Search** tab shows how web search works on this computer:
 
+- **The overall reading**, first: **Working** when agents can search and every source is available,
+  or **Working, with gaps** when some sources aren't available until the gaps below are fixed, with
+  a counts line ("Sources 3 of 4 available · Helper programs 2 of 3 available").
 - **Local search service**, the one switch, off by default. It saves at once.
 - **Its state**: Off, On, Checking, Building, Starting, Running, or Can't start with the reason and
   **Try Again**.
@@ -108,6 +114,7 @@ The **Search** tab shows how web search works on this computer:
 - **Sources available**: Exa, the local service, Claude and OpenAI, each with why not when it
   isn't.
 - **Helper programs**: `pdftotext`, `yt-dlp` and `gh`, each found or not, with what each reads.
+- **Stored in**: the settings file's path, with **Copy Path**.
 
 ## Chats from before
 

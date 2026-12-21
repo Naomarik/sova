@@ -22,7 +22,7 @@ import { picturesForMessage, picturesOfImages, rebuildsPage, uniquePictures, typ
 import { textDescribes } from "./describe";
 import { versionViews } from "./views";
 import { launchEffortField, replyCost, resolveDesignModel } from "./setup";
-import { listModels } from "../models";
+import { listModels, modelOutputLimit } from "../models";
 import { readModelPolicy } from "../model-policy";
 import { providerWaiting } from "../provider-limits";
 import { retiredModelRefs } from "../harness/pi/model-sync";
@@ -555,10 +555,38 @@ function setWorkerState(parent: DesignParent, label: string, s: WorkerState): vo
 
 const NO_PAGE = "The model finished without writing a page.";
 
-/** What a turn left: a page that lands, or why the one it wrote doesn't. A draft is checked here as at a hand-in:
-    a turn that ended without one (the model stopped, its reply failed, it was stopped) never keeps a half-built page. */
-async function writtenThisTurn(sid: string, label: string, d: DesignRecord): Promise<{ page: string | null; problem: string | null }> {
-  const branch = d.route === "reply" && d.sessionFile ? await readBranch(d.sessionFile).catch(() => null) : null;
+/** Why a turn whose last reply the provider cut off at the model's output limit has no page, naming the limit and the
+    effort it ran at: before any of the page was written (all of the reply went on thinking) or partway through it.
+    Null when the last reply wasn't cut off. `begun`: some of a page exists (a draft, or one that doesn't land). */
+async function cutOffProblem(d: Pick<DesignRecord, "model">, session: readonly HEntry[] | null, begun: boolean): Promise<string | null> {
+  if (!session) return null;
+  const turn = thisTurn(session);
+  const last = [...turn].reverse().find((e) => e.kind === "assistant");
+  if (last?.kind !== "assistant" || last.stop !== "length") return null;
+  const wrote = last.blocks.some((b) => (b.type === "text" && b.text.includes(DESIGN_PAGE_START)) || (b.type === "toolCall" && b.name === DESIGN_STREAM_TOOL));
+  // The cap the provider enforced is the reply's own output; the registry's limit (which a check may have raised since) only when usage is missing.
+  const limit = (last.usage?.output || null) ?? (await outputLimitOf(d.model).catch(() => null));
+  const effort = [...session].reverse().find((e) => e.kind === "setting" && e.what === "thinking");
+  const level = effort?.kind === "setting" && effort.what === "thinking" && effort.level && effort.level !== "off" ? effort.level : null;
+  const facts = [limit ? `output limit ${limit.toLocaleString("en-US")} tokens a reply` : null, level ? `effort ${effortWord(level)}` : null].filter(Boolean);
+  return `Ran out of output ${begun || wrote ? "partway through the page" : "while thinking, before writing the page"}${facts.length ? ` (${facts.join(", ")})` : ""}.`;
+}
+
+/** An effort level as the Lookbook words it: "xhigh" Extra High, "max" Max. */
+const effortWord = (level: string): string => (level === "xhigh" ? "Extra High" : level[0]!.toUpperCase() + level.slice(1));
+
+let outputLimitOf: (ref: string) => Promise<number | null> = modelOutputLimit;
+export const setDesignOutputLimitForTest = (fn: typeof outputLimitOf | null): void => void (outputLimitOf = fn ?? modelOutputLimit);
+
+/** What a turn left: a page that lands, or why the one it wrote doesn't, and the session's branch when it has a file.
+    A draft is checked here as at a hand-in: a turn that ended without one (the model stopped, its reply failed, it was
+    stopped) never keeps a half-built page. */
+async function writtenThisTurn(sid: string, label: string, d: DesignRecord): Promise<{ page: string | null; problem: string | null; session: readonly HEntry[] | null }> {
+  const session = d.sessionFile ? await readBranch(d.sessionFile).catch(() => null) : null;
+  return { ...pageThisTurn(sid, label, d, d.route === "reply" ? session : null), session };
+}
+
+function pageThisTurn(sid: string, label: string, d: DesignRecord, branch: readonly HEntry[] | null): { page: string | null; problem: string | null } {
   const pending = pendingPage(sid, label);
   // On the reply route a page written in a reply after the draft's last change replaces the draft.
   if (pending !== null && !(branch && replyPageIsNewer(branch))) {
@@ -610,7 +638,10 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
       delete x.readingSkill;
     });
   // A turn that has nothing new to land is fine for a design with a page (a question in Chat); for one without, that is the problem.
-  const problem = wrote.page ? null : (wrote.problem ?? refused ?? (atWork(d) && !d.versions.length ? NO_PAGE : null));
+  // A reply cut off at the output limit says so, rather than the page problem it left or that it wrote none.
+  const cutOff = wrote.page ? null : await cutOffProblem(d, wrote.session, wrote.problem !== null || pendingPage(sid, label) !== null);
+  const withoutCutOff = wrote.page ? null : (wrote.problem ?? refused ?? (atWork(d) && !d.versions.length ? NO_PAGE : null));
+  const problem = withoutCutOff && (cutOff ?? withoutCutOff);
   const s = state.lastSettled;
   // The model can't act on these: a stop, or a provider's or login's failure.
   const fixable = !state.trip && s?.outcome === "success";
@@ -619,7 +650,7 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
   if (d.versions.length && !wrote.page) {
     const asked = readDesigns(sid).internal?.[label]?.by === "refine";
     const stopped = state.trip ? `It was stopped: ${state.trip}.` : s?.outcome === "error" ? (s.error ?? "The model's reply failed.") : s?.outcome === "aborted" ? "It was stopped before it finished." : null;
-    if (problem || asked) noteUnchanged(sid, label, problem ?? stopped ?? "It finished without changing the page.");
+    if (problem || asked) noteUnchanged(sid, label, problem ?? stopped ?? cutOff ?? "It finished without changing the page.");
   }
   if (atWork(d)) {
     if (d.versions.length) {

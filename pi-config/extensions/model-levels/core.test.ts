@@ -399,6 +399,96 @@ test("checkListedProvider: new listed models with completion and a context size 
 	assert.equal(again.provider.discovered!.a!.firstSeenAt, 100);
 });
 
+test("checkListedProvider: a quiet check still re-reads models.dev's limits; first-seen times stay, a limit it lacks is kept", async () => {
+	// Nothing new on the list and every level known: the catalog is read anyway.
+	const raw: RawProvider = { baseUrl: "https://ollama.com/v1", models: [{ id: "shipped" }, { id: "hand", maxTokens: 4096 }] };
+	const previous: CachedProvider = {
+		fetchedAt: 1,
+		baseUrl: raw.baseUrl!,
+		models: {},
+		discovered: {
+			ds: { firstSeenAt: 5, contextWindow: 1048576, maxTokens: DEFAULT_MAX_TOKENS, input: ["text"] },
+			unlisted: { firstSeenAt: 6, contextWindow: 4000, maxTokens: 2000, input: ["text"] },
+		},
+	};
+	const fetch = fakeFetch({
+		[`${ORIGIN}/api/tags`]: { status: 200, body: { models: ["shipped", "hand", "ds", "unlisted"].map((name) => ({ name })) } },
+		...Object.fromEntries(["shipped", "hand", "ds", "unlisted"].map((id) => [`${ORIGIN}/api/show ${id}`, show(["completion", "thinking"], { thinking: { values: ["low", "high"] } })])),
+	});
+	let reads = 0;
+	const catalog = (models: Record<string, unknown>) => async () => {
+		reads++;
+		return { oc: { api: "https://ollama.com/v1", models } };
+	};
+	const got = await checkListedProvider(raw, previous, {
+		fetch,
+		now: 100,
+		modelsDev: catalog({ ds: { limit: { context: 524288, output: 384000 } }, shipped: { limit: { output: 131072 } }, hand: { limit: { output: 999999 } } }),
+	});
+	assert.equal(reads, 1, "read on a quiet day");
+	assert.deepEqual(got.added, []);
+	assert.deepEqual(got.provider.discovered!.ds, { firstSeenAt: 5, contextWindow: 524288, maxTokens: 384000, input: ["text"] }, "first seen kept; limits re-read (models.dev's context, as Ollama gave none)");
+	assert.deepEqual(got.provider.discovered!.unlisted, previous.discovered!.unlisted, "not in the catalog: kept as it was");
+	assert.deepEqual(got.provider.outputLimits, { shipped: 131072, hand: 999999 }, "the catalog's limits for models.json's models");
+	// The next quiet check: the catalog no longer lists them (or can't be read): the last limits stay.
+	const again = await checkListedProvider(raw, got.provider, { fetch, now: 200, modelsDev: catalog({}) });
+	assert.equal(again.provider.discovered!.ds!.maxTokens, 384000);
+	assert.deepEqual(again.provider.outputLimits, { shipped: 131072, hand: 999999 });
+	const failed = await checkListedProvider(raw, got.provider, { fetch, now: 300, modelsDev: async () => Promise.reject(new Error("offline")) });
+	assert.equal(failed.provider.discovered!.ds!.maxTokens, 384000);
+	assert.equal(failed.provider.discovered!.ds!.firstSeenAt, 5);
+	assert.deepEqual(failed.provider.outputLimits, { shipped: 131072, hand: 999999 });
+});
+
+test("overlay: models.dev's output limit fills a models.json entry that states none; a hand-written one stays; a new limit registers again", () => {
+	const raw: RawProvider = { ...RAW, models: [{ id: "glm" }, { id: "hand", maxTokens: 4096 }] };
+	const composed = composedOf(raw).map((m) => (m.id === "hand" ? { ...m, maxTokens: 4096 } : { ...m, maxTokens: 16384 }));
+	const noLimits: CachedProvider = { ...CACHED, outputLimits: {} };
+	const first = overlayProvider(raw, composed, noLimits, "Ollama Cloud")!;
+	const by = (o: { models: Record<string | symbol, unknown>[] }) => Object.fromEntries(o.models.map((m) => [m.id as string, m as Record<string, any>]));
+	assert.equal(by(first).glm!.maxTokens, 16384, "no catalog limit: pi's default stays");
+	const registered = first.models.map((m) => ({ ...m, provider: OC })) as unknown as ComposedModel[];
+	assert.equal(overlayProvider(raw, registered, noLimits, "Ollama Cloud")!.changed, false);
+	// A later check learned the limits.
+	const limited: CachedProvider = { ...CACHED, outputLimits: { glm: 131072, hand: 999999 } };
+	const next = overlayProvider(raw, registered, limited, "Ollama Cloud")!;
+	assert.equal(next.changed, true, "a new limit is a new registration");
+	assert.equal(by(next).glm!.maxTokens, 131072);
+	assert.equal(by(next).hand!.maxTokens, 4096, "written by hand: stays");
+	// A discovered model whose record's limit was re-read registers again too.
+	const disc: CachedProvider = { ...CACHED, discovered: { ds2: { firstSeenAt: 5, contextWindow: 1000, maxTokens: DEFAULT_MAX_TOKENS, input: ["text"] } } };
+	const d1 = overlayProvider(raw, composed, disc, "Ollama Cloud")!;
+	const dReg = d1.models.map((m) => ({ ...m, provider: OC })) as unknown as ComposedModel[];
+	const d2 = overlayProvider(raw, dReg, { ...disc, discovered: { ds2: { ...disc.discovered!.ds2!, maxTokens: 384000 } } }, "Ollama Cloud")!;
+	assert.equal(d2.changed, true);
+	assert.equal(by(d2).ds2!.maxTokens, 384000);
+});
+
+test("applyModelLevels: a check that adds a catalog limit registers the new limit in a running process", async () => {
+	const dir = scratch();
+	const raw: RawProvider = { baseUrl: "https://ollama.com/v1", api: "openai-completions", models: [{ id: "shipped" }] };
+	writeJson(path.join(dir, "models.json"), { providers: { [OC]: raw } });
+	let models = composedOf(raw, OC).map((m) => ({ ...m, maxTokens: 16384 }));
+	const target = {
+		models: () => models,
+		register: (id: string, defs: Record<string | symbol, unknown>[]) => {
+			models = defs.map((d) => ({ ...d, provider: id })) as unknown as typeof models;
+		},
+	};
+	const fetch = fakeFetch({
+		[`${ORIGIN}/api/tags`]: { status: 200, body: { models: [{ name: "shipped" }] } },
+		[`${ORIGIN}/api/show shipped`]: show(["completion"]),
+	});
+	await checkServerProvider({ agentDir: dir, provider: OC, fetch, now: () => 1000, modelsDev: async () => ({}) });
+	assert.deepEqual(applyModelLevels(target, { agentDir: dir }), [OC]);
+	assert.equal(models[0]!.maxTokens, 16384, "the catalog doesn't list it yet");
+	assert.deepEqual(applyModelLevels(target, { agentDir: dir }), [], "nothing new");
+	await checkServerProvider({ agentDir: dir, provider: OC, fetch, now: () => 2000, modelsDev: async () => ({ x: { api: "https://ollama.com/v1", models: { shipped: { limit: { output: 384000 } } } } }) });
+	assert.deepEqual(applyModelLevels(target, { agentDir: dir }), [OC], "the overlay changed");
+	assert.equal(models[0]!.maxTokens, 384000);
+	assert.equal(readCache(dir)!.providers[OC]!.outputLimits!.shipped, 384000, "kept in the cache file");
+});
+
 test("checkListedProvider: unreachable or an error answer throws a reason", async () => {
 	const raw: RawProvider = { baseUrl: "https://ollama.com/v1", models: [{ id: "k" }] };
 	await assert.rejects(checkListedProvider(raw, undefined, { fetch: fakeFetch({}), now: 1, modelsDev: async () => ({}) }), /couldn't reach ollama.com/);

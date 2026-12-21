@@ -21,6 +21,8 @@ export function revealSignIn(step: HTMLDivElement, fromLoginRow = false): void {
 }
 
 export function SignInLink(p: { url: string; label?: string; openai?: boolean; copied: boolean; copy: (url: string) => void }): JSX.Element {
+  const copy = () => p.copy(p.url);
+  const caption = () => <><Icon name={p.copied ? "check" : "copy"} small /> {p.copied ? "Copied" : "Copy Link"}</>;
   return (
     <p class="accounts-flow-url">
       <a
@@ -32,9 +34,11 @@ export function SignInLink(p: { url: string; label?: string; openai?: boolean; c
       >
         {p.label ?? p.url}
       </a>
-      <button type="button" class="button button-sm" data-local={p.openai ? "Copy OpenAI Link" : "Copy Link"} onClick={() => p.copy(p.url)}>
-        <Icon name={p.copied ? "check" : "copy"} small /> {p.copied ? "Copied" : "Copy Link"}
-      </button>
+      {p.openai ? (
+        <button type="button" class="button button-sm" data-local="Copy OpenAI Link" onClick={copy}>{caption()}</button>
+      ) : (
+        <button type="button" class="button button-sm" data-local="Copy Link" onClick={copy}>{caption()}</button>
+      )}
     </p>
   );
 }

@@ -1,10 +1,15 @@
 /**
  * Claude Code's own model table, read out of its program file, and which of its rows Sova takes.
- * The file is minified code, so this is pattern work: a parse that doesn't hold together is "no
- * data", never "no models", and every caller keeps what it had. Pure: the text comes in as a string
- * (read as latin1), so tests and `pnpm run claude:catalog` share it with Sova's short child process.
+ * Up to 2.1.33x the file holds the table as minified code, so this is pattern work over its text.
+ * From 2.1.340 Claude Code is compiled to machine code (Bun's `bun compile`): no text is left, only
+ * the program's whole strings (aot-strings.ts), so such a read knows which model ids the program
+ * holds and nothing about them. Either way a parse that doesn't hold together is "no data", never
+ * "no models", and every caller keeps what it had. Pure: the bytes (or, for the text reader, the
+ * text read as latin1) come in, so tests and `pnpm run claude:catalog` share it with Sova's short
+ * child process.
  */
 
+import { aotStrings, indexOfText } from "./aot-strings.ts";
 import { CLAUDE_1M_WINDOW, CLAUDE_DEFAULT_WINDOW, CLAUDE_MODELS, parseClaudeId, type ClaudeCatalogData, type ClaudeTableModel } from "./catalog.ts";
 
 /** A row with no output cap in the table. */
@@ -33,6 +38,11 @@ export interface ClaudeTable {
 	/** `latest_per_family`, family to id; empty when the table has none Sova could read. */
 	latest: Record<string, string>;
 	cliVersion?: string;
+	/**
+	 * A compiled program's read: the standard model ids it holds as whole strings, sorted. Such a
+	 * table has no rows and no latest: it says which models this Claude Code knows, nothing else.
+	 */
+	ids?: string[];
 }
 
 export type ClaudeTableParse = { ok: true; table: ClaudeTable } | { ok: false; reason: string };
@@ -101,9 +111,9 @@ function rowOf(m: RegExpMatchArray, row: string): ClaudeTableRow | string {
  * It names a latest for at least one family, each one a row, and lists most of the built-in ids.
  */
 export function partialTableProblem(table: ClaudeTable): string | undefined {
-	const listed = new Set(table.rows.map((r) => r.id));
+	const listed = new Set(table.ids ?? table.rows.map((r) => r.id));
 	const latest = Object.entries(table.latest);
-	if (!latest.length) return "the table has no latest_per_family";
+	if (!latest.length && !table.ids) return "the table has no latest_per_family";
 	for (const [family, id] of latest) if (!listed.has(id)) return `the latest ${family} model, ${id}, is not a row of the table`;
 	const covered = CLAUDE_MODELS.filter((m) => listed.has(m.id)).length;
 	if (covered <= CLAUDE_MODELS.length * MIN_BUILT_IN_SHARE) return `only ${covered} of Sova's ${CLAUDE_MODELS.length} built-in models are rows of the table`;
@@ -146,6 +156,42 @@ export function parseClaudeTable(text: string): ClaudeTableParse {
 	return partial ? { ok: false, reason: partial } : { ok: true, table };
 }
 
+/** Fewer string records than this: the compiled program's layout wasn't understood (2.1.354 holds about 160,000; a layout read wrongly finds a few thousand by chance). */
+export const MIN_STRING_RECORDS = 50_000;
+const CLI_VERSION = " (Claude Code)";
+
+/** The version `claude --version` prints, found as its text: `2.1.354 (Claude Code)`. */
+function programVersion(bytes: Uint8Array): string | undefined {
+	for (let i = indexOfText(bytes, CLI_VERSION); i >= 0; i = indexOfText(bytes, CLI_VERSION, i + 1)) {
+		const v = /(?:^|[^\d.])(\d+\.\d+\.\d+)$/.exec(String.fromCharCode(...bytes.subarray(Math.max(0, i - 16), i)))?.[1];
+		if (v) return v;
+	}
+	return undefined;
+}
+
+function latin1(bytes: Uint8Array): string {
+	const B = (globalThis as { Buffer?: { from(b: ArrayBufferLike, o: number, l: number): { toString(e: string): string } } }).Buffer;
+	if (B) return B.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
+	let out = "";
+	for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	return out;
+}
+
+/**
+ * The table of a whole Claude Code program file, or why there is none to trust. A compiled program
+ * (2.1.340 on) gives the ids it holds; any other file is read as text by `parseClaudeTable`. Never throws.
+ */
+export function parseClaudeProgram(bytes: Uint8Array): ClaudeTableParse {
+	const found = aotStrings(bytes, (s) => parseClaudeId(s)?.id === s, "c");
+	if (!found) return parseClaudeTable(latin1(bytes));
+	if (found.records < MIN_STRING_RECORDS) return { ok: false, reason: `the strings of this compiled Claude Code program can't be read here (${found.records} found)` };
+	if (!found.strings.size) return { ok: false, reason: "no model ids found in this compiled Claude Code program" };
+	const cliVersion = programVersion(bytes);
+	const table: ClaudeTable = { rows: [], latest: {}, ids: [...found.strings].sort(), ...(cliVersion ? { cliVersion } : {}) };
+	const partial = partialTableProblem(table);
+	return partial ? { ok: false, reason: partial } : { ok: true, table };
+}
+
 const versionOf = (id: string) => (parseClaudeId(id)?.version ?? "0").split(".").map(Number);
 /** Above 0 when `a`'s version is newer. Both ids standard. */
 function newer(a: string, b: string): number {
@@ -184,6 +230,7 @@ function newestPerFamily(ids: Iterable<string>): Map<string, string> {
  */
 export function offerFromTable(table: ClaudeTable, prev?: ClaudeCatalogData | null): ClaudeCatalogData {
 	if (partialTableProblem(table)) return { models: [...(prev?.models ?? [])], ...(prev?.dropped ? { dropped: [...prev.dropped] } : {}), ...(prev?.tested ? { tested: [...prev.tested] } : {}) };
+	if (table.ids) return offerFromIds(table.ids, prev);
 	const rows = new Map(table.rows.filter((r) => parseClaudeId(r.id)?.id === r.id).map((r) => [r.id, r]));
 	const kept = new Map((prev?.models ?? []).map((m) => [m.id, m]));
 	const known = new Set([...CLAUDE_MODELS.map((m) => m.id), ...kept.keys()].filter((id) => parseClaudeId(id)));
@@ -214,6 +261,24 @@ export function offerFromTable(table: ClaudeTable, prev?: ClaudeCatalogData | nu
 
 	const dropped = [...all].filter((id) => !rows.has(id)).sort();
 
+	return {
+		models,
+		...(dropped.length ? { dropped } : {}),
+		...(prev?.tested?.length ? { tested: [...prev.tested] } : {}),
+	};
+}
+
+/**
+ * What Sova takes from a compiled program's ids: nothing comes in, since an id alone gives no window,
+ * output cap or efforts (Sova never offers a model it doesn't ship). What leaves is as for a table:
+ * a model Sova knows, built in or learned earlier, that the program doesn't hold is dropped, and
+ * comes back when a program holds it again. What was learned stays as it was.
+ */
+function offerFromIds(ids: readonly string[], prev?: ClaudeCatalogData | null): ClaudeCatalogData {
+	const held = new Set(ids);
+	const models = [...(prev?.models ?? [])];
+	const known = new Set([...CLAUDE_MODELS.map((m) => m.id), ...models.map((m) => m.id)].filter((id) => parseClaudeId(id)?.id === id));
+	const dropped = [...known].filter((id) => !held.has(id)).sort();
 	return {
 		models,
 		...(dropped.length ? { dropped } : {}),

@@ -6,7 +6,7 @@
 // Exit 0: parsed with models, or no Claude Code on this computer (SOVA_OUT {skipped}). Exit 1: none found.
 import { readFileSync, realpathSync } from "node:fs";
 import { opt, report, skip } from "./lib.mjs";
-import { parseClaudeTable } from "../../pi-config/extensions/claude-code/bundle-table.ts";
+import { parseClaudeProgram } from "../../pi-config/extensions/claude-code/bundle-table.ts";
 import { claudeExecutable } from "../../pi-config/extensions/claude-code/claude-executable.ts";
 
 const out = process.env.SOVA_OUT || null;
@@ -18,12 +18,15 @@ if (!file) {
     skip(out, "no Claude Code on this computer");
   }
 }
-const parsed = parseClaudeTable(readFileSync(realpathSync(file)).toString("latin1"));
-if (!parsed.ok || !Object.keys(parsed.table.latest).length) {
+const parsed = parseClaudeProgram(readFileSync(realpathSync(file)));
+if (!parsed.ok || (!parsed.table.ids && !Object.keys(parsed.table.latest).length)) {
   const message = parsed.ok ? "the table has no latest_per_family" : parsed.reason;
   console.error(`FAILED: Sova can't read Claude Code's model table in ${file}: ${message}`);
   report(out, { passed: 0, failed: 1, failures: [{ name: "Claude Code's model table", file: "pi-config/extensions/claude-code/bundle-table.ts", message }] });
   process.exit(1);
 }
-console.log(`Claude Code's table: ${parsed.table.rows.length} models, version ${parsed.table.cliVersion ?? "unknown"}, latest ${Object.values(parsed.table.latest).join(", ")}`);
+const { table } = parsed;
+console.log(table.ids
+  ? `Claude Code's model ids (a compiled program: ids only): ${table.ids.length}, version ${table.cliVersion ?? "unknown"}: ${table.ids.join(", ")}`
+  : `Claude Code's table: ${table.rows.length} models, version ${table.cliVersion ?? "unknown"}, latest ${Object.values(table.latest).join(", ")}`);
 report(out, { passed: 1, failed: 0 });

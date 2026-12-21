@@ -1,13 +1,14 @@
 // What Sova does with Claude Code's model table (§app.claude-code-provider/model-table, /default-test),
 // decided in-process: real program-file stats, a stand-in for the child read and for the one-word test.
-// The table text is built from three real versions' rows (tests/fixtures/claude-tables); the real
-// binary is never read.
+// The table text is built from three real versions' rows (tests/fixtures/claude-tables), a compiled
+// program from two real versions' strings (tests/fixtures/claude-programs); the real binary is never read.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, test } from "node:test";
-import { offerFromTable, parseClaudeTable, type ClaudeTableParse, type ClaudeTableRow } from "../pi-config/extensions/claude-code/bundle-table.ts";
+import { offerFromTable, parseClaudeProgram, parseClaudeTable, type ClaudeTableParse, type ClaudeTableRow } from "../pi-config/extensions/claude-code/bundle-table.ts";
+import { fixtureProgram } from "../pi-config/extensions/claude-code/tests/compiled-program.ts";
 import { CLAUDE_DEFAULT_WINDOW, CLAUDE_MODELS, claudeContextWindow, compareClaudeVersions, claudeModel, claudeName, claudeOffer, latestClaude, mergeClaudeCatalog, parseClaudeId, resolveClaude, unverifiedClaudeNote } from "../pi-config/extensions/claude-code/catalog.ts";
 import { claudeTableStatus, loadClaudeModels, readClaudeModelsFile } from "../pi-config/extensions/claude-code/catalog-store.ts";
 import { createClaudeTableCheck, judgeProbe, type ClaudeProbeResult } from "./claude-table";
@@ -21,6 +22,9 @@ const tables = readdirSync(DIR)
 const newest = tables.at(-1)!;
 const idOf = (row: string) => /id:"([^"]+)"/.exec(row)![1]!;
 const seedIds = new Set(CLAUDE_MODELS.map((m) => m.id));
+/** The first Claude Code whose table has each built-in model newer than some fixture table. */
+const FIRST_LISTED: Record<string, string> = { "claude-fable-5-2": "2.1.321", "claude-opus-5-6": "2.1.354", "claude-sonnet-5-6": "2.1.354" };
+const predates = (version: string, id: string) => !!FIRST_LISTED[id] && version.localeCompare(FIRST_LISTED[id], "en", { numeric: true }) < 0;
 
 /** The table as it sits in the program: minified code around the rows. */
 const text = (rows: string[], latest: string) => `var a=1;const T=[${rows.join(",")}];var c={best:"opus",latest_per_family:${latest},alias_migration:{}};function R(){}`;
@@ -127,7 +131,7 @@ test("each real table's rows agree with the built-in list", () => {
     if (!p.ok) throw new Error(`${t.version}: ${p.reason}`);
     for (const seed of CLAUDE_MODELS) {
       const row: ClaudeTableRow | undefined = p.table.rows.find((x) => x.id === seed.id);
-      if (!row && seed.id === "claude-fable-5-2" && t !== newest) continue; // newer than this Claude Code
+      if (!row && predates(t.version, seed.id)) continue; // newer than this Claude Code
       assert.ok(row, `${t.version}: ${seed.id}`);
       assert.deepEqual([row.window, row.maxOutput, row.efforts], [seed.window, seed.maxOutput, [...seed.efforts]], `${t.version}: ${seed.id}`);
     }
@@ -282,11 +286,37 @@ test("versions compare as numbers, and a zero minor is the same version", () => 
 });
 
 test("a latest value that is an old-order id brings nothing in and takes nothing away", async () => {
+  const plain = world(parsed(newest.rows, newest.latestPerFamily));
+  await plain.start().checkNow();
+  plain.load();
+  const before = offered();
+  mergeClaudeCatalog({ models: [] });
   const w = world(parsed(newest.rows, latestOf({ sonnet: "claude-3-5-sonnet" })));
   await w.start().checkNow();
   w.load();
   assert.deepEqual(offered().filter((id) => /^claude-\d/.test(id)), []);
-  for (const m of CLAUDE_MODELS) assert.ok(offered().includes(m.id), m.id);
+  assert.deepEqual(offered(), before, "the same list as the table's own latest gives");
+});
+
+test("a compiled Claude Code: 2.1.346 hides the 5.6 models, updating to 2.1.354 brings them back with no restart, and nothing else changes", async () => {
+  const w = world(parseClaudeProgram(fixtureProgram("2.1.346")));
+  await w.start().checkNow();
+  w.load();
+  assert.equal(claudeTableStatus(w.root).readable, true, "no Settings line: the table was read");
+  assert.equal(w.file().cli?.version, "2.1.346");
+  assert.deepEqual(w.file().dropped, ["claude-opus-5-6", "claude-sonnet-5-6"]);
+  assert.deepEqual([...offered()].sort(), [...seedIds].filter((id) => !/-5-6$/.test(id)).sort());
+  assert.equal(latestClaude("opus").id, "claude-opus-5-5", "defaults follow the newest model this Claude Code has");
+  const check = w.start();
+  w.update(parseClaudeProgram(fixtureProgram("2.1.354")));
+  await check.checkNow();
+  w.load();
+  assert.equal(w.file().dropped, undefined);
+  assert.deepEqual([...offered()].sort(), [...seedIds].sort());
+  assert.equal(latestClaude("opus").id, "claude-opus-5-6");
+  assert.equal(latestClaude("sonnet").id, "claude-sonnet-5-6");
+  assert.deepEqual(w.file().models, [], "an id-only read adopts nothing");
+  assert.deepEqual(w.probes, [], "and tests nothing");
 });
 
 test("a latest value that isn't a plain row: read as its row, or the table counts as unread", async () => {

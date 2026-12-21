@@ -1,11 +1,13 @@
-// Claude Code's table as text, and the rule for what Sova takes from it. Rows are the real ones under
-// tests/fixtures/claude-tables; nothing here reads a Claude Code program.
+// Claude Code's table as text, a compiled Claude Code's model ids, and the rule for what Sova takes
+// from either. Rows are the real ones under tests/fixtures/claude-tables, a compiled program's strings
+// the real ones under tests/fixtures/claude-programs; nothing here reads a Claude Code program.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { MIN_BUILT_IN_SHARE, offerFromTable, parseClaudeTable, type ClaudeTable, type ClaudeTableParse, type ClaudeTableRow } from "./bundle-table.ts";
-import { CLAUDE_MODELS } from "./catalog.ts";
+import { MIN_BUILT_IN_SHARE, MIN_STRING_RECORDS, offerFromTable, parseClaudeProgram, parseClaudeTable, type ClaudeTable, type ClaudeTableParse, type ClaudeTableRow } from "./bundle-table.ts";
+import { CLAUDE_MODELS, parseClaudeId } from "./catalog.ts";
+import { compiledProgram, fixtureProgram, programFixture } from "./tests/compiled-program.ts";
 
 const realTable = (version: string) => JSON.parse(readFileSync(join(import.meta.dirname, "tests/fixtures/claude-tables", `${version}.json`), "utf8")) as { rows: string[]; latestPerFamily: string };
 const programText = (rows: string[], latest: string, version = "2.1.321") => `var a;[${rows.join(",")}];var t={latest_per_family:${latest}},VERSION:"${version}"`;
@@ -240,4 +242,91 @@ test("the same table twice gives the same answer", () => {
 	const t = T([r("claude-opus-9")], { opus: "claude-opus-9" });
 	const once = offerFromTable(t);
 	assert.deepEqual(offerFromTable(t, once), once);
+});
+
+// ---- a compiled Claude Code (2.1.340 on): its model ids, nothing else
+
+const builtInIds = CLAUDE_MODELS.map((m) => m.id);
+const idsOf = (bytes: Uint8Array) => {
+	const p = parseClaudeProgram(bytes);
+	assert.ok(p.ok, p.ok ? "" : p.reason);
+	return p.table;
+};
+
+test("a compiled program's model ids are its whole standard-id strings, and its version is the one it prints", () => {
+	for (const version of ["2.1.346", "2.1.354"]) {
+		const t = idsOf(fixtureProgram(version));
+		const want = programFixture(version).strings.filter((s) => parseClaudeId(s)?.id === s).sort();
+		assert.deepEqual(t.ids, want, version);
+		assert.equal(t.cliVersion, version);
+		assert.deepEqual([t.rows, t.latest], [[], {}], `${version}: no rows, no latest`);
+		assert.ok(t.ids!.every((id) => !/\d{8}|\[1m\]|@|latest/.test(id)), `${version}: no dated, [1m] or provider forms`);
+	}
+	assert.ok(idsOf(fixtureProgram("2.1.354")).ids!.includes("claude-opus-5-6"));
+	assert.ok(idsOf(fixtureProgram("2.1.354")).ids!.includes("claude-sonnet-5-6"));
+	for (const id of ["claude-opus-5-6", "claude-sonnet-5-6"]) assert.ok(!idsOf(fixtureProgram("2.1.346")).ids!.includes(id), `2.1.346 predates ${id}`);
+});
+
+test("a string's bounds are its record's, never the pool's: text no record bounds is no id", () => {
+	const base = programFixture("2.1.346").strings;
+	// The pool holds claude-opus-9-1 as text and as the start of a longer string; only a record makes it an id.
+	const t = idsOf(compiledProgram({ strings: [...base, "claude-opus-9-1-notes"], loose: "use claude-sonnet-9 for that", inside: [["claude-opus-9-1-notes", "claude-opus-9".length]] }));
+	assert.ok(t.ids!.includes("claude-opus-9"), "a record inside a longer string");
+	for (const id of ["claude-opus-9-1", "claude-sonnet-9"]) assert.ok(!t.ids!.includes(id), id);
+});
+
+test("a compiled program read wrongly is no data, never no models", () => {
+	const base = programFixture("2.1.354").strings;
+	const cases: [Uint8Array, RegExp, string][] = [
+		[compiledProgram({ strings: base, filler: MIN_STRING_RECORDS - base.length - 1 }), /can't be read here/, "too few string records: a layout read wrongly"],
+		[compiledProgram({ strings: ["claude-code", "claude-ai"] }), /no model ids/, "no model ids at all"],
+		[compiledProgram({ strings: builtInIds.slice(0, Math.floor(builtInIds.length * MIN_BUILT_IN_SHARE)) }), /built-in models/, "most built-in ids missing"],
+	];
+	for (const [bytes, reason, what] of cases) {
+		const p = parseClaudeProgram(bytes);
+		assert.equal(p.ok, false, what);
+		assert.match(p.ok ? "" : p.reason, reason, what);
+	}
+	const notElf = fixtureProgram("2.1.354");
+	notElf[0] = 0;
+	assert.match((parseClaudeProgram(notElf) as { reason: string }).reason, /can't be read here \(0 found\)/, "marked, in a container this doesn't read (macOS)");
+});
+
+test("a program without the compiled mark is read as text, as before", () => {
+	const text = fixture("2.1.321");
+	const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
+	assert.deepEqual(parseClaudeProgram(bytes), parseClaudeTable(text));
+	assert.equal(parseClaudeProgram(compiledProgram({ strings: builtInIds, noMark: true })).ok, false, "unmarked strings aren't ids");
+});
+
+const idsTable = (ids: string[]): ClaudeTable => ({ rows: [], latest: {}, ids });
+
+test("from a compiled program nothing comes in: a model Sova doesn't ship stays out, however new", () => {
+	const d = offerFromTable(idsTable([...builtInIds, "claude-opus-9", "claude-nova-1"]));
+	assert.deepEqual(d, { models: [] });
+});
+
+test("from a compiled program, what Sova knows and the program lacks leaves; 2.1.346 hides exactly the 5.6 models", () => {
+	const older = offerFromTable(idsOf(fixtureProgram("2.1.346")));
+	const held = new Set(programFixture("2.1.346").strings);
+	assert.deepEqual(older.dropped, builtInIds.filter((id) => !held.has(id)).sort());
+	for (const id of ["claude-opus-5-6", "claude-sonnet-5-6"]) assert.ok(older.dropped!.includes(id), id);
+	const newer = offerFromTable(idsOf(fixtureProgram("2.1.354")), older);
+	assert.deepEqual(newer, { models: [] }, "2.1.354 holds every built-in model: they come back");
+});
+
+test("from a compiled program, what was learned stays as it was, and leaves only when the program lacks it", () => {
+	const learned = { models: [{ id: "claude-opus-9", window: 5, maxOutput: 6, efforts: ["low"] }, { id: builtInIds[0]!, window: 7 }], tested: ["claude-opus-9"] };
+	const kept = offerFromTable(idsTable([...builtInIds, "claude-opus-9"]), learned);
+	assert.deepEqual(kept, { models: learned.models, tested: learned.tested });
+	const gone = offerFromTable(idsTable(builtInIds), learned);
+	assert.deepEqual(gone, { models: learned.models, dropped: ["claude-opus-9"], tested: learned.tested });
+});
+
+test("an ids read is whole with most built-in ids, and just under the floor isn't", () => {
+	const floor = Math.floor(builtInIds.length * MIN_BUILT_IN_SHARE) + 1;
+	assert.equal(parseClaudeProgram(compiledProgram({ strings: builtInIds.slice(0, floor) })).ok, true);
+	assert.equal(parseClaudeProgram(compiledProgram({ strings: builtInIds.slice(0, floor - 1) })).ok, false);
+	const partial = offerFromTable(idsTable(builtInIds.slice(0, floor - 1)), { models: [], dropped: ["x"] });
+	assert.deepEqual(partial, { models: [], dropped: ["x"] }, "a partial read changes nothing");
 });

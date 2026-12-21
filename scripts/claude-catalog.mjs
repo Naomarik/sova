@@ -1,13 +1,15 @@
 // How the installed Claude Code CLI's own model table differs from Sova's Claude catalog
 // (pi-config/extensions/claude-code/catalog.ts, §app.claude-code-provider/catalog). Dev only, $0:
-// it reads the CLI binary's bundled table (no model call, no network) and prints what to change.
+// it reads the CLI binary's bundled table (no model call, no network) and prints what to change. A
+// compiled Claude Code (2.1.340 on) holds no table text, only its strings: then it lists the model ids
+// this CLI knows and Sova doesn't ship, and the ones Sova ships that this CLI lacks.
 // Sova follows the table by itself (server/claude-table.ts); this shows a person what it would see. Run with `pnpm run claude:catalog`
 // (Node strips the catalog's types), or `-- --bundle <path to a claude binary>`.
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseClaudeTable } from "../pi-config/extensions/claude-code/bundle-table.ts";
-import { CLAUDE_MODELS, latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
+import { parseClaudeProgram } from "../pi-config/extensions/claude-code/bundle-table.ts";
+import { CLAUDE_MODELS, compareClaudeVersions, latestClaude, parseClaudeId } from "../pi-config/extensions/claude-code/catalog.ts";
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -26,12 +28,26 @@ function bundlePath() {
 }
 
 const path = bundlePath();
-const parsed = parseClaudeTable(readFileSync(path).toString("latin1"));
+const parsed = parseClaudeProgram(readFileSync(path));
 if (!parsed.ok) throw new Error(`Can't read this CLI's table: ${parsed.reason}`);
+const lines = [];
+if (parsed.table.ids) {
+  const ids = new Set(parsed.table.ids);
+  console.log(`Claude Code program: ${path} (version ${parsed.table.cliVersion ?? "unknown"}, compiled: ${ids.size} model ids, no fields)`);
+  for (const entry of CLAUDE_MODELS) if (!ids.has(entry.id)) lines.push(`- ${entry.id} (${entry.name}): not in this CLI; Sova hides it while this Claude Code is installed`);
+  const newest = new Map();
+  for (const m of CLAUDE_MODELS) if (!newest.has(m.family) || compareClaudeVersions(m.version, newest.get(m.family)) > 0) newest.set(m.family, m.version);
+  for (const id of ids) {
+    const parts = parseClaudeId(id);
+    const floor = parts && newest.get(parts.family);
+    if (floor && compareClaudeVersions(parts.version, floor) > 0) lines.push(`+ ${id} (${parts.name}): this CLI knows it, the catalog doesn't; add it by hand (window, output cap and efforts from Anthropic's model page)`);
+  }
+  console.log(lines.length ? lines.join("\n") : "The catalog agrees with this CLI's model ids.");
+  process.exit(0);
+}
 const { latest } = parsed.table;
 const models = new Map(parsed.table.rows.map((row) => [row.id, row]));
 console.log(`Claude Code bundle: ${path} (${models.size} models)`);
-const lines = [];
 for (const entry of CLAUDE_MODELS) {
   const b = models.get(entry.id);
   if (!b) {

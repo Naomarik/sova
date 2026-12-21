@@ -68,6 +68,13 @@ folder of its own and a key of its own; Sova's token isn't given to it. A progra
 started again, at most 5 times in a minute, then it stays Stopped until you press **Start**.
 **View Log** shows its last lines.
 
+Sova notes what it started the program with: its folder and command, and the port, address, key,
+data folder and Chats folder it handed it. When one of those changes (a new folder or command in a
+named list, a new address for Sova, a moved Chats folder), Sova stops the program and starts it again,
+counting toward the 5 starts a minute. Files replaced inside the same folder restart nothing: the row
+reads **Changed**, or, in a named list, **Restart Program** picks them up. If the new command can't be
+found, the old program still stops, and the row reads **Stopped** with the reason.
+
 The program keeps running when Sova restarts or stops. One that stopped at a crash or a reboot comes
 back when Sova starts, not by itself at login.
 

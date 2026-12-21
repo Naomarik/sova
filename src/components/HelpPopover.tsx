@@ -1,4 +1,5 @@
 import { createSignal, onCleanup, type JSX } from "solid-js";
+import { isServer } from "solid-js/web";
 import { placeHelpCard, refocusAfterClose, type HelpCloseReason } from "../lib/help-popover";
 import { Icon } from "./ui";
 import "./help-popover.css";
@@ -70,16 +71,19 @@ export function HelpPopover(props: {
     if (sheet()) addEventListener("click", swallowClick, true);
     close("outside");
   };
-  addEventListener("pointerdown", onPointerDown, true);
-  addEventListener("resize", place);
-  addEventListener("scroll", place, true);
-  onCleanup(() => {
-    removeEventListener("pointerdown", onPointerDown, true);
-    removeEventListener("click", swallowClick, true);
-    removeEventListener("resize", place);
-    removeEventListener("scroll", place, true);
-    if (card.isConnected && card.matches(":popover-open")) card.hidePopover();
-  });
+  // String renders (R1's SSR check, a test's renderToString) have no DOM: no listeners, no card ref.
+  if (!isServer) {
+    addEventListener("pointerdown", onPointerDown, true);
+    addEventListener("resize", place);
+    addEventListener("scroll", place, true);
+    onCleanup(() => {
+      removeEventListener("pointerdown", onPointerDown, true);
+      removeEventListener("click", swallowClick, true);
+      removeEventListener("resize", place);
+      removeEventListener("scroll", place, true);
+      if (card && card.isConnected && card.matches(":popover-open")) card.hidePopover();
+    });
+  }
 
   return (
     <span class="help-anchor">
@@ -91,6 +95,7 @@ export function HelpPopover(props: {
         aria-haspopup="dialog"
         aria-expanded={open() ? "true" : "false"}
         aria-controls={props.id}
+        data-local="How memory works"
         onClick={() => (open() ? close("close-button") : show())}
       >
         <span class="help-button-mark" aria-hidden="true">
@@ -125,7 +130,7 @@ export function HelpPopover(props: {
           <h4 class="help-card-title" id={`${props.id}-title`}>
             {props.label}
           </h4>
-          <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" onClick={() => close("close-button")}>
+          <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" data-local="Close memory help" onClick={() => close("close-button")}>
             <Icon name="close" small />
           </button>
         </div>

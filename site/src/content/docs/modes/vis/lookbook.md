@@ -235,7 +235,10 @@ A designer may write its page in one go or build it in steps, adding to it, chan
 or reading it back; either way the tile follows what it has written. While a page is being written it fills in as it arrives, with its scripts off, so its buttons
 and animations work once it's finished. When a designer changes an earlier part, the tile redraws in
 place, keeping the old picture until the new one is painted, so it never goes blank. Sova checks the
-page when the designer hands it in, and sends it back to be fixed if something is wrong. Up to four pages show live at
+page when the designer hands it in, and sends it back to be fixed if something is wrong. A designer cut off at its
+model's output limit (the most one reply may write, thinking included) says so: "Ran out of output while thinking,
+before writing the page", or "partway through the page", with the limit and the effort it ran at. Its fixes and a
+Retry run at the effort you picked; Sova never lowers it. Up to four pages show live at
 once; others say "Waiting for a free preview". A page loads only Google Fonts from the web.
 
 - **Open** (or **Chat**) shows a design full size with its own conversation beside it, even while

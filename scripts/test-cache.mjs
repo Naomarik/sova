@@ -57,7 +57,8 @@
 //       samples T every intervalMs; cleanBetween(startMs, endMs) (Date.now() times) is true when every
 //       sample from the last one at or before startMs to the first one after endMs equals the start
 //       (call stop() first: it takes the closing sample).
-//   reuseRefusal({env?, runtime?, files?, root}) → why | null  (a16/a17: no reuse and no save)
+//   reuseRefusal({env?, runtime?, files?, root}) → why | null  (a16/a17: no reuse and no save; also a copy inside
+//       another repository's checkout, whose files Git's fingerprint of that checkout doesn't see)
 //   whenOf(at, now?) → "14:02" today, else "Nov 4 14:02" (local time)
 //   sourceOf(by) → "feat/x's chat" | "an earlier landing run" | "an earlier run"
 //   hitWording(hit, now?) → "already passed on identical code at 14:02 (feat/x's chat)": the SOVA_OUT
@@ -527,6 +528,16 @@ export function createTreeWatch(root, { intervalMs = 5000, fingerprint = () => t
   };
 }
 
+/** The checkout root Git finds from `root`, or null when `root` isn't in a repository. */
+function checkoutRootOf(root) {
+  try {
+    const top = git(root, ["rev-parse", "--show-toplevel"]).toString("utf8").trim();
+    return top || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Why a run may neither reuse nor save (a16, a17), or null. */
 export function reuseRefusal({ env = process.env, runtime = "bun", files = [], root }) {
   if (runtime !== "bun") return "not on Bun";
@@ -534,6 +545,16 @@ export function reuseRefusal({ env = process.env, runtime = "bun", files = [], r
   if (root) {
     const r = path.resolve(root) + path.sep;
     if (files.some((f) => !path.resolve(root, f).startsWith(r))) return "files outside the project";
+    // A copy inside another repository's checkout (a worktree's .cache, a git archive): Git finds the parent's
+    // repository, whose index holds none of the copy's files, so the fingerprint would not see a change in the copy.
+    const top = checkoutRootOf(root);
+    if (top) {
+      let own = false;
+      try {
+        own = fs.realpathSync(top) === fs.realpathSync(root);
+      } catch {}
+      if (!own) return "not its own checkout root (a copy inside another repository)";
+    }
   }
   return null;
 }

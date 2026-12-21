@@ -32,7 +32,7 @@ import type { Person } from "../shared/orgs";
 import type { QuoteCheck } from "../shared/org-history";
 import { handoffChosen } from "./baton-guards";
 import { inlineOperatorImages } from "./baton-images";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 import { authorNotes, labelAuthors } from "./baton-view";
 import { runWrapup, WRAPUP_SYSTEM, WRAPUP_TOOL, wrapupActive, wrapupTool } from "./baton-wrapup";
 import { acquireChatHandle, BusyError, type ChatHandle, chatHandle, chatsReady, declOfTool, RefusedError, registerSpecialHost, serverToolCall, serveTools, type SessionMarks } from "./chat-handle";
@@ -848,7 +848,7 @@ registerSpecialHost({
       answer.activeTools = activeBatonTools(sessionId);
     }
     // Photos as this run can take them: on in Settings, and its model sees images.
-    const photos = readBatonSettings().photos.enabled && images;
+    const photos = batonInForce()["organizations.photos"].value && images;
     // inspect_files shows an image only to a model that sees images.
     noteRunModel(sessionId, images);
     answer.prompt = await batonPrompt(sessionId, photos);

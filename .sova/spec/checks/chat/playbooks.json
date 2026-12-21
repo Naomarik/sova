@@ -49,6 +49,116 @@
     ],
     "note": "plusRows puts Playbooks second; its reason is the composer's or CHAT_REASON.noPlaybooks when no onPlaybooks is passed (watch view), as the palette's; ComposerMenu closes the flyout then calls onPlaybooks; ChatView still returns focus to composer-menu-trigger on close. Palette row unchanged."
   },
+  "§chat.playbooks/playbook-config": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "8d061216a623dbc75e1590ea016e01d57c038f82612269afcad602db862ba456",
+    "wordsSha256": "17579e8c495a1b65c034bb964d2bfea6f43abe2a4ac4da3565966c6a79c447e5",
+    "files": [
+      {
+        "path": ".sova/playbook-config/merge-queue/references/picks.md",
+        "state": "present",
+        "sha256": "e9bf2f161a8cad72ac60884577890f51da1464efcdc821569319274c3fe4a3ac"
+      },
+      {
+        "path": ".sova/project.json",
+        "state": "present",
+        "sha256": "1124d692d4c1be5d470fa9055a604c57f2ece9a65dc3c35f29f6018f920e6433"
+      },
+      {
+        "path": "migrations/manifest.json",
+        "state": "present",
+        "sha256": "60495ae0d5b3b0480e11731b7e05f11dc2e4606b8efd8ca7db78a177b70e5540"
+      },
+      {
+        "path": "migrations/playbook-config-old-place/index.d.mts",
+        "state": "present",
+        "sha256": "706108ff1baa7702e894a6be3aa1b864201ec685057bd2b5b945a909956c2bd9"
+      },
+      {
+        "path": "migrations/playbook-config-old-place/index.mjs",
+        "state": "present",
+        "sha256": "76a16e2e387c51b9d28c0dbd83673d90f9b698e4cb93650b8665219e3b385410"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/setup-rule.ts",
+        "state": "present",
+        "sha256": "5030a20285a4313b53a311cc6c91e33acd6e44e9b3efa9247722baca71809ed3"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.test.ts",
+        "state": "present",
+        "sha256": "605a89c78a6dd7ee39468a8c1f0bc478b43b15227f1a50f5fb102b14422110c2"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d"
+      },
+      {
+        "path": "server/merge-queue/settings.ts",
+        "state": "present",
+        "sha256": "fb3d5c4584123b8628ef284b9eacf6427414b76e77301ca5f7431203377d8770"
+      },
+      {
+        "path": "server/merge-queue/thread.test.ts",
+        "state": "present",
+        "sha256": "ef21f166ed8388c00901122a5c01c02e17a9cb19095ac9097deba6adad1c0150"
+      },
+      {
+        "path": "server/merge-queue/thread.ts",
+        "state": "present",
+        "sha256": "a4e751973de5db1b42d1f6bc459a877e780ecef079ad9d5d444e0c452ba23f82"
+      },
+      {
+        "path": "server/migrations.test.ts",
+        "state": "present",
+        "sha256": "e2ca52a924ff0c0b96fde2d5dffbf83065ea74492d3daa3ec3d1516a3cb1aa00"
+      },
+      {
+        "path": "server/playbooks.test.ts",
+        "state": "present",
+        "sha256": "0a2457854c76ae5848f17fdef1f0ff19d6ff811c9f48d95cb7e72a2055db9fbe"
+      },
+      {
+        "path": "server/playbooks.ts",
+        "state": "present",
+        "sha256": "411bea45e8efdb2890ff06f48e513a9fe741ab87625cb82ff66fec0ed0f21874"
+      },
+      {
+        "path": "server/project-settings.ts",
+        "state": "present",
+        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "system-playbooks/project-setup/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "4a0560f2611807efb2c0d9b9032514687959149362cb78029f786fdfe734ebd4"
+      },
+      {
+        "path": "system-playbooks/project-setup/scripts/project-setup.mjs",
+        "state": "present",
+        "sha256": "0a2c8b52e88555d67ba2ec54aae056474d8eed98d042d4ac19af8839233b6180"
+      },
+      {
+        "path": "system-playbooks/release-maker/scripts/release-maker.mjs",
+        "state": "present",
+        "sha256": "4ff0fec4783de610fd737e31fbce46736f5b596de204eedbae1555e59db87e1b"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-merge-queue.md."
+  },
   "§chat.playbooks/start": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",

@@ -18,7 +18,7 @@
       "server/agent-cpu.ts",
       "server/agent-cpu.test.ts",
       "shared/agent-cpu.ts",
-      "src/components/AgentCpuSettings.tsx",
+      "src/components/GeneralSettings.tsx",
       "src/lib/agent-cpu.ts",
       "src/lib/agent-cpu.test.ts",
       "src/lib/api.ts",
@@ -38,7 +38,8 @@
       "server/chat-host.ts",
       "server/chat-runtime/supervisor.ts",
       "server/agent-cpu-mac/sessions.ts",
-      "server/merge-queue/cpu-limit.ts"
+      "server/merge-queue/cpu-limit.ts",
+      "server/agent-cpu-wiring.ts"
     ]
   },
   "§app.load-priority/checks": {

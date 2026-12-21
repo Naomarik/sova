@@ -1,4 +1,229 @@
 {
+  "§chat.worktrees/readiness": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "4b02e911724643207ec0ed63a830668036142be4964fa21a08661da903ebcfeb",
+    "wordsSha256": "dfe3d6f42e3a40331c3259e14c288b70fa34d721f35a00dd61cbb5ad68cea5b0",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/safety-net.test.ts",
+        "state": "present",
+        "sha256": "86960567272d8fdbb583817bbf22e4eb36918a4c363cd568c25f13c67a233d9c"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/safety-net.ts",
+        "state": "present",
+        "sha256": "a4d1d63629dc71d79472a0a30f9afa94aa1365714a0eb7c7d739079036cb2eac"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/landed-branch-agreement.integration.test.ts",
+        "state": "present",
+        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
+      },
+      {
+        "path": "server/merge-queue/scenarios-landed-drafts-edges.integration.test.ts",
+        "state": "present",
+        "sha256": "39827254615167537c2f37312f1460b67811ea748a1b0104bbdf2d9baff8ea00"
+      },
+      {
+        "path": "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
+        "state": "present",
+        "sha256": "b31642da4214982ec17bc9df5f14a237afaf5c554a33dec5f7a38393ee092ed3"
+      },
+      {
+        "path": "server/merge-queue/wire-unserved.integration.test.ts",
+        "state": "present",
+        "sha256": "4de0d5c06aba7c11a08997eb133a2af458ee9c9cc3cf90ba7f0e5478acc07424"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.integration.test.ts",
+        "state": "present",
+        "sha256": "904a43a3bc8052a9bff0cf753946c3a4b1fdb7a9b523771b929bf3550001ba3d"
+      },
+      {
+        "path": "server/merge-readiness.test.ts",
+        "state": "present",
+        "sha256": "c4cf2fcbb5d267472d6bcf2e4dce958f33ca5de4b5151d561e71d7e0e5d49c3d"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "04b95d9a60fa760cf8234d2c6de18cda7c7a714eca4c8eb350952cf2e48e0ff4"
+      },
+      {
+        "path": "server/nothing-left.ts",
+        "state": "present",
+        "sha256": "d6659ae3c454bb6201faf65bbf9e0dc9540db477b2f136cd2a23929e73cd583d"
+      },
+      {
+        "path": "server/ready-to-land.mark.test.ts",
+        "state": "present",
+        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+      },
+      {
+        "path": "server/removed-worktrees.ts",
+        "state": "present",
+        "sha256": "4f438091fe947d99d9cb13c5ac8d8e30d74ac7aec73164161ae6c4eddde672d7"
+      },
+      {
+        "path": "server/restart-paths.test.ts",
+        "state": "present",
+        "sha256": "d963439bede1ece447e4a7d25085a94078747c9b459698bc1784fc58fe87ed88"
+      },
+      {
+        "path": "server/restart-paths.ts",
+        "state": "present",
+        "sha256": "b392e7de682b91acdd9b770ce70df0074116c620fa897c0b802b1b38e87a42af"
+      },
+      {
+        "path": "server/session-branches.test.ts",
+        "state": "present",
+        "sha256": "08ba6a5a8f45852372f39089bb6f4639e1dc748778d1b79311830fcefb41e23c"
+      },
+      {
+        "path": "server/session-scan.test.ts",
+        "state": "present",
+        "sha256": "f9dcd19c43d4e175baec704dd9d3665c1c43bf9c7442681b4cdca9934b692ed3"
+      },
+      {
+        "path": "server/session-scan.ts",
+        "state": "present",
+        "sha256": "18ed7c552ca8026595aba95879f9394641523ed733299c1716d9baa2a264c491"
+      },
+      {
+        "path": "server/session-summaries-saved.test.ts",
+        "state": "present",
+        "sha256": "184d9075cb13b0dd1d5efd731b8790174c235c7d7a41b92be5df1b6b2576d77b"
+      },
+      {
+        "path": "server/session-summaries-store.test.ts",
+        "state": "present",
+        "sha256": "66d85349d1b9d7a82b944c13826df5e45f6fed7b56807a7f941d5e4c3c3680e6"
+      },
+      {
+        "path": "server/session-summaries-store.ts",
+        "state": "present",
+        "sha256": "799d016e2fd677faa9fb7f2413fd7531abbd414dbf14d88b99a04e569c59861d"
+      },
+      {
+        "path": "server/session-summaries.snapshot.json",
+        "state": "present",
+        "sha256": "76567c12c2bcd28d40a9206bc7b846fb71a158d29a91494e5ca32dd324fb9a31"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/settle-drafts.ts",
+        "state": "present",
+        "sha256": "664f4f7c849991070e55a0d96ab9432e8174be326e0262c58293f1cf60615a73"
+      },
+      {
+        "path": "server/spec-drafts-state.test.ts",
+        "state": "present",
+        "sha256": "a97635b61b3095267f75bf52fd564d1fd334de0ac7a224a8b032784c4d4bb4bc"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "7973872d192b5967d11126a35967b66ce96cd93c8a113e8e8cf4325b456a1270"
+      },
+      {
+        "path": "server/worktrees-refs-stamp.test.ts",
+        "state": "present",
+        "sha256": "c867d045a8fd52f99879d57ffaaeccd85e6bcd378aaaec4091b1ab9d89507a47"
+      },
+      {
+        "path": "server/worktrees-state.ts",
+        "state": "present",
+        "sha256": "e4f47ee66fcc6949a8506ea90e04b7fb92a73835e739ea4dcf76b6fd367f2381"
+      },
+      {
+        "path": "server/worktrees.ts",
+        "state": "present",
+        "sha256": "822928e0610a4a831dd70916fe3eb22ea70df5c405113afda6d9e4eedee3b2f4"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
+      },
+      {
+        "path": "src/lib/branch-status.test.ts",
+        "state": "present",
+        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c"
+      },
+      {
+        "path": "src/lib/branch-status.ts",
+        "state": "present",
+        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f"
+      },
+      {
+        "path": "src/lib/readiness.test.ts",
+        "state": "present",
+        "sha256": "58d05b4587a72159bbb50cf013d2c2af78c6b2d27aa08e3f0fd68827765288e3"
+      },
+      {
+        "path": "src/lib/readiness.ts",
+        "state": "present",
+        "sha256": "b01ee52106cd1b07a90d757790956ff7208b604b4223a649e13260c89394f614"
+      },
+      {
+        "path": "src/lib/row-card.ts",
+        "state": "present",
+        "sha256": "7b04b5ec233aba30502e5c5dd6ea1f6d9c28f7bddbff44c11b847fee79dba895"
+      },
+      {
+        "path": "src/lib/row-place.ts",
+        "state": "present",
+        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      },
+      {
+        "path": "src/lib/summary-diff.test.ts",
+        "state": "present",
+        "sha256": "2a20564e476b300bca14459ce4e4376208bd0f87a4ca92a2e08048e05705a72d"
+      },
+      {
+        "path": "src/lib/summary-diff.ts",
+        "state": "present",
+        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "018cabfc16d59d12f3797b2f54f9ac9a81021814c23b984da1f11860cbda5862"
+      }
+    ],
+    "note": "Restart-pending wording follows the same rule as the merge thread: tests, test helpers and the test-only typing fixture never ask for a restart; checked against server/restart-paths.ts and server/restart-paths.test.ts at 1c6450662."
+  },
   "§chat.worktrees/worktree-config": {
     "by": "the user (Land)",
     "at": "2026-12-16T13:07:46.999Z",

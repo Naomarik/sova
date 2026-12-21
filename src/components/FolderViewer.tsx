@@ -68,7 +68,7 @@ export function FolderViewer(props: {
         </div>
         <Show when={props.onClose}>
           {(close) => (
-            <button type="button" class="button button-sm button-ghost" onClick={() => close()()}>
+            <button type="button" class="button button-sm button-ghost" data-local="Close" onClick={() => close()()}>
               Close
             </button>
           )}
@@ -97,6 +97,7 @@ export function FolderViewer(props: {
                                   <button
                                     type="button"
                                     class="folder-viewer-file"
+                                    data-local="Open file"
                                     classList={{ "text-mono": !f.label }}
                                     title={size() ? `${f.label ?? f.path} · ${size()}` : (f.label ?? f.path)}
                                     onClick={(e) => void openItem(g()!, f, e.currentTarget)}

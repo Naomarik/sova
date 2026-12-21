@@ -74,7 +74,8 @@
       "src/lib/decision-form.test.ts",
       "server/decide-availability.ts",
       "server/session-events.ts",
-      "server/decide-availability.test.ts"
+      "server/decide-availability.test.ts",
+      "server/message-labeller-wiring.ts"
     ],
     "agreed": {
       "by": "user",

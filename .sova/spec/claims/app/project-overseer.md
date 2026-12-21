@@ -685,7 +685,12 @@ user row.
   grant, else **Apply**, and **Dismiss**. A propose writes nothing to the project folder: its file
   changes are one commit on a Sova-owned ref, `refs/sova/settings/<pid>/<n>`, cut from the folder's
   HEAD through a temporary index (the folder's files and index stay untouched). At most 10 cards
-  wait at once.
+  wait at once. In a chat the card's code loads only when the transcript first draws one, so Sova's
+  first load never carries it: until it comes the card's row holds its estimated height, so the rows
+  below stay put. Once it has come, every card draws at once. If it can't load, the row says "This
+  settings card couldn't load." with **Try Again**, which loads it again; if that fails too, the row
+  shows the box a card whose code this page can't load shows: "This card needs the newer Sova. Reload
+  the page to draw it." with **Reload Page**.
 - **Apply.** `POST /api/projects/:pid/settings/apply {card, fingerprint}` is your click on the card,
   from Sova's own page only: a request with the Overseer's sender mark, a chat's key, the token in a
   header (a script), an extension's key or a peer is refused, and so is a fingerprint that is not

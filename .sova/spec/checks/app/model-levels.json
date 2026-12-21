@@ -1,25 +1,125 @@
 {
-  "§app.model-levels/server-check": {
+  "§app.model-levels/new-models": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "7910d2e517ea60253c6f8ce8f04420c7ff26491958e9a2f5dd78f5bccfff7b4b",
-    "wordsSha256": "dd0930864e7500359649f645e65cc249cad55323726396bf091196c0cfadc22d",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "recordSha": "146d63ad17c7858be72429fb6c0180ae8cde86fac17a3370cf6ccac8f2aaaccd",
+    "wordsSha256": "86e0b0d7ec23fb7559e43010a2c2b61546079681992c420a62e9356be7175881",
     "files": [
       {
         "path": "pi-config/extensions/model-levels/core.test.ts",
         "state": "present",
-        "sha256": "99d68009a95ed02217a687c5c0585773ccfa009ebcfe70b39ad3b541343104bc"
+        "sha256": "a28c08a743ad242786ea3035488cc7173d6a57f1e16788b718d29d9d6096ba33"
       },
       {
         "path": "pi-config/extensions/model-levels/core.ts",
         "state": "present",
-        "sha256": "72fc0c8c763ed3d801c6f5f9d20de29ac0e16dcbd5382ca63b125267e4e8d593"
+        "sha256": "96985dabf0d548817d09ac75b768d604d9a58badf6e7d351282ee89ca8aa13c0"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/index.ts",
+        "state": "present",
+        "sha256": "da73782071b2f46c998e31b5fa001fbb69d10bc857755f43a10ccd0fb449111e"
+      },
+      {
+        "path": "server/harness/pi/model-levels.test.ts",
+        "state": "present",
+        "sha256": "4ef58b556c15b56ca18459a9d4288faf7a2d387c936adbc309f6dcc1dbdfcdf0"
+      },
+      {
+        "path": "server/harness/pi/model-sync.ts",
+        "state": "present",
+        "sha256": "34a4e986c80afcea070ff5e1bfaaf822840a3e0c28f0ae4fc2dc53c9fb341098"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "0546af4698807ee07683fdaa2d6076e9019b757ee210e6910f4342f6500eb414"
+      }
+    ],
+    "note": "Checked at b5df668b9 against core.ts, index.ts and model-sync.ts: every check (daily and Check Now) reads models.dev, re-reads a joined model's output limit and context with its first-seen time kept, records models.dev's output limit for models.json models, and the overlay fills maxTokens only where the entry writes none (hand-written stays, 16,384 until read); maxTokens is in every model's overlay signature, so an open session re-registers at its next turn. Model-levels tests 24/24 plus seam, model-sync tests, typecheck, build and pnpm test pass. Read-only quiet-day check on the stored Ollama Cloud record against live models.dev moved deepseek-v4.1-flash:1214 from 32,768 to 384,000 and kimi-k3.1-pro from 32,768 to 1,048,576, first-seen kept, nothing added."
+  },
+  "§app.model-levels/precedence": {
+    "by": "the user (Land)",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "recordSha": "00e59888410323b4b255ae8a6364181dea5596fa8b9d0bce0ab2d529036434a8",
+    "wordsSha256": "a972492d386ba67fc74b34125770ade980aba732aecb754390eab431784436ad",
+    "files": [
+      {
+        "path": "pi-config/extensions/model-levels/core.test.ts",
+        "state": "present",
+        "sha256": "a28c08a743ad242786ea3035488cc7173d6a57f1e16788b718d29d9d6096ba33"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/core.ts",
+        "state": "present",
+        "sha256": "96985dabf0d548817d09ac75b768d604d9a58badf6e7d351282ee89ca8aa13c0"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/index.ts",
+        "state": "present",
+        "sha256": "da73782071b2f46c998e31b5fa001fbb69d10bc857755f43a10ccd0fb449111e"
+      }
+    ],
+    "note": "Checked at b5df668b9 against core.ts, index.ts and model-sync.ts: every check (daily and Check Now) reads models.dev, re-reads a joined model's output limit and context with its first-seen time kept, records models.dev's output limit for models.json models, and the overlay fills maxTokens only where the entry writes none (hand-written stays, 16,384 until read); maxTokens is in every model's overlay signature, so an open session re-registers at its next turn. Model-levels tests 24/24 plus seam, model-sync tests, typecheck, build and pnpm test pass. Read-only quiet-day check on the stored Ollama Cloud record against live models.dev moved deepseek-v4.1-flash:1214 from 32,768 to 384,000 and kimi-k3.1-pro from 32,768 to 1,048,576, first-seen kept, nothing added."
+  },
+  "§app.model-levels/scope": {
+    "by": "the user (Land)",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "recordSha": "de64916a9db1a8a13faa6c747579d2cf423e4b7143be0b701981587b8ac5b520",
+    "wordsSha256": "b138084247bfd2d6b8aa76fe43afe8d8152b0ae5825395958ecd8c7973865f14",
+    "files": [
+      {
+        "path": "pi-config/extensions/model-levels/core.test.ts",
+        "state": "present",
+        "sha256": "a28c08a743ad242786ea3035488cc7173d6a57f1e16788b718d29d9d6096ba33"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/core.ts",
+        "state": "present",
+        "sha256": "96985dabf0d548817d09ac75b768d604d9a58badf6e7d351282ee89ca8aa13c0"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/tests/seam.mjs",
+        "state": "present",
+        "sha256": "23287a53b60259698731ef297548b851f572c068729cb170c7f1055bb7e88cd1"
+      },
+      {
+        "path": "server/harness/pi/model-levels.integration.test.ts",
+        "state": "present",
+        "sha256": "50629a0d8017a767be405663d02a0bac4623819df75c4e347f48e1abc1128101"
+      },
+      {
+        "path": "server/harness/pi/model-levels.test.ts",
+        "state": "present",
+        "sha256": "4ef58b556c15b56ca18459a9d4288faf7a2d387c936adbc309f6dcc1dbdfcdf0"
+      }
+    ],
+    "note": "Checked at b5df668b9 against core.ts, index.ts and model-sync.ts: every check (daily and Check Now) reads models.dev, re-reads a joined model's output limit and context with its first-seen time kept, records models.dev's output limit for models.json models, and the overlay fills maxTokens only where the entry writes none (hand-written stays, 16,384 until read); maxTokens is in every model's overlay signature, so an open session re-registers at its next turn. Model-levels tests 24/24 plus seam, model-sync tests, typecheck, build and pnpm test pass. Read-only quiet-day check on the stored Ollama Cloud record against live models.dev moved deepseek-v4.1-flash:1214 from 32,768 to 384,000 and kimi-k3.1-pro from 32,768 to 1,048,576, first-seen kept, nothing added."
+  },
+  "§app.model-levels/server-check": {
+    "by": "the user (Land)",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "recordSha": "7910d2e517ea60253c6f8ce8f04420c7ff26491958e9a2f5dd78f5bccfff7b4b",
+    "wordsSha256": "3af43f5256b0082c2406b4ff266ca30277c4b0113a164553d9b0fde22a051c3c",
+    "files": [
+      {
+        "path": "pi-config/extensions/model-levels/core.test.ts",
+        "state": "present",
+        "sha256": "a28c08a743ad242786ea3035488cc7173d6a57f1e16788b718d29d9d6096ba33"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/core.ts",
+        "state": "present",
+        "sha256": "96985dabf0d548817d09ac75b768d604d9a58badf6e7d351282ee89ca8aa13c0"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8c2a19437820926fd295d91301222ae2865964c01979731273109baec119bd76"
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
       },
       {
         "path": "server/harness/pi/model-sync.integration.test.ts",
@@ -44,7 +144,7 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "7a8f6a3d355e88964a9c5b9c0e19324fecac17413afc18d1a0951c284fbe3de4"
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
       },
       {
         "path": "shared/commands/other.ts",
@@ -54,9 +154,39 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
       }
     ],
-    "note": "Read model-sync.ts and the Ollama Cloud check in the model-levels core: that check is unchanged and stores a retry time only after a failure, so the shared timer's change doesn't reach it. The edit only points to Fireworks' own check. Unchanged at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "Checked at b5df668b9 against core.ts, index.ts and model-sync.ts: every check (daily and Check Now) reads models.dev, re-reads a joined model's output limit and context with its first-seen time kept, records models.dev's output limit for models.json models, and the overlay fills maxTokens only where the entry writes none (hand-written stays, 16,384 until read); maxTokens is in every model's overlay signature, so an open session re-registers at its next turn. Model-levels tests 24/24 plus seam, model-sync tests, typecheck, build and pnpm test pass. Read-only quiet-day check on the stored Ollama Cloud record against live models.dev moved deepseek-v4.1-flash:1214 from 32,768 to 384,000 and kimi-k3.1-pro from 32,768 to 1,048,576, first-seen kept, nothing added."
+  },
+  "§app/model-levels": {
+    "by": "the user (Land)",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "recordSha": "1f8b0ed8401ff56ed2269b29c966767ce93258ab352b1929b2b030eaabf8c567",
+    "wordsSha256": "2ed4bce2bbf2609b7ff34c532c551939e76931347ac660ee70dea25507f18d47",
+    "files": [
+      {
+        "path": "pi-config/README.md",
+        "state": "present",
+        "sha256": "1037100466ab508b31a92dcf41a3a3aa08a0acec0febf532b1069db809c034fe"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/README.md",
+        "state": "present",
+        "sha256": "4899be71030c4410a8febea144a47b380614fdd8c56f2e193d8b4bb8d2587d6d"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/core.ts",
+        "state": "present",
+        "sha256": "96985dabf0d548817d09ac75b768d604d9a58badf6e7d351282ee89ca8aa13c0"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/index.ts",
+        "state": "present",
+        "sha256": "da73782071b2f46c998e31b5fa001fbb69d10bc857755f43a10ccd0fb449111e"
+      }
+    ],
+    "note": "Checked at b5df668b9 against core.ts, index.ts and model-sync.ts: every check (daily and Check Now) reads models.dev, re-reads a joined model's output limit and context with its first-seen time kept, records models.dev's output limit for models.json models, and the overlay fills maxTokens only where the entry writes none (hand-written stays, 16,384 until read); maxTokens is in every model's overlay signature, so an open session re-registers at its next turn. Model-levels tests 24/24 plus seam, model-sync tests, typecheck, build and pnpm test pass. Read-only quiet-day check on the stored Ollama Cloud record against live models.dev moved deepseek-v4.1-flash:1214 from 32,768 to 384,000 and kimi-k3.1-pro from 32,768 to 1,048,576, first-seen kept, nothing added."
   }
 }

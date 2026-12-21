@@ -165,3 +165,12 @@ export function grantCaps(grant: MeshGrant): Record<MeshCap, boolean> {
   for (const c of MESH_CAPS) if (typeof grant.caps?.[c] === "boolean") caps[c] = grant.caps[c]!;
   return caps;
 }
+
+/** A mesh answer's own host, as little as naming it takes: its label, else its machine name. */
+export interface SelfNaming {
+  readonly self?: { readonly label?: string | null; readonly hostname?: string | null } | null;
+}
+
+/** The name a mesh answer gives this host: its label, else its hostname, else "" (not yet named). Shared with
+    the server's resync card (src/lib/mesh-resync.ts), which must stay Solid-free. */
+export const selfNameOf = (mesh: SelfNaming | null | undefined): string => mesh?.self?.label || mesh?.self?.hostname || "";

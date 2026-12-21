@@ -1,0 +1,3 @@
+{
+  "text": "The project's Claude login (project.claude-login): which existing login its new chats start on; open chats keep theirs.\nWhere: kept on this computer. Changed at: the project page's Claude login.\nPropose: {setting: \"claude-login\", login: \"<login id>\" | \"none\" | \"org\"}: \"none\" is this computer's order, \"org\" follows its organization (a placed project only).\nNeeds the person's approval: never. Adding a login or signing in stays on Settings → Accounts."
+}

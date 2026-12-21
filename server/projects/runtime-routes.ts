@@ -122,6 +122,16 @@ async function plainChat(app: Hono<any>, c: Context | undefined, cwd: string, te
 
 const objOf = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
+/**
+ * The mode a verb run's carry-on chat starts in: the run's own, as its build recorded it when it started (the host's
+ * coding default with align, pinned then), else, for a build that recorded none, the host's coding default with align now.
+ */
+export async function carryOnMode(recorded: unknown): Promise<import("../../shared/project-overseer").ProjectCodingMode> {
+  const m = objOf(recorded);
+  const { hostDefaultMode, playbookRunMode } = await import("../project-coding-mode");
+  return (m.mode === "normal" || m.mode === "delegate") && Array.isArray(m.minorModes) ? { mode: m.mode as "normal" | "delegate", minorModes: m.minorModes as string[] } : playbookRunMode(hostDefaultMode());
+}
+
 /** The live server's ways for the standing Project verbs chat (server/projects/verbs-chat.ts); `c`: who asked, when someone did. */
 function liveVerbsDeps(app: Hono<any>, c?: Context): VerbsDeps {
   const buildData = async (pid: string, run: string) => {
@@ -142,9 +152,7 @@ function liveVerbsDeps(app: Hono<any>, c?: Context): VerbsDeps {
     // On the run's own mode (the host's coding default with align, pinned when it started).
     startChat: async (pid, run, cwd, text, title, model) => {
       const b = await buildData(pid, run);
-      const m = objOf(b?.data?.mode);
-      const { hostDefaultMode, playbookRunMode } = await import("../project-coding-mode");
-      const mode = (m.mode === "normal" || m.mode === "delegate") && Array.isArray(m.minorModes) ? { mode: m.mode as "normal" | "delegate", minorModes: m.minorModes as string[] } : playbookRunMode(hostDefaultMode());
+      const mode = await carryOnMode(b?.data?.mode);
       return plainChat(app, c, cwd, text, title, mode, model);
     },
     archive: archiveChat,

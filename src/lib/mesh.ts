@@ -1,7 +1,8 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { providerWord } from "../../shared/fireworks";
-import { createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { MeshLoginEntry, SessionSummary, SyncCategory } from "../../shared/protocol";
-import type { MeshInfoView as MeshInfo, MeshSessionsView as MeshSessions, PeerStatusView as PeerStatus } from "../../shared/mesh-access";
+import { selfNameOf, type MeshInfoView as MeshInfo, type MeshSessionsView as MeshSessions, type PeerStatusView as PeerStatus, type SelfNaming } from "../../shared/mesh-access";
 import { hostReading, readsWithoutSending, stateCost, type HostReading } from "./mesh-compat";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { reuseUnchanged } from "./summary-diff";
@@ -31,10 +32,39 @@ export const setMeshState = setState;
 /** The peers the page may route to; empty means the mesh is off and nothing below does anything. */
 export const meshPeers = (): PeerStatus[] => state()?.peers ?? [];
 export const meshOn = (): boolean => meshPeers().length > 0;
+/** This host syncs API keys only ("Sync subscriptions to this host" off, or pinned so), as GET /api/mesh last said. */
+export const meshKeysOnly = (): boolean => state()?.loginKinds === "api-keys";
+/**
+ * Read again (`refetch`) each time this host's "Sync subscriptions to this host" changes after the page opened, never
+ * at its first read: the mesh state takes it from GET /api/mesh, after a save in Settings → Mesh (src/lib/mesh-draft.ts)
+ * or at the app's next poll (a save in another tab). A page whose words follow the setting calls it once, as it mounts.
+ */
+export function followMeshSubscriptions(refetch: () => unknown): void {
+  const keysOnly = createMemo(meshKeysOnly);
+  createEffect(on(keysOnly, () => void refetch(), { defer: true }));
+}
+/** Whether this host's Logins switch is on, as GET /api/mesh's sync line last said. */
+export const meshLoginsOn = (): boolean => state()?.sync.find((s) => s.category === "logins")?.enabled ?? false;
+/** Read again when this host's name in the mesh state changes after the page opened, never at its first read. */
+export function followMeshHostName(refetch: () => unknown): void {
+  const name = createMemo(() => selfName(state()));
+  createEffect(on(name, () => void refetch(), { defer: true }));
+}
+/** Read again when this host's Logins switch changes after the page opened, never at its first read. */
+export function followMeshLogins(refetch: () => unknown): void {
+  const logins = createMemo(meshLoginsOn);
+  createEffect(on(logins, () => void refetch(), { defer: true }));
+}
 export const peerInfo = (id: string): PeerStatus | undefined => meshPeers().find((p) => p.id === id);
 /** What a host is called in the UI: its label, else its id. */
 export const hostLabel = (id: string): string => peerInfo(id)?.label || id;
-export const selfLabel = (): string => state()?.self.label || state()?.self.hostname || "This host";
+/** The name a mesh answer gives this host: its label, else its hostname, else "" (not yet named). */
+export { selfNameOf };
+/** The name the page shows for this host: its label, else its hostname, else "This host". */
+export const selfName = (mesh: SelfNaming | null | undefined): string => selfNameOf(mesh) || "This host";
+export const selfLabel = (): string => selfName(state());
+/** This host's machine name in a mesh answer: its dnsName, else its hostname (never the label). */
+export const selfHostName = (mesh: Pick<MeshInfo, "self"> | null | undefined): string | undefined => mesh?.self.dnsName ?? mesh?.self.hostname;
 
 /** Peers whose last session list answer was `denied` (§mesh.peers/grants): they answer, and keep
     their sessions from this host. */
@@ -758,8 +788,8 @@ export const conflictSummary = (n: number): string =>
 /** What a refused claim means, in the page's words; the server's own message when it's none of these. */
 export function claimRefusal(e: MeshLoginEntry, status: number, message: string): string {
   const noun = e.kind === "api_key" ? "key" : "login";
-  if (status === 409 && /sync is off/i.test(message)) return "Login sync is off on this host. Turn it on in Settings → Mesh, then keep one.";
-  if (status === 409 && /api keys only/i.test(message)) return "This host syncs API keys only, so its sign-ins stay here. Turn on “Sync subscriptions to this host” in Settings → Mesh to keep one everywhere.";
+  if (status === 409 && /sync is off/i.test(message)) return `Login sync is off on this host. Turn it on in ${settingsPath("mesh")}, then keep one.`;
+  if (status === 409 && /api keys only/i.test(message)) return `This host syncs API keys only, so its sign-ins stay here. Turn on “Sync subscriptions to this host” in ${settingsPath("mesh")} to keep one everywhere.`;
   if (status === 409) {
     return `This host's ${noun} is logged out or failed, so there's nothing to keep. ${e.kind === "api_key" ? "Add it again here" : "Log in again here"}, or keep another host's from its own Mesh page.`;
   }

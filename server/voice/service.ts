@@ -298,6 +298,11 @@ export function voiceService(): VoiceService {
   return singleton;
 }
 
+/** Tests: make `s` the server's one voice service (a host built with stand-ins); null: the real one again, on first use. */
+export function setVoiceServiceForTests(s: VoiceService | null): void {
+  singleton = s;
+}
+
 /** Shutdown: stop whisper-server, cancel a job (its steps resume next time). */
 export async function stopVoice(): Promise<void> {
   if (!singleton) return;

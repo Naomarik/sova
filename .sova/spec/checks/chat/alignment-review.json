@@ -1,0 +1,72 @@
+{
+  "§chat.alignment-review/route": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "5d470e27e00d17e621f2b2f801d9d0288ff3140df3dfd435027a640e85f329db",
+    "wordsSha256": "b1327c5a1110c346d9a1a001d740db66a8644495126d9b6645b46762227c1262",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+      },
+      {
+        "path": "pi-config/extensions/mode/review-prompt.ts",
+        "state": "present",
+        "sha256": "7d51a9bdd92576e79e5ec3d18d74d7a9fca621fa3b2b558fba18f73dfc06837a"
+      },
+      {
+        "path": "pi-config/extensions/mode/review.test.ts",
+        "state": "present",
+        "sha256": "0e50a6592cdaca18a2b88ef3d1160bcbffee5db648cf4dd6daf75d5b4c7d43d3"
+      },
+      {
+        "path": "pi-config/extensions/mode/routing.ts",
+        "state": "present",
+        "sha256": "ffd8a5f9161f5de101378301f726ded3efd5d7d2d05c96e61ecf20e8399d08b2"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.test.ts",
+        "state": "present",
+        "sha256": "ffe2607f5e600b054a9db01171f6df167149c31a2d353bde882d537962c53747"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "c6e435a05de25ccb2f26432c2db1baa157ab978367b38f82664ed479c4bf348a"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "bd7607021cd80e1ca2d5f024009fbe4851cb6c3edc262e01a15542ab79d06579"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "224dd3733f5681847ad5886dba2cd86fd19c91bebeda0f299fdf525959e49480"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "a51dea799e2bc51fbd1ce39b5ddc6f8ee49b33b05aae51c6ec63aa336f78f16a"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.ts",
+        "state": "present",
+        "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
+      }
+    ],
+    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+  }
+}

@@ -80,6 +80,10 @@ appends (one line each).
   Settings → Decisions. `SOVA_JEV_KEY` in the server's environment overrides the file; the screen
   then says so and can't change or remove it (the server refuses a key while
   the variable is set).
+- A key is trimmed and is 20 to 512 characters with no spaces, one rule (`shared/decision-limits.ts`) the key
+  box and the server both read, so they take and refuse the same keys. The box says which part is wrong ("Paste
+  a key.", "A key has no spaces." or "That doesn't look like a Jev key."); the server tells an API caller the
+  whole rule, in the rule's own numbers: "Paste the whole key: 20 to 512 characters, no spaces."
 - A key is checked against Jev before it's stored; a rejected key is **not** stored. When Jev
   can't be reached for the check, the key is stored and says it isn't verified. Every real call
   updates the key's status too.

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OverseerCaps } from "../../shared/protocol";
 import { commandText, EXT_NONE, EXT_NOT_RUNNING, extIntro, limitRows } from "./overseer-about";
-import { CAP_KEYS } from "./overseer-draft";
+import { CAP_KEYS } from "../../shared/overseer-limits";
 
 const DEFAULT_CAPS: OverseerCaps = { createPerTurn: 5, promptsPerTurn: 10, archivesPerTurn: 50, concurrentSessions: 10, explorePerTurn: 2, linksPerTurn: 3, orgWritesPerTurn: 20, gatherPerTurn: 3, extRunsPerTurn: 5 };
 

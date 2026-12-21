@@ -1,7 +1,35 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import type { UpdateCheck, UpdateJob, UpdateReleaseList, UpdateSource, UpdatesSettings } from "../../shared/protocol";
 import { validBranchName } from "../../shared/branch-name";
+import { inForce } from "../../shared/settings/in-force";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
+import { GENERAL } from "../../shared/settings/general";
+import { stateRoot } from "../state-root";
+
+/** `<stateRoot>/updates.json`: the Updates store's one file name. */
+export const updatesFile = (): string => join(stateRoot(), "updates.json");
+
+export type UpdatesInForce = InForceOf<"general.update-source" | "general.auto-check" | "general.auto-upgrade">;
+
+/**
+ * The store's one read point (rule R3): Update from, Check for updates automatically and Upgrade automatically, each
+ * value in force, what is stored and why, by the shared in-force rule over the declaration, read afresh from the file
+ * at every call. A missing or unreadable file, or a field the owner's parse refuses, is the declaration's default.
+ */
+export function updatesInForce(path: string = updatesFile()): UpdatesInForce {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    doc = undefined;
+  }
+  return {
+    "general.update-source": inForce(GENERAL["general.update-source"], { doc, parse: (raw) => parseSource(raw) ?? undefined }),
+    "general.auto-check": inForce(GENERAL["general.auto-check"], { doc }),
+    "general.auto-upgrade": inForce(GENERAL["general.auto-upgrade"], { doc }),
+  };
+}
 
 /**
  * `<stateRoot>/updates.json`: the Updates form, when the last check ran and what it

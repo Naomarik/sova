@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "order": 24,
+      "id": "schedule",
+      "index": {
+        "placed": "- schedule: Schedules (.sova/playbooks/<id>/PLAYBOOK.md). Grant: A change to when:, tz: or profile: (the schedule's pin): its approval.",
+        "standalone": "- schedule: Schedules (.sova/playbooks/<id>/PLAYBOOK.md). Grant: A change to when:, tz: or profile: (the schedule's pin): its approval."
+      },
+      "reference": "Schedules (schedule): A playbook's schedule: its when:, tz:, profile: and task: lines.\nWhere: the file .sova/playbooks/<id>/PLAYBOOK.md (lands as a commit when the operator applies the card). Changed at: the Playbooks dialog (Approve).\nPropose: {setting: \"playbook\", id: \"<id>\", text: …} with the schedule lines in its frontmatter\nNeeds the operator's approval: A change to when:, tz: or profile: (the schedule's pin): its approval.\nKeys:\n- when: when it runs (\"weekdays 09:00\", \"every 2h\", \"claude-limit-reset\")\n- tz: an IANA time zone\n- profile: the profile its runs use (required)\n- task: the first message of each run",
+      "create": "Schedules (schedule): A playbook's schedule: its when:, tz:, profile: and task: lines.\nWhere: the file .sova/playbooks/<id>/PLAYBOOK.md (lands as a commit when the operator applies the card). Changed at: the Playbooks dialog (Approve).\nPropose: {setting: \"playbook\", id: \"<id>\", text: …} with the schedule lines in its frontmatter\nNeeds the operator's approval: A change to when:, tz: or profile: (the schedule's pin): its approval.\nKeys:\n- when: when it runs (\"weekdays 09:00\", \"every 2h\", \"claude-limit-reset\")\n- tz: an IANA time zone\n- profile: the profile its runs use (required)\n- task: the first message of each run",
+      "entry": {
+        "label": "Schedules",
+        "where": "file",
+        "file": ".sova/playbooks/<id>/PLAYBOOK.md",
+        "summary": "A playbook's schedule: its when:, tz:, profile: and task: lines.",
+        "edit": "{setting: \"playbook\", id: \"<id>\", text: …} with the schedule lines in its frontmatter",
+        "grant": "A change to when:, tz: or profile: (the schedule's pin): its approval.",
+        "keys": {
+          "when": "when it runs (\"weekdays 09:00\", \"every 2h\", \"claude-limit-reset\")",
+          "tz": "an IANA time zone",
+          "profile": "the profile its runs use (required)",
+          "task": "the first message of each run"
+        },
+        "changedAt": "the Playbooks dialog (Approve)"
+      }
+    }
+  ]
+}

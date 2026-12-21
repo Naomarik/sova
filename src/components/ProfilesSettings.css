@@ -1,0 +1,138 @@
+/* Settings → Profiles: the list and editor are separate sections of the page. */
+.profiles-list-pane,
+.profiles-editor {
+  min-width: 0;
+}
+.profiles-picks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profiles-pick {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.profiles-pick.is-picked {
+  border-color: var(--border-strong, currentColor);
+}
+.profiles-pick-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.profiles-pick-title {
+  font-weight: 600;
+}
+.profiles-pick-meta {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.profiles-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.profiles-row-problem {
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.profiles-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.profiles-row-error {
+  color: var(--danger, #b42318);
+}
+/* No empty section or second divider while there's no profile in the editor. */
+#settings-profiles-editor-head:has(.editor-host:empty) { display: none; }
+
+.profiles-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.profiles-editor-name-field {
+  flex: 1 1 220px;
+}
+.profiles-editor-name-readonly {
+  font-weight: 600;
+  margin: 0;
+}
+.profiles-editor-actions {
+  margin: 8px 0;
+}
+.profiles-more {
+  position: relative;
+}
+.profiles-more-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+.profiles-starts-group {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.profiles-starts-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.profiles-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.profiles-model-row {
+  border-top: 1px solid var(--border-subtle, rgba(127, 127, 127, 0.2));
+  padding: 8px 0;
+}
+.profile-model-label {
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-worker-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profile-worker-slot {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.profiles-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The part tabs switch today's two parts: only the active part's section shows (the inactive editor/view draws
+   nothing, so its section has no body and is hidden here). */
+section[data-section="models"]:not(:has(.profile-models)),
+section[data-section="starts"]:not(:has(.profiles-starts)) {
+  display: none;
+}

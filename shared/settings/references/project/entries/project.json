@@ -1,0 +1,110 @@
+{
+  "entries": [
+    {
+      "order": 11,
+      "id": "project.name",
+      "index": {
+        "placed": "- project.name: The project's name (Sova-kept).",
+        "standalone": "- project.name: The project's name (Sova-kept)."
+      },
+      "reference": "The project's name (project.name): The name Sova shows for the project.\nWhere: kept by Sova. Changed at: the project page's head.\nPropose: {setting: \"project\", name: \"…\"}\nNeeds the operator's approval: never\nKeys:\n- name: the name\n- root: the project's folder: moving it is the operator's own, on the project page",
+      "create": "The project's name (project.name): The name Sova shows for the project.\nWhere: kept by Sova. Changed at: the project page's head.\nPropose: {setting: \"project\", name: \"…\"}\nNeeds the operator's approval: never\nKeys:\n- name: the name\n- root: the project's folder: moving it is the operator's own, on the project page",
+      "entry": {
+        "label": "The project's name",
+        "where": "sova",
+        "summary": "The name Sova shows for the project.",
+        "edit": "{setting: \"project\", name: \"…\"}",
+        "grant": null,
+        "keys": {
+          "name": "the name",
+          "root": "the project's folder: moving it is the operator's own, on the project page"
+        },
+        "changedAt": "the project page's head"
+      }
+    },
+    {
+      "order": 12,
+      "id": "project.stakeholder",
+      "index": {
+        "placed": "- project.stakeholder: The main stakeholder (Sova-kept).",
+        "standalone": null
+      },
+      "reference": "The main stakeholder (project.stakeholder): An organization's project only: the active roster person who decides every area of the project no one else on the roster decides by name (promotions and conflicts there go to them).\nWhere: kept by Sova. Changed at: the project page's Main stakeholder select.\nPropose: {setting: \"project\", stakeholder: \"<person id>\" | null}\nNeeds the operator's approval: never\nKeys:\n- stakeholder: an active roster person's id (p_…), or null for none",
+      "create": "The main stakeholder (project.stakeholder): An organization's project only: the active roster person who decides every area of the project no one else on the roster decides by name (promotions and conflicts there go to them).\nWhere: kept by Sova. Changed at: the project page's Main stakeholder select.\nPropose: {setting: \"project\", stakeholder: \"<person id>\" | null}\nNeeds the operator's approval: never\nKeys:\n- stakeholder: an active roster person's id (p_…), or null for none",
+      "entry": {
+        "label": "The main stakeholder",
+        "where": "sova",
+        "summary": "An organization's project only: the active roster person who decides every area of the project no one else on the roster decides by name (promotions and conflicts there go to them).",
+        "edit": "{setting: \"project\", stakeholder: \"<person id>\" | null}",
+        "grant": null,
+        "keys": {
+          "stakeholder": "an active roster person's id (p_…), or null for none"
+        },
+        "changedAt": "the project page's Main stakeholder select"
+      }
+    },
+    {
+      "order": 13,
+      "id": "project.ownerHidden",
+      "index": {
+        "placed": "- project.ownerHidden: Shown on the owner's page (Sova-kept). Grant: Shown again (ownerHidden false after true): it widens who sees the project.",
+        "standalone": null
+      },
+      "reference": "Shown on the owner's page (project.ownerHidden): An organization's project only, while the org has an owner: whether the project shows on the owner's page (Show this project on {name}'s page).\nWhere: kept by Sova. Changed at: the project page's Owner Page card.\nPropose: {setting: \"project\", ownerHidden: true|false}\nNeeds the operator's approval: Shown again (ownerHidden false after true): it widens who sees the project.\nKeys:\n- ownerHidden: true: hidden from the owner's page; false: shown (the default)",
+      "create": "Shown on the owner's page (project.ownerHidden): An organization's project only, while the org has an owner: whether the project shows on the owner's page (Show this project on {name}'s page).\nWhere: kept by Sova. Changed at: the project page's Owner Page card.\nPropose: {setting: \"project\", ownerHidden: true|false}\nNeeds the operator's approval: Shown again (ownerHidden false after true): it widens who sees the project.\nKeys:\n- ownerHidden: true: hidden from the owner's page; false: shown (the default)",
+      "entry": {
+        "label": "Shown on the owner's page",
+        "where": "sova",
+        "summary": "An organization's project only, while the org has an owner: whether the project shows on the owner's page (Show this project on {name}'s page).",
+        "edit": "{setting: \"project\", ownerHidden: true|false}",
+        "grant": "Shown again (ownerHidden false after true): it widens who sees the project.",
+        "keys": {
+          "ownerHidden": "true: hidden from the owner's page; false: shown (the default)"
+        },
+        "changedAt": "the project page's Owner Page card"
+      }
+    },
+    {
+      "order": 14,
+      "id": "project.frozen",
+      "index": {
+        "placed": "- project.frozen: Frozen spec (Sova-kept). Grant: Unfrozen (frozen false after true): its claims may be written outside promotion again.",
+        "standalone": null
+      },
+      "reference": "Frozen spec (project.frozen): An organization's project only: a frozen spec is written only by the reconciler's promotion; an edit outside it is reported.\nWhere: kept by Sova. Changed at: the project page's Frozen switch.\nPropose: {setting: \"project\", frozen: true|false}\nNeeds the operator's approval: Unfrozen (frozen false after true): its claims may be written outside promotion again.\nKeys:\n- frozen: true: only promotion writes the spec; false: not frozen",
+      "create": "Frozen spec (project.frozen): An organization's project only: a frozen spec is written only by the reconciler's promotion; an edit outside it is reported.\nWhere: kept by Sova. Changed at: the project page's Frozen switch.\nPropose: {setting: \"project\", frozen: true|false}\nNeeds the operator's approval: Unfrozen (frozen false after true): its claims may be written outside promotion again.\nKeys:\n- frozen: true: only promotion writes the spec; false: not frozen",
+      "entry": {
+        "label": "Frozen spec",
+        "where": "sova",
+        "summary": "An organization's project only: a frozen spec is written only by the reconciler's promotion; an edit outside it is reported.",
+        "edit": "{setting: \"project\", frozen: true|false}",
+        "grant": "Unfrozen (frozen false after true): its claims may be written outside promotion again.",
+        "keys": {
+          "frozen": "true: only promotion writes the spec; false: not frozen"
+        },
+        "changedAt": "the project page's Frozen switch"
+      }
+    },
+    {
+      "order": 15,
+      "id": "project.archive",
+      "index": {
+        "placed": "- project.archive: Archived (Sova-kept).",
+        "standalone": "- project.archive: Archived (Sova-kept)."
+      },
+      "reference": "Archived (project.archive): Archiving puts the project away, nothing deleted. It is the operator's own: Archive Project… on the project page, with its own confirm. sova_settings refuses it; say why you'd archive and let the operator do it.\nWhere: kept by Sova. Changed at: the project page's Danger zone (Archive Project…).\nPropose: none: refused ({setting: \"project\", archived} is the operator's own, with its own confirm)\nNeeds the operator's approval: never\nKeys:\n- archived: refused here: Archive Project… on the project page keeps its own confirm",
+      "create": "Archived (project.archive): Archiving puts the project away, nothing deleted. It is the operator's own: Archive Project… on the project page, with its own confirm. sova_settings refuses it; say why you'd archive and let the operator do it.\nWhere: kept by Sova. Changed at: the project page's Danger zone (Archive Project…).\nPropose: none: refused ({setting: \"project\", archived} is the operator's own, with its own confirm)\nNeeds the operator's approval: never\nKeys:\n- archived: refused here: Archive Project… on the project page keeps its own confirm",
+      "entry": {
+        "label": "Archived",
+        "where": "sova",
+        "summary": "Archiving puts the project away, nothing deleted. It is the operator's own: Archive Project… on the project page, with its own confirm. sova_settings refuses it; say why you'd archive and let the operator do it.",
+        "edit": "none: refused ({setting: \"project\", archived} is the operator's own, with its own confirm)",
+        "grant": null,
+        "keys": {
+          "archived": "refused here: Archive Project… on the project page keeps its own confirm"
+        },
+        "changedAt": "the project page's Danger zone (Archive Project…)"
+      }
+    }
+  ]
+}

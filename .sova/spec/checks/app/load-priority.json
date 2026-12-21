@@ -1,0 +1,137 @@
+{
+  "§app.load-priority/ceiling": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "b62b1749c278687829b7356dee36a7f22fe3d922802528257fa55bf2e7e92a7f",
+    "wordsSha256": "36bce08b30346665209e784a30a8ec9402f8cf4784c033111a8c8f4b4ef407a6",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/create/safety.md",
+        "state": "present",
+        "sha256": "3aa1999f199a690bd108194a07120058ceba3d96b2c0239672b51f4090491c1b"
+      },
+      {
+        "path": "server/agent-cpu-mac/index.ts",
+        "state": "present",
+        "sha256": "417912df7d7ae0d07b8cebaaf2279242804fb87269539939e3d3c750b8d41575"
+      },
+      {
+        "path": "server/agent-cpu-mac/sessions.ts",
+        "state": "present",
+        "sha256": "c8e6e3c661abd7e862fd20d1aec8ff37c496b1def0bf5040455bc575c5427eff"
+      },
+      {
+        "path": "server/agent-cpu-off.integration.test.ts",
+        "state": "present",
+        "sha256": "d3f0f50fef84408b6a438450f980d50b4e7d022ba1d975b94127290c3f3da97b"
+      },
+      {
+        "path": "server/agent-cpu-off.test.ts",
+        "state": "present",
+        "sha256": "41d67e85d909bb7dba230bc8dd1655522e68b60f04d910ac7a9125e6b1fe2e27"
+      },
+      {
+        "path": "server/agent-cpu-wiring.ts",
+        "state": "present",
+        "sha256": "b4b82a0aec169e5e766381f078b9c06f21acfd8840e2c4976826b0262c337a05"
+      },
+      {
+        "path": "server/agent-cpu.test.ts",
+        "state": "present",
+        "sha256": "d3321b4a7f839e158ac9d0ec90eb58639458a1c9d8e500166c2fb45865843879"
+      },
+      {
+        "path": "server/agent-cpu.ts",
+        "state": "present",
+        "sha256": "20232df653fc14036f706ec01e0aeeab67a8f3b4b2e7c410f7d96b533771502a"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.ts",
+        "state": "present",
+        "sha256": "6b8a697787abeda2d23fde6bab3783449302e941f1bafc11a03059c39acce552"
+      },
+      {
+        "path": "server/create-guide-growth.json",
+        "state": "present",
+        "sha256": "e7f9b75b0b048e41f32c1a0e78186b6c466422f00c73d3878f6df03d9af6c667"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/merge-queue/cpu-limit.ts",
+        "state": "present",
+        "sha256": "ea6580677ad47c37acffb47f77a9b70567cdcd6a6edaa52bcb52d0348e19bf15"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
+      },
+      {
+        "path": "server/project-services/drivers.ts",
+        "state": "present",
+        "sha256": "1fe3ddf4f4ed4bebeba18aa3fbe1a479175c92a70bcbcb41cd967a510e3af6ee"
+      },
+      {
+        "path": "server/project-services/leftovers.ts",
+        "state": "present",
+        "sha256": "a123992044b40f67e27e0b2649336957b52535e7bb8c8c2166ce1de22a45328d"
+      },
+      {
+        "path": "server/sova-settings.ts",
+        "state": "present",
+        "sha256": "3b14f4ea5b7b8e920462d0cb7842349a7bccf12171b035e355c91707cddae705"
+      },
+      {
+        "path": "shared/agent-cpu.ts",
+        "state": "present",
+        "sha256": "6ca0a0057209b7717d13f48d291a3313eacd7f8bbcc51664504ee27fb6676e30"
+      },
+      {
+        "path": "shared/sova-settings-reference.ts",
+        "state": "present",
+        "sha256": "ad5675f6d497050b7f76427ad25e250ccb005c2e60e89188f9885bcbcd4b6cfb"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+      },
+      {
+        "path": "src/lib/agent-cpu.test.ts",
+        "state": "present",
+        "sha256": "2d0208ffa76ca6a9d271b6b6ef3c285460a2367c557e289fd7cf5b9ce7d8ac29"
+      },
+      {
+        "path": "src/lib/agent-cpu.ts",
+        "state": "present",
+        "sha256": "e5b3c76b3116db6978897072495fa4cddd3afd2016a49bf0d47d16eba36852c3"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+  }
+}

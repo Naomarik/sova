@@ -301,7 +301,9 @@ login in the device's order.
   project's, §app.claude-logins/project-login — or `null` when the registry can't name one) after
   every hello, whatever the chat's model: the login on a device with several logins, else `null`;
   and whenever a `claude-login` entry is appended or the waiting pick changes, so a failover moves
-  the indicator in the same turn. A hello doesn't clear the indicator: it shows the known login
+  the indicator in the same turn. It is sent again to every open chat whenever this device's logins
+  change (a login added, removed or renamed, its Use switched, the order changed in Settings →
+  Accounts), so a page already open shows the login in force at once, without reconnecting. A hello doesn't clear the indicator: it shows the known login
   (§chat.composer/known-on-switch) until that message replaces it; from an older server or peer,
   which sends it only with several logins, the known login stays until about 2 seconds pass with
   no further message after the hello, then none shows. A switch still shows its note row.
@@ -524,7 +526,12 @@ a panel with four states: starting ("Starting Claude Code's sign-in…"); waitin
 URL as a link with **Copy Link**, a **Code** field, **Finish Sign-In** and **Cancel**, and the
 reason when Claude Code refused a code, as the Code field's one sentence under it); done (**Added**, the new login's email, organization and
 plan, whether it shares an account already here, and **Done**); failed (the reason, "Nothing was
-added.", **Close** and **Try Again**). Closing Settings cancels a flow still waiting for its code.
+added.", **Close** and **Try Again**). Starting a sign-in keeps the list in place while it refreshes.
+Accounts scrolls only as far as needed to show the code step, not pulling you back if you've
+scrolled away while waiting. The link fits on
+one line beside **Copy Link**, which copies the whole URL. Under the field, a quiet **Cancel**
+sits beside the primary **Finish Sign-In** wherever the two fit.
+Closing Settings cancels a flow still waiting for its code.
 No Claude login's token or credential is ever shown or sent to the browser.
 While this computer has logins it moved to a linked Sova (§app.claude-logins/move-to-linked), a list
 under its logins names each and the Sova it is on, with **Take Back**. The row shows progress while
@@ -781,7 +788,8 @@ and OpenAI's button becomes the main one. Its wording is §design.copy-deck/setu
 - **What counts as an account that works.** A provider pi lists models of, except Claude Code
   (always listed) and Antigravity (listed while its switch is on); a Claude login whose files are
   signed in and that a chat started on this page runs on (a login reserved for a group counts only
-  where that group lists this page, §app.claude-logins/reserved); a mesh-pool login this device can
+  where that group lists this page, §app.claude-logins/reserved), whatever its Use: a signed-in
+  login switched off in Settings → Accounts still counts, since connected means signed in; a mesh-pool login this device can
   borrow; Claude Code's own `claude auth status --json` saying it is logged in (asked only when no
   login's files say signed in, and kept 30 seconds); Antigravity switched on and signed in. Claude
   counts only while its program is here (on the server's `PATH`, else `~/.local/bin/claude`,

@@ -1,4 +1,154 @@
 {
+  "§app.message-labels/labelling": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "6a0e6b186ddb2ff34c04fb0ca6a94630195f0ef632c6b6a65c996c7530bed01f",
+    "wordsSha256": "08d5e504040993b32f9d3f1319d9bd00476b3441ccf8cb1b5299d0abfbaaed3d",
+    "files": [
+      {
+        "path": "server/attention-signals.ts",
+        "state": "present",
+        "sha256": "8c6451ea50475d7a27031ac45dfe586c6b2da0946b19071c0e52963a40bc0721"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
+      },
+      {
+        "path": "server/decide-availability.test.ts",
+        "state": "present",
+        "sha256": "824f069837561e649ecb257c48cabade5e76e976581ff6103f2db94cf9c33958"
+      },
+      {
+        "path": "server/decide-availability.ts",
+        "state": "present",
+        "sha256": "10136138a76b71b171fa0de443b958df43a9c461923b0d2e98f58531d2bcfaae"
+      },
+      {
+        "path": "server/decide-jev.ts",
+        "state": "present",
+        "sha256": "646e0f308a72bbff3f94f93ff7f59948938e3a5714a3bd6ddbcfcb5bc97b6a86"
+      },
+      {
+        "path": "server/decide-routes.ts",
+        "state": "present",
+        "sha256": "ce771753f1709d147bdc857dc71d0aad2f71f1d3bdb248f92cfa7b4543251664"
+      },
+      {
+        "path": "server/decide-settings.ts",
+        "state": "present",
+        "sha256": "2ef596828e6be2047a48e1081bb82649bf286c6aa2e0028b690489f395caef39"
+      },
+      {
+        "path": "server/decide.ts",
+        "state": "present",
+        "sha256": "326bc80d99baefc80bb6ba6014b3bd387fc162ee43185438fe3a4cf30dcce3c4"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/message-input.ts",
+        "state": "present",
+        "sha256": "2ff9b008cc75826f4010031135feeedd1cfa17f95b2f9f565c1be3a0407c73aa"
+      },
+      {
+        "path": "server/message-labeller-wiring.ts",
+        "state": "present",
+        "sha256": "57b08ca14c640b9cd444932e6bc495fef1c89b0802112e75f7a7105f3c2e61f5"
+      },
+      {
+        "path": "server/message-labeller.ts",
+        "state": "present",
+        "sha256": "17f4301632ca8b42d2a93065a1842fa2a2db636924d0eefd5f689caf6183a939"
+      },
+      {
+        "path": "server/message-labels-chat.test.ts",
+        "state": "present",
+        "sha256": "06be58dc8c1b20290213ddfc03c4762128eb49fef3a1e34c459886334d12a01d"
+      },
+      {
+        "path": "server/message-labels.test.ts",
+        "state": "present",
+        "sha256": "0ba22ab54ce9ab0770d8f727d512dad433af9bcf4eae6844b0fcad2eb3a5466c"
+      },
+      {
+        "path": "server/message-labels.ts",
+        "state": "present",
+        "sha256": "9772a0163ebc7213e6d8efc70b7583d7f7d5de6d87bbf167bae334e34fe0fca7"
+      },
+      {
+        "path": "server/queue.ts",
+        "state": "present",
+        "sha256": "a80ae3d7d069e6167d819b78b85c0075c90cbdd6533f8748105b4c7d74d46213"
+      },
+      {
+        "path": "server/session-events.ts",
+        "state": "present",
+        "sha256": "924e0826b506aba063c071a4ec880f75fc8365a377ef9d057175bf907af39f40"
+      },
+      {
+        "path": "server/session-offers.ts",
+        "state": "present",
+        "sha256": "014948e83ee159c54463589675788ab8457e76be7033398276405a05cecbe175"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/time-spent-messages.ts",
+        "state": "present",
+        "sha256": "91240d0a34ba2c55267cadc47b3f283c44cb5f4ee1bd565d3a83b69e6b9b6f32"
+      },
+      {
+        "path": "server/time-spent-routes.ts",
+        "state": "present",
+        "sha256": "f8092833479c633de9b8ab5d049176e36ff6957cd39eab92c501535461866cbd"
+      },
+      {
+        "path": "server/time-spent.ts",
+        "state": "present",
+        "sha256": "c59b8c4e94e74b0858fb50856ddd9e7a1905a5b878a64aec676cbc9146d936a5"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "shared/time-spent.ts",
+        "state": "present",
+        "sha256": "69c0c8c28e40c188bd8f22c3476308ed8fa851345c71f3ce0a7c1be4f2d1d2c3"
+      },
+      {
+        "path": "src/components/DecisionSettings.tsx",
+        "state": "present",
+        "sha256": "d71dc58ada8ebd8c1e3bf24ade72ff219199e0ffdff186699662cbb8a1be43f7"
+      },
+      {
+        "path": "src/lib/decision-form.test.ts",
+        "state": "present",
+        "sha256": "67270c7219138b771aed358c1f8c46648e47d7adba4b84c690046288d7d49453"
+      },
+      {
+        "path": "src/lib/decision-form.ts",
+        "state": "present",
+        "sha256": "9d912aaa826f05ac709d4c5da0ec2a21b3756c1f569d693c1654b8bb7a4ef2c0"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-decisions.md."
+  },
   "§app.message-labels/time-spent-tab": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:23:59.183Z",

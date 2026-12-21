@@ -15,7 +15,7 @@ import { pollEvery } from "./request-gate";
 
 const [state, setState] = createSignal<UpdatesState | null>(null);
 export const updatesState = state;
-export const setUpdatesState = (s: UpdatesState) => setState(() => s);
+export const setUpdatesState = (s: UpdatesState | null) => setState(() => s);
 
 /** The last check found an update this copy can install: the dot on Settings. */
 export const updateAvailable = (): boolean => !!state()?.available;

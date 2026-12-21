@@ -425,7 +425,7 @@ Tour reads reveal only a checked public presentation bound to a conversation and
   thinking ladder, then providers and models: favorites, search, the vision tag, models Settings →
   Models turned off left out) and saves the model and thinking at once, and, only on the
   organization's own pick, `Use Default`, which clears it. With no default and no pick the row says
-  "Not set. Set a default in Settings → Organizations.", linking there. A reply model this host can't
+  "Not set. Set a default in Settings → Hand-off defaults.", linking there. A reply model this host can't
   run or Settings → Models turned off is said under its row; for fixes, a project that overrides it
   is named; and, per project, its Project
   Assistant column of power switches (§app.project-overseer/autonomy-levels; its copy

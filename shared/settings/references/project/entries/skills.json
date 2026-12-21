@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "order": 17,
+      "id": "skills",
+      "index": {
+        "placed": "- skills: Skills (Sova-kept). Grant: A skill Approved, or a Disallowed skill made Approved or Waiting (it is on again in new chats).",
+        "standalone": "- skills: Skills (Sova-kept). Grant: A skill Approved, or a Disallowed skill made Approved or Waiting (it is on again in new chats)."
+      },
+      "reference": "Skills (skills): Which skills the project's new chats start with: each skill a chat in the project could be offered (its folder, the folders inside it, its worktrees, the user's and the Claude folder's), told by its place, is Approved, Disallowed or Waiting (no decision yet: on, unless Sova asks first). Kept by Sova on this computer. A chat's skills are fixed at its first message: a change reaches only chats not yet started.\nWhere: kept by Sova. Changed at: the Settings tab's Skills card.\nPropose: {setting: \"skills\", skills: {<skill key or name>: \"approved\" | \"disallowed\" | \"waiting\"}}\nNeeds the operator's approval: A skill Approved, or a Disallowed skill made Approved or Waiting (it is on again in new chats).\nKeys:\n- skills: {<skill key or name>: \"approved\" | \"disallowed\" | \"waiting\"}: only the skills it changes, each by its key (its place, as sova_settings get lists it; a bare name means the first skill of that name). Disallowed is off in new chats; Approved is on; Waiting (no decision) is on unless Sova asks first. waiting clears the decision. Approving is the operator's: it goes on a card.",
+      "create": "Skills (skills): Which skills the project's new chats start with: each skill a chat in the project could be offered (its folder, the folders inside it, its worktrees, the user's and the Claude folder's), told by its place, is Approved, Disallowed or Waiting (no decision yet: on, unless Sova asks first). Kept by Sova on this computer. A chat's skills are fixed at its first message: a change reaches only chats not yet started.\nWhere: kept by Sova. Changed at: the Settings tab's Skills card.\nPropose: {setting: \"skills\", skills: {<skill key or name>: \"approved\" | \"disallowed\" | \"waiting\"}}\nNeeds the operator's approval: A skill Approved, or a Disallowed skill made Approved or Waiting (it is on again in new chats).\nKeys:\n- skills: {<skill key or name>: \"approved\" | \"disallowed\" | \"waiting\"}: only the skills it changes, each by its key (its place, as sova_settings get lists it; a bare name means the first skill of that name). Disallowed is off in new chats; Approved is on; Waiting (no decision) is on unless Sova asks first. waiting clears the decision. Approving is the operator's: it goes on a card.",
+      "entry": {
+        "label": "Skills",
+        "where": "sova",
+        "summary": "Which skills the project's new chats start with: each skill a chat in the project could be offered (its folder, the folders inside it, its worktrees, the user's and the Claude folder's), told by its place, is Approved, Disallowed or Waiting (no decision yet: on, unless Sova asks first). Kept by Sova on this computer. A chat's skills are fixed at its first message: a change reaches only chats not yet started.",
+        "edit": "{setting: \"skills\", skills: {<skill key or name>: \"approved\" | \"disallowed\" | \"waiting\"}}",
+        "grant": "A skill Approved, or a Disallowed skill made Approved or Waiting (it is on again in new chats).",
+        "keys": {
+          "skills": "{<skill key or name>: \"approved\" | \"disallowed\" | \"waiting\"}: only the skills it changes, each by its key (its place, as sova_settings get lists it; a bare name means the first skill of that name). Disallowed is off in new chats; Approved is on; Waiting (no decision) is on unless Sova asks first. waiting clears the decision. Approving is the operator's: it goes on a card."
+        },
+        "changedAt": "the Settings tab's Skills card"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aheadPhrase, LATE_MS, NO_SERVICE_HINT, POLL_MS, restartBlockView, restartConfirmText, restartedLine, runsLabel, serviceCheckCommand, SLOW_POLL_MS, UPGRADE_HINT, waitForRestart } from "./restart";
+import { aheadPhrase, LATE_MS, NO_SERVICE_HINT, POLL_MS, restartBlockView, restartConfirmText, restartedLine, runsLabel, serviceCheckCommand, SLOW_POLL_MS, UPGRADE_HINT, upgradeConfirmText, waitForRestart } from "./restart";
 
 /**
  * Restart Sova's words and its wait for the server to come back, with a fake clock: every wait is a
@@ -116,4 +116,8 @@ test("the old process answering with the same start is never a restart: the wait
   };
   assert.equal(await waitForRestart(y.w), null, "not restarted");
   assert.equal(y.late(), LATE_MS);
+});
+
+test("Upgrade Now asks in one paragraph: Sova restarts once the target is built, and chats keep running", () => {
+  assert.deepEqual(upgradeConfirmText("v0.6.0"), ["Sova restarts once v0.6.0 is built. Chats keep running and move to the new code when they're idle."]);
 });

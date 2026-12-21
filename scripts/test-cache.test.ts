@@ -320,4 +320,12 @@ describe("who may reuse", () => {
     assert.equal(reuseRefusal({ env: {}, files: ["/elsewhere/a.test.ts"], root: "/r" }), "files outside the project");
     assert.equal(reuseRefusal({ env: {}, files: ["../x.test.ts"], root: "/r" }), "files outside the project");
   });
+  test("a copy inside another repository's checkout never reuses or remembers: its own files aren't in the fingerprint", () => {
+    const { root } = repo();
+    const copy = join(root, ".cache", "copy");
+    mkdirSync(copy, { recursive: true });
+    writeFileSync(join(copy, "a.test.ts"), "x\n");
+    assert.equal(reuseRefusal({ env: {}, runtime: "bun", files: ["a.test.ts"], root: copy }), "not its own checkout root (a copy inside another repository)");
+    assert.equal(reuseRefusal({ env: {}, runtime: "bun", files: ["src/a.ts"], root }), null, "the repository's own root is fine");
+  });
 });

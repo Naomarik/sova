@@ -18,8 +18,8 @@ import { anchorCorrection, anchorIndex } from "../lib/scroll-anchor";
 import { carriedStart, chunkStart, fillStops, FIRST_CHUNK, type ImagesAt, initialStart, jumpStart, lineCols, nextChunk, rowEstimate, rowIndexFor, windowId } from "../lib/tail-render";
 import { usePaneId, usePaneScope } from "../lib/pane-scope";
 import { isHiddenBlock, isTourResult, liveHiddenCounts, splitHidden, thinkingHiddenLabel, toolsHiddenLabel } from "../lib/hidden-rows";
-import { chainRuns, type ChainRun } from "../lib/chain-rows";
-import { compressWork } from "../lib/work-compression";
+import { type ChainRun } from "../lib/chain-rows";
+import { compressWork, drawsWhenCompressed, workRuns } from "../lib/work-compression";
 import { isChangeRow } from "../lib/change-rows";
 import { sendersOf } from "../../shared/senders";
 import { isTurnStart } from "../lib/turn";
@@ -318,7 +318,7 @@ export function HistoryItems(props: {
         (it.kind === "tool-result" && !isTourResult(it) && !(it.toolCallId && callIds.has(it.toolCallId))),
     );
     const skip = list.map((it) => it.kind === "tool-result" && !!it.toolCallId && callIds.has(it.toolCallId));
-    const runs = chainRuns(working, skip, compressWork());
+    const runs = workRuns(working, skip);
     // What the folded line reports on, counted FIRST and for the run as a whole: the row that draws
     // that line is the run's first one, and it would otherwise be told the count before its own run
     // had been walked. One error per failed step, never twice for a call and its stored result.
@@ -632,7 +632,7 @@ export function LiveEntries(props: {
   queueActions?: (row: { id?: string; state: LiveUserState; text: string; handed?: boolean }) => MessageActionItem[];
 }) {
   const hide = () => ({ tools: !!props.hideTools, thinking: !!props.hideThinking });
-  const shows = (b: LiveBlock | undefined) => !!b && !isHiddenBlock(b, hide()) && (!compressWork() || b.type !== "text" || !!b.text);
+  const shows = (b: LiveBlock | undefined) => !!b && !isHiddenBlock(b, hide()) && drawsWhenCompressed(b);
   /** The nearest block before `i` that renders, so a hidden call doesn't repeat the author head. */
   const shownBefore = (blocks: LiveBlock[], i: number) => {
     for (let j = i - 1; j >= 0; j--) if (!isHiddenBlock(blocks[j], hide())) return blocks[j];
@@ -674,7 +674,7 @@ export function LiveEntries(props: {
     // grows at the end, so where it starts is what identifies it. Settling gives it a real id,
     // which is why a run folded while it streamed comes back open.
     // The failures are counted before any block is handed a run, as the settled path counts them.
-    const runsList = chainRuns(working, skip, compressWork());
+    const runsList = workRuns(working, skip);
     const failed = new Map<number, number>();
     const running = new Map<number, number>();
     blocks.forEach((b, i) => {

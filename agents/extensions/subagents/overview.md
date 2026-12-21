@@ -135,7 +135,9 @@ worker and a team's coordinator get the whole slice, and a coordinated team's me
 coordinator as the holder (`workerCardHeldText`, mode/align.ts) — never the slice. The plan a worker started from is
 recorded with it, in its live snapshot (`plan`) and in its durable record (`worker-transcript.ts` `WorkerManifest.plan`,
 written by `registry.ts` at publication and at a resume), so Sova's row can name it. Off, or with nothing being
-implemented, the event carries no `card` and every worker's prompt is exactly today's bytes.
+implemented, the event carries no `card` and every worker's prompt is exactly today's bytes. Each spawn asks for the event
+again (`mode:worker-discover`) before it takes its snapshot, so a save of the switch reaches the next worker; pi's bus
+calls listeners as it emits, so the engine has answered by then.
 
 **Slim tools** (`slim.ts`; [modes](../../modes/overview.md) says who gets the flag). At `session_start`, a chat whose
 `slim-tools` flag is `fold` (every main chat Sova hosts) registers the 13 agent_* and team_* tools again hidden

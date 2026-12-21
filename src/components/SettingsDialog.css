@@ -1,0 +1,370 @@
+/* ---- SETTINGS · THE FRAME (design J). The rail of 22 screens in five groups, each screen's title, the
+   "N more below" cue, and the footer. Only the frame's own parts: a screen's rows are the kit's.
+   base.css's .settings-tabs and .settings-tab rules are overridden here, scoped to .settings-modal,
+   so the frame reads one file. Folded (< 768) the sheet's rail is one sideways strip. ---------------- */
+
+/* The rail column: the list scrolls; the cue under it is a row of its own, so it never covers a tab or a group label. */
+.settings-modal .settings-rail-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: var(--stroke-thin) solid var(--color-border);
+}
+.settings-modal .settings-rail {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  border-right: 0;
+  scrollbar-width: thin;
+}
+.settings-rail-group { display: contents; }
+.settings-rail-label {
+  flex: none;
+  padding: var(--space-4) var(--space-3) 6px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  line-height: 1.3;
+  letter-spacing: var(--ls-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.settings-rail-group:first-child .settings-rail-label { padding-top: var(--space-2); }
+.settings-rail-label-short { display: none; }
+
+/* A tab: its name and, at its end, a dot while the screen holds unsaved changes. Hover changes the
+   ink only, never a fill or an underline; the open tab is the only filled thing in the rail. */
+.settings-modal .settings-tab {
+  flex: none;
+  width: 100%;
+  gap: var(--space-2);
+  border-radius: var(--r-md);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+.settings-modal .settings-tab:hover { background: none; color: var(--color-ink); text-decoration: none; }
+.settings-modal .settings-tab[aria-selected="true"] { background: var(--color-accent-tint); color: var(--color-ink); font-weight: var(--fw-medium); }
+.settings-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.settings-tab-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: auto;
+  border-radius: var(--r-full);
+  background: var(--color-ink-2);
+}
+.settings-tab[aria-selected="true"] .settings-tab-dot { background: var(--color-ink); }
+/* The update dot and the unsaved dot side by side: the second needs no push. */
+.settings-tab .update-dot + .settings-tab-dot { margin-inline-start: 0; }
+
+/* "N more below", then the group the first of them is in. A press brings that group to the top. */
+.settings-rail-more {
+  flex: none;
+  display: grid;
+  align-content: center;
+  min-height: 52px;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-top: var(--stroke-thin) solid var(--color-border);
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--fs-caption);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-rail-more:hover { color: var(--color-ink-2); }
+.settings-rail-more:focus-visible { outline: var(--focus-ring); outline-offset: -3px; border-radius: var(--r-md); }
+.settings-rail-more-count { font-weight: var(--fw-medium); color: var(--color-ink); white-space: nowrap; }
+.settings-rail-more-group { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The panel: the screen's title, then the screen. */
+.settings-modal .settings-panel { padding: 28px var(--space-6) var(--space-7); }
+.settings-page-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--control-md);
+  /* With the panel's gap, J's 16px under the head. The panel is a flex column: the head never shrinks under
+     its title when the screen overflows (it did on a phone, and the line below rode up onto the title). */
+  margin-bottom: var(--space-1);
+  flex-shrink: 0;
+}
+.settings-page-title {
+  margin: 0 auto 0 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-display-l);
+  line-height: 1.12;
+  letter-spacing: -.028em;
+  font-weight: var(--fw-display);
+  color: var(--color-ink);
+}
+
+/* Beside the title: where the screen's settings are kept (a chip, PLACES' word) and how a change saves. */
+.settings-page-scope {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--space-2);
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--color-ink-2);
+}
+.settings-page-save { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.settings-page-save > .icon { width: 14px; height: 14px; color: var(--color-ink-muted); }
+
+/* A kit-drawn screen's one line under the title, in J's lead: body size, quiet, tucked under the head. */
+.settings-modal .settings-page > .settings-intro:first-child {
+  max-width: var(--measure);
+  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-ink-2);
+}
+
+/* Why a link opened the screen rather than the section it named. */
+.settings-page-notice { margin-bottom: var(--space-4); }
+
+/* A screen's own heading that repeats the title stays for screen readers only; a head row it held
+   alone leaves the flow, so no empty row opens under the title. */
+.settings-panel :has(> .settings-repeated-title:only-child) { position: absolute; }
+
+/* The footer: what is unsaved on the left, then Close (or Cancel) and Save Changes at the trailing edge. */
+.settings-modal .settings-foot { gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-5); min-height: 68px; }
+.settings-modal .settings-foot-status { color: var(--color-ink-2); }
+.settings-modal .settings-foot > .button:first-of-type { margin-inline-start: auto; }
+
+/* The head: the title, then "Find a setting · all 22". */
+.settings-modal .settings-head { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.settings-find-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  width: min(340px, 100%);
+  padding: 0 var(--space-3);
+  border: var(--stroke-icon) solid var(--color-border-strong);
+  border-radius: var(--r-md);
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--fs-body);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.settings-find-trigger:hover { border-color: var(--color-ink-2); color: var(--color-ink); }
+.settings-find-trigger:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.settings-find-trigger-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The find box: a popover under the head, over the rail and the panel. Empty, the 22 screens in their
+   five groups side by side; typed into, the hits in one column. */
+.settings-find {
+  position: absolute;
+  z-index: 6;
+  top: 68px;
+  left: var(--space-4);
+  right: var(--space-4);
+  max-height: calc(100% - 84px);
+  overflow: auto;
+  padding: var(--space-3);
+}
+.settings-find[hidden] { display: none; }
+.settings-find-input { margin-bottom: var(--space-2); }
+.settings-find-input .search { width: 100%; }
+.settings-find-input .input { width: 100%; }
+.settings-find-groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.settings-find-option { cursor: pointer; scroll-margin: var(--space-7); }
+.settings-find-option[aria-selected="true"] { background: var(--color-accent-tint); }
+.settings-find-foot { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--fs-caption); color: var(--color-ink-muted); }
+
+/* J's look for the screens inside the frame, until each is rebuilt on the kit. A radio is round, its
+   checked dot a ring of surface inside the accent (shape, not hue alone), its words beside it, never
+   pushed to the row's far end; the skill's .toggle-radio
+   isn't ported, so it is drawn here, scoped to Settings. A choice card has one even 1px outline, the
+   accent's when chosen: no thicker edge on any side, and hover changes the outline, never a fill. */
+.settings-modal .toggle:has(> input[type="radio"]) { justify-content: flex-start; }
+.settings-modal .toggle input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
+.settings-modal .toggle input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
+.settings-modal .settings-theme-row {
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.settings-modal .settings-theme-row:hover { background: none; border-color: var(--color-border-strong); }
+.settings-modal .settings-theme-row[aria-checked="true"] { background: var(--color-accent-tint); border-color: var(--color-accent); box-shadow: none; }
+.settings-modal .mq-choice { border-width: var(--stroke-thin); border-radius: var(--r-lg); transition: border-color var(--dur-fast) var(--ease-standard); }
+.settings-modal .mq-choice:hover { border-color: var(--color-border-strong); }
+.settings-modal .mq-choice:has(input:checked) { border-color: var(--color-accent); }
+.settings-modal .settings-theme-broken:hover { border-color: var(--color-border); }
+
+/* A screen the kit draws (src/components/form/page.tsx, rows.tsx), in J's look: sections split by a hairline,
+   a heading with its scope at the far end; a group or a choice is a fieldset with no box of its own; a
+   switch's row runs the panel's width; a choice card has one even 1px outline, the accent's and a tint when
+   chosen, a round radio with a dot, and hover changes the outline only. */
+/* Every section, the first included, opens on a hairline with room above its heading; the heading reads a step
+   above a group's legend, which stays at body size. */
+.settings-modal .sec { padding: var(--space-6) 0 var(--space-5); border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .sec:last-child { padding-bottom: 0; }
+.settings-modal .sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.settings-modal .sec-title:focus-visible { outline-offset: 4px; }
+.settings-modal .sec-scope,
+.settings-modal .legend > .scope { font-size: var(--fs-caption); color: var(--color-ink-2); font-weight: var(--fw-regular); }
+.settings-modal .legend > .scope { margin-inline-start: var(--space-2); }
+.settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
+.settings-modal .sec-body > * { min-width: 0; }
+.settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.row-model, fieldset.editor) { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal .row-choice > .field-label,
+.settings-modal .row-model > .field-label,
+.settings-modal .legend { display: block; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+/* A model row's pickers (J): one column, three side by side once the panel is wide enough for them. */
+.settings-modal .settings-panel { container: settings-panel / inline-size; }
+.settings-modal .row-model .picker-grid { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+@container settings-panel (min-width: 620px) {
+  .settings-modal .row-model .picker-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, .9fr); }
+}
+.settings-modal .rows { display: grid; gap: var(--space-2); }
+.settings-modal .field.setrow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  min-height: var(--tap-min);
+}
+.settings-modal .setrow > .toggle { flex: 1 1 auto; }
+.settings-modal .setrow .toggle-text { flex: 1 1 180px; cursor: pointer; }
+.settings-modal .setrow .field-hint { flex-basis: 100%; }
+.settings-modal .choices { display: grid; gap: var(--space-2); }
+.settings-modal .choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-min);
+  padding: 10px 14px;
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  position: relative;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.settings-modal .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.settings-modal .choice .toggle-box { margin-top: 2px; border-radius: var(--r-full); display: grid; place-items: center; }
+.settings-modal .choice .toggle-box::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.settings-modal .choice:hover { border-color: var(--color-border-strong); }
+.settings-modal .choice:has(input:checked) { background: var(--color-accent-tint); border-color: var(--color-accent); }
+.settings-modal .choice input:checked + .toggle-box { background: var(--color-surface); border-color: var(--color-accent); }
+.settings-modal .choice input:checked + .toggle-box::after { background: var(--color-accent); }
+.settings-modal .choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.settings-modal .choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+/* Item 119: a kit control off while its own write runs is aria-disabled, not natively disabled, so focus
+   stays on it. Each looks exactly as its :disabled state does. */
+.settings-modal .input[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.settings-modal .toggle input[aria-disabled="true"] ~ .toggle-box { opacity: .42; }
+.settings-modal .toggle input[aria-disabled="true"] ~ * { cursor: default; }
+.settings-modal .select[aria-disabled="true"] { opacity: .7; }
+.settings-modal .choice:has(input[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
+/* A ConfirmOptions checkbox off while its action runs is aria-disabled too. Both off states share one
+   drawn box in the native disabled checkbox's colours, so :disabled and aria-disabled look the same. */
+.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin: 3px 3px 3px 4px;
+  border: 1px solid color-mix(in srgb, GrayText 56%, Field);
+  border-radius: 3px;
+  background: Field;
+  opacity: 1;
+  cursor: default;
+}
+.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]):checked {
+  background: color-mix(in srgb, GrayText 84%, Field);
+  border-color: color-mix(in srgb, GrayText 84%, Field);
+}
+.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]):checked::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  width: 4px;
+  height: 7px;
+  border: solid Field;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.settings-modal .confirm-option:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; }
+.settings-modal .choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.settings-modal .choice-title { font-weight: var(--fw-medium); }
+.settings-modal .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.settings-modal .row-choice > .field-hint { display: block; margin-top: var(--space-2); }
+
+/* Folded: the sheet. One sideways strip of screen names with each group's short name inline, a rule
+   where a group starts; the strip scrolls, the sheet never does. Every target stays 44px. */
+@media (max-width: 767px) {
+  .settings-modal .settings-head { padding: var(--space-4) var(--space-4) var(--space-1); gap: var(--space-3); border-bottom: 0; }
+  .settings-find-trigger { flex: 1; width: auto; }
+  .settings-find-trigger kbd { display: none; }
+  .settings-find { top: 84px; left: var(--space-2); right: var(--space-2); }
+  .settings-find-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .settings-modal .settings-rail-wrap { border-right: 0; border-bottom: var(--stroke-thin) solid var(--color-border); }
+  .settings-modal .settings-rail {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-bottom: 0;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .settings-modal .settings-rail::-webkit-scrollbar { display: none; }
+  .settings-rail-label,
+  .settings-rail-group:first-child .settings-rail-label { padding: 0 var(--space-1); line-height: 28px; }
+  .settings-rail-group + .settings-rail-group .settings-rail-label {
+    margin-inline-start: var(--space-2);
+    padding-inline-start: var(--space-3);
+    border-left: var(--stroke-thin) solid var(--color-border);
+  }
+  .settings-rail-label-full { display: none; }
+  .settings-rail-label-short { display: inline; }
+  .settings-modal .settings-tab { width: auto; padding: 0 var(--space-3); }
+  .settings-rail-more { display: none; }
+  .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
+  /* Every small button in the dialog is a 44px target on a phone (Decisions' proposal, adopted by the main chat):
+     Add Item, Copy Path and the rest on every screen. Profiles' role toggles are included as a bridge until
+     Profiles' rebuild draws them with kit rows; that rebuild then drops the class from this rule. */
+  .settings-modal :is(.button-sm, .profile-model-toggle) { min-height: var(--control-md); }
+  .settings-modal .confirm-option { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); cursor: pointer; }
+  .settings-page-head { min-height: 0; margin-bottom: 0; }
+  .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
+  .settings-modal .sec { padding: var(--space-5) 0 var(--space-4); }
+  .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }
+  .settings-page-title { font-size: var(--fs-heading-m); line-height: 1.25; letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+  .settings-modal .settings-foot { padding: var(--space-2) var(--space-4); min-height: 60px; }
+  /* With unsaved changes: the line on its own row, then Cancel and Save Changes sharing the next. */
+  .settings-modal .settings-foot-dirty::after { display: none; }
+  .settings-modal .settings-foot-dirty .settings-foot-status { flex-basis: 100%; }
+  .settings-modal .settings-foot-dirty > .button { flex: 1; order: 0; margin: 0; }
+}

@@ -9,7 +9,7 @@ import { attentionChanged } from "./attention-memo";
 import { unroutedConflicts } from "./decisions";
 import { askedBy } from "./asked-by";
 import { allBatons, batonById, batonOfPath, batonSummaryField, closeBaton, createBaton, extendBudget, handoffTo, keepLink, keptLinks, linkTimes, liveLinkCount, nameOf, namesOf, offerTo, revokeCurrent, rotateLink, sessionPathOf, setAbilities, setHiddenFromOwner, takeBack, withdrawOffer } from "./baton";
-import { readBatonSettings } from "./baton-settings";
+import { batonInForce } from "./baton-settings";
 import { waitDismissed } from "./needs-you-dismissed";
 import { sessionSeesImages } from "./baton-images";
 import { BusyError } from "./chat-handle";
@@ -782,7 +782,7 @@ export function registerOrgRoutes(app: Hono<any>): void {
       const hit = path ? batonOfPath(path) : null;
       if (!hit) return c.json({ error: "Not a baton session" }, 404);
       // Photos are on but this model can't see them: the strip says people get no attach button (§app.baton/images).
-      const noPhotos = readBatonSettings().photos.enabled && !(await sessionSeesImages(hit.row, hit.dir).catch(() => false));
+      const noPhotos = batonInForce()["organizations.photos"].value && !(await sessionSeesImages(hit.row, hit.dir).catch(() => false));
       return c.json({ ...batonInfo(hit.row), ...(noPhotos ? { noPhotos: true } : {}) });
     }),
   );

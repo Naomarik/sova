@@ -20,10 +20,14 @@ This extension fills in, for every model of such a provider:
 - for `ollama-cloud` only, models Ollama Cloud's list names that `models.json` lacks are added
   (below).
 
+- for `ollama-cloud` only, `maxTokens` (the output limit) from models.dev's `limit.output` when
+  the model's `models.json` entry states none (pi's default for that is 16,384), re-read at every
+  check (below).
+
 Everything else of a model (provider compat such as `supportsDeveloperRole: false`, windows,
-costs) is what pi composed from `models.json`. A `reasoning`, `thinkingLevelMap` or
-`compat.supportsReasoningEffort` written on a model's own entry wins, and `modelOverrides` still
-apply last. Built-in providers are never touched.
+costs) is what pi composed from `models.json`. A `reasoning`, `thinkingLevelMap`,
+`compat.supportsReasoningEffort` or `maxTokens` written on a model's own entry wins, and
+`modelOverrides` still apply last. Built-in providers are never touched.
 
 ## Cache and network
 
@@ -49,7 +53,14 @@ A listed model that `models.json` lacks is recorded under the provider's `discov
 first-seen time, context size (Ollama's `model_info.*.context_length`, else models.dev's
 `limit.context`), output limit (models.dev's `limit.output`, else 32,768) and image support (the
 `vision` capability). One that doesn't complete text is never added; one whose context size no source
-gives waits for a later check. The check's outcome (when, what's new, what's newly retired, or why it
+gives waits for a later check.
+
+Every check also reads models.dev, even when nothing is new, and re-reads the limits: a discovered
+model keeps its first-seen time and takes Ollama's context size (else models.dev's) and models.dev's
+output limit, and each `models.json` model models.dev lists has its output limit kept under the
+provider's `outputLimits`. A model models.dev doesn't list, or a check that can't read it, keeps the
+last values. So a model that joined on the 32,768 stand-in gets its real limit at the next check
+(or Check Now), and every process registers it again. The check's outcome (when, what's new, what's newly retired, or why it
 failed and when it retries) is kept under `checks`. A failed check keeps the last list.
 
 Every process registers the discovered models beside `models.json`'s, named `<id> (Ollama Cloud)`,

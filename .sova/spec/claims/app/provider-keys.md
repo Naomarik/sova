@@ -1,13 +1,14 @@
 # §app/provider-keys — Provider keys in Settings → Accounts
 > Part of the Sova design spec · [overview](../design/overview.md)
 
-Settings → Accounts has one tab per provider: **Claude**, **OpenAI**, **Antigravity** (only while
+Settings → Accounts is one page with a part per provider (§app.provider-keys/tabs; where the spec
+speaks of a provider's tab in Accounts, it is that provider's part): **Claude**, **OpenAI**, **Antigravity** (only while
 its Experimental switch is on: no key, a status of Google's own program and its usage,
-§app.antigravity-provider/sign-in), **Ollama Cloud**, **DeepSeek**, **Z.ai**, **Fireworks** and **Other provider**. Each tab answers one question: can Sova's chats
-use this provider here, and with which key or sign-in. The Claude tab keeps the Claude logins
-(§app.claude-logins/accounts-tab) and the OpenAI tab the ChatGPT subscription sign-in
+§app.antigravity-provider/sign-in), **Ollama Cloud**, **DeepSeek**, **Z.ai**, **Fireworks** and **Other provider**. Each part answers one question: can Sova's chats
+use this provider here, and with which key or sign-in. The Claude part keeps the Claude logins
+(§app.claude-logins/accounts-tab) and the OpenAI part the ChatGPT subscription sign-in
 (§app.openai-login/section), unchanged, each with a pay-as-you-go API key below them
-(§app.provider-keys/pay-as-you-go). The other five are key tabs (§app.provider-keys/key-tab).
+(§app.provider-keys/pay-as-you-go). The other five are key parts (§app.provider-keys/key-tab).
 
 A key lives where pi keeps it, pi's `auth.json` in the agent dir, as the provider's API key, so
 every chat, worker and the TUI use it, and the mesh shares it with the computers that get logins
@@ -16,19 +17,31 @@ read back only in a browser on this computer (§app.provider-keys/show-copy), an
 everywhere it went (§app.provider-keys/remove). Only the person's own clicks in the page save,
 show or remove one (§app.provider-keys/your-click).
 
-## §app.provider-keys/tabs — The provider tabs
+## §app.provider-keys/tabs — The provider parts
 
-- Accounts opens a row of provider tabs above its panel, in the order Claude, OpenAI,
-  Antigravity (only while Settings → Experimental's Antigravity (Google) switch is saved on,
-  §app.antigravity-provider/sign-in), Ollama Cloud, DeepSeek, Z.ai, Fireworks, Other provider. Each tab carries its status mark: the status chip's tone
-  (§app.provider-keys/key-tab) as a small dot, and for Claude and OpenAI their sign-ins' standing;
-  the tab's accessible name says it in words ("DeepSeek: Connected").
-- On a phone (the folded sheet) the tabs are one row that scrolls sideways under a swipe, never
-  wrapping, each with its status mark; the open tab scrolls into view.
-- Accounts opens on the provider tab last open in this browser (Claude the first time).
+- Accounts is one page with a part per provider, in the order Claude, OpenAI, Antigravity (only while
+  Settings → Experimental's Antigravity (Google) switch is saved on, §app.antigravity-provider/sign-in:
+  while it is off or not read yet there is no Antigravity part and no mark for it), Ollama Cloud,
+  DeepSeek, Z.ai, Fireworks, Other provider. Each part is closed to one line: a twisty, the
+  provider's name and its status mark, the status chip's tone (§app.provider-keys/key-tab) as a small
+  dot with its word, and for Claude and OpenAI their sign-ins' standing; its accessible name says it
+  in words ("DeepSeek: Connected"). One part is open at a time: opening one closes the other.
+- The parts are drawn at once, while the screen is still reading, and can be opened then; their
+  status marks come once the read has answered. Opening parts while the reads run asks nothing twice:
+  each of Accounts' reads goes once, and a part adds only a read of its own (OpenAI's sign-in).
+- A part's contents load when it is first opened and stay once seen, so closing a part or opening
+  another never drops a sign-in in progress; only leaving Accounts or closing Settings ends it. When a part closes, a key
+  shown with Show hides (§app.provider-keys/show-copy), a key typed but not saved is dropped, never
+  sent, and the part's key errors clear.
+- On a phone (the folded sheet) the parts stack in one column, each closed line a 44px target, and
+  the page never scrolls sideways.
+- Accounts opens on the part last opened by hand in this browser (Claude the first time); opening a
+  part by hand remembers it, a link never does.
 - `#/settings/accounts/<provider>` (`claude`, `openai`, `antigravity`, `ollama-cloud`, `deepseek`, `zai`,
-  `fireworks`, `other`) opens Settings at Accounts on that tab, as `#/settings/<tab>` does
-  (§app.settings-dialog/outreach). The Mesh page's Claude login line opens the Claude tab.
+  `fireworks`, `other`) opens Settings at Accounts with that part open and scrolled into view, also
+  while Accounts is already open, as `#/settings/<tab>` does (§app.settings-dialog/outreach); a link to
+  Antigravity while its switch is off opens Claude's part. The Mesh page's Claude login line opens
+  the Claude part.
 
 ## §app.provider-keys/key-tab — A key tab
 

@@ -9,7 +9,7 @@ import type { DefaultChord } from "../../shared/key-defaults";
 import { cleanSetName, MAX_SETS, type KeyboardSet, type KeyboardSets } from "../../shared/keyboard-sets";
 import { cleanDefault, type KeyGroup, type KeyId, type KeyRow } from "../commands/keys";
 import { browserUses, chordForSystem, chordsClash, findConflicts, firesInTextEntry, formatChord, movesCaret, normalizeChord, optionTypesInField, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
-import { activeSet, activeSetId, chordIn, has, isFrozen, isRecord, keyboardSets, keysReadOnly, RELEASE, releaseDefault, rowOf, saveWithUndo, type Release } from "./keyboard-sets";
+import { activeSet, activeSetId, chordIn, has, isFrozen, isRecord, keysReadOnly, RELEASE, releaseDefault, rowOf, type Release } from "./keyboard-sets";
 import { readKey, writeKey } from "./storage-keys";
 import { keyPlatform } from "./type-anywhere";
 
@@ -251,6 +251,21 @@ export function clashSentence(r: Extract<Recording, { kind: "clash" }>, set: Key
   return same ? `${key} is ${list}.` : `${key} clashes with ${list}: one key starts the other.`;
 }
 
+/**
+ * What Settings → Keyboard asks before it saves a judged key, above Use It Anyway (or Reset Anyway), Swap Keys or Use It
+ * Here: the warning of a key this system's browser or the system keeps, or the clash, its warning and what taking it
+ * does (`current`: the row's key now, which Swap gives the other row). Null: nothing to ask. Settings' declaration of
+ * the keys names this as the words it asks in (shared/settings/keyboard.ts).
+ */
+export function recordingQuestion(rec: Recording, set: KeyboardSet, current: string | null, mac: boolean = keyPlatform.mac, release: Release = RELEASE): string | null {
+  if (rec.kind === "ok") return rec.warn ?? null;
+  if (rec.kind !== "clash") return null;
+  const then = rec.swaps
+    ? `Swap, and ${rec.others[0]!.label} takes ${formatChord(current, mac)}.`
+    : `Use it here, and ${rec.others.length === 1 ? rec.others[0]!.label : "those"} lose${rec.others.length === 1 ? "s" : ""} ${rec.others.length === 1 ? "its key" : "their keys"}.`;
+  return `${clashSentence(rec, set, mac, release)} ${rec.warn ? `${rec.warn} ` : ""}${then}`;
+}
+
 // ---- edits (pure: each returns a new document, or the refusal's sentence) ----
 
 type Edit = { doc: KeyboardSets } | { error: string };
@@ -369,13 +384,6 @@ export function keepKey(doc: KeyboardSets, setId: string, id: KeyId, mac: boolea
     doesn't have stays, where no key of these takes it. */
 export const resetAllKeys = (doc: KeyboardSets, setId: string, release: Release = RELEASE): KeyboardSets =>
   editKeys(doc, setId, release, (s) => ({ ...s, defaults: { ...s.defaults, ...allDefaults(release) }, overrides: {} }));
-
-/** resetAllKeys on the sets this page shows, saved; then Undo is on offer (keyboard-sets undoReset). */
-export async function resetAllSaved(setId: string): Promise<void> {
-  const d = keyboardSets();
-  const before = d?.sets.find((s) => s.id === setId);
-  if (d && before) await saveWithUndo(resetAllKeys(d, setId), before);
-}
 
 /** Whether Reset All Keys would change the set, on either system. */
 export const canResetAll = (set: KeyboardSet, release: Release = RELEASE): boolean =>

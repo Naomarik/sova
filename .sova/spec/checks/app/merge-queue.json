@@ -203,5 +203,650 @@
       }
     ],
     "note": "12 landed-draft queue scenarios and draft capture integration passed"
+  },
+  "§app.merge-queue/scan-setting": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "a3aa80d2ed6251ee55a481ca10397e4adc73d7e5a46eb625dfcd26901b508828",
+    "wordsSha256": "b2a0fb5e63422ae8c47bafb18212d823472fcfa973953338e0eeddc59727e7ce",
+    "files": [
+      {
+        "path": "scripts/merge-checks/leak-scan.mjs",
+        "state": "present",
+        "sha256": "de11ed20dcfeefb546290228f4795a5cd7ac04f7c513f08e77805db31b82db7a"
+      },
+      {
+        "path": "server/merge-queue/checks.ts",
+        "state": "present",
+        "sha256": "5f8e73bbf88fa9020ebfb0fd5bee7673cf8fc79ef277c481de6961aaf81b0246"
+      },
+      {
+        "path": "server/merge-queue/contract.ts",
+        "state": "present",
+        "sha256": "db9816b94cd5e066fdfff2c481b063256a7e823411202c6f6c85e2725543da9d"
+      },
+      {
+        "path": "server/merge-queue/names-step.ts",
+        "state": "present",
+        "sha256": "9b179fea3b9b5b75287cad85d3b95d55a0551901ac140d7c00598539dfa37c45"
+      },
+      {
+        "path": "server/merge-queue/plan.ts",
+        "state": "present",
+        "sha256": "6eedf7189b680b0db9b052da33c90bf30cf2de28ea3278c28f5dbb9a2a4a1166"
+      },
+      {
+        "path": "server/merge-queue/publish.ts",
+        "state": "present",
+        "sha256": "dfa8f376345034b4c8af82fef2ba6113d24778b70d9a936137c4e11d6a2f9b8f"
+      },
+      {
+        "path": "server/merge-queue/queue-settings.test.ts",
+        "state": "present",
+        "sha256": "a39517144b0b2290530f5f6be8f1f4bcc728e186a4a70b16af2a531d6dd312f6"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/routes.ts",
+        "state": "present",
+        "sha256": "7cf322d630cd83fd78ad4cc3bcc5b67cce22f219a5f1b591588918d43df7b03a"
+      },
+      {
+        "path": "server/merge-queue/run.ts",
+        "state": "present",
+        "sha256": "7a9f7b82ea947e69b532bf46f413b5c6b68315c387c7cfd11ded3dcfe639ffcc"
+      },
+      {
+        "path": "server/merge-queue/scan-level.integration.test.ts",
+        "state": "present",
+        "sha256": "28a466039e82c14f44a66aab1c6125401039be931fc0ac98bf4e9ebd72cbccb7"
+      },
+      {
+        "path": "server/merge-queue/scan-level.test.ts",
+        "state": "present",
+        "sha256": "d013dcd14727672eeb6974937b913ef5579647bf705d301c983c518b2ea844ed"
+      },
+      {
+        "path": "server/merge-queue/scan-level.ts",
+        "state": "present",
+        "sha256": "ce927c8f4c84ff0962c39cddf8197e176e83e29b3d42034bda4988fd13abaf54"
+      },
+      {
+        "path": "server/merge-queue/scan-routes.ts",
+        "state": "present",
+        "sha256": "6dfacd414ce1842628a5a3db2983727ee0942545b5fe6e68dff03458e59cfb7e"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d"
+      },
+      {
+        "path": "server/merge-queue/settings-routes.ts",
+        "state": "present",
+        "sha256": "283dd579c37c050a7d8d36f65dbca92047b21b0e5199c3898d8d7d7339a9993e"
+      },
+      {
+        "path": "server/merge-queue/settings.ts",
+        "state": "present",
+        "sha256": "fb3d5c4584123b8628ef284b9eacf6427414b76e77301ca5f7431203377d8770"
+      },
+      {
+        "path": "server/merge-queue/setup-map.ts",
+        "state": "present",
+        "sha256": "c87b3a687dc96a45523d483fe1c0f22b0bec65d2b1debf559bac9fab18576f67"
+      },
+      {
+        "path": "server/merge-queue/strategy-run.ts",
+        "state": "present",
+        "sha256": "f87bead23f40679d9481285b75401d266efbaa17566636b39088dd5c8e4b1f64"
+      },
+      {
+        "path": "server/project-services/release.test.ts",
+        "state": "present",
+        "sha256": "fd72bebec849fe6d890891051f9a22cd486348010baa41979bb24ff4a09085b6"
+      },
+      {
+        "path": "server/project-services/release.ts",
+        "state": "present",
+        "sha256": "e04db5dd4238c43e4274e13eb1a12df819dd7502d3a4b97ac5203fa8b609f8e3"
+      },
+      {
+        "path": "server/project-settings.test.ts",
+        "state": "present",
+        "sha256": "bac598e54146d6aac61b077c97ac9d2dcc8f0a4b5a33a7de5441256da7adfaf5"
+      },
+      {
+        "path": "server/project-settings.ts",
+        "state": "present",
+        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
+      },
+      {
+        "path": "shared/commands/projects.ts",
+        "state": "present",
+        "sha256": "3a9d221d2bf877b948555eabc995caf27e5973df545b7a543ca34f5024ea40e6"
+      },
+      {
+        "path": "shared/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "b18d96b560b5d2da8c0f8c205143f86c923fca7c8a06a79b9fd5f9c7d139168c"
+      },
+      {
+        "path": "shared/merge-queue-setup-map.ts",
+        "state": "present",
+        "sha256": "4c371ce00631eaad3b8ce9ca842c5bfdb11fad5a01f828cca0a72b342945b4aa"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "shared/project-contract.ts",
+        "state": "present",
+        "sha256": "16dd17ed00349ac0ca72758a02499f3780f332beca3bc754df1f956ac09892c4"
+      },
+      {
+        "path": "src/components/MergeQueueFieldEditors.tsx",
+        "state": "present",
+        "sha256": "e68e444d53160a6dc98b060f043a60653f56de68dffe09c0a81e2bd13dc56949"
+      },
+      {
+        "path": "src/components/MergeQueueKeepItChoice.tsx",
+        "state": "present",
+        "sha256": "9cbf3974774e69e2dd4b4bc405f791d61162da40645d41277a4cd5ac1cb54641"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "src/lib/merge-queue-requests-client.ts",
+        "state": "present",
+        "sha256": "904b194c01acbf5b864abc2a538d094ba3631317b430d75747bc2cc864632ccf"
+      },
+      {
+        "path": "src/lib/merge-queue-scan.test.ts",
+        "state": "present",
+        "sha256": "ae64d3ef880bd1fa35efa8e9d2cd31217f17e5a788cccd80b172fdcde99bb8ab"
+      },
+      {
+        "path": "src/lib/merge-queue-scan.ts",
+        "state": "present",
+        "sha256": "ddd59f79040e698d783275c4253e3810a357aebe368ef63755397586f61986da"
+      },
+      {
+        "path": "src/lib/pipeline.test.ts",
+        "state": "present",
+        "sha256": "500856569507aae9687b6d755ad9d41232e3cf2cf32b08eb4afed84c82a35080"
+      },
+      {
+        "path": "src/lib/pipeline.ts",
+        "state": "present",
+        "sha256": "657f0da6e9c851ab1e35e43d6c167615581ac0635dd39e298513744e662c0241"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-merge-queue.md."
+  },
+  "§app.merge-queue/settings": {
+    "by": "the user (Land)",
+    "at": "2026-12-21T01:20:27.397Z",
+    "commit": "990b36c86e71cea96e41cab624e68120e6181282",
+    "recordSha": "41f2120dedc4d179d71e9336d4f622bb7cd7a3c2c2dc0efe5cf47ef62ba83030",
+    "wordsSha256": "57533d44f0e10ad63a1aa45eb0ec0d1e2e22464165d2c096d4a53d5cc1422e61",
+    "files": [
+      {
+        "path": "server/forms-merge-queue-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "dbdf5f3b76d7d305267337cde528ee8ed6a18eb6808f1e3e11c047aea9797e6d"
+      },
+      {
+        "path": "server/merge-queue/queue-settings.test.ts",
+        "state": "present",
+        "sha256": "a39517144b0b2290530f5f6be8f1f4bcc728e186a4a70b16af2a531d6dd312f6"
+      },
+      {
+        "path": "server/merge-queue/routes.ts",
+        "state": "present",
+        "sha256": "7cf322d630cd83fd78ad4cc3bcc5b67cce22f219a5f1b591588918d43df7b03a"
+      },
+      {
+        "path": "server/merge-queue/scan-routes.ts",
+        "state": "present",
+        "sha256": "6dfacd414ce1842628a5a3db2983727ee0942545b5fe6e68dff03458e59cfb7e"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.test.ts",
+        "state": "present",
+        "sha256": "605a89c78a6dd7ee39468a8c1f0bc478b43b15227f1a50f5fb102b14422110c2"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d"
+      },
+      {
+        "path": "server/merge-queue/settings-routes.test.ts",
+        "state": "present",
+        "sha256": "d8983650c41d674f7eec73e45dbc7fd594dd942624976a658d520830896a7573"
+      },
+      {
+        "path": "server/merge-queue/settings-routes.ts",
+        "state": "present",
+        "sha256": "283dd579c37c050a7d8d36f65dbca92047b21b0e5199c3898d8d7d7339a9993e"
+      },
+      {
+        "path": "server/merge-queue/settings.ts",
+        "state": "present",
+        "sha256": "fb3d5c4584123b8628ef284b9eacf6427414b76e77301ca5f7431203377d8770"
+      },
+      {
+        "path": "server/merge-queue/view.ts",
+        "state": "present",
+        "sha256": "50524567f9245f21a75faba3c920347dba82f253722539023c569947b0d4e455"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
+      },
+      {
+        "path": "shared/commands/projects.ts",
+        "state": "present",
+        "sha256": "3a9d221d2bf877b948555eabc995caf27e5973df545b7a543ca34f5024ea40e6"
+      },
+      {
+        "path": "shared/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "b18d96b560b5d2da8c0f8c205143f86c923fca7c8a06a79b9fd5f9c7d139168c"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "f34898e9232ce82f51e53a2bacd1fce24a69c3bcf7112bb0c8fc3cf9720e0487"
+      },
+      {
+        "path": "src/components/MergeQueueBits.tsx",
+        "state": "present",
+        "sha256": "16b1c500ab587307a94ae1d07baf1400be6c7e6a4e34edb02136c180f10e1344"
+      },
+      {
+        "path": "src/components/MergeQueueClickParts.tsx",
+        "state": "present",
+        "sha256": "6ee4ed42b10b4c5becc6345623e16f2bc9ec3abce55cc0600223df08d0cb08d7"
+      },
+      {
+        "path": "src/components/MergeQueueControls.tsx",
+        "state": "present",
+        "sha256": "43897c5c973466cd0cc834973ccd1ee53164a1d0294a71aed0dd25d7530d6839"
+      },
+      {
+        "path": "src/components/MergeQueueFieldEditors.tsx",
+        "state": "present",
+        "sha256": "e68e444d53160a6dc98b060f043a60653f56de68dffe09c0a81e2bd13dc56949"
+      },
+      {
+        "path": "src/components/MergeQueueKeepItChoice.tsx",
+        "state": "present",
+        "sha256": "9cbf3974774e69e2dd4b4bc405f791d61162da40645d41277a4cd5ac1cb54641"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/settings/MergeQueueSettings.css",
+        "state": "present",
+        "sha256": "2554b8c2444f98fee7f08a2da0e8d1e783aa7264c419d2b79dc14f393b6e79be"
+      },
+      {
+        "path": "src/components/settings/MergeQueueSummary.tsx",
+        "state": "present",
+        "sha256": "35c91cb093645f3f5aefd74a4e0ff1419cd1cd173f4cd6542848784277134fa1"
+      },
+      {
+        "path": "src/components/settings/QueueSwitch.tsx",
+        "state": "present",
+        "sha256": "62a489aa76e82221acdea090cfe395051dc047b4b2e8f2f6e0642210ed5c7b87"
+      },
+      {
+        "path": "src/lib/merge-queue-keys.ts",
+        "state": "present",
+        "sha256": "f28cf9f8e6383a03c5c5cdbc6cfabdc6449afa92d24aa085b7114c7a731c9299"
+      },
+      {
+        "path": "src/lib/merge-queue-live.ts",
+        "state": "present",
+        "sha256": "f8c74b97c83c3a0b9c23daee00069ac3605321c2bd5f8c3e355ba9c1b7c4b472"
+      },
+      {
+        "path": "src/lib/merge-queue-requests-client.ts",
+        "state": "present",
+        "sha256": "904b194c01acbf5b864abc2a538d094ba3631317b430d75747bc2cc864632ccf"
+      },
+      {
+        "path": "src/lib/merge-queue-route.ts",
+        "state": "present",
+        "sha256": "2550df4d5f1be32eb4dddc7014d82ddebefd282dcef41b4de94f1eaed7c371e4"
+      },
+      {
+        "path": "src/lib/merge-queue-scan.test.ts",
+        "state": "present",
+        "sha256": "ae64d3ef880bd1fa35efa8e9d2cd31217f17e5a788cccd80b172fdcde99bb8ab"
+      },
+      {
+        "path": "src/lib/merge-queue-scan.ts",
+        "state": "present",
+        "sha256": "ddd59f79040e698d783275c4253e3810a357aebe368ef63755397586f61986da"
+      },
+      {
+        "path": "src/lib/merge-queue-screen.ts",
+        "state": "present",
+        "sha256": "54d990a11b33a7d5cb84136dd8277a3ddef97dd5c01d0d81b9b77b720f3936d5"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.test.ts",
+        "state": "present",
+        "sha256": "396c7d614c472fa9ed882a4a6cb3460df8543661126c6ff5c9c834001d8eda0f"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "5c9b6210f23bb22c09a4cd7bf35a2b5e57f4d2e80106de263a54399ddd8226de"
+      },
+      {
+        "path": "src/lib/merge-queue-state-lazy.ts",
+        "state": "present",
+        "sha256": "5f6ad843bc8cffccd24b4d7b300b034aecba5a3f7b5f707bff1e693f328290ef"
+      },
+      {
+        "path": "src/lib/merge-queue-state.ts",
+        "state": "present",
+        "sha256": "84c343209cacf065204895815747679659ca125359c4bcca8d04d947369384ae"
+      },
+      {
+        "path": "src/lib/merge-queue-words.ts",
+        "state": "present",
+        "sha256": "5b6b2529b026f9eb630d3a0ce1369dea3ae9bfa9a0ca800a8e71e2a219192e84"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/merge-queue.ts",
+        "state": "present",
+        "sha256": "f0c15ad9071e861612045d00084a4a035a961ef7b32ff500f34387016871e031"
+      }
+    ],
+    "note": "Chrome measured the project picker and landing cards at wide, medium, and phone sizes, both with and without proposed changes. Merge Queue settings and save tests passed."
+  },
+  "§app.merge-queue/settings-save": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "a911452813132456c5ca12d59c7981f39fb4e82b8e38b8763c9b987566620652",
+    "wordsSha256": "3e6be4d86eb82d1877b3f70735fae1ce8cc071239cc4b09b5fa696df711476a7",
+    "files": [
+      {
+        "path": "server/merge-queue/queue-settings.test.ts",
+        "state": "present",
+        "sha256": "a39517144b0b2290530f5f6be8f1f4bcc728e186a4a70b16af2a531d6dd312f6"
+      },
+      {
+        "path": "server/merge-queue/queue.test.ts",
+        "state": "present",
+        "sha256": "945e5470e5dca8e890a2bb5857ede9c260955ad40860fe07a148f115bcd55c6d"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/scan-routes.ts",
+        "state": "present",
+        "sha256": "6dfacd414ce1842628a5a3db2983727ee0942545b5fe6e68dff03458e59cfb7e"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.test.ts",
+        "state": "present",
+        "sha256": "605a89c78a6dd7ee39468a8c1f0bc478b43b15227f1a50f5fb102b14422110c2"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d"
+      },
+      {
+        "path": "server/merge-queue/settings-routes.ts",
+        "state": "present",
+        "sha256": "283dd579c37c050a7d8d36f65dbca92047b21b0e5199c3898d8d7d7339a9993e"
+      },
+      {
+        "path": "server/merge-queue/store.ts",
+        "state": "present",
+        "sha256": "2ce4162aba65a5541afd99a3bb4ebed8e2929678bf5dbccd8df3e8333cfa4bca"
+      },
+      {
+        "path": "server/merge-queue/strategy-run.test.ts",
+        "state": "present",
+        "sha256": "d3bebdf90f1ab4bdca16477d9420eafe4d6d111da571b1ab58871f1dd958cc5e"
+      },
+      {
+        "path": "server/merge-queue/strategy-run.ts",
+        "state": "present",
+        "sha256": "f87bead23f40679d9481285b75401d266efbaa17566636b39088dd5c8e4b1f64"
+      },
+      {
+        "path": "shared/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "b18d96b560b5d2da8c0f8c205143f86c923fca7c8a06a79b9fd5f9c7d139168c"
+      },
+      {
+        "path": "src/components/MergeQueueKeepItChoice.tsx",
+        "state": "present",
+        "sha256": "9cbf3974774e69e2dd4b4bc405f791d61162da40645d41277a4cd5ac1cb54641"
+      },
+      {
+        "path": "src/components/MergeQueueProposed.tsx",
+        "state": "present",
+        "sha256": "aa5f7837b8d18708969401bf4676c788d28e6ac1077b9767a94f5efe38e31290"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/merge-queue-actions.ts",
+        "state": "present",
+        "sha256": "d43a453ef01ba0355ebf74f87f59143d0fa445313cf708c528a06aa0d3ed119f"
+      },
+      {
+        "path": "src/lib/merge-queue-change.ts",
+        "state": "present",
+        "sha256": "00543d9a0f2b461f00790c6f53f3f0cccb5b60a43f706dd0f7f8e55821012ab3"
+      },
+      {
+        "path": "src/lib/merge-queue-diff.ts",
+        "state": "present",
+        "sha256": "6353744019d020727c4a1af47bd66d38fcebdd6827610b0b2000211b9938204f"
+      },
+      {
+        "path": "src/lib/merge-queue-form.ts",
+        "state": "present",
+        "sha256": "e79665d84721f88c770a3fe5fdd3689f19db3091b7fd5e0595946018da26cc9e"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.test.ts",
+        "state": "present",
+        "sha256": "396c7d614c472fa9ed882a4a6cb3460df8543661126c6ff5c9c834001d8eda0f"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "5c9b6210f23bb22c09a4cd7bf35a2b5e57f4d2e80106de263a54399ddd8226de"
+      },
+      {
+        "path": "src/lib/merge-queue-writes.ts",
+        "state": "present",
+        "sha256": "1493b6b60f37148cd38b03dc35d0abe6d04217618e1c6ff91151dfaeb61a178c"
+      },
+      {
+        "path": "src/lib/settings-draft.ts",
+        "state": "present",
+        "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
+      }
+    ],
+    "note": "Proposed changes shows only while something is staged, waiting or failed, or a save just reported; checked against src/components/MergeQueueProposed.tsx and src/lib/settings-pages/merge-queue.ts at 1c6450662; user decision q2 recorded; review screen-merge-queue.md."
+  },
+  "§app.merge-queue/strategies": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "bf7b591e1a49be9cdd07ebe0f51f5c14cb3269b7afa1fa46a135d679ca86312c",
+    "wordsSha256": "7bab82a1136775f4cb0b2cc2d51b841471fb8b1d6fcadef9e40c1ccf76a7d0c3",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "d6096cd6a71c5e3521cf1e272e6e766d76b6e694e249deb0145a1775c0ac59a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.ts",
+        "state": "present",
+        "sha256": "1251af2169e114efab1ae7edb005b0bb655193e12fe27176adb1aad64b8ece9e"
+      },
+      {
+        "path": "server/merge-queue/checks.test.ts",
+        "state": "present",
+        "sha256": "927c8165bcc1b4835dd754d43ee46a0940654bf4be73b744a0edba559f68bf66"
+      },
+      {
+        "path": "server/merge-queue/hosts/repo.ts",
+        "state": "present",
+        "sha256": "40c1bf3f363ad9adde9afa7fd58d81b164b76d4bc172302dd070d601cc1a16bb"
+      },
+      {
+        "path": "server/merge-queue/hosts/types.ts",
+        "state": "present",
+        "sha256": "5642017d83bb8dc35d674fe90eb9e6cd50b99b85c71a82cd9db4c06be28312de"
+      },
+      {
+        "path": "server/merge-queue/ingest.ts",
+        "state": "present",
+        "sha256": "f0ae142dc44b8eac6f4e8c36d2fb0f6adb6c5d5de33c18f7cda2ab811c48f477"
+      },
+      {
+        "path": "server/merge-queue/queue-land-how.test.ts",
+        "state": "present",
+        "sha256": "8ed5f742861ea04d7d01bb31b70bdc759edd4f3fac76191db412a7261f345db0"
+      },
+      {
+        "path": "server/merge-queue/queue-requests.test.ts",
+        "state": "present",
+        "sha256": "139def9d432ae144b48007b0298f5467d268f8214c9393739056f6260890a716"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/routes-landing.test.ts",
+        "state": "present",
+        "sha256": "618fc5797dd68fb2d3d5df585ae92bdf0d2ef98e098a3ae89492d58657c1515e"
+      },
+      {
+        "path": "server/merge-queue/routes-landing.ts",
+        "state": "present",
+        "sha256": "f06fbe652390cab3079e062382776c4438e84a44fcfe921403e2687e3d351a47"
+      },
+      {
+        "path": "server/merge-queue/run.ts",
+        "state": "present",
+        "sha256": "7a9f7b82ea947e69b532bf46f413b5c6b68315c387c7cfd11ded3dcfe639ffcc"
+      },
+      {
+        "path": "server/merge-queue/scenarios-shapes.integration.test.ts",
+        "state": "present",
+        "sha256": "19e9203f4914ce35a9f48f30a7661bf4549840fbbdceb765b7292701decff480"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d"
+      },
+      {
+        "path": "server/merge-queue/strategy.ts",
+        "state": "present",
+        "sha256": "3cbc8235b8033369eca106358862ea9d787a4326be84580ac725393dc1d361f6"
+      },
+      {
+        "path": "server/project-services/release.test.ts",
+        "state": "present",
+        "sha256": "fd72bebec849fe6d890891051f9a22cd486348010baa41979bb24ff4a09085b6"
+      },
+      {
+        "path": "shared/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "b18d96b560b5d2da8c0f8c205143f86c923fca7c8a06a79b9fd5f9c7d139168c"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "src/components/MergeQueueFieldEditors.tsx",
+        "state": "present",
+        "sha256": "e68e444d53160a6dc98b060f043a60653f56de68dffe09c0a81e2bd13dc56949"
+      },
+      {
+        "path": "src/components/MergeQueueKeepItChoice.tsx",
+        "state": "present",
+        "sha256": "9cbf3974774e69e2dd4b4bc405f791d61162da40645d41277a4cd5ac1cb54641"
+      },
+      {
+        "path": "src/lib/merge-queue-requests-client.test.ts",
+        "state": "present",
+        "sha256": "3e255443b5b9440eb70660a1b01765d14d9f6bf32c510404d7012d4c60f9d313"
+      },
+      {
+        "path": "src/lib/merge-queue-requests-client.ts",
+        "state": "present",
+        "sha256": "904b194c01acbf5b864abc2a538d094ba3631317b430d75747bc2cc864632ccf"
+      }
+    ],
+    "note": "Foundation team prose for the user's decision q10 (Both): refused where picked, and a way in force origin can't serve never traps the file; checked against server/merge-queue at 1c6450662, tests server/merge-queue/queue-land-how.test.ts and queue-requests.test.ts; review screen-merge-queue.md."
   }
 }

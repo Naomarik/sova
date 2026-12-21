@@ -243,7 +243,12 @@
       "src/components/form/index.tsx",
       "src/components/OpensAt.tsx",
       "src/lib/settings-forms-roundtrip.test.ts",
-      "src/app.css"
+      "src/app.css",
+      "src/components/MeshResyncAction.tsx",
+      "src/lib/mesh-resync-action.ts",
+      "src/lib/public-links-draft.ts",
+      "src/lib/public-links-parts.ts",
+      "src/lib/settings/pages/public-links.ts"
     ],
     "agreed": {
       "by": "user",

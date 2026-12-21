@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SETTINGS_TABS } from "./settings-nav";
 import type { TranscriptItem } from "../../shared/protocol";
 import { resultDetails } from "./message";
 import { applyCardCall, type CardDetails } from "../../shared/overseer-card";
@@ -74,6 +75,16 @@ test("navigate targets: routes and settings only, never an arbitrary URL", () =>
   assert.equal(settingsTarget("settings:modes/spec"), null, "Modes is no longer a tab, and has no alias");
   assert.equal(settingsTarget("settings:nope"), null);
   assert.equal(settingsTarget("#/usage"), null);
+});
+
+test("every Settings tab the Overseer may name opens that tab, hyphenated ones too", () => {
+  // server/overseer-tools.ts answers `settings:<tab>` for any of SETTINGS_TABS (Merge Queue, MCP Servers, Public links among them).
+  for (const tab of SETTINGS_TABS) {
+    assert.deepEqual(settingsTarget(`settings:${tab}`), { tab, section: null }, tab);
+    assert.deepEqual(settingsTarget(`settings:${tab}/spec`), { tab, section: "spec" }, `${tab}/spec`);
+  }
+  assert.equal(settingsTarget("settings:-x"), null);
+  assert.equal(settingsTarget("settings:merge-queue/"), null);
 });
 
 test("only the tab that started the running turn owns it, for that turn only", () => {

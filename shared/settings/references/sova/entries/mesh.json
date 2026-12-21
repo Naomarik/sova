@@ -1,0 +1,148 @@
+{
+  "entries": [
+    {
+      "order": 25,
+      "id": "mesh.settings",
+      "index": "- mesh.settings: Mesh settings. Grant: More reaches your other computers.",
+      "reference": "Mesh settings (mesh.settings): This computer's name in the mesh, what syncs, and its front door.\nWhere: ~s/peers.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Mesh.\nPropose: {setting: \"sova\", id: \"mesh.settings\", value: any of {hostLabel, sync: {<category>: true|false}, frontDoor, frontDoorOrder, frontDoorExclude, serveUrl, loginKinds}}\nNeeds the person's approval: More reaches your other computers.\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Mesh settings",
+        "file": "~s/peers.json",
+        "summary": "This computer's name in the mesh, what syncs, and its front door.",
+        "value": "any of {hostLabel, sync: {<category>: true|false}, frontDoor, frontDoorOrder, frontDoorExclude, serveUrl, loginKinds}",
+        "grant": "More reaches your other computers.",
+        "sync": null,
+        "live": "at once",
+        "screen": "Settings → Mesh"
+      }
+    },
+    {
+      "order": 26,
+      "id": "mesh.peers",
+      "index": "- mesh.peers: Linked computers.",
+      "reference": "Linked computers (mesh.peers): The computers already linked: their names, order and addresses, or removing one, which ends its access at once. A computer keeps its identity; adding one is mesh.peer-add.\nWhere: ~s/peers.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the Mesh page, Hosts.\nPropose: {setting: \"sova\", id: \"mesh.peers\", value: the whole list: [{id, label?, priority?, url?, serveUrl?}]}\nNeeds the person's approval: never\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Linked computers",
+        "file": "~s/peers.json",
+        "summary": "The computers already linked: their names, order and addresses, or removing one, which ends its access at once. A computer keeps its identity; adding one is mesh.peer-add.",
+        "value": "the whole list: [{id, label?, priority?, url?, serveUrl?}]",
+        "grant": null,
+        "sync": null,
+        "live": "at once",
+        "screen": "the Mesh page, Hosts"
+      }
+    },
+    {
+      "order": 27,
+      "id": "mesh.peer-add",
+      "index": "- mesh.peer-add: Link a computer. Grant: That computer gets the access shown here.",
+      "reference": "Link a computer (mesh.peer-add): Link a computer on this tailnet. It starts the mesh if this is the first one. The other computer must link this one too, from its own Sova.\nWhere: ~s/peers.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the Mesh page, Hosts.\nPropose: {setting: \"sova\", id: \"mesh.peer-add\", value: {name: its tailnet name, id?, label?, preset: \"none\"|\"presence\"|\"sessions\"|\"full\"}}\nNeeds the person's approval: That computer gets the access shown here.\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Link a computer",
+        "file": "~s/peers.json",
+        "summary": "Link a computer on this tailnet. It starts the mesh if this is the first one. The other computer must link this one too, from its own Sova.",
+        "value": "{name: its tailnet name, id?, label?, preset: \"none\"|\"presence\"|\"sessions\"|\"full\"}",
+        "grant": "That computer gets the access shown here.",
+        "sync": null,
+        "live": "at once",
+        "screen": "the Mesh page, Hosts"
+      }
+    },
+    {
+      "order": 28,
+      "id": "mesh.access",
+      "index": "- mesh.access: What a computer may do here. Grant: That computer gets more reach into this one.",
+      "reference": "What a computer may do here (mesh.access): One linked computer's access to this one. `sessions` is shell-level: it can run anything here.\nWhere: ~s/mesh-access.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the Mesh page, Hosts.\nPropose: {setting: \"sova\", id: \"mesh.access\", value: {peer: its id, grant: {preset, caps?, logins?} | null}}\nNeeds the person's approval: That computer gets more reach into this one.\nShows: its next request.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "What a computer may do here",
+        "file": "~s/mesh-access.json",
+        "summary": "One linked computer's access to this one. `sessions` is shell-level: it can run anything here.",
+        "value": "{peer: its id, grant: {preset, caps?, logins?} | null}",
+        "grant": "That computer gets more reach into this one.",
+        "sync": null,
+        "live": "its next request",
+        "screen": "the Mesh page, Hosts"
+      }
+    },
+    {
+      "order": 29,
+      "id": "mesh.browser-access",
+      "index": "- mesh.browser-access: Browser access. Grant: That computer can be opened in a browser.",
+      "reference": "Browser access (mesh.browser-access): Whether a computer in the mesh has a browser address. It runs on this computer, or on a linked one that lets this one change its settings.\nWhere: ~s/peers.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the Mesh page, Mesh Details, Browser access.\nPropose: {setting: \"sova\", id: \"mesh.browser-access\", value: {host: a computer's id, on: true|false}}\nNeeds the person's approval: That computer can be opened in a browser.\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Browser access",
+        "file": "~s/peers.json",
+        "summary": "Whether a computer in the mesh has a browser address. It runs on this computer, or on a linked one that lets this one change its settings.",
+        "value": "{host: a computer's id, on: true|false}",
+        "grant": "That computer can be opened in a browser.",
+        "sync": null,
+        "live": "at once",
+        "screen": "the Mesh page, Mesh Details, Browser access"
+      }
+    },
+    {
+      "order": 30,
+      "id": "mesh.resync",
+      "index": "- mesh.resync: Resync. Grant: It runs that computer's resync recipe.",
+      "reference": "Resync (mesh.resync): Start the recipe kept for a linked computer, to bring it up to this build. Its recipe is mesh.resync-recipe.\nWhere: ~s/mesh-resync.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the session pane's host menu, Resync.\nPropose: {setting: \"sova\", id: \"mesh.resync\", value: {peer: its id}}\nNeeds the person's approval: It runs that computer's resync recipe.\nShows: at once, as a job on Settings → Mesh.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Resync",
+        "file": "~s/mesh-resync.json",
+        "summary": "Start the recipe kept for a linked computer, to bring it up to this build. Its recipe is mesh.resync-recipe.",
+        "value": "{peer: its id}",
+        "grant": "It runs that computer's resync recipe.",
+        "sync": null,
+        "live": "at once, as a job on Settings → Mesh",
+        "screen": "the session pane's host menu, Resync"
+      }
+    },
+    {
+      "order": 31,
+      "id": "mesh.resync-recipe",
+      "index": "- mesh.resync-recipe: Resync recipe. Grant: It changes how a build reaches that computer.",
+      "reference": "Resync recipe (mesh.resync-recipe): How a build reaches one linked computer: a kind and its arguments, never a shell command. Only this file: a recipe derived from a deploy script's local.env stays as it is, and a card neither reads nor shows that file.\nWhere: ~s/mesh-resync.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"mesh.resync-recipe\", value: {peer, recipe: {kind: \"vps\"|\"termux\", ssh?, sshPort?, args?: [...]} | null} (null removes it from the file)}\nNeeds the person's approval: It changes how a build reaches that computer.\nShows: next resync.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Resync recipe",
+        "file": "~s/mesh-resync.json",
+        "summary": "How a build reaches one linked computer: a kind and its arguments, never a shell command. Only this file: a recipe derived from a deploy script's local.env stays as it is, and a card neither reads nor shows that file.",
+        "value": "{peer, recipe: {kind: \"vps\"|\"termux\", ssh?, sshPort?, args?: [...]} | null} (null removes it from the file)",
+        "grant": "It changes how a build reaches that computer.",
+        "sync": null,
+        "live": "next resync",
+        "screen": null
+      }
+    },
+    {
+      "order": 32,
+      "id": "mesh.relay",
+      "index": "- mesh.relay: This computer as a relay. Grant: Paired computers can reach this one there.",
+      "reference": "This computer as a relay (mesh.relay): Where this computer listens for computers that dial out to it, on the local network. An internet relay stays on its screen.\nWhere: ~s/peers.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the Mesh page, Dial-out pairings.\nPropose: {setting: \"sova\", id: \"mesh.relay\", value: {host: one of this computer's addresses, port} or null}\nNeeds the person's approval: Paired computers can reach this one there.\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "This computer as a relay",
+        "file": "~s/peers.json",
+        "summary": "Where this computer listens for computers that dial out to it, on the local network. An internet relay stays on its screen.",
+        "value": "{host: one of this computer's addresses, port} or null",
+        "grant": "Paired computers can reach this one there.",
+        "sync": null,
+        "live": "at once",
+        "screen": "the Mesh page, Dial-out pairings"
+      }
+    },
+    {
+      "order": 33,
+      "id": "mesh.pairing",
+      "index": "- mesh.pairing: Pair a computer. Grant: That computer gets the access shown here.",
+      "reference": "Pair a computer (mesh.pairing): Pair a computer that isn't on the tailnet. The person types its fingerprint into the card's own field: it never goes through this chat, so never ask for it and never put it in value. Each computer does its half, in its own Sova.\nWhere: ~s/peers.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the Mesh page, Dial-out pairings.\nPropose: {setting: \"sova\", id: \"mesh.pairing\", value: {id, label?, role: \"dial\"|\"accept\", host?, port?, preset} (role dial: its relay's host and port)}\nNeeds the person's approval: That computer gets the access shown here.\nShows: at once.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Pair a computer",
+        "file": "~s/peers.json",
+        "summary": "Pair a computer that isn't on the tailnet. The person types its fingerprint into the card's own field: it never goes through this chat, so never ask for it and never put it in value. Each computer does its half, in its own Sova.",
+        "value": "{id, label?, role: \"dial\"|\"accept\", host?, port?, preset} (role dial: its relay's host and port)",
+        "grant": "That computer gets the access shown here.",
+        "sync": null,
+        "live": "at once",
+        "screen": "the Mesh page, Dial-out pairings"
+      }
+    }
+  ]
+}

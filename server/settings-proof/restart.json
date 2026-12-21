@@ -1,0 +1,28 @@
+{
+  "general": [],
+  "models": [],
+  "accounts": [],
+  "mcp-servers": [],
+  "search": [],
+  "extensions": [],
+  "alignment": [],
+  "profiles": [],
+  "overseer": [],
+  "notifications": [],
+  "decisions": [],
+  "summaries": [],
+  "memory": [],
+  "organizations": [],
+  "merge-queue": [],
+  "themes": [],
+  "keyboard": [],
+  "mesh": [],
+  "public-links": [
+    "public-links.account × public-links (server/share/tunnel/account-token.ts): the share tunnel's wiring follows saves only; Sova's start with no file stops the tunnel the route no longer wants (its settle) and wires it again",
+    "public-links.gateway × public-links (server/share/listener.ts): the share listener rebinds on a save's change event only; a file removed by hand reaches it at its next start",
+    "public-links.account × public-links (server/share/listener.ts): the share listener rebinds on a save's change event only; a file removed by hand reaches it at its next start"
+  ],
+  "outreach": [],
+  "voice": [],
+  "experimental": []
+}

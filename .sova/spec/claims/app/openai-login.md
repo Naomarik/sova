@@ -48,7 +48,10 @@ the tab opens and after every sign-in or sign-out:
 **Sign In** opens a panel under the row, "Sign in to OpenAI", like Claude's **Add a login**
 (§app.claude-logins/add-remove), and starts pi's sign-in for `openai-codex`, choosing the code
 route first. It speaks Sova's own words: no terminal menus, and nothing about a browser window
-opening by itself.
+opening by itself. Starting a sign-in brings the new step into view without pulling you back if
+that part of the page has scrolled away. The link and **Copy Link** share a line; copying takes
+the full address.
+On the browser route, a quiet **Cancel** sits beside the primary **Finish Sign-In** wherever the two fit.
 
 - **Starting:** "Starting OpenAI's sign-in…".
 - **The code:** a short code, the link to OpenAI's page (as a link, with **Copy Link**), "Open this

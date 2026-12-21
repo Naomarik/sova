@@ -306,7 +306,6 @@
       "shared/outreach.ts",
       "src/components/OutreachSettings.tsx",
       "src/lib/outreach.ts",
-      "src/lib/outreach.test.ts",
       "server/outreach-unit.test.ts",
       "server/outreach.test.ts",
       "server/outreach-test-fixtures.ts",
@@ -358,10 +357,9 @@
       "server/outreach/routes.ts",
       "server/outreach/whatsapp.ts",
       "shared/outreach.ts",
-      "src/components/SenderLink.tsx",
+      "src/lib/outreach-screen.ts",
       "src/lib/outreach.ts",
       "src/lib/qr.ts",
-      "src/lib/outreach.test.ts",
       "server/outreach-link.test.ts",
       "services/whatsapp/src/core.mjs"
     ],
@@ -382,7 +380,6 @@
       "shared/outreach.ts",
       "src/components/OutreachSettings.tsx",
       "src/lib/outreach.ts",
-      "src/lib/outreach.test.ts",
       "server/outreach-link.test.ts",
       "shared/outreach-limits.ts",
       "src/components/form/index.tsx"

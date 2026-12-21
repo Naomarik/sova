@@ -1,0 +1,52 @@
+{
+  "§mesh.front-door/config": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "6961c7b802b29e758bbdc7bd3480ac38988e476f54dd2ac42e9e36c1a54227ae",
+    "wordsSha256": "9d14c982ade1999167b73f39449bbebfc06df40fcfb9a8dd5c4f150cb1595c32",
+    "files": [
+      {
+        "path": "server/mesh/front-door.test.ts",
+        "state": "present",
+        "sha256": "1beff6521074e3aeb4cfd02f7d4f20f6268be38d51cd1af7b027dca7e7c1007d"
+      },
+      {
+        "path": "server/mesh/front-door.ts",
+        "state": "present",
+        "sha256": "1a19f23c574db730793a236bc936449514779c57a7edad6bce19f98394911f80"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "2358b8a008fed774cf8449ecd7eccb4280a368b7670b2b2907b31ada92772aff"
+      },
+      {
+        "path": "shared/mesh-local.ts",
+        "state": "present",
+        "sha256": "964cdf50f70c9d95be07c4a032820cbfb1287b6a4259a23fbfc97eaa1ec5a6da"
+      },
+      {
+        "path": "src/components/MeshView.tsx",
+        "state": "present",
+        "sha256": "cd44aa8cd2cedc1b7161670fbb4b16c43a22fcfb4db173bcea72b16531c10ab9"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/mesh-front-door.ts",
+        "state": "present",
+        "sha256": "55b75e677bcf28eff44bfd7a5c5070d152cd7743fef47e74a2280d4aa9b75b44"
+      },
+      {
+        "path": "src/mesh.css",
+        "state": "present",
+        "sha256": "2b6f9312f5f9ed749e466b0edd497ba3a75a0f37cd4391ebec5f0bd35348f706"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-mesh.md."
+  }
+}

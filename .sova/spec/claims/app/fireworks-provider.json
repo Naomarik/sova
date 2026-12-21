@@ -168,7 +168,8 @@
       "server/fireworks/command-key.integration.test.ts",
       "server/fireworks-key-race.test.ts",
       "src/components/FireworksModels.tsx",
-      "src/components/ProviderKeys.tsx",
+      "src/components/AccountsSettings.tsx",
+      "src/lib/accounts-parts.tsx",
       "server/fireworks/check.test.ts",
       "server/fireworks-check-rules.test.ts",
       "server/fireworks-keys.integration.test.ts",
@@ -233,7 +234,7 @@
       "src/components/SettingsDialog.tsx",
       "src/components/Sidebar.tsx",
       "src/components/SubagentPane.tsx",
-      "src/components/SubagentProfilesSettings.tsx",
+      "src/components/ProfilesSettings.tsx",
       "src/components/FireworksModels.tsx",
       "pi-config/extensions/explain/README.md",
       "pi-config/extensions/explain/explain.ts",
@@ -399,7 +400,10 @@
       "server/fireworks/keys.test.ts",
       "server/app.ts",
       "server/commands-inventory/baseline.json",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "src/lib/accounts-part-fireworks.tsx",
+      "src/lib/accounts-slice-fireworks.ts",
+      "src/lib/fireworks-wait.ts"
     ],
     "requires": [
       "§app.fireworks-provider/access-check",

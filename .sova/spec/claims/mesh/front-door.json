@@ -10,7 +10,8 @@
       "server/mesh/front-door.test.ts",
       "shared/mesh-local.ts",
       "src/lib/api.ts",
-      "src/mesh.css"
+      "src/mesh.css",
+      "src/lib/mesh-front-door.ts"
     ]
   },
   "§mesh.front-door/failover": {

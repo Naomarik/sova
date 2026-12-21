@@ -194,12 +194,107 @@
     ],
     "note": "Spec writer at 807c3579c: compared the two changed passages with feature-chat-align.ts (applyAlignCall's check, the rule in its schema), plan-answers.ts and the plan card; feature-chat-align.test.ts and plan-answers.test.ts pass. The rest of this promise was not re-verified. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
   },
+  "§app.project-assistant/models": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "144f1b996c88cb96d4e806fbc00ecf2a79dfb2e3f0e3221c2cf9f58a62f79ef1",
+    "wordsSha256": "b13c7c61ff91f7f9b34d85dccf104dbc21a9957fdcbfd4abe19c04114eb99718",
+    "files": [
+      {
+        "path": "server/assistant-would-act.ts",
+        "state": "present",
+        "sha256": "bb33e0ec0cfa95b059f01d180a21344fa2e287337a583bd5cf7d201eb0d27df3"
+      },
+      {
+        "path": "server/baton-settings.ts",
+        "state": "present",
+        "sha256": "8b2a885194e67ba4f65510c2330506661a5bff23719c446b5ee0ddfd15f29eda"
+      },
+      {
+        "path": "server/feature-chats.ts",
+        "state": "present",
+        "sha256": "98173ed3acf5c150e80a712e1ba9bdb22c890e9802d73f62b89f11d78c43c473"
+      },
+      {
+        "path": "server/org-routes.ts",
+        "state": "present",
+        "sha256": "7c7dfa4211654f5c10a636dfade2565cd65adff04754d7333833a0b50fd7e8de"
+      },
+      {
+        "path": "server/project-assistant-default.test.ts",
+        "state": "present",
+        "sha256": "5f542f65203e14b5d51b48e825340273c677bb64f8f485cef65bb7c80265682b"
+      },
+      {
+        "path": "server/project-assistant-prices.ts",
+        "state": "present",
+        "sha256": "f1d7f782199e26543ac001b8717cc95565fed98a415eb1230fc39d94a0075a10"
+      },
+      {
+        "path": "server/project-assistant-ready.ts",
+        "state": "present",
+        "sha256": "74123bd23d8bd1f66b97c7e849415efb8c91784cb152926b166bdd9a8581b7f2"
+      },
+      {
+        "path": "server/project-assistant-routes.ts",
+        "state": "present",
+        "sha256": "3c2d98812815d2d1e4e437309a3d38ad9f9ac45c8993c5b0b92f285274114277"
+      },
+      {
+        "path": "server/project-assistant-store.ts",
+        "state": "present",
+        "sha256": "aabb3cd8b35fff3f51278beeb409d78aa4eaeb936f16dc6f23c80ab28125d165"
+      },
+      {
+        "path": "shared/project-assistant.ts",
+        "state": "present",
+        "sha256": "6f227b04c5a7b6e59f490faf1fdc111497b9728ae9fba3a0713a8a31cef3e411"
+      },
+      {
+        "path": "src/components/OwnerCardAssistant.css",
+        "state": "present",
+        "sha256": "8fddcdd0dc3d0b69e64625f130e19e6e1ed1e77d38fdccc9733c0f8a551bfb7b"
+      },
+      {
+        "path": "src/components/OwnerCardAssistant.tsx",
+        "state": "present",
+        "sha256": "1e8f0b526fe879c5e40ef83c6dee0ffe1b8743a353fb169ab6498ec359be51fd"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/assistant-model-rows.test.ts",
+        "state": "present",
+        "sha256": "2e21f344cc12bae098e1af96a6ee188cb600b169a39675184a8c59ed6c70516b"
+      },
+      {
+        "path": "src/lib/assistant-model-rows.ts",
+        "state": "present",
+        "sha256": "bda3023cba331b716736af98396b65c8b4450dc5e6d3bf01d4d0f260059304c5"
+      },
+      {
+        "path": "src/lib/model-pick.test.ts",
+        "state": "present",
+        "sha256": "400813a7af14ea4c2517d81c447aeec158556427ab45f4f3a33f3c1759c42569"
+      },
+      {
+        "path": "src/lib/model-pick.ts",
+        "state": "present",
+        "sha256": "b273a40ef8b247023ba3745aaaa55ef7d9adc22d83d4c97f7f78c815cd15811f"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
+  },
   "§app.project-assistant/photos": {
     "by": "the user (Land)",
-    "at": "2026-12-20T10:08:43.787Z",
-    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
     "recordSha": "4f86043e7594bd5ddb56304c937ddcb2cb1f5bb101ece8bcfe850fb3011ed0e5",
-    "wordsSha256": "b727589b89cb310f36c29f4c2436e008675cf90387eaee95fb5c6809824d3866",
+    "wordsSha256": "fb4c2801fd05de50ff1c371f877a5f80bb71876740fd55435f73ac800701d6de",
     "files": [
       {
         "path": "server/baton-images.integration.test.ts",
@@ -209,7 +304,7 @@
       {
         "path": "server/baton-images.ts",
         "state": "present",
-        "sha256": "53bbf77936214608dd65dd57165401d718a2ab1c7619cf74f591d17c36ede3e2"
+        "sha256": "5748fab8c60c57bc93efd100b3febf14bb9b4c17b49cda39255f771cf87003f7"
       },
       {
         "path": "server/mesh/access.ts",
@@ -219,12 +314,12 @@
       {
         "path": "server/org-routes.ts",
         "state": "present",
-        "sha256": "7443442c971fb8793564c3b63dfc998abc702d0acfff15da8cdf13daffc86156"
+        "sha256": "7c7dfa4211654f5c10a636dfade2565cd65adff04754d7333833a0b50fd7e8de"
       },
       {
         "path": "server/project-assistant-loadout.ts",
         "state": "present",
-        "sha256": "90af456f3edaf9eee6c847d10fe44992448f9d58835dd3c152ef6bdf3a263e2b"
+        "sha256": "ecc29401935810de7702fb1b3ca3e9c1360aca883f83eaaffd690a524101bf1a"
       },
       {
         "path": "server/project-assistant-media.integration.test.ts",
@@ -249,12 +344,12 @@
       {
         "path": "server/project-assistant-routes.ts",
         "state": "present",
-        "sha256": "8592347f46dfdc9f2487e7634a1c684f7cf6e64cd0e99ffd899140676d3b5b39"
+        "sha256": "3c2d98812815d2d1e4e437309a3d38ad9f9ac45c8993c5b0b92f285274114277"
       },
       {
         "path": "server/project-assistant.ts",
         "state": "present",
-        "sha256": "2407b1dd0293e6b9e03b8fac23ae5566e4c6404fb7fb65b465c22fe9a865e730"
+        "sha256": "c56d8506f40d8fa5a07edc216776ba1003ce6478bdcb6e401d73bd2c4d111f92"
       },
       {
         "path": "server/share-router.test.ts",
@@ -274,7 +369,7 @@
       {
         "path": "shared/project-assistant.ts",
         "state": "present",
-        "sha256": "238b03b74b5ee76a72eb932a720778bebb0129b73a6808cae95a828accc3b5ec"
+        "sha256": "6f227b04c5a7b6e59f490faf1fdc111497b9728ae9fba3a0713a8a31cef3e411"
       },
       {
         "path": "src/components/OwnerCard.tsx",
@@ -284,12 +379,7 @@
       {
         "path": "src/components/OwnerCardAssistant.tsx",
         "state": "present",
-        "sha256": "d688b0b722ee23cabff96b33ca0c8ade9537a5b8c47a9bf71fa5fd0cb1438f55"
-      },
-      {
-        "path": "src/lib/photo-resize.ts",
-        "state": "present",
-        "sha256": "7343e6ab269a40718e4d7b08b8f8de486c72fd69e38fab37f208ea4ee635e503"
+        "sha256": "1e8f0b526fe879c5e40ef83c6dee0ffe1b8743a353fb169ab6498ec359be51fd"
       },
       {
         "path": "src/share/OwnerApp.tsx",
@@ -317,6 +407,131 @@
         "sha256": "451404302ce80da4721214ba838b8783d0e54358e825c36237173a4062129e0e"
       }
     ],
-    "note": "Record-only: code list gains src/lib/photo-resize.ts, which share/photos.ts processPhoto now uses; read 81663cec2, the owner page's on-device processing (orientation, 2000 px, re-encode, metadata dropped) is unchanged; prose unchanged."
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
+  },
+  "§app.project-assistant/requests": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "d165cd7b253d7bf6bd5d558c1ed987d14248ddf5a9e664a3fa0a748e961af6a4",
+    "wordsSha256": "4957bd3fe535150ac65ded4b6b26b0afb018f60f554a22b946cede34ddaaa7f3",
+    "files": [
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "server/owner-attention.ts",
+        "state": "present",
+        "sha256": "6c79f7c1ea621711c8a533e50606b185218ee1212491af53787df300dbb127e8"
+      },
+      {
+        "path": "server/owner-request-chat.test.ts",
+        "state": "present",
+        "sha256": "d82049a4c5a384fbbf0e927846fb82d2180df5af762eed9d9681a1525835ced2"
+      },
+      {
+        "path": "server/owner-request-chat.ts",
+        "state": "present",
+        "sha256": "3676659b6749155b939a7f3d61ca8df4a26342d884df599306b64e60ebfb693d"
+      },
+      {
+        "path": "server/owner-request-close-holds.test.ts",
+        "state": "present",
+        "sha256": "44a23d46679b916e54d8d73939ecf79f89f5f1e3e80fb82d40fa8813df50349b"
+      },
+      {
+        "path": "server/owner-request-close.test.ts",
+        "state": "present",
+        "sha256": "2204f39f7a20bf9f5696bb1398d61ff9eacda348d59734c09bef7a88c6b82aa4"
+      },
+      {
+        "path": "server/owner-request-close.ts",
+        "state": "present",
+        "sha256": "96a9b69aff81e27943370b7762180566f1b9516f72d192ad70377a1a0a7cee5d"
+      },
+      {
+        "path": "server/owner-versions.ts",
+        "state": "present",
+        "sha256": "badd554c4a3260471c3c2217650df372bdb5f2f1022602a56dc515b13d843a58"
+      },
+      {
+        "path": "server/project-assistant-routes.ts",
+        "state": "present",
+        "sha256": "3c2d98812815d2d1e4e437309a3d38ad9f9ac45c8993c5b0b92f285274114277"
+      },
+      {
+        "path": "server/project-assistant-store.ts",
+        "state": "present",
+        "sha256": "aabb3cd8b35fff3f51278beeb409d78aa4eaeb936f16dc6f23c80ab28125d165"
+      },
+      {
+        "path": "server/project-assistant-tools.ts",
+        "state": "present",
+        "sha256": "d60a0355ba474a028f31f8bdff8cad287e1f103df03f871739ce51c07093c8a2"
+      },
+      {
+        "path": "server/project-assistant-versions.integration.test.ts",
+        "state": "present",
+        "sha256": "9e6bbc955b97d052f7a48a9576d9bce7d4b349d7cf2dfe8f0fbb04be2bd61a52"
+      },
+      {
+        "path": "server/project-assistant.integration.test.ts",
+        "state": "present",
+        "sha256": "e00ee3af64c20855fe79a0204493c50797a1f91813a79ca21972d1e5b62b39ea"
+      },
+      {
+        "path": "server/project-holds.ts",
+        "state": "present",
+        "sha256": "2d3411e876e3cdfdd3f4584fca95c05b9c7c636a4dd61656f20f59eec8925606"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+      },
+      {
+        "path": "server/push-store.ts",
+        "state": "present",
+        "sha256": "240c5feba46ded4580a6fb3cf45ccb132d07086c751ec0d7b0711d4f1dfa5972"
+      },
+      {
+        "path": "server/push.ts",
+        "state": "present",
+        "sha256": "a976b59d4d47362501953c768437b10357ef5257e65752cafc5c71571d72bb10"
+      },
+      {
+        "path": "shared/project-assistant.ts",
+        "state": "present",
+        "sha256": "6f227b04c5a7b6e59f490faf1fdc111497b9728ae9fba3a0713a8a31cef3e411"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/NotificationsSettings.tsx",
+        "state": "present",
+        "sha256": "45a51498380ff296e77fd35051ed85fe8bcc88e9c08dc9aee18a825194cff140"
+      },
+      {
+        "path": "src/components/OwnerCardAssistant.tsx",
+        "state": "present",
+        "sha256": "1e8f0b526fe879c5e40ef83c6dee0ffe1b8743a353fb169ab6498ec359be51fd"
+      },
+      {
+        "path": "src/lib/needs-you.ts",
+        "state": "present",
+        "sha256": "84c757da8bcd07c8fc177dc112713078024d63971cc6a99baa240d609f90ee7e"
+      },
+      {
+        "path": "src/share/owner-view.tsx",
+        "state": "present",
+        "sha256": "330114939d18b2cce3eaca607da25a6bdca8844b7eba5361ed69ac1e3d2b0d90"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
   }
 }

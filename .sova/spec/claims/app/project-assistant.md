@@ -85,14 +85,14 @@ The owner is never the operator: nothing an owner writes is operator identity, w
 ## §app.project-assistant/photos — The owner's photos
 
 - **When.** The owner can send photos and screenshots only while photos are on (the outsider photo
-  settings, Settings → Organizations, §app.settings-dialog/organizations) and the assistant is ready
+  settings, Settings → Hand-off defaults, §app.settings-dialog/organizations) and the assistant is ready
   on a resolved reply model (the org's pick or the default, §app.project-assistant/models) that sees
   images (its `input` lists `image`). Only then does the chat's view (`GET
   /api/i/<token>/assistant`) carry `photos {perMessage, maxBytes}` and the composer show its
   paperclip; otherwise it shows none, a pasted or dropped picture is not attached, and the upload
   and message routes refuse a photo (409, code `no-photos`). The Owner card's reply row then
   says "This model can't see photos: {first} won't get an attach button.", and Settings →
-  Organizations says "This model can't see photos: owners who follow it won't get an attach
+  Hand-off defaults says "This model can't see photos: owners who follow it won't get an attach
   button." under a default that can't.
 - **The hand-off page's composer** (§app.baton/images) with photos only, never files: the
   `Attach Photos` paperclip, paste and drop, the same on-device processing (orientation, 2000 px,
@@ -563,7 +563,7 @@ The owner is never the operator: nothing an owner writes is operator identity, w
   Owner card shows all three kinds as rows (§app.owner-page/controls), the gathering kind as
   "Feature request chats it starts".
 - **One default for every organization**: the host's Project Assistant default, one model and
-  thinking level for all three kinds, set in Settings → Organizations
+  thinking level for all three kinds, set in Settings → Hand-off defaults
   (§app.settings-dialog/organizations). Host state (`<stateRoot>/baton-settings.json`, `assistant`),
   never the workspace, and never the new-chat default (§chat.model-menu/saved-default). It is set
   only through `PUT /api/settings/project-assistant {assistant}` (`null` clears it; command

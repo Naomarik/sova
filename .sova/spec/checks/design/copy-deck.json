@@ -167,6 +167,24 @@
     ],
     "note": "PLUS_COPY in lib/plus-menu.ts: trigger 'More Actions', menu aria-label 'More actions', rows Attach images, Playbooks, Hide tool calls, Hide thinking (fixed words, checkbox state), reasons from the composer or CHAT_REASON.noPlaybooks; test asserts labels equal the palette's ACTION_COPY."
   },
+  "§design.copy-deck/gathering-files": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "230b0c7838fa9d9c2dda823de61efef99df0bffafefb361b7daa458df24a2f4b",
+    "wordsSha256": "ad14987becd2b636aeed9aebcafb231d7101740c11d44065dd71aacfd9683459",
+    "files": [],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
+  },
+  "§design.copy-deck/gathering-images": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "230b0c7838fa9d9c2dda823de61efef99df0bffafefb361b7daa458df24a2f4b",
+    "wordsSha256": "6f3527b35b04952e32ef73a90ed667309caf41c719d67c52f5d1e494d5cfb846",
+    "files": [],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
+  },
   "§design.copy-deck/images": {
     "by": "the user (Land)",
     "at": "2026-12-20T10:08:43.787Z",
@@ -314,6 +332,297 @@
     ],
     "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
   },
+  "§design.copy-deck/mcp-servers": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "c977a9a069882c7d16557cea314d430a0d358bf6cbcedc3c60f7d51776d67962",
+    "wordsSha256": "773e92ef5a65fa9586537bf67aabfb2a9e284ce952c89f9902a46f67e46a2bdd",
+    "files": [
+      {
+        "path": "src/components/McpServerRow.tsx",
+        "state": "present",
+        "sha256": "0e4ff60f946ba137ab442c3b7e95c0c51e5fa8d2688af2534c3e5c792636bba3"
+      },
+      {
+        "path": "src/components/ProjectMcpCard.tsx",
+        "state": "present",
+        "sha256": "77f97f9dd9378ae5ea9ac418b9dc83cfb9ac14119271a281a566015f1758a651"
+      },
+      {
+        "path": "src/components/SessionSetup.tsx",
+        "state": "present",
+        "sha256": "9d154c55b002ed7144ba8bb855d347debe1db70f894291be430b76fa925b5c2b"
+      },
+      {
+        "path": "src/lib/mcp-servers-screen.ts",
+        "state": "present",
+        "sha256": "94adf494905db32c4d1da11bba4f17cc653ff102036a46a533dcd72db9dc5206"
+      },
+      {
+        "path": "src/lib/mcp.ts",
+        "state": "present",
+        "sha256": "35dd025935e1b29100d45e2439e4d3238f28bb069c97e8ceefb3939a69588317"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-mcp-servers.md."
+  },
+  "§design.copy-deck/merge-queue": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "80596fc73441cb9a97342e5b79f3622072d57177b2c2de3ac9603fa97e51fbe9",
+    "wordsSha256": "0e21b88cb5008b8da7ef6af900692ca7116c7a13343ebd4dcd16446b6f753307",
+    "files": [
+      {
+        "path": "server/merge-queue/attribute.ts",
+        "state": "present",
+        "sha256": "d1ceb6d76e5eeab8a3ef04b419fe77d79234a834d6fe012e01f49923f84f5125",
+        "oid": "825579be9be226b4ec25196259f4634ae816ccc1"
+      },
+      {
+        "path": "server/merge-queue/copy-lock.ts",
+        "state": "present",
+        "sha256": "58e63b6e756fc0c405e2699e194dcdcd1f1bdf150857f9656745f0db844d3b79",
+        "oid": "abc1ff5c15355622aa17a1f80436cca5d05a5c91"
+      },
+      {
+        "path": "server/merge-queue/fix.ts",
+        "state": "present",
+        "sha256": "5a4373a1f32d1023e32197a6ba60c2f7bc843c05acbc1bc4c05f1c6b742b6671",
+        "oid": "9f08d16590796b945784cf10f16f8c28399bb7c5"
+      },
+      {
+        "path": "server/merge-queue/notices.ts",
+        "state": "present",
+        "sha256": "7c3b4163513d1a506240b72bcadc1f2eb959bea1358c5eacc82a821bb5ff0a25",
+        "oid": "29400bedb42a7ee32bfa81cd171805d81c1b0665"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33",
+        "oid": "aa9c960ac887b5f5579b8293a02ba006c55e45ec"
+      },
+      {
+        "path": "server/merge-queue/run.ts",
+        "state": "present",
+        "sha256": "7a9f7b82ea947e69b532bf46f413b5c6b68315c387c7cfd11ded3dcfe639ffcc",
+        "oid": "ae9aa3fe9c8365f9b5b103f244f9f39205cb3b5d"
+      },
+      {
+        "path": "server/merge-queue/scan-routes.ts",
+        "state": "present",
+        "sha256": "6dfacd414ce1842628a5a3db2983727ee0942545b5fe6e68dff03458e59cfb7e",
+        "oid": "ba77c3b5bbc3a86d332d7b514f0bf67dd38e23ee"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d",
+        "oid": "e1ce3c7826b686c91f826970065c3400588d0ac3"
+      },
+      {
+        "path": "server/merge-queue/setup-branch.ts",
+        "state": "present",
+        "sha256": "669fb6b61e5bc9d86d50238cf35c475a8a9cb7474d00f5ee409d128a9be5dfdd",
+        "oid": "04c0c6b549005f4494688630a5f19ec9f354e273"
+      },
+      {
+        "path": "server/merge-queue/wake.ts",
+        "state": "present",
+        "sha256": "858f3ce903b967bba93043048b07aa3b39f3bcd80ac7ccf2229f4298c9fe197c",
+        "oid": "57a6c8a8db172a2f452995d608819bf9d49889f8"
+      },
+      {
+        "path": "shared/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "b18d96b560b5d2da8c0f8c205143f86c923fca7c8a06a79b9fd5f9c7d139168c",
+        "oid": "58c4bd80efc3f88fe2ea3687fd84616707958aba"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7",
+        "oid": "467a7c0a7b28469222a81242e495afcd2fe5e731"
+      },
+      {
+        "path": "src/components/BranchPlaceLine.tsx",
+        "state": "present",
+        "sha256": "44616d7c80ae9992e23d002b6eeefe7002974002b85c43bd47eac4f642d98dfa",
+        "oid": "248b370063f12a2736529450f8f1ba3b7ed1b4e7"
+      },
+      {
+        "path": "src/components/BranchSummary.tsx",
+        "state": "present",
+        "sha256": "25b88493d7c9732aafaef1d2b727a5fd4e8720078a7bd3e422e7964ffe641f09",
+        "oid": "2b920769c45e67b9e049f0ea10b04ddca28621d6"
+      },
+      {
+        "path": "src/components/ChangesViewer.tsx",
+        "state": "present",
+        "sha256": "a1519fcbcd4298ca4f61955e31567dd363071bf1fbc67188cbd1141d8efc6736",
+        "oid": "545d4bc2482882cc4ffefa1dbcdf3c6875e33f25"
+      },
+      {
+        "path": "src/components/DryRun.tsx",
+        "state": "present",
+        "sha256": "2cf6653225d36ff22cf4d1e60043cd207dddf1f1ead70c980900b1d758846992",
+        "oid": "e324588685148c77b6474d125d5502ab22724666"
+      },
+      {
+        "path": "src/components/EntryDecision.tsx",
+        "state": "present",
+        "sha256": "02f983ef1335b8f65f490e7ab9631b597b0091e199b0930115bd7eab8db5770d",
+        "oid": "6441b02c1e716dcd63775182b385133b074a2ac2"
+      },
+      {
+        "path": "src/components/LandingBar.tsx",
+        "state": "present",
+        "sha256": "217701a7759221c035ef7577f661ca268f3d015c172ee2e932af4e1b9cc33704",
+        "oid": "c9207a44624ba9d491396f449f23767abe3a0c51"
+      },
+      {
+        "path": "src/components/MergeQueueCard.tsx",
+        "state": "present",
+        "sha256": "0d58f4c5dfb92b4b1950eb2e620de2bdf3e8878806f5b98503ce05685f792430",
+        "oid": "08d923497ee62a751727c8bf6f9000d7f6848be4"
+      },
+      {
+        "path": "src/components/MergeQueueKeepItChoice.tsx",
+        "state": "present",
+        "sha256": "9cbf3974774e69e2dd4b4bc405f791d61162da40645d41277a4cd5ac1cb54641",
+        "oid": "d6ecad4becd066d6e41de34f5ce76015d797ab89"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "112e1ed3bbf1fb76cd35bc02657e206ec7397dc1ef7f2f1dddb20c81069bf4fa",
+        "oid": "837ab8a1eeb38a9e105539eafa181116dc6e95c4"
+      },
+      {
+        "path": "src/components/MergeReviewCard.tsx",
+        "state": "present",
+        "sha256": "53cc7af7522af5c0cd123fdbafecf50202881e7f7bc70879e5d89b025690fe4e",
+        "oid": "0074bf2bbc7f9e27f1a230276da7cbc445c34a17"
+      },
+      {
+        "path": "src/components/MergeRunView.tsx",
+        "state": "present",
+        "sha256": "2ab48bb5c2b6fe20e996536cb73ea1041b67c9fa92b11fb667ecb5bf0a5a38d5",
+        "oid": "8e05f4b98a4e9193b6d11401e4f41e9e302c0b6d"
+      },
+      {
+        "path": "src/components/ReviewChanges.tsx",
+        "state": "present",
+        "sha256": "6881098178cd68478e850057340320b3f3e8d17add965ad3ca5a3d8c7f5da4b9",
+        "oid": "a5f2aae318986b942c6b42bd45838eb3839cb28c"
+      },
+      {
+        "path": "src/components/SummariesSettings.tsx",
+        "state": "present",
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b",
+        "oid": "c747b6830bd6fc7617541b1f2f6d964e178bec5e"
+      },
+      {
+        "path": "src/components/WorktreesControl.tsx",
+        "state": "present",
+        "sha256": "de8697468d5576a3e3bce78c8f642cc896c678117e0cd2c7845683a8c3952e63",
+        "oid": "70135558592eea1823868274f08ea2214764c9fd"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "fd4a3d163c38d3f0f7f2c5a3f03b1bc5d09a9f5fd6bf357174284a4267b61b98",
+        "oid": "9f51ce4db654d80dda138685d8e60a235a8d59ab"
+      },
+      {
+        "path": "src/lib/branch-place.ts",
+        "state": "present",
+        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490",
+        "oid": "10281a6523106eece50a629d6641f91e3f2cf67b"
+      },
+      {
+        "path": "src/lib/dry-run.ts",
+        "state": "present",
+        "sha256": "716fa48c90539d018790373f0c3da9c4461f5ec6baee6a504965f11c5d0a74b7",
+        "oid": "e1e7874bda2b773b5d3ffdd6e4235d64d102b1b2"
+      },
+      {
+        "path": "src/lib/merge-answers.test.ts",
+        "state": "present",
+        "sha256": "e458ef6292186501f8dd38b9fc08da32e39bc44016dc0c06239b87ec32e026fc",
+        "oid": "79fdf4718f136cf544fa942ffa2ee4d6bc57612a"
+      },
+      {
+        "path": "src/lib/merge-answers.ts",
+        "state": "present",
+        "sha256": "7176346da9d2a291933a30a09cf1b0789914e8744c12236461eb62d8450221c0",
+        "oid": "2d7a6d96d5f12bca6412c4d5fb31de05e6cc5291"
+      },
+      {
+        "path": "src/lib/merge-queue-card.ts",
+        "state": "present",
+        "sha256": "79e55b09e286aa5f49fa208b77662cbc7cf0e6302c13ab6c21e8d0033d1c91d9",
+        "oid": "a2b0a98af0f4146c76ea4be6f22b8eba0cf0ce81"
+      },
+      {
+        "path": "src/lib/merge-queue-chats.ts",
+        "state": "present",
+        "sha256": "459a7688b07aaa7d869ef1429e58518b420323009ba4840bf70b62cf87fd3360",
+        "oid": "ed02c404b8561487fcbc35cda11cd0eb1eccad5a"
+      },
+      {
+        "path": "src/lib/merge-queue-scan.ts",
+        "state": "present",
+        "sha256": "ddd59f79040e698d783275c4253e3810a357aebe368ef63755397586f61986da",
+        "oid": "724f6795ce2aaaecd86b215da6804367977235f3"
+      },
+      {
+        "path": "src/lib/merge-queue-settings.ts",
+        "state": "present",
+        "sha256": "5c9b6210f23bb22c09a4cd7bf35a2b5e57f4d2e80106de263a54399ddd8226de",
+        "oid": "c3589138d98a9dcbf23782562dcc460c0f771429"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594",
+        "oid": "cf0274615fc2b1eb04c878ebaa02b70eae92636d"
+      },
+      {
+        "path": "src/lib/merge-review-card.ts",
+        "state": "present",
+        "sha256": "d8a681bfbff4645722843d6c3879b886aba1bdf476bd4f7008d3f697f8a1c1c0",
+        "oid": "6d265f29884b26a9081b52dda8696fc630ab964e"
+      },
+      {
+        "path": "src/lib/merge-standing.ts",
+        "state": "present",
+        "sha256": "a0fd315e18b03b239e85708a82093948e1d4827b1657e0e2b1ebb7f132921b3a",
+        "oid": "c41033e33141309e7a705d301162f1edae8d9e53"
+      },
+      {
+        "path": "src/lib/queue-switch.ts",
+        "state": "present",
+        "sha256": "25b201e7020dfda94f65b46a47c438d460242b8eef69580084c9d0b01511118d",
+        "oid": "0ca7edd7e5c8b28a1e879e1b7a6d82873c23689e"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "4c47c04b3a10f02b70b2e002579eb489ac5d7272be39f83c795ba9a56159e115",
+        "oid": "910d08de776396a89a09a38e3a648bd5969df864"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "018cabfc16d59d12f3797b2f54f9ac9a81021814c23b984da1f11860cbda5862",
+        "oid": "71ec1bc293afa0e172ba18dd6993f6276ee28508"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662."
+  },
   "§design.copy-deck/mode-menu": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",
@@ -347,6 +656,15 @@
       }
     ],
     "note": "Read by spec-writer at 6133b0d0d: this branch's part only: Create Session's title in NewSessionDialog.tsx. Master's scratch and extension-tab wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: New Session's hover text."
+  },
+  "§design.copy-deck/owner-page": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "0a332ca9f4b28aa5d1c30ede3ef75c881e3bebbe358735bb4defc7163f086e92",
+    "files": [],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
   },
   "§design.copy-deck/playbooks": {
     "by": "the user (Land)",
@@ -530,6 +848,24 @@
     ],
     "note": "Copy deck updated to the final Sharing section wording; checked against the implementation strings and the section placement. No product changes."
   },
+  "§design.copy-deck/settings-alignment": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "26167e09b968d4687e028073c652351f723f279661de2e09b4e31881427e99dd",
+    "wordsSha256": "06cad8c1f39c9bffdb913507e2929c4770f47defb00396617886e8eac955ca59",
+    "files": [],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review desk2-alignment-r2-79535dc94.md."
+  },
+  "§design.copy-deck/settings-experimental": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
+    "wordsSha256": "0c88c7dda9d9945ef9267fac84be28d10ca523f48e3e92a9e998d4ba8e5baa07",
+    "files": [],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-experimental.md."
+  },
   "§design.copy-deck/settings-extensions": {
     "by": "the user (Land)",
     "at": "2026-12-18T13:56:04.189Z",
@@ -565,6 +901,46 @@
     "wordsSha256": "002b6a07c217dcba6826d009ef302b606a2402b24cc9d7cadaa0a34fdcd809a0",
     "files": [],
     "note": "Read at e4780a75c: OverseerSettings.tsx:231-232 intro ends ', or {key}' only when overseer.open has a key (keyHint)."
+  },
+  "§design.copy-deck/settings-voice": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "f2a220fe6be1ede6e3860769a68c427cdb6114bc07a7efd7a907f13533ec8664",
+    "wordsSha256": "f28ba01c64f1f10fe691ac5fab5b43cc3fa8f183825761d7dc69394298a3157e",
+    "files": [
+      {
+        "path": "src/components/VoiceSettings.tsx",
+        "state": "present",
+        "sha256": "2b27611075e27e0bed684fae5d8ac62720866d994be8dad7345802dda0d7725f",
+        "oid": "0c420573987c2a022accc6478fc86fea21a04a45"
+      },
+      {
+        "path": "src/components/VoiceSetup.tsx",
+        "state": "present",
+        "sha256": "37ffb69e6a225313040e1ff703ec9fc5dc8137f3d421cc516d33abce33a60b86",
+        "oid": "65c4dda6519b12829098ff09955fb4c0f4554569"
+      },
+      {
+        "path": "src/lib/voice-screen.tsx",
+        "state": "present",
+        "sha256": "90306d7edb371baed34a1e681f16e46779f042f13f61f33c1062b42bdf1fe363",
+        "oid": "6c392755bfb3ecdc415092753b091e630171a807"
+      },
+      {
+        "path": "src/lib/voice/format.ts",
+        "state": "present",
+        "sha256": "f9059a587f68b7c72ff80fc8129f407df185809ac16ce1e3340462081a1143e8",
+        "oid": "516617e9c93672868068d1e016d884f60c929337"
+      },
+      {
+        "path": "src/lib/voice/voice.test.ts",
+        "state": "present",
+        "sha256": "be98524c674755af866469cb0db23d0344fa4acb5c9c028d24781933d3a3be57",
+        "oid": "38aabb39be8726d75956c65b9b857c0637d5a745"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-voice.md."
   },
   "§design.copy-deck/setup-card": {
     "by": "the user (Land)",

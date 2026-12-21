@@ -633,5 +633,130 @@
       }
     ],
     "note": "Read and compared at f1b62996c. Read inEffectCard, boardOrigin, chatDetailsLine, onDefaultProfile and ProfilePicker.tsx (cards read again after a save or reset, the pick that forgets a hand switch). After a reset no card is checked, as the promise says. Run by me at f1b62996c, passing: profile-cards.test.ts (14), profile-joined-cards.test.ts (9), profile-changes.test.ts (10), custom-board.test.ts (10), profile-menu-browser.integration.test.ts (4). The details line against the engine: by the team on 4c59b0096 and 3ab3da1ec. Captions, folding and other unchanged parts were not checked again. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.profiles/switch": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "d0a7a163554c120f7954aea60bc9d507d254d96a71a2988331010bffa83db80e",
+    "wordsSha256": "38dee17faedaab19404c7fe1772e22d6fa5b56ae5ac70b797e9a4bdfb591ae41",
+    "files": [
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
+      },
+      {
+        "path": "server/chat-runtime/methods.ts",
+        "state": "present",
+        "sha256": "3f6192063675d346d5aa4b908e23a9d5fc795942013d6c509025a6f4efe0a428"
+      },
+      {
+        "path": "server/chat-runtime/trial-s6-profile-switch.integration.test.ts",
+        "state": "present",
+        "sha256": "5c802934e9dee9f0d1b746e5a1c9c0f1f130ac4156e4f7879fbae0af475fe4e6"
+      },
+      {
+        "path": "server/harness/state-kinds.ts",
+        "state": "present",
+        "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "c5ec1da5c58de508b6d1db3074dbd29f63d69d89d08d8b53861ee6ec09139251"
+      },
+      {
+        "path": "server/profile-switch.integration.test.ts",
+        "state": "present",
+        "sha256": "aa0d8e96f5ca6b7a871752e2717e9f1c7f961e217df2a50a33b410f50e4f8272"
+      },
+      {
+        "path": "server/profile-switch.ts",
+        "state": "present",
+        "sha256": "54ae95111e527c0e235c70839cce72feb6fa618b067a5022a645a31bd7b4adc5"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "814ccde3ca26ddb0e1b8bec70a6fe40e5a62736507ea6de1c43ed5fa74489bf2"
+      },
+      {
+        "path": "shared/profile-switch.ts",
+        "state": "present",
+        "sha256": "1fbe5e0ac2bc9717650f942f40524b74f88d1f389ba5a0292e4f23d32c3cc329"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/components/ProfileSwitchLine.tsx",
+        "state": "present",
+        "sha256": "06276ea9976a86a8d79b56e3f6623662085e9a89beebafb2aabc1697a1678d36"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "192678260dca4e1fba3d9c7fa2221b96b76a30c676dcac4ce8ecc629ac6e5970"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/chat-profile-state.ts",
+        "state": "present",
+        "sha256": "ac9eba21341813c3de8ed39364114bd17d355d86d86f0de596e88252c077b84b"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "b67f54504f07fa9505f016992871c01e22699debb5e18e55e74e83abd580e2ab"
+      },
+      {
+        "path": "src/lib/profile-switch.test.ts",
+        "state": "present",
+        "sha256": "fcabc9de56d951557635051e88dd853ae3ad6a28a321c8e29bcb576f7e07bfb3"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      }
+    ],
+    "note": "Foundation team prose: a chat on a profile by its helpers alone takes the picked profile's model and effort (the user's decision q7, a repair); checked against server/chat-manager.ts switchChangesNothing at 1c6450662, proof bindings in server/settings-proof (profiles)."
   }
 }

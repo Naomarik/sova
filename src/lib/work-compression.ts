@@ -1,5 +1,6 @@
 // This browser's work rendering preference, shared by Settings and every transcript.
 import { createSignal } from "solid-js";
+import { chainRuns, type ChainRun } from "./chain-rows";
 import { readKey, writeKey } from "./storage-keys";
 
 export const COMPRESS_WORK_KEY = "sova:compress-work";
@@ -26,6 +27,12 @@ export function readStoredCompressWork(): boolean {
 
 const [compressWork, setCompress] = createSignal(readStoredCompressWork());
 export { compressWork };
+
+/** A transcript's working runs (chain-rows.ts chainRuns), drawn as runs only while this browser compresses the work. */
+export const workRuns = (working: readonly boolean[], skip: readonly boolean[] = []): (ChainRun | null)[] => chainRuns(working, skip, compressWork());
+
+/** Whether a block draws at all as far as compression goes: compressed, an empty text block draws nothing. */
+export const drawsWhenCompressed = (b: { type: string; text?: string }): boolean => !compressWork() || b.type !== "text" || !!b.text;
 
 export function setCompressWork(on: boolean): void {
   setCompress(on);

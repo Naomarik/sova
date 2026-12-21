@@ -1,0 +1,179 @@
+{
+  "src/components/MergeQueueFieldEditors.tsx:./MergeQueueClickParts": {
+    "screen": "merge-queue",
+    "world": "src/lib/merge-queue-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Pull request on GitHub"
+    }
+  },
+  "src/components/MergeQueueSettings.tsx:./FolderViewer": {
+    "screen": "merge-queue",
+    "world": "src/lib/merge-queue-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "merge-queue.review-kit#open-folder"
+    }
+  },
+  "src/components/MergeQueueSettings.tsx:./MergeQueueClickParts": {
+    "screen": "merge-queue",
+    "world": "src/lib/merge-queue-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Pull request on GitHub"
+    }
+  },
+  "src/components/MergeQueueSettings.tsx:./MergeQueueProposed": {
+    "screen": "merge-queue",
+    "world": "src/lib/merge-queue-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "One commit per branch"
+    }
+  },
+  "src/lib/merge-queue-screen.ts:./merge-queue-actions": {
+    "screen": "merge-queue",
+    "world": "src/lib/merge-queue-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Use New-Chat Model",
+      "loads": [
+        "src/lib/settings-forms/merge-queue.ts:../merge-queue-writes"
+      ]
+    }
+  },
+  "src/lib/settings-forms/merge-queue.ts:../merge-queue-writes": {
+    "screen": "merge-queue",
+    "world": "src/lib/merge-queue-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Use New-Chat Model",
+      "loads": [
+        "src/lib/merge-queue-screen.ts:./merge-queue-actions"
+      ]
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-starts-body": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [
+      "#/settings/profiles/section/starts"
+    ],
+    "click": {
+      "text": "When a Chat Starts"
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-worker-details": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [
+      "#/settings/profiles/section/spec"
+    ],
+    "click": {
+      "text": "Planning"
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-edits": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "profiles.yours#new",
+      "loads": [
+        "src/lib/profiles-lazy.tsx:./profiles-edit-helpers",
+        "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects"
+      ]
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-edit-helpers": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "profiles.yours#new",
+      "loads": [
+        "src/lib/profiles-lazy.tsx:./profiles-edits",
+        "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects"
+      ]
+    }
+  },
+  "src/lib/settings-kit/composite-edit.ts:./composite-edit-effects": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "mark": "profiles.yours#new",
+      "loads": [
+        "src/lib/profiles-lazy.tsx:./profiles-edits",
+        "src/lib/profiles-lazy.tsx:./profiles-edit-helpers"
+      ]
+    }
+  },
+  "src/lib/profiles-lazy.tsx:./profiles-more": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "More"
+    }
+  },
+  "src/lib/settings-forms/profiles.ts:../profiles-write": {
+    "screen": "profiles",
+    "world": "src/lib/profiles-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "save": {
+        "edit": {
+          "setting": "profiles.default",
+          "value": "mine"
+        }
+      }
+    }
+  },
+  "src/lib/settings-forms/accounts.ts:../accounts-write": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Move own@example.com up"
+    }
+  },
+  "src/lib/accounts-slice-claude.ts:./accounts-claude-actions": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Add Login",
+      "loads": [
+        "src/lib/accounts-lazy.tsx:./accounts-claude-flow"
+      ]
+    }
+  },
+  "src/lib/accounts-slice-keys.ts:./accounts-key-actions": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Show"
+    }
+  },
+  "src/lib/accounts-lazy.tsx:./accounts-claude-flow": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Add Login",
+      "loads": [
+        "src/lib/accounts-slice-claude.ts:./accounts-claude-actions"
+      ]
+    }
+  },
+  "src/lib/accounts-lazy.tsx:./accounts-rename-box": {
+    "screen": "accounts",
+    "world": "src/lib/accounts-world.test.helper.ts",
+    "addresses": [],
+    "click": {
+      "text": "Rename Work of work@example.com"
+    }
+  }
+}

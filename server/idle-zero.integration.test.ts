@@ -51,8 +51,10 @@ const chatsDetached = STANDING_ENV.SOVA_CHAT_DRIVER === "detached";
 /** The Overseer's tick (server/overseer.ts TICK_MS, not scaled) and its kept stats of its own state. */
 const OVERSEER_TICK_MS = 20_000;
 const OVERSEER_STATS = /^fs\.sampledCallers\.statSync server\/stamp-memo\.ts:\d+ < server\/overseer-store\.ts:\d+ < server\/overseer\.ts:\d+$/;
-/** The Overseer's 20 s tick also checks whether phone push is wanted (push.ts pushWanted -> push-store.ts readPushSettings). */
-const OVERSEER_PUSH_READS = /^fs\.sampledCallers\.readFileSync server\/push-store\.ts:\d+ < server\/push-store\.ts:\d+ < server\/push\.ts:\d+ < server\/overseer\.ts:\d+$/;
+/** The Overseer's 20 s tick reads its settings afresh (read-point rule R3: overseer.json through readOverseerSettings). */
+const OVERSEER_SETTINGS_READS = /^fs\.sampledCallers\.readFileSync server\/overseer-store\.ts:\d+ < server\/overseer-store\.ts:\d+ < server\/overseer\.ts:\d+$/;
+/** The Overseer's 20 s tick also checks whether phone push is wanted (push.ts pushWanted -> push-store.ts readPushSettings -> pushInForce). */
+const OVERSEER_PUSH_READS = /^fs\.sampledCallers\.readFileSync server\/push-store\.ts:\d+ < server\/push-store\.ts:\d+(?: < server\/push-store\.ts:\d+)? < server\/push\.ts:\d+(?: < server\/overseer\.ts:\d+)?$/;
 /** The Resource monitor's 30 s rollup append (server/resource-monitor.ts -> server/resource-monitor-history.ts MonitorLog.append). */
 const MONITOR_ROLLUP_MS = 30_000;
 const MONITOR_ROLLUP_APPEND = /^fs\.sampledCallers\.promises\.appendFile server\/resource-monitor-history\.ts:\d+( < server\/resource-monitor\.ts:\d+)?$/;
@@ -120,9 +122,11 @@ const KNOWN: Known[] = [
   // active home every 5 minutes (BACKSTOP_MS, unscaled): seen with a client (the safety check's build reads seen,
   // titles, signals).
   { match: /^fs\.sampledCallers\..*server\/chat-homes\//, branch: "(kept: the homes' change-log poll and the backstop's stat of every active home)", why: "asserted below: a poll's calls a second and a list build, one backstop a window" },
-  // Kept, bounded (asserted below): the Overseer's 20 s tick checks its settings and state by their stat (stamp-memo.ts),
-  // reading neither unless one changed, and checks pushWanted() (push-store.ts readPushSettings): 2 stats + 1 read per tick.
+  // Kept, bounded (asserted below): the Overseer's 20 s tick checks its state by its stat (stamp-memo.ts), reads its
+  // settings afresh (readOverseerSettings, rule R3), and checks pushWanted() (push-store.ts readPushSettings): 1 stat +
+  // 1 settings read + 1 push read per tick.
   { match: OVERSEER_STATS, branch: "(kept: the Overseer's tick checks its own state's stat)", why: "asserted below: at most two stats per 20 s tick" },
+  { match: OVERSEER_SETTINGS_READS, branch: "(kept: the Overseer's tick reads its settings afresh)", why: "asserted below: at most one read per 20 s tick" },
   { match: OVERSEER_PUSH_READS, branch: "(kept: the Overseer's tick checks push settings)", why: "asserted below: at most one read per 20 s tick" },
   // Kept, bounded (asserted below): the Resource monitor's 30 s rollup append to <stateRoot>/monitor/YYYY-MM-DD.jsonl
   // (server/resource-monitor-history.ts MonitorLog.append via server/resource-monitor.ts).
@@ -365,6 +369,8 @@ function judgeKeptPolls(label: string, c: Record<string, number>, client: boolea
   const sampleSlack = every > 1 ? every : 0;
   const overseer = sampledOf(c, OVERSEER_STATS) * every;
   const overseerMost = 2 * firesIn(OVERSEER_TICK_MS) + sampleSlack;
+  const overseerSettings = sampledOf(c, OVERSEER_SETTINGS_READS) * every;
+  const overseerSettingsMost = firesIn(OVERSEER_TICK_MS) + sampleSlack;
   const overseerPush = sampledOf(c, OVERSEER_PUSH_READS) * every;
   const overseerPushMost = firesIn(OVERSEER_TICK_MS) + sampleSlack;
   const monitorAppends = sampledOf(c, MONITOR_ROLLUP_APPEND) * every;
@@ -384,13 +390,14 @@ function judgeKeptPolls(label: string, c: Record<string, number>, client: boolea
   const homeCalls = sampledOf(c, /^fs\.sampledCallers\..*server\/chat-homes\//) * every;
   const homesMost = POLL_CALLS * (firesIn(1000) + (c["list.builds"] ?? 0)) + homes + every;
   console.log(
-    `[idle-zero] ${label}: Overseer stats ${overseer} (bound ${overseerMost}), push reads ${overseerPush} (bound ${overseerPushMost}); ` +
+    `[idle-zero] ${label}: Overseer stats ${overseer} (bound ${overseerMost}), settings reads ${overseerSettings} (bound ${overseerSettingsMost}), push reads ${overseerPush} (bound ${overseerPushMost}); ` +
       `monitor appends ${monitorAppends} (bound ${monitorAppendsMost}), fixed-name stats ${monitorFixed} (bound ${monitorFixedMost}); ` +
       `60s checks registry=${registryRefresh} preview=${previewSweep} releaseDirs=${releaseDirs} (bound ${minuteMost}) releaseReads=${releaseReads} (bound ${releaseReadsMost}); ` +
       `compressed stats ${compressedStats} (bound ${compressedMost}); ` +
       `${ticks} schedules ticks, store stats ${scheduleStats}; chat homes' calls ${homeCalls} (bound ${homesMost})`,
   );
   assert.ok(overseer <= overseerMost, `the Overseer's stats of its state (${label}): ${overseer}, bound ${overseerMost} a window`);
+  assert.ok(overseerSettings <= overseerSettingsMost, `the Overseer's settings reads (${label}): ${overseerSettings}, bound ${overseerSettingsMost} a window`);
   assert.ok(overseerPush <= overseerPushMost, `the Overseer's push-settings reads (${label}): ${overseerPush}, bound ${overseerPushMost} a window`);
   assert.ok(monitorAppends <= monitorAppendsMost, `the Resource monitor's 30 s rollup appends (${label}): ${monitorAppends}, bound ${monitorAppendsMost} a window`);
   assert.ok(monitorFixed <= monitorFixedMost, `the Resource monitor's 15 s fixed-name org stats (${label}): ${monitorFixed}, bound ${monitorFixedMost} a window`);

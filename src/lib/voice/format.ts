@@ -163,3 +163,23 @@ export function wordDiff(reference: string, heard: string): DiffWord[] {
   return out;
 }
 
+/** A banner's question: its title, then its body. */
+export interface Question {
+  title: string;
+  body: string;
+}
+
+/** Delete on a model's row asks first (Settings → Voice's Models). */
+export function deleteModelQuestion(m: Pick<VoiceCatalogModel, "label" | "quant" | "bytes">): Question {
+  return { title: `Delete ${modelName(m)}?`, body: `Its ${diskSize(m.bytes)} file goes away. Its calibration results stay, in case you download it again.` };
+}
+
+/** Delete Clips asks first, with how many sentences this device has recorded. */
+export function deleteClipsQuestion(clips: number): Question {
+  return { title: "Delete this device's clips?", body: `Its ${clips} recorded ${clips === 1 ? "sentence" : "sentences"} and their results go. Its saved settings stay.` };
+}
+
+/** Forget on a device asks first. */
+export function forgetDeviceQuestion(label: string): Question {
+  return { title: `Forget ${label}?`, body: "Its settings and calibration clips go. It dictates with the defaults until it's calibrated again." };
+}

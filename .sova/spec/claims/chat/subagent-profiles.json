@@ -124,8 +124,8 @@
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
-      "src/components/SubagentProfilesSettings.tsx",
-      "src/components/SubagentProfilesSettings.css",
+      "src/components/ProfilesSettings.tsx",
+      "src/components/ProfilesSettings.css",
       "src/components/WorkerSlotRow.tsx"
     ],
     "agreed": {
@@ -200,7 +200,7 @@
       "server/profile-editor.ts",
       "server/profile-editor-routes.ts",
       "src/lib/profile-switch.ts",
-      "src/components/SubagentProfilesSettings.tsx",
+      "src/components/ProfilesSettings.tsx",
       "src/lib/settings-nav.ts",
       "src/lib/profile-switch.test.ts",
       "server/profile-editor.test.ts",
@@ -335,7 +335,6 @@
     "authority": "accepted",
     "evidence": "unreviewed",
     "code": [
-      "src/components/SubagentProfilesSettings.tsx",
       "src/lib/subagent-replaced.ts",
       "src/lib/subagent-replaced.test.ts",
       "server/subagent-profiles.ts",
@@ -387,7 +386,6 @@
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
-      "src/components/SubagentProfilesSettings.tsx",
       "src/components/SettingsDialog.tsx",
       "src/lib/subagent-profiles-draft.ts",
       "src/lib/subagent-profiles-draft.test.ts",

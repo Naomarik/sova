@@ -207,11 +207,26 @@ export class TunnelManager {
     if (e.starting) return this.raceWait(e.starting, e, opts.waitMs);
     if (e.rec) {
       const s = await this.check(key);
-      if (s.state === "up" || s.state === "degraded" || s.state === "starting") return s;
+      if (s.state === "up" || s.state === "degraded") return this.readdress(e, s);
+      if (s.state === "starting") return s;
       // The check found it gone and did not start it again (not wanted): the caller wants it.
       if (e.starting) return this.raceWait(e.starting, e, opts.waitMs);
     }
     return this.raceWait(this.begin(e, opts.by ?? "operator"), e, opts.waitMs);
+  }
+
+  /**
+   * A running Account share tunnel follows the Account address saved since it started (§mesh.tunnel/account): cloudflared
+   * routes by its token, so the unit stays (no restart, no dropped connection); only the address it runs for and its
+   * outside check are taken again, as at its connect. A verified Account's new address waits as a candidate and never
+   * reaches here. Any other tunnel, or the same address: `s` as it is.
+   */
+  private readdress(e: Entry, s: TunnelStatus): Promise<TunnelStatus> {
+    const rec = e.rec;
+    if (!rec || rec.mode !== "account" || e.key.kind !== "share") return Promise.resolve(s);
+    const account = this.safe(() => this.deps.account(), null);
+    if (!account || sameOrigin(rec.origin, account.publicUrl)) return Promise.resolve(s);
+    return this.serial(e, () => (e.rec === rec && !e.starting ? this.connected(e, account.publicUrl) : Promise.resolve(this.statusOf(e))));
   }
 
   /** Stop, then start again (a new Account token: the unit's env is only written at start). */

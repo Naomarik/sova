@@ -1,7 +1,7 @@
 // The Overseer's About panel (§app.overseer/about): its words and the rows it draws from
 // GET /api/overseer/abilities. Pure, for the tests; OverseerAbout.tsx draws them.
 import type { OverseerAbilitiesInfo, OverseerCaps } from "../../shared/protocol";
-import { CAP_KEYS, CAP_LABEL } from "./overseer-draft";
+import { CAP_KEYS, CAP_LABEL } from "../../shared/overseer-limits";
 
 export const ABOUT_TITLE = "About the Overseer";
 export const ABOUT_LOADING = "Loading what the Overseer can do…";

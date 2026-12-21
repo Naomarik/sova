@@ -1,4 +1,34 @@
 {
+  "§app.openai-login/chats": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "4bc58d05772067ac197a7f533b590b95f8590cd4835947ec3f52cad3b250e132",
+    "wordsSha256": "226138d49e056c2541142e755c029cca0129df5ab11dff16428a24db772463fb",
+    "files": [
+      {
+        "path": "server/harness/pi/fireworks.ts",
+        "state": "present",
+        "sha256": "6e8ebf41fad7667e749ab48b0b56d183d72582674cce8699fef487076bec6857"
+      },
+      {
+        "path": "server/openai-login.integration.test.ts",
+        "state": "present",
+        "sha256": "d11036b0c7846693156e100794e417d9ceb63561d9c95aad8d892c24336da401"
+      },
+      {
+        "path": "server/openai-login.ts",
+        "state": "present",
+        "sha256": "5c1fb7b68ff0448b54ad9ce3811685357308e9eb066929472d5b46b6852cf454"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
   "§app.openai-login/gpt-astra": {
     "by": "the user (Land)",
     "at": "2026-12-13T16:21:30.972Z",
@@ -68,5 +98,295 @@
       }
     ],
     "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  },
+  "§app.openai-login/section": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "f51e35f4f6e668d9438df8aeaa6b3d199f185bdf0ab46c99eb700c97e8968362",
+    "wordsSha256": "48165814abfe0baa95484f28e751831738a8557f59f57a5ab902afa34b3b3bdc",
+    "files": [
+      {
+        "path": "server/auth-status.ts",
+        "state": "present",
+        "sha256": "0813ea30c6c817cfc603164e8c271d09b485baf7d592b5a964122721eabd60d1"
+      },
+      {
+        "path": "server/openai-login.test.ts",
+        "state": "present",
+        "sha256": "ced5aad9b042c1b60507375ece5b1f6cbdccedefd93fb8b4ac4980171f533867"
+      },
+      {
+        "path": "server/openai-login.ts",
+        "state": "present",
+        "sha256": "5c1fb7b68ff0448b54ad9ce3811685357308e9eb066929472d5b46b6852cf454"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+      },
+      {
+        "path": "src/lib/accounts-slice-openai.ts",
+        "state": "present",
+        "sha256": "a12d4013bf1224539738c922c4eb03f34c7b0ed6b199018e752c575dc9d2f41a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/openai-login-view.ts",
+        "state": "present",
+        "sha256": "6be208ed15516ec2a529d41195b493f773c666ca9ab542661ba4cc0852044c8b"
+      },
+      {
+        "path": "src/lib/openai-login.test.ts",
+        "state": "present",
+        "sha256": "c800e0f682f97b779200e4bff35c5cef37b609dfe92f2571a21bf5c08d655b7c"
+      },
+      {
+        "path": "src/lib/openai-login.ts",
+        "state": "present",
+        "sha256": "eeca7f5cb60bbb7647cbc5010c410b2398d4c95fa8cc7314ed7f8e42724e9cc8"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app.openai-login/sign-in": {
+    "by": "the user (Land)",
+    "at": "2026-12-21T01:20:27.397Z",
+    "commit": "990b36c86e71cea96e41cab624e68120e6181282",
+    "recordSha": "b906cfc222f89772d1c82ad50096bd4360a56f92e60e68f6f7c1aff2ffc144be",
+    "wordsSha256": "a21b1fce1704bd1d169e2427b69ed1af8c68828af9f740d3c598b027234ae311",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "3a3aac18c0e53cd0b820d263f145803c7b894dd2cdbc6e7e275846c5ab6c784b"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "49820b1b47deba2f91935ab90c07666255440af7ab684f1bc0bf435951c3cdb4"
+      },
+      {
+        "path": "server/forms-accounts-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "ff445003a29b64f0773ebcb8e1918191bafcc10b5209c397318ad0c50d83fd94"
+      },
+      {
+        "path": "server/harness/pi/sign-in.integration.test.ts",
+        "state": "present",
+        "sha256": "eb7f7f4a81666243f7a55659868806caad7ec5299480f781897aba9ca72cd416"
+      },
+      {
+        "path": "server/harness/pi/sign-in.test.ts",
+        "state": "present",
+        "sha256": "9d4d152e2e9dadc6229bfad26100831300b92e98acea6dd59782f01bb5e0ac0d"
+      },
+      {
+        "path": "server/harness/pi/sign-in.ts",
+        "state": "present",
+        "sha256": "97e48066e5e355386275667c0762afb07a779923a7a427781ab2f1e84428bed8"
+      },
+      {
+        "path": "server/openai-login.integration.fixture.ts",
+        "state": "present",
+        "sha256": "7379673928a163854398ab0cf45b976504faf206912619e34c75e4b84b52c3b8"
+      },
+      {
+        "path": "server/openai-login.integration.test.ts",
+        "state": "present",
+        "sha256": "d11036b0c7846693156e100794e417d9ceb63561d9c95aad8d892c24336da401"
+      },
+      {
+        "path": "server/openai-login.test.ts",
+        "state": "present",
+        "sha256": "ced5aad9b042c1b60507375ece5b1f6cbdccedefd93fb8b4ac4980171f533867"
+      },
+      {
+        "path": "server/openai-login.ts",
+        "state": "present",
+        "sha256": "5c1fb7b68ff0448b54ad9ce3811685357308e9eb066929472d5b46b6852cf454"
+      },
+      {
+        "path": "shared/harness-core.ts",
+        "state": "present",
+        "sha256": "9aad56e8c6c51a351aefc6e4130ae8dd351379732ae839be01a7b3dbf36893f6"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/ProviderKeysBody.css",
+        "state": "present",
+        "sha256": "f7b567779569bdfe8769f02962407bc7f677aa95ed6a3c0533c6ebe7e672cc7f"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "39a44c3a762c6a87ca0dd75ff7fb0a8bc8374b8604cc42e42fd5a336d755cf94"
+      },
+      {
+        "path": "src/lib/accounts-sign-in.tsx",
+        "state": "present",
+        "sha256": "410b3758e4b01a349b8852f40425f59d92f05c4c28281302d53282b071f1fa82"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/openai-login.ts",
+        "state": "present",
+        "sha256": "eeca7f5cb60bbb7647cbc5010c410b2398d4c95fa8cc7314ed7f8e42724e9cc8"
+      }
+    ],
+    "note": "Chrome exercised both device and browser steps at phone width and checked the full address shared with the clipboard. Account UI and action tests passed."
+  },
+  "§app.openai-login/sign-out": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "92e732a3119bd92889f626167517ca19b671e8e4e979eaae57af4b05e7ef80c7",
+    "wordsSha256": "8be26aec1b9a370156b141dc38f21db544e9d82c6ff1e009171f2b7b0b3b754e",
+    "files": [
+      {
+        "path": "server/harness/pi/sign-in.ts",
+        "state": "present",
+        "sha256": "97e48066e5e355386275667c0762afb07a779923a7a427781ab2f1e84428bed8"
+      },
+      {
+        "path": "server/openai-login.integration.test.ts",
+        "state": "present",
+        "sha256": "d11036b0c7846693156e100794e417d9ceb63561d9c95aad8d892c24336da401"
+      },
+      {
+        "path": "server/openai-login.test.ts",
+        "state": "present",
+        "sha256": "ced5aad9b042c1b60507375ece5b1f6cbdccedefd93fb8b4ac4980171f533867"
+      },
+      {
+        "path": "server/openai-login.ts",
+        "state": "present",
+        "sha256": "5c1fb7b68ff0448b54ad9ce3811685357308e9eb066929472d5b46b6852cf454"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/openai-login.test.ts",
+        "state": "present",
+        "sha256": "c800e0f682f97b779200e4bff35c5cef37b609dfe92f2571a21bf5c08d655b7c"
+      },
+      {
+        "path": "src/lib/openai-login.ts",
+        "state": "present",
+        "sha256": "eeca7f5cb60bbb7647cbc5010c410b2398d4c95fa8cc7314ed7f8e42724e9cc8"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app/openai-login": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "acfc2121c80a4820a203905e81988df333784ed6001325a4c4b9493cca503c2c",
+    "wordsSha256": "ba6ebf63522f0643bea05e10c013f9ba562071801e2b881af9e8b65b76bacd02",
+    "files": [
+      {
+        "path": "agents/server/harness/overview.md",
+        "state": "present",
+        "sha256": "c68df423f80ef5e97a2ee01038812890f44579da8441b9b3eceaa7cff28eb440"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/harness/pi/QUIRKS.md",
+        "state": "present",
+        "sha256": "c59519ffdb521a1270f0a9641a8063b827fa2b8aaf530f5a6e716921b83ae2a5"
+      },
+      {
+        "path": "server/harness/pi/contract.test.ts",
+        "state": "present",
+        "sha256": "f5387dad400f0c8e0c3977ea4e68455b265a353ef6ac6b0cde03f023f073a9cd"
+      },
+      {
+        "path": "server/harness/pi/quirks.ts",
+        "state": "present",
+        "sha256": "c24b39b717901cfad7fffe8e7d00494eb160aa879c03fe43256d96517a6dbff9"
+      },
+      {
+        "path": "server/harness/pi/sign-in.ts",
+        "state": "present",
+        "sha256": "97e48066e5e355386275667c0762afb07a779923a7a427781ab2f1e84428bed8"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/openai-login.ts",
+        "state": "present",
+        "sha256": "5c1fb7b68ff0448b54ad9ce3811685357308e9eb066929472d5b46b6852cf454"
+      },
+      {
+        "path": "shared/harness-core.ts",
+        "state": "present",
+        "sha256": "9aad56e8c6c51a351aefc6e4130ae8dd351379732ae839be01a7b3dbf36893f6"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/lib/accounts-part-openai.tsx",
+        "state": "present",
+        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   }
 }

@@ -1,0 +1,357 @@
+{
+  "§app.antigravity-provider/no-background-jobs": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "e6b9d56bdf0db32a1cc95cd09165de4cdbd4e716b2b93d2135d03d939077bfe5",
+    "wordsSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7",
+    "files": [
+      {
+        "path": "server/antigravity/no-overseer.test.ts",
+        "state": "present",
+        "sha256": "8af4b3b06183750c63bdf984f745d3062225f433cd78308102478412e431b36e"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/decide-routes.ts",
+        "state": "present",
+        "sha256": "ce771753f1709d147bdc857dc71d0aad2f71f1d3bdb248f92cfa7b4543251664"
+      },
+      {
+        "path": "server/decide-settings.test.ts",
+        "state": "present",
+        "sha256": "4eec22c3a6ca45e591c7b168700dd46508e4b70435e834243c0e0cd23c1d4bf5"
+      },
+      {
+        "path": "server/memory/routes.ts",
+        "state": "present",
+        "sha256": "4c84bd247a2fe7e5f38840a0ada20028369d8c30ebdad4358adab1dffdbbe7ea"
+      },
+      {
+        "path": "server/memory/settings.test.ts",
+        "state": "present",
+        "sha256": "65186e697ad9b73d796d35b5a98fad4f4650501d8ea69fefb507b00b4a7c3bcc"
+      },
+      {
+        "path": "server/memory/settings.ts",
+        "state": "present",
+        "sha256": "1650002758ae336cd6355186b1e0adc4fa54358b7cde1965935b9e63bb899171"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "server/project-overseer-store.ts",
+        "state": "present",
+        "sha256": "f3fd0f5350ef5a76e79c2e0d6e3b68f71363a4911ab2d98cf80383852aff3d42"
+      },
+      {
+        "path": "server/session-titles-settings.ts",
+        "state": "present",
+        "sha256": "7586764078c4fd962578aa0308e95110ab2142204959b3cfb4b4d01e8247daa9"
+      },
+      {
+        "path": "server/sova-settings.ts",
+        "state": "present",
+        "sha256": "3b14f4ea5b7b8e920462d0cb7842349a7bccf12171b035e355c91707cddae705"
+      },
+      {
+        "path": "server/topic-outline-settings.test.ts",
+        "state": "present",
+        "sha256": "22d3cbc8164ba0e339f7ca5cda74ad0c309f14385ab4b1846a1be97f03fbc87f"
+      },
+      {
+        "path": "server/topic-outline-settings.ts",
+        "state": "present",
+        "sha256": "8e30e84aa624704f25f82da0ff45c8b9a09397ec921b528cac6af3d26085f653"
+      },
+      {
+        "path": "shared/antigravity.test.ts",
+        "state": "present",
+        "sha256": "142ca3caaa48638a29d93e90e966a8f2cf01da85a808e92680afa1358a949899"
+      },
+      {
+        "path": "shared/antigravity.ts",
+        "state": "present",
+        "sha256": "66f30596b3b429f12a374c867f017e2c91f0f58925d6435bb8f880d99d64737f"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+      },
+      {
+        "path": "src/components/SummariesSettings.tsx",
+        "state": "present",
+        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-models.md."
+  },
+  "§app.antigravity-provider/sign-in": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "6bf91223b621be67066935cb8a7e8ac48bc55f24aaf2347228b5b6e1cd07efe5",
+    "wordsSha256": "d3344a561ecc89332821ad8a303852d01bf4423eeacad97514a0ca802b8174f5",
+    "files": [
+      {
+        "path": "server/antigravity/hard-lines.test.ts",
+        "state": "present",
+        "sha256": "0066a7c04ab412d92493d600d734fbe827defbaaf6aed4c2929f9f09f7b90c91"
+      },
+      {
+        "path": "server/antigravity/launch.integration.test.ts",
+        "state": "present",
+        "sha256": "7dd5124a95e94c265a6b80725e61b86f4c46e61dbceee5f1438e3432583c7f34"
+      },
+      {
+        "path": "server/antigravity/launch.test.ts",
+        "state": "present",
+        "sha256": "cf6509157da6e19b4853125180fd100cd83a26e7a5fc766f753635d55d34d46a"
+      },
+      {
+        "path": "server/antigravity/launch.ts",
+        "state": "present",
+        "sha256": "3eca2daf6d41f14b211d2476df7cd9ab5929e9b9b1f82b61c4a834b0b998108f"
+      },
+      {
+        "path": "server/antigravity/probe.ts",
+        "state": "present",
+        "sha256": "3c0814744e1830e1caf455f808fd07028416a9831498516c3d41fea78c3c2d05"
+      },
+      {
+        "path": "server/antigravity/status.test.ts",
+        "state": "present",
+        "sha256": "2db6c9f0e6a27db72d2f70b7912378220ea6d0e070f8b1e1e66c4eea42c52ffa"
+      },
+      {
+        "path": "server/antigravity/status.ts",
+        "state": "present",
+        "sha256": "22e2bbea13942a34633f8c45178d3e27b495d1fbf49775a52afc784b50d80885"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "1b25f8b7b2278ddc0cbea749ea0b80120e67921d118526ec5fd17e7076497169"
+      },
+      {
+        "path": "src/components/ProviderKeys.css",
+        "state": "present",
+        "sha256": "d9e4caf831232fabd50bc4be84f5ab81c66dc9327709551b3fd5f6516ed6de66"
+      },
+      {
+        "path": "src/lib/accounts-part-antigravity.tsx",
+        "state": "present",
+        "sha256": "92f0ee91527c9b6e761ea43af09d9c656489e8cb4c8579cf84e904c95d0b4227"
+      },
+      {
+        "path": "src/lib/accounts-parts.tsx",
+        "state": "present",
+        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+      },
+      {
+        "path": "src/lib/accounts-slice-antigravity.ts",
+        "state": "present",
+        "sha256": "dae2b728ca74caba30ab09461208025ef70e7d2a0d8b76141a4959fda90628f1"
+      },
+      {
+        "path": "src/lib/antigravity-account.test.ts",
+        "state": "present",
+        "sha256": "76eb56c52f1778ce03193a04e9b37d282c657ac94a5710f87f635f1de1b59756"
+      },
+      {
+        "path": "src/lib/antigravity-account.ts",
+        "state": "present",
+        "sha256": "b33841bf49b41439245a1ee48191768e6ef5722a49a6cc1eceee9c702c28464a"
+      },
+      {
+        "path": "src/lib/antigravity-chip.ts",
+        "state": "present",
+        "sha256": "72d5869d630dab510fed7d25ad604cf95c423267c9d3b9a4c34315454a75991f"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/provider-keys.ts",
+        "state": "present",
+        "sha256": "7f82c36d2c3c267f89d98e0ea171400b8898bbd6ae9e5f43e586e7bfaaacbc27"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  },
+  "§app.antigravity-provider/switch": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "828ae8edec6ea3d6e676b922585e55fb86e2e8e0d6dec8686d1c46278fa073dd",
+    "wordsSha256": "80c286cca349a26c421696acf7687be80ee61470bf49003d66c1fee8bbbc4ddc",
+    "files": [
+      {
+        "path": "server/antigravity/switch-off-default.integration.test.ts",
+        "state": "present",
+        "sha256": "9cec0735edbb5d1967d33ec6a8d319e2d94bdafd4660f48b747f4e8f3c77ad71"
+      },
+      {
+        "path": "server/antigravity/switch-off.integration.test.ts",
+        "state": "present",
+        "sha256": "1f2f43bea695587428d3771adcf141417c10c0a1db39b9e7307015ba465731a1"
+      },
+      {
+        "path": "server/harness/pi/antigravity.ts",
+        "state": "present",
+        "sha256": "0ca600d18c59a0adfaa8c5ee72359422d32d30136aef2272f1be07a7287d4f2c"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "0546af4698807ee07683fdaa2d6076e9019b757ee210e6910f4342f6500eb414"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "637f5cd078f5308d24a36785a8d8e51b3d76478a0a8ed135d28b87a3897d65c3"
+      },
+      {
+        "path": "server/models.test.ts",
+        "state": "present",
+        "sha256": "e989bdd5b6743fb60621df26e359a5a160b3d5d19401083d2eee692b40b95a99"
+      },
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "54bf8b935eb60c4b19fc4a4de0b03952a0c1e6b1213e6d0e71c3d07cd17515a6"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "a51dea799e2bc51fbd1ce39b5ddc6f8ee49b33b05aae51c6ec63aa336f78f16a"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
+      },
+      {
+        "path": "shared/antigravity.ts",
+        "state": "present",
+        "sha256": "66f30596b3b429f12a374c867f017e2c91f0f58925d6435bb8f880d99d64737f"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/lib/antigravity-refresh.ts",
+        "state": "present",
+        "sha256": "c8887c80d0b6706eed96f4cb1338909f86cd7ba1e34ebb225a7babcce2d5a183"
+      },
+      {
+        "path": "src/lib/antigravity-switch.ts",
+        "state": "present",
+        "sha256": "571f56f4bf05ccc516f4585d3c52c0ce267db8dbb187808928a88d887983f621"
+      },
+      {
+        "path": "src/lib/experimental-account-link.ts",
+        "state": "present",
+        "sha256": "7ffc08daebfcbbb90a591580b3f17c35ea8d859facf14f2c216c5cf5cda9f1c6"
+      },
+      {
+        "path": "src/lib/experimental-draft.ts",
+        "state": "present",
+        "sha256": "1987e21d524f62c5c49655d195a40a2eff7183f023073c4928285bd7f8bbbc1f"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-experimental.md."
+  },
+  "§app.antigravity-provider/usage": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "7e5af73b7f18133b77a9442161d4382888baa5910106e9c51b4798d578320346",
+    "wordsSha256": "e58e83c4236ea59f1d65ac1384e97aa3c1058a1c28f7f69fd0dc6861673fb88d",
+    "files": [
+      {
+        "path": "server/antigravity/status.test.ts",
+        "state": "present",
+        "sha256": "2db6c9f0e6a27db72d2f70b7912378220ea6d0e070f8b1e1e66c4eea42c52ffa"
+      },
+      {
+        "path": "server/antigravity/status.ts",
+        "state": "present",
+        "sha256": "22e2bbea13942a34633f8c45178d3e27b495d1fbf49775a52afc784b50d80885"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "shared/antigravity.test.ts",
+        "state": "present",
+        "sha256": "142ca3caaa48638a29d93e90e966a8f2cf01da85a808e92680afa1358a949899"
+      },
+      {
+        "path": "shared/antigravity.ts",
+        "state": "present",
+        "sha256": "66f30596b3b429f12a374c867f017e2c91f0f58925d6435bb8f880d99d64737f"
+      },
+      {
+        "path": "src/lib/accounts-part-antigravity.tsx",
+        "state": "present",
+        "sha256": "92f0ee91527c9b6e761ea43af09d9c656489e8cb4c8579cf84e904c95d0b4227"
+      },
+      {
+        "path": "src/lib/antigravity-account.test.ts",
+        "state": "present",
+        "sha256": "76eb56c52f1778ce03193a04e9b37d282c657ac94a5710f87f635f1de1b59756"
+      },
+      {
+        "path": "src/lib/antigravity-account.ts",
+        "state": "present",
+        "sha256": "b33841bf49b41439245a1ee48191768e6ef5722a49a6cc1eceee9c702c28464a"
+      }
+    ],
+    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+  }
+}

@@ -49,6 +49,10 @@ the first state that applies:
 | **Failed** | The last Check failed. Its error lines are on the row. |
 | **Connected** | The last Check succeeded. |
 
+Closed, a row offers its state's one next action beside it: **Check Again** while it's Connected,
+Failed or not checked yet, **Sign In** while it needs a sign-in, and **Review** while it waits for
+your approval, which opens the row there. An Off row offers none.
+
 Open a row to see its tools and last error lines, with **Check Again**, **Sign In**, **Edit** and
 **Remove**. An error line from a chat's copy of the server names that chat.
 
@@ -126,6 +130,9 @@ switches make the list shorter:
 
 A chat's list is settled when you send its first message and stays as it is for that chat's life,
 through reloads and restarts. Tools a server gains later reach new chats.
+
+A row's settings are kept in a file of their own. A value there Sova can't use, after an edit by
+hand, reads as its default (New Chats on, no tool off), so a bad edit never breaks a chat's list.
 
 Each chat runs its own copy of a server, started the first time it calls one of its tools and stopped
 with the chat. A chat that never calls a server runs nothing for it.

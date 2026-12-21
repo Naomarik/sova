@@ -1,14 +1,13 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { FireworksCheckStatus, FireworksModelState } from "../../shared/protocol";
 import { clockTime } from "./format";
 import { agoWords, NEW_FOR_MS } from "./model-check";
+export { awaitingFirstCheck, CHECK_START_MS } from "./fireworks-wait";
 
 /**
  * What Settings says about Fireworks' models (§app.fireworks-provider/settings-group, /failures): the check's
  * line, the counts, and the two lists under the switches. Pure, so each state's words are tested without a page.
  */
-
-/** After a key is saved the check may not have begun yet: how long the page still reads that as checking. */
-export const CHECK_START_MS = 15_000;
 
 const count = (models: readonly FireworksModelState[], state: FireworksModelState["state"]) => models.filter((m) => m.state === state).length;
 
@@ -26,10 +25,6 @@ export const usesNone = (s: FireworksCheckStatus | undefined): boolean =>
 /** Whether the key tab warns that the key can use no Fireworks models (§app.fireworks-provider/failures): not once
     Fireworks refused the key itself, since the warning says it accepts it. */
 export const warnsNoModels = (s: FireworksCheckStatus | undefined): boolean => usesNone(s) && !s?.keyRefused;
-
-/** A key in use that no check has said anything about yet: its first one is about to start, or checks can't run. */
-export const awaitingFirstCheck = (s: FireworksCheckStatus | undefined): boolean =>
-  !!s && s.enabled && s.hasKey && !s.commandKey && s.checkedAt === undefined && s.last === undefined;
 
 const sentence = (text: string) => text.replace(/[.\s]+$/, "");
 
@@ -67,7 +62,7 @@ export function checkNowBlocked(s: FireworksCheckStatus | undefined): string | n
   if (!s) return "Fireworks' last check hasn't loaded";
   if (s.commandKey) return "A command key isn't checked";
   if (!s.enabled) return "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)";
-  return s.hasKey ? null : "Add a Fireworks key in Settings → Accounts first";
+  return s.hasKey ? null : `Add a Fireworks key in ${settingsPath("accounts")} first`;
 }
 
 /** A model the last check got no answer for, as its row says it; undefined when the check did answer. */

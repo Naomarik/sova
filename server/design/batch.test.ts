@@ -9,7 +9,7 @@ import { after, beforeEach, test } from "node:test";
 process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "design-batch-"));
 const { DESIGN_FIX_TRIES } = await import("../../shared/design");
 const { setCoordinatorPorts } = await import("./coordinator");
-const { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, installDesignHost, launchDesigns, newDesign, pageProblem, pump, reattachDesigns, removeDesign, restoreDesign, retryDesign, onDesignHandIn, onLiveFrame, setDesignModelSourceForTest, setDesignQuietClockForTest, setDesignQuietMsForTest, specFor, stopDesign } = await import("./batch");
+const { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, installDesignHost, launchDesigns, newDesign, pageProblem, pump, reattachDesigns, removeDesign, restoreDesign, retryDesign, onDesignHandIn, onLiveFrame, setDesignModelSourceForTest, setDesignOutputLimitForTest, setDesignQuietClockForTest, setDesignQuietMsForTest, specFor, stopDesign } = await import("./batch");
 const history = await import("./history");
 const store = await import("./store");
 const { sessionDesignTools } = await import("./tools");
@@ -1114,6 +1114,80 @@ test("a fix that lands ends Fixing as an ordinary version, keeping who asked for
   assert.equal(stat("A").fix, undefined);
   assert.equal(stat("A").versions[0]!.by, "first");
   assert.equal(fixSends(f).length, 1);
+});
+
+/** A design's session whose turn ended with `reply`, after the brief; `effort`: the level the session recorded at its start. */
+async function sessionEndingWith(reply: Record<string, unknown>, route: "reply" | "tool", effort?: string): Promise<{ f: Fake; label: string }> {
+  const [label] = launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  const f = fakes.at(-1)!;
+  const file = join(dir, `cut-${route}-${label}.jsonl`);
+  const at = "2026-01-01T00:00:00.000Z";
+  const entries = [
+    ...(effort ? [{ type: "thinking_level_change", thinkingLevel: effort }] : []),
+    { type: "message", message: asked("the brief") },
+    { type: "message", message: { role: "assistant", provider: "ollama-cloud", model: "m", usage: { input: 10, output: 32768, cacheRead: 0, cacheWrite: 0, totalTokens: 32778, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, ...reply } },
+  ];
+  const lines = [{ type: "session", version: 3, id: "x", timestamp: at, cwd: dir }, ...entries.map((e, i) => ({ ...e, id: `e${i}`, parentId: i ? `e${i - 1}` : null, timestamp: at }))];
+  writeFileSync(file, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  store.changeDesign(parent.sessionId, label!, (d) => {
+    d.route = route;
+    d.sessionFile = file;
+  });
+  return { f, label: label! };
+}
+const THOUGHT = [{ type: "thinking", thinking: "Plan: a hero, then the grid…" }];
+
+test("a reply cut off at the output limit while thinking says so, with the limit and effort, on the tile, in the fix, to the Creative Director and in Failed", async () => {
+  withCoordinator();
+  // A check raised the registry's limit since the reply ran: the reason names the cap the reply was cut off at.
+  setDesignOutputLimitForTest(async (ref) => (ref === "zai/a" ? 384000 : null));
+  try {
+    const { f, label } = await sessionEndingWith({ content: THOUGHT, stopReason: "length" }, "reply", "max");
+    assert.equal(label, "A");
+    const why = "Ran out of output while thinking, before writing the page (output limit 32,768 tokens a reply, effort Max).";
+    for (const attempt of [1, 2]) {
+      settle(f);
+      await waitFor(() => stat("A").status === "fixing" && stat("A").fix?.attempt === attempt);
+      assert.equal(stat("A").fix!.reason, why);
+      assert.ok(lastSend(f).text.includes(`What is wrong: ${why}`), lastSend(f).text);
+    }
+    // Still cut off after both tries: Failed, at the effort the user picked (the session's level is never changed).
+    settle(f);
+    await waitFor(() => stat("A").status === "failed");
+    assert.equal(stat("A").error, why);
+    assert.equal(fakes.length, 1, "no new session at another effort");
+    const notes = coordinatorNotes();
+    assert.deepEqual(notes.map((x) => [x.split(":")[0], x.includes(why)]), [["A is fixing its page", true], ["A is fixing its page", true], ["A failed", true]]);
+  } finally {
+    setDesignOutputLimitForTest(null);
+  }
+});
+
+test("a cut-off partway through the page says partway; with the limit unknown it names what the reply wrote; a model that simply stopped finished without a page", async () => {
+  setDesignOutputLimitForTest(async () => null);
+  try {
+    const reasonOf = async (reply: Record<string, unknown>, route: "reply" | "tool", effort?: string): Promise<string> => {
+      const { f, label } = await sessionEndingWith(reply, route, effort);
+      settle(f);
+      await waitFor(() => stat(label).status === "fixing");
+      return stat(label).fix!.reason;
+    };
+    // On the reply route, the page begun in the reply and never closed. No level recorded: no effort named.
+    assert.equal(
+      await reasonOf({ content: [...THOUGHT, { type: "text", text: `${OPEN}\n<!doctype html><html><body><h1>Hel` }], stopReason: "length" }, "reply"),
+      "Ran out of output partway through the page (output limit 32,768 tokens a reply).",
+    );
+    // On the tool route, a design_stream call cut off.
+    assert.equal(
+      await reasonOf({ content: [...THOUGHT, { type: "toolCall", id: "c", name: "design_stream", arguments: {} }], stopReason: "length" }, "tool", "high"),
+      "Ran out of output partway through the page (output limit 32,768 tokens a reply, effort High).",
+    );
+    // The same thinking-only reply, ended by the model rather than the limit: the plain reason stays.
+    assert.equal(await reasonOf({ content: THOUGHT, stopReason: "stop" }, "reply", "max"), "The model finished without writing a page.");
+  } finally {
+    setDesignOutputLimitForTest(null);
+  }
 });
 
 test("three failures end in Failed after two tries, and a person's Retry gets two fresh ones", async () => {

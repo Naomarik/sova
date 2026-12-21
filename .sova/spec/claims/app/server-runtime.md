@@ -332,9 +332,19 @@ Tests-line command that could start without a home; its one named exception is c
 
 The integration tier's slow groups (§app.server-runtime/test-tiers). One builtins-only module, `scripts/test-groups.mjs`, names the integration
 files that belong to a slow group, and what triggers each group: the paths whose change can
-break it. **Chat processes** (`trial`) is `server/chat-runtime/trial-*.integration.test.ts`,
-triggered by chats, workers, teams, the Overseer, batons, Claude Code and the extensions they
-run (`server/chat-runtime/**`, `scripts/chat-runtime-trial/**`, `server/harness/**`,
+break it. **Chat processes** (`trial`) is `server/chat-runtime/trial-*.integration.test.ts`, the
+Settings proof's real-process checks of places that act only inside a separately running chat or
+worker (`server/settings-proof/`'s `project-session-modes`, `team-role-fallback`,
+`experimental-teams`, `summaries-pi` and `claude-logins-summaries` integration files) and the
+Overseer's memory switch with its conversation closed
+(`server/overseer-memory-claude.integration.test.ts`); a listed file not yet on disk is no
+failure, since the group matches files. It is triggered by chats, workers, teams, the Overseer,
+batons, Claude Code and the extensions they run, and by what those checks prove: the settings they
+read (`shared/settings/` profiles, summaries, overseer, accounts and experimental), the default
+profile, mode state and a project's coding sessions, the profile editor, provider limits, reports,
+the topic outline and its summarizers, memory, Claude logins, the modes engine and the align
+worker card, and the proof's own machinery (its engine and helpers, bindings, reviewed lists and
+the settings owners) (`server/chat-runtime/**`, `scripts/chat-runtime-trial/**`, `server/harness/**`,
 `server/send-keys.ts`, the chat host, handle, manager and workers, `server/worker-*`,
 `team-*`, `baton*`, `overseer*`, `project-overseer*`, `session-powers*`, `llm-inflight*`,
 `playbook-host*`, `server/index.ts`, `server/app.ts`, `scripts/fake-claude.mjs`,
@@ -434,9 +444,12 @@ nothing, silently.
 - **Runs that neither reuse nor keep.** A narrowed or unusual run never stands in for a full one
   and is never kept: any runner flag but the default time limit, a different per-file limit, the
   tier guard only reporting or off, a switch that writes test output elsewhere, a folder that isn't
-  a Git checkout, or one with no installed packages. Neither does a run given test files outside the
+  a Git checkout, a copy inside another repository's checkout (its folder isn't that checkout's
+  root, so the parent's file list doesn't hold the copy's files), or one with no installed packages.
+  Neither does a run given test files outside the
   project, nor one started from inside a test. Such a run says so once, "run-tests: nothing reused or
-  remembered this run: {why}.", except a run started from inside a test, which says nothing.
+  remembered this run: {why}.", except a run started from inside a test, one given test files outside
+  the project, or one in such a copy, which say nothing.
 - **Per file, from any run.** Results are kept per test file, whatever selected it, so a chat's
   `--changed` run covers part of a landing's set and the landing runs only the rest. Any run on this
   computer may supply a pass: a chat's, a worker's (sandboxed or not), the test verb's or the merge

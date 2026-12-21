@@ -8,19 +8,19 @@ import { getModelRuntime } from "../harness/pi/open";
 import type { LlmRuntime } from "../decide-llm";
 import type { MemoryChoiceData } from "../harness/state-kinds";
 import { MemoryEngine } from "./engine";
-import { choiceOf, memorySettingsReader } from "./settings";
+import { choiceOf, loadMemorySettings } from "./settings";
 import { MemoryStore, memoryDir } from "./store";
 import { summarize, type SummaryCall, type SummaryResult } from "./summarizer";
 import type { NodeRef } from "./tree";
 
-let reader: (() => ReturnType<ReturnType<typeof memorySettingsReader>>) | undefined;
-/** Made on first use: this module sits in an import cycle with the mode state, so nothing runs at load. */
-const settings = () => (reader ??= memorySettingsReader())();
+/** Settings → Memory as each summary reads it, afresh (the store's read point). Nothing runs at load: this module sits
+    in an import cycle with the mode state. */
+export const summarySettings = () => loadMemorySettings();
 
 /** The summarizer as every chat runs it: Settings → Memory, the model policy, this host's Claude login. */
 export function summarizeForChat(call: SummaryCall): Promise<SummaryResult> {
   return summarize(call, {
-    settings,
+    settings: summarySettings,
     denied: (c: WorkerChoice) => modelDenial(readModelPolicy(), c.backend === "pi" ? c.model : `claude-code/${c.model}`),
     env: claudeLoginEnv,
     runtime: () => getModelRuntime() as unknown as Promise<LlmRuntime>,

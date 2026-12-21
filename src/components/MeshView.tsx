@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { ApiError, claimMeshLogin, fetchFrontDoor, fetchMesh, fetchMeshAccess, fetchMeshCandidates, fetchMeshLogins, fetchMeshResync, getClaudeAccounts, getMeshSettings, putMeshPeers, putMeshSettings, reconnectMeshHere } from "../lib/api";
 import { MESH_PRESETS, PRESET_HINT, PRESET_LABEL, type MeshAccessView, type MeshPreset } from "../lib/mesh-access";
@@ -28,7 +29,9 @@ import {
   meshState,
   peerReading,
   peerUnavailable,
+  selfHostName,
   selfLabel,
+  selfName,
   setMeshState,
   STALE_BUILD_NOTE,
   type HelloChange,
@@ -47,6 +50,7 @@ import { iso, InsightsPage } from "./InsightsPage";
 import { Banner, Chip, CopyButton, Icon } from "./ui";
 import { hostTone, openMeshDetails, SYNC_LABEL } from "../lib/mesh-details";
 import { buildLine, type MeshResync } from "../lib/mesh-resync";
+import { yourFrontDoor } from "../lib/mesh-front-door";
 import type { MeshBuildHello } from "../../shared/mesh-resync";
 import { AddressLink } from "./MeshDetails";
 
@@ -269,7 +273,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
         <Show when={state()} fallback={<span>Not read yet</span>}>
           {(s) => (
             <span>
-              Served by <strong>{s().self.label || s().self.hostname}</strong>
+              Served by <strong>{selfName(s())}</strong>
               <Show when={s().peers.length > 0} fallback=" · no peers yet">
                 {" · "}
                 {s().peers.filter((p) => peerReading(p) === "works").length} of {s().peers.length} peers up
@@ -338,8 +342,8 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
           <li class="list-row mesh-host">
             <Icon name="terminal" small />
             <div class="list-main">
-              <p class="list-title">{state()?.self.label || state()?.self.hostname || "This host"}</p>
-              <Show when={state()?.self.dnsName ?? state()?.self.hostname}>{(n) => <p class="list-meta text-mono">{n()}</p>}</Show>
+              <p class="list-title">{selfName(state())}</p>
+              <Show when={selfHostName(state())}>{(n) => <p class="list-meta text-mono">{n()}</p>}</Show>
               <Show when={state()?.self.listen?.error}>
                 {(e) => <p class="mesh-host-error">Peers can't reach this host yet: {e().replace(/[.\s]+$/, "")}.</p>}
               </Show>
@@ -577,7 +581,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
         </Show>
       </section>
 
-      <FrontDoorSection frontDoor={state()?.frontDoor ?? null} />
+      <FrontDoorSection frontDoor={yourFrontDoor(state())} />
 
       <details class="card mesh-card mesh-setup" open={meshPeers().length === 0}>
         <summary class="mesh-card-title">Setting up a first peer</summary>
@@ -594,7 +598,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
             They stay on that machine: while it's off, they can't be opened.
           </li>
           <li>
-            Want one address that keeps working while a host is down? Set the front door in <strong>Settings → Mesh</strong>.
+            Want one address that keeps working while a host is down? Set the front door in <strong>{settingsPath("mesh")}</strong>.
           </li>
         </ol>
       </details>
@@ -805,7 +809,7 @@ function FrontDoorSection(props: { frontDoor: string | null }) {
   const leftOut = () => {
     const st = meshState();
     if (!st || !meshOn()) return [];
-    const hosts = [{ id: st.self.id, label: st.self.label || st.self.hostname }, ...meshPeers().map((p) => ({ id: p.id, label: p.label }))];
+    const hosts = [{ id: st.self.id, label: selfName(st) }, ...meshPeers().map((p) => ({ id: p.id, label: p.label }))];
     // A host with no browser address is out whatever the switches say: it is listed on its own.
     const noBrowser = new Set((config.latest?.noBrowser ?? []).map((h) => h.id));
     return frontDoorLeftOut(hosts, settings.latest?.frontDoorExclude, (config.latest?.order ?? []).map((h) => h.id)).filter((h) => !noBrowser.has(h.id));
@@ -1102,7 +1106,7 @@ function FrontDoorSection(props: { frontDoor: string | null }) {
             <p class="settings-intro">
               Then put the address it serves in{" "}
               <button type="button" class="mesh-link" onClick={() => openSettings("mesh")}>
-                Settings → Mesh → Front door
+                {settingsPath("mesh")} → Front door
               </button>
               , so the hosts know it.
             </p>

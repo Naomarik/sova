@@ -31,7 +31,7 @@ function walk(dir: string): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) out.push(...walk(p));
-    else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) out.push(p);
+    else if (/\.tsx?$/.test(e.name) && !/\.test\.(?:helper\.)?tsx?$/.test(e.name)) out.push(p);
   }
   return out;
 }

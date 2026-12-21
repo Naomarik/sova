@@ -49,7 +49,8 @@ terminal is refused until you close it there.
 
 **Delete All…** on the Scratch head deletes every scratch session on this computer, after a
 confirm that says how many will go and how many are still working and will stay. It then says what
-went and what stayed, and why.
+went and what stayed, and why. While an extension's filter on the session list hides something, or
+might, it isn't offered, since it would act on sessions you can't see.
 
 Nothing deletes a scratch session on its own: no age, idle time or restart. Clean Up's sweeps by age
 and of empty sessions, which you start yourself, may include one, and take its folder with it.

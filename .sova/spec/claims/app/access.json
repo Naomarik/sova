@@ -119,7 +119,8 @@
       "server/ws.ts",
       "server/networks/live.ts",
       "server/networks/listeners.ts",
-      "server/trusted-networks.integration.test.ts"
+      "server/trusted-networks.integration.test.ts",
+      "server/auth-hosts-wiring.ts"
     ],
     "agreed": {
       "by": "user",

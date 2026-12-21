@@ -43,7 +43,6 @@
       "src/commands/key-ids.test.ts",
       "src/lib/keyboard-sets.ts",
       "src/lib/keyboard-sets.test.ts",
-      "src/lib/keyboard-sets-saving.test.ts",
       "server/keyboard-fill.ts",
       "server/keyboard-fill.test.ts",
       "src/lib/keyboard-defaults.test.ts",
@@ -125,11 +124,9 @@
       "src/components/KeyboardSettings.css",
       "src/lib/keyboard-sets.ts",
       "src/lib/keyboard-sets.test.ts",
-      "src/lib/keyboard-sets-saving.test.ts",
       "shared/key-defaults.ts",
       "src/lib/keyboard-edits.ts",
-      "src/lib/keyboard-defaults.test.ts",
-      "src/lib/keyboard-settings-page.test.ts"
+      "src/lib/keyboard-defaults.test.ts"
     ],
     "requires": [
       "§app.keyboard/frozen-defaults",
@@ -181,7 +178,6 @@
       "src/App.tsx",
       "src/commands/key-ids.json",
       "src/commands/key-ids.test.ts",
-      "src/lib/keyboard-sets-saving.test.ts",
       "src/components/KeyboardSettings.tsx",
       "src/components/CommandPalette.tsx",
       "shared/key-defaults.ts",
@@ -202,6 +198,7 @@
   "§app.keyboard/settings-tab": {
     "kind": "behavior",
     "code": [
+      "server/forms-dialog-frame-browser.integration.test.ts",
       "src/components/KeyboardSettings.tsx",
       "src/components/KeyboardSettings.css",
       "src/lib/keyboard-sets.ts",
@@ -215,8 +212,10 @@
       "shared/key-defaults.ts",
       "shared/keyboard-sets.ts",
       "src/lib/keyboard-edits.ts",
-      "src/lib/keyboard-settings-page.test.ts",
-      "src/lib/keyboard-set-open.browser.test.ts"
+      "src/lib/keyboard-set-open.browser.test.ts",
+      "src/lib/keyboard-actions.ts",
+      "src/lib/keyboard-screen.tsx",
+      "src/lib/settings/pages/keyboard.ts"
     ],
     "requires": [
       "§app.keyboard/sets",
@@ -227,9 +226,19 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-16T01:51Z",
-      "source": "pi-session:80b72f11-88cc-4293-acfa-308dd86743ee#911c72d0"
-    }
+      "at": "2026-12-20T21:57Z",
+      "source": "pi-session:ada723c7-9ceb-4108-be4f-0b86d7ae918b#a07bce51"
+    },
+    "decisions": [
+      {
+        "id": "dec_244e0ad4-c6c4-46c6-a197-8c2221ba1264",
+        "at": "2026-12-20T21:57:50.933Z",
+        "statement": "Use much less vertical space for Keyboard settings.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "assistant"
+      }
+    ]
   },
   "§app.keyboard/table": {
     "kind": "behavior",

@@ -1,8 +1,10 @@
 // The words and small decisions of MCP servers (§app/mcp, §design.copy-deck/mcp-servers): the server
 // sends codes and data, and every sentence a row, a dialog, the setup card or a chat note draws is
 // here. Pure, so each is tested against the state it must not be said in.
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { McpErrorLine, McpNewServer, McpNote, McpProjectServers, McpRowState, McpServerRow, McpToolName, SetupMcp } from "../../shared/mcp";
 import type { Tone } from "../components/ui";
+import { relativeTime } from "./format";
 import { tokenFacts } from "./session-setup";
 import { problemOf } from "../../shared/form-rules";
 import { SECRET_NAME_RULE, SERVER_NAME_RULE } from "../../shared/mcp-limits";
@@ -11,7 +13,6 @@ export const MCP_TITLE = "MCP Servers";
 export const MCP_INTRO = "Servers on this computer. Each project's own servers are on its project page.";
 export const MCP_NONE = "No servers yet. Add one to give your chats more tools.";
 export const MCP_LOAD_FAILED = "Couldn't read the MCP servers.";
-export const mcpLoadFailedBody = (reason: string) => `Nothing was changed. ${reason}`;
 
 export const SECRET_HINT = "Saved on this computer only. Never shown again and never copied to your other computers.";
 export const SECRET_SAVED = "Saved on this computer.";
@@ -21,6 +22,10 @@ export const RESERVED_FIELD = SERVER_NAME_RULE.issue("sova")!;
 export const RESERVED_ROW = "This entry uses the name sova, which is Sova's own, so it won't run.";
 export const WAITING_LEAD = "This server runs nothing until you approve it.";
 export const WAITING_CHANGED = "This server changed, so it needs your approval again.";
+/** The line a server waiting for Approve shows beside it: why it waits (new to this computer, or changed since approved). */
+export function waitingLine(changed: boolean): string {
+  return changed ? WAITING_CHANGED : WAITING_LEAD;
+}
 export const UNPINNED = "Runs the newest version each start.";
 export const APPROVE_CHANGED = "This server changed since you looked. Check what it runs, then approve it again.";
 export const NO_ERRORS = "No errors from the last Check.";
@@ -56,6 +61,18 @@ export const toolCountLabel = (n: number): string => (n === 1 ? "1 tool" : `${n}
 /** The row's one line of facts: "Address · 6 tools". */
 export function rowFacts(row: Pick<McpServerRow, "kind" | "toolCount">): string {
   return `${row.kind === "address" ? "Address" : "Command"} · ${toolCountLabel(row.toolCount)}`;
+}
+
+/**
+ * A card's status line (addition J-135): kind, how many of its tools are on, and the last Check's age. Never invents a
+ * time: a server with no Check yet says so ("No Check yet", today's word for the state).
+ */
+export function rowStatusLine(row: Pick<McpServerRow, "kind" | "tools" | "lastCheck">, now = Date.now()): string {
+  const n = row.tools.length;
+  const on = row.tools.filter((t) => t.on).length;
+  const kind = row.kind === "address" ? "Address" : "Command";
+  const checked = row.lastCheck ? `checked ${relativeTime(row.lastCheck.at, now)}` : NO_CHECK.replace(/\.$/, "");
+  return `${kind} · ${on} of ${toolCountLabel(n)} on · ${checked}`;
 }
 
 /** What the row says about an entry that can't run. A missing secret says so at its own field. */
@@ -163,7 +180,7 @@ type SetupRow = SetupMcp["rows"][number];
 export function setupOffLine(r: SetupRow): string | null {
   switch (r.off) {
     case "waiting":
-      return r.source === "project" ? "Waiting for You. Approve it on the project page." : "Waiting for You. Approve it in Settings → MCP Servers.";
+      return r.source === "project" ? "Waiting for You. Approve it on the project page." : `Waiting for You. Approve it in ${settingsPath("mcp-servers")}.`;
     case "no-check":
       return NO_CHECK;
     case "sandbox":

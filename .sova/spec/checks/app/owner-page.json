@@ -1,0 +1,102 @@
+{
+  "§app.owner-page/controls": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "9f37df1fcab8e8670362e398173363afe4a76076e1fe43966efbd96ad1f9c5a6",
+    "wordsSha256": "a6e5c9cf70cb5183af8f62123a0c884bf5edb7d9a9af2c0977b145c6fff11a2c",
+    "files": [
+      {
+        "path": "server/org-routes.ts",
+        "state": "present",
+        "sha256": "7c7dfa4211654f5c10a636dfade2565cd65adff04754d7333833a0b50fd7e8de"
+      },
+      {
+        "path": "server/person-page.ts",
+        "state": "present",
+        "sha256": "440afa45f15966e818d40fdd1f45da9121da182ad91fc56717426daaf9f4b3b3"
+      },
+      {
+        "path": "server/project-assistant-routes.ts",
+        "state": "present",
+        "sha256": "3c2d98812815d2d1e4e437309a3d38ad9f9ac45c8993c5b0b92f285274114277"
+      },
+      {
+        "path": "src/components/BatonStrip.tsx",
+        "state": "present",
+        "sha256": "e39675f16cfecf3480ec4eb0317009d3ceb6e90ebec1eeba9c3e09be0e56541b"
+      },
+      {
+        "path": "src/components/OrgsView.tsx",
+        "state": "present",
+        "sha256": "35b29d2a95ff813e51f2b430547fb2ae9b02840873ee642f7960c5b9ff66000e"
+      },
+      {
+        "path": "src/components/OwnerCard.tsx",
+        "state": "present",
+        "sha256": "e11ba9bb8701f659038089f6c3d49d15a91ec22ae05c45c46136a73488f05b04"
+      },
+      {
+        "path": "src/components/OwnerCardAssistant.tsx",
+        "state": "present",
+        "sha256": "1e8f0b526fe879c5e40ef83c6dee0ffe1b8743a353fb169ab6498ec359be51fd"
+      },
+      {
+        "path": "src/components/OwnerProjectCard.tsx",
+        "state": "present",
+        "sha256": "afffd284e7508bb53817383a8c35bd3cd1957126e0a38dcf2ae429ea736f9057"
+      },
+      {
+        "path": "src/components/OwnerVersionSummaries.tsx",
+        "state": "present",
+        "sha256": "2d3395b3666ae68be59ade656ed320fe09c06c2176bd6ced15cb90a554d7acef"
+      },
+      {
+        "path": "src/components/PersonPage.tsx",
+        "state": "present",
+        "sha256": "597c91693b93546b1816939872aacdf6d90398dc4e2219361adc5b77e9e64d24"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/assistant-model-rows.test.ts",
+        "state": "present",
+        "sha256": "2e21f344cc12bae098e1af96a6ee188cb600b169a39675184a8c59ed6c70516b"
+      },
+      {
+        "path": "src/lib/assistant-model-rows.ts",
+        "state": "present",
+        "sha256": "bda3023cba331b716736af98396b65c8b4450dc5e6d3bf01d4d0f260059304c5"
+      },
+      {
+        "path": "src/lib/owner-card.test.ts",
+        "state": "present",
+        "sha256": "34289cee4057b9f3596c2f40ce5a29d11c3afc774d0790d6c0fd1c7b8d783197"
+      },
+      {
+        "path": "src/lib/owner-card.ts",
+        "state": "present",
+        "sha256": "fc2c83a2f93f585fb5441035b1eb42afa6bd4914f4406b1835b316bd1417a258"
+      },
+      {
+        "path": "src/lib/person-page.ts",
+        "state": "present",
+        "sha256": "ac0bf739e9b13dd2865e3a41ecb16ca24e93898bb57a6f495e385110f5e37d88"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-organizations.md."
+  }
+}

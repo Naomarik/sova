@@ -32,17 +32,12 @@ const { testApp } = await import("./mesh/app-test-fixtures");
 const { pageHeaders } = await import("./testing/page");
 const app = await testApp();
 
-const overseer = await import("../src/lib/overseer-draft");
+const { OVERSEER_FORM, OVERSEER_IDS, SETTINGS_ROUTE } = await import("../src/lib/settings-forms/overseer");
+const { CAP_SETTING } = await import("../src/lib/overseer-form");
 const providerLimits = await import("../src/lib/provider-limits");
-const baton = await import("../src/lib/baton-settings-draft");
-const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
-const decisionForm = await import("../src/lib/decision-form");
-const decision = await import("../src/lib/decision-draft");
-const push = await import("../src/lib/push-draft");
-const links = await import("../src/lib/public-links");
-const meshDraft = await import("../src/lib/mesh-draft");
-const { MB } = await import("../shared/baton");
+const { quietHoursProblem } = await import("../src/lib/notifications-screen");
+const links = await import("../src/lib/settings-forms/public-links");
 
 type Json = any;
 async function get(url: string): Promise<Json> {
@@ -73,13 +68,13 @@ interface Limit {
   client(v: unknown): string | null | Promise<string | null>;
   server(v: unknown): Promise<{ ok: boolean; error?: string }>;
   known?: string;
+  /** The server refuses in these words instead of the form's (a route that tells an API caller the whole rule). */
+  serverWords?: string;
 }
 
 const long = (n: number) => "x".repeat(n);
 const limits = await import("../shared/overseer-limits");
-const batonLimits = await import("../shared/baton-limits");
 const titleLimits = await import("../shared/session-title-limits");
-const decisionLimits = await import("../shared/decision-limits");
 const providerLimitRules = await import("../shared/provider-limits");
 const accountLimits = await import("../shared/account-limits");
 const { firstIssue, problemOf } = await import("../shared/form-rules");
@@ -92,10 +87,27 @@ function ruled(rule: Rule): Pick<Limit, "name" | "rule" | "takes" | "refuses"> {
   }
   throw new Error(`no edges for a ${rule.kind} rule (${rule.label}): give takes and refuses`);
 }
-const fresh = { mesh: await get("/api/mesh/settings"), overseer: await get("/api/settings/overseer"), baton: await get("/api/baton/settings"), titles: await get("/api/settings/session-titles"), subagents: await get("/api/settings/subagents"), decisions: await get("/api/settings/decisions"), push: await get("/api/push"), links: await get("/api/public-links") };
+const fresh = { overseer: await get("/api/settings/overseer"), baton: await get("/api/baton/settings"), titles: await get("/api/settings/session-titles"), subagents: await get("/api/settings/subagents"), decisions: await get("/api/settings/decisions"), push: await get("/api/push"), links: await get("/api/public-links") };
 const subLimits = await import("../shared/subagent-limits");
 const profileLimits = await import("../shared/profile-limits");
 const meshLimits = await import("../shared/mesh-limits");
+// The screen's own form field (src/lib/settings-forms/mesh.ts): the same check its row makes before Save.
+const { createForm } = await import("../src/lib/settings-kit/form");
+const { plainCells } = await import("../src/lib/settings-kit/cells");
+const { MESH_FORM } = await import("../src/lib/settings-forms/mesh");
+const meshForm = createForm(MESH_FORM, async (path, init) => {
+  const headers = new Headers(init?.headers);
+  for (const [k, v] of Object.entries(pageHeaders())) headers.set(k, v);
+  return app.request(path, { ...init, headers });
+}, plainCells, { outside: (id) => (id === "mesh.on" ? true : undefined) });
+await meshForm.load();
+const meshFieldProblem = (id: "mesh.host-name" | "mesh.front-door", v: string): string | null => {
+  const f = meshForm.field(id);
+  f.input(v);
+  const problem = f.problem();
+  meshForm.discard();
+  return problem;
+};
 const pushLimits = await import("../shared/push-limits");
 const linkLimits = await import("../shared/public-links-limits");
 const outreachLimits = await import("../shared/outreach-limits");
@@ -110,15 +122,16 @@ const mcpAdd = async (b: Json) => {
     return { ok: false, error: (err as Error).message };
   }
 };
-const outreach = await import("../src/lib/outreach");
+const outreachForm = await import("../src/lib/settings-forms/outreach");
 const outreachStore = await import("./outreach/settings");
 /** The save's own parse (the route also asks the senders, which the unit tier never reaches). */
 const outreachSave = async (patch: Json) => {
   const r = outreachStore.saveOutreach(patch);
   return "error" in r ? { ok: false, error: r.error } : { ok: true };
 };
-const outreachDraft = async () => outreach.outreachDraftOf(outreachStore.readOutreachState().file);
-const linkClient = (patch: Json) => links.draftIssue({ ...links.publicLinksDraftOf(fresh.links.file), route: "self", publicUrl: "https://share.example.com", ...patch })?.text ?? null;
+const outreachDraft = async () => outreachForm.outreachValuesOf(outreachStore.readOutreachState().file);
+// The page's own check (Public links' form, src/lib/settings-forms/public-links.ts), over the gateway as it would be saved.
+const linkClient = (patch: Json) => links.gatewayProblem({ publicUrl: "https://share.example.com", front: "vhost", sharePort: 4802, acceptFrom: "all", ...patch });
 const linkServer = (patch: Json) => putStatus("/api/public-links", { route: "self", gateway: { publicUrl: "https://share.example.com", front: "vhost", sharePort: 4802, acceptFrom: "all", ...patch } });
 const { addProfile } = await import("./profiles-store");
 const teamSeed = (await get("/api/settings/team")).defaults;
@@ -133,8 +146,57 @@ const subProfile = (edit: (p: Json) => void): Json => {
 const subClient = (edit: (p: Json) => void) => firstIssue(profiles.profilesFields({ version: 1, default: fresh.subagents.default, profiles: [subProfile(edit)] }))?.message ?? null;
 const subServer = (edit: (p: Json) => void) => putStatus("/api/settings/subagents", { version: 1, profiles: [subProfile(edit)] });
 const ovSettings = (): Json => JSON.parse(JSON.stringify(fresh.overseer.settings));
-/** The Overseer's form check over settings `s` (its boxes hold text, as the form keeps them). */
-const ovClient = (s: Json, notes = "") => overseer.overseerDraftProblem(overseer.toOverseerForm({ settings: s, notes }));
+/**
+ * The Overseer's own form check over settings `s` (its boxes hold text, as the form keeps them): the kit form made
+ * over a fake read of the current server settings, with `s`'s differences typed or picked into its fields as the
+ * screen does, then its problem sentence without the form's "Overseer: " prefix.
+ */
+const ovClient = async (s: Json, notes = ""): Promise<string | null> => {
+  const t = async (path: string) => (path === SETTINGS_ROUTE ? Response.json(fresh.overseer) : Response.json({ text: "" }));
+  const form = createForm(OVERSEER_FORM, t as never, plainCells);
+  await form.load();
+  const f = (id: string) => form.field(id as never) as unknown as { value(): unknown; input(raw: string): void; pick(v: unknown): void };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  for (const id of OVERSEER_IDS) {
+    if (id === "overseer.notes") {
+      if (notes !== "") f(id).input(notes);
+      continue;
+    }
+    if (id === "overseer.quick-actions") {
+      if (!same(f(id).value(), s.quickActions)) f(id).pick(s.quickActions);
+      continue;
+    }
+    if (id === "overseer.explorer") {
+      if (!same(f(id).value(), s.explorer)) f(id).pick(s.explorer);
+      continue;
+    }
+    if (id === "overseer.extra-instructions") {
+      if (f(id).value() !== s.extraSystemPrompt) f(id).input(String(s.extraSystemPrompt));
+      continue;
+    }
+    if (id === "overseer.pair-notes") {
+      const v = s.pairNotesEachWay;
+      if (v === null) {
+        if (f(id).value() !== null) f(id).pick(null);
+      } else if (f(id).value() !== v) f(id).input(String(v));
+      continue;
+    }
+    const capKey = (CAP_SETTING as Record<string, string>)[id];
+    if (capKey) {
+      const v = s.caps?.[capKey];
+      if (f(id).value() !== v) f(id).input(String(v));
+      continue;
+    }
+    if (id === "overseer.auto-resume") {
+      if (f(id).value() !== (s.autoResume !== false)) f(id).pick(s.autoResume !== false);
+      continue;
+    }
+    const raw = id === "overseer.proactivity" ? s.proactivity : id === "overseer.model" ? s.model : id === "overseer.thinking" ? s.thinking : undefined;
+    if (raw !== undefined && !same(f(id).value(), raw)) f(id).pick(raw);
+  }
+  const p = form.problem();
+  return p?.startsWith("Overseer: ") ? p.slice("Overseer: ".length) : p;
+};
 const ovServer = (s: Json) => putStatus("/api/settings/overseer", s);
 const withAction = (patch: Json) => {
   const s = ovSettings();
@@ -166,7 +228,7 @@ const LIMITS: Limit[] = [
   },
   {
     ...ruled(outreachLimits.SENDER_LABEL_RULE),
-    client: async (v) => outreach.outreachProblem({ ...(await outreachDraft()), labels: { local: v as string } }),
+    client: async (v) => outreachForm.outreachProblem({ ...(await outreachDraft()), "outreach.labels": { local: v as string } }),
     server: (v) => outreachSave({ labels: v === "" ? {} : { local: v } }),
   },
   {
@@ -174,7 +236,7 @@ const LIMITS: Limit[] = [
     rule: outreachLimits.SOCKET_RULE,
     takes: ["", "/srv/wa/sender.sock"],
     refuses: ["wa/sender.sock", "./x.sock"],
-    client: async (v) => outreach.outreachProblem({ ...(await outreachDraft()), sender: "local", socket: v as string }),
+    client: async (v) => outreachForm.outreachProblem({ ...(await outreachDraft()), "outreach.sender": { local: v === "" ? {} : { socket: v as string } } }),
     server: (v) => outreachSave({ sender: { local: v === "" ? {} : { socket: v } } }),
   },
   {
@@ -182,10 +244,10 @@ const LIMITS: Limit[] = [
     rule: outreachLimits.NUMBER_NAME_RULE,
     takes: ["sales", `a${"-".repeat(31)}`],
     refuses: ["Sales", "", "-x", `a${"b".repeat(32)}`],
-    client: async (v) => outreach.outreachProblem({ ...(await outreachDraft()), numbers: [{ id: v as string, socket: "/srv/wa/sales.sock" }] }),
+    client: async (v) => outreachForm.outreachProblem({ ...(await outreachDraft()), "outreach.numbers": [{ id: v as string, socket: "/srv/wa/sales.sock" }] }),
     server: (v) => outreachSave({ numbers: [{ id: v, socket: "/srv/wa/sales.sock" }] }),
   },
-  ...overseer.CAP_KEYS.map(
+  ...limits.CAP_KEYS.map(
     (k): Limit => ({
       ...ruled(limits.CAP_RULES[k]),
       // The box holds what was typed: the text of the number.
@@ -225,22 +287,11 @@ const LIMITS: Limit[] = [
       return res.status === 400 ? { ok: false, error: ((await res.json()) as { error?: string }).error } : { ok: true };
     },
   },
-  ...(["messagesMax", "perMessage", "mb", "perConversation", "fileMb"] as const).map((key): Limit => {
-    const { assistant: _, ...file } = fresh.baton;
-    const draft = baton.batonDraftOf(file);
-    const put = (v: number) =>
-      key === "messagesMax" ? { ...file, messagesMax: v } : key === "fileMb" ? { ...file, files: { maxBytes: v * MB } } : { ...file, photos: { ...file.photos, [key === "mb" ? "maxBytes" : key]: key === "mb" ? v * MB : v } };
-    return {
-      ...ruled(batonLimits.BATON_RULES[key]),
-      client: (v) => firstIssue(baton.batonFields({ ...draft, [key]: String(v) }))?.message ?? null,
-      // The PUT body as baton-settings-draft.ts sends it: no `assistant` (its own route).
-      server: (v) => putStatus("/api/baton/settings", put(v as number)),
-    };
-  }),
   ...(["intervalMinutes", "quietMinutes"] as const).map(
     (key): Limit => ({
       ...ruled(titleLimits.TITLE_RULES[key]),
-      client: (v) => titles.titleDraftProblem({ ...titles.toTitleDraft(fresh.titles.settings), [key]: String(v) }),
+      // The kit form's number field checks the shared rule (src/lib/settings-forms/summaries.ts → form.ts).
+      client: (v) => problemOf(titleLimits.TITLE_RULES[key], String(v)),
       server: (v) => putStatus("/api/settings/session-titles", { ...fresh.titles.settings, [key]: v }),
     }),
   ),
@@ -284,21 +335,10 @@ const LIMITS: Limit[] = [
     return { ...ruled(subLimits.TEAM_RULES[f]), client: (v: unknown) => subClient(set(typeof v === "number" ? String(v) : v)), server: (v: unknown) => subServer(set(v)) };
   }),
   {
-    name: `Decisions excluded folders (at most ${decisionForm.MAX_EXCLUSIONS})`,
-    rule: decisionLimits.EXCLUSIONS_RULE,
-    takes: [1, decisionForm.MAX_EXCLUSIONS],
-    refuses: [decisionForm.MAX_EXCLUSIONS + 1],
-    client: (v) => {
-      const list = Array.from({ length: v as number }, (_, i) => `/srv/p${i}`);
-      return decision.decisionDraftProblem({ ...decisionForm.draftOf(fresh.decisions.settings), exclusions: list.join("\n") });
-    },
-    server: (v) => putStatus("/api/settings/decisions", { ...fresh.decisions.settings, exclusions: Array.from({ length: v as number }, (_, i) => `/srv/p${i}`) }),
-  },
-  {
-    name: "Phone Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
+    name: "Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
     takes: ["00:00", "23:59"],
     refuses: ["24:00", "23:60", "7:00"],
-    client: (v) => push.pushDraftProblem({ ...push.toPushDraft(fresh.push.settings), quietHours: { enabled: true, start: v as string, end: "06:00" } }),
+    client: (v) => quietHoursProblem({ enabled: true, start: v as string, end: "06:00" }),
     server: (v) => putStatus("/api/push/settings", { ...fresh.push.settings, quietHours: { enabled: true, start: v, end: "06:00" } }),
   },
   {
@@ -311,12 +351,13 @@ const LIMITS: Limit[] = [
   },
   {
     ...ruled(linkLimits.SHARE_PORT_RULE),
-    client: (v) => linkClient({ sharePort: String(v) }),
+    client: (v) => problemOf(linkLimits.SHARE_PORT_RULE, v) ?? linkClient({ sharePort: Number(v) }),
     server: (v) => linkServer({ sharePort: v }),
   },
   {
     ...ruled(linkLimits.INGRESS_PORT_RULE),
-    client: (v) => links.draftIssue({ ...links.publicLinksDraftOf(fresh.links.file), route: "via", viaNodeId: "n1", ingressPort: String(v) })?.text ?? null,
+    // Its declared rule, which the kit's number row parses by (R2's settings-r2-public-links holds the field's edges).
+    client: (v) => problemOf(linkLimits.INGRESS_PORT_RULE, v),
     server: (v) => putStatus("/api/public-links", { route: { via: { nodeId: "n1" } }, ingressPort: v }),
   },
   {
@@ -338,7 +379,7 @@ const LIMITS: Limit[] = [
   {
     ...ruled(meshLimits.HOST_LABEL_RULE),
     refuses: ["", "   ", "n".repeat(81)],
-    client: (v) => meshDraft.meshDraftIssue({ ...meshDraft.meshDraftOf(fresh.mesh), hostLabel: v as string }),
+    client: (v) => meshFieldProblem("mesh.host-name", v as string),
     server: (v) => putStatus("/api/mesh/settings", { hostLabel: v }),
   },
   {
@@ -346,7 +387,7 @@ const LIMITS: Limit[] = [
     rule: meshLimits.FRONT_DOOR_RULE,
     takes: ["", "https://sova.example.ts.net", "http://10.0.0.1:4800"],
     refuses: ["not a url", "ftp://x.example.com", "https://x.example.com/path"],
-    client: (v) => meshDraft.meshDraftIssue({ ...meshDraft.meshDraftOf(fresh.mesh), frontDoor: v as string }),
+    client: (v) => meshFieldProblem("mesh.front-door", v as string),
     server: (v) => putStatus("/api/mesh/settings", { frontDoor: v === "" ? null : v }),
   },
 ];
@@ -365,12 +406,18 @@ describe("each settings limit: the form and the server agree on both sides of it
         assert.notEqual(said, null, `${limit.name}: the form takes ${shown(v)}, past the limit (it would fail only at Save)`);
         const s = await limit.server(v);
         assert.ok(!s.ok, `${limit.name}: the server takes ${shown(v)}, past the limit`);
-        if (limit.rule || limit.sameWords) assert.equal(s.error, said, `${limit.name}: the server refuses ${shown(v)} in other words than the form`);
+        if (limit.serverWords !== undefined) assert.equal(s.error, limit.serverWords, `${limit.name}: the server refuses ${shown(v)} in other words than its own`);
+        else if (limit.rule || limit.sameWords) assert.equal(s.error, said, `${limit.name}: the server refuses ${shown(v)} in other words than the form`);
       }
     });
   }
-  test("every rule in a shared limits table (shared/*-limits.ts) has a row above", async () => {
-    const tested = new Set(LIMITS.map((l) => l.rule));
+  test("every rule in a shared limits table (shared/*-limits.ts) has a row above, or is a kit-drawn screen's", async () => {
+    // A screen the Settings kit draws proves its rules in its generated per-setting suite
+    // (src/lib/settings-r2-<screen>.test.ts): the field's own sentence is the server's refusal, at each edge.
+    const { KIT_DRAWN } = await import("../src/lib/settings/kit-drawn");
+    const { isSetting, screenOf, settingsList } = await import("../shared/settings/index");
+    const kitRules = settingsList().flatMap((d) => (isSetting(d) && d.rule && KIT_DRAWN.has(screenOf(d.id)) ? [d.rule] : []));
+    const tested = new Set<unknown>([...LIMITS.map((l) => l.rule), ...kitRules]);
     const rulesIn = (v: unknown): Rule[] =>
       v && typeof v === "object" ? ("kind" in v && "label" in v ? [v as Rule] : Object.values(v).flatMap(rulesIn)) : [];
     for (const file of readdirSync(join(import.meta.dirname, "../shared")).filter((f) => f.endsWith("-limits.ts"))) {

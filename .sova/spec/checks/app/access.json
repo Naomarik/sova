@@ -79,6 +79,101 @@
     ],
     "note": "Changed clause: once reservations are set up, a session or copy made with a chat's key belongs to whoever started that chat. Read starterFor in session-senders.ts and callerOf in caller-keys.ts. Tests: login-reservations.test.ts 'a session made by a session…'; caller-auth.test.ts and chat-host-caller-key.test.ts for the key itself. The rest of the promise was not re-verified. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
   },
+  "§app.access/gate": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "3933acfae2e6195c9f1bb23ffae11519e18f2de873c2104679a3bd9dc1984364",
+    "wordsSha256": "cace702b7fa13ac92000832cb9758f6df40863c1d94d5539b7f9e49bf802ebcc",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/auth-gate.integration.test.ts",
+        "state": "present",
+        "sha256": "ca33d5032f4f68226e4b2e591c0c30845a2f3977e059c0f56345e9aabc37be87"
+      },
+      {
+        "path": "server/auth-gate.test.ts",
+        "state": "present",
+        "sha256": "15febd5169811599f25fe8806ba93393b3b79ff01f2ef142924fc75a546cd9c7"
+      },
+      {
+        "path": "server/auth-hosts-wiring.ts",
+        "state": "present",
+        "sha256": "18c8a3a5fc70843bd8cb97913bf9eb26b2acbd7a4477f4b9de3bb2c470ed0acd"
+      },
+      {
+        "path": "server/auth.test.ts",
+        "state": "present",
+        "sha256": "b2bc11a8debe27fa4fa8624a38c8cade04c12cb4c3c5af0ebaf9bca75ed293bd"
+      },
+      {
+        "path": "server/auth.ts",
+        "state": "present",
+        "sha256": "48944fd46e10fbd69dc5a6ed4daa969365fc8c8c1bbd668e400e3366d1e7d802"
+      },
+      {
+        "path": "server/caller-keys.ts",
+        "state": "present",
+        "sha256": "b6a83a79623d03f3b37810559b0533a0f3f23c1288644b627eb5a5325b26945e"
+      },
+      {
+        "path": "server/design/live-link.ts",
+        "state": "present",
+        "sha256": "fa243fc04874645edf97552c581912cfd88cfc5d0a73de1ec874afb6f15db6f4"
+      },
+      {
+        "path": "server/design/live-route.ts",
+        "state": "present",
+        "sha256": "26f734a1893fadc3cb5f87902d423f6171d00c69ca5c39ce8a3db650ed5a352e"
+      },
+      {
+        "path": "server/extension-keys.ts",
+        "state": "present",
+        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/mesh/proxy.ts",
+        "state": "present",
+        "sha256": "ede2fd8ced230f33265d5badeaef4a858a00a612613bf11d5d6fc05144002b32"
+      },
+      {
+        "path": "server/networks/listeners.ts",
+        "state": "present",
+        "sha256": "87268d0ab6854ec8c386640ba16e2a305c4799a7968a78d5a3ca937036885bbe"
+      },
+      {
+        "path": "server/networks/live.ts",
+        "state": "present",
+        "sha256": "01a95a209b0c1f872b1e0f7c53e5558a5620c0f5c897f86abca3b61e5c3825b8"
+      },
+      {
+        "path": "server/tours/runner-header.ts",
+        "state": "present",
+        "sha256": "bf36add7412ed51f0d33de3c24d2e95148b72cfc36d5467ea188d66bb222471c"
+      },
+      {
+        "path": "server/trusted-networks.integration.test.ts",
+        "state": "present",
+        "sha256": "6d6a018106aaede27c2604b449c8138d2681f1efce7d60151833e9679cc267cd"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-public-links.md."
+  },
   "§app.access/your-click": {
     "by": "the user (Land)",
     "at": "2026-12-17T12:14:08.637Z",

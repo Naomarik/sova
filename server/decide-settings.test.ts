@@ -85,7 +85,7 @@ describe("the send gate", () => {
     assert.equal(terminalSession({ live: null, origin: "web" }), false);
   });
   test("feature off, excluded, TUI — each refuses with its reason", () => {
-    assert.deepEqual(maySend(s, "tags", { cwd: "/w", terminal: false }), { ok: false, reason: "feature-off" });
+    assert.deepEqual(maySend({ ...s, features: { ...s.features, messageLabels: false } }, "messageLabels", { cwd: "/w", terminal: false }), { ok: false, reason: "feature-off" });
     assert.deepEqual(maySend(s, "attention", { cwd: "/work/secret/x", terminal: false }), { ok: false, reason: "excluded" });
     assert.deepEqual(maySend(s, "attention", { cwd: "/w", terminal: true }), { ok: false, reason: "tui" });
     assert.deepEqual(maySend({ ...s, neverSendTui: false }, "attention", { cwd: "/w", terminal: true }), { ok: true });
@@ -230,6 +230,18 @@ describe("routes", () => {
     const r = await saveDecisions({ ...decisionDefaults(), features: { attention: true, tags: false } }, sources, rt);
     assert.equal(r.status, 200);
     assert.match((r.body as { warnings: string[] }).warnings.join(" "), /No Jev key is stored/);
+    // Automatic tags are retired (§app.decisions/session-tags): an old tags value is kept in the file
+    // but warns about nothing.
+    const retired = await saveDecisions({ ...decisionDefaults(), features: { attention: false, tags: true } }, sources, rt);
+    assert.equal(retired.status, 200);
+    assert.deepEqual((retired.body as { warnings: string[] }).warnings, [], "a retired tags value raises no warning");
+    assert.equal(readDecisionSettings().features.tags, true, "and is kept as it was");
+    // Conflict checks (reconcile) on with nobody to answer: the save stays quiet (the user's decision, Dec 18); only the
+    // screen's line (src/lib/decision-form.ts unansweredIssue) says nobody can answer.
+    const quiet = await saveDecisions({ ...decisionDefaults(), features: { attention: false, tags: false, reconcile: true } }, sources, rt);
+    assert.equal(quiet.status, 200);
+    assert.deepEqual((quiet.body as { warnings: string[] }).warnings, [], "Conflict checks on with nobody to answer saves with no warning");
+    assert.equal(readDecisionSettings().features.reconcile, true, "and is saved on");
     const ok = await saveDecisions({ ...decisionDefaults(), fallback: { backend: "pi", model: "prov/m", effort: "low" } }, sources, rt);
     assert.equal(ok.status, 200);
     assert.deepEqual(readDecisionSettings().fallback, { backend: "pi", model: "prov/m", effort: "low" });

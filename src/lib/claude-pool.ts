@@ -185,3 +185,21 @@ export function deviceLoginChip(pool: ClaudePoolInfo, device: string): { text: s
     title: `Holds ${held.map(name).join(", ")}.`,
   };
 }
+
+/** The pool's banner on a device that syncs API keys only (Settings → Accounts): none on one that may hold a login. */
+export function keysOnlyNote(pool: Pick<ClaudePoolInfo, "apiKeysOnly">): { title: string; body: string } | null {
+  if (!pool.apiKeysOnly) return null;
+  return { title: "This device syncs API keys only, so it never borrows or keeps a Claude login.", body: "Its Claude processes use Claude Code's own login here." };
+}
+
+/**
+ * Remove Login's confirmation, as a login's row shows it above Cancel and Remove Login: who uses the login and goes back
+ * to No preference, then what goes away and what stays (a pooled login leaves the pool on every device; one of this
+ * device's is signed out here and its directory deleted).
+ */
+export function removeLoginQuestion(name: string, pooled: boolean, usedBy?: readonly string[]): string {
+  const used = usedBy?.length ? `Used by ${usedBy.join(", ")}: they go back to No preference. ` : "";
+  return pooled
+    ? `${used}${name} leaves the pool on every device: the device that has it stops its Claude processes on it and deletes its copy. Transcripts stay.`
+    : `${used}Sova signs ${name} out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login.`;
+}

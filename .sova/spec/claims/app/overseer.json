@@ -122,7 +122,8 @@
       "server/owner-attention.ts",
       "server/project-services/deploy-status.integration.test.ts",
       "server/merge-readiness.ts",
-      "server/merge-readiness.test.ts"
+      "server/merge-readiness.test.ts",
+      "server/decide-routes.ts"
     ],
     "requires": [
       "§app.overseer/seen"
@@ -187,7 +188,6 @@
       "server/overseer-tools.test.ts",
       "shared/protocol.ts",
       "src/lib/overseer-draft.ts",
-      "src/lib/overseer-draft.test.ts",
       "server/overseer-store.test.ts",
       "src/components/OverseerSettings.tsx",
       "server/overseer-org-tools.test.ts",
@@ -1240,7 +1240,11 @@
       "src/components/OverseerCards.tsx",
       "src/design/base.css",
       "src/app.css",
-      "src/lib/input-mode.ts"
+      "src/lib/input-mode.ts",
+      "src/lib/overseer-quick-actions.browser.test.ts",
+      "src/lib/overseer-quick-actions.ts",
+      "src/components/overseer-quick-actions.tsx",
+      "src/lib/overseer-quick-actions-form.ts"
     ],
     "requires": [
       "§app.settings-dialog/overseer",

@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "order": 26,
+      "id": "offers",
+      "index": {
+        "placed": "- offers: Offers (.sova/offers.json). Grant: An offers file with run buttons: its run buttons' approval.",
+        "standalone": "- offers: Offers (.sova/offers.json). Grant: An offers file with run buttons: its run buttons' approval."
+      },
+      "reference": "Offers (offers): Button cards the project's chats may show.\nWhere: the file .sova/offers.json (lands as a commit when the operator applies the card). Changed at: Settings → Offers (Approve Run Buttons).\nPropose: {setting: \"offers\", file: {version: 1, offers: {…}} | null}\nNeeds the operator's approval: An offers file with run buttons: its run buttons' approval.\nKeys:\n- version: 1\n- offers: the offers by name (at most 8)\n- offers.<name>.when: when to show it\n- offers.<name>.why: why\n- offers.<name>.title: its title\n- offers.<name>.onlyIf: conditions\n- offers.<name>.repeat: how often\n- offers.<name>.shownBy: who shows it\n- offers.<name>.disabled: off\n- offers.<name>.buttons: at most 4 buttons\n- offers.<name>.rows: rows: {max ≤ 10, all?}\n- buttons[].label: the button's label\n- buttons[].about: one line under it\n- buttons[].send: a message it sends\n- buttons[].run: a command it runs (needs approval)\n- buttons[].to: where a send goes\n- buttons[].onlyIf: conditions for this button alone\n- buttons[].confirm: a question the card asks before the click counts\n- buttons[].landing: what the click records: go-ahead, go-ahead-without-specs or not-yet",
+      "create": "Offers (offers): Button cards the project's chats may show.\nWhere: the file .sova/offers.json (lands as a commit when the operator applies the card). Changed at: Settings → Offers (Approve Run Buttons).\nPropose: {setting: \"offers\", file: {version: 1, offers: {…}} | null}\nNeeds the operator's approval: An offers file with run buttons: its run buttons' approval.\nKeys:\n- version: 1\n- offers: the offers by name (at most 8)\n- offers.<name>.when: when to show it\n- offers.<name>.why: why\n- offers.<name>.title: its title\n- offers.<name>.onlyIf: conditions\n- offers.<name>.repeat: how often\n- offers.<name>.shownBy: who shows it\n- offers.<name>.disabled: off\n- offers.<name>.buttons: at most 4 buttons\n- offers.<name>.rows: rows: {max ≤ 10, all?}\n- buttons[].label: the button's label\n- buttons[].about: one line under it\n- buttons[].send: a message it sends\n- buttons[].run: a command it runs (needs approval)\n- buttons[].to: where a send goes\n- buttons[].onlyIf: conditions for this button alone\n- buttons[].confirm: a question the card asks before the click counts\n- buttons[].landing: what the click records: go-ahead, go-ahead-without-specs or not-yet",
+      "entry": {
+        "label": "Offers",
+        "where": "file",
+        "file": ".sova/offers.json",
+        "summary": "Button cards the project's chats may show.",
+        "edit": "{setting: \"offers\", file: {version: 1, offers: {…}} | null}",
+        "grant": "An offers file with run buttons: its run buttons' approval.",
+        "keys": {
+          "version": "1",
+          "offers": "the offers by name (at most 8)",
+          "offers.<name>.when": "when to show it",
+          "offers.<name>.why": "why",
+          "offers.<name>.title": "its title",
+          "offers.<name>.onlyIf": "conditions",
+          "offers.<name>.repeat": "how often",
+          "offers.<name>.shownBy": "who shows it",
+          "offers.<name>.disabled": "off",
+          "offers.<name>.buttons": "at most 4 buttons",
+          "offers.<name>.rows": "rows: {max ≤ 10, all?}",
+          "buttons[].label": "the button's label",
+          "buttons[].about": "one line under it",
+          "buttons[].send": "a message it sends",
+          "buttons[].run": "a command it runs (needs approval)",
+          "buttons[].to": "where a send goes",
+          "buttons[].onlyIf": "conditions for this button alone",
+          "buttons[].confirm": "a question the card asks before the click counts",
+          "buttons[].landing": "what the click records: go-ahead, go-ahead-without-specs or not-yet"
+        },
+        "changedAt": "Settings → Offers (Approve Run Buttons)"
+      }
+    }
+  ]
+}

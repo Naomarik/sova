@@ -4,6 +4,50 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.23.0 — 2026-12-21
+
+Settings rebuilt into five groups with a search, Fireworks as a model provider, an installer that
+needs no Node.js, extension labels and filters on the session list, and a shorter composer menu.
+36 commits on the main line since v0.22.1 (17 merged branches). The highlights:
+
+- **Settings, rebuilt.** The 22 screens sit in five named groups (Personal settings, Models and
+  access, Agent behavior, Tools and services, Projects and sharing), every one drawn the same way.
+  **Find a setting** in the dialog's head (or `/`) finds a screen, a section or a single setting by
+  its name or an old one. A tab holding unsaved changes ends in a dot, a save that only partly worked
+  says which part was kept, and each screen loads when you first open it. Organizations is now
+  **Hand-off defaults**; its address is unchanged. Settings → Accounts keeps its place while you sign
+  in, and Claude and OpenAI sign-ins follow the same steps.
+- **Fireworks.** Add a Fireworks API key on its own tab in Settings → Accounts. Sova asks Fireworks
+  which models that key may really use and offers only those in the model picker; Settings → Models
+  shows the ones it may use, the ones it is refused, and when they were last checked. Fireworks models
+  you wrote into `models.json` by hand stay as you wrote them.
+- **A smaller installer.** The install command no longer needs Node.js, npm or pnpm: Sova brings its
+  own Bun and pnpm. Run by hand it shows one list of what it will add and asks one question, asks
+  for the administrator password at most once, and adds the system programs and helpers itself on
+  Arch, Debian, Ubuntu and Fedora. Each question has a switch for unattended runs.
+- **Extensions on the session list.** An extension can show labels on session rows, in a chat's
+  head and on the details card, and put its own controls at the top of the session list, including a
+  filter; while one is on, the list says how many sessions it leaves out. An extension's page has
+  **Hide/Show Labels on Sessions**. Extension programs restart when what they were started with
+  changes.
+- **Composer.** The **+** button opens a short menu again, Attach images first (Ctrl/⌘+K is
+  unchanged), and large pictures are made smaller on your device before they upload.
+- **Profiles and modes.** With no default profile chosen, the mode menu says which modes new chats
+  start in. **Update {name}** saves a chat's setup into its profile, and **Reset to Defaults** returns
+  a built-in profile you changed to what Sova ships.
+- **Smaller things.** Settings → Accounts lists logins moved to another Sova, with **Take Back**;
+  login reservations hold up to 512 groups. The workers' timeline reports starts, finishes and idle
+  time truthfully. Your own page's messages read You, not From another computer. Align's
+  recommendation is always one of its question's options. The model list no longer shows the old
+  list for a moment after Sign In or Sign Out.
+
+**Going back to v0.22.1:** your settings, chats and logins keep their format. v0.22.1 has no
+Fireworks tab or Fireworks models (your key stays stored, unused), ignores extensions' labels and
+list controls, and shows Settings in its old layout. Going back runs v0.22.1's own install script,
+which needs Node.js 22.19 or newer: Go Back in Settings → Updates does that by itself; from a
+terminal, fetch `scripts/install.sh` from the `v0.22.1` tag instead of `stable`, since this
+release's script refuses a release that old.
+
 ## v0.22.1 — 2026-12-16
 
 Keyboard shortcuts you can set and a command palette, search in archived chats, a project Spec tab,

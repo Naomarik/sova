@@ -189,6 +189,17 @@ computer.
   (that call waits for it, within its own deadline), and it keeps running. A container of Sova's
   already running under its fixed name (after a Sova restart) is adopted, not started again.
   Turning the switch off removes Sova's container; the image is kept.
+- **Read at every call.** The switch is read from its file at each call that may use the service, so a
+  change Sova didn't save itself (the file edited by hand, or written by another server) acts at once, as
+  the switch does: off stops every use, stops a build or start and removes Sova's container; on is ready
+  to start at the next call that needs it.
+- **A file it can't use keeps the last state.** Once the service has read its file, a file it can't use
+  (not JSON, half-written during a hand edit, unreadable, or saved by a newer Sova) changes nothing: the
+  service keeps its last state, removes no container, starts no build, and the file stays where it is.
+  Only a file that says off, or a deleted file, turns it off. The service's first read after Sova starts
+  is the one read that sets a damaged file aside (§app.server-runtime/state-files), reading off. A save
+  from Settings → Search over a damaged file sets it aside and writes the new one; over a newer Sova's
+  file, or one that can't be read, the save is refused and nothing changes.
 - **On but unable to run reads as off.** While it is building or can't start, no call waits for it:
   Search uses Exa alone, and Read reads pages with the plain reader and says so in a line of Sova's
   ("The local search service is switched on but isn't running (see Settings → Search), so Sova's
@@ -205,6 +216,13 @@ computer.
 A **Search** tab in Settings (§app/settings-dialog) shows how Sova's web search works on this
 computer, and has one switch.
 
+- **The overall reading**, first: a status word with its dot and one line, from the sources alone (Exa is
+  always one): **Working**, "Agents can search the web, and every source is available.", or **Working,
+  with gaps**, "Agents can search the web, but some sources aren't available until the gaps below are
+  fixed." Under the switch and the service's state, a counts line, "Sources 3 of 4 available · Helper
+  programs 2 of 3 available", and Try Again when the service can't start. The Sources and Helper
+  programs headings carry their counts (" · 4").
+
 - **Local search service** switch, off by default, with one line saying what it adds ("On, Search
   falls back to it when Exa is busy, and Read reads pages through it."). It saves at once.
 - **Its state:** Off, On (it starts at the first search or read that needs it), Checking, Building,
@@ -216,6 +234,7 @@ computer, and has one switch.
 - **Sources available:** Exa, the local service, Claude (for researched answers) and OpenAI (for
   researched answers when Claude can't), each available or not, with why not.
 - **Helper programs:** `pdftotext`, `yt-dlp` and `gh`, each found or not found, with what each reads.
+- **Stored in:** the settings file's path, with **Copy Path** beside it.
 - **As commands.** Reading this standing, turning the switch and Try Again are command catalogue
   entries (§app/settings-commands).
 

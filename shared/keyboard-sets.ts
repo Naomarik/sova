@@ -79,6 +79,21 @@ export const MAX_DEFAULTS = 200;
 /** The starter document: one set, "Default", with no key chosen and no default frozen yet. */
 export const defaultKeyboardSets = (): KeyboardSets => ({ sets: [{ id: DEFAULT_SET_ID, name: "Default", defaults: {}, overrides: {} }] });
 
+/** A browser's pick of the set in force, `{id, name}` (the name, to say which set went if another device deletes it). */
+export interface KeyboardSetPick {
+  id: string;
+  name: string;
+}
+/** A browser's stored pick (src/lib/keyboard-sets.ts), or null: none, or junk (the first set is then in force). */
+export function parseKeyboardPick(raw: string | null): KeyboardSetPick | null {
+  try {
+    const p = raw ? (JSON.parse(raw) as Partial<KeyboardSetPick> | null) : null;
+    return p && typeof p.id === "string" && typeof p.name === "string" ? { id: p.id, name: p.name } : null;
+  } catch {
+    return null;
+  }
+}
+
 const SET_ID = /^[a-z0-9-]{1,40}$/;
 const ACTION_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*$/;
 /** A step's key: "+", or 1–24 characters with no space, no "+", and nothing invisible (control, format, private-use or

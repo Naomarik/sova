@@ -116,7 +116,11 @@ environment every runner starts in, and the hermetic dev server.
   whose triggers the change touches. The data-file rule is `--changed` only; `--landing` keeps the
   whole everyday set. `pnpm test:all` runs both tiers. Named files run whatever their tier.
 - **Slow groups** (`scripts/test-groups.mjs`, one list for landing and `--changed`): **Chat
-  processes** (`trial`, `server/chat-runtime/trial-*.integration.test.ts`) and **Tours** (`tours`,
+  processes** (`trial`, `server/chat-runtime/trial-*.integration.test.ts`, and the Settings proof's two
+  real-process checks, `server/settings-proof/project-session-modes.integration.test.ts` and
+  `team-role-fallback.integration.test.ts`, also triggered by the Profiles declarations, the default profile,
+  mode.json's store, a coding session's mode, a verb run's start, the profile editor, provider-limits and the
+  team events' words) and **Tours** (`tours`,
   the `server/tours/*.integration.test.ts` files that drive Chrome), **Merge queue** (`merge-queue`) and
   **Forms in a browser** (`forms`, `server/settings-browser.integration.test.ts` and one
   forms-<area>-browser integration file per later area, helpers in `server/forms-browser.test.helper.ts`:
@@ -208,8 +212,9 @@ environment every runner starts in, and the hermetic dev server.
 - `pnpm test -- --fresh` (or `SOVA_FRESH=1`) runs everything and still remembers the passes. Only a
   full pass is kept (no failing or skipped test, the guard refused nothing, not killed at its limit,
   no edit of the tree while it ran); a narrowed run (`-t`, another `--timeout`, `SOVA_TEST_GUARD`
-  other than enforce) reuses and keeps nothing; nor does `--runtime node` or a run started from
-  inside a test.
+  other than enforce) reuses and keeps nothing; nor does `--runtime node`, a run started from
+  inside a test, or one in a copy inside another repository's checkout (a worktree's `.cache`: Git's
+  fingerprint of the parent doesn't hold the copy's files).
 - **A test that runs git on this checkout's own repository** (its commits, index, branches, master:
   `git show HEAD:…`, `ls-files`, `merge-base HEAD master`, `status`) always runs: the tier guard
   notes it (`history` in `.cache/test-audit.json`) and its pass is never kept. Only `rev-parse` asking

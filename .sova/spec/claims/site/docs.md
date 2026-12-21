@@ -215,7 +215,10 @@ being written (in one go or in steps, as the designer chooses, adding to it, cha
 part or reading it back, the tile following what it has written and redrawing in place when an
 earlier part changes, keeping the old picture until the new one is painted, and Sova checking the
 page at hand-in and sending it back to be fixed if something is wrong,
-§chat.design-mode/building-in-steps), Google Fonts only, Open and Chat (changing a design by telling it in its chat, an
+§chat.design-mode/building-in-steps; a designer cut off at its model's output limit, the most one
+reply may write with thinking included, saying so, before the page or partway through it, with the
+limit and the effort it ran at, its fixes and a Retry running at the effort you picked, which Sova
+never lowers, §chat.design-mode/failed-designs), Google Fonts only, Open and Chat (changing a design by telling it in its chat, an
 ended session starting again from its saved page; on a phone the chat folded to a bar with its
 latest message, one tap away, §chat.design-mode/chat-placement), More with Stop and Remove (a stopped design's
 still and Start Again, the folded Removed section and Restore, §chat.design-mode/stop-remove), the
@@ -383,6 +386,23 @@ the install, the launcher, the app entry and its browser profile, with on macOS 
 launcher for the app, and optionally pnpm's store and
 cache), and Claude Code, which the list offers to install.
 
+## §site.docs/fireworks — Fireworks (`/docs/fireworks/`)
+
+Using Fireworks' open models with your own key, in Features: why Sova checks a key's models instead of
+trusting a list (accounts limited by region, an admin or a plan), and that it covers Sova's chats and
+workers, not pi in a terminal; the Fireworks tab in Settings → Accounts (the chip, the masked key and
+its buttons, the last check with Test, the line about its models, the US-only note) and which key is in
+use; which models are asked about and how (one empty request per model, nothing from any chat sent, no
+promise about what Fireworks counts or bills), and what usable, refused, not found and no clear answer
+each mean; US-only accounts sent to Fireworks' US address by themselves, and US versions' names; when
+it is checked (a changed key, daily, Check Now), that a check takes effect at once with New marks, that
+a new key inherits nothing, the offline switches, and what a failed check, a refused key and a key that
+can use no model show; the Fireworks group in Settings → Models (the check line with Check Now, the
+usable models' switches, Not available with this key, Couldn't be checked, search); the same list in
+every chat and worker, readable names, a chat on a model no longer offered or with no key left, pricing
+by the version asked for (linking to §site.docs/usage); and hand-written `models.json` models and an
+add-on that registers Fireworks.
+
 ## §site.docs/memory — Memory (`/docs/modes/memory/`)
 
 The memory minor mode: what it does and that the transcript never changes, turning it on from the
@@ -460,10 +480,12 @@ its cards, commands and Overseer offers, the rules it needs, what was left out);
 and what it offers; approval following the code, Changed within seconds of an edit, and data and logs
 never asking again; an entry added outside the tab waiting for you, and existing ones approved once
 at the first start; only your own click adding, approving or removing; the program Sova starts,
-restarts at most 5 times a minute and logs, which keeps running through a restart or stop of Sova;
-an extension as a guest with a name badge that can never act as you; what one can put at the top of the
-session list, and how Sova says what its filter hides (§app.session-list/extension-filter); and other
-computers' extensions shown but not installable from here.
+restarts at most 5 times a minute and logs, which keeps running through a restart or stop of Sova,
+and is started again when what Sova started it with changes; an extension as a guest with a name badge
+that can never act as you; what one can put at the top of the session list, and how Sova says what its
+filter hides (§app.session-list/extension-filter); the labels one can show on session rows and in the
+open session's head, and the switch that hides them; and other computers' extensions shown but not
+installable from here.
 
 ## §site.docs/add-ons — Add-ons in a Sova chat (`/docs/extending/add-ons/`)
 

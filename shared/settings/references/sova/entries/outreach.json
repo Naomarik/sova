@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 22,
+      "id": "outreach",
+      "index": "- outreach: Outreach. Grant: It changes which number sends, or who may send through it.",
+      "reference": "Outreach (outreach): Which number sends, the numbers and their labels, which computers may send through it, and whether it is paused. Pairing a phone stays on the screen.\nWhere: ~s/outreach.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Outreach.\nPropose: {setting: \"sova\", id: \"outreach\", value: {sender, acceptFrom, paused, numbers?, labels?, authDir?}}\nNeeds the person's approval: It changes which number sends, or who may send through it.\nShows: next send.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Outreach",
+        "file": "~s/outreach.json",
+        "summary": "Which number sends, the numbers and their labels, which computers may send through it, and whether it is paused. Pairing a phone stays on the screen.",
+        "value": "{sender, acceptFrom, paused, numbers?, labels?, authDir?}",
+        "grant": "It changes which number sends, or who may send through it.",
+        "sync": null,
+        "live": "next send",
+        "screen": "Settings → Outreach"
+      }
+    }
+  ]
+}

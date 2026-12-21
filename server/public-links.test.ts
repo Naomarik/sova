@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, test } from "node:test";
 import { Hono } from "hono";
+import type { Transport } from "../shared/settings-kit";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "sova-public-links-")));
 process.env.PI_CODING_AGENT_DIR = join(root, "agent");
@@ -22,6 +23,10 @@ const events = await import("./share/links-events");
 const { mountPublicLinks } = await import("./public-links-routes");
 const { gatewayHooks } = await import("./share/router");
 const { pageHeaders } = await import("./testing/page");
+const { PUBLIC_LINKS_FORM } = await import("../src/lib/settings-forms/public-links");
+const { plainCells } = await import("../src/lib/settings-kit/cells");
+const { createForm } = await import("../src/lib/settings-kit/form");
+const { deleteAccountToken, dropCandidateToken, readAccountToken } = await import("./share/tunnel/account-token");
 
 after(() => {
   listener.stopShareListener();
@@ -416,4 +421,69 @@ test("PUT routing through a gateway answers with the gateway's address and state
     gw.resetGatewayClient();
     store.patchPublicLinks({ route: "off" });
   }
+});
+
+// Settings → Public links' own form (src/lib/settings-forms/public-links.ts PUBLIC_LINKS_FORM) against these routes: the
+// bodies the rebuilt form sends are the ones the routes take (its kit test, src/lib/settings-kit-public-links.test.ts,
+// holds the same saves over a fake server). Here, beside the routes' own tests, so it adds no import of its own (R6).
+describe("the Settings form's own saves", () => {
+  afterEach(() => {
+    reset();
+    deleteAccountToken();
+    dropCandidateToken();
+  });
+  /** The page's transport: the page's own headers (its cookie) on a request handed to the routes. */
+  const routes = app();
+  const pageTransport: Transport = async (path, init) => {
+    const headers = new Headers(init?.headers);
+    for (const [k, v] of Object.entries(pageHeaders())) headers.set(k, v);
+    if (init?.body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
+    return routes.request(path, { ...init, headers });
+  };
+  /** A connector token of Cloudflare's shape (base64 JSON with a, t and s), as the proof's bindings make one. */
+  const TOKEN = Buffer.from(JSON.stringify({ a: "form-account", t: "form-tunnel", s: "secret-of-form-tunnel-0123456789" })).toString("base64");
+
+  const loaded = async () => {
+    const form = createForm(PUBLIC_LINKS_FORM, pageTransport, plainCells);
+    await form.load();
+    assert.equal(form.loadError(), null);
+    return form;
+  };
+
+  test("a token that isn't one is refused on the token, in the route's words, and nothing is written", async () => {
+    const form = await loaded();
+    form.field("public-links.route").pick("account" as never);
+    form.field("public-links.account").pick({ publicUrl: "https://share.example.com" } as never);
+    form.field("public-links.account-token").input("eyJhIjoiYiJ9");
+    const out = await form.save();
+    assert.equal(out.status, "refused");
+    assert.deepEqual(form.error(), { message: "That isn't a Cloudflare tunnel token.", partial: false, setting: "public-links.account-token" });
+    assert.notEqual(store.readPublicLinks().route, "account");
+    assert.equal(readAccountToken(), null);
+  });
+
+  test("Cloudflare Account through the form: the pasted token, then the route with its address", async () => {
+    const form = await loaded();
+    form.field("public-links.route").pick("account" as never);
+    form.field("public-links.account").pick({ publicUrl: "https://share.example.com/" } as never);
+    form.field("public-links.account-token").input(TOKEN);
+    assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+    const file = store.readPublicLinks();
+    assert.equal(file.route, "account");
+    assert.deepEqual(file.account, { publicUrl: "https://share.example.com" });
+    assert.ok(readAccountToken(), "the token is saved");
+    assert.equal(form.field("public-links.account-token").value(), "", "never read back");
+  });
+
+  test("this host as the gateway through the form: the whole gateway, as stored", async () => {
+    const form = await loaded();
+    form.field("public-links.route").pick("self" as never);
+    form.field("public-links.gateway").pick({ publicUrl: "https://links.example.com/", front: "caddy", sharePort: 4803, acceptFrom: "all", previewUrl: "https://*.Links.example.com" } as never);
+    const out = await form.save();
+    assert.equal(out.status, "saved", JSON.stringify(out));
+    // Saved outright or waiting for its Verify (a candidate) while the Account route works: either way the route took it.
+    const info = await (await pageTransport("/api/public-links")).json();
+    const saved = info.candidate ? { publicUrl: info.candidate.publicUrl } : info.file.gateway;
+    assert.equal(saved.publicUrl, "https://links.example.com");
+  });
 });

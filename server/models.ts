@@ -11,7 +11,7 @@ import { CLAUDE_CODE_PROVIDER, listedIsConnected } from "../shared/account-setup
 import { ANTIGRAVITY_PROVIDER, isRetiredGoogleProvider } from "../shared/antigravity";
 import { FIREWORKS_PROVIDER, fireworksModelName } from "../shared/fireworks";
 import { fireworksEntry, readFireworksFile } from "./fireworks/list-file";
-import { antigravityOn } from "./web-settings";
+import { webInForce } from "./web-settings";
 
 /** pi's cached remote catalogs (READ-ONLY): {[provider]: {models: [{id, contextWindow}]}}. */
 const MODELS_STORE_FILE = join(agentRoot(), "models-store.json");
@@ -42,7 +42,7 @@ export function forgetModelCaches(): void {
  * Settings → Experimental's switch is on; and a Claude model Claude Code no longer offers: old chats still open
  * on it, new choices can't pick it.
  */
-export function isOffered(m: { provider: string; id: string }, antigravity: () => boolean = antigravityOn): boolean {
+export function isOffered(m: { provider: string; id: string }, antigravity: () => boolean = () => webInForce()["experimental.antigravity"].value): boolean {
   if (isRetiredGoogleProvider(m.provider)) return false;
   if (m.provider === ANTIGRAVITY_PROVIDER) return antigravity();
   if (m.provider !== CLAUDE_CODE_PROVIDER || !claudeModel(m.id)) return true;
@@ -76,6 +76,18 @@ export function modelProvider(ref: string | null | undefined): string | null {
   }
   providerCache.set(v, found);
   return found;
+}
+
+/**
+ * The most a reply of "provider/id" may write, in tokens, as the shared model registry holds it now (what pi sends
+ * the provider as the request's output cap); null when the registry doesn't know the model. Never cached: a model
+ * check can change it.
+ */
+export async function modelOutputLimit(ref: string): Promise<number | null> {
+  const slash = ref.indexOf("/"); // provider has no "/", model ids may
+  if (slash <= 0) return null;
+  const n = (await getModelRuntime()).getModel(ref.slice(0, slash), ref.slice(slash + 1))?.maxTokens;
+  return typeof n === "number" && n > 0 ? n : null;
 }
 
 /**

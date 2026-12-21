@@ -1,0 +1,112 @@
+{
+  "§app.notifications/settings": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "1c7aca5ad05a941fdd74022021b958119ca8fc8d7d58460696c6ffc107bea458",
+    "wordsSha256": "34296a104d8705d3903c1200595a19da4aebb36457becd28d3d5f7245efc7b54",
+    "files": [
+      {
+        "path": "public/sw.js",
+        "state": "present",
+        "sha256": "7c0be77f90c153ea5f5089c4947afe569dfdd94d5d735f6b0ada2833f0de2cca"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/push-routes.ts",
+        "state": "present",
+        "sha256": "f47c56e23bfde969ab28600cb3688caeb4e6b0b627a499d1cd2e603475ce83b5"
+      },
+      {
+        "path": "server/push-store.ts",
+        "state": "present",
+        "sha256": "240c5feba46ded4580a6fb3cf45ccb132d07086c751ec0d7b0711d4f1dfa5972"
+      },
+      {
+        "path": "server/push.test.ts",
+        "state": "present",
+        "sha256": "f0559595dccf85b4aa21c91a23add4aacb6d2e2c286b347485d0e16876d90d00"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+      },
+      {
+        "path": "shared/push-limits.ts",
+        "state": "present",
+        "sha256": "1141d4b428505a64e4e70667e61b9215ec585968642650f0ea67df9786dcd5a1"
+      },
+      {
+        "path": "src/components/NotificationsSettings.css",
+        "state": "present",
+        "sha256": "20f30e74dc9b3362ad5e4897fbb59198167bdfedbff3dc67fa68ec21fe44c6f1"
+      },
+      {
+        "path": "src/components/NotificationsSettings.tsx",
+        "state": "present",
+        "sha256": "45a51498380ff296e77fd35051ed85fe8bcc88e9c08dc9aee18a825194cff140"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/notifications-draft.ts",
+        "state": "present",
+        "sha256": "f7e2ce51facdf9c3a93a723d83856ee6ccd83922b8c4cb6ae5affc46d35065d2"
+      },
+      {
+        "path": "src/lib/notifications-screen.ts",
+        "state": "present",
+        "sha256": "a2c0b76c7d8cda4e431c09caf75049a648d56785457a1f066690fc569bac348a"
+      },
+      {
+        "path": "src/lib/push.test.ts",
+        "state": "present",
+        "sha256": "39992935d3cf31d94996119f1adcd33c59782594c83810f43018e50ab551eaed"
+      },
+      {
+        "path": "src/lib/push.ts",
+        "state": "present",
+        "sha256": "869136738556b7747bfb1d2310ea542591f8fd902b8b174e1a8709763ce84f7d"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
+      },
+      {
+        "path": "src/lib/settings/pages/notifications.ts",
+        "state": "present",
+        "sha256": "11e0ce7947551b105f423b3444f9e9abf3195ff20e6a275a175a1feec73e3ea2"
+      }
+    ],
+    "note": "Code list moved to the rebuilt screen (NotificationsSettings.tsx, notifications-draft.ts, notifications-screen.ts); prose unchanged and checked against them at 1c6450662 (quiet hours as on master, Kit 57 dropped: recorded as a delegated decision); review screen-notifications.md."
+  }
+}

@@ -124,6 +124,8 @@ export interface CachedProvider {
 	models: Record<string, CachedModel>;
 	/** SERVER_CHECKED providers only: models the list names that models.json lacks. */
 	discovered?: Record<string, DiscoveredModel>;
+	/** SERVER_CHECKED providers only: models.dev's output limit for each models.json model it lists, re-read at every check. */
+	outputLimits?: Record<string, number>;
 }
 /** How the server's last check of a provider went. */
 export interface CheckRecord {
@@ -183,6 +185,11 @@ export function readCache(agentDir: string): LevelsCache | undefined {
 					discovered[mid] = { firstSeenAt: d.firstSeenAt, contextWindow: d.contextWindow, maxTokens: d.maxTokens, input: [...input] };
 				}
 				provider.discovered = discovered;
+			}
+			if (isRecord(p.outputLimits)) {
+				const outputLimits: Record<string, number> = {};
+				for (const [mid, n] of Object.entries(p.outputLimits)) if (positive(n)) outputLimits[mid] = n;
+				provider.outputLimits = outputLimits;
 			}
 			providers[id] = provider;
 		}
@@ -342,6 +349,9 @@ export function overlayProvider(raw: RawProvider, composed: ComposedModel[], cac
 		const out: Record<string | symbol, unknown> = { ...def };
 		delete out[BASE];
 		delete out[SIG];
+		// models.dev's output limit, for a models.json entry that states none (one written by hand always stays).
+		const outputLimit = !(base as Marked)[DISC] && !has(entry, "maxTokens") ? cached.outputLimits?.[entry.id] : undefined;
+		if (positive(outputLimit)) out.maxTokens = outputLimit;
 		const levels = levelsOf(meta);
 		if (levels) {
 			if (!has(entry, "reasoning")) out.reasoning = levels.reasoning;
@@ -357,8 +367,10 @@ export function overlayProvider(raw: RawProvider, composed: ComposedModel[], cac
 			out.reasoning ?? null,
 			out.thinkingLevelMap ?? null,
 			(out.compat as Record<string, unknown> | undefined)?.supportsReasoningEffort ?? null,
+			// Every model's output limit, so a check that re-read one registers again.
+			out.maxTokens ?? null,
 			// What a discovered model's record decides, so a re-check that learned more registers again.
-			(base as Marked)[DISC] ? [out.name, out.contextWindow, out.maxTokens, out.input] : null,
+			(base as Marked)[DISC] ? [out.name, out.contextWindow, out.input] : null,
 		]);
 	}
 	const signature = JSON.stringify(sig);
@@ -561,10 +573,13 @@ export interface CheckResult {
 /**
  * Sova's server check of a SERVER_CHECKED provider (`label` its name): Ollama's list (`/api/tags`), then
  * `/api/show` for every model models.json lists, the list names or an earlier check discovered; models.dev
- * for the levels Ollama leaves open and a new model's limits. A listed model models.json lacks joins
+ * for the levels Ollama leaves open and every model's limits. A listed model models.json lacks joins
  * `discovered` when it completes text and some source gives its context size; its output limit is
- * models.dev's, else DEFAULT_MAX_TOKENS. Throws, with a reason a person can read, when Ollama can't be
- * reached or answers with an error, so the caller keeps the last list.
+ * models.dev's, else DEFAULT_MAX_TOKENS. Every check re-reads the limits: a discovered model keeps its
+ * first-seen time and takes Ollama's context size, models.dev's context (when Ollama gives none) and
+ * models.dev's output limit, each else what it had; `outputLimits` holds models.dev's output limit for
+ * each models.json model it lists (else the last one). Throws, with a reason a person can read, when
+ * Ollama can't be reached or answers with an error, so the caller keeps the last list.
  */
 export async function checkListedProvider(
 	raw: RawProvider,
@@ -599,14 +614,18 @@ export async function checkListedProvider(
 		const m = models[id];
 		return !m || (!m.retired && !m.values?.length && (!m.capabilities || m.capabilities.includes("thinking")));
 	});
+	// Every check reads the catalog: the limits it gives are re-read each time, not only for new models.
 	let listedByDev: Record<string, unknown> | undefined;
-	if (open.length > 0 || candidates.length > 0) {
-		const catalog = await deps.modelsDev().catch(() => undefined);
-		if (isRecord(catalog)) {
-			const provider = Object.values(catalog).find((p) => isRecord(p) && sameUrl(p.api, baseUrl)) as Record<string, unknown> | undefined;
-			listedByDev = isRecord(provider?.models) ? provider.models : undefined;
-		}
+	const catalog = await deps.modelsDev().catch(() => undefined);
+	if (isRecord(catalog)) {
+		const provider = Object.values(catalog).find((p) => isRecord(p) && sameUrl(p.api, baseUrl)) as Record<string, unknown> | undefined;
+		listedByDev = isRecord(provider?.models) ? provider.models : undefined;
 	}
+	const limitOf = (id: string): { context?: number; output?: number } => {
+		const dev = listedByDev?.[id];
+		const limit = isRecord(dev) && isRecord(dev.limit) ? dev.limit : undefined;
+		return { context: positive(limit?.context) ? limit.context : undefined, output: positive(limit?.output) ? limit.output : undefined };
+	};
 	for (const id of open) {
 		const m = listedByDev?.[id];
 		if (!isRecord(m)) continue;
@@ -621,24 +640,33 @@ export async function checkListedProvider(
 
 	const discovered: Record<string, DiscoveredModel> = {};
 	// Once models.json lists an id, that entry is the model: its record is dropped.
-	for (const [id, d] of Object.entries(before)) if (!rawIds.has(id)) discovered[id] = d;
+	// An earlier discovery keeps its first-seen time; its limits are re-read, else kept.
+	for (const [id, d] of Object.entries(before)) {
+		if (rawIds.has(id)) continue;
+		const limit = limitOf(id);
+		discovered[id] = { ...d, contextWindow: shows[id]?.context ?? limit.context ?? d.contextWindow, maxTokens: limit.output ?? d.maxTokens };
+	}
+	const outputLimits: Record<string, number> = {};
+	for (const id of rawIds) {
+		const output = limitOf(id).output ?? previous?.outputLimits?.[id];
+		if (output) outputLimits[id] = output;
+	}
 	const added: string[] = [];
 	for (const id of candidates) {
-		const dev = listedByDev?.[id];
-		const limit = isRecord(dev) && isRecord(dev.limit) ? dev.limit : undefined;
-		const contextWindow = shows[id]?.context ?? (positive(limit?.context) ? limit.context : undefined);
+		const limit = limitOf(id);
+		const contextWindow = shows[id]?.context ?? limit.context;
 		// No known context size: not added yet; the next check tries again.
 		if (!contextWindow) continue;
 		discovered[id] = {
 			firstSeenAt: deps.now,
 			contextWindow,
-			maxTokens: positive(limit?.output) ? limit.output : DEFAULT_MAX_TOKENS,
+			maxTokens: limit.output ?? DEFAULT_MAX_TOKENS,
 			input: shows[id]!.entry.capabilities?.includes("vision") ? ["text", "image"] : ["text"],
 		};
 		added.push(id);
 	}
 	const retired = [...new Set([...rawIds, ...Object.keys(discovered)])].filter((id) => models[id]?.retired && !previous?.models[id]?.retired);
-	return { provider: { fetchedAt: deps.now, baseUrl, models, discovered }, added, retired };
+	return { provider: { fetchedAt: deps.now, baseUrl, models, discovered, outputLimits }, added, retired };
 }
 
 export interface ServerCheckOptions {

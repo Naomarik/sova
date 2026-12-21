@@ -381,6 +381,33 @@ export function readAccounts(agentDir: string): ClaudeAccountsRead {
 		: { state: "ok", file, value: parsed.value };
 }
 
+/** Settings → Accounts' read point answer for the Claude logins registry: its logins list and per-device order. */
+export interface ClaudeAccountsInForce {
+	"accounts.claude-logins": { value: ClaudeLoginRecord[]; why: "stored" | "default"; stored: ClaudeLoginRecord[] | undefined };
+	"accounts.claude-order": { value: Record<string, ClaudeDeviceEntry>; why: "stored" | "default"; stored: Record<string, ClaudeDeviceEntry> | undefined };
+}
+
+/**
+ * The one read point of Settings → Accounts' Claude logins registry (rule R3): `accounts.claude-logins` and
+ * `accounts.claude-order` in force, read afresh at every call through readAccounts (the strict whole-file read:
+ * absent or malformed holds no added login and no device entry, the defaults; a valid file is stored, empty lists
+ * included). The owner stays self-contained (built-ins and its own pi-config siblings only); ClaudeLogins and the
+ * server's readers answer through readAccounts, the same read.
+ */
+export function claudeAccountsInForce(agentDir: string = defaultAgentDir()): ClaudeAccountsInForce {
+	const read = readAccounts(agentDir);
+	if (read.state === "ok") {
+		return {
+			"accounts.claude-logins": { value: read.value.logins, why: "stored", stored: read.value.logins },
+			"accounts.claude-order": { value: read.value.devices, why: "stored", stored: read.value.devices },
+		};
+	}
+	return {
+		"accounts.claude-logins": { value: [], why: "default", stored: undefined },
+		"accounts.claude-order": { value: {}, why: "default", stored: undefined },
+	};
+}
+
 /** Atomic (temp + rename, ../state-file), 2-space JSON with a final newline. */
 function writeJsonAtomic(file: string, value: unknown, mode: number): void {
 	writeJsonStore(file, value, { mode, pretty: true });

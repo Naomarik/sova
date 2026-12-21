@@ -16,7 +16,7 @@ import type { SessionSummary } from "../../shared/protocol";
 import { fetchTranscriptForCache } from "./api";
 import { helloRows } from "./older-rows";
 import { hostOf, sessionViewKey } from "./mesh";
-import { recentCount, recentSessions } from "./recent";
+import { sidebarRecent } from "./recent";
 import { transcripts, type TranscriptStore } from "./transcript-cache";
 
 /** A Recent row, as the preloader needs it. */
@@ -96,7 +96,7 @@ const idle = (fn: () => void): (() => void) => {
  * Call once, from a component that lives as long as the app.
  */
 export function startRecentPreload(sessions: () => readonly SessionSummary[] | undefined): void {
-  const recent = createMemo(() => recentSessions(sessions() ?? [], recentCount()).map(targetOf));
+  const recent = createMemo(() => sidebarRecent(sessions() ?? []).map(targetOf));
   const workingKeys = createMemo(
     () => new Set((sessions() ?? []).filter(isWorking).map((s) => sessionViewKey(hostOf(s.path), s.path))),
   );

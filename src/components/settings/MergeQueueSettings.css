@@ -1,113 +1,37 @@
-/* Settings → Merge Queue (MergeQueueSettings.tsx): groups of 3-cell rows (label, value, where it
-   lives or its action). MergeQueueLandHow.tsx uses the same row classes. Rows stack under 640px. */
-.mqs-project {
-  flex-direction: row;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+/* Settings → Merge Queue: the form in the main column, Proposed changes sticky on the right (design J); a phone
+   stacks one column with Proposed changes above the sections. */
+.mq-page .settings-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+.mq-page .settings-page > * { grid-column: 1; min-width: 0; }
+/* A hidden section must not reserve an empty second column. */
+@container settings-panel (min-width: 768px) {
+  .mq-has-proposed .settings-page { grid-template-columns: minmax(0, 1fr) 280px; column-gap: var(--space-5); align-items: start; }
+  .mq-has-proposed .settings-page > [data-section="proposed"] { grid-column: 2; grid-row: 1 / span 100; position: sticky; top: 0; }
 }
-.mqs-project .select-wrap { flex: 0 1 auto; min-width: 0; }
-.mqs-project .select { min-width: 0; max-width: 100%; }
-/* The heading stays on one line beside the project picker; the picker gives way. */
-.mqs > .settings-type-head > .settings-type-title { flex: none; white-space: nowrap; }
-.mqs > .settings-type-head > .mqs-project { flex: 0 1 auto; }
-.mqs-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+@container settings-panel (width < 768px) {
+  .mq-page .settings-page > [data-section="proposed"] { order: -1; margin-bottom: var(--space-3); }
+  .mq-check-line { flex-direction: column; align-items: stretch; }
+  .mq-fact-row .field-label { min-width: 0; }
 }
-.mqs-from { margin: 0; }
-.mqs-note {
-  margin: 0;
-  font-size: var(--fs-caption);
-  line-height: var(--lh-caption);
-  color: var(--color-ink-2);
+.mq-page:not(.mq-has-proposed) .settings-page>[data-section="proposed"]{display:none}
+.mq-page:not(.mq-bare) .settings-page>[data-section="setup"]{display:none}
+.mq-proposed>summary{display:none}
+.mqs-head,.mq-landhow,.mqs-confirm,.mqs-save{display:flex;flex-direction:column;gap:var(--space-2)}
+.mqs-project{min-width:0}
+.mqs-from-row,.mq-landhow-head,.mq-fact-row,.mq-model-row .item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2);min-width:0}
+.mqs-from,.mqs-note,.mq-error,.mq-landhow-warn,.mq-landhow-suggest,.mqs-confirm p{margin:0}
+.mqs-blocked,.mq-landhow-warn{color:var(--status-warn)}
+.mq-tag-row{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1)}
+.mq-fact-row .field-label{margin:0;min-width:140px}
+.mq-fact-row .fact-value,.mq-page .text-mono{min-width:0;overflow-wrap:anywhere}
+.mq-check-row{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2) 0;border-top:1px solid var(--color-border)}
+.mq-check-line{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-3)}
+.mq-model-row .item-head .field-label{margin:0}
+.mqs-confirm-list{margin:0;padding-left:var(--space-5);font-size:var(--fs-caption)}
+.mqs-more{align-self:flex-start;margin-top:var(--space-1)}
+.mqs-save{border-top:1px solid var(--color-border);padding:var(--space-2) 0}
+/* The disclosure follows the same media query that opens it in MergeQueueProposed. */
+@media (max-width: 780px) {
+  .mq-proposed > summary { display: block; cursor: pointer; font-weight: var(--fw-semibold); padding: var(--space-2) 0; }
+  .mq-proposed[open] > summary { margin-bottom: var(--space-2); }
+  .mq-page .settings-page > [data-section="proposed"] .sec-head { display: none; }
 }
-.mqs-blocked { color: var(--status-warn); }
-.mqs-group {
-  display: flex;
-  flex-direction: column;
-}
-.mqs-group-title {
-  font-size: var(--fs-heading-s);
-  line-height: var(--lh-heading-s);
-  font-weight: 600;
-  margin: var(--space-2) 0 var(--space-1);
-}
-.mqs-group-caption {
-  font-size: var(--fs-caption);
-  font-weight: 400;
-  color: var(--color-ink-muted);
-}
-.mqs-row {
-  display: grid;
-  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--color-border);
-}
-.mqs-label { color: var(--color-ink); }
-.mqs-value {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-ink-2);
-}
-.mqs-end {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-/* A source tag (Set by Sova, Project file) is a small tag at its own width: at a row's end, or under its value once
-   the row stacks, never stretched across it. */
-.mqs-tag { justify-self: end; }
-.mqs-hint {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-caption);
-  line-height: var(--lh-caption);
-  color: var(--color-ink-muted);
-}
-.mqs-check {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-.mqs-minutes {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.mqs-minutes .input { width: 5.5em; }
-.mqs-more { align-self: flex-start; margin-top: var(--space-1); }
-.mqs-model-actions { flex-wrap: wrap; justify-content: flex-end; }
-.mqs-save {
-  position: sticky;
-  bottom: 0;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border-strong);
-  padding: var(--space-3) 0 var(--space-1);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.mqs-save-row { gap: var(--space-2); flex-wrap: wrap; }
-.mqs-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.mqs-confirm p { margin: 0; }
-.mqs-confirm-list {
-  margin: 0;
-  padding-left: var(--space-5);
-  font-size: var(--fs-caption);
-}
-@media (max-width: 640px) {
-  .mqs-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-  .mqs-end { justify-content: flex-start; }
-  .mqs-row > .mqs-tag { justify-self: start; }
-}
-.mqs-from-row { flex-wrap: wrap; gap: var(--space-2); }

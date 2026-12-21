@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
-import { accountUsage, deviceLoginChip, handOverReason, heldBy, holderBlock, heldLoginsWarning, holderChip, movingText, poolActions, usageText } from "./claude-pool";
+import { accountUsage, deviceLoginChip, handOverReason, heldBy, holderBlock, heldLoginsWarning, holderChip, movingText, poolActions, removeLoginQuestion, usageText } from "./claude-pool";
 
 const login = (over: Partial<ClaudePoolLogin> = {}): ClaudePoolLogin => ({
   id: "l-000000a1",
@@ -164,4 +164,13 @@ test("holderBlock: offline, then not shared, then the holder's can't-hand-over; 
   // …but not while the keeper is offline (the picker's own "Keeper offline"). A newer pin clears the report on the server.
   assert.equal(holderBlock(login({ holder: mac({ free: true }), cantHandOver: locked }), pool(false)), null);
   assert.equal(holderBlock(login({ holder: { device: "desk", label: "Desk", free: false, stuck: false, since: 1 } }), pool(true)), null);
+});
+
+test("Remove Login asks what goes away and what stays, after who goes back to No preference", () => {
+  assert.equal(removeLoginQuestion("Login 2", false), "Sova signs Login 2 out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login.");
+  assert.equal(
+    removeLoginQuestion("Work", true, ["Proof Org"]),
+    "Used by Proof Org: they go back to No preference. Work leaves the pool on every device: the device that has it stops its Claude processes on it and deletes its copy. Transcripts stay.",
+  );
+  assert.equal(removeLoginQuestion("Work", false, []), removeLoginQuestion("Work", false), "no one using it says nothing of it");
 });

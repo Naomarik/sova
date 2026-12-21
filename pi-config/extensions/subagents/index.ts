@@ -1694,6 +1694,11 @@ export function registerSubagents(
 		catch { worktreeSet = undefined; }
 		// The parent's worker modes as they are now: a snapshot for this batch, which a later switch never
 		// reaches. A resume takes them afresh too (the spec's raw systemPrompt never carries them).
+		// Asked for again first, as at load: what workers get reads a setting saved since the last
+		// announcement (Settings → Experimental's plan hand-off is read when a worker starts). pi's event
+		// bus calls its listeners as it emits, so Sova's engine has answered by the next line; with no one
+		// listening (a plain pi terminal) the last announcement stands, as before.
+		pi.events?.emit(MODE_WORKER_DISCOVER_EVENT, { version: 1 });
 		const modesNow = modeWorker;
 		/**
 		 * The role of the coordinator a team request's member answers to (§chat.alignment/worker-handoff),

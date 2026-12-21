@@ -1,25 +1,148 @@
-/* Settings → Search (SearchSettings.tsx): the local service's switch and state, then two plain lists. */
-.search-settings { display: flex; flex-direction: column; gap: var(--space-3); }
-.search-local { display: flex; flex-direction: column; gap: var(--space-2); }
-.search-local-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
-.search-local-state > .chip { flex: none; }
-.search-local-line { color: var(--color-ink-2); }
-.search-engine { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); color: var(--color-ink-2); }
-.search-term { color: var(--color-ink-muted); }
-.search-term::after { content: ":"; }
-.search-subtitle {
-  margin: var(--space-3) 0 0;
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
-  font-weight: var(--fw-semibold);
+/* Settings → Search (SearchSettings.tsx): J's summary box (the overall reading, the local service's switch and
+   state, the container engine, the counts and Try Again), then Sources | Helper programs in two columns, then
+   Stored in. Scoped to .search-screen so nothing here reaches another screen. */
+
+/* Sources and Helper programs sit side by side on a wide panel; every other part of the page takes the full width. */
+.search-screen .settings-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--space-6);
+  align-items: start;
 }
-.search-list {
+.search-screen .settings-page > * { grid-column: 1 / -1; min-width: 0; }
+.search-screen .settings-page > .sec[data-section="sources"],
+.search-screen .settings-page > .sec[data-section="helpers"] { grid-column: auto; }
+/* The same hairline across both columns of the two-column grid. */
+.search-screen .settings-page > .sec[data-section="sources"],
+.search-screen .settings-page > .sec[data-section="helpers"] { border-top: var(--stroke-thin) solid var(--color-border); }
+
+/* J's .summary box: the overall reading left, the switch right, the state and engine under, the foot across. */
+.search-screen .sec[data-section="overall"] > .sec-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+.search-screen .search-summary-text { grid-column: 1; min-width: 0; }
+.search-screen .sec[data-section="overall"] .row-switch {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+  max-width: 20rem;
+}
+.search-screen .search-local-state { grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.search-screen .search-engine {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  align-items: baseline;
+  padding-top: var(--space-3);
+  border-top: var(--stroke-thin) solid var(--color-border);
+}
+.search-screen .search-summary-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  border-top: var(--stroke-thin) solid var(--color-border);
+  padding-top: var(--space-3);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--color-ink-2);
+}
+.search-screen .search-summary-foot .search-try-again,
+.search-screen .search-summary-foot > .row-button { margin-left: auto; }
+.search-screen .search-summary-foot .row-button { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.search-screen .search-summary-foot .row-button .field-error,
+.search-screen .search-summary-foot .row-button .row-why { flex-basis: 100%; }
+
+.search-screen .status-word {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--fs-display-l);
+  line-height: var(--lh-display-l);
+  letter-spacing: var(--ls-display);
+  font-weight: var(--fw-display);
+}
+.search-screen .status-word .chip-dot { width: 12px; height: 12px; }
+.search-screen .summary-text { max-width: 56ch; margin: var(--space-2) 0 0; color: var(--color-ink-2); }
+.search-screen .tone-success { color: var(--status-success); }
+.search-screen .tone-warn { color: var(--status-warn); }
+.search-screen .tone-info { color: var(--status-info); }
+.search-screen .tone-error { color: var(--status-error); }
+
+.search-screen .search-local-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.search-screen .search-local-status > .chip { flex: none; }
+.search-screen .search-local-line { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.search-screen .search-local-state .field-error { margin: 0; }
+
+.search-screen .search-engine .field-label {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-regular);
+  color: var(--color-ink-muted);
+}
+.search-screen .search-engine .fact-value { min-width: 0; text-align: right; color: var(--color-ink); overflow-wrap: anywhere; }
+
+.search-screen .search-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   border: var(--stroke-thin) solid var(--color-border);
   border-radius: var(--r-lg);
   background: var(--color-surface);
 }
-.search-list .list-row { gap: var(--space-3); }
-.search-list .list-title,
-.search-list .list-meta { margin: 0; }
-/* A source's reason is the fact the row exists to tell: it wraps, never ellipsizes. */
-.search-list .list-meta { white-space: normal; overflow: visible; text-overflow: clip; }
+.search-screen .search-facts .fact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--stroke-thin) solid var(--color-border);
+}
+.search-screen .search-facts .fact-row:last-child { border-bottom: 0; }
+.search-screen .fact-main { min-width: 0; }
+.search-screen .fact-name,
+.search-screen .fact-meta { margin: 0; }
+.search-screen .fact-name { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.search-screen .fact-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); overflow-wrap: anywhere; }
+.search-screen .fact-row > .chip { margin-top: var(--chip-first-line); }
+.search-screen .fact-why {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.search-screen .search-stored-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.search-screen .search-path { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+
+/* Phone: one column; Helper programs follows Sources; the summary box stacks and its foot wraps with the button last. */
+@media (max-width: 767px) {
+  .search-screen .settings-page { grid-template-columns: minmax(0, 1fr); }
+  .search-screen .settings-page > .sec[data-section="sources"],
+  .search-screen .settings-page > .sec[data-section="helpers"] { grid-column: 1 / -1; }
+  .search-screen .sec[data-section="overall"] > .sec-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .search-screen .search-summary-text,
+  .search-screen .sec[data-section="overall"] .row-switch,
+  .search-screen .search-local-state,
+  .search-screen .search-engine,
+  .search-screen .search-summary-foot { grid-column: 1 / -1; grid-row: auto; max-width: none; }
+  .search-screen .search-engine { grid-template-columns: minmax(0, 1fr); }
+  .search-screen .search-engine .fact-value { text-align: left; }
+  .search-screen .search-stored-in .button { min-height: var(--tap-min); }
+}

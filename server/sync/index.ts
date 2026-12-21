@@ -12,6 +12,7 @@ import { CredentialSync, type CredentialStatusEntry, type CredentialEntryReply, 
 import { DocSync, type DocManifest, type DocPeer, type DocPushReply, type DocReply } from "./docs";
 import { ExtensionSync, type ExtensionList, type ExtensionPeer } from "./extensions";
 import { extensionsFile, listedIds, publishedExtensions, setPeerExtensions, setPeersOfExtensions, validateExtension } from "../extensions";
+import { piAuthPath } from "../harness/pi/sign-in";
 import { answerDenied, sharesLogin, sharesWith } from "../mesh/access";
 import { peerAreaGate } from "../wire-gate";
 
@@ -111,6 +112,15 @@ export interface SyncRuntime {
   extensions: ExtensionSync | null;
 }
 
+/**
+ * Test knob: SOVA_SYNC_SETTLE_MS shortens the debounce on store changes and onward sync (a few ms in a proof
+ * that saves and reads back through a peer); unset, the real 500 ms.
+ */
+function settleMs(env: NodeJS.ProcessEnv = process.env): number | undefined {
+  const n = Number(env.SOVA_SYNC_SETTLE_MS);
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+}
+
 /** Where this host's stores live; read at mesh start. Tests pass scratch paths. */
 export interface SyncPaths {
   agentDir: () => string;
@@ -140,7 +150,7 @@ export function mountSync(app: Hono, mesh: MeshApi, paths: SyncPaths = defaultPa
 
   const start = () => {
     if (rt.credentials) return;
-    const authPath = join(paths.agentDir(), "auth.json");
+    const authPath = piAuthPath(paths.agentDir());
     const stores: CredentialStore[] = [new PiAuthStore(authPath)];
     const claudeDir = paths.claudeDir();
     if (claudeDir) stores.push(new ClaudeCredentialStore(claudeDir));
@@ -153,6 +163,7 @@ export function mountSync(app: Hono, mesh: MeshApi, paths: SyncPaths = defaultPa
       enabled: loginsOn,
       loginKinds,
       shares: (peerId, key) => sharesWith(mesh, peerId, "sync.logins") && sharesLogin(mesh, peerId, key),
+      ...(settleMs() ? { debounceMs: settleMs() } : {}),
     });
     rt.credentials = sync;
     void sync

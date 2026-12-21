@@ -1,0 +1,1375 @@
+{
+  "tests": {
+    "§design.forms/settings-pages": {
+      "named": [
+        "src/lib/settings-kit-footer.test.ts",
+        "src/lib/settings-kit-form.test.ts"
+      ],
+      "results": [
+        {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "48ec20654a5dd5c4e0e606588c9d67bf9c144ee7",
+          "day": "2026-12-21"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "48ec20654a5dd5c4e0e606588c9d67bf9c144ee7",
+          "day": "2026-12-21"
+        }
+      ]
+    }
+  },
+  "§design.forms/inventory": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "e0f098860cb9da3a326957178146d237715ce9282cfe58ababc21f34018c4f5e",
+    "wordsSha256": "13212e75584a877cca9e7c6dca7c81b3c54eece98c90f8814e517e4eb0fec5a1",
+    "files": [
+      {
+        "path": "server/form-inventory-baseline.test.json",
+        "state": "present",
+        "sha256": "3a04e7feef40bd0975a0a330e2e0af433604e1c1804edcb4f2f9ad17fdb4df46"
+      },
+      {
+        "path": "server/form-inventory.test.ts",
+        "state": "present",
+        "sha256": "db0640495eefb4a31974fc8d86957f386d8540413eb58d1e610091f41e549050"
+      },
+      {
+        "path": "src/lib/settings-pages/index.ts",
+        "state": "present",
+        "sha256": "3bca6ac1c755c04a7d1fcc0660a51809f6406005702fb60941064a9ed28ae98e"
+      }
+    ],
+    "note": "Every Settings screen is kit-drawn now (src/lib/settings/kit-drawn.ts lists all 22), so the list of screens still to move is empty; checked with server/form-inventory.test.ts and its baseline at 7fc52f0bf."
+  },
+  "§design.forms/lists": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "0190160d35facd2c8bbc1765af0c3bed8e9ffdfc8615cc4699c51f5039b20be3",
+    "wordsSha256": "f8e2cb28aa7f8a73e415880c15ee4299e0c643bb45531964a2e06c56448c76f2",
+    "files": [
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "3d11fde6b5db96efc42594f078d174f21713da934059816d53d270d585658981"
+      },
+      {
+        "path": "src/components/MergeQueueSettings.tsx",
+        "state": "present",
+        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/org-history.css",
+        "state": "present",
+        "sha256": "e905c0e67ab78c0b853b71f06280ec663bdca2bddae14e31d8af36019fb7fd1a"
+      },
+      {
+        "path": "src/share/Lookbook.tsx",
+        "state": "present",
+        "sha256": "4a89ad4a5079f12f44193b26d177bb373d77ab45e698b45d4985e7d8cfb43fb4"
+      },
+      {
+        "path": "src/share/lookbook.css",
+        "state": "present",
+        "sha256": "036521d8078aacc5223e9cc86311da2f8305f1ffce6edb467642b9bb59aba463"
+      }
+    ],
+    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review the kit desk reviews (desk2-kit-*.md, frame-kit119.md)."
+  },
+  "§design.forms/rows-follow-field": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "8aea854f6a96e383c05f7f6273ea6cabb8da609aa175e33c9821d7337e044a58",
+    "wordsSha256": "8eb0ec3fae4735ac1e85e7c9dbd5e065d3fc643f60af9a24345502268056eba7",
+    "files": [
+      {
+        "path": "src/components/form/choice-cards.tsx",
+        "state": "present",
+        "sha256": "73e4952b96e1abc51ebaa73df9bee33840d5fa40029b2b1e0d4e2c29d43c1432"
+      },
+      {
+        "path": "src/components/form/choice-from.tsx",
+        "state": "present",
+        "sha256": "f7bb6115d7555896f4589156cf53f25629365b03533dfd8c6171a0d6971702ea"
+      },
+      {
+        "path": "src/components/form/choice-options-from.tsx",
+        "state": "present",
+        "sha256": "f6a20d6d1eaf67e4902c4599ac2efcdcbe960a701c7aa78fc41769a9c37596bb"
+      },
+      {
+        "path": "src/components/form/choice-outside.tsx",
+        "state": "present",
+        "sha256": "112ed1c828f377e3b7ebdbc558d7793a1daeadf63e27bcd21d8af3a25f6152e9"
+      },
+      {
+        "path": "src/components/form/choice-select.tsx",
+        "state": "present",
+        "sha256": "df197a3d44e1d56fdeccb23cd6b2d193f21e1698471ed22269ad2ca14852f9a9"
+      },
+      {
+        "path": "src/components/form/composite-choice.tsx",
+        "state": "present",
+        "sha256": "daf255dc2013b83ed71689375e230ea146ff072c60ae54697ab5eed73c9b6e57"
+      },
+      {
+        "path": "src/components/form/composite-edit.tsx",
+        "state": "present",
+        "sha256": "f6eb95192667db108d2de6130fa4a4f996579407ebcbdaa73fa669390b0612c0"
+      },
+      {
+        "path": "src/components/form/composite-grid.tsx",
+        "state": "present",
+        "sha256": "54cf8b619298bec03f0f57c0d51a8ae3fd2102504b9e902851926ff89fb33468"
+      },
+      {
+        "path": "src/components/form/follow-field.tsx",
+        "state": "present",
+        "sha256": "76f08b4133687d84666fd7dcba3eef05d05720f54dff5a1045008f439d8bbfd1"
+      },
+      {
+        "path": "src/components/form/key-recorder.tsx",
+        "state": "present",
+        "sha256": "36d2baef104b2f264ae864c168355cc56587066248c09ee0848129f1df55045b"
+      },
+      {
+        "path": "src/components/form/list-row.tsx",
+        "state": "present",
+        "sha256": "f4be2f6680990755858fc9d1c7937aece9ca8ac50653552c9f0b31912badfa46"
+      },
+      {
+        "path": "src/components/form/model-pick.tsx",
+        "state": "present",
+        "sha256": "9efc0298ef18f1d0b66a58a53f9bc05f615b9252e38b7528926e305366f20bcc"
+      },
+      {
+        "path": "src/components/form/model-ref.tsx",
+        "state": "present",
+        "sha256": "38b6437c920cc1ef64840be5def4f9d68fe685f203490616ebe277e31cda8b59"
+      },
+      {
+        "path": "src/components/form/model-row-shell.tsx",
+        "state": "present",
+        "sha256": "dcdf336e36f685af346fc9cb03364ba67db9c00e65e97b93bb58760149a7e6d8"
+      },
+      {
+        "path": "src/components/form/model-row.tsx",
+        "state": "present",
+        "sha256": "27df0be5d974fefd749461d031420b48bef6292979e2e2d6204bd5a358283c2e"
+      },
+      {
+        "path": "src/components/form/model-thinking.tsx",
+        "state": "present",
+        "sha256": "37412a4e97ab370e97e1e46f859795acf036c3d8fbf2f18ce936244b0b92ae5f"
+      },
+      {
+        "path": "src/components/form/model-worker-background.tsx",
+        "state": "present",
+        "sha256": "c347bf3bf52bda8e3363ac770b1798840e82e020c650aab11f0875b9335fe5fd"
+      },
+      {
+        "path": "src/components/form/model-worker-overseer.tsx",
+        "state": "present",
+        "sha256": "7f72acb99fecdd7f9d03d1862856571e25013823ed627e839ae26492ea294351"
+      },
+      {
+        "path": "src/components/form/model-worker.tsx",
+        "state": "present",
+        "sha256": "55543febc9a6378f9e2158a9f744a80809653924a671c576ccfbaac1be18ae73"
+      },
+      {
+        "path": "src/components/form/number-row.tsx",
+        "state": "present",
+        "sha256": "8a7d1dee4367280164a97668637ce5319d82ca1117ed06ef99eebd3c2fd91d51"
+      },
+      {
+        "path": "src/components/form/page.tsx",
+        "state": "present",
+        "sha256": "b835d11e6dabdb016e6d14a105b2f78658205f9ac99e67e0bd21fc42d87384ba"
+      },
+      {
+        "path": "src/components/form/part-pick.tsx",
+        "state": "present",
+        "sha256": "c5aa932fc59e3c05b38f21851587ffa46f99347a23a13264c3f5d7901fc507a6"
+      },
+      {
+        "path": "src/components/form/part-save.tsx",
+        "state": "present",
+        "sha256": "3e6ad9580536379f235446f0b785147f5691e2743d4d53499521da13ec64157e"
+      },
+      {
+        "path": "src/components/form/reorder.tsx",
+        "state": "present",
+        "sha256": "aa74ba4334e8153e166bbac4783d9b61441734528cad5dcf28de6f9610f2061c"
+      },
+      {
+        "path": "src/components/form/reset-button.tsx",
+        "state": "present",
+        "sha256": "e746bdc23b4eca278316bb8c064ad55203ff021e82f74d737cd5a131477c4e43"
+      },
+      {
+        "path": "src/components/form/rows.tsx",
+        "state": "present",
+        "sha256": "ac9f88319cc9dbc95d3dbae09f0f5f35bb24534ce5dc0a790b0d7debf35085e8"
+      },
+      {
+        "path": "src/lib/settings-kit-chunk-closure.test.ts",
+        "state": "present",
+        "sha256": "12a95e9c0ec9d18ee4865f49e0899894b83e5632c349f4d51b20d4937a78c2d9"
+      },
+      {
+        "path": "src/lib/settings-kit-field-swap.test.ts",
+        "state": "present",
+        "sha256": "80fea4f48e8de3765df75c36263ab7b5b6940a5d90cb48ed8e1b71a69d05f831"
+      },
+      {
+        "path": "src/lib/settings-kit/field-swap-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "b7f8e3a1b14df52846b5cd121271258d799433a264bfb6a6eadae7541dc1c933"
+      },
+      {
+        "path": "src/lib/settings-pages.test.ts",
+        "state": "present",
+        "sha256": "87e3d4f399da60a24392e49a9e268bf1c7a7627b225c83eb8d9ccb0fd1f6b804"
+      }
+    ],
+    "note": "Rechecked prose against the worktree: no product code changed in a8e4bcd63..af253914e (test/helper/config trim only). Code list now points at src/lib/settings-kit-field-swap.test.ts (renamed from settings-kit-186.test.ts, covers every kit row and drawer following a swapped field) and src/lib/settings-kit-chunk-closure.test.ts (from settings-kit-175.test.ts); verified all listed paths exist; no behaviour change."
+  },
+  "§design.forms/saving": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "7dc7e847c78a3bd0464200a9cd893b6e737de46750bf980be117f787e5f1090c",
+    "wordsSha256": "75e39aa3e280fb0754f11776ccdff02f93c7867af8006fe083fa57130f42e762",
+    "files": [
+      {
+        "path": "src/lib/form-kit.test.ts",
+        "state": "present",
+        "sha256": "43bc6ce98ae547828ee8483de52e4aafc7f2b0c819189b740471cf013f4eca11"
+      },
+      {
+        "path": "src/lib/settings-draft.test.ts",
+        "state": "present",
+        "sha256": "68cfb511efb71eb6d3f131a96b6e1050a88c276fb2fc9895c7da478d16a8e6b5"
+      },
+      {
+        "path": "src/lib/settings-draft.ts",
+        "state": "present",
+        "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review the kit desk reviews (desk2-kit-*.md, frame-kit119.md)."
+  },
+  "§design.forms/settings-pages": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "1492b73d5428a7a12085479c5982d854ef7a6baa1f1484be711429992c7e1576",
+    "wordsSha256": "98204e5dded43e5f46a55dbfdecaf39e053f32152a0c2f2a09947460583041ea",
+    "files": [
+      {
+        "path": "server/settings-owners/helpers.test.helper.ts",
+        "state": "present",
+        "sha256": "0b7b07d83e255bee22820a941023ff9d9060c0eba8e92d2bfb455101728e61a9"
+      },
+      {
+        "path": "server/settings-owners/owners/general.test.helper.ts",
+        "state": "present",
+        "sha256": "01c7e737fda71273a114198707be1950154f496d0e66d784c5b88d823709b4e6"
+      },
+      {
+        "path": "server/settings-owners/owners/summaries.test.helper.ts",
+        "state": "present",
+        "sha256": "5b78b9a9977620fd895f2646552f80d33502a590c826a0fc9023fdd2c05ac0c3"
+      },
+      {
+        "path": "server/settings-owners/stores/model-policy.test.helper.ts",
+        "state": "present",
+        "sha256": "c2e79a1ca999fd5663f5453ba0ae8c834f4da8252933d51c142ea77d4533bc34"
+      },
+      {
+        "path": "server/settings-owners/stores/topic-outline.test.helper.ts",
+        "state": "present",
+        "sha256": "3f9be5f685d0e72ca82d15cfea1b27206a820f18f3bd2167e5aaa233d1471820"
+      },
+      {
+        "path": "server/settings-owners/stores/web.test.helper.ts",
+        "state": "present",
+        "sha256": "d643a8f7c91ccf8a1bec1744675c13c6dda45f9b208face2d2e5ab0cedf7b65e"
+      },
+      {
+        "path": "server/settings-proof/bindings.test.helper.ts",
+        "state": "present",
+        "sha256": "b56fdcd39605c1e20eb7e6e64b73b8640d9d0019b8f442421193200f8eb9c792"
+      },
+      {
+        "path": "server/settings-proof/bindings/public-links.test.helper.ts",
+        "state": "present",
+        "sha256": "daea79df78aff6635195d554c2884f7cb688bf67f412d7b3290f4f595cd71a7d"
+      },
+      {
+        "path": "server/settings-proof/pending.json",
+        "state": "present",
+        "sha256": "a901b552321f17089c07c6e2d15bb496da7099d4c1173746e597b7551bcf72bc"
+      },
+      {
+        "path": "server/settings-raw-readers-baseline.test.json",
+        "state": "present",
+        "sha256": "6c9b9dee196ea5ea8e07d4fc26a11f642f09b11bc30916c5d7a871eb881e558b"
+      },
+      {
+        "path": "server/settings-raw-readers.test.ts",
+        "state": "present",
+        "sha256": "d46c6b0d23e20353518d3bb2a6654e68bf618a87a3d6d01948405b98d297b27d"
+      },
+      {
+        "path": "shared/settings-kit/field.ts",
+        "state": "present",
+        "sha256": "f2eff17370e905d40955c5159f97fa150bdc949f54a597b071974cb474e86a76"
+      },
+      {
+        "path": "shared/settings-kit/index.ts",
+        "state": "present",
+        "sha256": "83d857ea020e1e48dcec3a1741c7eb93649ab752c7d6d5f81c6771b241b86b85"
+      },
+      {
+        "path": "shared/settings-kit/page.ts",
+        "state": "present",
+        "sha256": "c5369b730716fb5babfc10fc97ffdaa2eabaecf59fe8c71912f8af79c86c6c2c"
+      },
+      {
+        "path": "shared/settings-kit/read-point.ts",
+        "state": "present",
+        "sha256": "9ea88cf0624793a4e4111e119b82fe952d5101f6442c0a3934ed20e5e71873a3"
+      },
+      {
+        "path": "shared/settings/decl-runtime.ts",
+        "state": "present",
+        "sha256": "2c6103fd94dfe03c890ed390715abee128f983c2008ad669fcdd51fe9790bffc"
+      },
+      {
+        "path": "shared/settings/declarations.test.ts",
+        "state": "present",
+        "sha256": "01e6f6aea9b7c83cd5069a7f790fdc913bd847645f3e5ee975cbb583d500548e"
+      },
+      {
+        "path": "shared/settings/declare.ts",
+        "state": "present",
+        "sha256": "4d489281c606f2b4601efd601e028090628301aa311c9869d605f24447cb673a"
+      },
+      {
+        "path": "shared/settings/general.ts",
+        "state": "present",
+        "sha256": "8ce659fb0acf18570b7c49e205f977f59c69f23f9c4620e404cb0fe4370c5f96"
+      },
+      {
+        "path": "shared/settings/keyboard.ts",
+        "state": "present",
+        "sha256": "d3eb5a5d21f1b30ec19176e1f6ebf2e20e1f0016f282560280d7083ac0de824c"
+      },
+      {
+        "path": "shared/settings/mesh.ts",
+        "state": "present",
+        "sha256": "29f21d7deefacab9b2e84d3e8fe6dfbd5362e5a4eaa6f6f58dac164670c30630"
+      },
+      {
+        "path": "shared/settings/parity.test.ts",
+        "state": "present",
+        "sha256": "1e8b2a1ea8c73b00e20734c49f51bb41a12d13e6d2f2e15bc7214fd654079e52"
+      },
+      {
+        "path": "shared/settings/parity/public-links.json",
+        "state": "present",
+        "sha256": "95f22bfc87d154c56adf75910f23cb24e4fba61db5a30822014953679d7f9cb9"
+      },
+      {
+        "path": "shared/settings/profiles.ts",
+        "state": "present",
+        "sha256": "10a9391ba3425b6571cfc64c431d77777f9b3be1500b54027137ee099293cfa2"
+      },
+      {
+        "path": "shared/settings/public-links.ts",
+        "state": "present",
+        "sha256": "968efd74039f8f23229850f3bf9f6c318447506da8a7894f83e8f95256448185"
+      },
+      {
+        "path": "shared/settings/store-shapes.ts",
+        "state": "present",
+        "sha256": "0413808230c4262318f78f990cbf8d6ed3167332ab15a839a138ab0cb48a055d"
+      },
+      {
+        "path": "shared/settings/summaries.ts",
+        "state": "present",
+        "sha256": "189a947e77943538432cfc9c056df248e383ad1b0f6cf25ac3de6d48101290c3"
+      },
+      {
+        "path": "src/components/form/action-error-slot.tsx",
+        "state": "present",
+        "sha256": "cdfe0a4922894e57b857eb8fd49d5cab6dc0cfaefb4fc1b0f4828ec33de3aa39"
+      },
+      {
+        "path": "src/components/form/button-item.tsx",
+        "state": "present",
+        "sha256": "2ce713ba5430fdd2de73ee1d62ba971dc4e8f3f2fb1c9d26598cd51d416c88fd"
+      },
+      {
+        "path": "src/components/form/button-row.tsx",
+        "state": "present",
+        "sha256": "36bab7b36d913b341e0c8f00c9d5a663b7dc7c44bbd1fa0d7cfe1686b6f16eee"
+      },
+      {
+        "path": "src/components/form/choice-cards.tsx",
+        "state": "present",
+        "sha256": "73e4952b96e1abc51ebaa73df9bee33840d5fa40029b2b1e0d4e2c29d43c1432"
+      },
+      {
+        "path": "src/components/form/choice-from.tsx",
+        "state": "present",
+        "sha256": "f7bb6115d7555896f4589156cf53f25629365b03533dfd8c6171a0d6971702ea"
+      },
+      {
+        "path": "src/components/form/choice-options-from.tsx",
+        "state": "present",
+        "sha256": "f6a20d6d1eaf67e4902c4599ac2efcdcbe960a701c7aa78fc41769a9c37596bb"
+      },
+      {
+        "path": "src/components/form/choice-outside.tsx",
+        "state": "present",
+        "sha256": "112ed1c828f377e3b7ebdbc558d7793a1daeadf63e27bcd21d8af3a25f6152e9"
+      },
+      {
+        "path": "src/components/form/choice-select.tsx",
+        "state": "present",
+        "sha256": "df197a3d44e1d56fdeccb23cd6b2d193f21e1698471ed22269ad2ca14852f9a9"
+      },
+      {
+        "path": "src/components/form/composite-choice.tsx",
+        "state": "present",
+        "sha256": "daf255dc2013b83ed71689375e230ea146ff072c60ae54697ab5eed73c9b6e57"
+      },
+      {
+        "path": "src/components/form/composite-edit.tsx",
+        "state": "present",
+        "sha256": "f6eb95192667db108d2de6130fa4a4f996579407ebcbdaa73fa669390b0612c0"
+      },
+      {
+        "path": "src/components/form/composite-grid.css",
+        "state": "present",
+        "sha256": "be0833d593b99b414c5eb53a6b1c3b3485a75307d05fbd0833013f24d0aeeca6"
+      },
+      {
+        "path": "src/components/form/composite-grid.tsx",
+        "state": "present",
+        "sha256": "54cf8b619298bec03f0f57c0d51a8ae3fd2102504b9e902851926ff89fb33468"
+      },
+      {
+        "path": "src/components/form/disclosure-row.tsx",
+        "state": "present",
+        "sha256": "8866409970ecc199484b07f3ef3807826b66b816a97c0ee575ff1b00dece1e33"
+      },
+      {
+        "path": "src/components/form/editor.tsx",
+        "state": "present",
+        "sha256": "59b5ff1a65cbe92ae7d60e0c402f5eee611650da0ce4c224dfe6956121dba5b3"
+      },
+      {
+        "path": "src/components/form/fact-row.tsx",
+        "state": "present",
+        "sha256": "f096b93e56804d7b2afd878ef470ccfb4aff3d3a41c0bbdb9fb54efe545be2fc"
+      },
+      {
+        "path": "src/components/form/fold-view.css",
+        "state": "present",
+        "sha256": "74c6a5f159bac579d21cd56dc186418096adb3ad81dbce6b66487187eeda5c6e"
+      },
+      {
+        "path": "src/components/form/fold-view.tsx",
+        "state": "present",
+        "sha256": "2a25a2a9139acc28a751ea731c7eb553d5bc7a9a65c80bbe14d62c5ba5f5bbe6"
+      },
+      {
+        "path": "src/components/form/fold.tsx",
+        "state": "present",
+        "sha256": "eaace8a23971a438b1500e61a47b7de0ed9d05f5f5ad7002ede76dbca26f3f0a"
+      },
+      {
+        "path": "src/components/form/group.tsx",
+        "state": "present",
+        "sha256": "bdab6e18216da31e0914ca2550eade603522e6b4c4b0ca7e1ccc9656781c2f70"
+      },
+      {
+        "path": "src/components/form/key-recorder.tsx",
+        "state": "present",
+        "sha256": "36d2baef104b2f264ae864c168355cc56587066248c09ee0848129f1df55045b"
+      },
+      {
+        "path": "src/components/form/list-row.tsx",
+        "state": "present",
+        "sha256": "f4be2f6680990755858fc9d1c7937aece9ca8ac50653552c9f0b31912badfa46"
+      },
+      {
+        "path": "src/components/form/model-catalog.ts",
+        "state": "present",
+        "sha256": "5318e05f4fd81b4bb6495c59a200b39ffeb389919ee5c6776d998fbcc6afaa90"
+      },
+      {
+        "path": "src/components/form/model-none.tsx",
+        "state": "present",
+        "sha256": "67488e9bc73402130b66dbcca33daa29cdf76d54db09dedf2fe0a4935bf5eb34"
+      },
+      {
+        "path": "src/components/form/model-pick.tsx",
+        "state": "present",
+        "sha256": "9efc0298ef18f1d0b66a58a53f9bc05f615b9252e38b7528926e305366f20bcc"
+      },
+      {
+        "path": "src/components/form/model-ref.tsx",
+        "state": "present",
+        "sha256": "38b6437c920cc1ef64840be5def4f9d68fe685f203490616ebe277e31cda8b59"
+      },
+      {
+        "path": "src/components/form/model-row-shell.tsx",
+        "state": "present",
+        "sha256": "dcdf336e36f685af346fc9cb03364ba67db9c00e65e97b93bb58760149a7e6d8"
+      },
+      {
+        "path": "src/components/form/model-row.tsx",
+        "state": "present",
+        "sha256": "27df0be5d974fefd749461d031420b48bef6292979e2e2d6204bd5a358283c2e"
+      },
+      {
+        "path": "src/components/form/model-thinking.tsx",
+        "state": "present",
+        "sha256": "37412a4e97ab370e97e1e46f859795acf036c3d8fbf2f18ce936244b0b92ae5f"
+      },
+      {
+        "path": "src/components/form/model-unusable.tsx",
+        "state": "present",
+        "sha256": "768483c6ed7ff9ca5b413959a41d781037d44137e757cdb06f4ad038277edb9d"
+      },
+      {
+        "path": "src/components/form/model-worker-background.tsx",
+        "state": "present",
+        "sha256": "c347bf3bf52bda8e3363ac770b1798840e82e020c650aab11f0875b9335fe5fd"
+      },
+      {
+        "path": "src/components/form/model-worker-core.tsx",
+        "state": "present",
+        "sha256": "19c052d1c8f8593eb11afc4faccab0aae49042bcf95506e7f0fd04836a0453cb"
+      },
+      {
+        "path": "src/components/form/model-worker-overseer.tsx",
+        "state": "present",
+        "sha256": "7f72acb99fecdd7f9d03d1862856571e25013823ed627e839ae26492ea294351"
+      },
+      {
+        "path": "src/components/form/model-worker-words.ts",
+        "state": "present",
+        "sha256": "6012a4310e7c3520e9e748f6d89fcc16457504cac4134d22ba73fbbd2f12ec9f"
+      },
+      {
+        "path": "src/components/form/model-worker.tsx",
+        "state": "present",
+        "sha256": "55543febc9a6378f9e2158a9f744a80809653924a671c576ccfbaac1be18ae73"
+      },
+      {
+        "path": "src/components/form/needs-write-banner.tsx",
+        "state": "present",
+        "sha256": "989904ae49b48a85020d404aeaff3af511b1119db55053f31ed5fdf3f55f4727"
+      },
+      {
+        "path": "src/components/form/number-row.tsx",
+        "state": "present",
+        "sha256": "8a7d1dee4367280164a97668637ce5319d82ca1117ed06ef99eebd3c2fd91d51"
+      },
+      {
+        "path": "src/components/form/page.tsx",
+        "state": "present",
+        "sha256": "b835d11e6dabdb016e6d14a105b2f78658205f9ac99e67e0bd21fc42d87384ba"
+      },
+      {
+        "path": "src/components/form/part-pick.tsx",
+        "state": "present",
+        "sha256": "c5aa932fc59e3c05b38f21851587ffa46f99347a23a13264c3f5d7901fc507a6"
+      },
+      {
+        "path": "src/components/form/part-save.tsx",
+        "state": "present",
+        "sha256": "3e6ad9580536379f235446f0b785147f5691e2743d4d53499521da13ec64157e"
+      },
+      {
+        "path": "src/components/form/reorder.tsx",
+        "state": "present",
+        "sha256": "aa74ba4334e8153e166bbac4783d9b61441734528cad5dcf28de6f9610f2061c"
+      },
+      {
+        "path": "src/components/form/reset-button.tsx",
+        "state": "present",
+        "sha256": "e746bdc23b4eca278316bb8c064ad55203ff021e82f74d737cd5a131477c4e43"
+      },
+      {
+        "path": "src/components/form/row-confirm.tsx",
+        "state": "present",
+        "sha256": "74abc6e736deadd2e96c4b8c1e9a23b130a88f3fb674c40f39b572f65d60cda8"
+      },
+      {
+        "path": "src/components/form/rows.tsx",
+        "state": "present",
+        "sha256": "ac9f88319cc9dbc95d3dbae09f0f5f35bb24534ce5dc0a790b0d7debf35085e8"
+      },
+      {
+        "path": "src/components/form/shared-read.ts",
+        "state": "present",
+        "sha256": "1a3fde87dad89b86fa27f89638b9babf0de15bebba2865331c16acd418759058"
+      },
+      {
+        "path": "src/lib/sentence.ts",
+        "state": "present",
+        "sha256": "fed2f5f72145bd53f344291707cd06c1ebedb7793e96958f3a9c9d83ac905078"
+      },
+      {
+        "path": "src/lib/settings-forms/accounts.ts",
+        "state": "present",
+        "sha256": "6a38db5093c797852b725ad4ebf05c82c313eb8804ccc34101cc2af17073db93"
+      },
+      {
+        "path": "src/lib/settings-forms/decisions.ts",
+        "state": "present",
+        "sha256": "0cc354e693c0360f0cdf0c75a957129efead5e8b81674505a6c5651902a9b5c0"
+      },
+      {
+        "path": "src/lib/settings-forms/experimental.ts",
+        "state": "present",
+        "sha256": "3ea0327004447bf4e58500791f295d21d85521897b3d239b5f1e6984027b62c9"
+      },
+      {
+        "path": "src/lib/settings-forms/extensions.ts",
+        "state": "present",
+        "sha256": "dd94799a744629fa0d5cd05a232a1d8923a84b037c6353407ea76b4888f76a25"
+      },
+      {
+        "path": "src/lib/settings-forms/general.ts",
+        "state": "present",
+        "sha256": "b5aec4dfec10f687b1bbf59df4d6ba022a3f8fe1abf708c6a7f43246bfb9ade1"
+      },
+      {
+        "path": "src/lib/settings-forms/index.ts",
+        "state": "present",
+        "sha256": "3e31a313aa12c4e46b5f8f091167308f90c78d96a41fc4c88e249f5c474b366d"
+      },
+      {
+        "path": "src/lib/settings-forms/keyboard.ts",
+        "state": "present",
+        "sha256": "a056d61a8b2bf2d3e3839903038ddd7d30a629a9cbd3cc3d39232646579e8253"
+      },
+      {
+        "path": "src/lib/settings-forms/mcp-servers.ts",
+        "state": "present",
+        "sha256": "3407652c55c47167927792cd4487007e877caaf3f591d4a7fe67b4de85b26243"
+      },
+      {
+        "path": "src/lib/settings-forms/memory.ts",
+        "state": "present",
+        "sha256": "8a35a198228c54ef4123abf271da17943b77efea9bceffbbe5e77dce5ce845ce"
+      },
+      {
+        "path": "src/lib/settings-forms/merge-queue.ts",
+        "state": "present",
+        "sha256": "f3115b5ba2d4fa745850b78e436a36247899bbb439c80f7a280d00dbd6743fe7"
+      },
+      {
+        "path": "src/lib/settings-forms/mesh.ts",
+        "state": "present",
+        "sha256": "0ee8f95a34e14b180c63dccbe523fb4cea3f24840d22ea7c4f4fc21983b456b0"
+      },
+      {
+        "path": "src/lib/settings-forms/models.ts",
+        "state": "present",
+        "sha256": "9a47fc7de592a8d5a82d5160e6f5b6f06e0ac1e305314a4b96e6fecbfc06029d"
+      },
+      {
+        "path": "src/lib/settings-forms/notifications.ts",
+        "state": "present",
+        "sha256": "6c4c0df3459224dadc4b5282ee38ba2448b1922e6c15a22f362c0705b2ac9213"
+      },
+      {
+        "path": "src/lib/settings-forms/organizations.ts",
+        "state": "present",
+        "sha256": "a782f121082556381b8511d264259c3fb1323ec3ceea93a11d52bec4c0d4ed27"
+      },
+      {
+        "path": "src/lib/settings-forms/outreach.ts",
+        "state": "present",
+        "sha256": "d1d5f6d9ba2f7dc150b9dd21f082c716652fe160dc795b350de64b5a556541d9"
+      },
+      {
+        "path": "src/lib/settings-forms/overseer.ts",
+        "state": "present",
+        "sha256": "d62ce3ed28af79853844d94b0b0fc7551bc4e07b6917c913b2134a59badd9aad"
+      },
+      {
+        "path": "src/lib/settings-forms/profiles.ts",
+        "state": "present",
+        "sha256": "a743ab3f70b0941e385e2bcdacd14b974fa2de57a4d3922834229ea3bd4414a8"
+      },
+      {
+        "path": "src/lib/settings-forms/public-links.ts",
+        "state": "present",
+        "sha256": "602336a28b83b7512b96e8e504ca5fe22d49f58ae6d961b8fb2a4dfeeda5b7af"
+      },
+      {
+        "path": "src/lib/settings-forms/search.ts",
+        "state": "present",
+        "sha256": "93ee1608d3ed8412816036eb4ebab6db5941c878ca8cf75924a122867ddc2b7c"
+      },
+      {
+        "path": "src/lib/settings-forms/summaries.ts",
+        "state": "present",
+        "sha256": "641b88d74b668f37bc2ad75300b3f13467be26cd15956b364011a9df2f028b1c"
+      },
+      {
+        "path": "src/lib/settings-forms/themes.ts",
+        "state": "present",
+        "sha256": "e2b786c7eed10f63ccf09a54e518e745c594c36490890b789985adf833f88198"
+      },
+      {
+        "path": "src/lib/settings-forms/voice.ts",
+        "state": "present",
+        "sha256": "17bb7415a1442ad8798c7830c07b42089ee46b9499d0badc0000e14ececf3fdd"
+      },
+      {
+        "path": "src/lib/settings-kit-alignment.test.ts",
+        "state": "present",
+        "sha256": "e4e666d13f2ecb5c15adbc58953f24b36f862ce52ec5625779efaeb3ad62a96d"
+      },
+      {
+        "path": "src/lib/settings-kit-card-grid.test.ts",
+        "state": "present",
+        "sha256": "110657821a4d7facbfd99fe76d447c66b1da35ed0ac4f08222cc265abbb78c67"
+      },
+      {
+        "path": "src/lib/settings-kit-choice-drawers.test.ts",
+        "state": "present",
+        "sha256": "fae20174f6faed24b07352ba04c703801f22bef6e1e66b34d5dd3c9366b0fdf1"
+      },
+      {
+        "path": "src/lib/settings-kit-choice-split.test.ts",
+        "state": "present",
+        "sha256": "3241a501d9400c104ceba6027c71c28dac72f4c392565d2bf24718dee55da207"
+      },
+      {
+        "path": "src/lib/settings-kit-composite-edit.test.ts",
+        "state": "present",
+        "sha256": "8c37af47ae44c9bc7641100f67d8d916f58fbccb1e042b24241e68217ef33447"
+      },
+      {
+        "path": "src/lib/settings-kit-confirm-escape.test.ts",
+        "state": "present",
+        "sha256": "3e6d252ca5c94250a8773093215d2171e714714bdcaf54ac3b2c9131f56875de"
+      },
+      {
+        "path": "src/lib/settings-kit-contracts.test.ts",
+        "state": "present",
+        "sha256": "921e5b2590691763dbd5de8de4e8814b9c77e7e5a64925e839f342b03d2802e3"
+      },
+      {
+        "path": "src/lib/settings-kit-disclosure.test.ts",
+        "state": "present",
+        "sha256": "a16ec50a1d57b6fcdac2494380481bc8fd970a2dda29b0ed70bf205e5ee26c56"
+      },
+      {
+        "path": "src/lib/settings-kit-facts-actions.test.ts",
+        "state": "present",
+        "sha256": "3ea405fd8c5e23351b90a1d2dd1d2c4ec70a5210dcd7cac5aef603e30a90f0cf"
+      },
+      {
+        "path": "src/lib/settings-kit-folds.test.ts",
+        "state": "present",
+        "sha256": "85e582c75f99eaf7677a2bb5569533f2c4cc159d77a020525585db0a88aeb98d"
+      },
+      {
+        "path": "src/lib/settings-kit-footer.test.ts",
+        "state": "present",
+        "sha256": "a8794551e0295aac0c761c54c9010e69acef111cfe88b525d83bcee302e62bed"
+      },
+      {
+        "path": "src/lib/settings-kit-form-errors.test.ts",
+        "state": "present",
+        "sha256": "727e217d8d21abc192e64b0bd850279455565187911db86ccc0031ff2ca22fbd"
+      },
+      {
+        "path": "src/lib/settings-kit-form.test.ts",
+        "state": "present",
+        "sha256": "d8ab82f6ae32dd3c513cfdbf0634eb3fff5be49399bc2cffcda2207cc37de57a"
+      },
+      {
+        "path": "src/lib/settings-kit-held.test.ts",
+        "state": "present",
+        "sha256": "c5049a173158174bca48c42c7ced87b24ca41a4c394560ac6492dfb09eec1391"
+      },
+      {
+        "path": "src/lib/settings-kit-key-recorder.test.ts",
+        "state": "present",
+        "sha256": "8d712bec6f4100b29589ce908f31dfa202fc0889f1718c88c26fbaf65f6789b5"
+      },
+      {
+        "path": "src/lib/settings-kit-keyboard.test.ts",
+        "state": "present",
+        "sha256": "d43b4ef46743c27b987672f19e3f763fcbe5c62ce1675fac521e52067237b278"
+      },
+      {
+        "path": "src/lib/settings-kit-merge-queue.test.ts",
+        "state": "present",
+        "sha256": "0363c7334cf6c6509e63fa367e4b9e4a4d31bc85144bf3d8c72cdab7052c7cc3"
+      },
+      {
+        "path": "src/lib/settings-kit-model-thinking.test.ts",
+        "state": "present",
+        "sha256": "46d35600493a6a87af2fc335d521c4dcb53553939e04405c911989056dac2a9c"
+      },
+      {
+        "path": "src/lib/settings-kit-number-drawers.test.ts",
+        "state": "present",
+        "sha256": "87f632510ea0ff9cc8ee7bb06288e2760553e633314a005be8fd7506f148432c"
+      },
+      {
+        "path": "src/lib/settings-kit-page.test.ts",
+        "state": "present",
+        "sha256": "b44ce69b90b56ba6f45af265fa5855c73954084ca51a535a37b08373e26ee761"
+      },
+      {
+        "path": "src/lib/settings-kit-parts.test.ts",
+        "state": "present",
+        "sha256": "d5dad8b99225065abefc14bce50c5dd0059470c69d66cb8efe84392eaec8dc85"
+      },
+      {
+        "path": "src/lib/settings-kit-picker-offers.test.ts",
+        "state": "present",
+        "sha256": "40322e0401f19b0dfaa177119e61fe11f8f07e6a8b4c7f9b1f74fe5c08eb6b2d"
+      },
+      {
+        "path": "src/lib/settings-kit-r1-alignment.test.ts",
+        "state": "present",
+        "sha256": "22e713f8f2fee5be7b54eeb55b27e509d25300a51ced3abb1aec196625587e58"
+      },
+      {
+        "path": "src/lib/settings-kit-r1-cache.test.ts",
+        "state": "present",
+        "sha256": "70821844e243d8e36b146da0bf11c91dd52f9a200ffcdbc51b38c8fa52ab81f0"
+      },
+      {
+        "path": "src/lib/settings-kit-r1-rules.test.ts",
+        "state": "present",
+        "sha256": "7a8dbdca988a63aeb3713d3b1e2cc2225deb689dffcf131cc5b30a1aafd77fe0"
+      },
+      {
+        "path": "src/lib/settings-kit-r1.test.ts",
+        "state": "present",
+        "sha256": "b88fba78a3a453aa85d6f250266c8521205d5e640046df296217ed975131c653"
+      },
+      {
+        "path": "src/lib/settings-kit-r2.test.ts",
+        "state": "present",
+        "sha256": "ea3218afc3c8ea4605951e9acd7459283fab95037ca142a79b1ba06fadb3d0ae"
+      },
+      {
+        "path": "src/lib/settings-kit-section-reset.test.ts",
+        "state": "present",
+        "sha256": "23700f9a7b267293f9dc875601b3db97e8cda726031038dca1b470323cb69049"
+      },
+      {
+        "path": "src/lib/settings-kit-shared-read.test.ts",
+        "state": "present",
+        "sha256": "ff8c739868b023dfe1bdcd67525de8c60399097132ff5a966e6b65d3d0a431f2"
+      },
+      {
+        "path": "src/lib/settings-kit/action-core.ts",
+        "state": "present",
+        "sha256": "c3cda998bea8954e7142f06260038adaf82fb354ae51ec3927f27c5891a26411"
+      },
+      {
+        "path": "src/lib/settings-kit/action-part.ts",
+        "state": "present",
+        "sha256": "df78835827d58c09b40e598c284841e3aaedfc9eea06b0b651af80190c7dc38f"
+      },
+      {
+        "path": "src/lib/settings-kit/action-state.ts",
+        "state": "present",
+        "sha256": "31039c4540437c59dc7442f633a96464ce7206666569f34f99efb94dd258457c"
+      },
+      {
+        "path": "src/lib/settings-kit/actions.ts",
+        "state": "present",
+        "sha256": "1febbe49e410dee98e0271df6c5c0eef322dfb3cc2055b3423bd09be4abe69f9"
+      },
+      {
+        "path": "src/lib/settings-kit/all-declarations.test.helper.ts",
+        "state": "present",
+        "sha256": "19ed6ff861e4375e6ffba0a4675fa007df29f9860cf26ea7e5ea528145ca2369"
+      },
+      {
+        "path": "src/lib/settings-kit/cells.ts",
+        "state": "present",
+        "sha256": "8f2ca2750224fbf21351bd179afe1451577284ffd284592d0ac09ed6353ccae7"
+      },
+      {
+        "path": "src/lib/settings-kit/composite-edit-effects.ts",
+        "state": "present",
+        "sha256": "ff2c3bab1d6acbaab78b7a9d9fd261d453c52acf72ac2e344c94903cb372646f"
+      },
+      {
+        "path": "src/lib/settings-kit/composite-edit.ts",
+        "state": "present",
+        "sha256": "c8ee6e8f5c5585f06ce0cc92faf8d52e8a19a173f8adb279b7ac23b0662656d5"
+      },
+      {
+        "path": "src/lib/settings-kit/confirm-escape-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "961cedb5663c7b63f0293396e2c26c6431214f76e2fce3daac964fd37419cc26"
+      },
+      {
+        "path": "src/lib/settings-kit/confirm-escape.ts",
+        "state": "present",
+        "sha256": "d18d65457f5202f16230a028186ad0a36313d9e7869b2504eb154fa2dd9757d4"
+      },
+      {
+        "path": "src/lib/settings-kit/declarations.ts",
+        "state": "present",
+        "sha256": "1001dcd6c334b3859e8632a53859124aec36f713cee9e9a2938df07e8ce1b0e0"
+      },
+      {
+        "path": "src/lib/settings-kit/declare-guard.ts",
+        "state": "present",
+        "sha256": "35fef3d71284837de70a5a4a52d9c819d6894ceddff0499df2871ea1239d34ea"
+      },
+      {
+        "path": "src/lib/settings-kit/disclosures.ts",
+        "state": "present",
+        "sha256": "3b2b7be7f50fd357d8a58a48f71d3c5d09f0bae6dc39293c120f34b602745361"
+      },
+      {
+        "path": "src/lib/settings-kit/editor-button.test.helper.tsx",
+        "state": "present",
+        "sha256": "23f229d24521ec46a923a8c6af3db628103a2988ba313eeab1b44ebb0c8d539c"
+      },
+      {
+        "path": "src/lib/settings-kit/facts.ts",
+        "state": "present",
+        "sha256": "580b612b3b542028f609195445415d0f3cf4d49a978dff4f855abf4dcba2d82d"
+      },
+      {
+        "path": "src/lib/settings-kit/fold-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "f1dff2c3adba1d6c2afb51bb4a027f81a1c514df4c39110a79c34f21f15ba295"
+      },
+      {
+        "path": "src/lib/settings-kit/form.ts",
+        "state": "present",
+        "sha256": "e0a2df1d4a54819c5024dd2678fc3b48c49e4cb1cc6609b3d71a2dac28848770"
+      },
+      {
+        "path": "src/lib/settings-kit/grid-keyboard.ts",
+        "state": "present",
+        "sha256": "e69b86561640b6878f37b5d2e814e924ea52348e66c0c6ed0c099e1538d4142c"
+      },
+      {
+        "path": "src/lib/settings-kit/handoff-rules.test.helper.ts",
+        "state": "present",
+        "sha256": "602b02135b8f4023684b9768721f392b7cdf05ed203eb8a1fa40126d67c893f3"
+      },
+      {
+        "path": "src/lib/settings-kit/head-reset-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "b6588475f659cf5ebece630144c81b42b15acc8e21f3023e344bbf108e0b3b34"
+      },
+      {
+        "path": "src/lib/settings-kit/held-state.ts",
+        "state": "present",
+        "sha256": "d50303d30268c360b23a158b1fa381674f954522ab8a935777fb55cda3299915"
+      },
+      {
+        "path": "src/lib/settings-kit/held.ts",
+        "state": "present",
+        "sha256": "216c81971950aeb196d5fe1fa38525e8f30ac8f6b95b2129d096018b326c0697"
+      },
+      {
+        "path": "src/lib/settings-kit/http.ts",
+        "state": "present",
+        "sha256": "3afde4e80b011ad5f51eb5d43d5ba0a1e1ffffd0806392670e5d99ce2a9eb17c"
+      },
+      {
+        "path": "src/lib/settings-kit/key-recorder.ts",
+        "state": "present",
+        "sha256": "ad6a627a955c57da034325e33ceafbac9b7868e93ae65963e65d4378028d2930"
+      },
+      {
+        "path": "src/lib/settings-kit/local-buttons.test.helper.ts",
+        "state": "present",
+        "sha256": "5f00b84e4480f54393a667a664510a6fa16085422d638c38f137f7e79f50571a"
+      },
+      {
+        "path": "src/lib/settings-kit/model-thinking-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "1bf506649ac0277d0709094e60ec3a59e0d8ce74afdfe7ef825142ad7c46aa19"
+      },
+      {
+        "path": "src/lib/settings-kit/number-row-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "488052bdd747ee813e093b72f4a93317a22c1ab6377c87562cd4e99b466aa810"
+      },
+      {
+        "path": "src/lib/settings-kit/options-from.ts",
+        "state": "present",
+        "sha256": "4f5a0861cc75b28c72b9e8ccb2b9cbfab4a76af9c06d58edbaf28731f6ba24fe"
+      },
+      {
+        "path": "src/lib/settings-kit/page-budget.ts",
+        "state": "present",
+        "sha256": "71cfaeeaacb3be74f4205f02437914407a9a9416be3512dad5aa2968461c401d"
+      },
+      {
+        "path": "src/lib/settings-kit/page-rows.test.helper.tsx",
+        "state": "present",
+        "sha256": "87d2728a3f2c3fe6933f21e317b113657398f8f28437333c2b54e810235a53ff"
+      },
+      {
+        "path": "src/lib/settings-kit/page-words.test.helper.tsx",
+        "state": "present",
+        "sha256": "ba9f40ca9227dc4081d9242ee02aed99e2b922b787b5d54b9ccdaba829e92a49"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-composite-specs.test.helper.ts",
+        "state": "present",
+        "sha256": "9870f1a66b475274e564226d5be9375eef11490b39b5240bbcfe9746af47addf"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-composite.test.helper.tsx",
+        "state": "present",
+        "sha256": "b37767b662a018b137a92f7adeaa2175631dc8d29040ad81435ac0b20b533864"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-facts.test.helper.tsx",
+        "state": "present",
+        "sha256": "1e2c90bf11d1fe71b1d41d0684e7021ebfa5c02c2c737833db9d65b919789a80"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-faults.test.helper.tsx",
+        "state": "present",
+        "sha256": "1120652492b8502868df417b4900cfe705e357dfc19e2f59dc119769d00b35c5"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-kit-drawers.test.helper.ts",
+        "state": "present",
+        "sha256": "400f6fa759babdd5300c2b2d037583d8448ca38bb1252bcda234a25bd9e715d0"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-options.test.helper.tsx",
+        "state": "present",
+        "sha256": "c9820a0730726867f79cfb45fb7cacf7f22b27b04c082b7a795e4457f8c5cf6e"
+      },
+      {
+        "path": "src/lib/settings-kit/r1-states.test.helper.tsx",
+        "state": "present",
+        "sha256": "e5f6d32c046aefdca267d65c9b38613df820b1a6b46f38a9edba75aac3782b29"
+      },
+      {
+        "path": "src/lib/settings-kit/r1.test.helper.ts",
+        "state": "present",
+        "sha256": "5c2bd6741ced0838773df94e6414b3a46c446d970598e8fde4fd28545b89b31b"
+      },
+      {
+        "path": "src/lib/settings-kit/r2.test.helper.ts",
+        "state": "present",
+        "sha256": "cede69315d1a529f05102f1ac899f99d3dd5a7a7889d6264656c4a84788c13c6"
+      },
+      {
+        "path": "src/lib/settings-kit/rebuilt.test.helper.ts",
+        "state": "present",
+        "sha256": "1dc1bfbbdc5cf79f01ac96b7195db4c75a1891d57e40fb00217f858fae1af624"
+      },
+      {
+        "path": "src/lib/settings-kit/row-confirm.ts",
+        "state": "present",
+        "sha256": "847370d10c4bb9538e52d880abcea6b8d5129d06602c792ab79b6330a8da65aa"
+      },
+      {
+        "path": "src/lib/settings-kit/section-where.ts",
+        "state": "present",
+        "sha256": "6d3f6072a0f284d8ac718c65131926f93dedac7968d34ffd03d480564405e100"
+      },
+      {
+        "path": "src/lib/settings-kit/section.ts",
+        "state": "present",
+        "sha256": "96a9b81364258efa1ddafc7baf58e765804df680d620b31a4e08ae786be22ff6"
+      },
+      {
+        "path": "src/lib/settings-kit/solid.ts",
+        "state": "present",
+        "sha256": "d9403ea42f237067a89d737fb69bd21d8e7b234074ff50e478fdc9802470e219"
+      },
+      {
+        "path": "src/lib/settings-kit/testing.test.helper.ts",
+        "state": "present",
+        "sha256": "564ef7aca5f4988b3d1c37081e973ebdf28c2d5f03c06a9b62b5cc870e7f30f4"
+      },
+      {
+        "path": "src/lib/settings-pages.test.ts",
+        "state": "present",
+        "sha256": "87e3d4f399da60a24392e49a9e268bf1c7a7627b225c83eb8d9ccb0fd1f6b804"
+      },
+      {
+        "path": "src/lib/settings-pages/accounts.ts",
+        "state": "present",
+        "sha256": "1e1cb27b90a96b01f4682bf4616c6de9fe886f953baee8b1b3efd4edeafdce49"
+      },
+      {
+        "path": "src/lib/settings-pages/decisions.ts",
+        "state": "present",
+        "sha256": "8ee2a195f11b11a6377d016047216d1da534382d4b9e95d9253a0fd20076c11f"
+      },
+      {
+        "path": "src/lib/settings-pages/experimental.ts",
+        "state": "present",
+        "sha256": "b84bc875ea3df4eeeb75c34203e3a442df8c4f8574fe04597d84894cdd2e6733"
+      },
+      {
+        "path": "src/lib/settings-pages/extensions.ts",
+        "state": "present",
+        "sha256": "2650c0a57d6debb4dfde42941a80d2bb77a58db03df15ae3ffcb0c5cab784096"
+      },
+      {
+        "path": "src/lib/settings-pages/general.ts",
+        "state": "present",
+        "sha256": "bf1364e8e67a57072635bf479c3817d4e674bbc44b7d165d65cc846f402d85d0"
+      },
+      {
+        "path": "src/lib/settings-pages/index.ts",
+        "state": "present",
+        "sha256": "3bca6ac1c755c04a7d1fcc0660a51809f6406005702fb60941064a9ed28ae98e"
+      },
+      {
+        "path": "src/lib/settings-pages/keyboard.ts",
+        "state": "present",
+        "sha256": "6e39eff97e059246fdd0c8aa5a3b469bf513384a6101cfc80dfdcf6f4230fdfc"
+      },
+      {
+        "path": "src/lib/settings-pages/mcp-servers.ts",
+        "state": "present",
+        "sha256": "98a9ad9f1253a7726e993ee7466bfb7983c81d1492f87f4b93318c3045b41d6f"
+      },
+      {
+        "path": "src/lib/settings-pages/memory.ts",
+        "state": "present",
+        "sha256": "b6aede81497235b13994e4d63867c23ba643d071f3b4f81bdffee7a65e17c051"
+      },
+      {
+        "path": "src/lib/settings-pages/merge-queue.ts",
+        "state": "present",
+        "sha256": "a4c5ad36b82431a456c791201b705b2c5382a41648957f71569b03a2d9641836"
+      },
+      {
+        "path": "src/lib/settings-pages/mesh.ts",
+        "state": "present",
+        "sha256": "6315ee3a10a920b0b301d1afe1eab06126fa206450f60b80d5d272847146b920"
+      },
+      {
+        "path": "src/lib/settings-pages/models.ts",
+        "state": "present",
+        "sha256": "5f5388ffa1c6870dc4dbce0146600ccaf57d1b7408782ee30515eba1feb36a6b"
+      },
+      {
+        "path": "src/lib/settings-pages/notifications.ts",
+        "state": "present",
+        "sha256": "67800554332f3cb2558bb0b2fbd359876d1817ce163505f15e443a90777ce457"
+      },
+      {
+        "path": "src/lib/settings-pages/organizations.ts",
+        "state": "present",
+        "sha256": "f6fbe5453efd4296438bdd95874dd6e78a72073b7fa65a406b00c41f5f55cba3"
+      },
+      {
+        "path": "src/lib/settings-pages/outreach.ts",
+        "state": "present",
+        "sha256": "b4b96f35f2d519f1bc7e5e5ed9f9a05a2ff5c7dacfb8ffeee3a17f2d46a0d337"
+      },
+      {
+        "path": "src/lib/settings-pages/overseer.ts",
+        "state": "present",
+        "sha256": "62508f52fe502c66038a85d1e430d576cc34c956c7404d5ee7d0c651e0467043"
+      },
+      {
+        "path": "src/lib/settings-pages/profiles.ts",
+        "state": "present",
+        "sha256": "e24b1fb314072f8af048e876208c9b640e188d0e1725837500331a578ec9f261"
+      },
+      {
+        "path": "src/lib/settings-pages/public-links.ts",
+        "state": "present",
+        "sha256": "11d3f68c2d1c188aa7c39859178dff508a99afab19ba7386b019ff3fa4a92fd4"
+      },
+      {
+        "path": "src/lib/settings-pages/search.ts",
+        "state": "present",
+        "sha256": "d3217d047514ce497e3bf6a419742101f0f3db178e494f251dadbd5d2e24d414"
+      },
+      {
+        "path": "src/lib/settings-pages/summaries.ts",
+        "state": "present",
+        "sha256": "65e2c56fd93ddfea3ed01b0e0436e3b76431f0f7ea1e17e5f4e133bc75057a20"
+      },
+      {
+        "path": "src/lib/settings-pages/themes.ts",
+        "state": "present",
+        "sha256": "215bae45c43b3469f59a4a0c9263aad1aab5e5b845d88e5c6bd8df8f2e409553"
+      },
+      {
+        "path": "src/lib/settings-pages/voice.ts",
+        "state": "present",
+        "sha256": "1519aef240c54336fc71d346819e6224f4a4df2e44fd6a660958c49822211060"
+      },
+      {
+        "path": "src/lib/settings-r2-alignment.test.ts",
+        "state": "present",
+        "sha256": "9533dc7d85fa468299ca38b432eb44c02884d666f46f1747c8fd1f5c4d675020"
+      },
+      {
+        "path": "src/lib/settings-rows-buttons-confirms.test.ts",
+        "state": "present",
+        "sha256": "ad75cffed01a0d3b0cb582652a9e4c5a9fd1fbd402943dc11efc4b162a26f72d"
+      },
+      {
+        "path": "src/lib/settings-rows-composites.test.ts",
+        "state": "present",
+        "sha256": "05a2ca179e56db9dcc1e899feef0af5c2abc1fc57bb5ea2984a3b81d3d839405"
+      },
+      {
+        "path": "src/lib/settings-rows-fields.test.ts",
+        "state": "present",
+        "sha256": "c16846ad22773de65678ebd4bbe9098439b832b0689c80794cd52457de6e5fdd"
+      },
+      {
+        "path": "src/lib/settings-rows-list-reorder.test.ts",
+        "state": "present",
+        "sha256": "4f766430165c53ceb28cad71189fa4c5062db5f555d370b557eab24daf032b67"
+      },
+      {
+        "path": "src/lib/settings/find-facts.ts",
+        "state": "present",
+        "sha256": "6e746d6c38e9ae357a743266f0a73bf579c7f1332e7d3845b2103b8b7594164c"
+      },
+      {
+        "path": "src/lib/settings/find-table.generated.ts",
+        "state": "present",
+        "sha256": "13e4b66fcd97e0b6de4d27e9e65ec9b32d3a45a99abeb27d0ec3a78be0d9a627"
+      },
+      {
+        "path": "src/lib/settings/find-world.test.ts",
+        "state": "present",
+        "sha256": "9fd6c57578c88c82da07502ad6c70d34d57ef91dcb9a4daae4e570a56e9e51d6"
+      },
+      {
+        "path": "src/lib/settings/form-to-come.ts",
+        "state": "present",
+        "sha256": "57ec1156af517c1c622c6f4e5320830feba6e71dce029e656ba91dd0a3f04dd3"
+      },
+      {
+        "path": "src/lib/settings/page-sections.test.ts",
+        "state": "present",
+        "sha256": "8649532d11998f7ffdeec0723cc11b2eb3e292f140cde1a3bd69f18f864927d4"
+      },
+      {
+        "path": "src/lib/settings/pages/accounts.ts",
+        "state": "present",
+        "sha256": "46e5a3b98eaf4855b339d6aeebcb5a394f45e58fb0ba55b86df3a9764318c79c"
+      },
+      {
+        "path": "src/lib/settings/pages/page.ts",
+        "state": "present",
+        "sha256": "f0eb8774e1116133d47da9bf3c6d0bf30860da5c2f53484bf75e906e068ea12d"
+      },
+      {
+        "path": "src/lib/settings/pages/profiles.ts",
+        "state": "present",
+        "sha256": "64e7e8fc3890aab49787518a0d7dce44aa025a2b70935dccb1746717c4b817e2"
+      },
+      {
+        "path": "src/lib/settings/search.test.ts",
+        "state": "present",
+        "sha256": "3f4169ce4f3155f0f574250d0edab40ad91aa7627e74f2509f1f78e5b05d0f52"
+      },
+      {
+        "path": "src/lib/test-dom-shim.test.helper.ts",
+        "state": "present",
+        "sha256": "b3c2e18d5bd001f73aab8dbd93fd1872babc57dac21dd7f88b0fb1356a0c221b"
+      },
+      {
+        "path": "src/lib/test-dom-shim.test.ts",
+        "state": "present",
+        "sha256": "47c390c81b51747d5a00e0e807c3914cf32a1d00e484d6a15191bd81d70dcbeb"
+      }
+    ],
+    "note": "Re-read against b5af3e7b2 after the save-error paragraph changed: the dialog's keepFailure keeps a failed form's error through the read that opens its screen, and a later read clears it (settings-draft.ts, settings-kit/form.ts). Covered by settings-kit-footer.test.ts and settings-kit-form.test.ts, plus the settings-footer-save walkthrough at 12/12; wording unchanged since, only line breaks."
+  },
+  "§design.forms/typed-text": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "39d5e0054d9c9f7c182c19224c9308b4387ebd6ceed6b85b597e0cecf1aa48ef",
+    "wordsSha256": "7b89dd0db3b186cf08eacb5e7f96c208c38d50c2d734a2c0c89762397a1d73ff",
+    "files": [
+      {
+        "path": "shared/form-rules.ts",
+        "state": "present",
+        "sha256": "3286681f37c2c5aca7098f7646c84b6753df517b5f1219659a4b5c216af28282"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+      },
+      {
+        "path": "src/lib/form-kit.test.ts",
+        "state": "present",
+        "sha256": "43bc6ce98ae547828ee8483de52e4aafc7f2b0c819189b740471cf013f4eca11"
+      }
+    ],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review the kit desk reviews (desk2-kit-*.md, frame-kit119.md)."
+  },
+  "§design/forms": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "c3394471be0361234945cfbfd44d01c54f6b62da40b70af2f6e3b291011a3e44",
+    "files": [],
+    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review the kit desk reviews (desk2-kit-*.md, frame-kit119.md)."
+  }
+}

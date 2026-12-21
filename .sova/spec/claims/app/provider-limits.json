@@ -96,7 +96,7 @@
       "src/components/SettingsDialog.tsx",
       "src/lib/provider-limits.ts",
       "src/lib/provider-limits.test.ts",
-      "src/lib/provider-limits-draft.ts",
+      "src/lib/models-draft.ts",
       "src/lib/api.ts",
       "src/design/base.css",
       "server/index.ts",
@@ -106,7 +106,8 @@
       "server/provider-limits.ts",
       "server/provider-limits.test.ts",
       "server/settings-limits-parity.test.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "src/components/ModelsSettings.tsx"
     ],
     "requires": [
       "§app.provider-limits/file",

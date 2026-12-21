@@ -1,0 +1,297 @@
+{
+  "§chat.create-mode/settings-cards": {
+    "by": "the user (Land)",
+    "at": "2026-12-20T20:19:08.727Z",
+    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "recordSha": "cf8ab736d2b18a3a7039bc6e02de7a6a6661cfa4614c9ec5ed9865339ccc9950",
+    "wordsSha256": "773be64263a18df5a92f2f714ae0947e3dcb936cf89bd1007cd7d63dab45947b",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/create/landing.md",
+        "state": "present",
+        "sha256": "f15a83b61056a130403e367a30855727521267d3dc4fee8b433051da48fa5b71"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/project.md",
+        "state": "present",
+        "sha256": "be04a78e0c0d3db8d6976508261b4b013f23dfcef9cf60cc4ee3e5f947b6d6eb"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/shared.md",
+        "state": "present",
+        "sha256": "e552e8325d29dd88ecee14cde26f0562a14e328733859ba9f8028c43b07fa77d"
+      },
+      {
+        "path": "server/card-refusals.ts",
+        "state": "present",
+        "sha256": "24d6a66ea77b643e8f4912ad19d503b764c95e9413d26ef73113034e10a6ecf4"
+      },
+      {
+        "path": "server/create-guide-growth.json",
+        "state": "present",
+        "sha256": "e7f9b75b0b048e41f32c1a0e78186b6c466422f00c73d3878f6df03d9af6c667"
+      },
+      {
+        "path": "server/create-settings-cards.test.ts",
+        "state": "present",
+        "sha256": "3ee3328700ca85a6b238fb6970b1ffab62bebf4b56cfa013fddb360e4d4a4404"
+      },
+      {
+        "path": "server/create-settings-run.ts",
+        "state": "present",
+        "sha256": "714a9d57ead28e9cb0cd436db14acd5dd771b7096ae40f1a4396b4c5440121ed"
+      },
+      {
+        "path": "server/create-settings-tool.ts",
+        "state": "present",
+        "sha256": "425144329002410f31876aa89124ad3f898cae0adb88e83478a5f318cd524716"
+      },
+      {
+        "path": "server/merge-queue/card-port.ts",
+        "state": "present",
+        "sha256": "a3df51655a1c8c6a128b0bcc82a9bbb926b19c32e414db9c2614dc555ab97fc7"
+      },
+      {
+        "path": "server/merge-queue/settings-edit.ts",
+        "state": "present",
+        "sha256": "26cbb661e57a0fb9609cba6d5f939c7f540af93aa91fecf55fdab0b061b7996d"
+      },
+      {
+        "path": "server/mesh/card-port.ts",
+        "state": "present",
+        "sha256": "1b8ae3ae628b2fa459bfcc2459640ea5144b3e5e709a76aa93d918aa8c0d2e89"
+      },
+      {
+        "path": "server/mesh/create-cards.test.ts",
+        "state": "present",
+        "sha256": "1b1b52771cad67c5b71bc0aeef6e1ab7a24dee328f4f8626c471cc07b10cf7a0"
+      },
+      {
+        "path": "server/mesh/details.ts",
+        "state": "present",
+        "sha256": "89f197a1e8a898aff90c27c8fb62cb3f81e0d2ef94062daa5eebd596dcbb69e2"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "2358b8a008fed774cf8449ecd7eccb4280a368b7670b2b2907b31ada92772aff"
+      },
+      {
+        "path": "server/mesh/lan-routes.ts",
+        "state": "present",
+        "sha256": "bad15b35404873a4b42f2e0967dbb4d94ac14ff2adf1577798a5e21fa582492d"
+      },
+      {
+        "path": "server/mesh/resync.ts",
+        "state": "present",
+        "sha256": "d0a610a1792ed396b8e1ee8c3783affa08ef85bee4bcb03e51a0dab1c500c18f"
+      },
+      {
+        "path": "server/modes/golden/cases/c06-create.json",
+        "state": "present",
+        "sha256": "cfe8a448e5947d04b8e48dfdedc58abd52ec4a7fdfa92fbf830ddec872fcb314"
+      },
+      {
+        "path": "server/modes/golden/cases/c13-create-align-spec.json",
+        "state": "present",
+        "sha256": "ed22ce4f97dae6c5ab900650b42d1839986b8ff359f672300fdef84c5f41ae80"
+      },
+      {
+        "path": "server/project-settings-routes.ts",
+        "state": "present",
+        "sha256": "6823911a68294d287ead63a693708881ba79b448a167126159fb3bb02c792c8f"
+      },
+      {
+        "path": "server/project-settings-tool.ts",
+        "state": "present",
+        "sha256": "3c10dd9fea7fc97944fbf8de1ad61115bbbcaa014abc5bbcc1ab98669d8d600b"
+      },
+      {
+        "path": "server/project-settings.test.ts",
+        "state": "present",
+        "sha256": "bac598e54146d6aac61b077c97ac9d2dcc8f0a4b5a33a7de5441256da7adfaf5"
+      },
+      {
+        "path": "server/project-settings.ts",
+        "state": "present",
+        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+      },
+      {
+        "path": "server/sova-mesh-settings.ts",
+        "state": "present",
+        "sha256": "56f1e1271a1be6697f9240055ef151d857c66f67d9af4e1592f814f60bda2353"
+      },
+      {
+        "path": "server/sova-settings-routes.ts",
+        "state": "present",
+        "sha256": "a9bd29255f3356017b432d273ff3df5daf7ed29553d84589002011e6863d4301"
+      },
+      {
+        "path": "server/sova-settings.ts",
+        "state": "present",
+        "sha256": "3b14f4ea5b7b8e920462d0cb7842349a7bccf12171b035e355c91707cddae705"
+      },
+      {
+        "path": "shared/mesh-access.ts",
+        "state": "present",
+        "sha256": "36f2606df81ea71d342522742e7ac8883238ab5c827ce052670f861002f89d46"
+      },
+      {
+        "path": "shared/project-settings.ts",
+        "state": "present",
+        "sha256": "832974bc76b57ad71a49ae2fbaeef6e1f4718d6dd9bdc67fbdf9241703bb82a2"
+      },
+      {
+        "path": "shared/settings-reference.ts",
+        "state": "present",
+        "sha256": "fc8b7bb1ae01da3b0b104a8476fec9c68a555917ebba5cc17e5c5caf024a4d7e"
+      },
+      {
+        "path": "shared/settings/references-files.test.helper.ts",
+        "state": "present",
+        "sha256": "2970df18ba8c891888796c92503dd5e63a93e82d7b385d8a53862f47d60365c8"
+      },
+      {
+        "path": "shared/settings/references.test.ts",
+        "state": "present",
+        "sha256": "ca194d94d96d16d940cd132b3c84c2152e8cc33a975a5ab73fa6e7504e3f40e6"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/agents.json",
+        "state": "present",
+        "sha256": "201af96f75f9cf1110d8c3c4126b73fc58ca122fe1cd0e62d5b2427cc290f30b"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/alignment.json",
+        "state": "present",
+        "sha256": "b490231b545cf03b871f259ee06025e455a9c622565a8b526352e6cabaab9b1c"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/assistant.json",
+        "state": "present",
+        "sha256": "8bd11d41727f9936bf48f5d0c9be543eff137e799c41f3d215f7617aa7dfdb58"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/decisions.json",
+        "state": "present",
+        "sha256": "206633d786459be84756313afcbda7ed868ddef229162f322e74a1b848e48177"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/memory.json",
+        "state": "present",
+        "sha256": "cbe63dcc91cb395207fd7e2de6c3d2da861e6d2d4ddb905bb836e6dfa4f025e0"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/mesh.json",
+        "state": "present",
+        "sha256": "a42322429ab914330289296ec98a935c9a47ce1c2b4109d3361ad2b5addee907"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/models.json",
+        "state": "present",
+        "sha256": "39d37711c2365f006d0149e008e837464dd984ded65f4c05c63587838e5c1a29"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/modes.json",
+        "state": "present",
+        "sha256": "0003d1617f3da4857d022c2c9a8aae28ad3afada13136f906296ed90ea3c1fa3"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/notifications.json",
+        "state": "present",
+        "sha256": "a4398c52387d07851cca62c2e518588f51c97da86fcf9b68697d1106e4afc2b1"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/outreach.json",
+        "state": "present",
+        "sha256": "2b5c619e06dce1ac2335edff6276d89753f1a14d697f0d062b2201211ba9abab"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/overseer.json",
+        "state": "present",
+        "sha256": "5f7802c1bc52c9d9548fed0682b5dbba411aa897a1a88b17af96cbf3f1b8d077"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/remote.json",
+        "state": "present",
+        "sha256": "c4ce5a04917b4ce7599a4b212064f36fe0c5bdb8acf4231059592e5d44f4e10a"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/sandbox.json",
+        "state": "present",
+        "sha256": "e3c08a1d8b957f175acf278cde899fc2334dae6abe83e2005367842a359e89de"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/summaries.json",
+        "state": "present",
+        "sha256": "9793e52961cc697069a2a342e8bec1e4e7def3eb31a4ba2ea80dbcfaf7ad1dc5"
+      },
+      {
+        "path": "shared/settings/references/sova/entries/workers.json",
+        "state": "present",
+        "sha256": "fa57f0e1f140e1642364448892855843e1e9cc1fcdfeac478c97794ecba14483"
+      },
+      {
+        "path": "shared/settings/references/sova/screen-only/mesh.internet-relay.json",
+        "state": "present",
+        "sha256": "ffb84fcb081421b56b0cbc81533ac363138b7c255ddd374586269f4e17c5c98a"
+      },
+      {
+        "path": "shared/settings/references/sova/screen-only/mesh.links.json",
+        "state": "present",
+        "sha256": "05039e62ef446408acfe9f4c6980bded9e7be4a5bd1694e53371236bbd828f55"
+      },
+      {
+        "path": "shared/settings/references/sova/screen-only/mesh.login-claim.json",
+        "state": "present",
+        "sha256": "945ad098bc7f962eaf50b0bf7fb5acb47f1456c2c0264ad8c4cdb1c44c6ed8df"
+      },
+      {
+        "path": "shared/settings/references/sova/screen-only/public-links.json",
+        "state": "present",
+        "sha256": "3b04992f15ab1ec25c576df0007eddcb31a739ec4299a913f5816178f3dd0fbc"
+      },
+      {
+        "path": "shared/settings/references/sova/screen-only/updates.json",
+        "state": "present",
+        "sha256": "9d7a76a644b553aaa0695d9e95fc2ea2d94482751f655f5c59365fa9d07a73d9"
+      },
+      {
+        "path": "shared/settings/references/sova/screen-only/voice.json",
+        "state": "present",
+        "sha256": "634286212b2c7c93ce1eb3b9e36d433542ed5d6dc4816dbc7b257bc53b5935c4"
+      },
+      {
+        "path": "shared/sova-settings-reference.ts",
+        "state": "present",
+        "sha256": "ad5675f6d497050b7f76427ad25e250ccb005c2e60e89188f9885bcbcd4b6cfb"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+      },
+      {
+        "path": "src/components/SettingsChangeCard.tsx",
+        "state": "present",
+        "sha256": "4a54e578f89d5799673c5b7bc360ac54bd976b4d68a2d37d051b76b782f17016"
+      },
+      {
+        "path": "src/lib/mesh-resync.test.ts",
+        "state": "present",
+        "sha256": "0a71aaed721d8003a9231686f13bf6a465d7be18d2f8634d575587022ff16485"
+      },
+      {
+        "path": "src/lib/settings-card-dom.test.ts",
+        "state": "present",
+        "sha256": "3f7967d74c2659f1e5b7d181c59a387fd44b103823e7e52ccbf4aea6e1aec225"
+      },
+      {
+        "path": "src/lib/settings-card-live.ts",
+        "state": "present",
+        "sha256": "e850e1e253736f904c6b19a58e5b0b95733aafc615e7f38255b63ba9470ff3e7"
+      }
+    ],
+    "note": "Code list updated to the declarations the Create chat's cards are built from (shared/settings); prose unchanged and checked at 1c6450662."
+  }
+}

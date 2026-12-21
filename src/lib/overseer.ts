@@ -229,7 +229,7 @@ export const openCards = (fold: CardFold): OverseerCard[] => openCardsOf([...fol
 
 /** `settings:<tab>[/<section>]` → the Settings dialog's own arguments; null for anything else. */
 export function settingsTarget(href: string): { tab: SettingsTab; section: SettingsSection | null } | null {
-  const m = /^settings:([a-z]+)(?:\/([a-z-]+))?$/.exec(href);
+  const m = /^settings:([a-z][a-z-]*)(?:\/([a-z-]+))?$/.exec(href);
   if (!m) return null;
   const tab = tabNamed(m[1]);
   if (!tab) return null;

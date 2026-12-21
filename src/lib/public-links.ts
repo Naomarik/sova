@@ -1,15 +1,9 @@
 import { createMemo, createSignal } from "solid-js";
-import { check, firstIssue, problemOf, type FieldCheck } from "../../shared/form-rules";
-import { INGRESS_PORT_RULE, PREVIEW_URL_RULE, PUBLIC_URL_RULE, SHARE_PORT_RULE } from "../../shared/public-links-limits";
 import {
   FRONT_LABELS,
-  SHARE_PORT_DEFAULT,
-  type PublicLinksFile,
   type PublicLinksInfo,
   type PublicLinksPatch,
   type ShareFront,
-  type ShareGatewaySetting,
-  type CloudflareAccountSetting,
   type PublicLinksCandidate,
   type CloudflaredInfo,
   type SetupChatOption,
@@ -18,13 +12,13 @@ import {
   type VisitorLogging,
 } from "../../shared/public-links";
 import type { SessionSummary } from "../../shared/protocol";
-import { createDraftStore } from "./settings-draft";
 
 /**
- * Settings → Public links (§mesh.public/setting): the API client, the unsaved edits
- * (settings-draft.ts: module state, held on close, forgotten once closed), and the words the panel
- * and the Mesh card show for the setting's state. Main listener only, so these never go through a
- * peer: plain fetches, not api.ts's peer-routed `request`.
+ * Settings → Public links (§mesh.public/setting): the API client, what the app knows of the setting now, and the
+ * words the panel and the Mesh card show for its state. The unsaved edits live in the screen's kit forms
+ * (public-links-draft.ts), which only the screen imports, so the app's first load never carries the Settings draft
+ * registry. Main listener
+ * only, so these never go through a peer: plain fetches, not api.ts's peer-routed `request`.
  */
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -82,15 +76,27 @@ const [info, setInfo] = createSignal<PublicLinksInfo | null>(null);
 /** The last GET or PUT answer, for the Mesh card's chip; null until one (or on a server without the route). */
 export const publicLinksInfo = info;
 
-/** Read the setting into `publicLinksInfo` (and the Settings draft's saved side). A server without
-    the route (older, or M1 not landed) reads as nothing. Read at the app's start, after a feed gap,
-    and on the page event `public_links_changed`: never on a timer. */
+/** An answer arrived (a GET, or a save's PUT): what the app knows of public links now. */
+export function notePublicLinksInfo(next: PublicLinksInfo): void {
+  setInfo(next);
+}
+
+/** An answer taken as the saved setting: the chip, Sharing-off and Settings → Public links' facts follow it. The
+    screen's two forms read and save through their own routes (settings-forms/public-links.ts), whose every answer
+    comes here too (public-links-draft.ts). */
+export const acceptPublicLinksInfo = notePublicLinksInfo;
+
+/** Who reads the setting again when it is read outside Settings' forms (an open Settings → Public links form,
+    which keeps its edits and rebases on the read): public-links-draft.ts sets it as its chunk loads. */
+export const otherRead: { form: (() => void) | null } = { form: null };
+
+/** Read the setting into `publicLinksInfo`. A server without the route (older, or M1 not landed) reads as nothing.
+    Read at the app's start, after a feed gap, and on the page event `public_links_changed`: never on a timer. */
 export async function loadPublicLinks(): Promise<PublicLinksInfo | null> {
   try {
     const next = await getPublicLinks();
-    noteInfo(next);
-    // An open Settings panel follows it; a closed one has no draft to keep.
-    store.refreshSaved(next.file);
+    notePublicLinksInfo(next);
+    otherRead.form?.();
     return next;
   } catch {
     return null;
@@ -109,207 +115,11 @@ export function copiedLink(url: string | null | undefined, host?: string | null)
   void noteHandedOut([url]);
 }
 
-// ---- the draft -----------------------------------------------------------------------------------
-
-export type RouteChoice = "off" | "quick" | "account" | "self" | "via";
-
-export interface PublicLinksDraft {
-  route: RouteChoice;
-  /** The via gateway's StableID; "" when none is picked. */
-  viaNodeId: string;
-  /** As typed. */
-  publicUrl: string;
-  front: ShareFront;
-  /** As typed. */
-  sharePort: string;
-  /** Which peers may register their links here: every peer, or these StableIDs. */
-  acceptFrom: "all" | string[];
-  /** A routed host's ingress port, as typed. */
-  ingressPort: string;
-  /** The gateway's preview address (§mesh.public/preview-address), as typed; "" for none. */
-  previewUrl: string;
-  /** Cloudflare Account's address and preview address, as typed (§mesh.tunnel/account). */
-  accountUrl: string;
-  accountPreviewUrl: string;
-  /** A connector token pasted since the last save; "" for none. Never read back from the server. */
-  accountToken: string;
-}
-
-const routeOf = (f: PublicLinksFile): RouteChoice => (typeof f.route === "string" ? f.route : "via");
-
-export const publicLinksDraftOf = (f: PublicLinksFile): PublicLinksDraft => ({
-  route: routeOf(f),
-  viaNodeId: typeof f.route === "object" ? f.route.via.nodeId : "",
-  publicUrl: f.gateway?.publicUrl ?? "",
-  front: f.gateway?.front ?? "vhost",
-  sharePort: String(f.gateway?.sharePort ?? SHARE_PORT_DEFAULT),
-  acceptFrom: f.gateway?.acceptFrom === undefined || f.gateway.acceptFrom === "all" ? "all" : [...f.gateway.acceptFrom],
-  ingressPort: String(f.ingressPort ?? SHARE_PORT_DEFAULT),
-  previewUrl: f.gateway?.previewUrl ?? "",
-  accountUrl: f.account?.publicUrl ?? "",
-  accountPreviewUrl: f.account?.previewUrl ?? "",
-  accountToken: "",
-});
-
-const sameAccept = (a: "all" | readonly string[], b: "all" | readonly string[]): boolean =>
-  a === "all" || b === "all" ? a === b : a.length === b.length && [...a].sort().join("\n") === [...b].sort().join("\n");
-
-/** A typed port's number, or null when its rule refuses it. */
-export function parsePort(s: string): number | null {
-  const r = check(SHARE_PORT_RULE, s);
-  return r.ok ? r.value : null;
-}
-
-/** A typed public address as the setting stores it: trimmed, without a trailing slash. */
-export const normalizeUrl = (s: string): string => s.trim().replace(/\/+$/, "");
-
-/** Why the public address can't be saved, one sentence, or null. */
-export const urlIssue = (s: string): string | null => problemOf(PUBLIC_URL_RULE, s);
-
-/** A typed preview address as the setting stores it: trimmed, lowercase, no trailing slash. */
-export const normalizePreviewUrl = (s: string): string => s.trim().toLowerCase().replace(/\/+$/, "");
-
-export type PublicLinksField = "publicUrl" | "sharePort" | "via" | "ingressPort" | "previewUrl" | "accountUrl" | "accountPreviewUrl" | "accountToken";
-
-/** The route's boxes in page order (the ones an env pin decides are left out). Only the gateway choice and a routed host have fields. */
-export function publicLinksFields(d: PublicLinksDraft, pinned: readonly string[] = [], hasToken = false): (FieldCheck<PublicLinksField> | { message: string | null; at: PublicLinksField })[] {
-  if (d.route === "account")
-    return [
-      { rule: PUBLIC_URL_RULE, value: d.accountUrl, at: "accountUrl" },
-      { rule: PREVIEW_URL_RULE, value: d.accountPreviewUrl, at: "accountPreviewUrl" },
-      { message: hasToken || d.accountToken.trim() ? null : "Paste the tunnel's token first.", at: "accountToken" },
-    ];
-  if (d.route === "via") return [{ message: d.viaNodeId ? null : "Pick the gateway.", at: "via" }, { rule: INGRESS_PORT_RULE, value: d.ingressPort, at: "ingressPort" }];
-  if (d.route !== "self") return [];
-  const open = (env: string, f: FieldCheck<PublicLinksField>) => (pinned.includes(env) ? [] : [f]);
-  return [
-    ...open("SOVA_SHARE_PUBLIC_URL", { rule: PUBLIC_URL_RULE, value: d.publicUrl, at: "publicUrl" }),
-    ...open("SOVA_SHARE_PORT", { rule: SHARE_PORT_RULE, value: d.sharePort, at: "sharePort" }),
-    ...open("SOVA_SHARE_PREVIEW_URL", { rule: PREVIEW_URL_RULE, value: d.previewUrl ?? "", at: "previewUrl" }),
-  ];
-}
-
-/** Why the draft can't be saved (the field's own words) and where, or null. */
-export function draftIssue(d: PublicLinksDraft, pinned: readonly string[] = [], hasToken = false): { field: PublicLinksField; text: string } | null {
-  const bad = firstIssue(publicLinksFields(d, pinned, hasToken));
-  return bad && { field: bad.at!, text: bad.message };
-}
-
-/**
- * What a save sends: the route when it changed, and the whole gateway setting when any of its
- * fields did (the server keeps it while the route is not "self", so switching back restores it).
- * The ingress port goes when a routed host changed it. Empty when nothing changed.
- */
-export function publicLinksChanges(d: PublicLinksDraft, f: PublicLinksFile, opts: { broken?: boolean } = {}): PublicLinksPatch {
-  const out: PublicLinksPatch = {};
-  const was = f.route;
-  const route: PublicLinksFile["route"] = d.route === "via" ? { via: { nodeId: d.viaNodeId } } : d.route;
-  const sameRoute = typeof route === "string" || typeof was === "string" ? route === was : route.via.nodeId === was.via.nodeId;
-  // An unreadable setting is replaced by the first save, whatever it picks.
-  if (!sameRoute || opts.broken) out.route = route;
-  if (d.route === "account") {
-    const account: CloudflareAccountSetting = { publicUrl: normalizeUrl(d.accountUrl) };
-    const preview = normalizePreviewUrl(d.accountPreviewUrl);
-    if (preview) account.previewUrl = preview;
-    if (f.account?.publicUrl !== account.publicUrl || (f.account?.previewUrl ?? "") !== (account.previewUrl ?? "") || out.route) out.account = account;
-  }
-  if (d.route === "self") {
-    const gateway: ShareGatewaySetting = {
-      publicUrl: normalizeUrl(d.publicUrl),
-      front: d.front,
-      sharePort: parsePort(d.sharePort) ?? SHARE_PORT_DEFAULT,
-      acceptFrom: d.acceptFrom === "all" ? "all" : [...d.acceptFrom],
-    };
-    const preview = normalizePreviewUrl(d.previewUrl ?? "");
-    if (preview) gateway.previewUrl = preview;
-    const g = f.gateway;
-    if (
-      !g ||
-      g.publicUrl !== gateway.publicUrl ||
-      g.front !== gateway.front ||
-      g.sharePort !== gateway.sharePort ||
-      !sameAccept(g.acceptFrom, gateway.acceptFrom) ||
-      (g.previewUrl ?? "") !== (gateway.previewUrl ?? "")
-    )
-      out.gateway = gateway;
-  }
-  if (d.route === "via") {
-    const port = parsePort(d.ingressPort) ?? SHARE_PORT_DEFAULT;
-    if (port !== (f.ingressPort ?? SHARE_PORT_DEFAULT)) out.ingressPort = port;
-  }
-  return out;
-}
-
-export const samePublicLinks = (d: PublicLinksDraft, f: PublicLinksFile, opts: { broken?: boolean } = {}): boolean =>
-  !d.accountToken.trim() && Object.keys(publicLinksChanges(d, f, opts)).length === 0;
-
-/** The env pins the last answer reported; the fields they decide can't be edited. */
-let pins: readonly string[] = [];
-/** The last answer's facts the draft's checks and save depend on. */
-let savedBroken = false;
-let savedHasToken = false;
-
-const store = createDraftStore<PublicLinksDraft, PublicLinksFile, PublicLinksInfo>({
-  tab: "public-links",
-  label: "Public links",
-  toDraft: publicLinksDraftOf,
-  same: (d, f) => samePublicLinks(d, f, { broken: savedBroken }),
-  fields: (d) => publicLinksFields(d, pins, savedHasToken),
-  write: async (d, f) => {
-    // The token first: the Account route is refused without one (§mesh.tunnel/account).
-    if (d.accountToken.trim()) savedHasToken = (await putAccountToken(d.accountToken.trim())).hasToken;
-    const changes = publicLinksChanges(d, f, { broken: savedBroken });
-    const next = Object.keys(changes).length ? await putPublicLinks(changes) : await getPublicLinks();
-    noteInfo(next);
-    return { saved: next.file, result: next };
-  },
-});
-
-function noteInfo(next: PublicLinksInfo): void {
-  pins = next.pinnedByEnv;
-  savedBroken = !!next.broken;
-  savedHasToken = !!next.account?.hasToken;
-  setInfo(next);
-}
-
-/** A GET answer arrived: the draft store and the card's chip follow it. */
-export function acceptPublicLinksInfo(next: PublicLinksInfo): void {
-  noteInfo(next);
-  store.setSaved(next.file);
-}
-
-export const publicLinksDraft = store.draft;
-export const publicLinksSaved = store.saved;
-export const setPublicLinksDraft = store.setDraft;
-export const setPublicLinksSaved = store.setSaved;
-export const publicLinksSaving = store.saving;
-export const publicLinksSaveError = store.error;
-export const publicLinksDirty = store.dirty;
-export const resetPublicLinksDraft = store.reset;
-
 // ---- visitor logging (§mesh.public/visitor-log) -------------------------------------------------
 
 export const getVisitorLogging = () => call<VisitorLogging>("/api/visitor-logging");
-const putVisitorLogging = (v: VisitorLogging) =>
+export const putVisitorLogging = (v: VisitorLogging) =>
   call<VisitorLogging>("/api/visitor-logging", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(v) });
-
-/** The two switches, staged like the panel's other fields and written by Save Changes. */
-const visitorStore = createDraftStore<VisitorLogging, VisitorLogging>({
-  tab: "public-links",
-  label: "Visitor logging",
-  toDraft: (v) => ({ ...v }),
-  same: (a, b) => a.logVisitors === b.logVisitors && a.forwardIp === b.forwardIp,
-  write: async (d) => {
-    const saved = await putVisitorLogging(d);
-    return { saved, result: saved };
-  },
-});
-
-export const visitorLoggingDraft = visitorStore.draft;
-export const setVisitorLoggingDraft = visitorStore.setDraft;
-export const setVisitorLoggingSaved = visitorStore.setSaved;
-export const visitorLoggingSaving = visitorStore.saving;
-export const visitorLoggingSaveError = visitorStore.error;
 
 // ---- words ----------------------------------------------------------------------------------------
 

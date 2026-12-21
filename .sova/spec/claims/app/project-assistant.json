@@ -420,7 +420,7 @@
       "server/project-assistant-routes.ts",
       "src/components/OwnerCardAssistant.tsx",
       "src/lib/needs-you.ts",
-      "src/components/PushSettings.tsx",
+      "src/components/NotificationsSettings.tsx",
       "src/share/owner-view.tsx",
       "server/project-assistant.integration.test.ts",
       "server/project-assistant-tools.ts",

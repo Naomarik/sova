@@ -591,7 +591,35 @@
       "by": "naomarik",
       "at": "2026-11-24T13:41Z",
       "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_3c101fa0-cbff-444b-9f65-76eed92a118f",
+        "ask": "When an older chat switches to the default profile and the chat reports it applied, should the chat really take that profile's model and effort?",
+        "chosenOption": "Repair it",
+        "recommendation": "Repair it",
+        "rationale": "The screen says the switch applies now, so it should do what it says; a control that reports success and changes nothing is exactly what this rebuild is meant to rule out.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T22:20:58.242Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Repair it"
+      },
+      {
+        "id": "dec_ccfb3ca9-5ebd-4c44-963c-096a5d9edc69",
+        "at": "2026-12-20T08:44:17.867Z",
+        "basis": "stated",
+        "by": "naomarik",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "ask": "When an older chat switches to the default profile, should it really take that profile's model and effort?",
+        "chosenOption": "Repair it",
+        "statement": "Switching an older chat to the default profile repairs it: the chat takes the default's model and effort, as any switch does.",
+        "recommendation": "Repair it",
+        "supersedes": "dec_3c101fa0-cbff-444b-9f65-76eed92a118f"
+      }
+    ]
   },
   "§chat.profiles/trust": {
     "kind": "behavior",

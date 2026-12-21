@@ -804,9 +804,9 @@ Routine follow-ups, also mechanical:
 - **restart pending** — a merge this session made (a merge card) landed in the branch this
   server's own checkout runs, changed a file the server runs, and happened after this server
   process started. The files the server runs are the ones Sova's merge thread restarts for
-  (§chat.merge-queue/sova-restart): code under `server/`, `shared/` or `pi-config/` but not tests
-  or Markdown docs, a `src/` file the server itself imports, and `package.json`, `pnpm-lock.yaml`,
-  `pnpm-workspace.yaml` and `mise.toml`. A merge of only other `src/` files, tests or docs never
+  (§chat.merge-queue/sova-restart): code under `server/`, `shared/` or `pi-config/` but not tests,
+  test helpers, test-only fixtures or Markdown docs, a `src/` file the server itself imports, and `package.json`, `pnpm-lock.yaml`,
+  `pnpm-workspace.yaml` and `mise.toml`. A merge of only other `src/` files, tests, test helpers, test-only fixtures or docs never
   asks for a restart. It reads file names only, so a release commit, whose `package.json` changes
   only its version, still asks for one, though the merge thread doesn't restart for it. The next
   start clears it.

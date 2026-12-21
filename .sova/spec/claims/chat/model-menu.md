@@ -99,7 +99,7 @@ The picker has two steps in one panel, **Providers** (what the Model row and `Ct
   panel re-fetches the list and shows the cached one meanwhile; the cache is shared with the
   Thinking group, which reads the same models to know their ladders (`src/lib/models.ts`).
   The same model panel and picker, in a popover of their own anchored to a `Change` button, are the
-  Project Assistant's model control (§app.project-assistant/models: Settings → Organizations and the
+  Project Assistant's model control (§app.project-assistant/models: Settings → Hand-off defaults and the
   Owner card): there the Model row and the ladder pick a value for that setting instead of the
   session's, the ladder is the picked model's, a level the new model lacks is cleared, and the
   composer's own flyout is unchanged. Its ladder rows carry the same effort rings as the

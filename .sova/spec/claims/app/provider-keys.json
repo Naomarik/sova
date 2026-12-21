@@ -61,7 +61,7 @@
       "server/app.ts",
       "shared/protocol.ts",
       "server/auth-status.ts",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-parts.tsx",
       "src/components/ProviderKeys.css",
       "src/lib/provider-keys.ts",
       "src/lib/provider-keys.test.ts",
@@ -75,7 +75,15 @@
       "src/lib/fireworks-status.ts",
       "src/lib/fireworks-check.ts",
       "server/fireworks/keys.test.ts",
-      "server/fireworks/list-file.ts"
+      "server/fireworks/list-file.ts",
+      "src/lib/accounts-key-row.tsx",
+      "src/lib/accounts-key-actions.ts",
+      "src/lib/accounts-part-keys.tsx",
+      "src/lib/accounts-slice-keys.ts",
+      "src/lib/provider-keys-row.ts",
+      "src/lib/provider-keys-view.ts",
+      "src/components/ProviderKeysBody.css",
+      "src/lib/ago.ts"
     ],
     "requires": [
       "§app.settings-dialog/models",
@@ -93,10 +101,12 @@
     "authority": "accepted",
     "code": [
       "src/components/AccountsSettings.tsx",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-parts.tsx",
       "server/harness/pi/sign-in.ts",
       "server/provider-keys.ts",
-      "server/provider-keys.test.ts"
+      "server/provider-keys.test.ts",
+      "src/lib/accounts-other-provider.tsx",
+      "src/lib/accounts-part-other.tsx"
     ],
     "requires": [
       "§app.provider-keys/key-tab"
@@ -113,10 +123,11 @@
     "authority": "accepted",
     "code": [
       "src/components/AccountsSettings.tsx",
-      "src/components/OpenAiAccount.tsx",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-part-openai.tsx",
+      "src/lib/accounts-parts.tsx",
       "server/provider-keys.ts",
-      "server/provider-keys.test.ts"
+      "server/provider-keys.test.ts",
+      "src/lib/accounts-key-row.tsx"
     ],
     "requires": [
       "§app.provider-keys/key-tab",
@@ -140,11 +151,12 @@
       "server/harness/pi/sign-in.ts",
       "server/provider-keys.ts",
       "server/provider-keys.test.ts",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-parts.tsx",
       "src/lib/provider-keys.ts",
       "src/lib/provider-keys.test.ts",
       "server/harness/pi/fireworks.ts",
-      "server/fireworks/keys.test.ts"
+      "server/fireworks/keys.test.ts",
+      "src/lib/accounts-key-actions.ts"
     ],
     "requires": [
       "§mesh.sync/logins"
@@ -164,11 +176,13 @@
       "src/components/SettingsDialog.tsx",
       "server/app.ts",
       "shared/protocol.ts",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-parts.tsx",
       "src/lib/provider-keys.ts",
       "src/lib/provider-keys.test.ts",
       "server/provider-keys.ts",
-      "server/provider-keys.test.ts"
+      "server/provider-keys.test.ts",
+      "src/lib/accounts-key-row.tsx",
+      "src/lib/accounts-key-actions.ts"
     ],
     "requires": [
       "§app.access/your-click"
@@ -188,7 +202,7 @@
       "src/components/SettingsDialog.tsx",
       "src/lib/settings-nav.ts",
       "src/design/base.css",
-      "src/components/ProviderKeys.tsx",
+      "src/lib/accounts-parts.tsx",
       "src/components/ProviderKeys.css",
       "src/lib/provider-keys.ts",
       "src/lib/provider-keys.test.ts",
@@ -196,7 +210,21 @@
       "src/App.tsx",
       "src/components/MeshView.tsx",
       "server/provider-keys.ts",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "src/lib/accounts-shell.tsx",
+      "src/lib/accounts-screen.tsx",
+      "src/lib/accounts-lazy.tsx",
+      "src/lib/accounts-loaded.ts",
+      "src/lib/accounts-runtime.ts",
+      "src/lib/accounts-view.tsx",
+      "src/lib/accounts-editor.tsx",
+      "src/lib/accounts-form-spec.ts",
+      "src/lib/accounts-write.ts",
+      "src/lib/accounts-action.ts",
+      "src/lib/accounts-text.ts",
+      "src/lib/accounts-part-utils.ts",
+      "src/lib/settings-forms/accounts.ts",
+      "src/lib/settings-pages/accounts.ts"
     ],
     "requires": [
       "§app.settings-dialog/outreach"
@@ -206,7 +234,17 @@
       "at": "2026-11-05T17:58Z",
       "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
     },
-    "evidence": "reviewed"
+    "evidence": "reviewed",
+    "decisions": [
+      {
+        "id": "dec_d70ba39c-066e-4a3d-8d22-d2eef9629ab7",
+        "at": "2026-12-20T10:55:00.561Z",
+        "basis": "delegated",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "A provider part's contents stay mounted once seen, so closing or switching parts never cancels a sign-in in progress; only the end of the visit (leaving Accounts or closing Settings) does, as today."
+      }
+    ]
   },
   "§app.provider-keys/your-click": {
     "kind": "behavior",
@@ -232,8 +270,9 @@
     "authority": "accepted",
     "code": [
       "src/components/AccountsSettings.tsx",
-      "src/components/ProviderKeys.tsx",
-      "server/provider-keys.ts"
+      "src/lib/accounts-parts.tsx",
+      "server/provider-keys.ts",
+      "src/lib/accounts-screen.tsx"
     ],
     "agreed": {
       "by": "user",

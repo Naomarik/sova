@@ -22,6 +22,11 @@ export function restartConfirmText(running: Pick<UpdatesRunning, "diskAhead">): 
   return lines;
 }
 
+/** Upgrade Now's confirmation in Settings → General's Updates, one paragraph per line: what happens once `target` is built. */
+export function upgradeConfirmText(target: string): string[] {
+  return [`Sova restarts once ${target} is built. Chats keep running and move to the new code when they're idle.`];
+}
+
 /** "feat/x · abc1234", "abc1234", or "" (no git). */
 export function runsLabel(branch: string | null, commit: string | null): string {
   const sha = commit ? commit.slice(0, 7) : "";

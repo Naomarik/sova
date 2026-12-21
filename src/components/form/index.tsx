@@ -9,6 +9,8 @@ import { count, measured, problemOf, type Rule } from "../../../shared/form-rule
 
 interface FieldProps {
   label: JSX.Element;
+  /** Drawn beside the label, outside the label element (a Settings row's Changed mark): never part of the label's name. */
+  labelExtra?: JSX.Element;
   /** The label is read aloud, not shown (a fieldset's legend already says it). */
   hideLabel?: boolean;
   hint?: JSX.Element;
@@ -18,9 +20,18 @@ interface FieldProps {
   ruleLabel?: string;
   /** A problem the form knows that no rule says (a duplicate name, a save that failed). Wins over the rule's. */
   error?: string | null;
+  /**
+   * The problem is `error` alone, and `rule` only counts ("n / most"): a Settings kit row, whose field binding
+   * already checks the rule over what was typed, so a box nobody typed in (a setting that holds none) is never red.
+   */
+  errorOnly?: boolean;
+  /** The problem line's `data-item` mark (a Settings row's `<id>#problems`), when the page's parity names it. */
+  errorMark?: string;
   /** Drawn beside the control, in a row of class `afterClass` (both, or neither): a live "Now: 3 of 10 running.". */
   after?: JSX.Element;
   afterClass?: string;
+  /** The after wrapper's `data-item` mark (a Settings row's `<id>#unlimited`: the box and its button as one marked line). */
+  afterItem?: string;
   /** Ids of more text describing the control. */
   describedBy?: string;
   class?: string;
@@ -30,13 +41,13 @@ interface FieldProps {
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "hideLabel", "hint", "rule", "ruleLabel", "error", "after", "afterClass", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "afterItem", "describedBy", "class", "id"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
   const id = p.id ?? createUniqueId();
   const hint = createMemo(() => p.hint);
-  const problem = () => p.error ?? (p.rule && p.value !== undefined ? problemOf(p.rule, p.value, p.ruleLabel) : null);
+  const problem = () => p.error ?? (!p.errorOnly && p.rule && p.value !== undefined ? problemOf(p.rule, p.value, p.ruleLabel) : null);
   const max = () => (p.rule?.kind === "text" && p.value !== undefined ? p.rule.max : null);
   const used = () => measured(p.rule as { trim?: boolean }, p.value ?? "");
   // Getters, so the control is built once and its aria follows the value.
@@ -51,11 +62,20 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
   };
   return (
     <div class={cls("field", p.class)}>
-      <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
-        {p.label}
-      </label>
+      {p.labelExtra !== undefined ? (
+        <div class="cluster">
+          <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
+            {p.label}
+          </label>
+          {p.labelExtra}
+        </div>
+      ) : (
+        <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
+          {p.label}
+        </label>
+      )}
       <Show when={p.afterClass} fallback={p.control(aria)}>
-        <div class={p.afterClass}>
+        <div class={p.afterClass} data-item={p.afterItem}>
           {p.control(aria)}
           {p.after}
         </div>
@@ -66,7 +86,7 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
         </span>
       </Show>
       <Show when={problem()}>
-        <span class="field-error" id={`${id}-error`}>
+        <span class="field-error" id={`${id}-error`} data-item={p.errorMark}>
           {problem()}
         </span>
       </Show>
@@ -86,6 +106,39 @@ type AreaAttrs = Omit<JSX.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" |
 type BoxProps<A> = FieldProps & A & { value: string; onInput(raw: string): void; inputClass?: string };
 export type TextFieldProps = BoxProps<InputAttrs>;
 
+/**
+ * A text box's input event (items 119, 133): while the box is held (readOnly, aria-disabled because its own write
+ * runs) the browser may still fire input (paste, IME): put the DOM value back to `was` so the box shows what it
+ * held, and apply nothing. Otherwise apply the box's current value. Returns whether it applied.
+ */
+export function boxInput(el: { value: string }, held: boolean, was: string, apply: (raw: string) => void): boolean {
+  if (held) {
+    el.value = was;
+    return false;
+  }
+  apply(el.value);
+  return true;
+}
+
+/**
+ * A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
+ * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change.
+ */
+export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
+  if (ignore) {
+    box.checked = was;
+    return false;
+  }
+  apply();
+  return true;
+}
+
+/** The id of a row's Changed word, for its control's aria-describedby. */
+export const changedId = (fid: string): string => `${fid}-changed`;
+
+/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
+export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
 /** A box that keeps what was typed: `input` for one line, `textarea` for long text. */
 function Box(props: BoxProps<InputAttrs | AreaAttrs> & { tag: "input" | "textarea" }) {
   const [f, own, rest] = splitProps(props, FIELD_KEYS, ["value", "onInput", "inputClass", "tag"]);
@@ -94,7 +147,17 @@ function Box(props: BoxProps<InputAttrs | AreaAttrs> & { tag: "input" | "textare
       {...f}
       value={own.value}
       control={(aria) => (
-        <Dynamic component={own.tag} class={cls("input", own.tag === "textarea" && "textarea", own.inputClass)} {...rest} {...aria} value={own.value} onInput={(e: InputEvent & { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => own.onInput(e.currentTarget.value)} />
+        <Dynamic
+          component={own.tag}
+          class={cls("input", own.tag === "textarea" && "textarea", own.inputClass)}
+          {...rest}
+          {...aria}
+          value={own.value}
+          onInput={(e: InputEvent & { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
+            const el = e.currentTarget as unknown as { value: string };
+            boxInput(el, props.readOnly === true, own.value, own.onInput);
+          }}
+        />
       )}
     />
   );
@@ -138,7 +201,16 @@ export function Select(
               <For each={own.options}>{(o) => <span>{typeof o.label === "string" || typeof o.label === "number" ? o.label : null}</span>}</For>
             </span>
           </Show>
-          <select class={cls("select", own.selectClass)} {...rest} {...aria} onChange={(e) => own.onChange(e.currentTarget.value, e.currentTarget)}>
+          <select
+            class={cls("select", own.selectClass)}
+            {...rest}
+            {...aria}
+            onChange={(e) => {
+              // Item 119: a select drawn aria-disabled (its own write runs) ignores changes, so focus stays on it.
+              if (rest.disabled || (rest as Record<string, unknown>)["aria-disabled"] === "true") return;
+              own.onChange(e.currentTarget.value, e.currentTarget);
+            }}
+          >
             <For each={own.options}>
               {(o) => (
                 <option value={o.value} selected={o.value === own.value}>
@@ -260,3 +332,9 @@ export function Choice(props: {
 export const SearchField = (props: Omit<TextFieldProps, "hideLabel" | "rule">) => (
   <TextField type="search" autocomplete="off" hideLabel afterClass="search" after={<span class="icon" style={{ "--icon": "url(/icons/search.svg)" }} aria-hidden="true" />} {...props} />
 );
+
+/*
+ * The Settings kit's rows (rows.tsx, list-row.tsx, model-row.tsx, editor.tsx, page.tsx) are not re-exported here: this
+ * file is on the app's first load (every plain form imports it), and the kit's rows belong to the lazily loaded
+ * Settings screens (src/settings-first-path.test.ts). Import a row from its own file.
+ */

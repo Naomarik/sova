@@ -1,34 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { McpNote, McpProjectServers, McpRowState, SetupMcp } from "../../shared/mcp";
-import {
-  type AddFields,
-  canSend,
-  nameTaken,
-  secretNameIssue,
-  chatNoteText,
-  editedServer,
-  errorLineText,
-  folderName,
-  isReservedName,
-  mcpFlips,
-  mcpToolWords,
-  newServer,
-  noteOnHost,
-  pastedName,
-  NO_CHECK,
-  projectGroups,
-  refusedLines,
-  RESERVED_ROW,
-  rowFacts,
-  setupLine,
-  setupOffLine,
-  setupServersKey,
-  setupShows,
-  stateTone,
-  stateWord,
-  toolCountLabel,
-} from "./mcp";
+import { canSend, chatNoteText, editedServer, errorLineText, folderName, isReservedName, mcpFlips, mcpToolWords, nameTaken, newServer, NO_CHECK, noteOnHost, pastedName, projectGroups, refusedLines, RESERVED_ROW, rowFacts, secretNameIssue, setupLine, setupOffLine, setupServersKey, setupShows, stateTone, stateWord, toolCountLabel, type AddFields, waitingLine } from "./mcp";
 
 const fields = (over: Partial<AddFields> = {}): AddFields => ({ address: "", command: "", paste: "", secret: "", secretName: "", ...over });
 
@@ -179,4 +152,9 @@ test("Add Server checks a name clash and the secret's name before the press, in 
   assert.equal(canSend("command", fields({ command: "npx x", secret: "v", secretName: "bad-name x" }), "a", []), false);
   assert.equal(canSend("command", fields({ command: "npx x", secret: "v", secretName: "KEY" }), "a", ["qa"]), true);
   assert.equal(canSend("command", fields({ command: "npx x" }), null, ["qa"]), true, "Edit: the name is fixed");
+});
+
+test("a server waiting for Approve says why: new here, or changed since it was approved", () => {
+  assert.equal(waitingLine(false), "This server runs nothing until you approve it.");
+  assert.equal(waitingLine(true), "This server changed, so it needs your approval again.");
 });

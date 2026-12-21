@@ -51,14 +51,14 @@ import { agentRoot, stateRoot } from "./state-root";
 import { seedSandboxPolicy } from "./sandbox-seed";
 import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
-import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
+import { invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
 import { startUsagePoller } from "./usage-poll";
 import { startAntigravityUsagePoller } from "./antigravity/status";
 import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, setWorkerStopper, startSavedListing, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, setWorkerStopper, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -74,7 +74,6 @@ import { startTrustedListeners, stopTrustedListeners } from "./networks/listener
 import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
-import { sliceTree } from "./agent-slices";
 import { agentCpu } from "./agent-cpu";
 import { macCpu } from "./agent-cpu-mac";
 import { expectChatRouter } from "./chat-handle";
@@ -90,12 +89,14 @@ import { setSovaPort } from "./extensions";
 import { startExtensionKeys } from "./extension-keys";
 import { startExtensionLoader } from "./extension-loader";
 import { startUpdates } from "./updates/routes";
-import { decisionRuntime, decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { decisionRuntime } from "./decide-runtime";
 import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
-import { sessionOwnMessages } from "./message-input";
+import { attentionSignalsDeps, mergeFollowUpDeps } from "./attention-signals-wiring";
+import { meshAuthNames } from "./auth-hosts-wiring";
+import { applyAgentCpuAtStart, monitorChecksSlice } from "./agent-cpu-wiring";
 import { MessageLabeller } from "./message-labeller";
-import { messageLabelStore } from "./message-labels";
+import { messageLabellerDeps } from "./message-labeller-wiring";
 import { configureSessionFeed, nudgeMarks, publishFeed, sessionFeed } from "./session-feed";
 import { startEvents } from "./events";
 import { onChatNews } from "./chat-home-events";
@@ -197,10 +198,7 @@ if (process.env.SOVA_AUTH === "off")
   console.warn(serverAuthEnabled() ? `[auth] SOVA_AUTH=off ignored: ${HOST} is not a loopback bind` : "[auth] SOVA_AUTH=off: the token is not asked for (while no trusted network's listener is open)");
 // What the gate knows from the mesh (server/auth.ts): this host's MagicDNS name, its front door and
 // serve URL (names it answers to, and pages it is served from), and the peers' serve URLs.
-setAuthHosts(() => {
-  const config = meshApi.config();
-  return { magicDns: meshApi.selfNode().dnsName, own: [config?.self.serveUrl, config?.frontDoor], peers: config?.peers.map((p) => p.serveUrl) ?? [] };
-});
+setAuthHosts(meshAuthNames);
 
 // The chat processes a previous server left running are this server's own before anything reads the
 // live records: never a terminal holding their file while the chat host takes them back (§app.chat-processes/survives-restart).
@@ -313,7 +311,7 @@ if (process.platform === "darwin" && agentCpu().saved() !== null) macCpu().resum
 // connect waits for that (bounded) rather than open a chat its process still holds (§app/chat-processes).
 startChatHost();
 // The agents' slice (sova.slice) below the server's side in CPU weight, and the user's optional ceiling on it (server/agent-cpu.ts).
-void agentCpu().applyAtStart();
+void applyAgentCpuAtStart();
 // An archived chat's workers stop with it (§app.chat-processes/workers).
 onSessionArchived((sessionId) => void stopWorkersOf(sessionId, "its parent was archived").catch(() => {}));
 // A scratch session's Delete stops its workers and waits for them before its home goes.
@@ -348,19 +346,8 @@ startWakeKeeper();
 startJobKeeper();
 noteStallHead(SERVER_HEAD);
 stallGauge("chat processes", () => chatHandles().length);
-// The merge queue's checks run in the agents' tree's checks slice (`sova-checks.slice`) only while the agents' CPU
-// limit is on and can apply here: only then does the monitor measure that slice (its "Merge queue checks" group). Off
-// asks nothing (Linux only).
-let checksApply: boolean | null = null;
-const checksSlice = (): string | null => {
-  // The setting as this server knows it (no file read per tick).
-  if (process.platform !== "linux" || agentCpu().savedKnown() === null) return null;
-  if (checksApply === null) {
-    checksApply = false;
-    void agentCpu().obstacle().then((why) => void (checksApply = !why), () => {});
-  }
-  return checksApply ? sliceTree().checks : null;
-};
+// The slice the monitor measures as its "Merge queue checks" group, or none (server/agent-cpu-wiring.ts).
+const checksSlice = monitorChecksSlice();
 // Samples CPU and memory in the background from startup, open modal or not (§app.resource-monitor/sampling-and-history).
 startResourceMonitor({
   checksSlice,
@@ -504,31 +491,10 @@ configureLlmInflight({
     },
   },
 });
-const attentionSignals = new AttentionSignals({
-  settings: decisionSettings,
-  provider: () => (decisionsReady() ? decisions() : null),
-  list: listSessions,
-  row: listedSessionAt,
-  summary: (path) => getSessionSummary(path),
-  lastReply: lastReplyOf,
-  held: (path) => !!chatHandle(path),
-  liveRecords: () => readLiveRecords({ includeOwn: true }),
-  decodeWorkers: (presence) => decodeWorkers(presence),
-  duties: teamDuties,
-  redact: (value) => redactForOutside(value),
-  changed: nudgeMarks,
-});
+const attentionSignals = new AttentionSignals(attentionSignalsDeps());
 attentionSignals.start();
 // Labelling each typed message (§app.message-labels/labelling): the same seam and privacy gate, its own switch.
-const messageLabeller = new MessageLabeller({
-  settings: decisionSettings,
-  provider: () => (decisionsReady() ? decisions() : null),
-  list: listSessions,
-  row: listedSessionAt,
-  held: (path) => !!chatHandle(path),
-  read: sessionOwnMessages,
-  store: messageLabelStore,
-});
+const messageLabeller = new MessageLabeller(messageLabellerDeps());
 messageLabeller.start();
 // Both read a session again only when something tells of a change (§app.decisions/attention-signals,
 // §app.message-labels/labelling): a file the watch named, a row a listing built again, the live records moving.
@@ -564,7 +530,7 @@ onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per
 // merge (§app.decisions/merge-followup) goes through the same seam, only with attention signals on.
 configureReadiness({
-  followUps: new MergeFollowUps({ provider: decisions, settings: decisionSettings, ready: decisionsReady }),
+  followUps: new MergeFollowUps(mergeFollowUpDeps()),
   terminal: (s) => terminalSession(s, !!chatHandle(s.path)),
 });
 

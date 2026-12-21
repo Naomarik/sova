@@ -58,6 +58,24 @@
           "state": "passing",
           "revision": "ecc9049f118bc7f237acef9adf8d43746d3042dc",
           "day": "2026-12-18"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "3ee8e041e5fc555d3bc07349455041242d66ab17",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "48ec20654a5dd5c4e0e606588c9d67bf9c144ee7",
+          "day": "2026-12-21"
         }
       ]
     },
@@ -131,6 +149,24 @@
           "state": "passing",
           "revision": "ed3e1b653d0823f9ca33d411d45d759313022384",
           "day": "2026-12-19"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "3ee8e041e5fc555d3bc07349455041242d66ab17",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
+          "day": "2026-12-20"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "48ec20654a5dd5c4e0e606588c9d67bf9c144ee7",
+          "day": "2026-12-21"
         }
       ]
     }
@@ -887,20 +923,20 @@
   },
   "§chat.design-mode/failed-designs": {
     "by": "the user (Land)",
-    "at": "2026-12-15T16:49:42.072Z",
-    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
-    "recordSha": "76a7a82a13fe0e4dadff552d10f1512f33a0874f75ba8a251bb20ddb4a7a3779",
-    "wordsSha256": "896596f31da469b9a511583f2981dc00441cac3ad03a4ea0c31595dda01a940f",
+    "at": "2026-12-21T17:27:53.542Z",
+    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
+    "recordSha": "53b471e51b185517a358b79f252e0fe4dbfd402ef237d7b1365f7b4438a8a2fc",
+    "wordsSha256": "ec7e22225663afcda6d0b326543d81e764f55a3fd3c88b17e13a8791f3b9bc8e",
     "files": [
       {
         "path": "server/design/batch.test.ts",
         "state": "present",
-        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+        "sha256": "e4c6e979f410091561e1ccc2049bc2e9806891486a936614d3de721357bb57c7"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+        "sha256": "2a4a794d3d04941f2a1d3a51b6a69c16c8226c1367cdfc8b5fcfe345a55819e1"
       },
       {
         "path": "server/design/live.ts",
@@ -910,27 +946,32 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
       },
       {
         "path": "server/design/tools.ts",
         "state": "present",
-        "sha256": "0c6821ae67cc456f9b1869eca0f9c3d4c5c38d14021680f9ad9eef01bbf473d2"
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "a93cfedac5800af95639037ae4fce0c51e23133ce7dfb587fa13aace6c174227"
       },
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
       },
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+        "sha256": "e271d3e222357ceb118906ad11b6eba165f240b9783a78dfc2d134bfcbb4067b"
       },
       {
         "path": "src/lib/design-ui.test.ts",
@@ -940,10 +981,10 @@
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+        "sha256": "de1ba0e43de6edf1742b389d195d42e1d1019b150ae5dc972f59a2bdd2ffc33f"
       }
     ],
-    "note": "Only the words on a fix that waits for its provider changed. Read against design-ui.ts designReadsQueued and DesignCard.tsx, where the waiting line takes the place of the fix reason. design-ui.test.ts passes: a design with status fixing that waits reads Queued with the waiting line. Not verified live: a fix waiting for its provider (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+    "note": "Checked at b5df668b9: batch.ts settled() gives a turn whose last reply stopped at the output limit its own reason (before writing the page, or partway through it) with the registry's limit and the session's effort, on the tile while fixed, in the fix note, the Creative Director's note, the Failed reason and an unchanged-page note; a model that simply stopped keeps the no-page reason; fixes and Retry keep the picked effort. batch.test.ts covers both cut-off cases and the plain stop; full pnpm test, typecheck and build pass. The real failed run's designer transcripts read as a length stop, thinking only, effort max. Not verified: a live cut-off on a running server, or a real DeepSeek designer at Max (no provider auth on the hermetic copy)."
   },
   "§chat.design-mode/guide": {
     "by": "the user (Land)",

@@ -1,13 +1,4 @@
-/* Settings → Accounts' provider tabs and key rows (§app/provider-keys). The tab strip is the skill's
-   .tabs; here it never wraps and scrolls sideways under a swipe on a phone, each tab whole. */
 .accounts-panel { display: flex; flex-direction: column; gap: var(--space-5); }
-.accounts-tabs {
-  flex-wrap: nowrap;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-.accounts-tabs > .tab { flex: none; }
 .accounts-tab-dot {
   width: 6px;
   height: 6px;
@@ -18,20 +9,71 @@
 .accounts-tab-dot-success { background: var(--status-success); }
 .accounts-tab-dot-warn { background: var(--status-warn); }
 .accounts-tab-dot-error { background: var(--status-error); }
-.accounts-tab-panel { display: flex; flex-direction: column; gap: var(--space-5); }
-.accounts-tab-panel[hidden] { display: none; }
+/* Settings → Accounts' provider parts (design J's boxed disclosure; Kit 68's folded groups, exclusive accounts.tab):
+   each closed to a summary row with the provider name and its status chip/dot, at least 44px tall at every width;
+   the body under it, kept mounted hidden once opened. */
+.accounts-parts { display: flex; flex-direction: column; gap: var(--space-3); }
+.accounts-panel .fold-group {
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  padding: 0 var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+.accounts-panel .fold-group > .legend { width: 100%; padding: 0; margin: 0; }
+.accounts-panel .fold-summary.group-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--fw-medium);
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--r-md);
+}
+.accounts-panel .fold-summary.group-fold:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.accounts-panel .fold-twisty { color: var(--color-ink-muted); flex: none; width: 1em; }
+.accounts-panel .fold-summary-text { color: var(--color-ink); }
+.accounts-panel .fold-status { margin-left: auto; display: flex; align-items: center; }
+.accounts-part-mark {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-caption);
+  color: var(--color-ink-muted);
+  text-align: right;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.accounts-panel .fold-body { padding: var(--space-2) 0 var(--space-4) 26px; display: grid; gap: var(--space-4); }
+.accounts-panel .fold-body[hidden] { display: none; }
+.accounts-panel .fold-body > .rows { display: grid; gap: var(--space-4); }
+.accounts-part-body { display: grid; gap: var(--space-4); }
 
-.accounts-key { display: flex; flex-direction: column; gap: var(--space-2); }
-.accounts-key-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.accounts-key-title { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-medium); }
-.accounts-key-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-key-field > .field { flex: 1 1 16rem; min-width: 0; margin: 0; }
-.accounts-key-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.accounts-key-check > .field-hint { margin: 0; flex: 1 1 14rem; }
+@media (max-width: 767px) {
+  .accounts-panel .fold-body { padding-left: 0; }
+  .accounts-panel .fold-summary.group-fold { flex-wrap: wrap; padding: var(--space-2) 0; }
+  /* Every target at least 44 px on a phone: a narrow button (Up, Down) keeps a 44 px width, and the sign-in
+     link is a 44 px tall target instead of a bare inline link. */
+  .accounts-panel .button-sm { min-width: var(--tap-min); }
+  /* D5: inline button-links (Mesh settings, Open Models, Fireworks Try Again) reach 44 px on a phone; desktop
+     keeps their inline size (this rule is inside the phone-only media query). */
+  .accounts-panel .button-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+}
 
-/* Accounts → Antigravity's usage limits (§app/antigravity-provider): one group per agy limit group, a meter per window. */
-.antigravity-usage { display: flex; flex-direction: column; gap: var(--space-3); }
-.antigravity-usage > .settings-type-title { margin: 0; }
-.antigravity-usage-group { display: flex; flex-direction: column; gap: var(--space-2); max-width: 24rem; }
-.antigravity-usage-group > p { margin: 0; }
-.antigravity-usage > .field-hint { margin: 0; }
+/* The Suspense fallback inside a part's body keeps its height so opening a part doesn't jump. */
+.accounts-part-loading { margin: 0; min-height: 96px; padding: var(--space-2) 0; }

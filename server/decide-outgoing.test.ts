@@ -141,7 +141,8 @@ describe("what a decision sends out passes the one path (§app.decisions/privacy
         const p = join(dir, e.name);
         if (e.isDirectory()) {
           if (e.name !== "node_modules") walk(p);
-        } else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
+        } else if (/\.tsx?$/.test(e.name) && !/\.test(\.helper)?\.tsx?$/.test(e.name)) {
+          // Tests and their helpers (the settings proof drives a one-shot provider as Decisions does) aren't server modules.
           const rel = p.slice(here.length + 1);
           if (["decide-runtime.ts", "decide-chain.ts", "decide-jev.ts", "decide-llm.ts"].includes(rel)) continue;
           if (/\bcreate(?:JevProvider|DecisionChain|LlmProvider)\b/.test(readFileSync(p, "utf8"))) offenders.push(rel);

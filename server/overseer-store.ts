@@ -16,7 +16,10 @@ import { type Redactor, serverRedactor } from "./overseer-redact";
 import { stateRoot } from "./state-root";
 import { sessionsChanged } from "./list-generation";
 import { check, problemOf } from "../shared/form-rules";
-import { CAP_KEYS, CAP_RULES, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_RULE, NOTES_MAX, PAIR_NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../shared/overseer-limits";
+import { CAP_KEYS, CAP_RULES, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer, EXTRA_PROMPT_RULE, NOTES_MAX, PAIR_NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../shared/overseer-limits";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { OVERSEER } from "../shared/settings/overseer";
 
 /**
  * The Overseer's Sova-owned files under the state root. Same store rules as web-sessions.ts:
@@ -36,7 +39,7 @@ export const overseerTurnFile = () => join(stateRoot(), "overseer-turn.json");
 /** How many previous Overseer files are kept (hidden, openable read-only). Older ones are deleted. */
 export const HISTORY_MAX = 20;
 // The limits a save checks are the form's (shared/overseer-limits.ts), refused in its words.
-export { CAP_MAX, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_MAX, NOTES_MAX, QUICK_ACTIONS_MAX } from "../shared/overseer-limits";
+export { CAP_MAX, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer, EXTRA_PROMPT_MAX, NOTES_MAX, QUICK_ACTIONS_MAX } from "../shared/overseer-limits";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const PROACTIVITY: readonly OverseerProactivity[] = ["off", "badge", "brief"];
@@ -44,28 +47,8 @@ const PROACTIVITY: readonly OverseerProactivity[] = ["off", "badge", "brief"];
 /** Claude Opus 5 by any spelling (its catalog id, a 1M variant, a pi ref), never Opus 5.5 (`claude-opus-5-5`). */
 const isOpus5 = (model: string): boolean => resolveClaude(model)?.id === "claude-opus-5";
 
-/** The exploratory agent sova_idea `explore` launches: the Claude catalog's current Opus through Claude Code. */
-export const defaultExplorer = (): WorkerChoice => ({ backend: "claude-code", model: latestClaude("opus").id, effort: "medium" });
-
 /** The settings file's version. 2: the quick actions moved off the old five (OLD_QUICK_ACTIONS). */
 export const SETTINGS_VERSION = 2;
-
-export const DEFAULT_QUICK_ACTIONS: OverseerQuickAction[] = [
-  {
-    id: "get-moving",
-    label: "Get Things Moving",
-    description: "Every session stuck on a next step, checked now, on one card. Nothing is sent until you apply.",
-    prompt:
-      "Get things moving. Find every session from the last few days that is stuck on a next step: waiting on my go-ahead, ready to land, a failed check, a finished plan not yet built, a merge conflict, or an error that stopped its turn. Check each one now: its last reply, its branch and merge state, its last check (passed or failed, before or after the newest commit), and its open questions with their recommendations. Drop anything that has merged or moved on, and rebuild the card if a session changes while you work. Then give me one card, one row per session, under a section for why it is stuck: what it is, why it's stuck, and the exact message your Go sends. Default each row to your recommendation, and default risky ones (conflicts, publishing, failures unrelated to the work) to Not Yet. A row with a real choice gets its own options. Sessions that only wait on their own questions go in a list under the card with your recommendations, not on the card. Send nothing until I apply.",
-  },
-  {
-    id: "tidy",
-    label: "Tidy Up",
-    description: "Finished and stale sessions sorted onto one card to archive or keep. Nothing is archived until you apply.",
-    prompt:
-      "Tidy up. Look at every session started in Sova that isn't archived, and check each one now: its last reply, its branch and merge state, uncommitted changes, open questions, and whether anything is running in it. Sort them into sections. Done: the work merged, or the research or answer was delivered. Stale: it went nowhere (paused, no work done, idle with nothing built). Worth Keeping: unmerged work, uncommitted changes, open questions, or anything still running. Then give me one card, one row per session, under its section. Each row's note says what it was, what state it's in and why archiving fits, or, under Worth Keeping, what archiving would put at risk. Rows under Done and Stale default to Archive, rows under Worth Keeping to Keep. On a Done row whose work merged, offer Archive & Remove Worktree and default to it. Leave out sessions open in a terminal or working right now, and say how many you left out and why. Archive nothing until I apply.",
-  },
-];
 
 /**
  * The five quick actions Sova shipped before version 2, exactly as they shipped. A version 1 file
@@ -128,6 +111,46 @@ function parseQuickAction(raw: unknown, i: number): OverseerQuickAction | string
  * Parse settings. `strict` (a PUT): the first problem is the answer, as a sentence. Tolerant (a
  * read): every bad field falls back to its default, so a hand-edited file never breaks the Overseer.
  */
+/** A stored model as Settings reads it: "provider/model" trimmed (an old Claude Code id as its catalog model), null for none; undefined unusable. */
+function parseStoredModel(raw: unknown): string | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw !== "string") return undefined;
+  const t = raw.trim();
+  if (!/^[^/\s]+\/\S+$/.test(t)) return undefined;
+  return t.startsWith("claude-code-cli/") ? canonicalClaudeId(t) : t;
+}
+
+/** A stored quick-actions list as the read takes it: not a list or past the cap is nothing (the default); each action that parses is kept, the rest dropped. */
+function buildQuickActions(list: unknown[], strict: boolean): OverseerQuickAction[] | { error: string } {
+  const out: OverseerQuickAction[] = [];
+  const ids = new Set<string>();
+  for (const [i, a] of list.entries()) {
+    const qa = parseQuickAction(a, i);
+    if (typeof qa === "string") {
+      if (strict) return { error: qa };
+      continue;
+    }
+    while (ids.has(qa.id)) qa.id = `${qa.id}-${i}`;
+    ids.add(qa.id);
+    out.push(qa);
+  }
+  return out;
+}
+function parseStoredQuickActions(raw: unknown): OverseerQuickAction[] | undefined {
+  if (!Array.isArray(raw) || raw.length > QUICK_ACTIONS_MAX) return undefined;
+  return buildQuickActions(raw, false) as OverseerQuickAction[];
+}
+
+/** A stored exploratory agent as the read takes it: a worker choice the policy allows, never Claude Opus 5. */
+function parseStoredExplorer(raw: unknown): WorkerChoice | undefined {
+  const parsed = parseChoice(raw);
+  return "error" in parsed || isOpus5(parsed.model) ? undefined : parsed;
+}
+
+/**
+ * Parse settings. `strict` (a PUT): the first problem is the answer, as a sentence. Tolerant (a
+ * read): every bad field falls back to its default, so a hand-edited file never breaks the Overseer.
+ */
 export function parseSettings(raw: unknown, strict: boolean): OverseerSettings | { error: string } {
   const d = defaultSettings();
   if (!isObj(raw)) return strict ? { error: "Expected a JSON object" } : d;
@@ -135,7 +158,8 @@ export function parseSettings(raw: unknown, strict: boolean): OverseerSettings |
   const out = d;
   if (raw.model !== undefined && raw.model !== null) {
     // An old Claude Code id reads as its catalog model (§app.claude-code-provider/legacy-ids).
-    if (typeof raw.model === "string" && /^[^/\s]+\/\S+$/.test(raw.model.trim())) out.model = raw.model.trim().startsWith("claude-code-cli/") ? canonicalClaudeId(raw.model.trim()) : raw.model.trim();
+    const m = parseStoredModel(raw.model);
+    if (typeof m === "string") out.model = m;
     else {
       const e = fail('model must be "provider/model" or null');
       if (e) return e;
@@ -168,18 +192,8 @@ export function parseSettings(raw: unknown, strict: boolean): OverseerSettings |
       const e = fail(TOO_MANY_QUICK_ACTIONS);
       if (e) return e;
     } else {
-      const list: OverseerQuickAction[] = [];
-      const ids = new Set<string>();
-      for (const [i, a] of raw.quickActions.entries()) {
-        const qa = parseQuickAction(a, i);
-        if (typeof qa === "string") {
-          if (strict) return { error: qa };
-          continue;
-        }
-        while (ids.has(qa.id)) qa.id = `${qa.id}-${i}`;
-        ids.add(qa.id);
-        list.push(qa);
-      }
+      const list = buildQuickActions(raw.quickActions, strict);
+      if (!Array.isArray(list)) return list;
       out.quickActions = list;
     }
   }
@@ -259,11 +273,90 @@ export function moveOldQuickActions(raw: unknown): Record<string, unknown> | nul
   return next;
 }
 
-export function readOverseerSettings(file = overseerSettingsFile()): OverseerSettings {
-  let raw = readJson(file);
+type OverseerSettingId =
+  | "overseer.proactivity"
+  | "overseer.model"
+  | "overseer.thinking"
+  | "overseer.running-at-once"
+  | "overseer.sessions-created"
+  | "overseer.prompts-sent"
+  | "overseer.sessions-archived"
+  | "overseer.ideas-explored"
+  | "overseer.links-made"
+  | "overseer.organization-changes"
+  | "overseer.gatherings-started"
+  | "overseer.extension-commands"
+  | "overseer.pair-notes"
+  | "overseer.quick-actions"
+  | "overseer.explorer"
+  | "overseer.extra-instructions"
+  | "overseer.auto-resume"
+  | "overseer.memory";
+
+/** Settings → Overseer's read point answer: each of overseer.json's settings' value in force, what is stored and why. */
+export type OverseerInForce = InForceOf<OverseerSettingId>;
+/** The Overseer's standing notes' read point answer. */
+export type OverseerNotesInForce = InForceOf<"overseer.notes">;
+
+/** The settings file read afresh (no stamp memo: rule R3), with the one-time version 2 move applied to what is read. */
+function settingsRead(file: string): { doc: unknown; moved: Record<string, unknown> | null } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    raw = undefined;
+  }
   const moved = moveOldQuickActions(raw);
+  return { doc: moved ?? raw, moved };
+}
+
+/** Each of overseer.json's settings over one read, by the shared in-force rule over its declaration. */
+function inForceOf(doc: unknown): OverseerInForce {
+  return {
+    "overseer.proactivity": inForce(OVERSEER["overseer.proactivity"], { doc }),
+    "overseer.model": inForce(OVERSEER["overseer.model"], { doc, parse: parseStoredModel }),
+    "overseer.thinking": inForce(OVERSEER["overseer.thinking"], { doc }),
+    "overseer.running-at-once": inForce(OVERSEER["overseer.running-at-once"], { doc }),
+    "overseer.sessions-created": inForce(OVERSEER["overseer.sessions-created"], { doc }),
+    "overseer.prompts-sent": inForce(OVERSEER["overseer.prompts-sent"], { doc }),
+    "overseer.sessions-archived": inForce(OVERSEER["overseer.sessions-archived"], { doc }),
+    "overseer.ideas-explored": inForce(OVERSEER["overseer.ideas-explored"], { doc }),
+    "overseer.links-made": inForce(OVERSEER["overseer.links-made"], { doc }),
+    "overseer.organization-changes": inForce(OVERSEER["overseer.organization-changes"], { doc }),
+    "overseer.gatherings-started": inForce(OVERSEER["overseer.gatherings-started"], { doc }),
+    "overseer.extension-commands": inForce(OVERSEER["overseer.extension-commands"], { doc }),
+    "overseer.pair-notes": inForce(OVERSEER["overseer.pair-notes"], { doc }),
+    "overseer.quick-actions": inForce(OVERSEER["overseer.quick-actions"], { doc, parse: parseStoredQuickActions }),
+    "overseer.explorer": inForce(OVERSEER["overseer.explorer"], { doc, parse: parseStoredExplorer }),
+    "overseer.extra-instructions": inForce(OVERSEER["overseer.extra-instructions"], { doc }),
+    "overseer.auto-resume": inForce(OVERSEER["overseer.auto-resume"], { doc }),
+    "overseer.memory": inForce(OVERSEER["overseer.memory"], { doc }),
+  };
+}
+
+/**
+ * The one read point of Settings → Overseer (rule R3): each of `overseer.json`'s eighteen settings' value in force,
+ * what is stored and why, by the shared in-force rule over its declaration, read afresh at every call. A missing,
+ * unreadable or other-shaped file holds nothing (every default); an older file moves off the old five quick actions
+ * as it is read, as before. readOverseerSettings (the row's read and every consumer), pairNotesSetting and the
+ * Create chat card answer through the same read.
+ */
+export function overseerInForce(file = overseerSettingsFile()): OverseerInForce {
+  return inForceOf(settingsRead(file).doc);
+}
+
+/** The settings file's document as stored (the Create chat's whole-settings card): parsed JSON, or null when missing or unreadable. */
+export function readOverseerDocument(file = overseerSettingsFile()): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+export function readOverseerSettings(file = overseerSettingsFile()): OverseerSettings {
+  const { doc, moved } = settingsRead(file);
   if (moved) {
-    raw = moved;
     try {
       writeAtomic(file, `${JSON.stringify(moved, null, 2)}\n`);
     } catch (err) {
@@ -271,8 +364,30 @@ export function readOverseerSettings(file = overseerSettingsFile()): OverseerSet
       console.warn("[overseer] settings move to version 2 not written:", err instanceof Error ? err.message : String(err));
     }
   }
-  const parsed = parseSettings(raw, false);
-  return "error" in parsed ? defaultSettings() : parsed;
+  const p = inForceOf(doc);
+  return {
+    version: SETTINGS_VERSION,
+    model: p["overseer.model"].value,
+    thinking: p["overseer.thinking"].value,
+    extraSystemPrompt: p["overseer.extra-instructions"].value,
+    proactivity: p["overseer.proactivity"].value,
+    quickActions: p["overseer.quick-actions"].value,
+    caps: {
+      createPerTurn: p["overseer.sessions-created"].value,
+      promptsPerTurn: p["overseer.prompts-sent"].value,
+      archivesPerTurn: p["overseer.sessions-archived"].value,
+      concurrentSessions: p["overseer.running-at-once"].value,
+      explorePerTurn: p["overseer.ideas-explored"].value,
+      linksPerTurn: p["overseer.links-made"].value,
+      orgWritesPerTurn: p["overseer.organization-changes"].value,
+      gatherPerTurn: p["overseer.gatherings-started"].value,
+      extRunsPerTurn: p["overseer.extension-commands"].value,
+    },
+    explorer: p["overseer.explorer"].value,
+    pairNotesEachWay: p["overseer.pair-notes"].value,
+    ...(p["overseer.memory"].why === "stored" ? { memory: p["overseer.memory"].value as NonNullable<OverseerSettings["memory"]> } : {}),
+    ...(p["overseer.auto-resume"].why === "stored" ? { autoResume: p["overseer.auto-resume"].value } : {}),
+  };
 }
 
 export function writeOverseerSettings(settings: OverseerSettings, file = overseerSettingsFile()): OverseerSettings {
@@ -325,12 +440,23 @@ export function writeOverseerState(state: OverseerState, file = overseerStateFil
 
 // ---- standing notes --------------------------------------------------------------------------
 
-export function readNotes(file = overseerNotesFile()): string {
+/**
+ * The one read point of the Overseer's standing notes (rule R3): `overseer-notes.md`'s whole text as stored — the
+ * owner reads the whole file, whatever its length; NOTES_RULE holds only a save — read afresh at every call. A missing
+ * or unreadable file is none (the default, ""). readNotes answers through it.
+ */
+export function overseerNotesInForce(file = overseerNotesFile()): OverseerNotesInForce {
+  let doc: string | undefined;
   try {
-    return readFileSync(file, "utf8");
+    doc = readFileSync(file, "utf8");
   } catch {
-    return "";
+    doc = undefined;
   }
+  return { "overseer.notes": inForce(OVERSEER["overseer.notes"], { doc }) };
+}
+
+export function readNotes(file = overseerNotesFile()): string {
+  return overseerNotesInForce(file)["overseer.notes"].value;
 }
 
 export function writeNotes(text: string, file = overseerNotesFile()): string {

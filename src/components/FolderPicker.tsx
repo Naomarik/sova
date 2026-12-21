@@ -47,6 +47,11 @@ export function FolderPicker(props: {
   home?: string | null;
   /** What a folder with no subfolders can still be used for, after "No subfolders in <folder>." (default: a new session's). */
   emptyHint?: string;
+  /**
+   * The folder list's parity mark (`data-item`), for a screen whose R1 loading state declares the busy list's mark
+   * (Settings → Extensions' add flow: `extensions.add#folder-loading`). No behaviour: the list is the same list.
+   */
+  mark?: string;
   onPick(path: string): void;
   onClose(): void;
 }) {
@@ -265,7 +270,7 @@ export function FolderPicker(props: {
                         </span>
                       }
                     >
-                      <button type="button" class="folder-crumb" title={c.path} onClick={() => open(c.path)}>
+                      <button type="button" class="folder-crumb" data-local="Folder crumb" title={c.path} onClick={() => open(c.path)}>
                         {c.label}
                       </button>
                     </Show>
@@ -278,6 +283,7 @@ export function FolderPicker(props: {
         <button
           type="button"
           class="button button-ghost"
+          data-local="Folder home"
           title={props.remote ? `The folder ${props.remote.name} is set to start in` : undefined}
           onClick={() => setView({ kind: "folder", path: undefined })}
         >
@@ -286,6 +292,7 @@ export function FolderPicker(props: {
         <button
           type="button"
           class="button button-ghost"
+          data-local="Recent"
           aria-pressed={view().kind === "recent" ? "true" : "false"}
           onClick={() => (view().kind === "recent" ? up() : setView({ kind: "recent" }))}
         >
@@ -297,6 +304,7 @@ export function FolderPicker(props: {
         <Icon name="search" />
         <input
           ref={filterEl}
+          data-local="Filter folders"
           class="input"
           type="text"
           role="combobox"
@@ -322,6 +330,7 @@ export function FolderPicker(props: {
         class="list folder-list folder-picker-list"
         id={LIST_ID}
         role="listbox"
+        data-item={props.mark}
         aria-label={view().kind === "recent" ? "Recent folders" : `Subfolders of ${hereName()}`}
         aria-busy={view().kind === "folder" && load().state === "loading" ? "true" : undefined}
       >
@@ -352,11 +361,11 @@ export function FolderPicker(props: {
 
       <div class="folder-picker-foot">
         <label class="folder-picker-hidden">
-          <input type="checkbox" checked={showHiddenFolders()} onChange={(e) => setShowHiddenFolders(e.currentTarget.checked)} />
+          <input type="checkbox" data-local="Show hidden folders" checked={showHiddenFolders()} onChange={(e) => setShowHiddenFolders(e.currentTarget.checked)} />
           Show hidden folders
         </label>
         <span class="modal-spacer" />
-        <button type="button" class="button" onClick={() => props.onClose()}>
+        <button type="button" class="button" data-local="Use This Folder" onClick={() => props.onClose()}>
           Use This Folder
         </button>
       </div>

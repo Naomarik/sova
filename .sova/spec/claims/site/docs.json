@@ -374,6 +374,31 @@
       "site/src/data/docs.ts"
     ]
   },
+  "§site.docs/fireworks": {
+    "kind": "behavior",
+    "requires": [
+      "§app.fireworks-provider/candidates",
+      "§app.fireworks-provider/hand-written",
+      "§app.fireworks-provider/access-check",
+      "§app.fireworks-provider/us-address",
+      "§app.fireworks-provider/key-binding",
+      "§app.fireworks-provider/refresh",
+      "§app.fireworks-provider/settings-group",
+      "§app.fireworks-provider/check-line",
+      "§app.fireworks-provider/failures",
+      "§app.fireworks-provider/everywhere",
+      "§app.fireworks-provider/refused-in-chat",
+      "§app.fireworks-provider/names",
+      "§app.provider-keys/key-tab",
+      "§app.project-costs/pricing",
+      "§site.docs/frame"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "site/src/content/docs/fireworks.md"
+    ]
+  },
   "§site.docs/frame": {
     "kind": "behavior",
     "requires": [

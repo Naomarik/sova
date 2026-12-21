@@ -383,6 +383,23 @@ the install, the launcher, the app entry and its browser profile, with on macOS 
 launcher for the app, and optionally pnpm's store and
 cache), and Claude Code, which the list offers to install.
 
+## §site.docs/fireworks — Fireworks (`/docs/fireworks/`)
+
+Using Fireworks' open models with your own key, in Features: why Sova checks a key's models instead of
+trusting a list (accounts limited by region, an admin or a plan), and that it covers Sova's chats and
+workers, not pi in a terminal; the Fireworks tab in Settings → Accounts (the chip, the masked key and
+its buttons, the last check with Test, the line about its models, the US-only note) and which key is in
+use; which models are asked about and how (one empty request per model, nothing from any chat sent, no
+promise about what Fireworks counts or bills), and what usable, refused, not found and no clear answer
+each mean; US-only accounts sent to Fireworks' US address by themselves, and US versions' names; when
+it is checked (a changed key, daily, Check Now), that a check takes effect at once with New marks, that
+a new key inherits nothing, the offline switches, and what a failed check, a refused key and a key that
+can use no model show; the Fireworks group in Settings → Models (the check line with Check Now, the
+usable models' switches, Not available with this key, Couldn't be checked, search); the same list in
+every chat and worker, readable names, a chat on a model no longer offered or with no key left, pricing
+by the version asked for (linking to §site.docs/usage); and hand-written `models.json` models and an
+add-on that registers Fireworks.
+
 ## §site.docs/memory — Memory (`/docs/modes/memory/`)
 
 The memory minor mode: what it does and that the transcript never changes, turning it on from the

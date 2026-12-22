@@ -92,41 +92,49 @@ function ChoiceFromRowFor<T>(props: ChoiceFromRowProps<T>): JSX.Element {
   }
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">{field.decl.label}</legend>
-        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-        <div class="select-wrap">
-            <select
-              class="select"
-              id={fid}
-              disabled={off().disabled}
-              aria-disabled={off().ariaDisabled}
-              aria-invalid={problem() ? "true" : undefined}
-              aria-describedby={describedBy() || undefined}
-              onChange={(e) => {
-                if (off().ignore) return;
-                const hit = offered().find((o) => keyOf(o.choice.value) === e.currentTarget.value);
-                if (hit) field.pick(hit.choice.value as never);
-              }}
-            >
-              <For each={offered()}>
-                {(o) => (
-                  <option
-                    value={keyOf(o.choice.value)}
-                    data-item={`${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`}
-                    selected={chosen(o.choice.value)}
-                  >
-                    {o.choice.label}
-                  </option>
-                )}
-              </For>
-            </select>
-          <span class="select-caret" aria-hidden="true">
+      <div class="field set-row row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)}>
+        <div class="set-row-text">
+          <div class="cluster">
+            <label class="field-label" for={fid}>
+              {field.decl.label}
+            </label>
+            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+          </div>
+          <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={select ? chosenHint : undefined} />
+        </div>
+        <div class="set-row-control">
+          <div class="select-wrap">
+              <select
+                class="select"
+                id={fid}
+                disabled={off().disabled}
+                aria-disabled={off().ariaDisabled}
+                aria-invalid={problem() ? "true" : undefined}
+                aria-describedby={describedBy() || undefined}
+                onChange={(e) => {
+                  if (off().ignore) return;
+                  const hit = offered().find((o) => keyOf(o.choice.value) === e.currentTarget.value);
+                  if (hit) field.pick(hit.choice.value as never);
+                }}
+              >
+                <For each={offered()}>
+                  {(o) => (
+                    <option
+                      value={keyOf(o.choice.value)}
+                      data-item={`${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`}
+                      selected={chosen(o.choice.value)}
+                    >
+                      {o.choice.label}
+                    </option>
+                  )}
+                </For>
+              </select>
+            <span class="select-caret" aria-hidden="true">
               ▾
             </span>
+          </div>
         </div>
-        <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={select ? chosenHint : undefined} />
-      </fieldset>
+      </div>
     </Show>
   );
 }

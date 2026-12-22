@@ -9,11 +9,12 @@ import { createEffect, Show, type JSX } from "solid-js";
 import type { FieldBinding, GroupDrawerProps, RowCopy } from "../../../shared/settings-kit";
 import { foldView } from "./fold-view";
 import { fieldOf } from "./page";
-import { SwitchRow } from "./rows";
+import { inTitledSection, SwitchRow } from "./rows";
 
 export function GroupView(props: GroupDrawerProps): JSX.Element {
   const view = props.view;
   const screen = view.page.screen;
+  const repeatsSection = inTitledSection();
   const switchId = typeof props.group === "object" && props.group !== null ? props.group.switch : undefined;
   if (props.fold) {
     if (switchId !== undefined) throw new Error(`settings kit: ${screen}'s group ${switchId} folds: only a plain group folds`);
@@ -49,11 +50,11 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
     });
   }
   return (
-    <fieldset class="field row-group">
+    <fieldset class={`field row-group${switchId ? " row-group-switch" : ""}`}>
       <Show
         when={switchId}
         fallback={
-          <legend class="legend">
+          <legend class={`legend${repeatsSection(props.group) ? " visually-hidden" : ""}`}>
             {props.group as string} <Show when={props.where}>{(w) => <span class="scope">{w()}</span>}</Show>
           </legend>
         }

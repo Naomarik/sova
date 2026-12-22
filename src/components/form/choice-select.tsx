@@ -29,8 +29,9 @@ export interface ChoiceSelectOption {
 }
 
 /**
- * The select surface the select paths share (items 24/142): fieldset, legend, Changed word, the native select over
- * `options`, problem, hint line (with the row's byState line when `stateKey`), why and AtOnceLines. The path module
+ * The select surface the select paths share (items 24/142): one row (SettingsDialog.css, .set-row), its label, Changed word,
+ * problem, hint line (with the row's byState line when `stateKey`), why and AtOnceLines on the left, the native
+ * select over `options` at the right. The path module
  * owns the options, hint and pick; this draws them identically.
  */
 export function ChoiceSelectSurface<T>(props: {
@@ -60,41 +61,49 @@ function ChoiceSelectSurfaceFor<T>(props: {
   const describedBy = rowDescribedBy(field, fid, why);
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice row-select" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">{field.decl.label}</legend>
-        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-        <div class="select-wrap">
-          <select
-            class="select"
-            id={fid}
-            disabled={off().disabled}
-            aria-disabled={off().ariaDisabled}
-            aria-invalid={problem() ? "true" : undefined}
-            aria-describedby={describedBy() || undefined}
-            onChange={(e) => {
-              if (off().ignore) return;
-              props.onPick(e.currentTarget.value);
-            }}
-          >
-            <For each={props.options()}>
-              {(option) => (
-                <option value={option.key} data-item={option.mark} selected={option.selected}>
-                  {option.label}
-                </option>
-              )}
-            </For>
-          </select>
-          <span class="select-caret" aria-hidden="true">
-            ▾
+      <div class="field set-row row-select" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
+        <div class="set-row-text">
+          <div class="cluster">
+            <label class={(props.copy as LinesCopy | undefined)?.hideLabel ? "visually-hidden" : "field-label"} for={fid}>
+              {field.decl.label}
+            </label>
+            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+          </div>
+          <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
+          <span class="field-hint row-hint" id={`${fid}-hint`}>
+            <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={props.stateKey?.()} hint={props.hint()} />
           </span>
+          <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
+          <AtOnceLines field={field} fid={fid} />
         </div>
-        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
-        <span class="field-hint row-hint" id={`${fid}-hint`}>
-          <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={props.stateKey?.()} hint={props.hint()} />
-        </span>
-        <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
-        <AtOnceLines field={field} fid={fid} />
-      </fieldset>
+        <div class="set-row-control">
+          <div class="select-wrap">
+            <select
+              class="select"
+              id={fid}
+              disabled={off().disabled}
+              aria-disabled={off().ariaDisabled}
+              aria-invalid={problem() ? "true" : undefined}
+              aria-describedby={describedBy() || undefined}
+              onChange={(e) => {
+                if (off().ignore) return;
+                props.onPick(e.currentTarget.value);
+              }}
+            >
+              <For each={props.options()}>
+                {(option) => (
+                  <option value={option.key} data-item={option.mark} selected={option.selected}>
+                    {option.label}
+                  </option>
+                )}
+              </For>
+            </select>
+            <span class="select-caret" aria-hidden="true">
+              ▾
+            </span>
+          </div>
+        </div>
+      </div>
     </Show>
   );
 }

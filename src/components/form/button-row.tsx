@@ -109,7 +109,7 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
       <div class="confirm-options" ref={(el) => setRoot(el)}>
         <For each={props.options}>
           {(o) => (
-            <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
+            <label class="confirm-option toggle" data-item={`${props.id}#${o.key}`}>
               <input
                 type="checkbox"
                 checked={value(o)}
@@ -117,6 +117,7 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
                 onClick={(e) => props.disabled && e.preventDefault()}
                 onChange={(e) => void checkboxChange(e.currentTarget, value(o), props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))}
               />
+              <span class="toggle-box" aria-hidden="true" />
               <span class="confirm-option-label">{o.label}</span>
             </label>
           )}
@@ -176,6 +177,8 @@ export interface ConfirmBoxProps {
   onTyped?: (raw: string) => void;
   /** Off while the action runs (the yes waits, its presses ignored). */
   busy?: boolean;
+  /** The yes button's look: its action's own, so the one press that acts stands out from Cancel. */
+  look?: "destructive" | "quiet" | "primary";
   /** A declared action drawn inside the confirm (ButtonRow's confirmAction). */
   renderExtra?: () => JSX.Element;
   extraBeforeCancel?: boolean;
@@ -236,7 +239,7 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
       <div class="confirm-actions" data-item={props.parts?.actions !== undefined ? `${props.id}#${props.parts.actions}` : undefined}>
         <button
           type="button"
-          class="button"
+          class={`button${props.look === "destructive" ? " button-destructive" : props.look === "primary" ? " button-primary" : ""}`}
           data-item={`${props.id}#${props.parts?.yes ?? "now"}`}
           disabled={gateOpen()}
           aria-disabled={props.busy || gateOpen() ? "true" : undefined}
@@ -285,9 +288,12 @@ export function ButtonRow(props: ButtonRowProps) {
   const name = (): string => props.name ?? label();
   const declared = action.decl as unknown as { label: string; icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" };
   const icon = (): string | undefined => props.icon ?? declared.icon;
+  const ownLook = () => props.look ?? declared.look;
+  const shownLook = () => (action.asking() && ownLook() === "primary" ? undefined : ownLook());
 
   const lookClass = (): string => {
-    const l = props.look ?? declared.look;
+    // While its question is open the question's own yes carries the primary look: one primary at a time.
+    const l = shownLook();
     return `${l === "destructive" ? " button-destructive" : l === "quiet" ? " button-ghost" : l === "primary" ? " button-primary" : ""}${(props.size ?? declared.size) === "sm" ? " button-sm" : ""}`;
   };
   // Item 142: a button off for a declared reason may opt to stay focusable (aria-disabled, the reason described, presses
@@ -344,6 +350,7 @@ export function ButtonRow(props: ButtonRowProps) {
                   if (!action.running()) action.input(raw);
                 }}
                 busy={action.running()}
+                look={ownLook()}
                 renderExtra={props.confirmAction ? Extra : undefined}
                 extraBeforeCancel={props.confirmActionBeforeCancel === true}
                 onAnswer={(reply) => {

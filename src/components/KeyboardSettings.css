@@ -3,11 +3,12 @@
    its key (a button that records a new one) and Reset once it differs from Sova's default. A judged key (refused,
    warned or taken) and a standing clash drop under its row; Reset All Keys with its confirm and Undo sits last. ---- */
 
-#settings-panel-keyboard .sec { padding-block: var(--space-4); }
 #settings-panel-keyboard .sec-body { gap: var(--space-2) var(--space-4); }
 #settings-panel-keyboard .button-sm { min-height: var(--tap-min); }
-/* Keep the picker's accessible name without printing the section title twice. */
-[data-item="keyboard.set"] > legend { position: absolute; clip-path: inset(50%); }
+/* The set's picker stands on its own beside its actions: its box, then its hint, its name kept for screen readers. */
+#settings-panel-keyboard [data-item="keyboard.set"] { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-2); padding: 0; }
+#settings-panel-keyboard [data-item="keyboard.set"] > .set-row-text { padding: 0; }
+#settings-panel-keyboard [data-item="keyboard.set"] .field-label { position: absolute; clip-path: inset(50%); }
 #kb-delete-why { margin: 0; }
 
 @container settings-panel (min-width: 680px) {
@@ -18,14 +19,7 @@
   [data-section="keyboard-set"] > .sec-body > :not(.editor-host, .kb-set-actions) { grid-column: 1 / -1; }
 }
 
-.kb-set-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
-/* The Delete Set ButtonRow's confirm sits full width below the actions, as today's own confirm did. */
-.kb-set-actions > .row-button { display: contents; }
-.kb-set-actions > .row-button > .cluster { display: contents; }
-.kb-set-actions > .row-button > .confirm { flex: 1 1 100%; order: 10; }
-
-.kb-set-actions .confirm,
-.kb-foot .confirm,
+.kb-set-actions { align-items: flex-start; }
 .kb-name {
   display: flex;
   flex-direction: column;
@@ -33,14 +27,7 @@
   padding: var(--space-3);
   border: var(--stroke-thin) solid var(--color-border);
   border-radius: var(--r-lg);
-  background: var(--color-surface);
 }
-.kb-set-actions .confirm > p,
-.kb-foot .confirm > p { margin: 0; }
-.kb-set-actions .confirm .confirm-actions,
-.kb-foot .confirm .confirm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.kb-set-actions .confirm .confirm-actions .button,
-.kb-foot .confirm .confirm-actions .button { flex: 0 1 auto; }
 
 .kb-name-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 

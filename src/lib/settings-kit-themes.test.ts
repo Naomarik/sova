@@ -454,7 +454,7 @@ test("the two font rows are Kit 24 selects, and each option's chosen hint echoes
       const out = render(form);
       const row = elementsOf(out, id)[0]!;
       assert.match(row, /<select class="select"/, `${id}: the row is drawn as a native select (Kit 24)`);
-      assert.ok(row.includes(`<legend class="field-label">${kind === "text" ? "Text" : "Code"}</legend>`), `${id}: its legend is its declaration's label`);
+      assert.ok(row.includes(`<label class="field-label" for="setting-${id}">${kind === "text" ? "Text" : "Code"}</label>`), `${id}: its label is its declaration's label`);
       const part = value ?? "theme-default";
       const option = elementsOf(out, `${id}#${part}`)[0]!;
       assert.match(option, /^<option\b/, `${id}#${part} is an option`);

@@ -74,8 +74,8 @@ const resetButton = (out: string) => /<div class="cluster" data-item="alignment\
 test("item 75b: a section's head reset is drawn in the section head with its mark and label, and only when there is work", async () => {
   const { form } = await loaded({ align: { visuals: true } });
   const out = render(form);
-  const head = /<div class="sec-head">([\s\S]*?)<span class="sec-scope/.exec(out)?.[1] ?? "";
-  assert.match(head, /<div class="cluster" data-item="alignment\.reset"><button type="button" class="button button-ghost">Reset to Defaults<\/button><\/div>/, "the reset sits in the section head beside the title, under its mark");
+  const head = /<div class="sec-head">([\s\S]*?)<div class="sec-body/.exec(out)?.[1] ?? "";
+  assert.match(head, /<div class="cluster" data-item="alignment\.reset"><button type="button" class="button button-ghost">Reset to Defaults<\/button><\/div>/, "the reset sits in the section head, at its end, under its mark");
   assert.match(head, /<h3 class="sec-title"/, "the title stays in the head");
   assert.doesNotMatch(resetButton(out)[1] ?? "", /disabled/, "a setting is away from its default: the head reset has work");
   assert.deepEqual(sectionResetProblems("alignment", headPage(["alignment.visuals"]), out), []);

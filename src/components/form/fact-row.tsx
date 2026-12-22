@@ -24,26 +24,30 @@ export function FactRow(props: FactRowProps) {
   // The page's read failed: its banner says so, and the fact adds nothing (no line, no error of its own).
   const quiet = () => page?.failed?.() === true;
   return (
-    <div class="field row-fact" data-row={id} data-item={id} aria-busy={fact.loading() && !quiet() ? "true" : undefined}>
-      <span class="field-label">{fact.decl.label}</span>
-      <Show when={props.hint}>
-        <span class="field-hint row-hint">{props.hint}</span>
-      </Show>
-      <span class="fact-value">
-        <Switch fallback={fact.text() ?? "\u00a0"}>
-          <Match when={waiting() || quiet()}>{"\u00a0"}</Match>
-          <Match when={fact.loading()}>
-            <span class="field-hint row-loading">Reading…</span>
-          </Match>
-          <Match when={fact.error()}>
-            {(err) => (
-              <span class="field-error" role="alert">
-                {err()}
-              </span>
-            )}
-          </Match>
-        </Switch>
-      </span>
+    <div class="field set-row row-fact" data-row={id} data-item={id} aria-busy={fact.loading() && !quiet() ? "true" : undefined}>
+      <div class="set-row-text">
+        <span class="field-label">{fact.decl.label}</span>
+        <Show when={props.hint}>
+          <span class="field-hint row-hint">{props.hint}</span>
+        </Show>
+      </div>
+      <div class="set-row-control">
+        <span class="fact-value">
+          <Switch fallback={fact.text() ?? "\u00a0"}>
+            <Match when={waiting() || quiet()}>{"\u00a0"}</Match>
+            <Match when={fact.loading()}>
+              <span class="field-hint row-loading">Reading…</span>
+            </Match>
+            <Match when={fact.error()}>
+              {(err) => (
+                <span class="field-error" role="alert">
+                  {err()}
+                </span>
+              )}
+            </Match>
+          </Switch>
+        </span>
+      </div>
     </div>
   );
 }

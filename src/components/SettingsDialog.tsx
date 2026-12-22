@@ -433,7 +433,9 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     };
     const scrollTo = (el: HTMLElement, focus: () => void) => {
       requestAnimationFrame(() => {
-        panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+        // A row laid out by its parent (display: contents) has no box of its own: its first part that has one stands for it.
+        const box = el.getClientRects().length > 0 ? el : ([...el.querySelectorAll<HTMLElement>("*")].find((x) => x.getClientRects().length > 0) ?? el);
+        panel.scrollTop += box.getBoundingClientRect().top - panel.getBoundingClientRect().top;
         focus();
       });
     };

@@ -2011,7 +2011,7 @@ test("item 67: a select row draws the view's choices as <option>s (marked, selec
   const field = form.field("alignment.style");
   const copy = { choicesFrom: "offers", as: "select" } as const;
   const d = domOf(() => choiceFrom.ChoiceFromRow({ field, copy, page: page([form]) }));
-  assert.equal(d.mark("alignment.style", "fieldset").tag, "fieldset");
+  assert.equal(d.mark("alignment.style", "div").tag, "div");
   const options = d.options(d.one("select"));
   assert.deepEqual(
     options.map((o) => [o.value, o.mark, o.text, o.selected]),

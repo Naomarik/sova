@@ -646,12 +646,12 @@ describe("fact row", () => {
     loading: over.loading ?? (() => false),
     error: over.error ?? (() => null),
   });
-  // The value slot is structural: the fact row draws its label, its optional hint, then its one value slot as the
-  // last element child, in every state; the height check compares the row frame around that slot.
+  // The value slot is structural: the fact row draws its words (label, optional hint), then its control cell holding
+  // the one value slot, in every state; the height check compares the row frame around that slot.
   const valueSlot = (d: ReturnType<typeof domOf>) => {
     const row = d.mark("memory.how-it-works");
     const elements = row.children.filter((c) => c.tag !== "#text");
-    const slot = elements[elements.length - 1]!;
+    const slot = elements[elements.length - 1]!.children.filter((c) => c.tag !== "#text")[0]!;
     assert.equal(slot.tag, "span", "the value slot is a span");
     return slot;
   };
@@ -1074,7 +1074,7 @@ test("item 24: a choice row drawn as a select lists its choices as <option>s mar
   const form = await formWith(128);
   const field = form.field(ID) as never;
   const d = domOf(() => selectRow.ChoiceOutsideRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
-  const root = d.mark(ID, "fieldset");
+  const root = d.mark(ID, "div");
   assert.equal(d.attr(root, "data-item"), ID);
   assert.equal(d.byAttr("type", "radio").length, 0, "a select row draws no radio cards");
   const options = optionList(d);
@@ -1163,7 +1163,7 @@ test("item 24: R1 reads the screen's values export by name (R1Parts.values) and 
   // Without the values prop the outside hint's placeholders throw, naming the setting and placeholder.
   assert.throws(
     () => html(() => screen.PageView({ page, forms: [form], words: screen.words, rowDrawers: screen.rowDrawers } as never)),
-    /settings kit: memory\.size-uniichat's outside label needs a value for \{range\}: pass values/,
+    /settings kit: memory\.size-uniichat's outside (?:label|hint) needs a value for \{range\}: pass values/,
   );
 });
 

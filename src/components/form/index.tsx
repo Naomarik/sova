@@ -36,12 +36,17 @@ interface FieldProps {
   describedBy?: string;
   class?: string;
   id?: string;
+  /**
+   * Drawn as a Settings row (SettingsDialog.css, .set-row): the label and its lines on the left, the control at the
+   * right. `short`: a control as wide as itself (a number). `wide`: the control on its own line under the words.
+   */
+  row?: "column" | "short" | "wide";
 }
 
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "afterItem", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "afterItem", "describedBy", "class", "id", "row"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
@@ -60,26 +65,29 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
       return [p.describedBy, hint() && `${id}-hint`, problem() && `${id}-error`, max() !== null && `${id}-count`].filter(Boolean).join(" ") || undefined;
     },
   };
-  return (
-    <div class={cls("field", p.class)}>
-      {p.labelExtra !== undefined ? (
-        <div class="cluster">
-          <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
-            {p.label}
-          </label>
-          {p.labelExtra}
-        </div>
-      ) : (
+  const label = () =>
+    p.labelExtra !== undefined ? (
+      <div class="cluster">
         <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
           {p.label}
         </label>
-      )}
-      <Show when={p.afterClass} fallback={p.control(aria)}>
-        <div class={p.afterClass} data-item={p.afterItem}>
-          {p.control(aria)}
-          {p.after}
-        </div>
-      </Show>
+        {p.labelExtra}
+      </div>
+    ) : (
+      <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
+        {p.label}
+      </label>
+    );
+  const control = () => (
+    <Show when={p.afterClass} fallback={p.control(aria)}>
+      <div class={p.afterClass} data-item={p.afterItem}>
+        {p.control(aria)}
+        {p.after}
+      </div>
+    </Show>
+  );
+  const lines = () => (
+    <>
       <Show when={hint()}>
         <span class="field-hint" id={`${id}-hint`}>
           {hint()}
@@ -97,6 +105,23 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
           </span>
         )}
       </Show>
+    </>
+  );
+  if (p.row !== undefined)
+    return (
+      <div class={cls("field set-row", p.row !== "column" && `set-row-${p.row}`, p.class)}>
+        <div class="set-row-text">
+          {label()}
+          {lines()}
+        </div>
+        <div class="set-row-control">{control()}</div>
+      </div>
+    );
+  return (
+    <div class={cls("field", p.class)}>
+      {label()}
+      {control()}
+      {lines()}
     </div>
   );
 }

@@ -24,7 +24,7 @@ import { clearActionConfirms, clearActionErrors, PARTIAL_SAVE_SENTENCE, partialS
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
-import { ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading, SectionTitleScope, SwitchRow, TextRow } from "./rows";
 import { followField } from "./follow-field";
 
 export type { OfferRead } from "../../../shared/settings-kit";
@@ -283,6 +283,43 @@ function RowFor(props: {
   }
 }
 
+/** The place words a section's head already says, so a group inside it never repeats them. */
+function sectionWord(view: PageViewProps<any>, sectionId: string): string | undefined {
+  const s = view.page.sections.find((x) => x.id === sectionId);
+  return s?.title ? pageWhereTag(view, sectionWhere(s.items as readonly PageItem<Screen>[], pageSyncing(view), (id) => pageDecl(view, id)))?.word : undefined;
+}
+
+/**
+ * Whether an item is a plain row (SettingsDialog.css, .set-list): every setting row but choice cards, a fact, and a
+ * model with its thinking. Everything else (cards, groups, editors, views, buttons) is a block of its own.
+ */
+function isListed(item: PageItem<Screen>, view: PageViewProps<any>): boolean {
+  if ("fact" in item || "modelThinking" in item) return true;
+  if (!("row" in item)) return false;
+  const decl = pageDecl(view, item.row) as { kind?: string } | undefined;
+  return decl?.kind !== "choice" || (item.copy as { as?: string } | undefined)?.as === "select";
+}
+
+/** A section's, group's or fold's items: each run of plain rows in one bordered list, the rest as they are. */
+function Items(props: { items: readonly PageItem<Screen>[]; view: PageViewProps<Screen>; sectionId: string; path: (index: number) => string }): JSX.Element {
+  const runs: { list: boolean; items: { item: PageItem<Screen>; path: string }[] }[] = [];
+  props.items.forEach((item, i) => {
+    const list = isListed(item, props.view);
+    const last = runs.at(-1);
+    const entry = { item, path: props.path(i) };
+    if (last && last.list && list) last.items.push(entry);
+    else runs.push({ list, items: [entry] });
+  });
+  return (
+    <For each={runs}>
+      {(run) => {
+        const drawn = <For each={run.items}>{(x) => <Item item={x.item} view={props.view} sectionId={props.sectionId} path={x.path} />}</For>;
+        return run.list ? <div class="set-list">{drawn}</div> : drawn;
+      }}
+    </For>
+  );
+}
+
 function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<S>; sectionId: string; path: string }): JSX.Element {
   const item = props.item as PageItem<Screen>;
   const forms = props.view.forms;
@@ -338,8 +375,8 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
         items={item.items as readonly unknown[]}
         sectionId={props.sectionId}
         path={props.path}
-        where={where?.word}
-        renderItems={(items, prefix) => <For each={items as readonly PageItem<Screen>[]}>{(inner, j) => <Item item={inner} view={props.view as PageViewProps<Screen>} sectionId={props.sectionId} path={`${prefix}.${j()}`} />}</For>}
+        where={where?.word === sectionWord(props.view, props.sectionId) ? undefined : where?.word}
+        renderItems={(items, prefix) => <Items items={items as readonly PageItem<Screen>[]} view={props.view as PageViewProps<Screen>} sectionId={props.sectionId} path={(j) => `${prefix}.${j}`} />}
       />,
     );
   }
@@ -488,7 +525,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
                 )
               : undefined
           }
-          renderItems={(items, prefix) => <For each={items as readonly PageItem<Screen>[]}>{(it, i) => <Item item={it} view={view} sectionId={s.id} path={`${prefix}/${i()}`} />}</For>}
+          renderItems={(items, prefix) => <Items items={items as readonly PageItem<Screen>[]} view={view} sectionId={s.id} path={(i) => `${prefix}/${i}`} />}
           prefix={s.id}
         />
       </Show>
@@ -505,31 +542,23 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
       <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
         <Show when={s.title || props.line || s.reset}>
           <div class="sec-head">
-            <Show
-              when={props.line}
-              fallback={
-                <div class="cluster">
-                  {s.title ? title(s.title) : null}
-                  {headReset()}
-                </div>
-              }
-            >
-              {(line) => (
-                <div class="cluster">
-                  <Show when={s.title}>{(t) => title(t())}</Show>
-                  <ReadLine screen={screen} loading={line()()} />
-                  {headReset()}
-                </div>
-              )}
-            </Show>
-            <span class="sec-scope scope" data-when="">
-              {where()?.word}
-            </span>
+            <div class="cluster">
+              {s.title ? title(s.title) : null}
+              <Show when={props.line}>{(line) => <ReadLine screen={screen} loading={line()()} />}</Show>
+            </div>
+            <div class="sec-head-end">
+              <span class="sec-scope scope" data-when="">
+                {where()?.word}
+              </span>
+              {headReset()}
+            </div>
           </div>
         </Show>
         <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
         <div class="sec-body stack-5">
-          <For each={s.items}>{(item, i) => <Item item={item as PageItem<Screen>} view={view} sectionId={s.id} path={`${s.id}/${i()}`} />}</For>
+          <SectionTitleScope title={s.title}>
+            <Items items={s.items as readonly PageItem<Screen>[]} view={view} sectionId={s.id} path={(i) => `${s.id}/${i}`} />
+          </SectionTitleScope>
         </div>
       </section>
     </Show>

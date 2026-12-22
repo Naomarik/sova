@@ -167,7 +167,7 @@ function UnlimitedNumberRowFor(props: RowDrawerProps): JSX.Element {
   };
   const body = () => (
     <div class="row-number" data-item={id} title={copy?.title} aria-busy={rowBusy(field)}>
-      <NumberField {...(box as unknown as TextFieldProps)} />
+      <NumberField {...(box as unknown as TextFieldProps)} row="short" inputClass="input-num" />
       <WhyLine field={field} fid={fid} />
       <AtOnceLines field={field} fid={fid} />
     </div>

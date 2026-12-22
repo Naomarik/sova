@@ -515,8 +515,8 @@ test("PinSelect is a kit choice row over accounts.pool-logins: same options and 
   const html = renderToString((() => createComponent(rows.PinSelect as never, { l: poolLogin, name: "Free One" } as never)) as never).replace(/ data-hk="[^"]*"/g, "");
   assert.match(html, /<span data-item="accounts\.pool-logins" aria-labelledby="pool-pin-title-p-free">/);
   assert.match(html, /Always give to/);
-  assert.match(html, /<fieldset class="field row-choice row-select"/);
-  assert.match(html, /<legend class="field-label">Always give Free One of a@example\.com to<\/legend>/);
+  assert.match(html, /<div class="field set-row row-select"/);
+  assert.match(html, /<label class="field-label" for="[^"]+">Always give Free One of a@example\.com to<\/label>/);
   const options = [...html.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
   assert.deepEqual(options, ["No pin", "Pin to This device", "Pin to Laptop"], "the same options and words as today's select");
   const binding = rowsGraph.pinPart(props, live, poolLogin, "Free One");

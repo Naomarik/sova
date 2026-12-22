@@ -1,0 +1,2 @@
+/* Settings → Summaries: the summary line's problem, inside its model's row. */
+.summary-issue { padding: 0 var(--space-3) var(--space-3); }

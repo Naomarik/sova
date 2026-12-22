@@ -21,15 +21,17 @@ import {
 import { PAGE, SUMMARIES_WORKER_WORDS } from "../lib/settings-pages/summaries";
 import { FALLBACK_SWITCH, SUMMARY_FALLBACK_PART, SUMMARY_PRIMARY_PART } from "../lib/settings-forms/summaries";
 import { summarizerIssue } from "../lib/summarizer-form";
-import { copyText, home } from "../lib/ui-state";
+import { home } from "../lib/ui-state";
 import { PageView, type FormWords, type MultiFormWords, type OfferRead } from "./form/page";
 import { rowBusy, SwitchRow } from "./form/rows";
 import { ButtonRow } from "./form/button-row";
 import { ModelWorkerBackgroundRow as ModelWorkerRow, MODEL_WORKER_BACKGROUND_DRAWER as MODEL_WORKER_ROW_DRAWER } from "./form/model-worker-background";
 import { FACT_ROW_DRAWER } from "./form/fact-row";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
-import { Banner, CopyButton } from "./ui";
+import { StoredIn } from "./form/stored-in";
+import { Banner } from "./ui";
 import { sentence } from "../lib/sentence";
+import "./SummariesSettings.css";
 
 /** The screen's live offer read (Kit item 107): the shared model list's failure and the read again Check Again runs. */
 export const SUMMARIES_OFFER: OfferRead = summariesOffer;
@@ -69,18 +71,18 @@ const titlesPath = (): string => {
 /** The two section intros (SUM-001, SUM-015) and the policy marker: static, no form state. */
 const SummaryIntro = () => (
   <>
-    <p class="settings-intro" data-item="frame:summaries#intro">
+    <p class="sec-lead" data-item="frame:summaries#intro">
       A small model writes the line under each session's title as the session goes. Pick it, and a fallback for when it
       can't run. A change applies to sessions started afterwards, here and in pi in the terminal.
     </p>
-    <p class="settings-intro" data-item="frame:summaries#intro">
+    <p class="sec-lead" data-item="frame:summaries#intro">
       This model also writes the merge queue's branch summaries.
     </p>
   </>
 );
 
 const TitlesIntro = () => (
-  <p class="settings-intro" data-item="frame:summaries#intro">
+  <p class="sec-lead" data-item="frame:summaries#intro">
     A small model can name each session from what it became. The pencil on a section's heading names its unnamed sessions
     now; the switch below names new ones as they settle.
   </p>
@@ -105,12 +107,15 @@ const SUMMARY_LINE_ROW_COPY: RowCopy<SummarizerChoice> = {
  * "Fallback" is drawn once visibly (Kit 164; master Summary line's fallback SlotRow has no visible label). */
 const SUMMARY_LINE_FALLBACK_ROW_COPY: RowCopy<SummarizerChoice> = { ...SUMMARY_LINE_ROW_COPY, hideLabel: true };
 
+/** What a missing fallback means (SUM-011), under the switch while it is off. */
+const SUMMARY_NO_FALLBACK = "No fallback: when the primary can't run, the line isn't updated until it can.";
+
 /** One row's problem line (SUM-012), from summarizer-form.ts's own rules. */
 function SummaryIssue(props: { slot: "Primary" | "Fallback"; issue: { tone: string; text: string } | null }) {
   return (
     <Show when={props.issue}>
       {(i) => (
-        <p class={`settings-delegate-issue settings-delegate-issue-${i().tone}`} role="group" aria-label={props.slot} data-item="summaries.line-models#row-problems">
+        <p class={`summary-issue settings-delegate-issue settings-delegate-issue-${i().tone}`} role="group" aria-label={props.slot} data-item="summaries.line-models#row-problems">
           {i().text}
         </p>
       )}
@@ -140,61 +145,69 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
   const issue = (choice: SummarizerChoice | null | undefined, primary: SummarizerChoice | null) =>
     choice ? summarizerIssue(options(), policy(), choice, primary) : null;
   return (
-    <fieldset class="field settings-delegate-profile" data-item="summaries.line-models" aria-busy={rowBusy(field)}>
+    <fieldset class="editor" data-item="summaries.line-models" aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">Summary line</legend>
-      <Show when={builtIn()}>
-        <span class="field-hint" data-item="summaries.line-models#built-in">
-          These are the built-in models.
-        </span>
-      </Show>
-      <Show when={info()?.unreadable}>
-        {(reason) => (
-          <div data-item="summaries.line-models#unreadable">
+      <div class="set-stack">
+        <Show when={builtIn()}>
+          <span class="field-hint" data-item="summaries.line-models#built-in">
+            These are the built-in models.
+          </span>
+        </Show>
+        <Show when={info()?.unreadable}>
+          {(reason) => (
+            <div data-item="summaries.line-models#unreadable">
+              <Banner
+                tone="error"
+                title="The summary settings file can't be read."
+                body={`${sentence(reason())} Sessions use the built-in models until it's fixed, and saving here is off so the file isn't overwritten.`}
+              />
+            </div>
+          )}
+        </Show>
+        <Show when={(info()?.beyond ?? 0) > 0}>
+          <div data-item="summaries.line-models#beyond">
             <Banner
-              tone="error"
-              title="The summary settings file can't be read."
-              body={`${sentence(reason())} Sessions use the built-in models until it's fixed, and saving here is off so the file isn't overwritten.`}
+              tone="info"
+              title={`Your file lists ${info()!.beyond} more ${info()!.beyond === 1 ? "model" : "models"} after these 2.`}
+              body="They still run in order. A change here keeps only the 2 shown."
             />
           </div>
-        )}
-      </Show>
-      <Show when={(info()?.beyond ?? 0) > 0}>
-        <div data-item="summaries.line-models#beyond">
-          <Banner
-            tone="info"
-            title={`Your file lists ${info()!.beyond} more ${info()!.beyond === 1 ? "model" : "models"} after these 2.`}
-            body="They still run in order. A change here keeps only the 2 shown."
-          />
-        </div>
-      </Show>
-      <Show when={optionsLoadingNow()}>
-        <p class="settings-intro" role="status" data-item="summaries.line-models#checking">
-          Checking which models each backend offers…
-        </p>
-      </Show>
-      <Show when={draft()}>
-        {(d) => (
-          <>
-            <ModelWorkerRow field={primaryPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
-            <SummaryIssue slot="Primary" issue={issue(d().primary, null)} />
-            <SwitchRow field={form.part("summaries.line-models", FALLBACK_SWITCH)} />
-            <Show when={d().fallback} fallback={<p class="field-hint">No fallback: when the primary can't run, the line isn't updated until it can.</p>}>
-              {(fallback) => (
-                <>
-                  <ModelWorkerRow field={fallbackPart} copy={SUMMARY_LINE_FALLBACK_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
-                  <SummaryIssue slot="Fallback" issue={issue(fallback(), d().primary)} />
-                </>
-              )}
-            </Show>
-            <p class="settings-delegate-file" data-item="frame:summaries#stored-in">
-              Stored in <code>{path()}</code>, shared with pi in the terminal. Its other settings stay as they are.{" "}
-              <Show when={field.form.loaded() && !field.form.saving()}>
-                <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} />
-              </Show>
-            </p>
-          </>
-        )}
-      </Show>
+        </Show>
+        <Show when={optionsLoadingNow()}>
+          <p class="sec-lead" role="status" data-item="summaries.line-models#checking">
+            Checking which models each backend offers…
+          </p>
+        </Show>
+        <Show when={draft()}>
+          {(d) => (
+            <>
+              <div class="set-list">
+                <div>
+                  <ModelWorkerRow field={primaryPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
+                  <SummaryIssue slot="Primary" issue={issue(d().primary, null)} />
+                </div>
+                <div>
+                  <SwitchRow field={form.part("summaries.line-models", FALLBACK_SWITCH)} copy={d().fallback ? undefined : { hint: SUMMARY_NO_FALLBACK }} />
+                  <Show when={d().fallback}>
+                    {(fallback) => (
+                      <>
+                        <ModelWorkerRow field={fallbackPart} copy={SUMMARY_LINE_FALLBACK_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
+                        <SummaryIssue slot="Fallback" issue={issue(fallback(), d().primary)} />
+                      </>
+                    )}
+                  </Show>
+                </div>
+              </div>
+              <StoredIn
+                screen="summaries"
+                path={path()}
+                after=", shared with pi in the terminal. Its other settings stay as they are."
+                canCopy={field.form.loaded() && !field.form.saving()}
+              />
+            </>
+          )}
+        </Show>
+      </div>
     </fieldset>
   );
 }
@@ -237,13 +250,11 @@ export function screenOver(forms: readonly FormBinding<any>[], liveAction?: Acti
       return (
         <Show when={titlesLoaded()}>
           <div class="field" data-item="summaries.shorten-titles#block">
-            <div>
-              <ButtonRow
-                action={shortenButtonBinding(action())}
-                size="sm"
-                label={running() ? shorteningLabel(shorteningNow() || count() || 0) : "Shorten Long Titles"}
-              />
-            </div>
+            <ButtonRow
+              action={shortenButtonBinding(action())}
+              size="sm"
+              label={running() ? shorteningLabel(shorteningNow() || count() || 0) : "Shorten Long Titles"}
+            />
             <Show when={failure()}>
               {(e) => (
                 <div data-item="summaries.shorten-titles#failed">
@@ -262,12 +273,12 @@ export function screenOver(forms: readonly FormBinding<any>[], liveAction?: Acti
     ),
     "stored-in": () => (
       <Show when={titlesInfoNow() !== null}>
-        <p class="settings-delegate-file" data-item="frame:summaries#stored-in">
-          Stored in <code>{titlesPath()}</code>. Each host names its own sessions with its own settings.{" "}
-          <Show when={titles().loaded() && !titles().saving()}>
-            <CopyButton label="Copy Path" text={titlesPath} onCopy={(t) => copyText(t, "Copied the path.")} />
-          </Show>
-        </p>
+        <StoredIn
+          screen="summaries"
+          path={titlesPath()}
+          after=". Each host names its own sessions with its own settings."
+          canCopy={titles().loaded() && !titles().saving()}
+        />
       </Show>
     ),
   };

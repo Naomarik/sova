@@ -143,7 +143,7 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
         <input
           ref={(el) => {
             inputs[u] = el;
-            radios.ref(option)(el);
+            radios.ref(() => option)(el);
           }}
           type="radio"
           name={`${fid}-choice`}

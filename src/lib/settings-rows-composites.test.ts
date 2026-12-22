@@ -1774,7 +1774,7 @@ describe("composite choice (item 47)", () => {
     const radios = cc.compositeRadios(field);
     const inputs = cards.map((option) => {
       const el = { checked: option.is(field.value()) };
-      radios.ref(option)(el);
+      radios.ref(() => option)(el);
       return el;
     });
     // The browser marks the pressed radio and unmarks the rest before the change event.

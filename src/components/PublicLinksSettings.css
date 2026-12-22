@@ -11,13 +11,14 @@
 .settings-modal .stack-2 > .opens-at-install { align-self: flex-start; }
 .public-links-resync { margin-top: var(--space-2); }
 .settings-modal .public-links-found:empty { display: none; }
-/* An address needs the row's width: folded, its state and Verify Address stand under it. */
+/* An address needs the row's width: its state and Verify Address stand under it, and beside it only where there is room for both. */
+.settings-modal .form-row.public-links-address > .form-row-control { justify-content: space-between; }
+@container form (width >= 768px) {
+  .settings-modal .form-row.public-links-address { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: var(--space-1); }
+}
 @container form (width < 480px) {
   /* What a step needs stands under its name in every step, whatever the name's length. */
   .public-links-steps .form-row-text > .cluster { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
   /* Alone on its line, the quiet button's words start where the command does. */
   .settings-modal .opens-at-cloudflared .button-ghost { margin-inline-start: calc(var(--space-3) * -1); }
-  .settings-modal .public-links-address > .form-row-text { display: flex; }
-  .settings-modal .public-links-address:has(.row-button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
-  .settings-modal .public-links-address:has(.row-button) > .form-row-control { grid-area: 2 / 1; justify-content: space-between; }
 }

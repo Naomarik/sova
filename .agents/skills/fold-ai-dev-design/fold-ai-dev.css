@@ -1982,10 +1982,13 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   .form-row-short > .form-row-text > :first-child { grid-column: 1; }
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
   .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
-  /* A thing's name and its one quiet line stay together beside its button, or the controls a row that opens keeps in
-     reach; more words than that take the width under. */
-  .form-row-short:is(:not(.open-row-head):has(> .form-row-control .button), .open-row-head:has(> .open-row-control > .form-row-end)):not(:has(.input-num, > .form-row-text > :nth-child(3))) > .form-row-text { display: flex; }
-  .form-row-short:is(:not(.open-row-head):has(> .form-row-control .button), .open-row-head:has(> .open-row-control > .form-row-end)):not(:has(.input-num, .confirm, > .form-row-text > :nth-child(3))) { padding-bottom: var(--space-1); }
+  /* Small buttons stay beside a thing's name and quiet line while those fit on their lines; words that need the room take
+     the width, and the buttons the next line. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 auto; max-width: 100%; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
+  /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */
+  .form-row-short.open-row-head:has(> .open-row-control > .form-row-end) > .form-row-text { display: flex; }
   /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and
      the box share one cell, and a float the box's size keeps its place: a hint too wide for what is left goes below. */
   .form-row-short:has(> .form-row-control .input-num) { grid-template-columns: minmax(0, 1fr); --form-short: 7.5rem; }

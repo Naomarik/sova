@@ -298,6 +298,7 @@ export const FORM = {
     ['.open-row / .open-row-head / .open-row-toggle / .open-row-control', 'A row that opens', '`.is-open` while open. The toggle is the label\'s button; its target is the whole row'],
     ['.open-row-value / .open-row-action / .open-row-chevron / .open-row-body', 'Its value while closed, its one button, its chevron, its contents', 'The contents grow inside the same row. A control that stays in reach goes in a `.form-row-end` before the chevron'],
     ['.form-switch', 'A switch\'s row', 'The whole row is the target'],
+    ['.form-switch-bare', 'Added to `.form-switch`: the switch alone', 'For one named by its row or its column. Its words are `visually-hidden`, and it keeps a 44px press area'],
     ['.form-checks', 'Checkboxes side by side', 'Wraps; `--space-5` between them, `--space-2` from a box to its label'],
     ['.form-number / .input-num', 'A number\'s line and its box', 'Box 7.5rem'],
     ['.form-actions', 'Buttons under a block', 'Left edge, `--space-2` apart, wraps'],
@@ -428,7 +429,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | A search finds nothing | \`.form-empty\` in place of the lists, naming what was typed: "No commands match “teleport”." |
 | The whole form couldn't be read | A \`.banner\` inside \`.form\`, with Try Again in its \`.banner-action\`. Leave out the sections whose values are missing |
 | The whole form couldn't be saved | A \`.banner\` above the first section, or at the form's end when a save bar that is always in view already names the failure |`],
-    ['Narrow', `A form asks its own width, never the window's: \`@container form (width < 480px)\`. Below that, a \`.form-row\` puts its control under its words at full width. Switches and numbers stay on the label's line. So do buttons, until the words need the room; then they take the next line. Long names and paths wrap, and nothing scrolls sideways.
+    ['Narrow', `A form asks its own width, never the window's: \`@container form (width < 480px)\`. Below that, a \`.form-row\` puts its control under its words at full width. Switches and numbers stay on the label's line. So do buttons, until the words need the room; then they take the next line. A hint that fits stays under its label, beside the control. A longer one takes the row's width under both. Beside a button, a thing's name and its one quiet line stay together and wrap next to it. Long names and paths wrap, and nothing scrolls sideways.
 
 Without a \`.form\` around it, a row never stacks, and nothing reports it.`],
     ['Wrong and right', WRONG_RIGHT],

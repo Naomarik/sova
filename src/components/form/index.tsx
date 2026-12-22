@@ -325,7 +325,7 @@ export function Choice(props: {
 }) {
   const name = createUniqueId();
   return (
-    <div role="radiogroup" aria-label={props.label} aria-labelledby={props.labelledBy} class={props.class}>
+    <div role="radiogroup" aria-label={props.label} aria-labelledby={props.labelledBy} class={cls(props.cards && "choices", props.class) || undefined}>
       <For each={props.options}>
         {(o) => {
           const input = <input type="radio" name={name} value={o.value} checked={props.value === o.value} disabled={props.disabled} onChange={() => props.onChange(o.value)} />;
@@ -337,11 +337,12 @@ export function Choice(props: {
                   label={<span>{o.label}<Show when={o.hint}><span class="field-hint"> · {o.hint}</span></Show></span>} />
               }
             >
-              <label class="mq-choice">
+              <label class="choice">
                 {input}
-                <span>
-                  <strong>{o.label}</strong>
-                  <span class="text-caption mq-choice-desc">{o.hint}</span>
+                <span class="toggle-box" aria-hidden="true" />
+                <span class="choice-text">
+                  <span class="choice-title">{o.label}</span>
+                  <Show when={o.hint}><span class="choice-desc">{o.hint}</span></Show>
                 </span>
               </label>
             </Show>

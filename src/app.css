@@ -2000,12 +2000,6 @@ dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: v
   .mq-run-steps { column-gap: var(--space-2); }
 }
 
-/* A choice row: a radio and its words, the whole row the target. */
-.mq-choice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border: 1.5px solid var(--color-border); border-radius: var(--r-md); cursor: pointer; min-height: var(--tap-min); }
-.mq-choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-tint); }
-.mq-choice input { margin-top: 3px; accent-color: var(--color-accent); }
-.mq-choice > span { display: grid; gap: var(--space-1); }
-.mq-choice-desc { color: var(--color-ink-2); }
 /* Land ▾: the menu's panel sits after its trigger inside the split, so the trigger isn't :last-child;
    give it back the split's closing edge. */
 .wt-queue-split > .button[aria-haspopup="menu"] {

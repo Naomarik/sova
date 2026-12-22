@@ -1810,7 +1810,7 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .choice-text:has(> .choice-tags) { flex-flow: row wrap; align-items: center; column-gap: var(--space-2); }
 .choice-text:has(> .choice-tags) > .choice-desc { flex-basis: 100%; }
 .choice-text > .choice-tags { gap: var(--space-1); }
-.choice-title { font-weight: var(--fw-medium); }
+.choice-title { font-weight: var(--fw-medium); color: var(--color-ink); }
 .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
 .choice-group { display: grid; gap: var(--space-2); }
 .choice-group:not(:first-child) { margin-top: var(--space-2); }

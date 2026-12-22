@@ -113,6 +113,7 @@ function WorkerPicker(props: {
         aria-invalid={invalid()}
         describedBy={props.describedBy}
         label="Backend"
+        hideLabel
         value={choice().backend}
         options={backends()}
         disabled={off().disabled}
@@ -133,8 +134,10 @@ function WorkerPicker(props: {
         aria-invalid={invalid()}
         describedBy={props.describedBy}
         label="Model"
+        hideLabel
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
+        title={model() || undefined}
         value={model()}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
@@ -159,6 +162,7 @@ function WorkerPicker(props: {
           aria-invalid={invalid()}
           describedBy={props.describedBy}
           label="Effort"
+          hideLabel
           value={choice().effort}
           disabled={off().ariaDisabled !== "true" && (off().disabled || !model())}
           aria-disabled={off().ariaDisabled === "true" || off().disabled || !model() ? "true" : undefined}

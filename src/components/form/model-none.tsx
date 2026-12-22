@@ -55,6 +55,7 @@ function NoneHead(props: NoneHeadProps): ReturnType<NonNullable<NoneSupport["Hea
         <label class="toggle toggle-switch spread" data-item={`${id}#none`}>
           <span class="toggle-text">
             <span class="toggle-title">{none.label}</span>
+            {props.changed}
           </span>
           <input
             type="checkbox"

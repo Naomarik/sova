@@ -23,6 +23,7 @@ import { Select } from "./index";
 import { ensureModelCatalogue } from "./model-catalog";
 import { ChangedMark, changedId, controlOff, readingId, RowLines, rowBusy, rowWhy, WhyLine, type LinesCopy } from "./rows";
 import { followBindings } from "./follow-field";
+import "./model-row.css";
 
 export interface ModelGroup {
   provider: string;
@@ -86,8 +87,9 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
   const none = () => levels().length <= 1;
   return (
     <div class="row-model-thinking">
-      <div class="field settings-field" data-item={mid} aria-busy={rowBusy(model)}>
+      <div data-item={mid} aria-busy={rowBusy(model)}>
         <Select
+          row="column"
           id={mfid}
           label={model.decl.label}
           labelExtra={
@@ -100,6 +102,7 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
           errorMark={`${mid}#problems`}
           describedBy={described(model, mfid, mWhy)}
           selectClass="text-mono"
+          title={ref() || undefined}
           value={ref()}
           disabled={mOff().disabled}
           aria-disabled={mOff().ariaDisabled}
@@ -129,8 +132,9 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
         </Select>
         <WhyLine field={model} fid={mfid} />
       </div>
-      <div class="field settings-field" data-item={tid} aria-busy={rowBusy(thinking)}>
+      <div data-item={tid} aria-busy={rowBusy(thinking)}>
         <Select
+          row="column"
           id={tfid}
           label={thinking.decl.label}
           labelExtra={

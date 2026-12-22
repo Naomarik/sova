@@ -1,0 +1,51 @@
+/* Settings kit: every model row's look, whatever screen draws it (model-row-shell.tsx). One block: its name, then a
+   none control where it may hold none, its pickers, and what they have to say. The selects show their values, so a
+   worker's and a pick's names are read aloud only (§chat.subagent-profiles/editor-rows); a ref row's are its labels. */
+
+.settings-modal .row-model {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* The name and its Changed word share a line; everything else takes the whole width under them. */
+.settings-modal .row-model > :not(legend, .row-changed) { grid-column: 1 / -1; }
+.settings-modal .row-model > .row-changed { justify-self: start; }
+/* A row that may hold none draws nothing until it is read, so it takes no place either. */
+.settings-modal .row-model:has(> legend.visually-hidden):not(:has(.picker-grid, .row-none, .banner, .field-error)) { display: none; }
+.settings-modal .set-list .row-model:not([data-picker="ref"]) { padding: var(--row-model-pad, var(--space-2) var(--space-3) var(--space-3)); }
+/* Floated, the legend is an ordinary child of the fieldset: inside its padding and in its gaps, never on its edge. */
+.settings-modal .row-model > legend { float: inline-start; padding: 0; margin: 0; }
+.settings-modal .row-model > .field-label,
+.settings-modal .row-model .row-none .toggle-title { font-size: var(--fs-body); font-weight: var(--fw-medium); }
+.settings-modal .row-model .row-none .field-hint { margin: 0; }
+/* No words, no line: a hint holding nothing would still take the block's gap. */
+.settings-modal .row-model > .row-hint:not(:has([data-item])) { display: none; }
+
+/* A worker's Backend, Model and Effort, or a pick's Provider, Model and Thinking: one line, the same three columns on
+   every row, so a row without an effort still ends its model where the next row does. */
+.settings-modal .row-model .picker-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 2.5fr);
+  gap: var(--space-2);
+}
+.settings-modal .row-model .picker-grid .select { text-overflow: ellipsis; }
+
+/* A model ref, with or without its effort (model-thinking.tsx: over two settings): a labelled row each, on the settings rows' own columns. */
+.settings-modal .row-model[data-picker="ref"] .picker-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.settings-modal .row-model[data-picker="ref"] { gap: 0; }
+.settings-modal .row-model-thinking > * + *,
+.settings-modal .row-model[data-picker="ref"] .picker-grid > .set-row + .set-row { border-top: var(--stroke-thin) solid var(--color-border); }
+
+/* A narrow panel: the backend on its own line, then the model with its effort. */
+@container settings-panel (max-width: 479px) {
+  .settings-modal .row-model:not([data-picker="ref"]) .picker-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
+  /* A pick's third is a sentence ("Model default"), not a level. */
+  .settings-modal .row-model[data-picker="pick"] .picker-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .settings-modal .row-model:not([data-picker="ref"]) .picker-grid > :first-child,
+  .settings-modal .row-model:not([data-picker="ref"]) .picker-grid > :nth-child(2):last-child { grid-column: 1 / -1; }
+}

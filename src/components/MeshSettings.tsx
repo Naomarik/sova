@@ -2,10 +2,6 @@ import { onMount } from "solid-js";
 import { meshForm } from "../lib/mesh-draft";
 import { PAGE } from "../lib/settings-pages/mesh";
 import { PageView, type FormWords } from "./form/page";
-import { GROUP_DRAWER } from "./form/group";
-
-/** Mesh's page drawers (Kit 68): its "Keep in sync with peers" group is the kit's group drawer. */
-export const MESH_ROW_DRAWERS = { group: GROUP_DRAWER };
 
 /** The words Mesh's form failures are said in: its own words for the title and body (MSH-005, MSH-020). */
 export const MESH_WORDS: FormWords = {
@@ -23,5 +19,5 @@ export const MESH_WORDS: FormWords = {
  */
 export function MeshSettingsSection() {
   onMount(() => void meshForm.load());
-  return <PageView page={PAGE} forms={[meshForm]} words={MESH_WORDS} rowDrawers={MESH_ROW_DRAWERS} />;
+  return <PageView page={PAGE} forms={[meshForm]} words={MESH_WORDS} />;
 }

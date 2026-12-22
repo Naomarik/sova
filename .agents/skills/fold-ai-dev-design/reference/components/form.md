@@ -20,6 +20,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 | `.form-row-short` | Control as wide as itself | Number, small button, chip |
 | `.form-row-wide` | Control under the words, full width | Long text, lists |
 | `.form-row-fact` | Label, value, then chip or button | A list of its own: its columns are not the other rows' |
+| `.form-table / .form-table-names / .form-table-row` | Items that each hold several controls | Columns from `--form-columns`, set on `.form-table` |
 | `.form-picks` | Three selects on one line | In a `.form-row-wide`; 3.5 : 5.5 : 3 |
 | `.form-row-text / -label / -hint` | The row's left side | Label 14.5 medium, hint 12.5 muted |
 | `.form-row-control / -value / -end` | The row's right side | `-value` for plain text, `-end` for what follows it |
@@ -45,6 +46,23 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 - `--measure` — 72ch: the longest line of explanation.
 
 ## Variants & states
+
+### A page
+
+```html
+<div class="stack">
+  <h1 class="text-display-l">Project options</h1>
+  <div class="form">
+    <!-- a .banner here when the whole form failed -->
+    <section class="form-section">…</section>
+    <section class="form-section">…</section>
+    <div class="form-actions"><!-- only when the whole form has one Save -->
+      <button class="button button-primary">Save Changes</button>
+      <button class="button button-ghost">Discard</button>
+    </div>
+  </div>
+</div>
+```
 
 ### A section with a list
 
@@ -150,6 +168,56 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 </div>
 ```
 
+### Items with several controls
+
+```html
+<div class="form-table" style="--form-columns: minmax(0, 1fr) 7.5rem 5rem 11rem">
+  <div class="form-table-names" aria-hidden="true">
+    <span>Queue</span><span>Runs at once</span><span>Paused</span><span>Model</span>
+  </div>
+  <div class="form-list">
+    <div class="form-table-row" role="group" aria-labelledby="q1">
+      <span class="form-row-label" id="q1">Nightly checks</span>
+      <div class="field">
+        <label class="field-label" for="q1-n">Runs at once</label>
+        <input class="input input-num" id="q1-n" inputmode="numeric" value="3">
+      </div>
+      <div class="field">
+        <label class="field-label" for="q1-p">Paused</label>
+        <label class="toggle toggle-switch"><input type="checkbox" role="switch" id="q1-p"><span class="toggle-box" aria-hidden="true"></span></label>
+      </div>
+      <div class="field">
+        <label class="field-label" for="q1-m">Model</label>
+        <div class="select-wrap"><select class="select" id="q1-m"><option>Fast</option></select><span class="select-caret" aria-hidden="true">▾</span></div>
+      </div>
+    </div>
+    <!-- one .form-table-row for each item -->
+  </div>
+</div>
+```
+
+### A dense list
+
+```html
+<div class="form-body">
+  <div class="search">
+    <svg class="icon" aria-hidden="true">…</svg>
+    <input class="input" type="search" aria-label="Find a shortcut" placeholder="Find a shortcut">
+  </div>
+  <section class="form-group" aria-labelledby="nav">
+    <h4 class="text-eyebrow" id="nav">Navigation</h4>
+    <div class="form-list form-list-dense">
+      <div class="form-row form-row-short">
+        <div class="form-row-text"><span class="form-row-label">Open search</span></div>
+        <div class="form-row-control"><kbd>Ctrl K</kbd></div>
+      </div>
+      <!-- the other rows -->
+    </div>
+  </section>
+  <!-- one .form-group for each group -->
+</div>
+```
+
 ### Choice cards
 
 ```html
@@ -190,6 +258,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 ### Fill in and submit
 
 ```html
+<!-- on a page or in a card; in a dialog, the buttons go in its .modal-foot -->
 <form class="form form-stack">
   <div class="field">
     <label class="field-label" for="host">Name</label>
@@ -227,7 +296,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | On or off | `.form-switch` | A switch at the right edge |
 | Long text, a list of items | `.form-row.form-row-wide` | Full width, on its own line |
 | A fact nobody edits here | `.form-row` with `.form-row-value` | Plain text; paths and IDs in mono |
-| Several facts with states | `.form-row.form-row-fact` | Value in `.form-row-control`, then a chip or small button in `.form-row-end` beside it. Its columns differ from other rows', so give the facts a list of their own |
+| Several facts with states | `.form-row.form-row-fact` | Value in `.form-row-control`, then a chip or small button in `.form-row-end` beside it. Its columns differ from other rows', so give the facts a list of their own. Inside a row that opens, use a plain `.form-row` instead, with the value and its chip together in `.form-row-control` |
 | A thing with a state and actions: a host, a login, a device | `.form-row.form-row-short` | Left: its name, then its chips, with one quiet line under them. Right: one or two small buttons. More than that, or something to edit: a row that opens |
 | Several values edited together | A row that opens | Closed, it shows the values in words |
 | One of 2 to 5, each needing a sentence | `.choices` of `.choice` | Not in a list; a block of its own |
@@ -250,7 +319,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label: `.form-picks` in a `.form-row-wide`, in the same proportions everywhere, 3.5 : 5.5 : 3. When the row is too narrow, the first select takes a line of its own. When the form asks for only one or two of them, each is a row of its own in the control column.
 
-**Items that each hold several controls** share one set of columns down the whole list, with the column names above it. There is no class for the columns, since each list needs its own: put `grid-template-columns` on the item, on its `.form-row`, and the same value on the line of names. Every control keeps its own `<label>`, `visually-hidden` while the names stand above. When the list is too narrow, in one `@container` rule: hide the line of names, show those labels, and give the item's name a line of its own. An item's name is never broken to save a line.
+**Items that each hold several controls** share one set of columns down the whole list, with the column names above it. Use `.form-table`: set `--form-columns` on it, put the names in `.form-table-names` above the `.form-list`, and give each control its own `<label>`. The labels show only when the form is under 40rem; then the names go, and the item's name takes a line of its own over two columns of controls. An item's name is never broken to save a line.
 
 ### Headings and gaps
 
@@ -264,10 +333,11 @@ Each heading is nearer to what it names than to what is above it. These are the 
 | A block, and the sub-heading after it | 24 |
 | A sub-heading (or its hint) and its list | 8 |
 | The last block and the next section's title | 16, a hairline, 16 |
-| The page's title or its intro, and the first section's hairline | 16 |
+| The page's title or its intro, and the first section's hairline | 16, from a `.stack` around the title and the form |
+| The last section, and the whole form's Save | 24 |
 | Two rows of a list | A hairline only |
 
-Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names over groups of one long list people scan are `.text-eyebrow`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is `visually-hidden`.
+The class sets a heading's size and the element its level: pick `h2`, `h3` or `h4` by the page's outline. Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names over groups of one long list people scan are `.text-eyebrow`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is `visually-hidden`.
 
 Sections go straight into `.form`, one after another, with no `.form-stack` around them: each brings its own room. Every other gap comes from the parent's `gap`. Don't add margins to a row, a hint or a paragraph inside a form.
 
@@ -279,7 +349,7 @@ Sections go straight into `.form`, one after another, with no `.form-stack` arou
 - Every row is the same kind, with one short control at the right edge.
 - It has a filter above it, or its rows come in named groups.
 
-The filter is a `.search` box as wide as the lists, in a block of its own above them. Each group is a list of its own under a short name in `.text-eyebrow`, 4 above the list and starting at its edge.
+The filter is a `.search` box as wide as the lists, in a block of its own above them. Each group is a `.form-group` with a list of its own under a short `.text-eyebrow` name, which stands 4 above it.
 
 A list of keyboard shortcuts is one. A page of settings is not, however long it is: people read those row by row.
 
@@ -297,6 +367,8 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which is 44 on a phone. Buttons on one line share one size.
 - A button for one row goes in that row's control. One for the whole section (Add, Reset) goes in `.form-head-end`.
 - **A form either saves each change as it's made or has a Save button**, and a switch follows the form it's in. Under a Save button, a switch is a pending change like any other row. Don't mix the two in one block.
+- **In a dialog, the buttons go in its `.modal-foot`**, not in `.form-actions`.
+- One Save for a form of several sections goes in a `.form-actions` straight in `.form`, after the last section, never inside it.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.
 - Something that can't be undone asks in place with `.confirm`, which takes the button's place: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc.
 - A button that's off says why in visible words under its row.
@@ -309,7 +381,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | Still reading | `.form-empty` with a line that says so, and `aria-busy="true"` on the block. Never draw a default as if it were the saved value |
 | A value is wrong | `.field-error` under the row's hint, and `aria-invalid="true"` on the control |
 | A row's save failed | `.field-error` in that row, and the control shows the value that is really saved |
-| The whole form couldn't be read | A `.banner` above the first section |
+| The whole form couldn't be read | A `.banner` inside `.form`, above the first section |
 | The whole form couldn't be saved | A `.banner` above the first section, or at the form's end when a save bar that is always in view already names the failure |
 
 ### Narrow
@@ -329,7 +401,7 @@ Wrong. It compiles, and it renders as "PlanningCareful" with a full-width box fo
 ```
 
 - `.worker-row` has no CSS, so nothing separates the label from its value.
-- A bare `h4` has no margin, so it sits against the block above it.
+- A heading has no margin, so without a stack or a `.form-legend` it sits against the block above it.
 - A ghost button with no chevron doesn't look like something that opens.
 - The field has no width of its own, so it takes the panel's.
 

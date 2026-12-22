@@ -43,7 +43,7 @@ form that carries it. Work down this ladder and stop at the first row that fits.
 | A control's reason | The fact is why a control is disabled, refused, or does something non-obvious. | One line, on hover, press, or the disabled state. | Disabled `Archive`, reason "Turn active". |
 | A tooltip | A term or figure worth defining once. Never the only place a fact lives. | One sentence. | `Free memory` with "Inside this machine's share, latest reading." |
 | One sentence on the page | The fact is about the whole list or screen and no row or control can carry it. | One sentence under a title. Empty and error states may take two, per the patterns above. | "Sorted by free memory, most first." |
-| A short paragraph | A form or a destructive act, where the user is choosing. | Two or three sentences, only what changes the choice. A confirmation says what survives, then what doesn't. | "The checkout, sessions, and transcripts stay. Installs inside the cell don't." |
+| A short paragraph | A form or a destructive act, where the user is choosing. | Two or three sentences, only what changes the choice. A confirmation says what goes away, then what stays. | "Installs inside the cell go away. The checkout, sessions, and transcripts stay." |
 
 **Facts, not rationale** — why the product behaves this way stays out unless the user's choice
 depends on it. **No spec quotation** — a sentence copied from `.sova/spec/` is a defect unless the spec

@@ -12,7 +12,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 |---|---|---|---|---|
 | Button | primary, secondary, destructive, ghost, icon, split | sm 36 · md 44 · lg 52 | One primary per view. Destructive outlined, never filled. A split joins an action and its ▾ menu. | partial — no `.button-lg` |
 | Chip | success, warn, error, info, accent, solid, count | 16px | Status is round. A dot *and* the word — never hue alone. One chip: every status pill, tag and count uses it, never sized or nudged on its screen. | yes |
-| Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column; label and control on one line is a Form row. | partial — no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
+| Input | text, textarea, search, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column; label and control on one line is a Form row. | partial — no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
 | Form | section, list of rows, row that opens, choice cards, stacked fields, confirm | row ≥44 | Every row shows its value. Controls end on one line. Each heading is nearest to what it names. | yes |
 | Select | select, combobox | md 44 | Options are 44px targets too. | partial — no combobox (`.combobox-list`, `.combobox-option`) |
 | Toggle | checkbox, radio, switch; mixed, held | 18px box / 40px switch | The label row is the target, not the 18px box. What is chosen reads from a shape: a tick, a dash, a ring, a knob. | yes |
@@ -38,7 +38,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 | Diff viewer | unified, split ≥768 | — | Added/removed carry a gutter sign as well as a color. Split measures its `.diff`, not the window. | no |
 | Approval bar | — | — | Sticky at folded width, inline from unfolded — measured on its `.pane`. Destructive apart from primary. | no |
 | Chat thread | worker, user, tool | — | Tool turns are mono and visually quieter than either speaker. | partial — no `.message-tool` |
-| Utilities | text styles, stacks, rows, measure | — | A gap comes from a stack or a cluster, never from a margin on the child. | partial — no `.text-display-l`, `.text-accent`, `.text-success`, `.page` |
+| Utilities | text styles, stacks, rows, measure | — | A gap comes from a stack or a cluster, never from a margin on the child. | partial — no `.text-accent`, `.text-success`, `.page` |
 
 Sova's own `.timeline` is a different component (its session axis), not Run timeline; the chip
 status-word mapping lives in `reference/components/chip.md`.
@@ -49,8 +49,8 @@ status-word mapping lives in `reference/components/chip.md`.
 |---|---|
 | Button | `.button` `.button-primary` `.button-destructive` `.button-ghost` `.button-sm` `.button-lg` `.button-icon` `.button-split` `.button-row` · demo only: `.is-hover` `.is-focus` `.is-active` `.is-disabled` |
 | Chip | `.chip` `.chip-dot` `.chip-success` `.chip-warn` `.chip-error` `.chip-info` `.chip-accent` `.chip-solid` `.chip-count` |
-| Input | `.field` `.field-label` `.field-hint` `.field-error` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
-| Form | `.form` `.form-section` `.form-head` `.form-head-end` `.form-title` `.form-lead` `.form-body` `.form-stack` `.form-group` `.form-legend` `.form-group-end` `.form-list` `.form-list-dense` `.form-row` `.form-row-short` `.form-row-wide` `.form-row-fact` `.form-row-text` `.form-row-label` `.form-row-hint` `.form-row-control` `.form-row-value` `.form-row-end` `.form-picks` `.open-row` `.open-row-head` `.open-row-toggle` `.open-row-control` `.open-row-value` `.open-row-action` `.open-row-chevron` `.open-row-body` `.form-switch` `.form-checks` `.form-number` `.input-num` `.form-actions` `.form-empty` `.choices` `.choice` `.choice-text` `.choice-title` `.choice-tags` `.choice-desc` `.confirm` `.confirm-actions` `.confirm-options` |
+| Input | `.field` `.field-label` `.field-hint` `.field-error` `.search` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
+| Form | `.form` `.form-section` `.form-head` `.form-head-end` `.form-title` `.form-lead` `.form-body` `.form-stack` `.form-group` `.form-legend` `.form-group-end` `.form-list` `.form-list-dense` `.form-row` `.form-row-short` `.form-row-wide` `.form-row-fact` `.form-row-text` `.form-row-label` `.form-row-hint` `.form-row-control` `.form-row-value` `.form-row-end` `.form-picks` `.form-table` `.form-table-names` `.form-table-row` `.open-row` `.open-row-head` `.open-row-toggle` `.open-row-control` `.open-row-value` `.open-row-action` `.open-row-chevron` `.open-row-body` `.form-switch` `.form-checks` `.form-number` `.input-num` `.form-actions` `.form-empty` `.choices` `.choice` `.choice-text` `.choice-title` `.choice-tags` `.choice-desc` `.confirm` `.confirm-actions` `.confirm-options` |
 | Select | `.select` `.select-wrap` `.select-caret` `.combobox-list` `.combobox-option` |
 | Toggle | `.toggle` `.toggle-box` `.toggle-switch` `.toggle-held` |
 | Card | `.card` `.card-head` `.card-title` `.card-body` `.card-foot` `.card-raised` `.card-interactive` |

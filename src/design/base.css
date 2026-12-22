@@ -1562,6 +1562,8 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .form-head:has(+ .form-body > .form-lead:first-child) { margin-bottom: var(--space-1); }
 .form-group { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
 .form-legend { display: block; padding: 0; margin: 0 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
+/* A quiet name over one group of a long list. */
+.form-group > .text-eyebrow { display: block; padding: 0; margin: 0 0 var(--space-1); }
 .form-group > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
 /* A group's own Reset, at the end of its sub-heading's line. A fieldset places from under its legend, so the button
    stands on that edge, centred on the legend's line. */
@@ -1569,6 +1571,9 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .form-group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
 .form-group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+/* The whole form's own Save stands 24 under its last section, and its banner 16 above the first. */
+.form > .form-section ~ .form-actions { margin-top: var(--space-2); }
+.form > .banner:has(~ .form-section) { margin-bottom: var(--space-4); }
 .form-empty { margin: 0; color: var(--color-ink-muted); }
 
 /* The list and its rows. The line sits on the list's children, so a row that opens grows with no line inside it. */
@@ -1608,6 +1613,17 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 
 /* Three selects that make one value, on one line in the same proportions everywhere. */
 .form-picks { display: grid; grid-template-columns: minmax(0, 3.5fr) minmax(0, 5.5fr) minmax(0, 3fr); gap: var(--space-2); width: 100%; min-width: 0; }
+
+/* Items that each hold several controls. One set of columns, --form-columns, for the names and every item, so each
+   control stands under its name. Too narrow for that, the names go, each control shows its own label, and the item's
+   name has a line of its own. */
+.form-table { display: grid; gap: var(--space-1); min-width: 0; }
+:is(.form-table-names, .form-table-row) { display: grid; grid-template-columns: var(--form-columns); align-items: center; gap: var(--space-3) var(--space-4); padding-inline: var(--space-3); }
+.form-table-names { border-inline: var(--stroke-thin) solid transparent; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.form-table-row { min-height: var(--tap-min); padding-block: var(--space-1); }
+.form-table-row > * { min-width: 0; }
+.form-table-row .toggle { justify-content: flex-start; }
+.form-table-row > .field-error { grid-column: 1 / -1; }
 
 /* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
 .form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
@@ -1724,6 +1740,14 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .choice-group:not(:first-child) { margin-top: var(--space-2); }
 .choice-group-title { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
 
+@container form (width >= 40rem) {
+  .form-table-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container form (width < 40rem) {
+  .form-table-names { display: none; }
+  .form-table-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding-block: var(--space-3); }
+  .form-table-row > .form-row-label { grid-column: 1 / -1; }
+}
 @container form (width < 480px) {
   .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
   /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
@@ -4853,6 +4877,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
    ============================================================================= */
 
 .text-display-xl { font-size: var(--fs-display-xl); line-height: var(--lh-display-xl); letter-spacing: var(--ls-display); font-weight: var(--fw-display); }
+.text-display-l { font-size: var(--fs-display-l); line-height: var(--lh-display-l); letter-spacing: -.028em; font-weight: var(--fw-display); }
 .text-heading-m { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
 .text-heading-s { font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); letter-spacing: var(--ls-heading-s); font-weight: var(--fw-semibold); }
 .text-body    { font-size: var(--fs-body); line-height: var(--lh-body); }

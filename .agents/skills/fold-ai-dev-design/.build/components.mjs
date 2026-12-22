@@ -174,6 +174,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
               ['.input','Base — 44px, 8px radius','`--control-md`'],
               ['.textarea','Added to `.input` on a `<textarea>`','`class="input textarea"`: 88px at least, grows by its corner. Alone it has no box'],
               ['.input-mono','Mono content','IDs, paths'],
+              ['.search','Wraps a search box and its magnifier','The icon first, inside the box'],
               ['.input-invalid','Error border','Use with `aria-invalid="true"`'],
               ['.is-hover / .is-focus / .is-disabled','Static states on `.input`','**Demo only** — production uses pseudo-classes']],
     tokens: [['--control-md','44px height.'],['--r-md','8px corner.'],
@@ -189,6 +190,10 @@ the menu the main part stands alone with both rounded ends.</p>` },
       ['Long text', `<div class="field">
   <label class="field-label" for="notes">Notes for the worker</label>
   <textarea class="input textarea" id="notes"></textarea>
+</div>`],
+      ['Search', `<div class="search">
+  <svg class="icon" aria-hidden="true">…</svg>
+  <input class="input" type="search" aria-label="Find a run" placeholder="Find a run">
 </div>`],
       ['Invalid', `<input class="input input-invalid" aria-invalid="true" value="prototype/gone">
 <span class="field-error">That branch doesn't exist. Pick one that does.</span>`],

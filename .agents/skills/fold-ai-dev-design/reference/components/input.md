@@ -15,6 +15,7 @@ A 44px field with a real label. The placeholder is never the label — it disapp
 | `.input` | Base — 44px, 8px radius | `--control-md` |
 | `.textarea` | Added to `.input` on a `<textarea>` | `class="input textarea"`: 88px at least, grows by its corner. Alone it has no box |
 | `.input-mono` | Mono content | IDs, paths |
+| `.search` | Wraps a search box and its magnifier | The icon first, inside the box |
 | `.input-invalid` | Error border | Use with `aria-invalid="true"` |
 | `.is-hover / .is-focus / .is-disabled` | Static states on `.input` | **Demo only** — production uses pseudo-classes |
 
@@ -44,6 +45,15 @@ A 44px field with a real label. The placeholder is never the label — it disapp
 <div class="field">
   <label class="field-label" for="notes">Notes for the worker</label>
   <textarea class="input textarea" id="notes"></textarea>
+</div>
+```
+
+### Search
+
+```html
+<div class="search">
+  <svg class="icon" aria-hidden="true">…</svg>
+  <input class="input" type="search" aria-label="Find a run" placeholder="Find a run">
 </div>
 ```
 

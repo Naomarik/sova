@@ -321,6 +321,8 @@ function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.
   const describedBy = rowDescribedBy(field, fid, why);
   const off = () => controlOff(field);
   const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
+  // Named by the row or the column it stands in: the switch alone, its words read aloud only, its press area still 44px.
+  const bare = () => (props.copy as LinesCopy | undefined)?.hideLabel === true;
   const control = (role: "switch" | undefined) => (
     <input
       type="checkbox"
@@ -342,12 +344,12 @@ function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.
   );
   return (
     <Show when={field.shown()}>
-      <div class="field form-switch row-switch" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
+      <div class={`field form-switch row-switch${bare() ? " form-switch-bare" : ""}`} data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <Show
           when={checkbox()}
           fallback={
             <label class="toggle toggle-switch spread">
-              <span class="toggle-text">
+              <span class={bare() ? "toggle-text visually-hidden" : "toggle-text"}>
                 <span class="toggle-title">{field.decl.label}</span>
               </span>
               {control("switch")}

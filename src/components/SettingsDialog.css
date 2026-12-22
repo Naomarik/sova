@@ -198,7 +198,7 @@
 .settings-modal .settings-page > .form-section:not(.form-section ~ .form-section):not(:has(.form-title:not(.visually-hidden))) { border-top: 0; padding-top: 0; }
 /* A section that draws nothing takes no space, unless it carries the page's "Not read yet." */
 .settings-modal .form-section:has(> .form-body:empty):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
-.settings-modal :is(.form-body, .form-stack) > [data-address]:empty { display: none; }
+.settings-modal :is(.form-body, .form-stack) > :is([data-address], .editor-host):empty { display: none; }
 /* A head with no title holds only the reading line, in the middle of the gap above, so nothing moves when the read
    lands. */
 .settings-modal .settings-page > .form-section:first-of-type:not(:has(.form-title)) { margin-top: var(--space-5); }
@@ -263,6 +263,8 @@
 .settings-modal .confirm-actions .row-button > .cluster { display: contents; }
 
 @container form (width < 480px) {
+  /* A heading's place and its button share a line of their own under the title, the same on every section. */
+  .form-head-end:has(> .settings-scope:not(:empty)):has(.button) { flex-basis: 100%; justify-content: space-between; }
   /* A summary that wraps fills its target: its gaps are its own again. */
   .settings-modal :is(.form-head, .form-legend) > .fold-summary { margin-block: 0; }
   /* What a number is now goes under its row's words, not beside its box. */

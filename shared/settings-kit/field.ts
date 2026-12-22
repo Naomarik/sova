@@ -1206,6 +1206,8 @@ export interface ButtonRowProps {
     parts?: { question?: string; yes?: string; cancel?: string };
   };
   /**
+    /** The yes button's look where it isn't the opener's: a quiet Remove in a row, red once it is asked. */
+    look?: "destructive" | "primary";
    * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
    * Now, Read Their Notes, Cancel); left out, it follows the confirm and Cancel buttons as before. Plain data.
    */

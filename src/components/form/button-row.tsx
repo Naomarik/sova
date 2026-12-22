@@ -372,7 +372,7 @@ export function ButtonRow(props: ButtonRowProps) {
                 }}
                 busy={action.running()}
                 takesFocus
-                look={ownLook()}
+                look={props.confirmCopy?.look ?? ownLook()}
                 renderExtra={props.confirmAction ? Extra : undefined}
                 extraBeforeCancel={props.confirmActionBeforeCancel === true}
                 onAnswer={(reply) => {

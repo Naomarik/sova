@@ -1664,6 +1664,12 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 /* Its own line at any width, its words still no longer than a line of reading. */
 .form-switch > :is(.field-hint, .field-error) { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-inline-end: max(0px, 100% - var(--measure)); }
 .form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
+/* A switch named by the row or the column it stands in: itself alone, on a press area of 44px around it. */
+.form-switch-bare { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.form-switch-bare:has(> .toggle-switch) { padding: 0; }
+.form-switch-bare > .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); margin-inline: calc((40px - var(--tap-min)) / 2); }
+.form-switch-bare > .toggle::after { content: none; }
+.form-switch-bare > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
 /* Checkboxes: a box and its words, side by side while they fit. */
 .form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .form-checks .toggle { gap: var(--space-2); }
@@ -1819,6 +1825,16 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   .form-row-short > .form-row-text > :first-child { grid-column: 1; }
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
   .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: var(--space-1); padding-bottom: var(--space-2); }
+  /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and
+     the box share one cell, and a float the box's size keeps its place: a hint too wide for what is left goes below. */
+  .form-row-short:has(> .form-row-control .input-num) { grid-template-columns: minmax(0, 1fr); --form-short: 7.5rem; }
+  .form-row-short:has(> .form-row-control .limit-inf) { --form-short: calc(7.5rem + var(--space-2) + var(--control-md)); }
+  .form-row-short:has(> .form-row-control .input-num) > :is(.form-row-text, .form-row-control) { grid-area: 1 / 1; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-control { place-self: start end; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text { display: flow-root; padding: 0; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text::before { content: ""; float: inline-end; width: var(--form-short); height: var(--control-md); margin-inline-start: var(--space-3); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :first-child { padding-top: calc((var(--control-md) - 1lh) / 2); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :not(:first-child, .visually-hidden) { display: flow-root; width: max-content; max-width: min(100%, var(--measure)); }
   /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
   .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
   .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }

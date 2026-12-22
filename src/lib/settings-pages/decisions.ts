@@ -18,10 +18,8 @@ export const PAGE = {
       title: "Jev classifier",
       items: [
         { view: "jev-about", parts: ["decisions.jev#about"] },
-        { row: "decisions.jev" },
-        { view: "jev-status", parts: ["decisions.jev-status#list"], facts: ["decisions.jev-status"] },
-        { button: "decisions.test" },
-        { view: "test-result", parts: ["decisions.test#result"] },
+        // Use Jev, then its status line with Test Decisions at the end and what the test said, in one list.
+        { editor: "jev", settings: ["decisions.jev"], facts: ["decisions.jev-status"], actions: ["decisions.test"] },
       ],
     },
     {
@@ -33,6 +31,7 @@ export const PAGE = {
       id: "fallback",
       title: "Fallback",
       items: [
+        { view: "fallback-about", parts: ["decisions.fallback#about"] },
         { editor: "fallback", settings: ["decisions.fallback"] },
         { view: "chain", parts: ["decisions.chain#line"], facts: ["decisions.chain"] },
       ],

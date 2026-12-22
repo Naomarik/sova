@@ -24,14 +24,14 @@ import {
 import { cancelKeyEdit, checkAgainOptions, createDecisionScreenWiring, createKeyAreaState, replaceKeyEdit, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
-import { copyText, home } from "../lib/ui-state";
+import { home } from "../lib/ui-state";
 import { LIST_ROW_DRAWER } from "./form/list-row";
-import { BUTTON_ITEM_DRAWER } from "./form/button-item";
 import { ModelWorkerRow as ModelRow } from "./form/model-worker";
 import { PageView, type MultiFormWords } from "./form/page";
 import { readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
 import { ButtonRow } from "./form/button-row";
-import { Banner, Chip, CopyButton } from "./ui";
+import { StoredIn as StoredInLine } from "./form/stored-in";
+import { Banner, Chip } from "./ui";
 import "./DecisionSettings.css";
 
 /** The words Decisions' form banners are said in: the read and save failures in the screen's own words. */
@@ -90,6 +90,9 @@ function unanswered(source: DecisionSource): string | null {
  */
 const placedNotes = (source: DecisionSource): PlacedWarnings | null => source.notes();
 
+/** What happens to a key (DEC-017), under its row whether it is being typed or stored. */
+const KEY_ABOUT = "Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.";
+
 /** The three feature switches' hints (DEC-033…DEC-035), replaced by the Unavailable line while on and nobody can answer (DEC-036). */
 const FEATURE_HINTS = {
   "decisions.attention":
@@ -107,55 +110,15 @@ const FEATURE_HINTS = {
  */
 export function makeDecisionsViews(source: DecisionSource): Readonly<Record<string, () => JSX.Element>> {
   const JevAbout = () => (
-    <p class="field-hint settings-delegate-desc" data-item="decisions.jev#about">
+    <p class="sec-lead" data-item="decisions.jev#about">
       TypeSafe's classifier. Fast and cheap — about $0.0001 a check.
     </p>
   );
 
-  const JevStatus = () => {
-    const chip = () => {
-      const i = source.info();
-      if (!i) return null;
-      const form = stagedOf(source);
-      const enabled = form.field("decisions.jev").value() ?? form.field("decisions.jev").saved() ?? true;
-      const busy = source.actions().saveKey.running() || keyFormOf(source).saving() ? "save" : null;
-      if (busy === "save") return { word: "Checking", tone: undefined, fact: "Checking the key…" };
-      return jevChip(enabled === true, i.key, i.chain.providers.find((p) => p.id === "jev"));
-    };
-    return (
-      <ul class="decisions-providers" data-item="decisions.jev-status#list">
-        <li class="decisions-provider" data-item="decisions.jev-status">
-          <Show when={chip()} fallback={<span class="decisions-provider-name">Jev</span>}>
-            {(c) => (
-              <>
-                <Chip tone={c().tone}>{c().word}</Chip>
-                <span class="decisions-provider-name">Jev</span>
-                <span class="decisions-provider-fact" title={c().fact}>
-                  {c().fact}
-                </span>
-              </>
-            )}
-          </Show>
-        </li>
-      </ul>
-    );
-  };
-
-  const TestResult = () => (
-    <Show when={source.probe() || source.probeError()}>
-      <p
-        class="settings-delegate-issue"
-        classList={{
-          "settings-delegate-issue-warn": !!source.probe()?.fellBackFrom,
-          "settings-delegate-issue-muted": !!source.probe() && !source.probe()?.fellBackFrom,
-          "settings-delegate-issue-error": !source.probe(),
-        }}
-        role="status"
-        data-item="decisions.test#result"
-      >
-        {source.probe() ? probeLine(source.probe()!) : sentence(source.probeError()!)}
-      </p>
-    </Show>
+  const FallbackAbout = () => (
+    <p class="sec-lead" data-item="decisions.fallback#about">
+      Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
+    </p>
   );
 
   const Chain = () => {
@@ -164,10 +127,15 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
       return i ? chainLine(i.settings, i.key, i.chain) : "";
     };
     return (
-      <div data-item="decisions.chain#line">
-        <p class="field-hint settings-delegate-desc" data-item="decisions.chain">
-          {line()}
-        </p>
+      <div class="set-list" data-item="decisions.chain#line">
+        <div class="set-row set-row-short">
+          <div class="set-row-text">
+            <span class="set-row-label">Who answers</span>
+            <span class="set-row-hint" data-item="decisions.chain">
+              {line()}
+            </span>
+          </div>
+        </div>
       </div>
     );
   };
@@ -176,8 +144,8 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
     const notes = () => placedNotes(source)?.features ?? [];
     return (
       <Show when={notes().length > 0 && !unanswered(source)}>
-        <div class="settings-delegate-actions" role="status">
-          <For each={notes()}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w)}</p>}</For>
+        <div class="set-stack">
+          <For each={notes()}>{(w) => <Banner tone="warn" title={sentence(w)} />}</For>
         </div>
       </Show>
     );
@@ -190,19 +158,13 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
     };
     const form = () => stagedOf(source);
     return (
-      <p class="decisions-backfill" data-item="frame:decisions#stored-in">
-        <span>Stored in <code>{path()}</code>. The key is stored separately, readable by you only.</span>
-        <Show when={form().loaded() && !form().saving()}>
-          <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} />
-        </Show>
-      </p>
+      <StoredInLine screen="decisions" path={path()} after=". The key is stored separately, readable by you only." canCopy={form().loaded() && !form().saving()} />
     );
   };
 
   return {
     "jev-about": JevAbout,
-    "jev-status": JevStatus,
-    "test-result": TestResult,
+    "fallback-about": FallbackAbout,
     chain: Chain,
     "features-notes": FeaturesNotes,
     "stored-in": StoredIn,
@@ -216,6 +178,43 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
  * resolves that stand-in through `sourceOfForm` (the form it was given), else reads the live source.
  */
 export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<string, (props: EditorProps<any>) => JSX.Element>> {
+  /**
+   * Use Jev and, under it in the same list, Jev's status line (DEC-010, DEC-011) with Test Decisions at its end
+   * (DEC-022) and what the test said (DEC-023).
+   */
+  function JevEditor(props: EditorProps<"decisions.jev">) {
+    const field = props.fields["decisions.jev"];
+    const source = () => sourceOfForm(field.form, live);
+    const chip = () => {
+      const i = source().info();
+      if (!i) return null;
+      const enabled = field.value() ?? field.saved() ?? true;
+      if (source().actions().saveKey.running() || keyFormOf(source()).saving()) return { word: "Checking", tone: undefined, fact: "Checking the key…" };
+      return jevChip(enabled === true, i.key, i.chain.providers.find((p) => p.id === "jev"));
+    };
+    return (
+      <div class="set-list">
+        <SwitchRow field={field} />
+        <div class="set-row set-row-short" data-item="decisions.jev-status#list">
+          <div class="set-row-text" data-item="decisions.jev-status">
+            <span class="set-row-label cluster">
+              Jev <Show when={chip()}>{(c) => <Chip tone={c().tone}>{c().word}</Chip>}</Show>
+            </span>
+            <Show when={chip()}>{(c) => <span class="set-row-hint">{c().fact}</span>}</Show>
+            <Show when={source().probe() || source().probeError()}>
+              <span class={source().probe() ? "set-row-hint" : "field-error"} role="status" data-item="decisions.test#result">
+                {source().probe() ? probeLine(source().probe()!) : sentence(source().probeError()!)}
+              </span>
+            </Show>
+          </div>
+          <div class="set-row-control">
+            <ButtonRow action={source().actions().test} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   /** The three feature switches (DEC-033…DEC-035): while one is on and nobody can answer, its hint is the Unavailable line (DEC-036). */
   function FeaturesEditor(props: EditorProps<any>) {
     const fields = props.fields as {
@@ -244,7 +243,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       );
     };
     return (
-      <div class="stack-2">
+      <div class="set-list">
         {row("decisions.attention", fields["decisions.attention"])}
         {row("decisions.reconcile", fields["decisions.reconcile"])}
         {row("decisions.message-labels", fields["decisions.message-labels"])}
@@ -279,18 +278,24 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       return saveAction().error()?.message ?? keyForm().error()?.message ?? null;
     };
     return (
-      <div class="stack-2" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
+      <div class="set-stack" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
         <span class="visually-hidden" id="decisions-key-name">Jev key</span>
         <Show when={env()}>
-          <p class="field-hint" data-item="decisions.jev-key#from-env">
+          <p class="sec-lead" data-item="decisions.jev-key#from-env">
             The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.
           </p>
         </Show>
         <Show when={showBox()}>
-          <div class="decisions-key" data-item={rowFailed() ? "decisions.jev-key#refused" : undefined}>
-            <div data-item="decisions.jev-key#enter">
-              <TextRow field={field} copy={{ placeholder: "Paste a key" }} />
+          <div data-item={rowFailed() ? "decisions.jev-key#refused" : undefined}>
+            <div class="set-list" data-item="decisions.jev-key#enter">
+              <TextRow
+                field={field}
+                copy={{ placeholder: "Paste a key", notes: { about: KEY_ABOUT } }}
+              />
             </div>
+          </div>
+          <div class="set-actions">
+            <ButtonRow action={saveAction()} />
             <Show when={present()}>
               <button
                 type="button"
@@ -304,14 +309,21 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                 Cancel
               </button>
             </Show>
-            <ButtonRow action={saveAction()} />
           </div>
-          <p class="field-hint" data-item="decisions.jev-key#about">
-            Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.
-          </p>
         </Show>
         <Show when={!showBox() && !env() && present()}>
-          <div class="settings-delegate-actions">
+          <div class="set-list">
+            <div class="set-row set-row-short">
+              <div class="set-row-text">
+                <span class="set-row-label">Jev key</span>
+                <span class="set-row-hint" data-item="decisions.jev-key#about">
+                  {KEY_ABOUT}
+                </span>
+              </div>
+              <Show when={key()?.last4}>{(last4) => <span class="set-row-value">Ending <span class="text-mono">{last4()}</span></span>}</Show>
+            </div>
+          </div>
+          <div class="set-actions">
             <Show when={removeAction().asking() === null}>
               <button
                 type="button"
@@ -351,10 +363,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
     };
     const suggestions = () => offeredSuggestions(info()?.suggestions ?? [], options(), failed());
     return (
-      <div class="stack-2">
-        <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
-          Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
-        </p>
+      <div class="set-stack">
         <ModelRow field={field} copy={{ picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } }} />
         <Show when={choice() && failed()}>
           <div data-item="decisions.fallback#options-unchecked">
@@ -370,20 +379,20 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
             />
           </div>
         </Show>
-        <Show when={refused()}>{(text) => <p class="settings-delegate-issue settings-delegate-issue-error" role="alert" data-item="decisions.fallback#refused">{text()}</p>}</Show>
+        <Show when={refused()}>{(text) => <p class="field-error" role="alert" data-item="decisions.fallback#refused">{text()}</p>}</Show>
         <Show when={notes().length > 0}>
-          <div data-item="decisions.fallback#notes">
-            <For each={notes()}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w)}</p>}</For>
+          <div class="set-stack" data-item="decisions.fallback#notes">
+            <For each={notes()}>{(w) => <Banner tone="warn" title={sentence(w)} />}</For>
           </div>
         </Show>
         <Show when={suggestions().length > 0}>
-          <div class="settings-delegate-actions decisions-suggested" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
+          <div class="set-actions" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
             <span class="field-hint">Suggested:</span>
             <For each={suggestions()}>
               {(s) => (
                 <button
                   type="button"
-                  class="button button-sm button-ghost"
+                  class="button button-sm"
                   data-local="Suggested"
                   aria-describedby={readingId(field) || undefined}
                   disabled={field.disabled() !== null || sameChoice(choice(), s)}
@@ -400,6 +409,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
   }
 
   return {
+    jev: JevEditor as (props: EditorProps<any>) => JSX.Element,
     features: FeaturesEditor as (props: EditorProps<any>) => JSX.Element,
     "secret-key": SecretKeyEditor as (props: EditorProps<any>) => JSX.Element,
     fallback: FallbackEditor as (props: EditorProps<any>) => JSX.Element,
@@ -424,8 +434,8 @@ export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = decisi
 /** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
 export { DECISIONS_FORM_OPTIONS };
 
-/** The row drawers PageView needs for the page's own rows (Kit items 138/68): Folders is a `list` row and Test Decisions a `button` item. */
-export const DECISIONS_ROW_DRAWERS = { list: LIST_ROW_DRAWER, button: BUTTON_ITEM_DRAWER };
+/** The row drawers PageView needs for the page's own rows (Kit item 138): Folders is a `list` row. */
+export const DECISIONS_ROW_DRAWERS = { list: LIST_ROW_DRAWER };
 
 /**
  * Settings → Decisions (§app.decisions): who answers the small yes/no and pick-one questions behind "needs you"

@@ -56,7 +56,7 @@ const withProblem = <P,>(p: PartBinding<P>, problem: () => string | null): PartB
 
 /** One thing the sender says about itself: a row to read. */
 const Fact = (p: { label: string; mark?: string; mono?: boolean; children: JSX.Element }): JSX.Element => (
-  <div class="form-row form-row-fact" data-item={p.mark}>
+  <div class="form-row" data-item={p.mark}>
     <div class="form-row-text">
       <span class="form-row-label">{p.label}</span>
     </div>
@@ -188,7 +188,13 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
           }}
         >
           <div data-item="outreach.link-phone#input">
-            <TextRow field={withProblem(staged.part("outreach.sender", SENDER_PHONE), phoneError)} copy={{ placeholder: "15550001234", hint: "Country code first, digits only: 7 to 15." }} />
+            <TextRow field={withProblem(staged.part("outreach.sender", SENDER_PHONE), phoneError)} copy={{
+                placeholder: "15550001234",
+                // The problem says the same: one of the two shows.
+                get hint() {
+                  return phoneError() ? undefined : "Country code first, digits only: 7 to 15.";
+                },
+              }} />
           </div>
           <div class="form-actions">
             <ButtonRow action={sc.actions["outreach.link-phone#get-code"]!} />
@@ -247,26 +253,26 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
             <Show when={acts().reconnect}>
               <ButtonRow
                 action={sc.actions["outreach.reconnect"]!}
-                hint="Tries to connect once now; doesn't count against the automatic limit."
+                hint="Reconnect tries to connect once now; it doesn't count against the automatic limit."
                 confirmCopy={{ confirm: "Reconnect Anyway", cancel: "Cancel", parts: { yes: "anyway", cancel: "cancel", question: "confirm" } }}
               />
             </Show>
             <Show when={acts().start}>
               <ButtonRow action={sc.actions["outreach.start-sender"]!} />
               <span class="field-hint">
-                Runs <code>systemctl --user start {i().unit?.name}</code> once. Sova never restarts or stops it.
+                Start runs <code>systemctl --user start {i().unit?.name}</code> once. Sova never restarts or stops it.
               </span>
             </Show>
             <div class="outreach-link-actions" data-item={sc.linkActionErrors() || linkError() ? "outreach.link-phone#failed" : undefined}>
               <Show when={sc.here() && acts().link && !running() && !codeEntry()}>
-                <ButtonRow action={sc.actions["outreach.link-phone"]!} hint="Shows a QR code to scan from WhatsApp on the phone." />
+                <ButtonRow action={sc.actions["outreach.link-phone"]!} hint="Link a Phone shows a QR code to scan from WhatsApp on the phone." />
                 <ButtonRow action={sc.actions["outreach.link-phone#pairing-code"]!} />
               </Show>
               <Show when={acts().pause === "pause"}>
-                <ButtonRow action={sc.actions["outreach.pause-sender"]!} hint="Refuses every send through this sender, from every host, until you resume it. The connection stays up." />
+                <ButtonRow action={sc.actions["outreach.pause-sender"]!} hint="Pause refuses every send through this sender, from every host, until you resume it. The connection stays up." />
               </Show>
               <Show when={acts().pause === "resume"}>
-                <ButtonRow action={sc.actions["outreach.pause-sender#resume"]!} hint="Sends through this sender go again, from every host it accepts." />
+                <ButtonRow action={sc.actions["outreach.pause-sender#resume"]!} hint="Resume lets sends through this sender go again, from every host it accepts." />
               </Show>
               <Show when={acts().unlink}>
                 <ButtonRow
@@ -274,8 +280,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
                   part="open"
                   label="Unlink This Number"
                   look="destructive"
-                  hint="Logs this device out of WhatsApp and deletes its keys on this host."
-                  confirmCopy={{ confirm: "Unlink Number", cancel: "Cancel" }}
+                    confirmCopy={{ confirm: "Unlink Number", cancel: "Cancel" }}
                 />
               </Show>
               <Show when={linkError()}>{(err) => <span class="field-error" role="alert">{err()}</span>}</Show>
@@ -297,7 +302,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
               </button>
               <Show
                 when={routeEntryId(sc.draftSender()) === id}
-                fallback={<span class="field-hint">Takes it off this list when you save. Its sender and its linked phone stay as they are.</span>}
+                fallback={<span class="field-hint">Remove takes it off this list when you save. Its sender and its linked phone stay as they are.</span>}
               >
                 <span class="field-hint" data-item="outreach.numbers#remove-default">
                   It is the default: make another number the default first.

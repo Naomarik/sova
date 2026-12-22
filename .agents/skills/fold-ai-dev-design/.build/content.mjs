@@ -144,7 +144,7 @@ export const FOUNDATIONS = [
               ['.stack-2 / .stack-5','Tighter / looser column','8px / 24px'],
               ['.cluster','Horizontal wrap at `--space-2`','Buttons, chips'],
               ['.spread','Space-between row','Title + action'],
-              ['.page','Centered page box','`--page-max` + `--space-4` gutter']],
+              ['.page','Centered page box','`--page-max` + `--space-4` gutter. No rule in the app: a screen there fills its pane']],
     tokens: [['--space-1…9','4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96.'],
              ['--row-height','44px. The list row and the tap target are the same number.'],
              ['--page-max','1280px page ceiling.']],
@@ -489,6 +489,8 @@ const SPECS = {
            ['Fill', '`fill="none"`', iconsWith('fill="none"')],
            ['Color', '`stroke="currentColor"`', iconsWith('stroke="currentColor"')]],
     prose: [
+      `**The set:** \`home\` \`runs\` \`attention\` \`projects\` \`settings\` \`search\` \`menu\` \`close\` \`chevron-right\` \`chevron-down\` \`chevron-left\` \`arrow-right\` \`more\` \`external\` \`copy\` \`filter\` \`check\` \`plus\` \`minus\` \`edit\` \`trash\` \`check-circle\` \`alert-circle\` \`x-circle\` \`clock\` \`info\` \`pause\` \`diff\` \`branch\` \`file\` \`folder\` \`terminal\` \`worker\` \`chat\` \`undo\` \`approve\` \`deploy\``,
+      `**Sova's own additions** live in the app's \`public/icons/\` (drawn the same way, named in \`IconName\` in \`src/components/ui.tsx\`), among them the composer foot's mode and settings icons: \`subagents\` (branching nodes), \`mode-delegate\`, \`mode-create\`, \`mode-align\`, \`mode-spec\`, \`mode-vis\` and \`mode-memory\`. A project mode has no file: it is its id's first letter in a rounded square (\`.mode-letter\`). The effort ring's bolt is drawn inline in the ring, not a file.`,
       '**Inline the SVG** so `currentColor` and the theme reach it; an `<img>` cannot follow either.',
       '**Adding one:** copy the nearest file, keep the 24 viewBox, the 1.5 stroke and `currentColor`, draw on whole or half pixels, and ship it here. The last column is computed from the files, so an icon that breaks the spec shows up on this page.',
     ],

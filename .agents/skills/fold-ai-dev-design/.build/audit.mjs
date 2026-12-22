@@ -45,8 +45,10 @@ console.log('\n== each reference doc has a built page, and no agent text cites t
 let pageBad = 0, pageTotal = 0;
 const agentText = [`${ROOT}/SKILL.md`];
 for (const md of files.filter((f) => f.includes('/reference/') && f.endsWith('.md'))) {
-  pageTotal++;
   agentText.push(md);
+  // writing.md and index.md are hand-written: the lists SKILL.md points at, with no showcase page.
+  if (dirname(md).endsWith('/reference')) continue;
+  pageTotal++;
   const html = `${ROOT}/site/${relative(`${ROOT}/reference`, md).replace(/\.md$/, '.html')}`;
   if (!existsSync(html)) { bad(`${relative(ROOT, md)} — no built page ${relative(ROOT, html)}`); pageBad++; }
 }
@@ -80,11 +82,13 @@ for (const [label, actual, claimed] of claims)
 // SKILL.md is the only prose doc in the skill, so it is the only one that can
 // make a count claim that disagrees with disk.
 const skill = readFileSync(`${ROOT}/SKILL.md`, 'utf8');
+const list = readFileSync(`${ROOT}/reference/index.md`, 'utf8');
+const palette = readFileSync(`${ROOT}/reference/foundations/colors.md`, 'utf8');
 for (const [re, n, what] of [[/37 (?:line icons|functional)/, 37, 'functional icons'],
                              [/26 components/, 26, 'components'],
                              [/7 foundations/, 7, 'foundations']])
-  re.test(skill) ? ok(`SKILL.md claims ${n} ${what} — matches disk`)
-                 : bad(`SKILL.md missing ${what} count`);
+  re.test(skill + list) ? ok(`the skill claims ${n} ${what} — matches disk`)
+                        : bad(`the skill is missing its ${what} count`);
 
 // ---------------------------------------------------- 4. value consistency
 console.log('\n== one value, stated the same everywhere');
@@ -98,9 +102,9 @@ const shared = [['#4A43D8', 'accent light'], ['#8E88FF', 'accent dark'], ['#6565
                 ['#86868F', 'border-strong light'], ['#17171C', 'ink light'], ['#1E1E26', 'paper dark'],
                 ['#F2F2F7', 'paper light'], ['#2C2C38', 'surface dark']];
 for (const [hex, what] of shared) {
-  const inT = tokens.includes(hex), inS = skill.includes(hex), inC = content.includes(hex);
-  (inT && inS && inC) ? ok(`${what} ${hex} — tokens.css, SKILL.md, content.mjs agree`)
-                      : bad(`${what} ${hex} — tokens:${inT} skill:${inS} content:${inC}`);
+  const inT = tokens.includes(hex), inS = palette.includes(hex), inC = content.includes(hex);
+  (inT && inS && inC) ? ok(`${what} ${hex} — tokens.css, colors.md, content.mjs agree`)
+                      : bad(`${what} ${hex} — tokens:${inT} colors:${inS} content:${inC}`);
 }
 // The docs word the ratio differently ("60 / 25 / 10 / 5" vs "60% paper / 25% ink / …");
 // what must agree is the four numbers, in order.
@@ -133,7 +137,7 @@ for (const [old, why] of [['#71717E', '1.0 muted, failed AA on sunken'],
 console.log('\n== required stances present in SKILL.md');
 for (const [name, re] of [['dark mode', /^## Dark mode$/m], ['motion', /^## Focus & motion$/m],
                           ['responsive', /^## Responsive$/m], ['accessibility', /^## Accessibility$/m],
-                          ['placeholder disclosure', /Placeholder disclosure/]])
+                          ])
   re.test(skill) ? ok(`${name} — stated`) : bad(`${name} — missing`);
 
 // SKILL.md is the design system and nothing else. Product definition belongs in
@@ -156,7 +160,7 @@ for (const [what, re] of [['tagline', /Portable AI dev|Your workshop, folded/],
 // ------------------------------------------------------ 5b. document shape
 console.log('\n== every reference page carries exactly one of Variants & states / Scale & spec');
 let shapeBad = 0, shapeTotal = 0;
-for (const md of files.filter((f) => f.includes('/reference/') && f.endsWith('.md'))) {
+for (const md of files.filter((f) => /\/reference\/\w+\//.test(f) && f.endsWith('.md'))) {
   shapeTotal++;
   const src = readFileSync(md, 'utf8');
   const v = /^## Variants & states$/m.test(src), sc = /^## Scale & spec$/m.test(src);

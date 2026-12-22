@@ -4,10 +4,9 @@ description: "Sova's design system. REQUIRED before any change to Sova's UI: edi
 user-invocable: true
 ---
 
-**Read all of this file first.** Before your first change to Sova's UI, read this whole file,
-about 550 lines, with the read tool: not a slice with `sed`, `head` or a line range. Then read
-`reference/components/<name>.md` for each component you touch (tabs, list, empty, button…). A
-slice misses what a green build can't catch: a class whose **Ported** cell in **Components** says `no` renders unstyled in the app, with no error.
+**Read all of this file first**, with the read tool, before your first change to Sova's UI: not a slice with `sed`,
+`head` or a line range. Then read the page **Where to look** names for each thing you touch. A form, a settings page
+or any group of fields is `reference/components/form.md`.
 
 This file is the design system: how a surface looks, reads and behaves. It says nothing about
 what the product does — the project documentation in `.sova/spec/` owns that, and duplicating
@@ -25,9 +24,10 @@ code.
 
 | If you're touching… | Read, in `reference/` |
 |---|---|
+| **A form, a settings page, a section, a group of fields** | `components/form.md` |
+| Any word on a screen | `writing.md` |
 | A button or split button | `components/button.md` |
 | A status chip, badge or count | `components/chip.md` |
-| **A form, a settings page, a section, a group of fields** | `components/form.md` |
 | One text field or textarea | `components/input.md` |
 | A select or combobox | `components/select.md` |
 | A checkbox, radio or switch | `components/toggle.md` |
@@ -51,6 +51,7 @@ code.
 | Layout, panes, breakpoints, container queries | `foundations/grid-composition.md` |
 | Focus rings, motion | `foundations/motion.md` |
 | The logo · icons | `brand/logo.md` · `brand/iconography.md` |
+| Whether the app has a component · a class's exact name · a token | `index.md` |
 
 **What breaks with no error.** Each of these renders wrong with no error, and a green build won't
 show it:
@@ -58,8 +59,10 @@ show it:
 - **A class with no CSS rule renders unstyled.** This holds for a class you make up, one you rename,
   and one whose stylesheet you delete, as well as the skill's own. Text runs into its label and gaps
   vanish. Before you finish, search `src/**/*.css` for every class in your markup.
-- **Ported `no` means no rules in the app.** That component's classes render unstyled. Port it into
-  `src/design/base.css` first, and change its cell in **Components** in the same edit.
+- **The app has only part of this system.** It loads `src/design/base.css`, not this folder's CSS. No rules in the app:
+  app bar, rail & bottom bar, breadcrumb, tree, table, filter bar, run timeline, diff viewer, approval bar.
+  Others are partly there (`reference/index.md`, **Ported**). To use one, port it into `base.css` first and change
+  its Ported cell in the same edit.
 - **Every menu, dropdown and ⋯ overflow is a `.popover` of `.popover-item` rows.** Never borrow
   another component's row class, and never set `align-items` or vertical padding on a menu row: the
   override wins or loses on source order alone (**Menus & dropdowns**).
@@ -96,55 +99,6 @@ answer yes or no. One no means it isn't done.
 
 Name the screenshots when you report the work.
 
-## How to use
-
-Link two stylesheets, in this order:
-
-```html
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="fold-ai-dev.css">
-```
-
-`tokens.css` must come first — `fold-ai-dev.css` consumes its custom properties and renders
-unstyled without it. Both are plain CSS: no build step, no network requests, fonts resolve from
-`fonts/` relative to `tokens.css`.
-
-**Theme.** Nothing to do for system-following. To force one: `<html data-theme="dark">` or
-`<html data-theme="light">`.
-
-**Load the page for what you're rendering.** `reference/<category>/<page>.md` holds each of
-the 35 pages in full (7 foundations, 2 brand topics, 26 components): **Where to look** names the
-page.
-
-**In Sova, the app does not load these two files.** It imports `src/design/tokens.css` and
-`src/design/base.css`, and `base.css` is a hand-ported subset: it ports only what the app's spec
-uses. A component whose **Ported** cell in **Components** says `no` has no rules in the app — using
-its classes there renders unstyled markup with no error. Port it into `base.css` first, from this
-directory's `fold-ai-dev.css`, and change the cell in the same edit. A component this skill ships is
-not a component the app has.
-
-## Layout
-
-```
-fold-ai-dev-design/
-├── SKILL.md                    # this file — the whole system in prose
-├── tokens.css                  # every decision as a custom property + @font-face
-├── fold-ai-dev.css             # 26 components + utilities; loads after tokens
-├── fonts/                      # Inter + JetBrains Mono, variable, latin
-├── assets/
-│   ├── logos/                  # symbol in 3 colorways + a currentColor source
-│   └── icons/functional/       # 37 line icons, shipped locally — never a library reference
-├── reference/
-│   ├── foundations/            # colors typography spacing radius shadow grid-composition motion
-│   ├── brand/                  # logo iconography
-│   └── components/             # one file per component in the inventory
-└── .build/                     # generates reference/ from one content model
-```
-
-`node .build/build.mjs` regenerates `reference/**.md` from `.build/content.mjs` +
-`.build/components.mjs`, reading values from `tokens.css`; `node .build/audit.mjs` checks the result.
-**Edit the model, not the output.**
-
 ## Voice
 
 Four pillars. They are **not modes** — every message is all four at once. A calm message that
@@ -161,69 +115,23 @@ says nothing concrete has failed; so has a concrete one that reads like a stack 
 copy sounds human. Warmth never arrives as bright color on a status surface — a failure is
 stated plainly, never softened.
 
-### Grammar · en-US
+The rules you break most easily:
 
-| Rule | What it means | Example |
-|---|---|---|
-| Address | Second person, informal. Contractions welcome. | "You're reviewing 7 files." |
-| First person | "We" for the product acting. Never "I". Workers are named or "it". | "We'll surface it here." |
-| CTA casing | **Title Case** on buttons. Sentence case everywhere else. | `Review Changes` / "Nothing to decide yet." |
-| Verb + object | A CTA names its object when the object isn't obvious. | `Discard Run`, not `Discard`. |
-| Numerals | Digits always, including 1–9. | "3 runs", never "three runs". |
-| Dates & time | Relative under 7 days, then `Mar 4`. 24-hour clock in logs. | "2h ago" · "yesterday" · `14:06` |
-| Currency | Symbol first, comma thousands, period decimal. | `$1,240.00` |
-| Punctuation | Serial comma. Em dash unspaced. **No exclamation marks in product UI.** | "Read, changed, and stopped." |
-| Errors | What happened · what it means for your work · what to do. | "Failed at step 4. Nothing was merged. Retry or discard." |
-| Apology | None. Don't apologize for machine behavior; explain it. | Not "Sorry, something went wrong." |
+- **Title Case on buttons**, sentence case everywhere else. A button names its object: `Discard Run`.
+- Digits always. No exclamation marks, no emoji, no apology.
+- An error says what happened, what it means for the work, and what to do.
+- An empty state gives a live fact before the absence.
+- A fact goes in the smallest place that carries it: a value or chip, then a control's reason, a tooltip, one
+  sentence. Never explain why the product works this way, and never copy a sentence from `.sova/spec/`.
 
-### Microcopy patterns
-
-| Context | Pattern | Notes |
-|---|---|---|
-| Primary CTA | `Approve` | One per view. The decision the user came to make. |
-| Secondary CTA | `Review Changes` | Neutral. Never competes visually with primary. |
-| Destructive CTA | `Discard Run` | Names its object. Outlined, never filled. |
-| Cancel | `Cancel` | Ghost. Never "Nevermind", never "Go Back". |
-| Empty state | Live fact, then the absence. | "4 runs working. Nothing to decide yet." **Never** "Nothing needs you right now" — an absence alone is not information. |
-| Confirmation | What goes away, then what doesn't. | "The worker's 7 changed files go away. Nothing was merged, so nothing else changes." |
-| Timestamp | Relative, then absolute in mono. | "2h ago" in lists; `14:06` in logs. |
-| Error | Three beats, no blame. | "Failed at step 4 and stopped. Nothing was merged. Retry or discard." |
-| Success | State the fact; don't celebrate. | "Merged to main." Not "Nice work! 🎉" |
-| Loading | Say what's happening, with a count when you have one. | "Running tests · 38 of 214" |
-
-### Copy length
-
-A screen is transparent and uncluttered. Say what the user needs to know, in the smallest
-form that carries it. Work down this ladder and stop at the first row that fits.
-
-| Where a fact goes | When | Limit | Example |
-|---|---|---|---|
-| A value, chip, or column | The fact belongs to one item. | A word or a figure. | The node in a `Node` column. `Not reported` in a memory slot. |
-| A control's reason | The fact is why a control is disabled, refused, or does something non-obvious. | One line, on hover, press, or the disabled state. | Disabled `Archive`, reason "Turn active". |
-| A tooltip | A term or figure worth defining once. Never the only place a fact lives. | One sentence. | `Free memory` with "Inside this machine's share, latest reading." |
-| One sentence on the page | The fact is about the whole list or screen and no row or control can carry it. | One sentence under a title. Empty and error states may take two, per the patterns above. | "Sorted by free memory, most first." |
-| A short paragraph | A form or a destructive act, where the user is choosing. | Two or three sentences, only what changes the choice. A confirmation says what survives, then what doesn't. | "The checkout, sessions, and transcripts stay. Installs inside the cell don't." |
-
-**Facts, not rationale** — why the product behaves this way stays out unless the user's choice
-depends on it. **No spec quotation** — a sentence copied from `.sova/spec/` is a defect unless the spec
-says the screen says it. **The user is capable** — define a product noun once, where it is first
-met, then use it.
+**Before you write on-screen text, read `reference/writing.md`**: grammar, a pattern for each kind of message, and
+how long each may be.
 
 ## Color
 
-| Name | Light | Dark | Role |
-|---|---|---|---|
-| Fold Indigo | `#4A43D8` | `#8E88FF` | The one saturated color. Primary action, live-run indicator, links. |
-| Indigo hover | `#3A34B4` | `#A6A1FF` | Pressed and hovered accent. Note it *lightens* in dark. |
-| Indigo tint | `#E8E6FA` | `#2B2650` | Selected rows, active nav, user message bubbles. |
-| Ink | `#17171C` | `#F2F2F6` | Body text, headings. |
-| Ink-2 | `#4A4A57` | `#B8B8C6` | Secondary prose. |
-| Muted | `#656572` | `#9A9AA8` | Metadata, captions, placeholders. |
-| Paper | `#F2F2F7` | `#1E1E26` | Page background. |
-| Surface | `#FFFFFF` | `#2C2C38` | Cards, sheets, raised things. |
-| Sunken | `#E9E9F0` | `#26262F` | Headers, gutters, hover fills. |
-| Border | `#E3E3E9` | `#3B3B49` | Dividers. Decorative — never the only signal. |
-| Border strong | `#86868F` | `#7E7E93` | Control borders. Meets the 3:1 UI threshold. |
+One saturated color, `--color-accent`; three text weights, `--color-ink`, `--color-ink-2`, `--color-ink-muted`; three
+grounds, `--color-bg` (paper), `--color-surface`, `--color-sunken`; two borders, `--color-border` for dividers and
+`--color-border-strong` for controls. Every value and its measured contrast: `reference/foundations/colors.md`.
 
 **Paper is a real step off surface, in both directions.** Light paper sits *below* white; dark
 paper sits *above* black. A page within 1% of its cards reads as one flat sheet, and every card
@@ -240,14 +148,7 @@ for.
 contrast unpredictably. A token can be measured; `rgba(ink, .65)` over an arbitrary background
 cannot.
 
-**Status colors.**
-
-| Status | Light | Dark | Soft bg (light / dark) |
-|---|---|---|---|
-| Success | `#15704A` | `#4FC98D` | `#E7F4ED` / `#1B4936` |
-| Warn | `#8A5A00` | `#E3A63A` | `#FBF1DE` / `#45351C` |
-| Error | `#B8302B` | `#FF7A70` | `#FBEAE9` / `#4E2823` |
-| Info | `#2A5FA8` | `#78ADF2` | `#E9F0FA` / `#1F3555` |
+**Status colors** are `--status-success`, `-warn`, `-error` and `-info`, each with a soft `-bg` for banners and chips.
 
 **Status is never conveyed by hue alone.** Every status chip carries a dot *and* the word.
 Roughly 1 in 12 men can't separate your red from your green, and nobody can in direct sunlight
@@ -418,170 +319,14 @@ Policy, not vibes:
 
 ## Icons
 
-**37 line icons** in `assets/icons/functional/`, covering nav, interface, forms, status, and the
-product's domain. 24px grid, 1.5px stroke, round caps and joins, `fill="none"`,
-`stroke="currentColor"` so they inherit color from context. **The stroke does not thin in dark** —
-compensating for glow is what makes icons vanish on a phone outdoors.
-
-`home` `runs` `attention` `projects` `settings` `search` `menu` `close` `chevron-right`
-`chevron-down` `chevron-left` `arrow-right` `more` `external` `copy` `filter` `check` `plus`
-`minus` `edit` `trash` `check-circle` `alert-circle` `x-circle` `clock` `info` `pause` `diff`
-`branch` `file` `folder` `terminal` `worker` `chat` `undo` `approve` `deploy`
-
-**Sova's own additions** live in the app's `public/icons/` (drawn the same way, named in `IconName`
-in `src/components/ui.tsx`), among them the composer foot's mode and settings icons: `subagents`
-(branching nodes), `mode-delegate`, `mode-create`, `mode-align`, `mode-spec`, `mode-vis` and `mode-memory`. A project mode has no file: it is its id's first letter in a rounded square
-(`.mode-letter`). The effort ring's bolt is drawn inline in the ring, not a file.
-
-**Inline the SVG** so `currentColor` and the theme reach it; an `<img>` cannot follow either.
-**Adding one:** copy the nearest existing file, keep the 24 viewBox, the 1.5 stroke, and
-`currentColor`; draw on whole or half pixels; ship it here. **Never point a consumer at an
-external library** — a network dependency isn't a shipped system, and the set stops being
-coherent the moment half of it comes from somewhere else.
-
-## Marks
-
-**Placeholder disclosure.** The mark shipped here was generated for this system, not designed by
-a human brand studio, and it is unregistered. It's deliberately simple and **swappable**: replace
-the four files in `assets/logos/` and nothing else in the system changes.
-
-Two panels hinged at a center crease, in one color plus one opacity — which is what lets it
-survive a favicon and a 16px sidebar.
-
-| Variant | File | Use |
-|---|---|---|
-| Symbol, inherit | `assets/logos/fold-symbol.svg` | `currentColor` — the source of truth. |
-| Symbol, accent | `assets/logos/fold-symbol-accent.svg` | Default app bar. |
-| Symbol, ink | `assets/logos/fold-symbol-ink.svg` | Monochrome documents, print. |
-| Symbol, inverse | `assets/logos/fold-symbol-inverse.svg` | On indigo. |
-| Wordmark | Symbol + "Fold" set in Inter 640, -0.03em | Composed in markup; no separate file. |
-
-**Clear space:** one panel width on all sides. **Minimum size:** 16px for the symbol, 80px wide
-for the lockup. **Misuse:** never rotate it, gradient it, re-set the wordmark in another face,
-add a drop shadow, or stretch it to fill a non-square box.
-
-## Components
-
-26 components. Each has a file in `reference/components/` and a section in `fold-ai-dev.css`.
-**Ported** says whether Sova's `src/design/base.css` has rules for it today (rule selectors, not
-comments): `yes`, `no`, or `partial` with what is missing.
-
-| Component | Variants | Sizes | Key rule | Ported |
-|---|---|---|---|---|
-| Button | primary, secondary, destructive, ghost, icon, split | sm 36 · md 44 · lg 52 | One primary per view. Destructive outlined, never filled. A split joins an action and its ▾ menu. | partial — no `.button-lg` |
-| Chip | success, warn, error, info, accent, solid, count | 16px | Status is round. A dot *and* the word — never hue alone. One chip: every status pill, tag and count uses it, never sized or nudged on its screen. | yes |
-| Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column; label and control on one line is a Form row. | partial — no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
-| Form | section, list of rows, row that opens, choice cards, stacked fields, confirm | row ≥44 | Every row shows its value. Controls end on one line. Each heading is nearest to what it names. | yes |
-| Select | select, combobox | md 44 | Options are 44px targets too. | partial — no combobox (`.combobox-list`, `.combobox-option`) |
-| Toggle | checkbox, radio, switch; mixed, held | 18px box / 40px switch | The label row is the target, not the 18px box. What is chosen reads from a shape: a tick, a dash, a ring, a knob. | yes |
-| Card | resting, raised, interactive | — | Interactive cards need a focus ring, not just a hover. | partial — no `.card-raised` |
-| App bar | — | 56px | Brand, context, and status. Never actions that belong to content. | no |
-| Rail & bottom bar | rail, bottombar | 44px items | One or the other, never both. Bottom under 768px. | no |
-| Tabs | — | 44px | Tabs switch views; they never submit. State goes in the URL. | yes |
-| Breadcrumb | — | — | Last item is current and not a link. | no |
-| Banner | success, warn, error, info | — | In-flow and persistent. Carries the fact itself. | yes |
-| Toast | with action | — | Transient. **Never the only copy of a fact.** Every toast times out; one with an action waits 6s and pauses under the pointer or focus. | partial — no `.toast-action` |
-| Empty state | — | — | Live fact first, absence second. | yes |
-| Skeleton | line, title, row | — | Matches the shape of what's loading, or it's a lie. | yes |
-| List & row | interactive, selected, group label | 44px row | Whole row is the target. | yes |
-| Tree | branch, leaf, selected | 44px row | One 12px indent step per level — depth is the guide rule's job, never width the name pays for. A branch is a `<details>`, so it collapses with no script. | no |
-| Table | stacked below 768 | — | At folded width a table is not a table. **Always inside a `.table-wrap`** — that is the box it measures. | no |
-| Filter bar | filter, set, order, count | md 44 | The count lives in the bar with the filters it answers to. A set filter says its value in words, never by tint alone. | no |
-| Meter | measure, ghost | 6px track | Number first, bar second, **never a bar alone**. The third term is context, not the denominator. | yes |
-| Modal | — | ≤520px | Becomes a sheet at folded width. Only a dialog with its own navigation is wider: the app's `.modal-wide`, 1120px. | yes |
-| Sheet | — | ≤85vh | Arrives inside the thumb arc. | partial — no `.sheet`; only `.sheet-grip`, as a folded-width state of `.modal` |
-| Popover | menu: one-line, detail (label + description), mono, checked, disabled, busy, section label, separator | ≥200px · 44px rows | **Every menu, dropdown, ⋯ overflow and flyout is a `.popover` of `.popover-item` rows** — see Menus & dropdowns. Its trigger is always visible, never revealed on hover. | yes |
-| Tooltip | on a term, on a figure, start · end aligned | ≤32ch | One sentence, on hover and keyboard focus. **Never the only place a fact lives.** | yes |
-| Run timeline | done, running, waiting, failed | — | Every step says what happened; a failure says what it did *not* touch. | no |
-| Diff viewer | unified, split ≥768 | — | Added/removed carry a gutter sign as well as a color. Split measures its `.diff`, not the window. | no |
-| Approval bar | — | — | Sticky at folded width, inline from unfolded — measured on its `.pane`. Destructive apart from primary. | no |
-| Chat thread | worker, user, tool | — | Tool turns are mono and visually quieter than either speaker. | partial — no `.message-tool` |
-| Utilities | text styles, stacks, rows, measure | — | A gap comes from a stack or a cluster, never from a margin on the child. | partial — no `.text-display-l`, `.text-accent`, `.text-success`, `.page` |
-
-Sova's own `.timeline` is a different component (its session axis), not Run timeline; the chip
-status-word mapping lives in `reference/components/chip.md`.
+37 line icons in `assets/icons/functional/`, Sova's own in the app's `public/icons/` (`IconName` in
+`src/components/ui.tsx`). 24px grid, 1.5px stroke in both themes, `currentColor`. **Inline the SVG**: an `<img>`
+follows neither `currentColor` nor the theme. Never use an external icon library. Names, and how to add one:
+`reference/brand/iconography.md`. The logo: `reference/brand/logo.md`.
 
 ## Menus & dropdowns
 
-Anything that opens from a trigger and closes on a pick is a `.popover` holding `.popover-item`
-rows: a ⋯ overflow menu, a dropdown, a picker, a flyout, a "Move to…" list. There is one menu-row
-component. When the user types to filter, use a native `<select>` or the `.combobox-*` listbox
-instead: those are `role="option"` rows, not menu rows.
-
-| Row | Class | Alignment |
-|---|---|---|
-| One line: a verb or a value | `.popover-item` | Icon, check and label on the row's 44px center line, built in |
-| Label + description (a mode, a profile, a row that says why it can't run) | `.popover-item.popover-item-detail` holding `.popover-item-text` > `.popover-item-label` + `.popover-item-desc` | Top-aligned; icon and check on the label's line |
-| A machine name as the label (an id, a mode) | add `.popover-item-mono` | The label's line box follows the mono size |
-| Leading icon | `.icon` as a direct child, or `.popover-item-icon` around anything that is not one glyph | Muted; the label carries the meaning |
-| Trailing value, shortcut, chevron | `.popover-item-end` | Pushed to the end; never the only label |
-
-**Choosing one or several.** A row that is a choice is `role="menuitemradio"` or
-`"menuitemcheckbox"` with `aria-checked`, and carries `.popover-item-check` as its first child. The
-check shows only while the row is checked and the row is tinted, so the state reads from a shape,
-not from tint alone. **Disabled** is `aria-disabled="true"` plus the reason in `.popover-item-desc`,
-never a silent gray-out. **Pending** is `aria-busy="true"`: full ink, a progress cursor. **Section
-labels** are `.popover-label` (mono micro caps), each group wrapped in `role="group"` and named
-by its label. **Separators** are `.popover-sep` with `role="separator"`, between groups and
-always before destructive rows. **A side action** on a row (a gear, a Resync) is its own
-`button.button` beside the row, never inside it: a button nested in a `menuitemradio` loses its role.
-
-**Never borrow another component's row class for a menu, and never set `align-items` or vertical
-padding on a menu row yourself.** A borrowed row brings its own alignment, and an override at the
-same specificity loses or wins on source order alone, with no error either way. If a row needs
-something this table lacks, add a variant here and in `fold-ai-dev.css` first.
-
-## Class index
-
-| Component | Selectors |
-|---|---|
-| Button | `.button` `.button-primary` `.button-destructive` `.button-ghost` `.button-sm` `.button-lg` `.button-icon` `.button-split` `.button-row` · demo only: `.is-hover` `.is-focus` `.is-active` `.is-disabled` |
-| Chip | `.chip` `.chip-dot` `.chip-success` `.chip-warn` `.chip-error` `.chip-info` `.chip-accent` `.chip-solid` `.chip-count` |
-| Input | `.field` `.field-label` `.field-hint` `.field-error` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
-| Form | `.form` `.form-section` `.form-head` `.form-head-end` `.form-title` `.form-lead` `.form-body` `.form-stack` `.form-group` `.form-legend` `.form-group-end` `.form-list` `.form-list-dense` `.form-row` `.form-row-short` `.form-row-wide` `.form-row-fact` `.form-row-text` `.form-row-label` `.form-row-hint` `.form-row-control` `.form-row-value` `.form-row-end` `.open-row` `.open-row-head` `.open-row-toggle` `.open-row-control` `.open-row-value` `.open-row-action` `.open-row-chevron` `.open-row-body` `.form-switch` `.form-checks` `.form-number` `.input-num` `.form-actions` `.form-empty` `.choices` `.choice` `.choice-text` `.choice-title` `.choice-tags` `.choice-desc` `.confirm` `.confirm-actions` `.confirm-options` |
-| Select | `.select` `.select-wrap` `.select-caret` `.combobox-list` `.combobox-option` |
-| Toggle | `.toggle` `.toggle-box` `.toggle-switch` `.toggle-held` |
-| Card | `.card` `.card-head` `.card-title` `.card-body` `.card-foot` `.card-raised` `.card-interactive` |
-| App bar | `.appbar` `.appbar-brand` `.appbar-title` `.appbar-spacer` |
-| Rail & bottom bar | `.rail` `.rail-collapsed` `.bottombar` `.navitem` `.navitem-active` `.navitem-label` |
-| Tabs | `.tabs` `.tab` `.tab-active` |
-| Breadcrumb | `.breadcrumb` `.breadcrumb-sep` `.breadcrumb-current` |
-| Banner | `.banner` `.banner-title` `.banner-body` `.banner-icon` `.banner-success|warn|error|info` |
-| Toast | `.toast` `.toast-body` `.toast-action` `.toast-stack` |
-| Empty state | `.empty` `.empty-mark` `.empty-title` `.empty-body` `.empty-action` |
-| Skeleton | `.skeleton` `.skeleton-line` `.skeleton-title` `.skeleton-row` |
-| List | `.list` `.list-row` `.list-row-interactive` `.list-row-selected` `.list-main` `.list-title` `.list-meta` `.list-group-label` |
-| Tree | `.tree` `.tree-branch` `.tree-row` `.tree-row-selected` `.tree-twist` `.tree-mark` `.tree-name` `.tree-meta` `.tree-children` |
-| Table | `.table-wrap` `.table` `.table-stack` `.table-num` `.table-mono` |
-| Filter bar | `.filterbar` `.filterbar-filters` `.filterbar-filter` `.filterbar-filter-on` `.filterbar-value` `.filterbar-order` `.filterbar-count` |
-| Meter | `.meter` `.meter-head` `.meter-label` `.meter-value` `.meter-of` `.meter-track` `.meter-fill` `.meter-context` `.meter-ghost` |
-| Overlay | `.scrim` `.modal` `.modal-head` `.modal-title` `.modal-body` `.modal-foot` `.sheet` `.sheet-grip` `.popover` `.popover-item` `.popover-item-detail` `.popover-item-mono` `.popover-item-icon` `.popover-item-check` `.popover-item-text` `.popover-item-label` `.popover-item-desc` `.popover-item-end` `.popover-label` `.popover-sep` |
-| Tooltip | `.tip` `.tip-bubble` `.tip-start` `.tip-end` `.tip-static` |
-| Run timeline | `.timeline` `.timeline-step` `.timeline-marker` `.timeline-title` `.timeline-meta` `.timeline-body` `.timeline-done|running|waiting|failed` |
-| Diff viewer | `.diff` `.diff-file` `.diff-stat-add` `.diff-stat-del` `.diff-hunk` `.diff-line` `.diff-gutter` `.diff-add` `.diff-del` `.diff-split` |
-| Approval bar | `.approvalbar` `.approvalbar-summary` `.approvalbar-spacer` |
-| Chat thread | `.thread` `.message` `.message-head` `.message-author` `.message-body` `.message-user` `.message-tool` |
-| Utilities | `.text-display-xl` `.text-display-l` `.text-heading-m` `.text-heading-s` `.text-body` `.text-caption` `.text-mono` `.text-eyebrow` `.text-muted` `.text-accent` `.text-success` `.text-warn` `.text-error` `.text-num` `.stack` `.stack-2` `.stack-5` `.cluster` `.spread` `.page` `.pane` `.measure` `.prose` `.visually-hidden` |
-
-## Tokens by group
-
-`tokens.css` is the only source of raw values; this is the map.
-
-| Group | Tokens |
-|---|---|
-| Semantic color | `--color-bg` `--color-surface` `--color-sunken` `--color-ink` `--color-ink-2` `--color-ink-muted` `--color-border` `--color-border-strong` `--color-accent` `--color-accent-hover` `--color-accent-tint` `--color-on-accent` |
-| Status | `--status-success|warn|error|info`, `--status-*-bg` |
-| Diff | `--diff-add-bg` `--diff-add-ink` `--diff-del-bg` `--diff-del-ink` `--diff-gutter` |
-| Type | `--font-display` `--font-body` `--font-mono`, `--fw-regular|medium|semibold|display`, `--fs-*` + `--lh-*` (8 steps), `--ls-display|heading|body|eyebrow` |
-| Space | `--space-1` … `--space-9` |
-| Radius | `--r-none` `--r-xs` `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-full` |
-| Stroke | `--stroke-thin` `--stroke-icon` |
-| Size | `--tap-min` `--row-height` `--control-sm|md|lg` |
-| Shadow | `--shadow-1` `--shadow-2` `--shadow-3` |
-| Focus | `--focus-width` `--focus-offset` `--focus-color` `--focus-ring` |
-| Motion | `--dur-fast` `--dur-base` `--dur-slow` `--ease-standard` |
-| Layout | `--bp-unfolded` `--bp-desktop` `--page-max` `--measure` |
-
-The `--brand-*` layer beneath these holds the raw hex per theme. **Consume the semantic tokens,
-never the brand layer** — a component that reads `--brand-indigo` directly stops following the
-theme.
+Anything that opens from a trigger and closes on a pick is a `.popover` of `.popover-item` rows. **Never borrow
+another component's row class for a menu, and never set `align-items` or vertical padding on a menu row**: the
+override wins or loses on source order alone, with no error. Rows, states and side actions:
+`reference/components/overlay.md`, Menus & dropdowns.

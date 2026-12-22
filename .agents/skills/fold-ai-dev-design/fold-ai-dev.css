@@ -371,28 +371,50 @@
 .toggle-held .toggle-box { opacity: .42; }
 
 .toggle-switch .toggle-box {
-  width: 40px;
-  height: 24px;
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-knob: 16px;
+  --switch-inset: calc((var(--switch-h) - var(--switch-knob)) / 2);
+  --switch-travel: calc(var(--switch-w) - var(--switch-h));
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: 0;
   border-radius: var(--r-full);
   background: var(--color-sunken);
+  box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-border-strong);
   position: relative;
-  place-items: start;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              box-shadow var(--dur-fast) var(--ease-standard);
 }
 .toggle-switch .toggle-box::after {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
+  top: var(--switch-inset);
+  left: var(--switch-inset);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
   border-radius: var(--r-full);
   background: var(--color-ink-muted);
   transition: transform var(--dur-fast) var(--ease-standard),
               background-color var(--dur-fast) var(--ease-standard);
 }
-.toggle-switch input:checked + .toggle-box::after {
-  transform: translateX(16px);
-  background: var(--color-on-accent);
+.toggle-switch input:checked ~ .toggle-box { background: var(--color-accent); box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-accent); }
+.toggle-switch input:checked ~ .toggle-box::after { transform: translateX(var(--switch-travel)); background: var(--color-on-accent); }
+/* Mixed (an indeterminate input: a switch over several settings that differ). The Off track, the
+   knob halfway, in ink, with a dash cut into it, so it reads as neither end in shape, not only in
+   hue. It wins over :checked. */
+.toggle-switch input:indeterminate ~ .toggle-box { background: var(--color-sunken); box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-border-strong); }
+.toggle-switch input:indeterminate ~ .toggle-box::after { transform: translateX(calc(var(--switch-travel) / 2)); background: var(--color-ink-2); }
+.toggle-switch input:indeterminate ~ .toggle-box::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--switch-inset) + var(--switch-knob) / 2 - 1px);
+  left: calc(var(--switch-inset) + var(--switch-travel) / 2 + var(--switch-knob) / 2 - 4px);
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-surface);
 }
 
 
@@ -1597,7 +1619,7 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
    Rows ask the nearest .form for their width, never the window. Gaps belong to the parent. ------------------------- */
 
 /* Its width must come from outside: a container sized by its contents measures nothing. */
-.form { container: form / inline-size; --form-control: min(20rem, 56%); }
+.form { container: form / inline-size; --form-control: min(20rem, 56%); max-width: 60rem; }
 
 /* Sections: a hairline with even room on both sides. */
 .form-section { position: relative; padding-block: var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); }
@@ -1676,6 +1698,9 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 /* A long list of one kind of row that people scan. */
 .form-list-dense :is(.form-row-label, .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
 
+/* Three selects that make one value, on one line in the same proportions everywhere. */
+.form-picks { display: grid; grid-template-columns: minmax(0, 3.5fr) minmax(0, 5.5fr) minmax(0, 3fr); gap: var(--space-2); width: 100%; min-width: 0; }
+
 /* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
 .form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .form-number > .field-hint { order: 0; white-space: nowrap; }
@@ -1695,7 +1720,8 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .form-switch > .toggle:has(input:is(:disabled, [aria-disabled="true"]))::after { cursor: default; }
 .form-switch:has(> .toggle-switch) { padding-inline-end: calc(var(--space-3) + 40px + var(--space-4)); }
 .form-switch > .toggle-switch > .toggle-box { position: absolute; inset-inline-end: var(--space-3); top: 50%; translate: 0 -50%; }
-.form-switch > :is(.field-hint, .field-error) { flex-basis: 100%; }
+/* Its own line at any width, its words still no longer than a line of reading. */
+.form-switch > :is(.field-hint, .field-error) { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-inline-end: max(0px, 100% - var(--measure)); }
 .form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
 /* Checkboxes: a box and its words, side by side while they fit. */
 .form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
@@ -1709,7 +1735,7 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 
 /* A row that opens: closed, its value starts where every control does; open, its content follows in the same row, with
    no line between. The label is the button and its press area is the whole line; what stands on it keeps its own. */
-.open-row-toggle { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.open-row-toggle { padding: 0; border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; }
 /* The press area is the whole line; what stands on it keeps its own. */
 .open-row-toggle::after { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r-lg) - var(--stroke-thin)); }
 .open-row-toggle:focus-visible { outline: none; }
@@ -1796,6 +1822,8 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
   .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
   .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
   .form-switch > .chip ~ .field-hint { margin-top: var(--space-1); }
+  .form-picks { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
+  .form-picks > :first-child { grid-column: 1 / -1; }
   /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
   .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
   .open-row:not(.is-open) > .open-row-head .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
@@ -1836,6 +1864,9 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .text-warn    { color: var(--status-warn); }
 .text-error   { color: var(--status-error); }
 .text-num     { font-variant-numeric: tabular-nums; }
+
+.icon    { width: 20px; height: 20px; flex: none; stroke-width: var(--stroke-icon); vertical-align: middle; }
+.icon-sm { width: 16px; height: 16px; }
 
 .stack   { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack-2 { display: flex; flex-direction: column; gap: var(--space-2); }

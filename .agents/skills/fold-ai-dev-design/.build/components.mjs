@@ -172,7 +172,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
               ['.field-hint','Muted help text','Below the control; in a `.form-row`, below the label (`form.md`)'],
               ['.field-error','Error message','Pairs with `aria-invalid`'],
               ['.input','Base — 44px, 8px radius','`--control-md`'],
-              ['.textarea','Multi-line, vertical resize','Min 88px'],
+              ['.textarea','Added to `.input` on a `<textarea>`','`class="input textarea"`: 88px at least, grows by its corner. Alone it has no box'],
               ['.input-mono','Mono content','IDs, paths'],
               ['.input-invalid','Error border','Use with `aria-invalid="true"`'],
               ['.is-hover / .is-focus / .is-disabled','Static states on `.input`','**Demo only** — production uses pseudo-classes']],
@@ -185,6 +185,10 @@ the menu the main part stands alone with both rounded ends.</p>` },
   <label class="field-label" for="run-name">Run name</label>
   <input class="input" id="run-name" placeholder="Add rate limiting">
   <span class="field-hint">Shown in the queue and in the run log.</span>
+</div>`],
+      ['Long text', `<div class="field">
+  <label class="field-label" for="notes">Notes for the worker</label>
+  <textarea class="input textarea" id="notes"></textarea>
 </div>`],
       ['Invalid', `<input class="input input-invalid" aria-invalid="true" value="prototype/gone">
 <span class="field-error">That branch doesn't exist. Pick one that does.</span>`],
@@ -995,6 +999,33 @@ track reads as zero — and zero is a measurement.</p>` },
   </span>
 </div>`],
     ],
+    subsections: [['Menus & dropdowns', `Anything that opens from a trigger and closes on a pick is a \`.popover\` holding \`.popover-item\`
+rows: a ⋯ overflow menu, a dropdown, a picker, a flyout, a "Move to…" list. There is one menu-row
+component. When the user types to filter, use a native \`<select>\` or the \`.combobox-*\` listbox
+instead: those are \`role="option"\` rows, not menu rows.
+
+| Row | Class | Alignment |
+|---|---|---|
+| One line: a verb or a value | \`.popover-item\` | Icon, check and label on the row's 44px center line, built in |
+| Label + description (a mode, a profile, a row that says why it can't run) | \`.popover-item.popover-item-detail\` holding \`.popover-item-text\` > \`.popover-item-label\` + \`.popover-item-desc\` | Top-aligned; icon and check on the label's line |
+| A machine name as the label (an id, a mode) | add \`.popover-item-mono\` | The label's line box follows the mono size |
+| Leading icon | \`.icon\` as a direct child, or \`.popover-item-icon\` around anything that is not one glyph | Muted; the label carries the meaning |
+| Trailing value, shortcut, chevron | \`.popover-item-end\` | Pushed to the end; never the only label |
+
+**Choosing one or several.** A row that is a choice is \`role="menuitemradio"\` or
+\`"menuitemcheckbox"\` with \`aria-checked\`, and carries \`.popover-item-check\` as its first child. The
+check shows only while the row is checked and the row is tinted, so the state reads from a shape,
+not from tint alone. **Disabled** is \`aria-disabled="true"\` plus the reason in \`.popover-item-desc\`,
+never a silent gray-out. **Pending** is \`aria-busy="true"\`: full ink, a progress cursor. **Section
+labels** are \`.popover-label\` (mono micro caps), each group wrapped in \`role="group"\` and named
+by its label. **Separators** are \`.popover-sep\` with \`role="separator"\`, between groups and
+always before destructive rows. **A side action** on a row (a gear, a Resync) is its own
+\`button.button\` beside the row, never inside it: a button nested in a \`menuitemradio\` loses its role.
+
+**Never borrow another component's row class for a menu, and never set \`align-items\` or vertical
+padding on a menu row yourself.** A borrowed row brings its own alignment, and an override at the
+same specificity loses or wins on source order alone, with no error either way. If a row needs
+something this table lacks, add a variant here and in \`fold-ai-dev.css\` first.`]],
     dos: [['State what goes away and what does not','the second half is what makes the decision easy'],
           ['Make every menu row a `.popover-item`','one row component owns alignment, height and states for every menu'],
           ['Use `.popover-item-detail` for a row with a second line','its icon and check stay on the label line'],

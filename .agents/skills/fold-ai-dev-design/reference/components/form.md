@@ -8,7 +8,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 
 | Class | Role | Notes |
 |---|---|---|
-| `.form` | Wraps the form | Declares the `form` container every row measures. Needs a width from outside, never from its contents |
+| `.form` | Wraps the whole form, once | Declares the `form` container every row measures; at most 60rem wide. Its width comes from the box around it, never from its contents |
 | `.form-section` | One titled part | Hairline above, `--space-4` above and below |
 | `.form-head / .form-title / .form-head-end` | The heading's line | Title left; its place, Reset or Add at the right edge |
 | `.form-lead` | One sentence under the title | Caption size, at most `--measure` |
@@ -19,7 +19,8 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 | `.form-row` | Words left, control right | Control column: 20rem, at most 56% |
 | `.form-row-short` | Control as wide as itself | Number, small button, chip |
 | `.form-row-wide` | Control under the words, full width | Long text, lists |
-| `.form-row-fact` | Label, value, then chip or button | Read-only lists |
+| `.form-row-fact` | Label, value, then chip or button | A list of its own: its columns are not the other rows' |
+| `.form-picks` | Three selects on one line | In a `.form-row-wide`; 3.5 : 5.5 : 3 |
 | `.form-row-text / -label / -hint` | The row's left side | Label 14.5 medium, hint 12.5 muted |
 | `.form-row-control / -value / -end` | The row's right side | `-value` for plain text, `-end` for what follows it |
 | `.open-row / .open-row-head / .open-row-toggle / .open-row-control` | A row that opens | `.is-open` while open. The toggle is the label's button; its target is the whole row |
@@ -48,6 +49,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 ### A section with a list
 
 ```html
+<div class="form"><!-- once, around every section -->
 <section class="form-section" aria-labelledby="runs">
   <div class="form-head">
     <h3 class="form-title" id="runs">Runs</h3>
@@ -87,6 +89,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
     </div>
   </div>
 </section>
+</div>
 ```
 
 ### A row that opens
@@ -120,6 +123,33 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 </div>
 ```
 
+### A list of facts
+
+```html
+<div class="form-list">
+  <div class="form-row form-row-fact">
+    <div class="form-row-text"><span class="form-row-label">Disk</span></div>
+    <div class="form-row-control"><span class="form-row-value">412 GB free of 1 TB</span></div>
+    <div class="form-row-end"><span class="chip chip-success"><i class="chip-dot"></i>Healthy</span></div>
+  </div>
+</div>
+```
+
+### Three selects that make one value
+
+```html
+<div class="form-row form-row-wide" role="group" aria-labelledby="planner">
+  <div class="form-row-text"><span class="form-row-label" id="planner">Planner</span></div>
+  <div class="form-row-control">
+    <div class="form-picks">
+      <div class="select-wrap"><select class="select" aria-label="Provider">…</select><span class="select-caret" aria-hidden="true">▾</span></div>
+      <div class="select-wrap"><select class="select" aria-label="Model">…</select><span class="select-caret" aria-hidden="true">▾</span></div>
+      <div class="select-wrap"><select class="select" aria-label="Effort">…</select><span class="select-caret" aria-hidden="true">▾</span></div>
+    </div>
+  </div>
+</div>
+```
+
 ### Choice cards
 
 ```html
@@ -131,6 +161,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
       <span class="toggle-box" aria-hidden="true"></span>
       <span class="choice-text">
         <span class="choice-title" id="finish-tell">Tell me</span>
+        <span class="cluster choice-tags"><span class="chip">Default</span></span>
         <span class="choice-desc" id="finish-tell-why">One message for each run.</span>
       </span>
     </label>
@@ -196,18 +227,18 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | On or off | `.form-switch` | A switch at the right edge |
 | Long text, a list of items | `.form-row.form-row-wide` | Full width, on its own line |
 | A fact nobody edits here | `.form-row` with `.form-row-value` | Plain text; paths and IDs in mono |
-| Several facts with states | `.form-row.form-row-fact` | Value, then a chip or small button in `.form-row-end` |
+| Several facts with states | `.form-row.form-row-fact` | Value in `.form-row-control`, then a chip or small button in `.form-row-end` beside it. Its columns differ from other rows', so give the facts a list of their own |
 | A thing with a state and actions: a host, a login, a device | `.form-row.form-row-short` | Left: its name, then its chips, with one quiet line under them. Right: one or two small buttons. More than that, or something to edit: a row that opens |
 | Several values edited together | A row that opens | Closed, it shows the values in words |
 | One of 2 to 5, each needing a sentence | `.choices` of `.choice` | Not in a list; a block of its own |
 | One of a few in plain words | `.form-row` with a select | Never full-width cards |
-| Several of a few | `.form-row` with `.form-checks` | Box and label, side by side |
+| Several of a few | `.form-row` with `.form-checks` | Box and label, side by side. More than 3, or longer than a word each: `.form-row-wide` |
 
 ### Choice cards
 
 - **Explain every option or none.** Explained, the cards stack at full width. With no explanations they stand side by side, at least 12rem each, and wrap.
 - The whole card is the target. The chosen one has the accent outline, the tint and the dot; hover changes the outline only.
-- A state chip follows the option's title, in `.choice-tags`. A line about all the options goes under them.
+- A state chip goes in a `.choice-tags` after `.choice-title`, both inside `.choice-text`. A line about all the options goes under them.
 - What a choice opens follows directly under the cards.
 - Two or three plain words fit a select as well. Use cards when seeing every option at once helps someone choose.
 
@@ -217,9 +248,9 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.
 
-**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label (`.form-row-wide`), in the same proportions everywhere: 3.5 : 5.5 : 3. When the row is too narrow, the first select takes a line of its own. When the form asks for only one or two of them, each is a row of its own in the control column.
+**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label: `.form-picks` in a `.form-row-wide`, in the same proportions everywhere, 3.5 : 5.5 : 3. When the row is too narrow, the first select takes a line of its own. When the form asks for only one or two of them, each is a row of its own in the control column.
 
-Items that each hold several controls share one set of columns down the whole list, with the column names above it. When the list is too narrow for them, the item's name takes a line of its own: names must stay whole.
+**Items that each hold several controls** share one set of columns down the whole list, with the column names above it. There is no class for the columns, since each list needs its own: put `grid-template-columns` on the item, on its `.form-row`, and the same value on the line of names. Every control keeps its own `<label>`, `visually-hidden` while the names stand above. When the list is too narrow, in one `@container` rule: hide the line of names, show those labels, and give the item's name a line of its own. An item's name is never broken to save a line.
 
 ### Headings and gaps
 
@@ -233,11 +264,12 @@ Each heading is nearer to what it names than to what is above it. These are the 
 | A block, and the sub-heading after it | 24 |
 | A sub-heading (or its hint) and its list | 8 |
 | The last block and the next section's title | 16, a hairline, 16 |
+| The page's title or its intro, and the first section's hairline | 16 |
 | Two rows of a list | A hairline only |
 
-Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names inside one long list people scan, such as groups of keys or commands, are `.list-group-label`, not sub-headings. A sub-heading that only repeats the section's title is `visually-hidden`.
+Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names over groups of one long list people scan are `.text-eyebrow`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is `visually-hidden`.
 
-Gaps come from the parent's `gap`. Don't add margins to a row, a hint or a paragraph inside a form.
+Sections go straight into `.form`, one after another, with no `.form-stack` around them: each brings its own room. Every other gap comes from the parent's `gap`. Don't add margins to a row, a hint or a paragraph inside a form.
 
 ### Dense lists
 
@@ -245,7 +277,9 @@ Gaps come from the parent's `gap`. Don't add margins to a row, a hint or a parag
 
 - The list is long, about 20 rows or more, and people scan it for one entry.
 - Every row is the same kind, with one short control at the right edge.
-- It has a filter above it, or short group names (`.list-group-label`) inside it.
+- It has a filter above it, or its rows come in named groups.
+
+The filter is a `.search` box as wide as the lists, in a block of its own above them. Each group is a list of its own under a short name in `.text-eyebrow`, 4 above the list and starting at its edge.
 
 A list of keyboard shortcuts is one. A page of settings is not, however long it is: people read those row by row.
 
@@ -260,7 +294,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 ### Buttons, saving and questions
 
 - Buttons for a block go under it, at the left edge, in `.form-actions`. The main one is first.
-- **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which is 44 on a phone. Buttons on one line share one size. A button that *is* the value, such as a recorded key, is a control: 44px, like an input.
+- **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which is 44 on a phone. Buttons on one line share one size.
 - A button for one row goes in that row's control. One for the whole section (Add, Reset) goes in `.form-head-end`.
 - **A form either saves each change as it's made or has a Save button**, and a switch follows the form it's in. Under a Save button, a switch is a pending change like any other row. Don't mix the two in one block.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.
@@ -272,7 +306,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | State | What to show |
 |---|---|
 | Nothing in a list yet | `.form-empty`: one line in place of the list |
-| Still reading | One line that says so, with `aria-busy="true"` on the block. Never draw a default as if it were the saved value |
+| Still reading | `.form-empty` with a line that says so, and `aria-busy="true"` on the block. Never draw a default as if it were the saved value |
 | A value is wrong | `.field-error` under the row's hint, and `aria-invalid="true"` on the control |
 | A row's save failed | `.field-error` in that row, and the control shows the value that is really saved |
 | The whole form couldn't be read | A `.banner` above the first section |
@@ -280,7 +314,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 
 ### Narrow
 
-A form asks its own width, never the window's: `@container form (width < 480px)`. Below that, a `.form-row` puts its control under its words at full width. Switches, numbers and buttons stay on the label's line. Long names and paths wrap, and nothing scrolls sideways.
+A form asks its own width, never the window's: `@container form (width < 480px)`. Below that, a `.form-row` puts its control under its words at full width. Switches and numbers stay on the label's line. So do buttons, until the words need the room; then they take the next line. Long names and paths wrap, and nothing scrolls sideways.
 
 Without a `.form` around it, a row never stacks, and nothing reports it.
 

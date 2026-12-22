@@ -13,7 +13,7 @@ A 44px field with a real label. The placeholder is never the label — it disapp
 | `.field-hint` | Muted help text | Below the control; in a `.form-row`, below the label (`form.md`) |
 | `.field-error` | Error message | Pairs with `aria-invalid` |
 | `.input` | Base — 44px, 8px radius | `--control-md` |
-| `.textarea` | Multi-line, vertical resize | Min 88px |
+| `.textarea` | Added to `.input` on a `<textarea>` | `class="input textarea"`: 88px at least, grows by its corner. Alone it has no box |
 | `.input-mono` | Mono content | IDs, paths |
 | `.input-invalid` | Error border | Use with `aria-invalid="true"` |
 | `.is-hover / .is-focus / .is-disabled` | Static states on `.input` | **Demo only** — production uses pseudo-classes |
@@ -35,6 +35,15 @@ A 44px field with a real label. The placeholder is never the label — it disapp
   <label class="field-label" for="run-name">Run name</label>
   <input class="input" id="run-name" placeholder="Add rate limiting">
   <span class="field-hint">Shown in the queue and in the run log.</span>
+</div>
+```
+
+### Long text
+
+```html
+<div class="field">
+  <label class="field-label" for="notes">Notes for the worker</label>
+  <textarea class="input textarea" id="notes"></textarea>
 </div>
 ```
 

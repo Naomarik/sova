@@ -23,6 +23,7 @@ import {
 } from "../lib/decisions-draft";
 import { cancelKeyEdit, checkAgainOptions, createDecisionScreenWiring, createKeyAreaState, replaceKeyEdit, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
+import { maskKey } from "../lib/provider-keys-row";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { home } from "../lib/ui-state";
 import { LIST_ROW_DRAWER } from "./form/list-row";
@@ -320,7 +321,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                   {KEY_ABOUT}
                 </span>
               </div>
-              <Show when={key()?.last4}>{(last4) => <span class="set-row-value">Ending <span class="text-mono">{last4()}</span></span>}</Show>
+              <span class="set-row-value text-mono">{maskKey(key()?.last4)}</span>
             </div>
           </div>
           <div class="set-actions">

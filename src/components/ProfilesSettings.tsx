@@ -290,6 +290,7 @@ function DefaultField(props: { field: PartBinding<string> | ReturnType<FormBindi
                 part="make-default"
                 value={(p.row ? defaultPickOf(p.row) : "") as never}
                 label="Make Default"
+                ownLine
               />
             }
           >
@@ -339,7 +340,7 @@ function MoreButton(props: { form: FormBinding<any>; openKey: string }) {
     >
       <summary
         ref={summary}
-        class="button button-sm"
+        class="button"
         onClick={(e) => {
           e.preventDefault();
           setMore(!profilesMoreOpenNow());

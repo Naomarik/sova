@@ -30,6 +30,7 @@ import { announcement, dismissToast, toasts, unannounce } from "./ui-state";
 const { compileSsr } = await import("./settings-kit/r1.test.helper");
 const helperUrl = new URL("../components/GeneralSettings.r1.test.helper.tsx", import.meta.url);
 const helper = (await import(pathToFileURL(compileSsr(fileURLToPath(helperUrl))).href)) as {
+  listReleases: (t: Transport) => Promise<void>;
   screenOver: typeof import("../components/GeneralSettings").screenOver;
   generalUiSetters: typeof import("../components/GeneralSettings").generalUiSetters;
   openGeneral: typeof import("../components/GeneralSettings").openGeneral;
@@ -872,7 +873,7 @@ test("opening the move dialog again starts fresh (per-item reset): an old previe
   helper.endVisit(forms, Object.values(screen.actions));
 });
 
-test("Update from is the composite choice (Kit 47) with today's four options; Branch and Release parts stay editable and save through the form", async () => {
+test("Update from is a select over today's four options; Branch and Release parts stay editable and save through the form", async () => {
   reset();
   const served = updates({
     releases: {
@@ -904,9 +905,9 @@ test("Update from is the composite choice (Kit 47) with today's four options; Br
 
   const ready = page();
   for (const [key, label] of [["stable", "Stable releases"], ["master", "Latest changes (master)"], ["branch", "A branch"], ["release", "A specific release"]] as const) {
-    const card = ready.slice(ready.indexOf(`data-item="general.update-source#${key}"`));
-    assert.ok(card.includes('type="radio"'), `${key} is a radio card`);
-    assert.ok(card.slice(0, card.indexOf("</label>")).includes(label), `${key} is named "${label}"`);
+    const option = new RegExp(`<option[^>]*data-item="general\\.update-source#${key}"[^>]*>([^<]*)</option>`).exec(ready);
+    assert.equal(option?.[1], label, `${key} is an option named "${label}"`);
+    assert.equal(/\sselected/.test(option![0]), key === "stable", `only the saved source is selected (${key})`);
   }
   assert.ok(ready.includes("Always Sova's own repository. Changing it installs nothing."));
 
@@ -915,6 +916,7 @@ test("Update from is the composite choice (Kit 47) with today's four options; Br
   assert.ok(branchOut.includes('data-item="general.update-source#branch-name"'), "A branch reveals Branch");
   assert.ok(branchOut.includes('placeholder="feat/name"'));
   assert.equal(updatesForm.problem(), "Updates: Name the branch.");
+  assert.equal(textAt(branchOut, "general.update-source#problems"), "Name the branch.", "a blank branch says so under its row");
   assert.equal((await updatesForm.save()).status, "skipped");
   source.pick({ kind: "branch", branch: "feat/x" });
   assert.deepEqual(await updatesForm.save(), { status: "saved", notes: [] });
@@ -1022,4 +1024,25 @@ test("the Updates block says what runs and its one state, and its heading carrie
   const quiet = await drawn(updates());
   assert.equal(headed(quiet).includes("update-dot"), false, "no dot with nothing to install");
   assert.match(textAt(quiet, "general.check-now#status"), /^Not checked yet\.$/);
+});
+
+test("the Release row says it is listing the releases, then why it couldn't, and asks only once", async () => {
+  reset();
+  let answer!: (r: Response) => void;
+  const { calls, t } = standIn(baseRoutes({ updates: () => updates({ releases: null }) }));
+  const held: Transport = (path, init) => (path === "/api/updates/releases" ? (calls.push({ path, method: "POST", body: undefined }), new Promise<Response>((r) => (answer = r))) : t(path, init));
+  const forms = formsOver(held);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, held);
+  const row = () => textAt(render(forms, screen), "general.update-source#listing");
+  formOf(forms, "Updates").field("general.update-source").pick({ kind: "release", tag: "" } as never);
+
+  const asked = helper.listReleases(held);
+  assert.match(row(), /Listing releases…/);
+  void helper.listReleases(held);
+  answer(json({ error: "The repository isn't reachable" }, 502));
+  await asked;
+  assert.match(row(), /Couldn't list the releases\. The repository isn't reachable\./);
+  await helper.listReleases(held);
+  assert.equal(calls.filter((c) => c.path === "/api/updates/releases").length, 1, "neither a second ask nor a failure lists again");
 });

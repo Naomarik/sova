@@ -23,7 +23,9 @@
 
 .settings-updates-last { display: grid; gap: var(--space-2); }
 .settings-updates-copy { display: flex; align-items: center; gap: var(--space-2); }
-.settings-updates-copy > p { min-width: 0; }
+.settings-updates-copy > p { flex: 1; min-width: 0; }
+.settings-updates-copy > .button { margin-block: calc(var(--space-3) * -1); }
+.settings-updates-row-error { padding: 0 var(--space-3) var(--space-2); }
 
 .settings-server-status { font-size: var(--fs-caption); color: var(--color-ink-2); }
 
@@ -33,7 +35,7 @@
   .settings-updates-steps li { padding: 0 0 0 var(--space-3); border-top: 0; border-left: 3px solid var(--color-border-strong); }
 }
 
-/* An editor's list or cards and the lines that belong to them. */
+/* An editor's list and the lines that belong to them. */
 .settings-general-notes { display: grid; gap: var(--space-2); min-width: 0; }
 .settings-general-notes > p { max-width: var(--measure); margin: 0; }
 

@@ -30,6 +30,8 @@
 .status-panel-actions :is(.row-button, .row-disclosure) > .cluster { display: contents; }
 /* One size of button on the line, a small one of the kit's included. */
 .status-panel-actions .button { min-height: var(--control-md); font-size: var(--fs-body); }
+/* Three buttons take the line under the words, together, so a long state keeps the panel's width. */
+.status-panel-head:has(> .status-panel-actions > :nth-child(3)) > .status-panel-main { flex-basis: 100%; }
 .status-panel-actions .row-button > :is(.confirm, .field-error) { flex: 1 1 100%; order: 1; }
 
 /* A live region stays in place while it is empty, so what it says next is read out; it takes no room. */

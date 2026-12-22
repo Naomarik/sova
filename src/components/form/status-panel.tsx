@@ -24,7 +24,7 @@ export interface StatusPanelProps {
   mark?: string;
   /** Says a change of the title or meta politely. */
   live?: boolean;
-  /** Buttons at the line's end, the main one last. */
+  /** The main button first. Up to two stand at the line's end; with three, all go under the words. */
   actions?: JSX.Element;
   /** What follows from the state; an empty body takes no room. */
   children?: JSX.Element;

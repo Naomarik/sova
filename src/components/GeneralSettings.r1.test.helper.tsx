@@ -13,11 +13,11 @@ import { pageTransport } from "../lib/settings-kit/solid";
 import { setUpdatesState } from "../lib/updates";
 import { repairNumberOnBlur } from "./form/number-row";
 import { PAGE } from "../lib/settings-pages/general";
-import { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_ROW_DRAWERS, GENERAL_VIEWS, generalUiSetters, openGeneral, screenOver } from "./GeneralSettings";
+import { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_ROW_DRAWERS, GENERAL_VIEWS, generalUiSetters, listReleases, openGeneral, screenOver } from "./GeneralSettings";
 import { GENERAL_WORDS } from "../lib/settings-forms/general";
 import { PageView, endVisit } from "./form/page";
 
-export { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_ROW_DRAWERS, GENERAL_VIEWS, GENERAL_WORDS, PageView, endVisit, generalUiSetters, openGeneral, screenOver };
+export { GENERAL_ACTIONS, GENERAL_EDITORS, GENERAL_FORM_OPTIONS, GENERAL_ROW_DRAWERS, GENERAL_VIEWS, GENERAL_WORDS, PageView, endVisit, generalUiSetters, listReleases, openGeneral, screenOver };
 
 export interface GeneralUi {
   restart?: Partial<{ phase: RestartPhase; late: boolean }>;

@@ -1,3 +1,2 @@
 /* Settings → Summaries: a line about one model (built in, or why it is skipped), inside that model's row. */
 .settings-modal .summary-line-note { margin: 0; padding: 0 var(--space-3) var(--space-3); }
-.settings-modal .form-list > :has(> .summary-line-note) { --row-model-pad: var(--space-2) var(--space-3); }

@@ -554,6 +554,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
           <div class="form-head">
             <div class="cluster">
               {s.title ? title(s.title) : null}
+              {s.help === undefined ? null : (viewOf(screen, props.view.views, s.help, props.view.forms, pageReading(props.view.forms)) as JSX.Element)}
               <Show when={headChanged().length > 0}>
                 <ChangedChip />
               </Show>

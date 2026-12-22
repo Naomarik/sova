@@ -172,6 +172,8 @@ export interface Section<S extends Screen> {
    * no mark or parts of its own. Not drawn without a title.
    */
   suffix?: string;
+  /** Help about the section (Memory's "?"), straight after its title but outside the heading: one of the screen's views. */
+  help?: string;
   /**
    * What the section's list is added to with, at the far end of its head (Add Server, Add Extension): the name of one
    * of the screen's views (PageViewProps.views), drawn after the place words. It is no item: its marks and actions are

@@ -93,7 +93,7 @@
 
 /* The memory help's own parts (MemorySettings.tsx). The `?` sits in a section's heading line: it keeps its touch size
    without making the line any taller. */
-.settings-modal .form-head .help-button { margin-block: calc((1lh - var(--tap-min)) / 2); }
+.settings-modal .form-head .help-button { margin-block: calc((1lh - var(--tap-min)) / 2); margin-inline-start: calc(var(--space-2) * -1); }
 .settings-modal .form-head .help-button:is(:hover, :active) { background: none; }
 .settings-modal .form-head .help-button:hover .help-button-mark { border-color: var(--color-ink-2); color: var(--color-ink); }
 .memory-help-panel { display: flex; flex-direction: column; gap: var(--space-3); }

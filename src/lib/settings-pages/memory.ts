@@ -24,7 +24,7 @@ export const PAGE = {
     {
       id: "summarizer",
       title: "Summarizer",
-      end: "how-it-works",
+      help: "how-it-works",
       reset: { settings: ["memory.summarizer", "memory.fallback"], label: "Reset to Defaults", part: "memory.summarizer#reset" },
       items: [
         {

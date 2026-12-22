@@ -327,7 +327,7 @@
   cursor: pointer;
   font-size: var(--fs-body);
 }
-.toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle input { position: absolute; opacity: 0; width: 0; height: 0; scroll-margin-block: calc(var(--tap-min) / 2); }
 
 .toggle-box {
   width: 18px;
@@ -1982,9 +1982,10 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   .form-row-short > .form-row-text > :first-child { grid-column: 1; }
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
   .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
-  /* A thing's name and its one quiet line stay together beside its button; more words than that take the width under. */
-  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, > .form-row-text > :nth-child(3))) > .form-row-text { display: flex; }
-  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm, > .form-row-text > :nth-child(3))) { padding-bottom: var(--space-1); }
+  /* A thing's name and its one quiet line stay together beside its button, or the controls a row that opens keeps in
+     reach; more words than that take the width under. */
+  .form-row-short:is(:not(.open-row-head):has(> .form-row-control .button), .open-row-head:has(> .open-row-control > .form-row-end)):not(:has(.input-num, > .form-row-text > :nth-child(3))) > .form-row-text { display: flex; }
+  .form-row-short:is(:not(.open-row-head):has(> .form-row-control .button), .open-row-head:has(> .open-row-control > .form-row-end)):not(:has(.input-num, .confirm, > .form-row-text > :nth-child(3))) { padding-bottom: var(--space-1); }
   /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and
      the box share one cell, and a float the box's size keeps its place: a hint too wide for what is left goes below. */
   .form-row-short:has(> .form-row-control .input-num) { grid-template-columns: minmax(0, 1fr); --form-short: 7.5rem; }
@@ -2001,13 +2002,14 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   /* A tag under a long name stands clear of the hint. */
   .form-row-text > .cluster:has(> .chip) + .form-row-hint,
   .form-switch > :not(.toggle, .field-hint, .field-error, .visually-hidden) ~ .field-hint { margin-top: var(--space-1); }
-  /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
-  .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
-  .open-row:not(.is-open) > .open-row-head .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
+  /* The words stack; the chevron keeps the row's right edge, level with the middle of both. With controls that stay in
+     reach it follows them on their line, as it does when the row is open. */
+  .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle):not(:has(> .open-row-control > .form-row-end)) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
+  .open-row:not(.is-open) > .open-row-head > .open-row-control:not(:has(> .form-row-end)) > .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
   .open-row-value { padding-block: 0; }
   /* No value to stack: buttons take the line under the words, at the end. */
   .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
-  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) > .open-row-control { grid-column: 1; grid-row: auto; }
+  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) > .open-row-control { grid-column: 1; grid-row: auto; margin-top: var(--space-1); }
 }
 /* A phone's buttons are 44px targets; one in a heading's line still adds no height. */
 @media (max-width: 767px) {

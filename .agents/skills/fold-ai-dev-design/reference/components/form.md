@@ -312,7 +312,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
       <span class="form-row-label">Dec 22</span>
       <span class="form-row-hint">4.2 GB, encrypted</span>
     </div>
-    <div class="form-row-control"><button class="button button-sm button-destructive" aria-label="Remove the backup from Dec 22">Remove</button></div>
+    <div class="form-row-control"><button class="button button-sm" aria-label="Remove the backup from Dec 22">Remove</button></div>
   </div>
   <!-- pressed: the question takes the button's place, under the row's words -->
   <div class="form-row form-row-short">
@@ -453,7 +453,8 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - **Closed, the row shows its current value in words**, or "Not set". A label alone is a bug.
 - The whole row is the target, with a chevron at its right end that turns when it opens. A row with its own Edit button may use that in place of the chevron; it reads Done while open.
 - What opens sits inside the same row, with no line between them.
-- **A thing that opens** (a host, a login, a server) has no value to show, so its chips follow its name instead: add `.form-row-short` to its head, and put the name and chips in a `.cluster`. Closed and open show the same chips. Inside come its fields and facts as rows, then its buttons on one line, with the one that removes it last.
+- **A thing that opens** (a host, a login, a server) has no value to show, so its chips follow its name instead: add `.form-row-short` to its head, and put the name and chips in a `.cluster`. Closed and open show the same chips. Inside come its fields and facts as rows, then its buttons in a `.form-actions`, 44px each, with the one that removes it last.
+- **Where every item of a list can be removed, Remove, Delete and Forget are plain outlined buttons**, in the closed row and in the open one. Only the button that says yes to the question is `.button-destructive`: a red button on every row competes with everything else on the page.
 - The button carries `aria-expanded` and `aria-controls`, and names the value with `aria-describedby`.
 
 ### Buttons, saving and questions

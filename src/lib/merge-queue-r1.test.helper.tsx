@@ -31,8 +31,6 @@ export const MERGE_QUEUE_EDITORS = {
   land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => EAGER_EDITORS.MergeQueueLandEditor(props),
   scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => EAGER_EDITORS.MergeQueueScanEditor(props),
   checks: (props: EditorProps<"merge-queue.checks">) => EAGER_EDITORS.MergeQueueChecksEditor(props),
-  "review-model": (props: EditorProps<"merge-queue.review-model">) => EAGER_EDITORS.MergeQueueReviewModelEditor(props),
-  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => EAGER_EDITORS.MergeQueueThreadModelEditor(props),
 };
 
 const projectFormOf = (forms: readonly FormBinding<any>[]): FormBinding<ProjectIds> =>

@@ -57,7 +57,7 @@ export const PAGE = {
       id: "queue",
       title: "Merge queue",
       items: [
-        { row: "merge-queue.on" },
+        { editor: "queue", settings: ["merge-queue.on"] },
         {
           view: "queue-note",
           parts: [
@@ -125,20 +125,18 @@ export const PAGE = {
       items: [
         {
           editor: "review-rows",
-          settings: ["merge-queue.review"],
+          settings: ["merge-queue.review", "merge-queue.review-model"],
           facts: ["merge-queue.review-kit"],
         },
-        { editor: "review-model", settings: ["merge-queue.review-model"] },
       ],
     },
     {
       id: "merge-thread",
       title: "Merge thread",
       items: [
-        { editor: "thread-model", settings: ["merge-queue.thread-model"] },
         {
-          view: "thread-rows",
-          parts: ["merge-queue.thread-playbooks#row", "merge-queue.thread-playbooks#open-folder", "merge-queue.fixed#fresh-chat"],
+          editor: "thread-rows",
+          settings: ["merge-queue.thread-model"],
           facts: ["merge-queue.thread-playbooks"],
         },
       ],

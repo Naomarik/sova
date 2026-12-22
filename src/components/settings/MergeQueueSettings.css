@@ -1,37 +1,86 @@
-/* Settings → Merge Queue: the form in the main column, Proposed changes sticky on the right (design J); a phone
-   stacks one column with Proposed changes above the sections. */
-.mq-page .settings-page { display: grid; grid-template-columns: minmax(0, 1fr); }
-.mq-page .settings-page > * { grid-column: 1; min-width: 0; }
-/* A hidden section must not reserve an empty second column. */
+/* Settings → Merge Queue. Rows, lists, confirms and spacing are the kit's (SettingsDialog.css); here only what is this
+   screen's own: the Proposed changes column, the head's From line, a check's three controls and the opened pickers. */
+
+/* Proposed changes sits beside the form, sticky, once something is staged; folded, it is one bar above the form. */
+.mq-page:not(.mq-has-proposed) .settings-page > [data-section="proposed"],
+.mq-page:not(.mq-bare) .settings-page > [data-section="setup"] { display: none; }
 @container settings-panel (min-width: 768px) {
-  .mq-has-proposed .settings-page { grid-template-columns: minmax(0, 1fr) 280px; column-gap: var(--space-5); align-items: start; }
-  .mq-has-proposed .settings-page > [data-section="proposed"] { grid-column: 2; grid-row: 1 / span 100; position: sticky; top: 0; }
+  .mq-has-proposed .settings-page { display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; column-gap: var(--space-5); align-items: start; }
+  .mq-has-proposed .settings-page > * { grid-column: 1; min-width: 0; }
+  .mq-has-proposed .settings-page > [data-section="proposed"] { grid-column: 2; grid-row: 1 / span 100; position: sticky; top: 0; padding-top: 0; border-top: 0; }
 }
 @container settings-panel (width < 768px) {
-  .mq-page .settings-page > [data-section="proposed"] { order: -1; margin-bottom: var(--space-3); }
-  .mq-check-line { flex-direction: column; align-items: stretch; }
-  .mq-fact-row .field-label { min-width: 0; }
+  .mq-has-proposed .settings-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .mq-has-proposed .settings-page > [data-section="proposed"] { order: -1; margin-bottom: var(--space-4); padding: 0; border-top: 0; }
 }
-.mq-page:not(.mq-has-proposed) .settings-page>[data-section="proposed"]{display:none}
-.mq-page:not(.mq-bare) .settings-page>[data-section="setup"]{display:none}
-.mq-proposed>summary{display:none}
-.mqs-head,.mq-landhow,.mqs-confirm,.mqs-save{display:flex;flex-direction:column;gap:var(--space-2)}
-.mqs-project{min-width:0}
-.mqs-from-row,.mq-landhow-head,.mq-fact-row,.mq-model-row .item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2);min-width:0}
-.mqs-from,.mqs-note,.mq-error,.mq-landhow-warn,.mq-landhow-suggest,.mqs-confirm p{margin:0}
-.mqs-blocked,.mq-landhow-warn{color:var(--status-warn)}
-.mq-tag-row{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1)}
-.mq-fact-row .field-label{margin:0;min-width:140px}
-.mq-fact-row .fact-value,.mq-page .text-mono{min-width:0;overflow-wrap:anywhere}
-.mq-check-row{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2) 0;border-top:1px solid var(--color-border)}
-.mq-check-line{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-3)}
-.mq-model-row .item-head .field-label{margin:0}
-.mqs-confirm-list{margin:0;padding-left:var(--space-5);font-size:var(--fs-caption)}
-.mqs-more{align-self:flex-start;margin-top:var(--space-1)}
-.mqs-save{border-top:1px solid var(--color-border);padding:var(--space-2) 0}
-/* The disclosure follows the same media query that opens it in MergeQueueProposed. */
+.mq-proposed-body, .mq-proposed-count { display: flex; flex-direction: column; gap: var(--space-2); }
+.mq-proposed-body p { margin: 0; }
+.mq-page .confirm-list { margin: 0; padding-inline-start: var(--space-5); }
+.mq-proposed > summary { display: none; }
+/* The bar follows the same media query that folds it in MergeQueueProposed. */
 @media (max-width: 780px) {
-  .mq-proposed > summary { display: block; cursor: pointer; font-weight: var(--fw-semibold); padding: var(--space-2) 0; }
-  .mq-proposed[open] > summary { margin-bottom: var(--space-2); }
+  .mq-proposed > summary { display: list-item; list-style: disclosure-closed inside; line-height: var(--tap-min); cursor: pointer; font-weight: var(--fw-semibold); }
+  .mq-proposed[open] > summary { list-style-type: disclosure-open; }
   .mq-page .settings-page > [data-section="proposed"] .sec-head { display: none; }
 }
+
+.mqs-head, .mqs-setup { display: flex; flex-direction: column; gap: var(--space-3); }
+.mqs-head p, .mqs-setup p { margin: 0; }
+.mqs-from-row { flex-wrap: wrap; }
+.mqs-project .field-label { font-size: var(--fs-body); font-weight: var(--fw-medium); }
+.mqs-note { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.mq-warn { margin: 0; color: var(--status-warn); }
+
+/* The queue switch's section is headed by the page's own title, and its chip says where it is kept: its head takes no room. */
+.mq-page [data-section="queue"] > .sec-head { position: absolute; clip-path: inset(50%); }
+
+/* Every row of Merge thread says where it is kept, and they differ: its head says nothing for all of them. */
+.mq-page [data-section="merge-thread"] > .sec-head .sec-scope { display: none; }
+
+/* One check: its name, its time limit, its reruns and when it runs, in the same four columns down the list; a bad limit
+   says so under all four. In a narrow list the name has a line of its own. Its parts' own hints and Changed chips give
+   way to the one chip beside its name. */
+.mq-checks, .mq-model-row { min-width: 0; margin: 0; padding: 0; border: 0; }
+.mq-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.mq-checks > .button { justify-self: start; }
+.mq-checks .cluster > .field-hint { margin: 0; }
+.mq-check-list { container: mq-checks / inline-size; }
+.settings-modal .mq-check { grid-template-columns: auto minmax(0, 1fr) 11.5rem; gap: var(--space-1) var(--space-4); padding-block: var(--space-2); }
+.settings-modal .mq-check > .set-row-text { grid-column: 1 / -1; padding: 0; }
+.settings-modal .mq-check > .set-row-control,
+.settings-modal .mq-check :is(.row-number, .row-number .set-row, .row-number .set-row-text, .row-number .cluster, .row-number .set-row-control) { display: contents; }
+.mq-check > .set-row-control :is(.row-changed, .field-hint[id]) { display: none; }
+/* The name leads: what each control is reads a step quieter. */
+.mq-check-limit, .settings-modal .mq-check .toggle-title { font-size: var(--fs-body); font-weight: var(--fw-regular); color: var(--color-ink-2); }
+.mq-check-limit { grid-column: 1; }
+.settings-modal .mq-check .num-line { grid-column: 2; justify-content: flex-start; margin-inline-start: calc(var(--space-2) * -1); }
+.settings-modal .mq-check .input-num { width: 4.5rem; }
+.settings-modal .mq-check .row-switch { grid-column: 1 / -1; grid-row: 3; }
+.settings-modal .mq-check .row-switch > .toggle { flex: 1; min-height: var(--tap-min); }
+.settings-modal .mq-check .field.row-select { grid-column: 3; display: block; padding: 0; }
+.settings-modal .mq-check .row-select .set-row-control { display: block; }
+.settings-modal .mq-check .row-select .set-row-text { display: contents; }
+.mq-check .row-number .field-error { grid-column: 1 / -1; grid-row: 5; }
+@container mq-checks (min-width: 38rem) {
+  .settings-modal .mq-check { grid-template-columns: auto auto minmax(0, 1fr) 11.5rem; }
+  .settings-modal .mq-check .row-switch { grid-column: 3; grid-row: auto; justify-self: end; }
+  .settings-modal .mq-check .field.row-select { grid-column: 4; }
+}
+@container mq-checks (min-width: 50rem) {
+  .settings-modal .mq-check { grid-template-columns: minmax(0, 1fr) auto auto auto 11.5rem; }
+  .settings-modal .mq-check > .set-row-text { grid-column: 1; }
+  .mq-check-limit { grid-column: 2; }
+  .settings-modal .mq-check .num-line { grid-column: 3; }
+  .settings-modal .mq-check .row-switch { grid-column: 4; }
+  .settings-modal .mq-check .field.row-select { grid-column: 5; }
+}
+@container mq-checks (width < 26rem) {
+  .settings-modal .mq-check { grid-template-columns: minmax(0, 1fr) auto; }
+  .settings-modal .mq-check .field.row-select { grid-column: 1 / -1; }
+}
+
+/* What a row opens stays in that row: a model's picker, a folder's list. */
+.settings-modal .mq-model-picker > .row-model { padding: 0 var(--space-3) var(--space-3); }
+.mq-model-picker .row-model > legend { position: absolute; clip-path: inset(50%); }
+.settings-modal .mq-model-row > .field-error { margin: 0; padding: 0 var(--space-3) var(--space-2); }
+.mq-page .folder-viewer { padding-top: var(--space-2); border: 0; background: none; }

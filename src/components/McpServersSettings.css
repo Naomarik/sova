@@ -4,10 +4,8 @@
 .mcps-plain { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 /* The form's section takes no room while it is closed: the kit always draws its editor's host, so it is never empty by
-   itself. While the page reads it holds the page's one "Not read yet.", under no place words. Open, its place words
-   stand on the form's own heading line. */
-.settings-modal [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
-[data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) .settings-scope { display: none; }
+   itself. Open, its place words stand on the form's own heading line. */
+.settings-modal [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) { display: none; }
 [data-section="add-edit"]:has(.mcps-form, .mcps-result) > .form-head { position: absolute; inset: var(--space-4) 0 auto auto; }
 
 /* One server is the shared row that opens. Under its facts, what stops it from running and where it is replaced. */

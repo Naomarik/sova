@@ -1168,6 +1168,8 @@ export type GroupDrawer = (props: GroupDrawerProps) => unknown;
  * PageView's `rowDrawers.reset`; PageView throws `PageView needs rowDrawers.reset for <item>` without it.
  */
 export interface ResetDrawerProps {
+  /** Drawn on its own in the page (not at the end of a heading): a button with an edge, never bare words at an indent. */
+  alone?: true;
   screen: Screen;
   label: string;
   part?: string;

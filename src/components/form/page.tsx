@@ -402,7 +402,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   if ("reset" in item) {
     // Item 68 trim: a reset item's button is its own drawer module (RESET_ITEM_DRAWER); no drawer throws, never silent.
     const Drawer = drawerOf(props.view.rowDrawers, "reset", item.part ?? item.label) as unknown as Component<ResetDrawerProps>;
-    return addressed(<Drawer screen={props.view.page.screen} label={item.label} part={item.part} fields={item.reset.map((id) => fieldOf(forms, id))} />);
+    return addressed(<Drawer alone screen={props.view.page.screen} label={item.label} part={item.part} fields={item.reset.map((id) => fieldOf(forms, id))} />);
   }
   throw new Error(`settings kit: ${props.view.page.screen}: item the kit can't draw (${Object.keys(item)[0]})`);
 }

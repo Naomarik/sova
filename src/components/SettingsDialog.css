@@ -260,7 +260,7 @@
 
 /* Blocks: lists, cards, groups, buttons. One with its own sub-heading stands further from what is above it. */
 .settings-modal :is(.sec-body, .set-stack, .rows) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
-.settings-modal :is(.sec-body, .set-stack, .rows) > :not(:first-child):is(.set-group, .row-group, .row-choice, :has(> :is(.set-group, .row-group, .row-choice))) { margin-top: var(--space-2); }
+.settings-modal :is(.sec-body, .set-stack, .rows) > :not(:first-child):is(.set-group, .row-group, .row-choice, :has(> :is(.set-group, .row-group, .row-choice))):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
 .settings-modal :is(.sec-body, .rows) > [data-address]:empty { display: none; }
 .settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.editor) { display: block; border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings-modal :where(fieldset.row-model) { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -274,9 +274,11 @@
 .settings-modal .settings-page > [data-item]:has(> .banner) { margin-block: 0 var(--space-4); }
 .settings-modal .settings-page > .sec ~ [data-item]:has(> .banner) { margin-block: var(--space-4) 0; }
 .settings-modal :is(.set-group, .row-group) > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
-/* A group's own Reset, at the end of its sub-heading's line. */
+/* A group's own Reset, at the end of its sub-heading's line. A fieldset places from under its legend, so the button
+   stands on that edge, centred on the legend's line. */
 .settings-modal .row-group:has(> .group-end) { position: relative; }
-.settings-modal .group-end { position: absolute; inset-block-start: calc(var(--space-2) * -1); inset-inline-end: calc(var(--space-3) * -1); }
+.settings-modal .group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
+.settings-modal .group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
 .settings-modal .set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .settings-modal .set-empty { margin: 0; color: var(--color-ink-muted); }
 
@@ -310,6 +312,7 @@
 .settings-modal .row-fact > .set-row-control { justify-content: flex-end; text-align: end; }
 /* A read-only list: label, value, then what goes with it (a chip, small buttons) at the end. */
 .settings-modal .set-row-fact { grid-template-columns: minmax(7rem, 24%) minmax(9rem, 1fr) auto; }
+.settings-modal :is(.set-row-fact, .row-fact) > :is(.set-row-control, .set-row-end) { padding-block: var(--space-1); }
 /* A row's own lines under its two columns: why it is off, why its save failed. */
 .settings-modal :is(.row-number, .row-text) > :is(.row-why, .row-failed, .row-stored) { display: block; margin-top: calc(var(--space-2) * -1); padding: 0 var(--space-3) var(--space-2); }
 .settings-modal .row-hint:not(:has(.row-applies[data-item], .row-state, .row-note)):not(.row-button *):has(.row-applies) { display: none; }
@@ -388,10 +391,14 @@
 .settings-modal .confirm-actions .row-button,
 .settings-modal .confirm-actions .row-button > .cluster { display: contents; }
 .settings-modal .confirm-options { display: flex; flex-direction: column; }
+.settings-modal .confirm-option { justify-content: flex-start; }
 
 @container settings-panel (width < 480px) {
   .settings-modal .set-row:not(.set-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
-  .settings-modal .set-row-end { justify-content: flex-start; }
+  /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
+  .settings-modal .set-row-fact:not(.set-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
+  .settings-modal .set-row-fact > .set-row-control { grid-column: 1 / -1; grid-row: 2; }
+  .settings-modal .setrow > .chip ~ .field-hint { margin-top: var(--space-1); }
   /* A summary that wraps fills its target: its gaps are its own again. */
   .settings-modal :is(.sec-head, .legend) > .fold-summary { margin-block: 0; }
   /* What a number is now goes under its row's words, not beside its box. */
@@ -477,10 +484,9 @@
   .settings-modal .settings-tab { width: auto; padding: 0 var(--space-3); }
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
-  /* Every small button in the dialog is a 44px target on a phone (Decisions' proposal, adopted by the main chat):
-     Add Item, Copy Path and the rest on every screen. Profiles' role toggles are included as a bridge until
-     Profiles' rebuild draws them with kit rows; that rebuild then drops the class from this rule. */
-  .settings-modal :is(.button-sm, .profile-model-toggle) { min-height: var(--control-md); }
+  /* Every small button in the dialog is a 44px target on a phone; one in a heading's line still adds no height. */
+  .settings-modal .button-sm { min-height: var(--control-md); }
+  .settings-modal :is(.sec-head, .group-end) .button { min-height: var(--control-md); margin-block: calc(var(--space-3) * -1); }
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }

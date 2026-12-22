@@ -7,7 +7,7 @@
 #settings-panel-keyboard .button-sm { min-height: var(--tap-min); }
 /* The set's picker stands on its own beside its actions: its box, then its hint, its name kept for screen readers. */
 #settings-panel-keyboard [data-item="keyboard.set"] { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-2); padding: 0; }
-#settings-panel-keyboard [data-item="keyboard.set"] > .set-row-text { padding: 0; }
+#settings-panel-keyboard [data-item="keyboard.set"] > .set-row-text { gap: var(--space-1); padding: 0; }
 #settings-panel-keyboard [data-item="keyboard.set"] .field-label { position: absolute; clip-path: inset(50%); }
 #kb-delete-why { margin: 0; }
 
@@ -19,7 +19,7 @@
   [data-section="keyboard-set"] > .sec-body > :not(.editor-host, .kb-set-actions) { grid-column: 1 / -1; }
 }
 
-.kb-set-actions { align-items: flex-start; }
+#settings-panel-keyboard .kb-set-actions { align-items: flex-start; }
 .kb-name {
   display: flex;
   flex-direction: column;

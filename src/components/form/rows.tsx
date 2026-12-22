@@ -516,7 +516,9 @@ function TextRowFor<T extends string | null>(props: RowProps<T>) {
   const fid = `setting-${id}`;
   const why = rowWhy(field);
   const rule = field.decl.rule;
-  const long = rule?.kind === "text" && rule.max >= 1000;
+  // A page may ask for a box of several lines (`copy.lines`); a rule allowing a long text is one by itself.
+  const rows = (props.copy as { lines?: { rows: number } } | undefined)?.lines?.rows;
+  const long = rows !== undefined || (rule?.kind === "text" && rule.max >= 1000);
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || e.isComposing || field.form.saves !== "immediate") return;
@@ -527,7 +529,7 @@ function TextRowFor<T extends string | null>(props: RowProps<T>) {
     <Show when={field.shown()}>
       <div class="row-text" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         {long ? (
-          <TextArea {...box} row="wide" />
+          <TextArea {...box} row="wide" rows={rows} />
         ) : field.decl.secret === true ? (
           <TextField {...box} row="column" type="password" autocomplete="off" spellcheck={false} onKeyDown={onKeyDown} />
         ) : (

@@ -305,7 +305,7 @@ export function ButtonRow(props: ButtonRowProps) {
         <div class="cluster">
           <button
             type="button"
-            class={`button${lookClass()}`}
+            class={props.menuRow ? "popover-item" : `button${lookClass()}`}
             data-item={props.part ? `${id}#${props.part}` : undefined}
             title={props.title}
             aria-label={props.name}

@@ -1152,6 +1152,8 @@ export interface GroupDrawerProps {
   hint?: string;
   fold?: FoldSpec<any>;
   items?: readonly unknown[];
+  /** The group's own reset button (its `reset`), drawn by the screen's reset drawer; none, null. */
+  end?: () => unknown;
   sectionId: string;
   /** The group's path key (item 68: its fold id prefix). */
   path: string;
@@ -1175,6 +1177,8 @@ export type ResetDrawer = (props: ResetDrawerProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;
+  /** Drawn as a row of the menu it sits in (.popover-item), not as a button of its own. */
+  menuRow?: boolean;
   /**
    * The opener button's parity part (item 125): its mark is `<id>#<part>` (e.g. `"open"` for a parity item naming
    * the opener, such as outreach.unlink#open). Left out, the opener has no mark of its own: the row root carries the

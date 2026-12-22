@@ -131,8 +131,8 @@ export const PAGE = {
       items: [
         {
           group: "Idea explorer",
+          reset: { settings: ["overseer.explorer"], label: "Reset to Defaults", part: "overseer.explorer#reset" },
           items: [
-            { reset: ["overseer.explorer"], label: "Reset to Defaults", part: "overseer.explorer#reset" },
             { view: "explorer-about", parts: ["overseer.explorer#about"] },
             {
               row: "overseer.explorer",

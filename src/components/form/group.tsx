@@ -17,6 +17,7 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
   const repeatsSection = inTitledSection();
   const switchId = typeof props.group === "object" && props.group !== null ? props.group.switch : undefined;
   if (props.fold) {
+    if (props.end) throw new Error(`settings kit: ${screen}'s group ${props.path} folds: a folded group takes no reset`);
     if (switchId !== undefined) throw new Error(`settings kit: ${screen}'s group ${switchId} folds: only a plain group folds`);
     // Item 173: getters keep the group drawer's reactive props (the where words) when they reach foldView.
     return foldView({
@@ -66,6 +67,8 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
           </legend>
         )}
       </Show>
+      {/* Beside the legend, not in it: the button is no part of the group's name. */}
+      <Show when={props.end}>{(end) => <span class="group-end">{end()() as JSX.Element}</span>}</Show>
       <Show when={props.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
       <div class="rows">{props.renderItems(props.items ?? [], props.path) as unknown as JSX.Element}</div>
     </fieldset>

@@ -157,3 +157,24 @@ test("item 75b: pressing a head reset stages the named settings' defaults only, 
     cleanup();
   }
 });
+
+test("a group's own reset is drawn beside its legend, never in the group's name; a folded group with one throws", async () => {
+  const { form } = await loaded({ align: { visuals: true } });
+  const reset = { settings: ["alignment.visuals"], label: "Reset to Defaults", part: "alignment.reset" } as const;
+  const draw = (group: Record<string, unknown>) =>
+    html(() =>
+      withFold.PageView({
+        page: { screen: "alignment", sections: [{ id: "plain", title: "Plans", items: [{ group: "Drawings", reset, items: [{ row: "alignment.visuals" }], ...group }] }] } as unknown as Page<"alignment">,
+        forms: [form],
+        words: withFold.words,
+        views: withFold.views,
+        rowDrawers: withFold.rowDrawers,
+      }),
+    );
+  const out = draw({});
+  const legend = /<legend class="legend">([\s\S]*?)<\/legend>/.exec(out)?.[1] ?? "";
+  assert.match(legend, /Drawings/);
+  assert.doesNotMatch(legend, /Reset to Defaults/, "the button is no part of the group's name");
+  assert.match(out, /<\/legend><span class="group-end"><div class="cluster" data-item="alignment\.reset"><button type="button" class="button button-ghost">Reset to Defaults<\/button>/);
+  assert.throws(() => draw({ fold: { summary: "Drawings" } }), /a folded group takes no reset/);
+});

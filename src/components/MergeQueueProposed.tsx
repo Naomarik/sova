@@ -147,7 +147,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   if (!show()) return null;
   return (
     <details class="mq-proposed" open={open()}>
-      <summary class="mq-proposed-summary">Proposed changes · {count()} change{count() === 1 ? "" : "s"}</summary>
+      <summary>Proposed changes · {count()} change{count() === 1 ? "" : "s"}</summary>
     <div class="mq-proposed-body" role="region" aria-label="Save to the project file">
       <Show when={form()?.error() === null ? S.saveErrorNow() : null}>
         {(message) => <SaveErrorOverride message={message()} />}

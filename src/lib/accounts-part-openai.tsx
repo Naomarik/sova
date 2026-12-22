@@ -78,7 +78,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                 {(f) => (
                   <fieldset class="form-group accounts-add" data-testid="openai-sign-in">
                     <legend class="form-legend">Sign in to OpenAI</legend>
-                    <div class="accounts-flow" aria-live="polite">
+                    <div aria-live="polite">
                       <Show when={f().state === "starting"}>
                         <div class="form-stack" data-item="accounts.openai-sign-in#starting">
                           <p class="field-hint">Starting OpenAI's sign-in…</p>

@@ -254,7 +254,6 @@ export function SettingsDialog(props: {
       <div class="scrim" onClick={requestClose} />
       <div
         class="modal modal-wide settings-modal"
-        classList={{ "settings-modal-dirty": dirty().length > 0 }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"

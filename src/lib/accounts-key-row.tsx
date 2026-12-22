@@ -107,7 +107,7 @@ export function KeyRow(props: {
   );
 
   return (
-    <div class="form-group accounts-key" data-testid={`key-row-${props.provider}`}>
+    <div class="form-group" data-testid={`key-row-${props.provider}`}>
       <h4 class="form-legend cluster" data-item="accounts.api-keys#chip">
         {props.title}{" "}
         <span data-item={keyRefused()[props.provider] ? "accounts.api-keys#refused" : undefined}>

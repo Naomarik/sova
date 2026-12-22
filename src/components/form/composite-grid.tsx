@@ -109,7 +109,7 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
         >
           <span class="choice-text" data-item={props.copy?.marks?.broken}>
             <span class="choice-title">{option.label}</span>
-            <span class="choice-desc choice-error">{disabledWords(option, "reason")}</span>
+            <span class="choice-desc">{disabledWords(option, "reason")}</span>
             <Show when={props.copy?.disabled?.spoken !== undefined}>
               <span class="visually-hidden">{disabledWords(option, "spoken")}</span>
             </Show>
@@ -169,8 +169,8 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
           </span>
           <Show when={option.badge ?? chip()}>
             <span class="cluster choice-tags">
-              <Show when={option.badge}>{(b) => <span class="chip choice-badge">{b()}</span>}</Show>
-              <Show when={chip()}>{(c) => <span class="chip choice-chip">{c()}</span>}</Show>
+              <Show when={option.badge}>{(b) => <span class="chip">{b()}</span>}</Show>
+              <Show when={chip()}>{(c) => <span class="chip">{c()}</span>}</Show>
             </span>
           </Show>
           <Show when={option.hint}>{(hint) => <span class="choice-desc" id={`${oid}-desc`}>{hint()}</span>}</Show>

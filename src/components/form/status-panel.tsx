@@ -37,7 +37,7 @@ export function StatusPanel(props: StatusPanelProps): JSX.Element {
     <div class="status-panel">
       <div class="status-panel-head">
         <div class="status-panel-main">
-          <Icon name={props.icon} class={`status-panel-icon status-panel-${props.tone ?? "quiet"}`} />
+          <Icon name={props.icon} class={`status-panel-icon${props.tone && props.tone !== "quiet" ? ` status-panel-${props.tone}` : ""}`} />
           <div class="status-panel-text" data-item={props.mark} aria-live={props.live ? "polite" : undefined}>
             <p class="status-panel-title">{props.title}</p>
             <Show when={props.meta}>

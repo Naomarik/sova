@@ -45,7 +45,7 @@ export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Elem
     { disabled: () => p.off() },
   );
   return (
-    <div class="confirm mq-keep" role="group" aria-labelledby={`mq-keep-${p.kind}-name`} data-item={p.ids.computer}>
+    <div class="confirm" role="group" aria-labelledby={`mq-keep-${p.kind}-name`} data-item={p.ids.computer}>
       <span id={`mq-keep-${p.kind}-name`} class="visually-hidden">
         This computer only
       </span>

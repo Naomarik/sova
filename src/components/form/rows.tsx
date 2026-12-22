@@ -242,7 +242,7 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
           /* The hint's own mark only when there is a hint: a mark on nothing would let a dropped hint pass R1. */
           <span class="row-applies" data-item={hint() ? `${props.id}#applies` : undefined}>
             <Show when={hint()}>{(h) => <>{h()} </>}</Show>
-            <span class="row-when" data-when={props.id} />
+            <span data-when={props.id} />
           </span>
         }
       >
@@ -251,7 +251,7 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
             <span class="row-state" data-item={`${props.id}#${props.state}`}>
               {words()}
             </span>{" "}
-            <span class="row-when" data-when={props.id} />
+            <span data-when={props.id} />
           </span>
         )}
       </Show>

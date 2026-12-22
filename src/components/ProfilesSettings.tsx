@@ -515,7 +515,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                 />
               </div>
             </Show>
-            <div class="tabs profiles-parts" role="tablist" aria-label="Parts" data-item="profiles.yours#part-keys">
+            <div class="tabs" role="tablist" aria-label="Parts" data-item="profiles.yours#part-keys">
               {tab("models", "Models", "start")}
               {tab("start", "When a Chat Starts", "models")}
             </div>
@@ -560,7 +560,7 @@ function WorkerLines(props: { choice: RoleWorker; primary?: RoleWorker }) {
     workerWords(props.choice, props.primary ?? null, profilesDelegateSettingsNow(), profilesOptionsNow(), profilesOptionsErrorNow()),
   );
   return (
-    <span class="role-worker" classList={{ "role-worker-fallback": !!props.primary }}>
+    <span class="role-worker">
       <Show when={!props.primary}>
         <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
           {words().model}
@@ -586,7 +586,7 @@ function WorkerLines(props: { choice: RoleWorker; primary?: RoleWorker }) {
         </Show>
         <Show when={words().note}>
           {(note) => (
-            <span class={`role-part role-note settings-delegate-issue-${note().tone}`}>
+            <span class={`role-part settings-delegate-issue-${note().tone}`}>
               <span class="visually-hidden">, </span>
               {note().text}
             </span>

@@ -813,7 +813,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const renderResetAll = (): JSX.Element => (
     <Show when={!keysReadOnly()}>
       <div class="kb-foot" data-item="keyboard.reset-all#foot">
-        <div class="kb-reset-row">
+        <div>
           <ButtonRow
             action={actions["keyboard.reset-all"]!}
             size="sm"

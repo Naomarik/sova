@@ -51,7 +51,7 @@ export function MoreMenu(props: { form: FormBinding<any> }) {
               <span data-item="profiles.yours#delete" title={refusedDelete() ?? undefined}>
                 <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} menuRow />
                 <Show when={refusedDelete()}>
-                  {(why) => <span class="field-hint profiles-more-why">{why()}</span>}
+                  {(why) => <span class="field-hint">{why()}</span>}
                 </Show>
               </span>
             </Show>

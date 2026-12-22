@@ -30,7 +30,7 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
     }
   };
   return (
-    <div class="accounts-flow" aria-live="polite">
+    <div aria-live="polite">
       <Show when={f()?.state === "starting"}>
         <p class="field-hint" data-item="accounts.add-login#starting">Starting Claude Code's sign-in…</p>
       </Show>

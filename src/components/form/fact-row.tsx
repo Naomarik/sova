@@ -36,7 +36,7 @@ export function FactRow(props: FactRowProps) {
           <Switch fallback={fact.text() ?? "\u00a0"}>
             <Match when={waiting() || quiet()}>{"\u00a0"}</Match>
             <Match when={fact.loading()}>
-              <span class="field-hint row-loading">Reading…</span>
+              <span class="field-hint">Reading…</span>
             </Match>
             <Match when={fact.error()}>
               {(err) => (

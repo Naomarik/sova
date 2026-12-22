@@ -141,7 +141,7 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
           </p> : null)}
         {((view()) ? <div class="spread mqs-from-row">
             <div data-item="merge-queue.source#from">
-              <p class="text-caption text-muted mqs-from" data-item="merge-queue.source">
+              <p class="text-caption text-muted" data-item="merge-queue.source">
                 From {target()} at <span class="text-mono">{short(settings()?.at ?? "")}</span>{" "}
                 <span class="chip">{sourceTagOf("merge-queue.source") ?? "Project file"}</span>
               </p>
@@ -153,7 +153,7 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
                 {((S.setupOpenedNow()) ? <span class="visually-hidden" role="status" data-item="merge-queue.setup-chat#opened">
                       {(S.setupOpenedNow())!}
                     </span> : null)}
-              </span> : <span class="mqs-note mqs-off-line" data-item="merge-queue.on#off-note">{offParts(target() || "master").title} {offParts(target() || "master").body} <span class="text-caption text-muted">{OFF_SETUP_LINE}</span></span>)}
+              </span> : <span class="mqs-note" data-item="merge-queue.on#off-note">{offParts(target() || "master").title} {offParts(target() || "master").body} <span class="text-caption text-muted">{OFF_SETUP_LINE}</span></span>)}
           </div> : null)}
         {((settings()?.projectFileDiffers) ? <p class="mqs-note" role="note" data-item="merge-queue.source#differs">
             The project folder's <span class="text-mono">{CONTRACT_FILE}</span> differs from {target()}'s. These are {target()}'s values, which the queue uses.
@@ -201,7 +201,7 @@ function ProjectSetup(): JSX.Element {
               </a>
             </span>
           </p> : null)}
-        {((!view()?.invalid) ? <div class="mqs-setup-empty" data-item="merge-queue.setup#not-set-up">
+        {((!view()?.invalid) ? <div data-item="merge-queue.setup#not-set-up">
             <span data-item="merge-queue.setup" hidden />
             <p class="list-title">{words().title}</p>
             <p class="text-caption">{words().body}</p>

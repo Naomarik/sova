@@ -70,7 +70,7 @@ function NoneHead(props: NoneHeadProps): ReturnType<NonNullable<NoneSupport["Hea
         </label>
         {props.changed}
         <Show when={!props.on()}>
-          <p class="field-hint row-off" id={offId}>
+          <p class="field-hint" id={offId}>
             {none.offLine}
           </p>
         </Show>

@@ -169,8 +169,8 @@ function CompositeChoiceFor<C>(props: CompositeChoiceProps<C>): JSX.Element {
           </span>
           <Show when={option().badge ?? chip()}>
             <span class="cluster choice-tags">
-              <Show when={option().badge}>{(b) => <span class="chip choice-badge">{b()}</span>}</Show>
-              <Show when={chip()}>{(c) => <span class="chip choice-chip">{c()}</span>}</Show>
+              <Show when={option().badge}>{(b) => <span class="chip">{b()}</span>}</Show>
+              <Show when={chip()}>{(c) => <span class="chip">{c()}</span>}</Show>
             </span>
           </Show>
           <Show when={option().hint}>{(hint) => <span class="choice-desc" id={`${oid()}-desc`}>{hint()}</span>}</Show>

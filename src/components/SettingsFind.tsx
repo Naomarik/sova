@@ -230,7 +230,7 @@ export function SettingsFind(props: {
             }
           }}
         />
-        <div class="settings-find-list" id="settings-find-list" role="listbox" aria-label="Settings">
+        <div id="settings-find-list" role="listbox" aria-label="Settings">
           <Show
             when={typed()}
             fallback={

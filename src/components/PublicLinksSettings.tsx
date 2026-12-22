@@ -350,7 +350,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
 
   /** Pressed through the row, which asks the declaration's question first (the row's own confirm). */
   const Button = (p: { action: ActionBinding; part?: string | null; small?: boolean }) => (
-    <div class="public-links-action" data-item={p.part ?? undefined}>
+    <div data-item={p.part ?? undefined}>
       <ButtonRow action={p.action} size={p.small ? "sm" : undefined} />
     </div>
   );

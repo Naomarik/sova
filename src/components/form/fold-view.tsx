@@ -156,7 +156,7 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   };
   const content = (rows: unknown): JSX.Element => (
     <>
-      <Show when={props.section?.hint ?? props.group?.hint}>{(h) => h() !== fold.summary && <p class="field-hint fold-hint">{h()}</p>}</Show>
+      <Show when={props.section?.hint ?? props.group?.hint}>{(h) => h() !== fold.summary && <p class="field-hint">{h()}</p>}</Show>
       {rows as unknown as JSX.Element}
     </>
   );

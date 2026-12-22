@@ -3,47 +3,23 @@
 
 .mcps-plain { min-width: 0; margin: 0; padding: 0; border: 0; }
 
-/* The form's section: no room while it is closed (its editor always draws its host), its place words on the form's own
-   heading line while it is open. */
-[data-section="add-edit"]:has(.mcps-form, .mcps-result) > .form-head { position: absolute; inset: var(--space-4) 0 auto auto; }
-.settings-modal [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) { padding: 0; border: 0; }
+/* The form's section takes no room while it is closed: the kit always draws its editor's host, so it is never empty by
+   itself. While the page reads it holds the page's one "Not read yet.", under no place words. Open, its place words
+   stand on the form's own heading line. */
+.settings-modal [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
 [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) .settings-scope { display: none; }
+[data-section="add-edit"]:has(.mcps-form, .mcps-result) > .form-head { position: absolute; inset: var(--space-4) 0 auto auto; }
 
-/* One server: its name, facts and state, then its next action, its switch and Details, which end on one line in every row. */
-.mcps-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); min-width: 0; }
-.mcps-card p { margin: 0; }
-.mcps-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
-.mcps-row-open {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  min-height: var(--tap-min);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.mcps-row-open:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
-.mcps-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-width: 0; }
-.mcps-card-name { min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
-.mcps-card-facts { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+/* One server is the shared row that opens. Under its facts, what stops it from running and where it is replaced. */
+.mcps-note { display: block; }
 .mcps-chip { flex: none; }
-.mcps-card-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-inline-start: auto; }
-.mcps-card-switch .toggle-switch { gap: var(--space-2); }
-.mcps-details-toggle { gap: var(--space-1); padding-inline-end: 0; }
-.mcps-twist-open { transform: rotate(90deg); }
 
 /* Opened: its groups, 16 apart, each a small heading over its lines. */
-.mcps-body { display: flex; flex-direction: column; gap: var(--space-4); padding-block: var(--space-2); }
+.mcps-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2) var(--space-3); }
 .mcps-group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .mcps-group > .form-actions { margin-top: var(--space-2); }
 .mcps-heading { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
-.mcps-line { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.mcps-line { margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
 .mcps-runs { display: grid; gap: var(--space-1); margin: 0; }
 .mcps-runs > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-2); }
 .mcps-runs dt { color: var(--color-ink-muted); }
@@ -53,6 +29,7 @@
 .mcps-tool-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 /* The row names its tool, so the switch's own words ("Use {tool}") are for screen readers. */
 .mcps-tool > .mcps-plain { flex: none; }
+.mcps-tool .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); margin-inline: -2px; }
 .mcps-tool .toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mcps-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
 .mcps-secret-name { overflow-wrap: anywhere; }
@@ -60,6 +37,9 @@
 .mcps-secret-box { flex: 1; }
 /* A box with its label over it (the sign-in dialog) or hidden (a secret): the kit's row without its columns. */
 :is(.mcps-secret-box, .mcps-stacked) .form-row { grid-template-columns: minmax(0, 1fr); padding: 0; }
+/* A hidden label takes no line, so the box stands level with its button; what is wrong with it goes under it. */
+.mcps-secret-box .form-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; }
+.mcps-secret-box .form-row-text { padding: 0; }
 .mcps-errors { max-height: 12rem; margin: 0; padding: var(--space-2) var(--space-3); overflow: auto; border-radius: var(--r-sm); background: var(--color-sunken); list-style: none; overflow-wrap: anywhere; }
 
 .settings-modal .mcps-ways { grid-template-columns: auto minmax(0, 1fr); }
@@ -76,7 +56,6 @@
 .mcps-signin-scrim { z-index: 52; }
 .mcps-signin-modal { z-index: 53; }
 .mcps-signin { display: contents; }
-.mcps-signin .mcps-line { margin: 0; }
 
 @media (max-width: 767px) {
   .mcps-tab { min-height: var(--tap-min); }
@@ -84,7 +63,5 @@
 @container form (width < 480px) {
   .settings-modal .mcps-ways { grid-template-columns: minmax(0, 1fr); }
   .mcps-ways > .form-row-control { justify-content: flex-start; }
-  .mcps-card-bar { flex: 1 1 100%; }
-  .mcps-card-switch { margin-inline-end: auto; order: -1; }
   .mcps-secret-form { flex: 1 1 100%; }
 }

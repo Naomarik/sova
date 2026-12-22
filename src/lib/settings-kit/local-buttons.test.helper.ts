@@ -236,8 +236,6 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   { file: "src/components/McpSettings.tsx", name: "How to add it tab", why: "switches the inline form between Address, Command and Paste from Another Tool" },
   { file: "src/components/McpSettings.tsx", name: "Cancel form", why: "closes the inline Add/Edit form without saving" },
   { file: "src/components/McpSettings.tsx", name: "Close result", why: "closes the Add and Check result row" },
-  { file: "src/components/McpSettings.tsx", name: "Open server", why: "opens or closes a server card from its name row" },
-  { file: "src/components/McpSettings.tsx", name: "Details", why: "opens or closes a server card's details fold" },
   { file: "src/components/McpSettings.tsx", name: "Review", why: "opens a waiting server's card to read what it runs (never one-click Approve)" },
   { file: "src/components/McpSettings.tsx", name: "Edit", why: "opens the inline Edit form for this server" },
   { file: "src/components/McpSettings.tsx", name: "Sign In (closed)", why: "opens the sign-in dialog from a closed card that needs a sign-in" },

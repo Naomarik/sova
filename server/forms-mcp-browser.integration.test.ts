@@ -8,6 +8,8 @@
 // - P7 / Kit 124: typing in a secret box then flipping another server's switch must leave the typed text VISIBLE in
 //   the input, and Save Secret must send that same text (Kit's settle keeps a part's typed text for fields the save
 //   did not carry).
+// - Finding "add server" or "add extension" puts focus on that button: it stands in its list's heading, while the
+//   setting the find box names is a form that isn't drawn until the button is pressed.
 // In the "forms" group.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -48,7 +50,7 @@ before(async () => {
   await addServer("plain", false);
 });
 
-const card = (name: string) => page.locator(`article.mcps-card[aria-label="${name}"]`);
+const card = (name: string) => page.locator(`article[data-mcp-id][aria-label="${name}"]`);
 /** Elements remembered on window.__seen by name; a check below proves the SAME node is still in the document. */
 const remember = (locator: ReturnType<typeof card>, key: string) =>
   locator.evaluate((n, k) => {
@@ -109,7 +111,7 @@ test("a switch save, Check Again and the 30 s read keep each card's element; the
 
   // 3) Open "notes", Replace its secret and type "abc"; when the 30 s list read lands the box is the same element,
   //    still focused; the next keys reach it.
-  await card("notes").locator('button[data-local="Details"]').click();
+  await card("notes").locator('button[data-local="Open Row"]').click();
   await card("notes").locator('button[data-item="mcp-servers.secrets#replace"]').click();
   const box = card("notes").locator('input[type="password"]');
   await box.waitFor({ timeout: 10_000 });
@@ -149,7 +151,7 @@ test("a switch save, Check Again and the 30 s read keep each card's element; the
 // screen's write-only fallback holds the text Save Secret sends.
 test("Kit 124: typed secret text stays visible in its box after another server's switch save, and Save Secret sends that same text", { skip, timeout: 120_000 }, async () => {
   await openPage();
-  await card("notes").locator('button[data-local="Details"]').click();
+  await card("notes").locator('button[data-local="Open Row"]').click();
   await card("notes").locator('button[data-item="mcp-servers.secrets#replace"]').click();
   const box = card("notes").locator('input[type="password"]');
   await box.waitFor({ timeout: 10_000 });
@@ -172,4 +174,19 @@ test("Kit 124: typed secret text stays visible in its box after another server's
   await save.click();
   const req = await put;
   assert.deepEqual(req.request().postDataJSON(), { value: "half-typed" }, "Save Secret sends the typed text");
+});
+
+test("finding Add Server or Add Extension puts focus on the button itself", { skip, timeout: 60_000 }, async () => {
+  for (const [query, screen, button] of [
+    ["add server", "mcp-servers", "Add Server"],
+    ["add extension", "extensions", "Add Extension"],
+  ] as const) {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/general`);
+    await page.locator(".settings-find-trigger").click();
+    await page.keyboard.type(query);
+    await page.locator(".settings-find-option").first().waitFor({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+    await until(`${button} has focus`, () => page.evaluate(([id, name]) => document.activeElement?.tagName === "BUTTON" && document.activeElement.textContent?.trim() === name && !!document.activeElement.closest(`#settings-panel-${id}`), [screen, button] as const), 10_000);
+  }
 });

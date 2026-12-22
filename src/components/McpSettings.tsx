@@ -44,8 +44,9 @@ import { PAGE } from "../lib/settings-pages/mcp-servers";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { AtOnceLines, TextRow, SwitchRow, readingId, rowBusy } from "./form/rows";
 import { ButtonRow } from "./form/button-row";
+import { OpenRow } from "./form/open-row";
 import { PageView, type MultiFormWords, type ViewContext } from "./form/page";
-import { Chip, Icon } from "./ui";
+import { Chip } from "./ui";
 import "./McpServersSettings.css";
 
 /** The words MCP Servers' form failures are said in (MCP-006). */
@@ -246,69 +247,54 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
   );
 
   return (
-    <article class="mcps-card" data-mcp-id={r().id} aria-label={r().name}>
-      <div class="mcps-card-head">
-          <button
-            type="button"
-            class="mcps-row-open"
-            data-local="Open server"
-            data-item="mcp-servers.servers#row"
-            aria-expanded={opened()}
-            disabled={reading()}
-            aria-describedby={readDesc()}
-            onClick={() => props.source.toggleRow(r())}
-          >
-            <span class="mcps-card-title">
-              <span class="mcps-card-name">{r().name}</span>
-              <StateChip state={r().state} />
-            </span>
-            <span class="mcps-card-facts">{rowStatusLine(r())}</span>
-          </button>
-        <div class="mcps-card-bar">
-          <ClosedAction />
-          <Show when={refused()?.why !== "reserved"}>
-            <div class="form-row-control mcps-card-switch" data-item="mcp-servers.new-chats" aria-busy={rowBusy(newChatsField()) ? "true" : undefined}>
-              <fieldset class="mcps-plain" disabled={busy() || undefined}>
-                <SwitchRow field={props.p.part("mcp-servers.new-chats", newChatsPart(r().id))} />
-              </fieldset>
-            </div>
-          </Show>
-          <button
-            type="button"
-            class="button button-sm button-ghost mcps-details-toggle"
-            data-local="Details"
-            aria-expanded={opened()}
-            disabled={reading()}
-            aria-describedby={readDesc()}
-            onClick={() => props.source.toggleRow(r())}
-          >
-            Details
-            <Icon name="chevron-right" small class={opened() ? "icon-twist mcps-twist-open" : "icon-twist"} />
-          </button>
-        </div>
-      </div>
-      <For each={refusedLines(refused())}>
-        {(l) => (
-          <p class="field-error" data-item={refusedMark()}>
-            {l}
-          </p>
-        )}
-      </For>
-      <For each={r().replacedIn ?? []}>
-        {(x) => (
-          <p class="field-hint" data-item="mcp-servers.servers#replaced-in-project">
-            {replacedLine(x, x.name)}
-          </p>
-        )}
-      </For>
-      <Show when={ui().error}>
-        {(err) => (
-          <p class="field-error" role="alert" data-item="mcp-servers.servers#action-failed">
-            {sentence(err())}
-          </p>
-        )}
-      </Show>
-      <Show when={opened()}>
+    <article data-mcp-id={r().id} data-item="mcp-servers.servers#row" aria-label={r().name}>
+      <OpenRow
+        id={`mcps-server-${r().id}`}
+        label={r().name}
+        tag={<StateChip state={r().state} />}
+        hint={
+          <>
+            {rowStatusLine(r())}
+            <For each={refusedLines(refused())}>
+              {(l) => (
+                <span class="field-error mcps-note" data-item={refusedMark()}>
+                  {l}
+                </span>
+              )}
+            </For>
+            <For each={r().replacedIn ?? []}>
+              {(x) => (
+                <span class="mcps-note" data-item="mcp-servers.servers#replaced-in-project">
+                  {replacedLine(x, x.name)}
+                </span>
+              )}
+            </For>
+            <Show when={ui().error}>
+              {(err) => (
+                <span class="field-error mcps-note" role="alert" data-item="mcp-servers.servers#action-failed">
+                  {sentence(err())}
+                </span>
+              )}
+            </Show>
+          </>
+        }
+        end={
+          <>
+            <ClosedAction />
+            <Show when={refused()?.why !== "reserved"}>
+              <div class="form-row-control" data-item="mcp-servers.new-chats" aria-busy={rowBusy(newChatsField()) ? "true" : undefined}>
+                <fieldset class="mcps-plain" disabled={busy() || undefined}>
+                  <SwitchRow field={props.p.part("mcp-servers.new-chats", newChatsPart(r().id))} />
+                </fieldset>
+              </div>
+            </Show>
+          </>
+        }
+        open={opened()}
+        onToggle={() => props.source.toggleRow(r())}
+        busy={reading()}
+        describedBy={readDesc()}
+      >
         <div class="mcps-body" data-item="mcp-servers.new-chats">
           <span class="field-label visually-hidden">New Chats</span>
           <Show when={waiting() && !refused()}>
@@ -453,14 +439,14 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
               <ButtonRow
                 action={props.source.removeAction(r())}
                 name={`Remove ${r().name}`}
-                look="destructive"
+                look={refused()?.why === "reserved" ? undefined : "quiet"}
                 size="sm"
                 confirmCopy={{ confirm: "Remove", cancel: "Keep", parts: { question: "confirm", yes: "confirm-button", cancel: "keep" } }}
               />
             </Show>
           </div>
         </div>
-      </Show>
+      </OpenRow>
       <Show when={signInOpen()}>
         <SignInDialog row={r()} source={props.source} part={signInPart()} />
       </Show>
@@ -516,123 +502,125 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
   };
 
   return (
-    <div data-item="mcp-servers.servers" aria-busy={reading() ? "true" : undefined} aria-labelledby="mcps-add-edit-name">
-      <span class="field-label visually-hidden" id="mcps-add-edit-name">
-        Servers
-      </span>
-      <Show when={form()}>
-        {(st) => (
-          <div class="mcps-form" data-item="mcp-servers.servers#form-keys" ref={attachKeys}>
-            <div class="form-head">
-              <h3 class="form-title" data-item="mcp-servers.servers#form">
-                {editing() ? `Edit ${editing()!.name}` : "Add Server"}
-              </h3>
-            </div>
-            <div class="form-stack">
-              <div class="form-list">
-                <div class="form-row mcps-ways">
-                  <div class="form-row-text">
-                    <span class="form-row-label" id="mcps-way-label">
-                      How to add it
-                    </span>
+    <Show when={add().step !== "closed"}>
+      <div data-item="mcp-servers.servers" aria-busy={reading() ? "true" : undefined} aria-labelledby="mcps-add-edit-name">
+        <span class="field-label visually-hidden" id="mcps-add-edit-name">
+          Servers
+        </span>
+        <Show when={form()}>
+          {(st) => (
+            <div class="mcps-form" data-item="mcp-servers.servers#form-keys" ref={attachKeys}>
+              <div class="form-head">
+                <h3 class="form-title" data-item="mcp-servers.servers#form">
+                  {editing() ? `Edit ${editing()!.name}` : "Add Server"}
+                </h3>
+              </div>
+              <div class="form-stack">
+                <div class="form-list">
+                  <div class="form-row mcps-ways">
+                    <div class="form-row-text">
+                      <span class="form-row-label" id="mcps-way-label">
+                        How to add it
+                      </span>
+                    </div>
+                    <div class="form-row-control" role="tablist" aria-labelledby="mcps-way-label">
+                      <For each={ways()}>
+                        {(w) => (
+                          <button
+                            type="button"
+                            role="tab"
+                            class={st().way === w.id ? "mcps-tab mcps-tab-on" : "mcps-tab"}
+                            data-local="How to add it tab"
+                            aria-selected={st().way === w.id ? "true" : "false"}
+                            data-item={`mcp-servers.servers#by-${w.id}`}
+                            disabled={reading()}
+                            aria-describedby={readDesc()}
+                            onClick={() => props.source.setWay(w.id)}
+                          >
+                            {w.label}
+                          </button>
+                        )}
+                      </For>
+                    </div>
                   </div>
-                  <div class="form-row-control" role="tablist" aria-labelledby="mcps-way-label">
-                    <For each={ways()}>
-                      {(w) => (
-                        <button
-                          type="button"
-                          role="tab"
-                          class={st().way === w.id ? "mcps-tab mcps-tab-on" : "mcps-tab"}
-                          data-local="How to add it tab"
-                          aria-selected={st().way === w.id ? "true" : "false"}
-                          data-item={`mcp-servers.servers#by-${w.id}`}
-                          disabled={reading()}
-                          aria-describedby={readDesc()}
-                          onClick={() => props.source.setWay(w.id)}
-                        >
-                          {w.label}
-                        </button>
-                      )}
-                    </For>
-                  </div>
+                  <Show when={!editing()}>
+                    <div class="mcps-field">
+                      <TextRow field={part(ADD_NAME_PART)} copy={{ placeholder: "docs" }} />
+                      <Show when={nameWarning()}>
+                        {(w) => (
+                          <p class="field-error" role="alert" data-item="mcp-servers.servers#name-taken">
+                            {w()}
+                          </p>
+                        )}
+                      </Show>
+                    </div>
+                  </Show>
+                  <Show when={st().way === "address"}>
+                    <TextRow field={part(ADD_ADDRESS_PART)} copy={{ placeholder: "https://example.com/mcp" }} />
+                  </Show>
+                  <Show when={st().way === "command"}>
+                    <TextRow field={part(ADD_COMMAND_PART)} copy={{ placeholder: "npx -y some-mcp-server" }} />
+                  </Show>
+                  <Show when={st().way === "paste"}>
+                    <div data-item="mcp-servers.servers#paste-name">
+                      <TextRow field={part(ADD_PASTE_PART)} />
+                    </div>
+                  </Show>
+                  <Show when={st().way === "command"}>
+                    <TextRow field={part(ADD_SECRET_NAME_PART)} />
+                  </Show>
+                  <Show when={st().way !== "paste"}>
+                    <div data-item="mcp-servers.secrets" aria-busy={rowBusy(part(ADD_SECRET_PART)) ? "true" : undefined}>
+                      <TextRow field={part(ADD_SECRET_PART)} copy={{ hint: SECRET_HINT }} />
+                    </div>
+                  </Show>
                 </div>
-                <Show when={!editing()}>
-                  <div class="mcps-field">
-                    <TextRow field={part(ADD_NAME_PART)} copy={{ placeholder: "docs" }} />
-                    <Show when={nameWarning()}>
-                      {(w) => (
-                        <p class="field-error" role="alert" data-item="mcp-servers.servers#name-taken">
-                          {w()}
-                        </p>
-                      )}
-                    </Show>
-                  </div>
+                <Show when={props.source.addError()}>
+                  {(err) => (
+                    <p class="field-error" role="alert" data-item="mcp-servers.servers#problems">
+                      {sentence(err())}
+                    </p>
+                  )}
                 </Show>
-                <Show when={st().way === "address"}>
-                  <TextRow field={part(ADD_ADDRESS_PART)} copy={{ placeholder: "https://example.com/mcp" }} />
-                </Show>
-                <Show when={st().way === "command"}>
-                  <TextRow field={part(ADD_COMMAND_PART)} copy={{ placeholder: "npx -y some-mcp-server" }} />
-                </Show>
-                <Show when={st().way === "paste"}>
-                  <div data-item="mcp-servers.servers#paste-name">
-                    <TextRow field={part(ADD_PASTE_PART)} />
-                  </div>
-                </Show>
-                <Show when={st().way === "command"}>
-                  <TextRow field={part(ADD_SECRET_NAME_PART)} />
-                </Show>
-                <Show when={st().way !== "paste"}>
-                  <div data-item="mcp-servers.secrets" aria-busy={rowBusy(part(ADD_SECRET_PART)) ? "true" : undefined}>
-                    <TextRow field={part(ADD_SECRET_PART)} copy={{ hint: SECRET_HINT }} />
-                  </div>
-                </Show>
-              </div>
-              <Show when={props.source.addError()}>
-                {(err) => (
-                  <p class="field-error" role="alert" data-item="mcp-servers.servers#problems">
-                    {sentence(err())}
-                  </p>
-                )}
-              </Show>
-              <div class="form-actions">
-                <Show when={editing()} fallback={<ButtonRow action={props.source.addAction()} look="primary" />}>
-                  <ButtonRow action={props.source.editAction(editing()!)} look="primary" />
-                </Show>
-                <button
-                  type="button"
-                  class="button button-ghost"
-                  data-local="Cancel form"
-                  data-item="mcp-servers.servers#cancel"
-                  disabled={reading() || busy()}
-                  aria-describedby={readDesc()}
-                  onClick={() => props.source.pressCancelForm()}
-                >
-                  Cancel
-                </button>
+                <div class="form-actions">
+                  <Show when={editing()} fallback={<ButtonRow action={props.source.addAction()} look="primary" />}>
+                    <ButtonRow action={props.source.editAction(editing()!)} look="primary" />
+                  </Show>
+                  <button
+                    type="button"
+                    class="button button-ghost"
+                    data-local="Cancel form"
+                    data-item="mcp-servers.servers#cancel"
+                    disabled={reading() || busy()}
+                    aria-describedby={readDesc()}
+                    onClick={() => props.source.pressCancelForm()}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </Show>
-      <Show when={add().step === "result" ? (add() as Extract<AddState, { step: "result" }>).row : undefined}>
-        {(row) => (
-          <div class="form-list" role="group" aria-label="Result">
-            <div class="form-row form-row-short">
-              <div class="form-row-text mcps-result">
-                <span class="mcps-card-name">{row().name}</span>
-                <StateChip state={row().state} />
-              </div>
-              <div class="form-row-control">
-                <button type="button" class="button button-primary" data-local="Close result" data-item="mcp-servers.servers#close" onClick={() => props.source.pressCloseResult()}>
-                  Close
-                </button>
+          )}
+        </Show>
+        <Show when={add().step === "result" ? (add() as Extract<AddState, { step: "result" }>).row : undefined}>
+          {(row) => (
+            <div class="form-list" role="group" aria-label="Result">
+              <div class="form-row form-row-short">
+                <div class="form-row-text mcps-result">
+                  <span class="form-row-label">{row().name}</span>
+                  <StateChip state={row().state} />
+                </div>
+                <div class="form-row-control">
+                  <button type="button" class="button button-primary" data-local="Close result" data-item="mcp-servers.servers#close" onClick={() => props.source.pressCloseResult()}>
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </Show>
-    </div>
+          )}
+        </Show>
+      </div>
+    </Show>
   );
 }
 

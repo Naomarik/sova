@@ -1801,7 +1801,11 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     );
 
     /** The last run's results: what came of it with its one button, then a row for each setting. */
-    const Results = (p: { r: VoiceCalibrationRun }): JSX.Element => (
+    const Results = (p: { r: VoiceCalibrationRun }): JSX.Element => {
+      const canRevert = () => tunableRun() && p.r.phase === "done" && !currentWon() && !reverted() && s.device?.canRevert === true;
+      // Another row than the best was picked: the run has no outcome of its own, and the settings before it stay in reach.
+      const said = () => outcome() ?? (canRevert() ? `Saved the settings you picked for this device on ${nameOf(s, p.r.model)}.` : null);
+      return (
       <>
         <Show when={p.r.phase === "failed"}>
           <div data-item="voice.find-best#stopped">
@@ -1819,7 +1823,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         </Show>
         <div class="stack-2">
           <div class="form-list">
-            <Show when={outcome()}>
+            <Show when={said()}>
               {(o2) => (
                 <div class="form-row form-row-short">
                   <div class="form-row-text">
@@ -1828,7 +1832,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                     </span>
                   </div>
                   <div class="form-row-control">
-                    <Show when={tunableRun() && p.r.phase === "done" && !currentWon() && !reverted() && s.device?.canRevert}>
+                    <Show when={canRevert()}>
                       <ButtonRow action={drawn(actions["voice.device-settings#revert"]!)} icon="undo" iconSmall />
                     </Show>
                     <Show when={tunableRun() && p.r.phase === "done" && currentWon()}>
@@ -1868,7 +1872,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </Show>
         </div>
       </>
-    );
+      );
+    };
     const figures = (x: { wer: number; jargonHits: number; jargonTotal: number; medianMs: number }): string =>
       `${percentWer(x.wer)} word error · ${x.jargonHits} of ${x.jargonTotal} jargon · ${perClip(x.medianMs)} per clip`;
 

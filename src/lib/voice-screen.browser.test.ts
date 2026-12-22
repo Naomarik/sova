@@ -172,3 +172,53 @@ test("W4: reset() clears calHidden — Done hides the calibration results, and r
     dispose();
   }
 });
+
+test("Revert to Previous is offered for as long as there is something to revert to, whichever row was picked", async () => {
+  const row = (key: string, over: object) => ({ key, settings: DECODE, wer: 0.05, errors: 2, words: 40, jargonHits: 1, jargonTotal: 1, medianMs: 430, scored: 4, current: false, applied: false, clips: [], ...over });
+  const best = "p=list b=1 t=0.2 v=0";
+  const other = "p=sentence b=5 t=0.2 v=0";
+  /** The device's last run, with `applied` the row it dictates with now. */
+  const drawn = async (applied: string, canRevert: boolean): Promise<{ says: string | undefined; revert: boolean }> => {
+    const run: VoiceCalibrationRun = {
+      id: "run-1",
+      model: MODEL,
+      engine: "whisper",
+      grid: "full",
+      phase: "done",
+      progress: { setting: 12, settings: 12, clip: 4, clips: 4, done: 48, total: 48, pausedForDictation: false },
+      rows: [best, other, "was"].map((key) => row(key, { applied: key === applied, current: key === "was" })),
+      best,
+      applied,
+      startedAt: 1,
+      finishedAt: 2,
+    };
+    const status = baseStatus({
+      device: { ...DEVICE, known: true, settings: DECODE, source: "chosen", canRevert },
+      calibration: { sentences: [], clips: [1, 2, 3, 4].map((n) => ({ n, sec: 1, at: n })), minClips: 4, scores: [], run },
+    });
+    const transport: Transport = async (path) => (path === "/api/voice" ? Response.json(status) : new Response("no route", { status: 404 }));
+    const form = makeVoiceForm(transport, solidCells);
+    await form.load();
+    const sc = screenMod.voiceScreen([form], transport, solidCells, { status: () => status, device: () => DEVICE });
+    const container: DomNode = { kind: "el", tag: "root", props: {}, children: [], parent: null };
+    const dispose = solid.createRoot((d) => {
+      shimMod.insert(container as never, () => sc.renderThisDevice(form.field("voice.device-settings" as never) as never));
+      return d;
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 0));
+      assert.ok(markOf(container, "voice.device-settings#results"), "the results are drawn");
+      const says = markOf(container, "voice.device-settings#saved");
+      return { says: says && textOf(says).trim(), revert: buttonNamed(container, "Revert to Previous") !== undefined };
+    } finally {
+      dispose();
+    }
+  };
+  const model = "large-v3-turbo";
+  const [ofBest, ofOther, nothing] = [await drawn(best, true), await drawn(other, true), await drawn(other, false)];
+  assert.match(ofBest.says!, new RegExp(`^Saved the best settings for this device on .*${model}`));
+  assert.equal(ofBest.revert, true);
+  assert.equal(ofOther.revert, true, "another row than the best");
+  assert.equal(ofOther.says, ofBest.says!.replace("the best settings", "the settings you picked"));
+  assert.deepEqual(nothing, { says: undefined, revert: false }, "nothing to revert to: no row");
+});

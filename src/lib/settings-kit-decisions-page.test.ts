@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import type { DecisionKeyInfo, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { PAGE } from "./settings-pages/decisions";
-import { snapshotSource } from "./decisions-states.test.helper";
+import { DECISION_SNAPSHOTS, snapshotSource } from "./decisions-states.test.helper";
 import { createKeyAreaState, setFormSource, type DecisionSource } from "./decisions-screen";
 import { createDecisionsLive, DECISIONS_FORM_OPTIONS, liveDecisionActions } from "./decisions-draft";
 import { DECISIONS_FORM, DECISIONS_KEY_FORM } from "./settings-forms/decisions";
@@ -205,8 +205,10 @@ async function renderState(name?: string): Promise<{ out: string; forms: readonl
     return { out, forms };
   }
   // The read state over the live views and editors, drawn over the test's own forms: the same factory, a stand-in
-  // source with no server answer yet.
-  const source = snapshotSource({}, forms);
+  // source with the default server answer (the forms' read is what brings it, its file included).
+  // Somebody can answer, so each feature says its own hint.
+  const info = { ...DECISION_SNAPSHOTS.default!.snapshot.info!, chain: DECISION_SNAPSHOTS.answering!.snapshot.info!.chain };
+  const source = snapshotSource({ info }, forms);
   for (const f of forms) setFormSource(f, source);
   const out = html(() => PageView({ page: PAGE, forms, words, views: screen.makeDecisionsViews(source), editors, actions, rowDrawers }));
   return { out, forms };

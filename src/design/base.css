@@ -1582,6 +1582,8 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .form-row:not(.form-row-short) > .form-row-control > :is(.input, .select-wrap, .form-number) { flex: 1 1 100%; width: 100%; }
 .form-row-control > .select-wrap > .select { width: 100%; }
 .form-row-value { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+/* Not read yet: it keeps its line, so nothing moves when the value arrives. */
+.form-row-value:empty::before { content: "\200b"; }
 .form-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .form-row-fact > :is(.form-row-control, .form-row-end) { padding-block: var(--space-1); }
 /* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
@@ -1822,6 +1824,7 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   .form-row-short:has(> .form-row-control .input-num) > .form-row-text { display: flow-root; padding: 0; }
   .form-row-short:has(> .form-row-control .input-num) > .form-row-text::before { content: ""; float: inline-end; width: var(--form-short); height: var(--control-md); margin-inline-start: var(--space-3); }
   .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :first-child { padding-top: calc((var(--control-md) - 1lh) / 2); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > .form-row-label { display: block; }
   .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :not(:first-child, .visually-hidden) { display: flow-root; width: max-content; max-width: min(100%, var(--measure)); }
   /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
   .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }

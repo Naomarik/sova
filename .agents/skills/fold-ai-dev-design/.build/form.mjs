@@ -472,7 +472,8 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
     ['Empty, loading and error', `| State | What to show |
 |---|---|
 | Nothing in a list yet | \`.form-empty\`: one line in place of the list |
-| Still reading | \`.form-empty\` with a line that says so, and \`aria-busy="true"\` on the block. No control stands there yet: one drawn early shows a value nobody saved, such as a switch that is off or a select on its first option |
+| Still reading, and the rows are known: settings, options | The rows stand in place, so nothing moves when the values arrive. Every control is disabled and empty: a select or box with nothing in it, a switch with \`indeterminate\` set, a fact with no value. One \`.field-hint\` with \`role="status"\` beside the first section's title says it is reading, once for the page. \`aria-busy="true"\` on each row |
+| Still reading, and the rows aren't known: a list of things | \`.form-empty\` where the list will be, with a line that says so, and \`aria-busy="true"\` on the block. No controls |
 | A value is wrong | \`.field-error\` under the row's hint, and \`aria-invalid="true"\` on the control |
 | A row's save failed | \`.field-error\` in that row, and the control shows the value that is really saved |
 | A search finds nothing | \`.form-empty\` in place of the lists, naming what was typed: "No commands match “teleport”." |
@@ -490,7 +491,7 @@ Without a \`.form\` around it, a row never stacks, and nothing reports it.`],
     ['Open the form at 1440 and 390 with real values before calling it done', 'a class with no CSS and a gap that is wrong both build cleanly'],
   ],
   donts: [
-    ['Draw a control before its value is read', 'an off switch reads as "off", not as "still loading"'],
+    ['Show a value before it is read', 'an off switch reads as "off", not as "still loading", and a select on its first option reads as chosen'],
     ['Put a box inside a box', 'a list already has its border; a second one says there are two groups. Only a question beside buttons that stay keeps its own'],
     ['Draw your own divider between rows', 'the list draws it, and two of them stack into a thick line'],
     ['Stretch a short control across the panel', 'the width says how much is expected'],

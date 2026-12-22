@@ -328,7 +328,7 @@ test("an editor under a section of its own name is named by that heading, whose 
     ["a new Cloudflare Account", "account", "public-links.account", "Cloudflare Account"],
   ] as const) {
     const sec = sectionOf(await drawn(state), id);
-    const group = new RegExp(`<fieldset[^>]*data-item="${mark.replace(".", "\\.")}"[^>]*>`).exec(sec)?.[0] ?? "";
+    const group = new RegExp(`<(?:fieldset|div)[^>]*data-item="${mark.replace(".", "\\.")}"[^>]*>`).exec(sec)?.[0] ?? "";
     assert.match(group, new RegExp(`aria-labelledby="settings-public-links-${id}-title"`), `${heading}: the group is named by its section's heading`);
     assert.match(sec, new RegExp(`<h3[^>]*id="settings-public-links-${id}-title"[^>]*>${heading}</h3>`), `${heading}: the heading it names`);
     assert.equal(textOf(sec).split(heading).length - 1, 1, `${heading}: said once in its section`);
@@ -387,15 +387,15 @@ test("the route chooser draws its four option groups, the Through gateway's note
   for (const id of labelIds) assert.ok(id && two.includes(`id="${id}"`), `the radio's label id ${id} is in the page`);
 });
 
-test("item 115: the four route headings show only on their route (Cloudflare Free on quick or account)", async () => {
+test("item 115: the four route headings show only on their route (Cloudflare tunnel on quick or account)", async () => {
   const sections = (out: string) => [...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]!);
   const free = sections(await drawn("free, not turned on"));
   const account = sections(await drawn("a new Cloudflare Account"));
   const gateway = sections(await drawn("this host as the gateway, edited, pinned"));
   const via = sections(await drawn("through another computer, its gateway asleep"));
-  assert.ok(free.includes("free"), "Free route: Cloudflare Free shows");
+  assert.ok(free.includes("free"), "Free route: Cloudflare tunnel shows");
   for (const id of ["account", "hosts-sending", "through"]) assert.equal(free.includes(id), false, `Free route hides ${id}`);
-  assert.ok(account.includes("free"), "Account route: Cloudflare Free shows");
+  assert.ok(account.includes("free"), "Account route: Cloudflare tunnel shows");
   assert.ok(account.includes("account"), "Account route: Cloudflare Account shows");
   for (const id of ["hosts-sending", "through"]) assert.equal(account.includes(id), false, `Account route hides ${id}`);
   assert.ok(gateway.includes("hosts-sending"), "gateway route: Hosts sending links here shows");
@@ -404,15 +404,23 @@ test("item 115: the four route headings show only on their route (Cloudflare Fre
   for (const id of ["free", "account", "hosts-sending"]) assert.equal(via.includes(id), false, `via route hides ${id}`);
 });
 
+test("an Account's tunnel shows under a heading true of it, and a held Verify Address says why beside it", async () => {
+  const saved = sectionOf(await drawn("a saved Cloudflare Account, its token failing to go"), "free");
+  assert.match(saved, /data-item="public-links\.route#tunnel-state"/, "the Account's tunnel state is drawn");
+  assert.doesNotMatch(textOf(saved), /Cloudflare Free/, "never under Cloudflare Free's name");
+  const held = sectionOf(await drawn("a new Cloudflare Account"), "address");
+  assert.match(held, /<span class="set-row-hint" aria-hidden="true">Save the Account setting first\.<\/span>/, "the reason is on screen, not only read aloud");
+});
+
 test("item 115: the find box follows the route conditions — each heading and its rows only on its route", () => {
   const found = (route: unknown, q: string) => findSettings(q, { values: { "public-links.route": route }, holds: {} });
   const hasSection = (hits: ReturnType<typeof findSettings>, id: string) => hits.some((h) => h.kind === "section" && h.section === id);
   const hasItem = (hits: ReturnType<typeof findSettings>, id: string) => hits.some((h) => h.id === id || h.item === id);
   const via = { via: { nodeId: "n1" } };
-  assert.ok(hasSection(found("quick", "Cloudflare Free"), "free"), "quick: Cloudflare Free is found");
-  assert.ok(hasSection(found("account", "Cloudflare Free"), "free"), "account: Cloudflare Free is found");
-  assert.equal(hasSection(found("self", "Cloudflare Free"), "free"), false, "self: Cloudflare Free is not found");
-  assert.equal(hasSection(found(via, "Cloudflare Free"), "free"), false, "via: Cloudflare Free is not found");
+  assert.ok(hasSection(found("quick", "Cloudflare tunnel"), "free"), "quick: Cloudflare tunnel is found");
+  assert.ok(hasSection(found("account", "Cloudflare tunnel"), "free"), "account: Cloudflare tunnel is found");
+  assert.equal(hasSection(found("self", "Cloudflare tunnel"), "free"), false, "self: Cloudflare tunnel is not found");
+  assert.equal(hasSection(found(via, "Cloudflare tunnel"), "free"), false, "via: Cloudflare tunnel is not found");
   assert.ok(hasSection(found("account", "Cloudflare Account"), "account"), "account: Cloudflare Account is found");
   assert.equal(hasSection(found("quick", "Cloudflare Account"), "account"), false, "quick: Cloudflare Account is not found");
   assert.ok(hasSection(found("self", "Hosts sending links here"), "hosts-sending"), "self: Hosts sending links here is found");

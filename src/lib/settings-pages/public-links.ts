@@ -3,8 +3,8 @@ import type { Page } from "../../../shared/settings-kit";
 /**
  * Settings → Public links' page (shared/settings-kit/page.ts; tab id `public-links`), as its brief places the 110
  * inventory items (settings-parallel/briefs/public-links.md), in design J's order: the address first (read-only, with
- * Verify Address), then where links open (the route chooser), the chosen route's own fields (Cloudflare Free's tunnel,
- * Cloudflare Account, this host as a gateway, through another computer), the hosts sending links here, and the visitor
+ * Verify Address), then where links open (the route chooser), the chosen route's own fields (Cloudflare Account,
+ * the Cloudflare tunnel, this host as a gateway, through another computer), the hosts sending links here, and the visitor
  * switches. Labels, rules and defaults are the declarations' (shared/settings/public-links.ts); every hint and warning is
  * today's wording (the old PublicLinksSettings.tsx); J gives the section order and the Address and Visitor logging
  * headings. "Where links open" keeps today's heading (ruling 2, J-197 verdict b).
@@ -37,16 +37,16 @@ export const PAGE = {
             "public-links.route#unreachable",
             "public-links.route#port-closed",
             "public-links.route#unreadable-save",
+            "public-links.verify#save-account-first",
+            "public-links.verify#save-gateway-first",
+            "public-links.verify#save-address-first",
           ],
+          actions: ["public-links.verify"],
         },
         { view: "candidate", parts: ["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"], actions: ["public-links.verify"] },
         {
           view: "verify",
-          actions: ["public-links.verify"],
           parts: [
-            "public-links.verify#save-account-first",
-            "public-links.verify#save-gateway-first",
-            "public-links.verify#save-address-first",
             "public-links.verify#verified",
             "public-links.verify#preview-not-reaching",
             "public-links.verify#preview-reaching",
@@ -58,6 +58,7 @@ export const PAGE = {
     {
       id: "where",
       title: "Where links open",
+      hint: "Applies to every link from this computer.",
       items: [
         { editor: "route", settings: ["public-links.route"] },
         {
@@ -75,9 +76,18 @@ export const PAGE = {
       ],
     },
     {
+      id: "account",
+      title: "Cloudflare Account",
+      when: { setting: "public-links.route", equals: "account" },
+      items: [
+        { editor: "account", settings: ["public-links.account", "public-links.account-token"], actions: ["public-links.remove-token"] },
+      ],
+    },
+    {
       id: "free",
-      title: "Cloudflare Free",
-      // The tunnel shows for draft quick or account (the view hides its body until the saved route matches).
+      title: "Cloudflare tunnel",
+      // Free and Account each run one: its state and prompts are placed once, under a heading true of both (the view
+      // hides its body until the saved route matches the draft's).
       when: { setting: "public-links.route", in: ["quick", "account"] },
       items: [
         {
@@ -93,16 +103,6 @@ export const PAGE = {
             "public-links.download#copy-command",
           ],
         },
-      ],
-    },
-    {
-      id: "account",
-      title: "Cloudflare Account",
-      when: { setting: "public-links.route", equals: "account" },
-      items: [
-        { editor: "account", settings: ["public-links.account"] },
-        { row: "public-links.account-token", copy: { placeholder: "Paste the token from the Cloudflare dashboard", stored: "Token saved." } },
-        { view: "account-token", parts: ["public-links.account-token#needed", "public-links.remove-token#failed"], actions: ["public-links.remove-token"] },
       ],
     },
     {

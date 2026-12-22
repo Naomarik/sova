@@ -1,0 +1,17 @@
+/* Settings → Public links. Rows, lists and spacing are the kit's (SettingsDialog.css); here only what it doesn't have:
+   lists of real list items, a run of rows inside a list, and a step's text to copy. */
+.public-links-steps, .public-links-hosts { display: block; margin: 0; padding: 0; list-style: none; }
+/* The composite's rows and the hosts under Accept links from are rows of the list around them. */
+.settings-modal :is(.public-links-addresses, .public-links-accept) { display: block; }
+.settings-modal :is(.public-links-addresses, .public-links-accept) > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
+.public-links-steps .public-links-step-text { grid-column: 1 / -1; margin-bottom: var(--space-2); }
+.settings-modal .set-group > .public-links-front-note { margin: var(--space-2) 0 0; }
+/* A command to copy is as wide as its words. */
+.settings-modal .opens-at-install { align-self: flex-start; }
+.public-links-resync { margin-top: var(--space-2); }
+.settings-modal .public-links-found:empty { display: none; }
+/* An address needs the row's width: folded, its state and Verify Address stand under it. */
+@container settings-panel (width < 480px) {
+  .settings-modal .public-links-address:has(.row-button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
+  .settings-modal .public-links-address:has(.row-button) > .set-row-control { justify-content: space-between; }
+}

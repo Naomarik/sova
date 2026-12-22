@@ -97,6 +97,26 @@ const PICKS = `<div class="form-row form-row-wide" role="group" aria-labelledby=
   </div>
 </div>`;
 
+const STATUS = `<div class="status-panel">
+  <div class="status-panel-head">
+    <div class="status-panel-main">
+      <svg class="icon status-panel-icon status-panel-warn" aria-hidden="true">…</svg>
+      <div class="status-panel-text" aria-live="polite">
+        <p class="status-panel-title">Last backup failed</p>
+        <p class="status-panel-meta">Today 09:14 · the disk is full</p>
+      </div>
+    </div>
+    <div class="status-panel-actions">
+      <button class="button">Back Up Now</button>
+      <button class="button button-ghost">Show Log</button>
+    </div>
+  </div>
+  <div class="status-panel-body">
+    <p class="field-hint">Backups start again once 4 GB are free.</p>
+  </div>
+  <div class="status-panel-foot">Last good one: Dec 20, 1.2 GB</div>
+</div>`;
+
 const TABLE = `<div class="form-table" style="--form-columns: minmax(0, 1fr) 7.5rem 5rem 11rem">
   <div class="form-table-names" aria-hidden="true">
     <span>Queue</span><span>Runs at once</span><span>Paused</span><span>Model</span>
@@ -246,6 +266,9 @@ export const FORM = {
     ['.form-actions', 'Buttons under a block', 'Left edge, `--space-2` apart, wraps'],
     ['.form-empty', 'One muted line where a list would be', 'No box'],
     ['.choices / .choice / .choice-text / .choice-title / .choice-tags / .choice-desc', 'Choice cards', '`--space-2` apart'],
+    ['.status-panel / .status-panel-head / -main / -text / -title / -meta', 'A state and what to do about it', 'A block of its own, never inside a `.form-list`'],
+    ['.status-panel-icon / -accent / -success / -warn / -error', 'The state\'s icon and its color', 'Both classes on the 20px icon; without a color it is quiet'],
+    ['.status-panel-actions / -body / -foot', 'Its buttons, what follows from the state, plain facts', 'Leave out the body or the foot when it has nothing to hold'],
     ['.confirm / .confirm-actions / .confirm-options', 'A question in place', 'Bordered, `--space-3` inside'],
   ],
   tokens: [
@@ -263,6 +286,7 @@ export const FORM = {
     ['A section with a list', LIST],
     ['A row that opens', OPENS],
     ['A list of facts', FACTS],
+    ['A state and what to do about it', STATUS],
     ['Three selects that make one value', PICKS],
     ['Items with several controls', TABLE],
     ['A dense list', DENSE],
@@ -287,6 +311,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | A fact nobody edits here | \`.form-row\` with \`.form-row-value\` | Plain text; paths and IDs in mono |
 | Several facts with states | \`.form-row.form-row-fact\` | Value in \`.form-row-control\`, then a chip or small button in \`.form-row-end\` beside it. Its columns differ from other rows', so give the facts a list of their own. Inside a row that opens, use a plain \`.form-row\` instead, with the value and its chip together in \`.form-row-control\` |
 | A thing with a state and actions: a host, a login, a device | \`.form-row.form-row-short\` | Left: its name, then its chips, with one quiet line under them. Right: one or two small buttons. More than that, or something to edit: a row that opens |
+| One standing state with something to do about it: an update, a server, a backup | \`.status-panel\` | Not in a list; a block of its own. One fact with one button is a \`.form-row-short\` instead |
 | Which of several things is the default | \`.form-row\` with a select, in a list of its own above theirs | The select names it, or says "Off" when there is none. The default thing also has a Default chip after its name |
 | Several values edited together | A row that opens | Closed, it shows the values in words |
 | One of 2 to 5, each needing a sentence | \`.choices\` of \`.choice\` | Not in a list; a block of its own |
@@ -297,6 +322,11 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 - A state chip goes in a \`.choice-tags\` after \`.choice-title\`, both inside \`.choice-text\`. A line about all the options goes under them.
 - What a choice opens follows directly under the cards.
 - Two or three plain words fit a select as well. Use cards when seeing every option at once helps someone choose.`],
+    ['Status panels', `- **Use one when a state has something to do about it and something follows from it**: progress, a warning, a log. A state with neither is a row.
+- The title says the state in words, and the icon repeats it. The line under it says when, or why.
+- One or two buttons stand at the end of the state's line, the main one first. Three go under the words together.
+- A question or an error from one of its buttons goes last in \`.status-panel-actions\`, where it takes the full width under the line.
+- A state that changes while you watch is \`aria-live="polite"\` on \`.status-panel-text\`.`],
     ['Columns and widths', `**Every control in a list ends on one line, and the wide ones start on one line too.** The control column is \`min(20rem, 56%)\`, set once by \`.form\`. Don't give one row its own columns.
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.

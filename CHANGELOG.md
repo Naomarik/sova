@@ -4,6 +4,10 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.24.0 — 2026-12-22
+
+Settings tidied screen by screen: one layout for every form, questions that never confirm on a stray Enter, failed panels that say so, and rows that keep their buttons beside their words on a phone.
+
 ## v0.23.1 — 2026-12-22
 
 Opus 5.6 and Sonnet 5.6 as the current Claude models (the built-in profile and shipped playbooks move to Opus 5.6), Lookbook picks that stay on the card with effort you choose, and each Ollama Cloud model's output limit re-read at every check.

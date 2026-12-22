@@ -375,7 +375,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **Items that each hold several controls** share one set of columns down the whole list, with the column names above it. Use \`.form-table\`: set \`--form-columns\` on it, put the names in \`.form-table-names\` above the \`.form-list\`, and give each control its own \`<label>\`. The labels show only when the form is under 40rem; then the names go, and the item's name takes a line of its own over as many columns of controls as fit, two on a phone. An item's name is never broken to save a line.
 
-- The row's first cell is its name: a \`.form-row-label\`, a \`.field\` when the name can be edited, or a \`.form-row-text\` when it has chips.
+- The row's first cell is its name: a \`.form-row-label\`, a \`.field\` when the name can be edited, or a \`.form-row-text\` when it has chips. When the name can be edited, the row's own name is its place in the list: \`aria-label="Queue 1"\`.
 - A problem with the whole item is a \`.field-error\` last in the row, across it. One with a single control goes in that control's \`.field\`, under the control.
 - A table that can be narrower than its page, beside a panel for example, has a \`.form\` of its own around it, so it measures itself.
 - A long list whose only controls are switches keeps its names at every width: a label on every switch would say the same words on every row. That one sets its own columns instead.`],
@@ -393,7 +393,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | The last section, and the whole form's Save | 24 |
 | Two rows of a list | A hairline only |
 
-The class sets a heading's size and the element its level: pick \`h2\`, \`h3\` or \`h4\` by the page's outline. Four sizes, in order: page title, \`.form-title\`, \`.form-legend\`, row label. Don't skip one, and don't use a bare \`h4\` as a sub-heading. The short names over groups of one long list people scan are \`.text-eyebrow\`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is \`visually-hidden\`. A page with one section has no section title: leave out the \`.form-head\`, and name the section after the page's title with \`aria-labelledby\`.
+The class sets a heading's size and the element its level: pick \`h2\`, \`h3\` or \`h4\` by the page's outline. Four sizes, in order: page title, \`.form-title\`, \`.form-legend\`, row label. Don't skip one, and don't use a bare \`h4\` as a sub-heading. The short names over groups of one long list people scan are \`.text-eyebrow\`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is \`visually-hidden\`. A page with one section has no section title: leave out the \`.form-head\`, and name the section after the page's title with \`aria-labelledby\`. Its Add button then goes under the list, in \`.form-actions\`.
 
 Sections go straight into \`.form\`, one after another, with no \`.form-stack\` around them: each brings its own room. Every other gap comes from the parent's \`gap\`. Don't add margins to a row, a hint or a paragraph inside a form.`],
     ['Dense lists', `\`.form-list-dense\` on the list makes its row labels 12.5 semibold. Nothing else changes: the same rows, lines, gaps and 44px targets. Use it only when all three are true:

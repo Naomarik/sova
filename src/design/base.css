@@ -1800,8 +1800,10 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 
 @container form (width >= 40rem) {
   .form-table-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A message about the whole item stands nearer its own row than the next. */
+  .form-table-row > .field-error { margin-block: calc(var(--space-2) * -1) var(--space-1); }
   /* A message under one control: the row keeps its controls on one line, and the name level with them. */
-  .form-table-row:has(> .field .field-error) { align-items: start; }
+  .form-table-row:has(> .field .field-error) { align-items: start; padding-bottom: var(--space-2); }
   .form-table-row:has(> .field .field-error) > :is(.form-row-label, .form-row-text):first-child { padding-block: calc((var(--control-md) - 1lh) / 2); }
 }
 @container form (width < 40rem) {

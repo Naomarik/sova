@@ -229,7 +229,7 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
         </For>
         </div>
         </Show>
-        {((more()) ? <button type="button" data-local="show-more-checks" class="button button-sm" data-item="merge-queue.checks#show-more" disabled={rdNow() !== undefined} aria-describedby={rdNow()} aria-expanded={showAll()} onClick={() => mergeQueueLive.toggleShowAll()}>
+        {((more()) ? <button type="button" data-local="show-more-checks" class="button" data-item="merge-queue.checks#show-more" disabled={rdNow() !== undefined} aria-describedby={rdNow()} aria-expanded={showAll()} onClick={() => mergeQueueLive.toggleShowAll()}>
               {(more())!}
             </button> : null)}
       </fieldset>

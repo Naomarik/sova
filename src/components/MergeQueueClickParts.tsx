@@ -70,12 +70,12 @@ export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Elem
             {(p.where() === "project" ? projectLockNow() : null)!}
           </p> : null)}
       <div class="confirm-actions">
-        {((p.where() === "computer") ? <ButtonRow action={savePart} size="sm" look="primary" /> : 
-            <button type="button" data-local="save-project" class="button button-sm button-primary" data-item={`${p.ids.project}#save`} disabled={p.disabled() || p.rdNow() !== undefined || projectLockNow() !== null} aria-describedby={p.rdNow()} onClick={() => void (land ? mergeQueueLive.saveLandProject() : mergeQueueLive.saveScanProject())}>
+        {((p.where() === "computer") ? <ButtonRow action={savePart} look="primary" /> : 
+            <button type="button" data-local="save-project" class="button button-primary" data-item={`${p.ids.project}#save`} disabled={p.disabled() || p.rdNow() !== undefined || projectLockNow() !== null} aria-describedby={p.rdNow()} onClick={() => void (land ? mergeQueueLive.saveLandProject() : mergeQueueLive.saveScanProject())}>
               Save to Project File
             </button>
           )}
-        <button type="button" data-local="cancel-override" class="button button-sm button-ghost" data-item={`${p.ids.computer}#cancel`} disabled={p.disabled() || p.rdNow() !== undefined} aria-describedby={p.rdNow()} onClick={() => (land ? mergeQueueLive.cancelLand() : mergeQueueLive.cancelScan())}>
+        <button type="button" data-local="cancel-override" class="button button-ghost" data-item={`${p.ids.computer}#cancel`} disabled={p.disabled() || p.rdNow() !== undefined} aria-describedby={p.rdNow()} onClick={() => (land ? mergeQueueLive.cancelLand() : mergeQueueLive.cancelScan())}>
           Cancel
         </button>
       </div>
@@ -124,10 +124,10 @@ export function MergeQueueQueueNote(ctx: { forms: readonly FormBinding<any>[]; r
                 </ul>
               </Show>
               <div class="confirm-actions">
-                <button type="button" data-local="cancel-turn-off" class="button button-sm button-ghost" data-item="merge-queue.on#cancel-off" ref={(el) => queueMicrotask(() => el.isConnected && el.focus())} disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelSwitchOff()}>
+                <ButtonRow action={turnOff} label={switchBusyNow() || turnOffInner.running() ? "Turning Off…" : undefined} look="destructive" />
+                <button type="button" data-local="cancel-turn-off" class="button button-ghost" data-item="merge-queue.on#cancel-off" ref={(el) => queueMicrotask(() => el.isConnected && el.focus())} disabled={ctx.reading() || switchBusyNow()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelSwitchOff()}>
                   Cancel
                 </button>
-                <ButtonRow action={turnOff} label={switchBusyNow() || turnOffInner.running() ? "Turning Off…" : undefined} size="sm" look="destructive" />
               </div>
             </div>
           );
@@ -160,11 +160,11 @@ export function MergeQueueUnsavedConfirm(p: MergeQueueUnsavedConfirmProps): JSX.
       <p class="text-body">Your changes to {p.currentName()}'s queue settings aren't saved.</p>
       <p class="text-caption">Save them first, or discard them and switch to {p.switchName()}.</p>
       <div class="confirm-actions">
-        <button type="button" data-local="keep-editing" class="button button-sm button-ghost" data-item="merge-queue.save-project#keep-editing" disabled={p.ctxReading} aria-describedby={p.desc()} onClick={() => mergeQueueLive.keepEditing()}>
-          Keep Editing
-        </button>
-        <button type="button" data-local="discard-and-switch" class="button button-sm" data-item="merge-queue.save-project#discard-and-switch" disabled={p.ctxReading} aria-describedby={p.desc()} onClick={() => void mergeQueueLive.discardAndSwitch()}>
+        <button type="button" data-local="discard-and-switch" class="button" data-item="merge-queue.save-project#discard-and-switch" disabled={p.ctxReading} aria-describedby={p.desc()} onClick={() => void mergeQueueLive.discardAndSwitch()}>
           Discard and Switch
+        </button>
+        <button type="button" data-local="keep-editing" class="button button-ghost" data-item="merge-queue.save-project#keep-editing" disabled={p.ctxReading} aria-describedby={p.desc()} onClick={() => mergeQueueLive.keepEditing()}>
+          Keep Editing
         </button>
       </div>
     </div>

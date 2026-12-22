@@ -171,8 +171,8 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             )}
           </Show>
           <div class="confirm-actions">
-            <ButtonRow action={pressPart()} label={busy() ? "Saving…" : undefined} size="sm" look="primary" />
-            <button type="button" data-local="cancel-confirm" class="button button-sm button-ghost" data-item="merge-queue.save-project#cancel" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
+            <ButtonRow action={pressPart()} label={busy() ? "Saving…" : undefined} look="primary" />
+            <button type="button" data-local="cancel-confirm" class="button button-ghost" data-item="merge-queue.save-project#cancel" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
               Cancel
             </button>
           </div>
@@ -184,8 +184,8 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             {(p) => <p class="field-error">{p()}</p>}
           </Show>
           <div class="set-actions">
-            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} size="sm" look="primary" />
-            <button type="button" data-local="discard-changes" class="button button-sm button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
+            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} look="primary" />
+            <button type="button" data-local="discard-changes" class="button button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes
             </button>
           </div>

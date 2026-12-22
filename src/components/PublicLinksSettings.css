@@ -4,7 +4,8 @@
 /* The composite's rows and the hosts under Accept links from are rows of the list around them. */
 .settings-modal :is(.public-links-addresses, .public-links-accept) { display: block; }
 .settings-modal :is(.public-links-addresses, .public-links-accept) > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
-.public-links-steps .public-links-step-text { grid-column: 1 / -1; margin-bottom: var(--space-2); }
+/* The command has its row's full width; folded, a short row with a button wraps instead of being a grid. */
+.public-links-steps .public-links-step-text { grid-column: 1 / -1; flex: 1 0 100%; min-width: 0; margin-bottom: var(--space-2); }
 .settings-modal .form-group > .public-links-front-note { margin: var(--space-2) 0 0; }
 /* A command to copy is as wide as its words. */
 .settings-modal .stack-2 > .opens-at-install { align-self: flex-start; }

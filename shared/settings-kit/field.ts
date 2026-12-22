@@ -771,6 +771,8 @@ export interface ReorderProps<T> {
   part?: string;
   /** The screen's own reason it can't be moved now (busy), plain data, or null. */
   disabled?: string | null;
+  /** On a line of their own (`.form-actions`): full 44px buttons. Left out, the small ones a row's control takes. */
+  ownLine?: true;
 }
 
 /**
@@ -1285,6 +1287,8 @@ export interface PartPickButtonProps<T> {
   name?: string;
   /** The screen's own reason it can't be pressed now, plain data, or null. */
   disabled?: string | null;
+  /** On a line of its own (`.form-actions`): the full 44px button. Left out, the small one a row's control takes. */
+  ownLine?: true;
 }
 
 /**

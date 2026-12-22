@@ -86,7 +86,7 @@ function ReorderButtonsFor<T>(props: ReorderProps<T>): JSX.Element {
           {(by) => (
             <button
               type="button"
-              class="button button-sm"
+              class={props.ownLine ? "button" : "button button-sm"}
               data-reorder-by={by === -1 ? "up" : "down"}
               aria-label={name(by)}
               disabled={state(by).disabled}

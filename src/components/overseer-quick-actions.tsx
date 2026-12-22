@@ -1,7 +1,7 @@
 /**
  * Settings → Overseer's Quick actions editor (gate G3): the bespoke editor over the composite setting
  * `overseer.quick-actions` (OVR-036…OVR-044, OVR-059). One foldable row per action — its label (or "Untitled action")
- * and description (or "No description"), with Edit/Done opening Label, Description and Prompt over the kit's TextRow
+ * and description (or "No description"), with Edit/Done opening, inside the same row, Label, Description and Prompt over the kit's TextRow
  * part bindings, and the kit's reorder control (Move Up/Move Down), Remove (a part-pick button), Add Quick Action
  * (a part-pick button) and the "<n> of at most 12." count below.
  *
@@ -76,102 +76,108 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
   });
 
   return (
-    <fieldset class="field editor overseer-quick-actions" data-item="overseer.quick-actions" aria-busy={rowBusy(field)}>
+    <fieldset class="editor overseer-quick-actions" data-item="overseer.quick-actions" aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">Quick actions</legend>
-      <Show when={field.dirty()}>
-        <ChangedMark fid={fid} />
-      </Show>
-      <Show when={loaded() && list().length > QUICK_ACTIONS_MAX}>
-        <p class="field-error" role="alert" data-item="overseer.quick-actions#too-many">
-          {TOO_MANY_QUICK_ACTIONS}
-        </p>
-      </Show>
-      <ol class="form-list">
-        <For each={ids()}>
-          {(id, i) => {
-            // The row block is keyed by the action's own id (never its object: every edit maps a new list and a new
-            // object), so Solid keeps the row's DOM and a focused box through successive keystrokes (B1).
-            const a = () => list().find((x) => x.id === id) ?? { id, label: "", description: "", prompt: "" };
-            const parts = createMemo(() => ({
-              label: bindQuickActionPart(form, id, "label", i()),
-              description: bindQuickActionPart(form, id, "description", i()),
-              prompt: bindQuickActionPart(form, id, "prompt", i()),
-            }));
-            // Eagerly, so even a closed row's boxes are bound (they take edits the render check makes).
-            const p = parts();
-            const invalid = () => p.label.problem() !== null || p.description.problem() !== null || p.prompt.problem() !== null;
-            const open = () => source().quickActionsOpen().has(id) || invalid();
-            // An invalid row opens on its own and the auto-open is latched into the visit's open rows (S2), so fixing
-            // the offending box leaves the row open; Done while still invalid keeps it open until it is fixed.
-            createEffect(() => {
-              if (invalid()) source().toggleQuickActionOpen(id, true);
-            });
-            const name = () => a().label.trim() || "Untitled action";
-            const description = () => a().description.trim() || "No description";
-            const editId = `overseer-qa-edit-${id}`;
-            return (
-              <li class="form-row form-row-short" data-item="overseer.quick-actions#row">
-                <div class="form-row-text">
-                  <span class="form-row-label">{name()}</span>
-                  {/* Open, its own box says it. */}
-                  <Show when={!open()}>
-                    <span class="form-row-hint">{description()}</span>
-                  </Show>
-                </div>
-                <div class="form-row-control">
-                  <button
-                    type="button"
-                    class="button button-sm"
-                    data-item="overseer.quick-actions#edit"
-                    data-local="Quick action edit"
-                    aria-expanded={open()}
-                    aria-controls={editId}
-                    aria-label={open() ? `Done editing ${name()}` : `Edit ${name()}`}
-                    disabled={off() && !field.form.saving()}
-                    aria-disabled={field.form.saving() ? "true" : undefined}
-                    aria-describedby={described()}
-                    onClick={() => {
-                      if (field.form.saving()) return;
-                      if (invalid()) return;
-                      source().toggleQuickActionOpen(id, !open());
-                    }}
-                  >
-                    {open() ? "Done" : "Edit"}
-                  </button>
-                </div>
-                <Show when={open()}>
-                  <div class="overseer-action-edit" id={editId}>
-                    <TextRow field={p.label} />
-                    <TextRow field={p.description} />
-                    <TextRow field={p.prompt} />
-                    <div class="form-actions">
-                      <ReorderButtons field={field} index={i()} count={list().length} item={name()} copy={reorderCopy()} part="move" />
-                      <PartPickButton
-                        field={field}
-                        part="remove"
-                        value={list().filter((x) => x.id !== id)}
-                        label={removeVisible()}
-                        {...(removeHasItem() ? { name: removeName(name()) } : {})}
-                      />
+      <div class="form-stack">
+        <Show when={field.dirty()}>
+          <ChangedMark fid={fid} />
+        </Show>
+        <Show when={loaded() && list().length > QUICK_ACTIONS_MAX}>
+          <p class="field-error" role="alert" data-item="overseer.quick-actions#too-many">
+            {TOO_MANY_QUICK_ACTIONS}
+          </p>
+        </Show>
+        <ol class="form-list">
+          <For each={ids()}>
+            {(id, i) => {
+              // The row block is keyed by the action's own id (never its object: every edit maps a new list and a new
+              // object), so Solid keeps the row's DOM and a focused box through successive keystrokes (B1).
+              const a = () => list().find((x) => x.id === id) ?? { id, label: "", description: "", prompt: "" };
+              const parts = createMemo(() => ({
+                label: bindQuickActionPart(form, id, "label", i()),
+                description: bindQuickActionPart(form, id, "description", i()),
+                prompt: bindQuickActionPart(form, id, "prompt", i()),
+              }));
+              // Eagerly, so even a closed row's boxes are bound (they take edits the render check makes).
+              const p = parts();
+              const invalid = () => p.label.problem() !== null || p.description.problem() !== null || p.prompt.problem() !== null;
+              const open = () => source().quickActionsOpen().has(id) || invalid();
+              // An invalid row opens on its own and the auto-open is latched into the visit's open rows (S2), so fixing
+              // the offending box leaves the row open; Done while still invalid keeps it open until it is fixed.
+              createEffect(() => {
+                if (invalid()) source().toggleQuickActionOpen(id, true);
+              });
+              const name = () => a().label.trim() || "Untitled action";
+              const description = () => a().description.trim() || "No description";
+              const editId = `overseer-qa-edit-${id}`;
+              return (
+                <li class="open-row" classList={{ "is-open": open() }} data-item="overseer.quick-actions#row">
+                  <div class="form-row form-row-short open-row-head">
+                    <div class="form-row-text">
+                      <span class="form-row-label">{name()}</span>
+                      {/* Open, its own box says it. */}
+                      <Show when={!open()}>
+                        <span class="form-row-hint">{description()}</span>
+                      </Show>
+                    </div>
+                    <div class="form-row-control open-row-control">
+                      <button
+                        type="button"
+                        class="button button-sm"
+                        data-item="overseer.quick-actions#edit"
+                        data-local="Quick action edit"
+                        aria-expanded={open()}
+                        aria-controls={open() ? editId : undefined}
+                        aria-label={open() ? `Done editing ${name()}` : `Edit ${name()}`}
+                        disabled={off() && !field.form.saving()}
+                        aria-disabled={field.form.saving() ? "true" : undefined}
+                        aria-describedby={described()}
+                        onClick={() => {
+                          if (field.form.saving()) return;
+                          if (invalid()) return;
+                          source().toggleQuickActionOpen(id, !open());
+                        }}
+                      >
+                        {open() ? "Done" : "Edit"}
+                      </button>
                     </div>
                   </div>
-                </Show>
-              </li>
-            );
-          }}
-        </For>
-      </ol>
-      <div class="form-actions">
-        <PartPickButton
-          field={field}
-          part="add"
-          value={[...list(), newQuickAction(list())]}
-          label={addLabel()}
-          disabled={canAddQuickAction(list()) ? null : "At most 12 quick actions."}
-        />
-        <span class="field-hint" data-item="overseer.quick-actions#count">
-          {list().length} of at most {QUICK_ACTIONS_MAX}.
-        </span>
+                  <Show when={open()}>
+                    <div class="open-row-body" id={editId}>
+                      <TextRow field={p.label} />
+                      <TextRow field={p.description} />
+                      <TextRow field={p.prompt} />
+                      <div class="form-actions">
+                        <ReorderButtons field={field} index={i()} count={list().length} item={name()} copy={reorderCopy()} part="move" ownLine />
+                        <PartPickButton
+                          field={field}
+                          part="remove"
+                          value={list().filter((x) => x.id !== id)}
+                          label={removeVisible()}
+                          {...(removeHasItem() ? { name: removeName(name()) } : {})}
+                          ownLine
+                        />
+                      </div>
+                    </div>
+                  </Show>
+                </li>
+              );
+            }}
+          </For>
+        </ol>
+        <div class="form-actions">
+          <PartPickButton
+            field={field}
+            part="add"
+            value={[...list(), newQuickAction(list())]}
+            label={addLabel()}
+            disabled={canAddQuickAction(list()) ? null : "At most 12 quick actions."}
+            ownLine
+          />
+          <span class="field-hint" data-item="overseer.quick-actions#count">
+            {list().length} of at most {QUICK_ACTIONS_MAX}.
+          </span>
+        </div>
       </div>
     </fieldset>
   );

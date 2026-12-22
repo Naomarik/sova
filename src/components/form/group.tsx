@@ -55,22 +55,22 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
       <Show
         when={switchId}
         fallback={
-          <legend class={`legend${repeatsSection(props.group) ? " visually-hidden" : ""}`}>
-            {props.group as string} <Show when={props.where}>{(w) => <span class="scope">{w()}</span>}</Show>
+          <legend class={`form-legend${repeatsSection(props.group) ? " visually-hidden" : ""}`}>
+            {props.group as string} <Show when={props.where}>{(w) => <span class="settings-scope">{w()}</span>}</Show>
           </legend>
         }
       >
         {(id) => (
-          <legend class="legend">
+          <legend class="form-legend">
             <SwitchRow field={fieldOf(view.forms, id() as never) as unknown as FieldBinding<never>} copy={props.copy as RowCopy<never>} />
-            <Show when={props.where}>{(w) => <span class="scope">{w()}</span>}</Show>
+            <Show when={props.where}>{(w) => <span class="settings-scope">{w()}</span>}</Show>
           </legend>
         )}
       </Show>
       {/* Beside the legend, not in it: the button is no part of the group's name. */}
-      <Show when={props.end}>{(end) => <span class="group-end">{end()() as JSX.Element}</span>}</Show>
+      <Show when={props.end}>{(end) => <span class="form-group-end">{end()() as JSX.Element}</span>}</Show>
       <Show when={props.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-      <div class="rows">{props.renderItems(props.items ?? [], props.path) as unknown as JSX.Element}</div>
+      <div class="form-stack">{props.renderItems(props.items ?? [], props.path) as unknown as JSX.Element}</div>
     </fieldset>
   );
 }

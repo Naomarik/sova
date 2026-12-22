@@ -174,7 +174,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
         {current()?.name ?? ""}
       </span>
       <div class="profiles-list-pane" data-item="profiles.list">
-        <div class="set-stack">
+        <div class="form-stack">
         <Show when={restoreError()}>
           {(e) => (
             <div data-item="profiles.restore-library#error">
@@ -216,7 +216,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
           }}
         </Show>
         <div class="profiles-list-groups" data-item={groups().yours.some((r) => r.unsaved) ? "profiles.yours#new" : undefined}>
-        <div class="set-actions">
+        <div class="form-actions">
           <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName />
         </div>
         <section data-item="profiles.list#yours">
@@ -615,11 +615,11 @@ function RoleRow(props: Omit<OpenRowProps, "busy" | "describedBy"> & { form: For
 /** A setting's value where the profile can't be edited here (a project's): its label and its words. */
 function ReadOnlyRow(props: { label: string; words: string }) {
   return (
-    <div class="set-row">
-      <div class="set-row-text">
-        <span class="set-row-label">{props.label}</span>
+    <div class="form-row">
+      <div class="form-row-text">
+        <span class="form-row-label">{props.label}</span>
       </div>
-      <div class="set-row-control set-row-value">{props.words}</div>
+      <div class="form-row-control form-row-value">{props.words}</div>
     </div>
   );
 }
@@ -811,7 +811,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
     <div id="profile-editor-part" role="tabpanel" aria-labelledby="profile-editor-tab-models">
     <Show when={editorKeyOf(form()) || undefined} keyed>
       {(_k) => (
-    <div class="set-stack profile-models" data-item="profiles.helpers" aria-busy={rowBusy(field() as never)}>
+    <div class="form-stack profile-models" data-item="profiles.helpers" aria-busy={rowBusy(field() as never)}>
       <span class="visually-hidden field-label">Models</span>
       <div class="profile-models-lead">
         <p class="field-hint" data-item="profiles.helpers#intro">
@@ -872,23 +872,23 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
         </span>
       </Show>
       <Show when={!readOnly()}>
-        <div class="set-list">
+        <div class="form-list">
           <ChoiceSelectRow field={setAllBinding() as never} copy={setAllCopy() as never} />
         </div>
       </Show>
       <Show when={draftRow() || project()}>
-        <div class="set-group" data-item="profiles.yours">
-          <h4 class="legend">This chat</h4>
+        <div class="form-group" data-item="profiles.yours">
+          <h4 class="form-legend">This chat</h4>
           <Show
             when={draftRow()}
             fallback={
-              <div class="set-list">
+              <div class="form-list">
                 <ReadOnlyRow label={CHAT_WORDS.modelLabel} words={chatModelWords(project()?.session?.model)} />
                 <ReadOnlyRow label={CHAT_WORDS.effortLabel} words={project()?.session?.thinking ?? CHAT_WORDS.effortDefault} />
               </div>
             }
           >
-            <div class="set-list">
+            <div class="form-list">
               <ModelRefRow
                 field={props.part("profiles.yours" as never, chatModelPart(draftRow()!.key) as never) as never}
                 copy={{ picker: "ref", hideLabel: true, words: CHAT_WORDS } as never}
@@ -907,12 +907,12 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       <Show
         when={h()}
         fallback={
-          <div class="set-group profile-no-helpers" data-item="profiles.helpers#no-helpers">
-            <p class="set-empty">{noHelpers()}</p>
+          <div class="form-group profile-no-helpers" data-item="profiles.helpers#no-helpers">
+            <p class="form-empty">{noHelpers()}</p>
             <span class="visually-hidden" data-item="profiles.helpers#shared-delete">
               Deleting the last profile that links a shared Models part removes it; deleting one of several leaves it available.
             </span>
-            <div class="set-actions">
+            <div class="form-actions">
               <Show when={yours() && !readOnly() && (listing()?.template || profilesLibraryNow()?.template)}>
                 <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} both />
               </Show>
@@ -939,48 +939,48 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       >
         {(x) => (
           <>
-            <div class="set-group" data-item="profiles.helpers#delegate">
-              <h4 class="legend" id="profiles-group-delegate" tabIndex={-1}>
+            <div class="form-group" data-item="profiles.helpers#delegate">
+              <h4 class="form-legend" id="profiles-group-delegate" tabIndex={-1}>
                 Delegate
               </h4>
               <p class="field-hint">Without a fallback, the agent asks you which model to use when a route's primary can't run.</p>
-              <div class="set-list">
+              <div class="form-list">
                 <For each={DELEGATE_ROUTES}>{([k, label]) => delegateRow(k, label)}</For>
               </div>
             </div>
-            <div class="set-group" data-item="profiles.helpers#teams">
-              <h4 class="legend" id="profiles-group-teams" tabIndex={-1}>
+            <div class="form-group" data-item="profiles.helpers#teams">
+              <h4 class="form-legend" id="profiles-group-teams" tabIndex={-1}>
                 Teams
               </h4>
               <p class="field-hint">{MEMBERS_LINE}</p>
               <div class="profile-teams" data-item={x().teams ? undefined : "profiles.helpers#team-no-model"}>
-                <div class="set-list">
+                <div class="form-list">
                   <For each={TEAM_ROLES}>{([role, label]) => teamRow(role, label)}</For>
                 </div>
                 <Show when={!x().teams && !readOnly()}>
-                  <div class="set-actions">
+                  <div class="form-actions">
                     <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} both={false} />
                   </div>
                 </Show>
               </div>
             </div>
-            <div class="set-group">
-              <h4 class="legend" id="profiles-group-review" tabIndex={-1} data-item="profiles.helpers#review">
+            <div class="form-group">
+              <h4 class="form-legend" id="profiles-group-review" tabIndex={-1} data-item="profiles.helpers#review">
                 Review
               </h4>
-              <div class="set-list">
+              <div class="form-list">
                 {reviewRow("spec", "Spec writer", "Off · the session writes it")}
                 <Show when={profilesAdversarialReviewNow(adversarialReviewSignal())}>{reviewRow("reviewer", "Reviewer", "Off · no review")}</Show>
               </div>
             </div>
-            <div class="set-group">
-              <h4 class="legend" id="profiles-group-alignment" tabIndex={-1} data-item="profiles.helpers#alignment">
+            <div class="form-group">
+              <h4 class="form-legend" id="profiles-group-alignment" tabIndex={-1} data-item="profiles.helpers#alignment">
                 Alignment
               </h4>
               <p class="field-hint" data-item="profiles.helpers#alignment-note">
                 An eagerness or style change reaches this profile's open chats at their next message; Visuals, sessions started after saving.
               </p>
-              <div class="set-list">
+              <div class="form-list">
                 {alignRow("eagerness")}
                 {alignRow("style")}
                 {alignRow("visuals")}

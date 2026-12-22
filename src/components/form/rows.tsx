@@ -16,7 +16,7 @@
  * row is only aria-busy, drawn at its final height. The choice
  * row is a card with a round radio dot and an even outline. Classes are base.css's, plus the J classes
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
- * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
+ * .toggle-text .toggle-title .toggle-desc .form-number .confirm .confirm-actions, and a fieldset.field reset.
  */
 import { createContext, For, Show, useContext, type JSX } from "solid-js";
 import type {
@@ -293,7 +293,7 @@ function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.
   );
   return (
     <Show when={field.shown()}>
-      <div class="field setrow row-switch" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
+      <div class="field form-switch row-switch" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <Show
           when={checkbox()}
           fallback={
@@ -315,7 +315,7 @@ function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.
         </Show>
         {props.tag}
         <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-        <Show when={props.end}>{(end) => <span class="set-row-end">{end()}</span>}</Show>
+        <Show when={props.end}>{(end) => <span class="form-row-end">{end()}</span>}</Show>
         <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={() => (rowValue(field) === true ? "on" : "off")} />
       </div>
     </Show>
@@ -438,7 +438,7 @@ export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, f
       return f?.why === "inherited" && f.value != null ? textOf(field.decl, f.value) : (copy as { placeholder?: string } | undefined)?.placeholder;
     },
     rule: field.decl.rule,
-    ...(after ? { after, afterClass: "num-line" } : {}),
+    ...(after ? { after, afterClass: "form-number" } : {}),
     get value() {
       // In this order: a secret draws only what was typed (never a stored or in-force value); a pinned row its value
       // in force; any other what the field says.

@@ -122,7 +122,7 @@ test("the sections are J's, in order; the intro and every hint are today's, each
   const { t, form } = await loaded();
   const out = render(form, priceOf(t, form));
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["messages-and-files", "photos", "project-assistant"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Messages and files", "Photos", "Project Assistant"]);
+  assert.deepEqual([...out.matchAll(/<h3 class="form-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Messages and files", "Photos", "Project Assistant"]);
   for (const words of [
     "How many messages a hand-off session takes in, from everyone, before it comes back to you. A session can set its own when you start it, and you can extend one that reaches its limit.",
     "New sessions only; sessions already started keep theirs.",

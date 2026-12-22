@@ -68,7 +68,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
   return (
     <article class="exts-card" data-item="extensions.installed#row" aria-label={r().title}>
       <div class="exts-card-head">
-        <div class="set-row-text">
+        <div class="form-row-text">
           <p class="exts-card-name">
             <span>{r().title}</span>
             <StateChip state={r().state} />
@@ -87,7 +87,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         </div>
         {/* Its label ("Turn on {title}") is for screen readers: the row already names the extension. */}
         <Show when={r().on !== undefined && !props.through}>
-          <div class="set-row-control exts-card-on" data-item="extensions.installed">
+          <div class="form-row-control exts-card-on" data-item="extensions.installed">
             <SwitchRow field={props.part("extensions.installed", onPart(r()))} />
           </div>
         </Show>
@@ -101,7 +101,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         </div>
       </Show>
       <Show when={!props.through && rowActions(r().state, r()).length}>
-        <div class="set-actions">
+        <div class="form-actions">
           <For each={rowActions(r().state, r())}>
             {(a) => (
               <Switch>
@@ -187,11 +187,11 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
         }
       }}
     >
-      <div class="sec-head">
-        <h3 class="sec-title">{EXT_PICK_TITLE}</h3>
+      <div class="form-head">
+        <h3 class="form-title">{EXT_PICK_TITLE}</h3>
       </div>
-      <p class="sec-lead">{EXT_PICK_HINT}</p>
-      <div class="set-stack">
+      <p class="form-lead">{EXT_PICK_HINT}</p>
+      <div class="form-stack">
         <Show
           when={browsing()}
           fallback={
@@ -199,7 +199,7 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
               <p data-item="extensions.add#folder-nav">
                 <span class="text-mono">{tildePath(at().picked ?? "", homeOf(props.source))}</span>
               </p>
-              <div class="set-actions">
+              <div class="form-actions">
                 <button
                   type="button"
                   class="button button-sm"
@@ -243,7 +243,7 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
             </Match>
           </Switch>
         </div>
-        <div class="set-actions">
+        <div class="form-actions">
           <ButtonRow action={props.source.folderReviewButton} look="primary" />
           <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
             Cancel
@@ -287,22 +287,22 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
         }
       }}
     >
-      <div class="sec-head">
-        <h3 class="sec-title" data-item={confirmMark()}>
+      <div class="form-head">
+        <h3 class="form-title" data-item={confirmMark()}>
           {heading()}
         </h3>
       </div>
       <Show when={at().changed}>
-        <p class="sec-lead" data-item="extensions.approve#changed">
+        <p class="form-lead" data-item="extensions.approve#changed">
           {EXT_CHANGED_LEAD}
         </p>
       </Show>
-      <div class="set-stack">
-        <div class="set-stack" data-item="extensions.approve#description">
+      <div class="form-stack">
+        <div class="form-stack" data-item="extensions.approve#description">
           <Show when={r().description}>
             <p>{r().description}</p>
           </Show>
-          <dl class="set-list exts-asks">
+          <dl class="form-list exts-asks">
             <Show when={r().folder}>
               {(f) => (
                 <AskRow part="folder" term="Folder">
@@ -389,7 +389,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
             </p>
           )}
         </Show>
-        <div class="set-actions">
+        <div class="form-actions">
           <Show when={at().mode === "install"} fallback={<ButtonRow action={props.source.approveButton} look="primary" />}>
             <ButtonRow action={props.source.installButton} look="primary" />
           </Show>
@@ -406,7 +406,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
 function AddButton(props: { source: ExtensionsViewSource }) {
   return (
     <Show when={props.source.add().step === "closed"}>
-      <div class="set-actions">
+      <div class="form-actions">
         <ButtonRow action={props.source.addStart} />
       </div>
     </Show>
@@ -432,7 +432,7 @@ function AddView(props: { source: ExtensionsViewSource }) {
 function InstalledTop(props: { source: ExtensionsViewSource }) {
   const info = () => props.source.answer();
   return (
-    <div class="set-stack">
+    <div class="form-stack">
       <Show when={props.source.rowError()}>
         {(reason) => (
           <div data-item="extensions.add#review-failed">
@@ -448,7 +448,7 @@ function InstalledTop(props: { source: ExtensionsViewSource }) {
         )}
       </Show>
       <Show when={info() && info()!.rows.length === 0}>
-        <p class="set-empty" data-item="frame:extensions#empty">
+        <p class="form-empty" data-item="frame:extensions#empty">
           {EXT_NONE}
         </p>
       </Show>
@@ -467,20 +467,20 @@ function OtherComputers(props: { source: ExtensionsViewSource }) {
   return (
     <Show when={others().length}>
       <div data-item="extensions.installed#other-computers">
-        <div class="sec-head">
-          <h3 class="sec-title">On Other Computers</h3>
+        <div class="form-head">
+          <h3 class="form-title">On Other Computers</h3>
         </div>
-        <ul class="set-list exts-others">
+        <ul class="form-list exts-others">
           <For each={others()}>
             {(o) => (
-              <li class="set-row set-row-short">
-                <span class="set-row-text">
-                  <span class="set-row-label">{o.title}</span>
+              <li class="form-row form-row-short">
+                <span class="form-row-text">
+                  <span class="form-row-label">{o.title}</span>
                   <Show when={o.from}>
-                    <span class="set-row-hint">From {o.from}</span>
+                    <span class="form-row-hint">From {o.from}</span>
                   </Show>
                 </span>
-                <span class="set-row-control">
+                <span class="form-row-control">
                   <Chip>Not Installed Here</Chip>
                 </span>
               </li>
@@ -503,14 +503,14 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"
   return (
     <div role="group" data-item="extensions.installed" aria-labelledby="exts-installed-name" aria-busy={busy() ? "true" : undefined}>
       <span class="visually-hidden" id="exts-installed-name">Turn on</span>
-      <div class="set-stack exts-installed-inner" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
+      <div class="form-stack exts-installed-inner" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
         <span class="visually-hidden" id="exts-link-trust-name">Let it link computers without asking</span>
         <Show when={info()}>
           <Show when={rows().length}>
             <p class="exts-count" role="status">
               {countLine(rows())}
             </p>
-            <div class="set-list">
+            <div class="form-list">
               <For each={rows()}>{(row) => <Card source={props.source} row={row} home={homeOf()} through={info()?.through} part={p.part} field={field} />}</For>
             </div>
           </Show>

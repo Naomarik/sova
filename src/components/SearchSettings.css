@@ -1,11 +1,11 @@
 /* Settings → Search: the shared lists (SettingsDialog.css). Only the local service's own rows are laid out here. */
 
 /* The switch, its state and its engine read as one list, though the page draws them as three parts. */
-.search-screen .sec-body > .set-list:has(+ .search-local) { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
-.search-screen .sec-body > .search-local { margin-top: calc(var(--space-4) * -1); border-start-start-radius: 0; border-start-end-radius: 0; }
+.search-screen .form-body > .form-list:has(+ .search-local) { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+.search-screen .form-body > .search-local { margin-top: calc(var(--space-4) * -1); border-start-start-radius: 0; border-start-end-radius: 0; }
 /* Nothing is read yet, or the read failed: the page's line or banner says so, and no switch is drawn as if it were set. */
-.search-screen:not(:has(.search-local)) [data-section="overall"] .set-list { display: none; }
-.settings-modal .search-screen:not(:has(.search-local)) [data-section="overall"] > .sec-head { position: static; }
+.search-screen:not(:has(.search-local)) [data-section="overall"] .form-list { display: none; }
+.settings-modal .search-screen:not(:has(.search-local)) [data-section="overall"] > .form-head { position: static; }
 .search-local-line { color: var(--color-ink-2); overflow-wrap: anywhere; }
 
 .search-retry { grid-column: 1 / -1; padding-bottom: var(--space-1); }

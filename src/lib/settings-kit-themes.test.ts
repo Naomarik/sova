@@ -165,7 +165,7 @@ test("the sections are the brief's, in order, with today's hints, the count and 
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["appearance", "dark-themes", "light-themes", "theme-files", "typography"]);
   assert.deepEqual(
-    [...out.matchAll(/<h3 class="sec-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!)),
+    [...out.matchAll(/<h3 class="form-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!)),
     ["Appearance", "Dark themes · 2", "Light themes · 2", "Theme files", "Typography"],
     "the PAGE titles stay, with the live count on their heading line (Kit 59)",
   );
@@ -192,7 +192,7 @@ test("Dark themes and Light themes carry their live '· {n}' count inside the se
   served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
   noteThemeList(served);
   const form = await loaded();
-  const headingsOf = (out: string) => [...out.matchAll(/<h3 class="sec-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!));
+  const headingsOf = (out: string) => [...out.matchAll(/<h3 class="form-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!));
   const out = render(form);
   assert.deepEqual(headingsOf(out), ["Appearance", "Dark themes · 2", "Light themes · 2", "Theme files", "Typography"], "the count sits on the heading line");
   assert.doesNotMatch(out, />· \d+<\/span>/, "no separate two-line count under the heading remains");

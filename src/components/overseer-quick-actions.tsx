@@ -86,7 +86,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
           {TOO_MANY_QUICK_ACTIONS}
         </p>
       </Show>
-      <ol class="set-list">
+      <ol class="form-list">
         <For each={ids()}>
           {(id, i) => {
             // The row block is keyed by the action's own id (never its object: every edit maps a new list and a new
@@ -110,15 +110,15 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
             const description = () => a().description.trim() || "No description";
             const editId = `overseer-qa-edit-${id}`;
             return (
-              <li class="set-row set-row-short" data-item="overseer.quick-actions#row">
-                <div class="set-row-text">
-                  <span class="set-row-label">{name()}</span>
+              <li class="form-row form-row-short" data-item="overseer.quick-actions#row">
+                <div class="form-row-text">
+                  <span class="form-row-label">{name()}</span>
                   {/* Open, its own box says it. */}
                   <Show when={!open()}>
-                    <span class="set-row-hint">{description()}</span>
+                    <span class="form-row-hint">{description()}</span>
                   </Show>
                 </div>
-                <div class="set-row-control">
+                <div class="form-row-control">
                   <button
                     type="button"
                     class="button button-sm"
@@ -144,7 +144,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                     <TextRow field={p.label} />
                     <TextRow field={p.description} />
                     <TextRow field={p.prompt} />
-                    <div class="set-actions">
+                    <div class="form-actions">
                       <ReorderButtons field={field} index={i()} count={list().length} item={name()} copy={reorderCopy()} part="move" />
                       <PartPickButton
                         field={field}
@@ -161,7 +161,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
           }}
         </For>
       </ol>
-      <div class="set-actions">
+      <div class="form-actions">
         <PartPickButton
           field={field}
           part="add"

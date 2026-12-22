@@ -1,7 +1,7 @@
 /* Settings → Profiles: the list beside the open profile's editor; on a narrow panel the editor is under it. The rows,
    fields and gaps are the shared ones (SettingsDialog.css). */
 .profiles-screen { min-width: 0; }
-@container settings-panel (width >= 480px) {
+@container form (width >= 480px) {
   .profiles-screen > .settings-page {
     display: grid;
     grid-template-columns: clamp(11rem, 26%, 15rem) minmax(0, 1fr);
@@ -15,7 +15,7 @@
   .settings-modal #settings-profiles-list { grid-column: 1; grid-row: 1 / span 10; padding: var(--space-4) var(--space-4) 0 0; border-inline-end: var(--stroke-thin) solid var(--color-border); }
   .settings-modal #settings-profiles-editor-head { border-top: 0; }
   /* The list stays in view beside a long editor, and scrolls by itself when it is the taller one. */
-  #settings-profiles-list > .sec-body {
+  #settings-profiles-list > .form-body {
     position: sticky;
     top: var(--space-4);
     max-height: calc(min(var(--settings-height), 100dvh - var(--space-8)) - 13rem);
@@ -24,14 +24,14 @@
   }
 }
 /* The editor is a panel of its own: its rows stack by its width, not the dialog's. */
-.profiles-screen .sec:not(#settings-profiles-list) { container: settings-panel / inline-size; }
+.profiles-screen .form-section:not(#settings-profiles-list) { container: form / inline-size; }
 .settings-modal #settings-profiles-editor-head { padding-bottom: 0; }
 /* No profile open: no empty section. */
 .settings-modal #settings-profiles-editor-head:has(.editor-host:empty) { display: none; }
 /* The tabs name the part, so its heading is read aloud only; the place words sit at the end of the tabs' line. */
 .settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) { border-top: 0; }
-.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) > .sec-head { position: absolute; inset-inline-end: 0; bottom: 100%; height: var(--tap-min); margin: 0; }
-.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) > .sec-head .sec-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) > .form-head { position: absolute; inset-inline-end: 0; bottom: 100%; height: var(--tap-min); margin: 0; }
+.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) > .form-head .form-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Only the open part draws anything; the other section takes no space. */
 .settings-modal .profiles-screen [data-section="models"]:not(:has(.profile-models)),
 .settings-modal .profiles-screen [data-section="starts"]:not(:has(.profiles-starts)) { display: none; }
@@ -82,8 +82,8 @@
 .profiles-editor-name-field { flex: 1 1 14rem; min-width: 0; }
 .profiles-editor-name-readonly { flex: 1 1 14rem; min-width: 0; margin: 0; align-self: center; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 /* The name's box is the head's, so it takes no row's padding or columns; its count sits under it. */
-.settings-modal .profiles-editor-name-field .set-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-1); min-height: 0; padding: 0; }
-.settings-modal .profiles-editor-name-field .set-row-text { padding: 0; }
+.settings-modal .profiles-editor-name-field .form-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-1); min-height: 0; padding: 0; }
+.settings-modal .profiles-editor-name-field .form-row-text { padding: 0; }
 .settings-modal .profiles-default { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); height: var(--control-md); margin: 0; padding: 0; border: 0; }
 .profiles-default > span:last-child { display: inline-flex; }
 .settings-modal .profiles-editor-head .button { min-height: var(--control-md); }
@@ -98,21 +98,21 @@
 .profiles-more-menu .popover-item:disabled { opacity: .42; cursor: not-allowed; }
 .profiles-more-menu .popover-item[aria-busy="true"] { opacity: 1; }
 .profiles-more-menu :is(.field-error, .field-hint) { display: block; padding: 0 var(--space-3) var(--space-1); }
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .profiles-editor-name-field, .profiles-editor-name-readonly { flex-basis: 100%; }
 }
 
 .profiles-foot { display: grid; justify-items: start; gap: var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 
-/* ---- Role rows and their editors. A role is one row of a .set-list: its label, its worker, and open, its editor in
+/* ---- Role rows and their editors. A role is one row of a .form-list: its label, its worker, and open, its editor in
    the same row. The rows and fields are the shared ones (SettingsDialog.css, form/open-row.css, form/model-row.css); only what a role adds
    is here. ---- */
 .profile-models-lead { display: grid; gap: var(--space-1); }
 .profile-models-lead > .field-hint { max-width: var(--measure); margin: 0; }
 .profile-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
 .profile-jump > .button { padding-inline: var(--space-2); }
-.settings-modal .profile-models .legend:focus { outline: none; }
-.settings-modal .profile-models .legend:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
+.settings-modal .profile-models .form-legend:focus { outline: none; }
+.settings-modal .profile-models .form-legend:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
 .profile-models :is(.profile-teams, .profile-no-helpers) { display: grid; gap: var(--space-3); }
 
 /* A worker: its model, then its backend and effort with what is wrong. The fallback is the quieter one, run together. */
@@ -137,7 +137,7 @@
 .role-slot-row ~ .role-slot-row > .role-slot-name { color: var(--color-ink-muted); }
 .role-subhead { margin: 0; padding: var(--space-2) var(--space-3) 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
 
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .role-slot-row.is-paired { grid-template-columns: minmax(0, 1fr); }
   .role-slot-row.is-paired > :not(.role-slot-name) { grid-column: 1; }
   .role-slot-name { min-height: 0; }
@@ -145,8 +145,8 @@
 
 /* When a Chat Starts */
 .settings-modal .profile-tool { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
-.settings-modal .set-list > fieldset.profile-tool:not(:first-child) { border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .form-list > fieldset.profile-tool:not(:first-child) { border-top: var(--stroke-thin) solid var(--color-border); }
 /* The legend sits in the row's first column: floated, it is an ordinary child of the fieldset's grid. */
 .settings-modal fieldset.profile-add-ons { border-inline: 0; border-bottom: 0; }
 .settings-modal .profile-add-ons > legend { float: inline-start; padding-inline: 0; }
-.settings-modal .profile-add-ons > .set-row-control { padding-bottom: var(--space-1); row-gap: var(--space-2); }
+.settings-modal .profile-add-ons > .form-row-control { padding-bottom: var(--space-1); row-gap: var(--space-2); }

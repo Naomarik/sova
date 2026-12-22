@@ -86,18 +86,18 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
         </>
       }
     >
-      <div class="set-stack mq-landhow" role="group" aria-label={legend}>
-        <div class="set-list">
-          <div class="set-row set-row-fact">
-            <span class="set-row-text">
-              <span class="set-row-label">
+      <div class="form-stack mq-landhow" role="group" aria-label={legend}>
+        <div class="form-list">
+          <div class="form-row form-row-fact">
+            <span class="form-row-text">
+              <span class="form-row-label">
                 In effect
               </span>
             </span>
-            <span class="set-row-control">
-              <span class="set-row-value">{inEffect()}</span>
+            <span class="form-row-control">
+              <span class="form-row-value">{inEffect()}</span>
             </span>
-            {((from() === "computer") ? <span class="set-row-end"><ButtonRow action={clearPart} size="sm" /></span> : null)}
+            {((from() === "computer") ? <span class="form-row-end"><ButtonRow action={clearPart} size="sm" /></span> : null)}
           </div>
         </div>
         <ChoiceRow
@@ -184,7 +184,7 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
           </Show>
         </div>
         <Show when={rows().length > 0}>
-        <div class="set-list mq-check-list">
+        <div class="form-list mq-check-list">
         <For each={stableVisible()}>
           {(row) => {
             const parts = partsFor(field, row);
@@ -192,16 +192,16 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
             const rerunPart = () => props.part("merge-queue.checks", parts.rerun);
             const whenPart = () => props.part("merge-queue.checks", parts.when);
             return (
-              <div class="set-row set-row-short mq-check" data-check={row.id}>
-                <div class="set-row-text">
+              <div class="form-row form-row-short mq-check" data-check={row.id}>
+                <div class="form-row-text">
                   <span class="cluster">
-                    <span class="set-row-label">{row.label}</span>
+                    <span class="form-row-label">{row.label}</span>
                     <Show when={minutesPart().dirty() || rerunPart().dirty() || whenPart().dirty()}>
                       <ChangedMark fid={`setting-merge-queue.checks-${row.id}`} />
                     </Show>
                   </span>
                 </div>
-                <div class="set-row-control">
+                <div class="form-row-control">
                   {/* The box's own name says which check too; this is the same fact for the eye. */}
                   <span class="mq-check-limit" aria-hidden="true">
                     Time limit
@@ -279,18 +279,18 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
   return (
     <fieldset class="mq-model-row" data-item={id} aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">{field.decl.label}</legend>
-      <div class="set-row set-row-fact" data-item="merge-queue.review-model#shown">
-        <div class="set-row-text">
-          <span class="set-row-label">{field.decl.label}</span>
+      <div class="form-row form-row-fact" data-item="merge-queue.review-model#shown">
+        <div class="form-row-text">
+          <span class="form-row-label">{field.decl.label}</span>
         </div>
-        <div class="set-row-control">
-          <span class="set-row-value">
+        <div class="form-row-control">
+          <span class="form-row-value">
             {words().value}
             {((words().today) ? <span class="text-muted"> ({(words().today)!} today)</span> : null)}
           </span>
-          {((words().why) ? <span class="set-row-hint">{(words().why)!}</span> : null)}
+          {((words().why) ? <span class="form-row-hint">{(words().why)!}</span> : null)}
         </div>
-        <div class="set-row-end">
+        <div class="form-row-end">
           {((hasPick() && !field.disabled()) ? <ButtonRow action={useNewChat} size="sm" /> : null)}
           <button type="button" data-local="change-model" class="button button-sm" data-item={chooseMark} disabled={rdNow() !== undefined || field.disabled() !== null} aria-describedby={rdNow()} aria-expanded={choosing()} onClick={() => mergeQueueLive.toggleModelPicker(which)}>
             Change

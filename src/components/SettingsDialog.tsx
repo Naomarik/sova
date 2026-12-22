@@ -47,10 +47,10 @@ function focusRow(row: HTMLElement): void {
     screen's top and title when there is no section). */
 const SECTION_GIVE_UP_MS = 1000;
 
-/** A headingless section's first row: the first item its `.sec-body` draws (the kit's item row, a card or a cluster),
+/** A headingless section's first row: the first item its `.form-body` draws (the kit's item row, a card or a cluster),
     else its first marked row, else the section itself (a hand-drawn screen's block). */
 function firstRowOf(section: HTMLElement): HTMLElement {
-  const body = section.querySelector<HTMLElement>(".sec-body");
+  const body = section.querySelector<HTMLElement>(".form-body");
   const first = body?.firstElementChild ?? section.querySelector<HTMLElement>("[data-item]");
   return first instanceof HTMLElement ? first : section;
 }

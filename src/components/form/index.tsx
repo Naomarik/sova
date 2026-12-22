@@ -37,7 +37,7 @@ interface FieldProps {
   class?: string;
   id?: string;
   /**
-   * Drawn as a Settings row (SettingsDialog.css, .set-row): the label and its lines on the left, the control at the
+   * Drawn as a Settings row (SettingsDialog.css, .form-row): the label and its lines on the left, the control at the
    * right. `short`: a control as wide as itself (a number). `wide`: the control on its own line under the words.
    */
   row?: "column" | "short" | "wide";
@@ -109,12 +109,12 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
   );
   if (p.row !== undefined)
     return (
-      <div class={cls("field set-row", p.row !== "column" && `set-row-${p.row}`, p.class)}>
-        <div class="set-row-text">
+      <div class={cls("field form-row", p.row !== "column" && `form-row-${p.row}`, p.class)}>
+        <div class="form-row-text">
           {label()}
           {lines()}
         </div>
-        <div class="set-row-control">{control()}</div>
+        <div class="form-row-control">{control()}</div>
       </div>
     );
   return (

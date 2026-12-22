@@ -1,6 +1,6 @@
 /**
  * The row that opens: folded, its label and what it holds now; open, an action on the same line and its content in the
- * same row. One child of a `.set-list`. The label is the button and its press area is the whole line, so the row is
+ * same row. One child of a `.form-list`. The label is the button and its press area is the whole line, so the row is
  * named by its label and described by its summary (and by "Changed"). It keeps no state: the caller holds what is open.
  * Without `onToggle` it only reads: a label and a summary on the same lines, nothing to press.
  */
@@ -36,13 +36,13 @@ export function OpenRow(props: OpenRowProps): JSX.Element {
     [props.describedBy, props.changed && `${props.id}-changed`, !open() && `${props.id}-value`].filter(Boolean).join(" ") || undefined;
   return (
     <div class="open-row" classList={{ "is-open": open() }} id={props.id}>
-      <div class="set-row open-row-head">
-        <div class="set-row-text">
+      <div class="form-row open-row-head">
+        <div class="form-row-text">
           <div class="cluster">
-            <Show when={props.onToggle} fallback={<span class="set-row-label">{props.label}</span>}>
+            <Show when={props.onToggle} fallback={<span class="form-row-label">{props.label}</span>}>
               <button
                 type="button"
-                class="set-row-label open-row-toggle"
+                class="form-row-label open-row-toggle"
                 data-local="Open Row"
                 aria-expanded={open()}
                 aria-controls={open() ? `${props.id}-body` : undefined}
@@ -63,10 +63,10 @@ export function OpenRow(props: OpenRowProps): JSX.Element {
             </Show>
           </div>
           <Show when={props.hint}>
-            <span class="set-row-hint">{props.hint}</span>
+            <span class="form-row-hint">{props.hint}</span>
           </Show>
         </div>
-        <div class="set-row-control open-row-control">
+        <div class="form-row-control open-row-control">
           <Show
             when={open()}
             fallback={

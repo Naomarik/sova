@@ -55,18 +55,18 @@ export const MERGE_QUEUE_WORDS: MultiFormWords = Object.assign(mergeQueueWords, 
  */
 function FactRow(p: { outer?: string; mark?: string; label: string; fact?: string; chip?: JSX.Element; end?: JSX.Element; hint?: JSX.Element; below?: JSX.Element; short?: boolean; children?: JSX.Element }): JSX.Element {
   const inner = (
-    <div class={`set-row ${p.short ? "set-row-short" : "set-row-fact"}`} data-item={p.mark}>
+    <div class={`form-row ${p.short ? "form-row-short" : "form-row-fact"}`} data-item={p.mark}>
       {p.fact ? <span data-item={p.fact} hidden /> : null}
-      <div class="set-row-text">
-        <span class="set-row-label">{p.label}</span>
-        {p.short && p.hint ? <span class="set-row-hint">{p.hint}</span> : null}
+      <div class="form-row-text">
+        <span class="form-row-label">{p.label}</span>
+        {p.short && p.hint ? <span class="form-row-hint">{p.hint}</span> : null}
       </div>
-      <div class="set-row-control">
-        <span class="set-row-value">{p.children}</span>
-        {!p.short && p.hint ? <span class="set-row-hint">{p.hint}</span> : null}
+      <div class="form-row-control">
+        <span class="form-row-value">{p.children}</span>
+        {!p.short && p.hint ? <span class="form-row-hint">{p.hint}</span> : null}
         {p.short ? p.chip : null}
       </div>
-      {!p.short && (p.chip || p.end) ? <div class="set-row-end">{p.end}{p.chip}</div> : null}
+      {!p.short && (p.chip || p.end) ? <div class="form-row-end">{p.end}{p.chip}</div> : null}
     </div>
   );
   return p.outer ? <div data-item={p.outer}>{inner}{p.below}</div> : inner;
@@ -224,7 +224,7 @@ function LandingRows(props: EditorProps<"merge-queue.squash" | "merge-queue.push
   const push = props.fields["merge-queue.push"] as unknown as FieldBinding<boolean>;
   const del = props.fields["merge-queue.delete-branches"];
   return (
-    <div class="set-list">
+    <div class="form-list">
       <FactRow short mark="merge-queue.target" label="Lands into" chip={chipOf("merge-queue.target")}>
         <span class="text-mono">{view()?.target ?? "…"}</span>
       </FactRow>
@@ -244,7 +244,7 @@ function LandingRows(props: EditorProps<"merge-queue.squash" | "merge-queue.push
 function NamesRow(): JSX.Element {
   const settings = () => S.settingsNow();
   return (
-    <div class="set-list">
+    <div class="form-list">
       <FactRow
         outer="merge-queue.names#row"
         mark="merge-queue.names"
@@ -262,7 +262,7 @@ function ChecksRows(props: EditorProps<"merge-queue.reuse">): JSX.Element {
   const maxMin = S.settingsNow()?.fixed.checkMaxMin ?? 30;
   const reuse = props.fields["merge-queue.reuse"];
   return (
-    <div class="set-list">
+    <div class="form-list">
       {((mode !== "none" && mode !== "unset") ? <SwitchRow
             field={reuse}
             tag={chipOf("merge-queue.reuse")}
@@ -282,7 +282,7 @@ function BeforeChecks(): JSX.Element {
   const regenerate = () => settings()?.regenerate;
   const retrySec = () => settings()?.fixed.setupRetrySec ?? 60;
   return (
-    <div class="set-list">
+    <div class="form-list">
       <FactRow
         outer="merge-queue.before-checks#setup"
         mark="merge-queue.before-checks"
@@ -331,7 +331,7 @@ function ReviewRows(props: EditorProps<"merge-queue.review" | "merge-queue.revie
     return `${f?.reviewTimeoutMin ?? 20} min, tried ${n === 2 ? "twice" : `${n} times`}, then the queue pauses`;
   };
   return (
-    <div class="set-list">
+    <div class="form-list">
       <SwitchRow
           tag={chipOf("merge-queue.review")}
           field={({ ...review, disabled: () => review.disabled() ?? (!review.value() && !canTurnOn() ? "Turning it on needs the review folder on the target: .sova/playbook-config/review." : null) }) as FieldBinding<boolean>}
@@ -378,7 +378,7 @@ function ThreadRows(props: EditorProps<"merge-queue.thread-model">): JSX.Element
   const folderOpen = () => S.folderNow() === "thread";
   const fresh = () => freshChatWords(settings()?.fixed ?? { threadMaxContext: 0.5 });
   return (
-    <div class="set-list">
+    <div class="form-list">
       <MergeQueueThreadModelEditor {...props} />
       <FactRow
         outer="merge-queue.thread-playbooks#row"
@@ -415,7 +415,7 @@ function WhereView(ctx: { forms: readonly FormBinding<any>[]; reading: () => boo
   const path = () => (copy() ? tildePath(copy(), home()) : "…");
   const shape = () => settings()?.shape;
   return (
-    <div class="set-list">
+    <div class="form-list">
       <FactRow
         mark="merge-queue.where#merge-copy"
         fact="merge-queue.where"
@@ -492,7 +492,7 @@ export const MERGE_QUEUE_EDITORS = {
   "review-rows": (props: EditorProps<"merge-queue.review" | "merge-queue.review-model">) => ReviewRows(props),
   "thread-rows": (props: EditorProps<"merge-queue.thread-model">) => ThreadRows(props),
   // The switch with its source chip after its label, as every row here has: the section's title is the page's own.
-  queue: (props: EditorProps<"merge-queue.on">) => <div class="set-list"><SwitchRow field={props.fields["merge-queue.on"]} tag={chipOf("merge-queue.on")} /></div>,
+  queue: (props: EditorProps<"merge-queue.on">) => <div class="form-list"><SwitchRow field={props.fields["merge-queue.on"]} tag={chipOf("merge-queue.on")} /></div>,
   land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => MergeQueueLandEditor(props),
   scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => MergeQueueScanEditor(props),
   checks: (props: EditorProps<"merge-queue.checks">) => MergeQueueChecksEditor(props),

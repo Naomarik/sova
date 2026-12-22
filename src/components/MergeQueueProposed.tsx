@@ -183,7 +183,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
           <Show when={problem()} fallback={<p class="text-body">{count()} change{count() === 1 ? "" : "s"} to the project file.</p>}>
             {(p) => <p class="field-error">{p()}</p>}
           </Show>
-          <div class="set-actions">
+          <div class="form-actions">
             <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} look="primary" />
             <button type="button" data-local="discard-changes" class="button button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes

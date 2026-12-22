@@ -1362,7 +1362,7 @@ test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, name
     return form;
   };
   const row = (key: string, label: string) =>
-    `<div class="field setrow row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
+    `<div class="field form-switch row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
   const decls = [decl];
   assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [], "an item switch marked models.providers-off#zai and named Enable Z.ai passes");
   fault(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("groq", "Turn Groq off")] }], decls), "models.providers-off#groq", "Turn Groq off");
@@ -1508,9 +1508,9 @@ test("item 185: foldSummaryProblems names every declared fold whose summary is m
     "declared folds: folded sections and groups in page order, nested groups at their data-fold-group path",
   );
   const section = (id: string, summary: string, attrs: string, extra = "") =>
-    `<section class="sec" data-section="${id}"><div class="sec-head"><button type="button" class="fold-summary sec-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></div>${extra}</section>`;
+    `<section class="form-section" data-section="${id}"><div class="form-head"><button type="button" class="fold-summary sec-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></div>${extra}</section>`;
   const group = (path: string, summary: string, attrs: string) =>
-    `<fieldset class="field row-group fold-group" data-fold-group="${path}"><legend class="legend"><button type="button" class="fold-summary group-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></legend></fieldset>`;
+    `<fieldset class="field row-group fold-group" data-fold-group="${path}"><legend class="form-legend"><button type="button" class="fold-summary group-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></legend></fieldset>`;
   const good = section("a", "Alpha", 'data-local="Fold"') + group("a/0", "Inner", 'data-fold="exclusive"') + group("a/0.0", "Nested", 'data-local="Fold"');
   assert.deepEqual(foldSummaryProblems(page, good, new Set(["b"])), [], "every declared summary present and usable passes; the hidden section b is skipped");
   assert.deepEqual(
@@ -1530,16 +1530,16 @@ test("item 185: foldSummaryProblems names every declared fold whose summary is m
 test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", () => {
   const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;
   const good =
-    '<section class="sec" data-section="q"><div class="sec-head"><div class="cluster"><h3 class="sec-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="sec-scope scope"></span></div></section>';
+    '<section class="form-section" data-section="q"><div class="form-head"><div class="cluster"><h3 class="form-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="settings-scope"></span></div></section>';
   assert.deepEqual(sectionResetProblems("overseer", page, good), []);
   const body =
-    '<section class="sec" data-section="q"><div class="sec-head"><h3 class="sec-title">Quick actions</h3></div><div class="sec-body"><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button">Reset to Defaults</button></div></div></section>';
+    '<section class="form-section" data-section="q"><div class="form-head"><h3 class="form-title">Quick actions</h3></div><div class="form-body"><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button">Reset to Defaults</button></div></div></section>';
   assert.deepEqual(sectionResetProblems("overseer", page, body), [
     "q: its head reset (overseer.quick-actions#reset) isn't drawn inside the section head",
     'q: its head reset doesn\'t say "Reset to Defaults" in the section head',
   ]);
-  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
-  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="form-section" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="form-section" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
 });
 
 test("item 71: R1 checks a number row's after mark carries the text of the view or fact it names", () => {

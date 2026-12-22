@@ -3,20 +3,20 @@
    its key (a button that records a new one) and Reset once it differs from Sova's default. A judged key (refused,
    warned or taken) and a standing clash drop under its row; Reset All Keys with its confirm and Undo sits last. ---- */
 
-#settings-panel-keyboard .sec-body { gap: var(--space-2) var(--space-4); }
+#settings-panel-keyboard .form-body { gap: var(--space-2) var(--space-4); }
 #settings-panel-keyboard .button-sm { min-height: var(--tap-min); }
 /* The set's picker stands on its own beside its actions: its box, then its hint, its name kept for screen readers. */
 #settings-panel-keyboard [data-item="keyboard.set"] { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-2); padding: 0; }
-#settings-panel-keyboard [data-item="keyboard.set"] > .set-row-text { gap: var(--space-1); padding: 0; }
+#settings-panel-keyboard [data-item="keyboard.set"] > .form-row-text { gap: var(--space-1); padding: 0; }
 #settings-panel-keyboard [data-item="keyboard.set"] .field-label { position: absolute; clip-path: inset(50%); }
 #kb-delete-why { margin: 0; }
 
-@container settings-panel (min-width: 680px) {
+@container form (min-width: 680px) {
   /* Keep notices, inline confirms and naming forms on their own line. */
-  [data-section="keyboard-set"] > .sec-body:has(.kb-set-actions):not(:has(.confirm)) {
+  [data-section="keyboard-set"] > .form-body:has(.kb-set-actions):not(:has(.confirm)) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  [data-section="keyboard-set"] > .sec-body > :not(.editor-host, .kb-set-actions) { grid-column: 1 / -1; }
+  [data-section="keyboard-set"] > .form-body > :not(.editor-host, .kb-set-actions) { grid-column: 1 / -1; }
 }
 
 #settings-panel-keyboard .kb-set-actions { align-items: flex-start; }
@@ -52,7 +52,7 @@
 .kb-row .row-key > * { grid-column: 1 / -1; }
 .kb-row .row-key > .cluster:first-child { grid-column: 1; }
 .kb-row .row-key > .cluster:nth-child(2) { grid-column: 2; grid-row: 1; }
-@container settings-panel (min-width: 480px) {
+@container form (min-width: 480px) {
   .kb-row .row-key > .row-hint { grid-column: 1; grid-row: 2; }
   .kb-row .row-key > .cluster:nth-child(2) { grid-row: 1 / span 2; }
 }
@@ -75,7 +75,7 @@
 .kb-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .kb-line > p { margin: 0; color: var(--color-ink-2); }
 
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .kb-set-actions .button,
   .kb-name-actions .button,
   .kb-row-keys .button { flex: 1 1 auto; }

@@ -17,11 +17,11 @@
   cursor: pointer;
 }
 .settings-modal .fold-summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.fold-summary .sec-scope:empty { display: none; }
+.fold-summary .settings-scope:empty { display: none; }
 .fold-summary .fold-twisty { color: var(--color-ink-muted); }
 .fold-summary:hover .fold-twisty { color: var(--color-ink); }
 .fold-summary .fold-status,
-.fold-summary .sec-title:not(.visually-hidden) ~ .fold-summary-text {
+.fold-summary .form-title:not(.visually-hidden) ~ .fold-summary-text {
   color: var(--color-ink-2);
   font-size: var(--fs-caption);
   font-weight: var(--fw-regular);

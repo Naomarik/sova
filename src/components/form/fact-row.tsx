@@ -24,14 +24,14 @@ export function FactRow(props: FactRowProps) {
   // The page's read failed: its banner says so, and the fact adds nothing (no line, no error of its own).
   const quiet = () => page?.failed?.() === true;
   return (
-    <div class="field set-row row-fact" data-row={id} data-item={id} aria-busy={fact.loading() && !quiet() ? "true" : undefined}>
-      <div class="set-row-text">
+    <div class="field form-row row-fact" data-row={id} data-item={id} aria-busy={fact.loading() && !quiet() ? "true" : undefined}>
+      <div class="form-row-text">
         <span class="field-label">{fact.decl.label}</span>
         <Show when={props.hint}>
           <span class="field-hint row-hint">{props.hint}</span>
         </Show>
       </div>
-      <div class="set-row-control">
+      <div class="form-row-control">
         <span class="fact-value">
           <Switch fallback={fact.text() ?? "\u00a0"}>
             <Match when={waiting() || quiet()}>{"\u00a0"}</Match>

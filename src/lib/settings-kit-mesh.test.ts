@@ -206,8 +206,8 @@ test("the page is the brief's: J's two sections in order, today's legend, labels
   const { form } = await loaded();
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["this-host", "what-syncs"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["This host", "What syncs"]);
-  assert.deepEqual([...out.matchAll(/<legend class="legend">([^<]+)</g)].map((m) => m[1]!.trim()), ["Keep in sync with peers"]);
+  assert.deepEqual([...out.matchAll(/<h3 class="form-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["This host", "What syncs"]);
+  assert.deepEqual([...out.matchAll(/<legend class="form-legend">([^<]+)</g)].map((m) => m[1]!.trim()), ["Keep in sync with peers"]);
   const labels = [...out.matchAll(/<(?:span class="toggle-title"|label class="field-label"[^>]*|legend class="field-label")>([^<]+)/g)].map((m) => m[1]!.trim());
   assert.deepEqual(
     labels.filter((l) => !/^mesh\.|^This host$|^What syncs$/.test(l)),

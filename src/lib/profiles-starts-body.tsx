@@ -34,38 +34,38 @@ function ReadOnlyStarts(props: { starts: Starts }): JSX.Element {
   const s = () => props.starts;
   const onOff = (on: boolean) => (on ? "On" : "Off");
   const row = (label: string, value: JSX.Element, hint?: string) => (
-    <div class="set-row">
-      <div class="set-row-text">
-        <span class="set-row-label">{label}</span>
+    <div class="form-row">
+      <div class="form-row-text">
+        <span class="form-row-label">{label}</span>
         <Show when={hint}>
-          <span class="set-row-hint">{hint}</span>
+          <span class="form-row-hint">{hint}</span>
         </Show>
       </div>
-      <div class="set-row-control set-row-value">{value}</div>
+      <div class="form-row-control form-row-value">{value}</div>
     </div>
   );
   return (
     <>
-      <div class="set-list">
+      <div class="form-list">
         {row("Mode", MODES[(s().mode ?? "") as keyof typeof MODES]?.label ?? s().mode)}
         {row("Add-ons", s().minorModes === undefined ? "This computer's default" : s().minorModes!.map((m) => MINOR_LABEL[m]).join(", ") || "None")}
       </div>
-      <div class="set-group">
-        <h4 class="legend">Tools</h4>
-        <div class="set-list">
+      <div class="form-group">
+        <h4 class="form-legend">Tools</h4>
+        <div class="form-list">
           <For each={REMOVABLE}>{(cap) => row(CAPABILITY_LABEL[cap], onOff(!s().remove.includes(cap)))}</For>
         </div>
       </div>
-      <div class="set-group">
-        <h4 class="legend">Session powers</h4>
-        <div class="set-list">
+      <div class="form-group">
+        <h4 class="form-legend">Session powers</h4>
+        <div class="form-list">
           <For each={GRANTABLE}>{(g) => row(CAPABILITY_LABEL[g], onOff(s().grant.includes(g)))}</For>
           <Show when={s().grant.length > 0}>
             <For each={LIMIT_KEYS}>{(k) => row(LIMIT_LABEL[k], String((s().limits as unknown as Record<string, unknown>)[k] ?? ""))}</For>
           </Show>
         </div>
       </div>
-      <div class="set-list">
+      <div class="form-list">
         {row("One at a time", onOff(s().singleton), ONE_AT_A_TIME)}
         {row("First message", s().firstMessage || "None", FIRST_MESSAGE)}
         {row("The Overseer may start it", onOff(s().overseerMayStart))}
@@ -87,7 +87,7 @@ export function StartsView(props: { forms: readonly FormBinding<any>[] }): JSX.E
   noteProfileName(key(), d()?.name ?? "");
   return (
     <Show when={form().loaded()}>
-      <div class="set-stack profiles-starts" data-item="profiles.yours" aria-busy={rowBusy(form().field("profiles.yours" as never) as never)}>
+      <div class="form-stack profiles-starts" data-item="profiles.yours" aria-busy={rowBusy(form().field("profiles.yours" as never) as never)}>
         <span class="visually-hidden field-label">Your profiles</span>
         <div class="profile-models-lead">
           <p class="field-hint" data-item="profiles.yours#starts-intro">
@@ -101,17 +101,17 @@ export function StartsView(props: { forms: readonly FormBinding<any>[] }): JSX.E
         </div>
         <Show when={projectReadOnly() && r()?.wire?.session}>{(session) => <ReadOnlyStarts starts={startsOf(session())} />}</Show>
         <Show when={r() && d()}>
-          <div class="set-list">
+          <div class="form-list">
             <ChoiceSelectRow field={part((k) => modePart(k)) as never} copy={{ as: "select", choices: MODES } as never} />
-            <fieldset class="set-row profile-add-ons">
-              <legend class="set-row-text">
-                <span class="set-row-label">Add-ons</span>
+            <fieldset class="form-row profile-add-ons">
+              <legend class="form-row-text">
+                <span class="form-row-label">Add-ons</span>
                 <Show when={starts().minorModes === undefined}>
-                  <span class="set-row-hint">{ADD_ONS_NOT_SET}</span>
+                  <span class="form-row-hint">{ADD_ONS_NOT_SET}</span>
                 </Show>
               </legend>
-              <div class="set-row-control">
-                <div class="set-checks">
+              <div class="form-row-control">
+                <div class="form-checks">
                   <For each={PROFILE_MINOR_MODES}>{(m) => <SwitchRow field={part((k) => addonPart(k, m))} copy={{ form: "checkbox" }} />}</For>
                 </div>
                 <Show when={starts().minorModes !== undefined && !readOnly()}>
@@ -127,9 +127,9 @@ export function StartsView(props: { forms: readonly FormBinding<any>[] }): JSX.E
               </div>
             </fieldset>
           </div>
-          <fieldset class="set-group">
-            <legend class="legend">Tools</legend>
-            <div class="set-list">
+          <fieldset class="form-group">
+            <legend class="form-legend">Tools</legend>
+            <div class="form-list">
               <For each={REMOVABLE}>
                 {(cap) => {
                   const taken = () => cap === "workers" && takesWorkers(starts().remove);
@@ -142,16 +142,16 @@ export function StartsView(props: { forms: readonly FormBinding<any>[] }): JSX.E
               </For>
             </div>
           </fieldset>
-          <fieldset class="set-group">
-            <legend class="legend">Session powers</legend>
-            <div class="set-list">
+          <fieldset class="form-group">
+            <legend class="form-legend">Session powers</legend>
+            <div class="form-list">
               <For each={GRANTABLE}>{(g) => <SwitchRow field={part((k) => grantPart(k, g))} />}</For>
               <Show when={starts().grant.length > 0}>
                 <For each={LIMIT_KEYS}>{(k) => <NumberRow field={part((kk) => limitPart(kk, k))} />}</For>
               </Show>
             </div>
           </fieldset>
-          <div class="set-list">
+          <div class="form-list">
             <SwitchRow field={part((k) => singletonPart(k))} copy={{ hint: ONE_AT_A_TIME }} />
             <TextRow field={part((k) => firstMessagePart(k))} copy={{ hint: FIRST_MESSAGE, lines: { rows: 3 } }} />
             <SwitchRow field={part((k) => overseerPart(k))} />

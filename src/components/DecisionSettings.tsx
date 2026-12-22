@@ -111,13 +111,13 @@ const FEATURE_HINTS = {
  */
 export function makeDecisionsViews(source: DecisionSource): Readonly<Record<string, () => JSX.Element>> {
   const JevAbout = () => (
-    <p class="sec-lead" data-item="decisions.jev#about">
+    <p class="form-lead" data-item="decisions.jev#about">
       TypeSafe's classifier. Fast and cheap — about $0.0001 a check.
     </p>
   );
 
   const FallbackAbout = () => (
-    <p class="sec-lead" data-item="decisions.fallback#about">
+    <p class="form-lead" data-item="decisions.fallback#about">
       Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
     </p>
   );
@@ -128,11 +128,11 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
       return i ? chainLine(i.settings, i.key, i.chain) : "";
     };
     return (
-      <div class="set-list" data-item="decisions.chain#line">
-        <div class="set-row set-row-short">
-          <div class="set-row-text">
-            <span class="set-row-label">Who answers</span>
-            <span class="set-row-hint" data-item="decisions.chain">
+      <div class="form-list" data-item="decisions.chain#line">
+        <div class="form-row form-row-short">
+          <div class="form-row-text">
+            <span class="form-row-label">Who answers</span>
+            <span class="form-row-hint" data-item="decisions.chain">
               {line()}
             </span>
           </div>
@@ -145,7 +145,7 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
     const notes = () => placedNotes(source)?.features ?? [];
     return (
       <Show when={notes().length > 0 && !unanswered(source)}>
-        <div class="set-stack">
+        <div class="form-stack">
           <For each={notes()}>{(w) => <Banner tone="warn" title={sentence(w)} />}</For>
         </div>
       </Show>
@@ -193,14 +193,14 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       return jevChip(enabled === true, i.key, i.chain.providers.find((p) => p.id === "jev"));
     };
     return (
-      <div class="set-list">
+      <div class="form-list">
         <SwitchRow field={field} />
-        <div class="set-row set-row-short" data-item="decisions.jev-status#list">
-          <div class="set-row-text" data-item="decisions.jev-status">
-            <span class="set-row-label cluster">
+        <div class="form-row form-row-short" data-item="decisions.jev-status#list">
+          <div class="form-row-text" data-item="decisions.jev-status">
+            <span class="form-row-label cluster">
               Jev <Show when={chip()}>{(c) => <Chip tone={c().tone}>{c().word}</Chip>}</Show>
             </span>
-            <Show when={chip()}>{(c) => <span class="set-row-hint">{c().fact}</span>}</Show>
+            <Show when={chip()}>{(c) => <span class="form-row-hint">{c().fact}</span>}</Show>
           </div>
         </div>
       </div>
@@ -235,7 +235,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       );
     };
     return (
-      <div class="set-list">
+      <div class="form-list">
         {row("decisions.attention", fields["decisions.attention"])}
         {row("decisions.reconcile", fields["decisions.reconcile"])}
         {row("decisions.message-labels", fields["decisions.message-labels"])}
@@ -272,23 +272,23 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       return saveAction().error()?.message ?? keyForm().error()?.message ?? null;
     };
     return (
-      <div class="set-stack" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
+      <div class="form-stack" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
         <span class="visually-hidden" id="decisions-key-name">Jev key</span>
         <Show when={env()}>
-          <p class="sec-lead" data-item="decisions.jev-key#from-env">
+          <p class="form-lead" data-item="decisions.jev-key#from-env">
             The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.
           </p>
         </Show>
         <Show when={showBox()}>
           <div data-item={rowFailed() ? "decisions.jev-key#refused" : undefined}>
-            <div class="set-list" data-item="decisions.jev-key#enter">
+            <div class="form-list" data-item="decisions.jev-key#enter">
               <TextRow
                 field={field}
                 copy={{ placeholder: "Paste a key", notes: { about: KEY_ABOUT } }}
               />
             </div>
           </div>
-          <div class="set-actions">
+          <div class="form-actions">
             <ButtonRow action={saveAction()} />
             <Show when={present()}>
               <button
@@ -307,18 +307,18 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
           </div>
         </Show>
         <Show when={!showBox() && !env() && present()}>
-          <div class="set-list">
-            <div class="set-row set-row-short">
-              <div class="set-row-text">
-                <span class="set-row-label">Jev key</span>
-                <span class="set-row-hint" data-item="decisions.jev-key#about">
+          <div class="form-list">
+            <div class="form-row form-row-short">
+              <div class="form-row-text">
+                <span class="form-row-label">Jev key</span>
+                <span class="form-row-hint" data-item="decisions.jev-key#about">
                   {KEY_ABOUT}
                 </span>
               </div>
-              <span class="set-row-value text-mono">{maskKey(key()?.last4)}</span>
+              <span class="form-row-value text-mono">{maskKey(key()?.last4)}</span>
             </div>
           </div>
-          <div class="set-actions">
+          <div class="form-actions">
             <Show when={removeAction().asking() === null}>
               <button
                 type="button"
@@ -339,7 +339,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
           </div>
         </Show>
         <Show when={env()}>
-          <div class="set-actions">
+          <div class="form-actions">
             <TestButton />
           </div>
         </Show>
@@ -371,7 +371,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
     };
     const suggestions = () => offeredSuggestions(info()?.suggestions ?? [], options(), failed());
     return (
-      <div class="set-stack">
+      <div class="form-stack">
         <ModelRow field={field} copy={{ picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } }} />
         <Show when={choice() && failed()}>
           <div data-item="decisions.fallback#options-unchecked">
@@ -389,12 +389,12 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         </Show>
         <Show when={refused()}>{(text) => <p class="field-error" role="alert" data-item="decisions.fallback#refused">{text()}</p>}</Show>
         <Show when={notes().length > 0}>
-          <div class="set-stack" data-item="decisions.fallback#notes">
+          <div class="form-stack" data-item="decisions.fallback#notes">
             <For each={notes()}>{(w) => <Banner tone="warn" title={sentence(w)} />}</For>
           </div>
         </Show>
         <Show when={suggestions().length > 0}>
-          <div class="set-actions" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
+          <div class="form-actions" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
             <span class="field-hint">Suggested:</span>
             <For each={suggestions()}>
               {(s) => (

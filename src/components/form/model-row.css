@@ -18,7 +18,7 @@
 .settings-modal .row-model > .row-changed { justify-self: start; }
 /* A row that may hold none draws nothing until it is read, so it takes no place either. */
 .settings-modal .row-model:has(> legend.visually-hidden):not(:has(.picker-grid, .row-none, .banner, .field-error)) { display: none; }
-.settings-modal .set-list .row-model:not([data-picker="ref"]) { padding: var(--row-model-pad, var(--space-2) var(--space-3) var(--space-3)); }
+.settings-modal .form-list .row-model:not([data-picker="ref"]) { padding: var(--row-model-pad, var(--space-2) var(--space-3) var(--space-3)); }
 /* Floated, the legend is an ordinary child of the fieldset: inside its padding and in its gaps, never on its edge. */
 .settings-modal .row-model > legend { float: inline-start; padding: 0; margin: 0; }
 .settings-modal .row-model > .field-label,
@@ -40,7 +40,7 @@
 .settings-modal .row-model[data-picker="ref"] .picker-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .settings-modal .row-model[data-picker="ref"] { gap: 0; }
 .settings-modal .row-model-thinking > * + *,
-.settings-modal .row-model[data-picker="ref"] .picker-grid > .set-row + .set-row { border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .row-model[data-picker="ref"] .picker-grid > .form-row + .form-row { border-top: var(--stroke-thin) solid var(--color-border); }
 
 /* A narrow row, by its own width (a list may be narrow in a wide panel): the first select on its own line, the other two
    on the next. A pick's words are longer ("Choose a provider", "Model default"), so it folds sooner. */

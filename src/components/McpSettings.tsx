@@ -123,7 +123,7 @@ function SignInDialog(props: { row: McpServerRow; source: McpViewSource; part: P
               )}
             </Show>
           </div>
-          <div class="modal-foot set-actions">
+          <div class="modal-foot form-actions">
             <ButtonRow action={props.source.cancelSignInAction(props.row)} look="quiet" />
             <ButtonRow action={props.source.openPageAction(props.row)} look={url() ? undefined : "primary"} />
             <Show when={url()}>
@@ -148,7 +148,7 @@ function SecretField(props: {
   const s = () => props.secret;
   return (
     <div class="mcps-secret">
-      <div class="set-row-text">
+      <div class="form-row-text">
         <span class="text-mono mcps-secret-name">{s().name}</span>
         <Show
           when={s().saved}
@@ -162,7 +162,7 @@ function SecretField(props: {
       <Show
         when={!s().saved || props.replacing}
         fallback={
-          <div class="set-actions">
+          <div class="form-actions">
             <button
               type="button"
               class="button button-sm"
@@ -183,7 +183,7 @@ function SecretField(props: {
           <fieldset class="mcps-plain mcps-secret-box" disabled={props.busy || undefined}>
             <TextRow field={props.part} copy={{ hideLabel: true }} />
           </fieldset>
-          <div class="set-actions">
+          <div class="form-actions">
             <ButtonRow action={props.source.saveSecretAction(props.row, s().name)} />
             <Show when={props.replacing}>
               <button
@@ -267,7 +267,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
         <div class="mcps-card-bar">
           <ClosedAction />
           <Show when={refused()?.why !== "reserved"}>
-            <div class="set-row-control mcps-card-switch" data-item="mcp-servers.new-chats" aria-busy={rowBusy(newChatsField()) ? "true" : undefined}>
+            <div class="form-row-control mcps-card-switch" data-item="mcp-servers.new-chats" aria-busy={rowBusy(newChatsField()) ? "true" : undefined}>
               <fieldset class="mcps-plain" disabled={busy() || undefined}>
                 <SwitchRow field={props.p.part("mcp-servers.new-chats", newChatsPart(r().id))} />
               </fieldset>
@@ -351,7 +351,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                   {UNPINNED}
                 </p>
               </Show>
-              <div class="set-actions">
+              <div class="form-actions">
                 <ButtonRow action={props.source.approveAction(r())} look="primary" size="sm" />
               </div>
             </div>
@@ -377,7 +377,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                           <span class="field-hint">{t.description}</span>
                         </Show>
                       </span>
-                      <fieldset class="mcps-plain set-row-control" disabled={busy() || undefined}>
+                      <fieldset class="mcps-plain form-row-control" disabled={busy() || undefined}>
                         <SwitchRow field={props.p.part("mcp-servers.tools", toolPart(r().id, t.name))} />
                       </fieldset>
                     </li>
@@ -435,7 +435,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
               </Show>
             </div>
           </Show>
-          <div class="set-actions">
+          <div class="form-actions">
             <Show when={!waiting() && !refused()}>
               <ButtonRow action={props.source.checkAction(r())} size="sm" />
               <Show when={r().signsIn}>
@@ -523,20 +523,20 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
       <Show when={form()}>
         {(st) => (
           <div class="mcps-form" data-item="mcp-servers.servers#form-keys" ref={attachKeys}>
-            <div class="sec-head">
-              <h3 class="sec-title" data-item="mcp-servers.servers#form">
+            <div class="form-head">
+              <h3 class="form-title" data-item="mcp-servers.servers#form">
                 {editing() ? `Edit ${editing()!.name}` : "Add Server"}
               </h3>
             </div>
-            <div class="set-stack">
-              <div class="set-list">
-                <div class="set-row mcps-ways">
-                  <div class="set-row-text">
-                    <span class="set-row-label" id="mcps-way-label">
+            <div class="form-stack">
+              <div class="form-list">
+                <div class="form-row mcps-ways">
+                  <div class="form-row-text">
+                    <span class="form-row-label" id="mcps-way-label">
                       How to add it
                     </span>
                   </div>
-                  <div class="set-row-control" role="tablist" aria-labelledby="mcps-way-label">
+                  <div class="form-row-control" role="tablist" aria-labelledby="mcps-way-label">
                     <For each={ways()}>
                       {(w) => (
                         <button
@@ -595,7 +595,7 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
                   </p>
                 )}
               </Show>
-              <div class="set-actions">
+              <div class="form-actions">
                 <Show when={editing()} fallback={<ButtonRow action={props.source.addAction()} look="primary" />}>
                   <ButtonRow action={props.source.editAction(editing()!)} look="primary" />
                 </Show>
@@ -617,13 +617,13 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
       </Show>
       <Show when={add().step === "result" ? (add() as Extract<AddState, { step: "result" }>).row : undefined}>
         {(row) => (
-          <div class="set-list" role="group" aria-label="Result">
-            <div class="set-row set-row-short">
-              <div class="set-row-text mcps-result">
+          <div class="form-list" role="group" aria-label="Result">
+            <div class="form-row form-row-short">
+              <div class="form-row-text mcps-result">
                 <span class="mcps-card-name">{row().name}</span>
                 <StateChip state={row().state} />
               </div>
-              <div class="set-row-control">
+              <div class="form-row-control">
                 <button type="button" class="button button-primary" data-local="Close result" data-item="mcp-servers.servers#close" onClick={() => props.source.pressCloseResult()}>
                   Close
                 </button>
@@ -654,7 +654,7 @@ function ServerDetailsEditor(props: { source: McpViewSource; p: EditorProps<RowI
         <AtOnceLines field={props.p.fields["mcp-servers.tools"]} fid="setting-mcp-servers.tools" />
       </Show>
       <Show when={rows().length > 0}>
-        <div class="set-list">
+        <div class="form-list">
           <For each={rows()}>{(row) => <Card row={row} source={props.source} p={props.p} />}</For>
         </div>
       </Show>
@@ -666,7 +666,7 @@ function ServerDetailsEditor(props: { source: McpViewSource; p: EditorProps<RowI
 function EmptyView(props: { source: McpViewSource }) {
   return (
     <Show when={props.source.answer() !== null && props.source.servers().length === 0}>
-      <p class="set-empty" data-item="frame:mcp-servers#empty">
+      <p class="form-empty" data-item="frame:mcp-servers#empty">
         {MCP_NONE}
       </p>
     </Show>

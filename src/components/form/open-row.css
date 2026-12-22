@@ -6,25 +6,25 @@
 .open-row-toggle:focus-visible { outline: none; }
 .open-row-toggle:focus-visible::after { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
 .open-row-toggle[aria-disabled="true"] { cursor: default; }
-.set-row > .open-row-control { flex-wrap: nowrap; gap: var(--space-3); }
+.form-row > .open-row-control { flex-wrap: nowrap; gap: var(--space-3); }
 .open-row-value, .open-row-action { flex: 1 1 auto; min-width: 0; }
 .open-row-value { display: grid; gap: var(--space-1); padding-block: var(--space-1); }
 .open-row-action { position: relative; z-index: 1; display: flex; pointer-events: none; }
 .open-row-action > * { pointer-events: auto; }
 .open-row-chevron { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
-.open-row-head:has(> .set-row-text .open-row-toggle:hover) .open-row-chevron { color: var(--color-ink); }
+.open-row-head:has(> .form-row-text .open-row-toggle:hover) .open-row-chevron { color: var(--color-ink); }
 
 /* Open: the action ends beside the chevron, on the name's own line at every width. */
 .settings-modal .open-row.is-open > .open-row-head { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: var(--space-1); }
 .open-row.is-open > .open-row-head .open-row-chevron { transform: rotate(90deg); }
-.settings-modal .open-row.is-open > .open-row-head .set-row-label { font-weight: var(--fw-semibold); }
+.settings-modal .open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-semibold); }
 .open-row-body { padding-bottom: var(--space-2); }
 /* What is inside reads under the row's name: ordinary text, never a second heading. */
-.settings-modal .open-row-body :is(.set-row-label, .set-row-text .field-label, .setrow .toggle-title) { font-weight: var(--fw-regular); }
-.settings-modal .open-row-body .open-row.is-open > .open-row-head .set-row-label { font-weight: var(--fw-medium); }
-.open-row-body > .set-actions { padding: var(--space-2) var(--space-3); }
+.settings-modal .open-row-body :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-weight: var(--fw-regular); }
+.settings-modal .open-row-body .open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-medium); }
+.open-row-body > .form-actions { padding: var(--space-2) var(--space-3); }
 
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
   .settings-modal .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
   .open-row:not(.is-open) > .open-row-head .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }

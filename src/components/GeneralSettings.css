@@ -1,6 +1,6 @@
 /* Settings → General's own parts inside the kit's status panels (GeneralSettings.tsx). */
 /* The heading's dot while an update waits, the same one the gear and the General tab carry. */
-.settings-modal .sec-title > .update-dot { position: static; display: inline-block; margin-inline-start: var(--space-2); vertical-align: middle; box-shadow: none; }
+.settings-modal .form-title > .update-dot { position: static; display: inline-block; margin-inline-start: var(--space-2); vertical-align: middle; box-shadow: none; }
 .settings-updates-version { font-weight: var(--fw-medium); color: var(--color-ink); }
 
 /* An upgrade's steps: a track of five, each with its word under it; what is done and what runs also read from the mark. */
@@ -29,7 +29,7 @@
 
 .settings-server-status { font-size: var(--fs-caption); color: var(--color-ink-2); }
 
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .settings-updates-version { flex-basis: 100%; }
   .settings-updates-steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .settings-updates-steps li { padding: 0 0 0 var(--space-3); border-top: 0; border-left: 3px solid var(--color-border-strong); }

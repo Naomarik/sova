@@ -358,7 +358,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   const failedPart = (a: ActionBinding, id: string) => (a.error() ? `${id}#failed` : null);
 
   const VerifyResults = () => (
-    <div class="set-stack public-links-found">
+    <div class="form-stack public-links-found">
       <Show when={!verifyBlocked() && lastVerify.get()?.ok !== false && info()?.share.state === "verified" && info()?.file.verifiedAt}>
         {(at) => (
           <p class="field-hint" role="status" data-item="public-links.verify#verified">
@@ -426,29 +426,29 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
         {(i) => {
           const chip = () => stateChip(i().share, i());
           return (
-            <div class="set-stack">
-              <div class="set-list">
-                <div class="set-row set-row-short public-links-address" data-item="public-links.route#address">
-                  <div class="set-row-text">
+            <div class="form-stack">
+              <div class="form-list">
+                <div class="form-row form-row-short public-links-address" data-item="public-links.route#address">
+                  <div class="form-row-text">
                     <span class="visually-hidden">Address</span>
-                    <Show when={i().share.publicUrl} fallback={<span class="set-row-value">None</span>}>
-                      {(u) => <span class="set-row-value text-mono">{u()}</span>}
+                    <Show when={i().share.publicUrl} fallback={<span class="form-row-value">None</span>}>
+                      {(u) => <span class="form-row-value text-mono">{u()}</span>}
                     </Show>
                     <Show when={i().share.publicUrl}>
-                      <span class="set-row-hint" data-item="public-links.route#address-source">
+                      <span class="form-row-hint" data-item="public-links.route#address-source">
                         {sourceLabel(i().share, i().pinnedByEnv)}
                       </span>
                     </Show>
                     {/* The held button names this as its description; here it is for the eye. */}
                     <Show when={verifyShown() ? verifyBlocked() : null}>
                       {(b) => (
-                        <span class="set-row-hint" aria-hidden="true">
+                        <span class="form-row-hint" aria-hidden="true">
                           {b().why}
                         </span>
                       )}
                     </Show>
                   </div>
-                  <div class="set-row-control">
+                  <div class="form-row-control">
                     <span data-item={`public-links.route#${CHIP_PART[chip().word]}`}>
                       <Chip tone={chip().tone as Tone | undefined}>{chip().word}</Chip>
                     </span>
@@ -506,7 +506,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   </span>
                 }
                 action={
-                  <div class="set-actions">
+                  <div class="form-actions">
                     <Button action={verify} small />
                     <Button action={cancel} small />
                   </div>
@@ -546,25 +546,25 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           };
           const cf = () => i().tunnel?.cloudflared;
           return (
-            <div class="set-stack">
+            <div class="form-stack">
               <Show when={tun()}>
                 {(s) => (
-                  <div class="set-list">
-                    <div class="set-row set-row-short" data-item="public-links.route#tunnel">
-                      <div class="set-row-text">
-                        <span class="set-row-label">Tunnel</span>
-                        <Show when={s().origin}>{(origin) => <span class="set-row-value text-mono">{origin()}</span>}</Show>
+                  <div class="form-list">
+                    <div class="form-row form-row-short" data-item="public-links.route#tunnel">
+                      <div class="form-row-text">
+                        <span class="form-row-label">Tunnel</span>
+                        <Show when={s().origin}>{(origin) => <span class="form-row-value text-mono">{origin()}</span>}</Show>
                         <Show when={s().epoch && s().state === "up"}>
-                          <span class="set-row-hint">Since {agoTime(s().epoch!)}</span>
+                          <span class="form-row-hint">Since {agoTime(s().epoch!)}</span>
                         </Show>
                         <Show when={s().reason}>
-                          <span class="set-row-hint">
+                          <span class="form-row-hint">
                             <span class="visually-hidden">Why </span>
                             {s().reason}
                           </span>
                         </Show>
                       </div>
-                      <div class="set-row-control" data-item="public-links.route#tunnel-state">
+                      <div class="form-row-control" data-item="public-links.route#tunnel-state">
                         <Chip tone={chip().tone}>{chip().word}</Chip>
                       </div>
                     </div>
@@ -636,8 +636,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           const saved = () => info()!.file;
           const stale = () => saved().route !== "self" || !guide() || draftGateway()?.front !== saved().gateway?.front;
           return (
-            <section class="set-group" aria-labelledby="public-links-front-title" data-item={stale() ? "public-links.gateway#setup-after-save" : "public-links.gateway#setup-steps"}>
-              <h4 class="legend" id="public-links-front-title">
+            <section class="form-group" aria-labelledby="public-links-front-title" data-item={stale() ? "public-links.gateway#setup-after-save" : "public-links.gateway#setup-steps"}>
+              <h4 class="form-legend" id="public-links-front-title">
                 Set up the front once
               </h4>
               <Show when={!stale() && guide()} fallback={<p class="field-hint">Save Changes to see the step for this setting.</p>}>
@@ -647,13 +647,13 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       Anything that serves {saved().gateway?.publicUrl || "your public address"} and forwards to 127.0.0.1:{saved().gateway?.sharePort} works. Sova doesn't run this
                       step for you.
                     </p>
-                    <ol class="set-list public-links-steps">
+                    <ol class="form-list public-links-steps">
                       <For each={g().steps}>
                         {(s) => (
-                          <li class="set-row set-row-short">
-                            <span class="set-row-text">
+                          <li class="form-row form-row-short">
+                            <span class="form-row-text">
                               <span class="cluster">
-                                <span class="set-row-label">{s.label}</span>
+                                <span class="form-row-label">{s.label}</span>
                                 <Show when={s.root}>
                                   <span data-item="public-links.gateway#needs-root">
                                     <Chip tone="warn">Needs root</Chip>
@@ -661,7 +661,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                                 </Show>
                               </span>
                             </span>
-                            <span class="set-row-control" data-item="public-links.gateway#copy-step">
+                            <span class="form-row-control" data-item="public-links.gateway#copy-step">
                               <CopyButton label="Copy Step" text={() => s.text} onCopy={(x) => copyText(x, "Copied the step.")} />
                             </span>
                             <pre class="public-links-step-text">{s.text}</pre>
@@ -685,12 +685,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           <Show
             when={(info()!.routed ?? []).length > 0}
             fallback={
-              <p class="set-empty" data-item="public-links.gateway#hosts-sending-empty">
+              <p class="form-empty" data-item="public-links.gateway#hosts-sending-empty">
                 No other host sends its links here yet.
               </p>
             }
           >
-            <ul class="set-list public-links-hosts">
+            <ul class="form-list public-links-hosts">
               <For each={info()!.routed ?? []}>{(h) => <RoutedRow host={h} />}</For>
             </ul>
           </Show>
@@ -700,7 +700,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     /** Through another computer: the gateway must be on, and which one (PUB-103, PUB-105). */
     through: () => (
       <Show when={info() && viaOf(draftRoute()) !== null}>
-        <div class="set-stack">
+        <div class="form-stack">
           <Show when={viaOf(draftRoute())}>
             <p class="field-hint" data-item="public-links.route#gateway-must-be-on">
               Links open only while {viaName()} is on. Keep a client's organization on an always-on host.
@@ -725,7 +725,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
               });
           });
           return (
-            <div class="set-stack">
+            <div class="form-stack">
               <Show when={(sh().warningCode === "unreachable" || sh().warningCode === "not-accepted") && sh().warning}>
                 {(w) => (
                   <div data-item="public-links.route#gateway-unreachable">
@@ -748,7 +748,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   </div>
                   {/* Kit item 16 (a button hidden by state): shown only when the host menu has a word about the gateway. */}
                   <Show when={resyncButton() || o.actions?.["public-links.resync"]}>
-                    <div class="set-actions public-links-resync">
+                    <div class="form-actions public-links-resync">
                       <Button action={resyncAction} />
                     </div>
                   </Show>
@@ -787,8 +787,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
       const needed = () => !info()?.account?.hasToken && !String(token.value() ?? "").trim();
       return (
         <Show when={info() && draftRoute() === "account"}>
-          <div class="set-stack">
-            <div class="set-list">
+          <div class="form-stack">
+            <div class="form-list">
               {/* Named by its section's heading, which says the same words (never said twice). */}
               <div role="group" class="public-links-addresses" data-item="public-links.account" aria-labelledby="settings-public-links-account-title">
                 <TextRow field={partOf("public-links.account", ACCOUNT_URL)} copy={{ placeholder: "https://share.example.com" }} />
@@ -808,7 +808,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
               />
             </div>
             <Show when={info()!.account?.hasToken}>
-              <div class="set-actions">
+              <div class="form-actions">
                 <Button action={removeToken} part={failedPart(removeToken, "public-links.remove-token")} />
               </div>
             </Show>
@@ -832,7 +832,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           };
           return (
             // Named by its section's heading, which says the same words (never said twice).
-            <div role="group" class="set-list" data-item="public-links.gateway" aria-labelledby="settings-public-links-gateway-title">
+            <div role="group" class="form-list" data-item="public-links.gateway" aria-labelledby="settings-public-links-gateway-title">
               <TextRow field={partOf("public-links.gateway", GATEWAY_URL)} copy={{ placeholder: "https://share.example.com" }} />
               <TextRow
                 field={partOf("public-links.gateway", GATEWAY_PREVIEW)}
@@ -911,14 +911,14 @@ const screenOf = (field: { form: FormStatus }) => {
 function RoutedRow(props: { host: RoutedHost }) {
   const h = () => props.host;
   return (
-    <li class="set-row set-row-short">
-      <span class="set-row-text">
-        <span class="set-row-label">{h().peer ?? h().nodeId}</span>
-        <span class="set-row-hint" data-item="public-links.gateway#host-links">
+    <li class="form-row form-row-short">
+      <span class="form-row-text">
+        <span class="form-row-label">{h().peer ?? h().nodeId}</span>
+        <span class="form-row-hint" data-item="public-links.gateway#host-links">
           {h().links === 1 ? "1 link" : `${h().links} links`} · {h().lastPushAt === null ? "Never pushed" : `Last push ${relativeTime(h().lastPushAt!)}`}
         </span>
       </span>
-      <span class="set-row-control" data-item="public-links.gateway#host-state">
+      <span class="form-row-control" data-item="public-links.gateway#host-state">
         <Show when={h().accepted} fallback={<Chip tone="warn">Not accepted</Chip>}>
           <Chip tone={h().up ? "success" : undefined}>{h().up ? "Up" : "Down"}</Chip>
         </Show>

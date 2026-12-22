@@ -49,7 +49,7 @@ test("checks' when-it-runs choice is a select over the check's when part: its pa
     const first = draw();
     const everyUnit = elementsOf(first, "merge-queue.checks#check-unit-when#every-time")[0];
     const pickedUnit = elementsOf(first, "merge-queue.checks#check-unit-when#only-when-picked")[0];
-    assert.match(first, /<div class="set-row [^"]*mq-check" data-check="unit"[\s\S]*?<span class="set-row-label">Unit<\/span>/, "each check's row says its name");
+    assert.match(first, /<div class="form-row [^"]*mq-check" data-check="unit"[\s\S]*?<span class="form-row-label">Unit<\/span>/, "each check's row says its name");
     assert.ok(everyUnit, "the unit check draws Every time marked merge-queue.checks#check-unit-when#every-time");
     assert.ok(pickedUnit, "the unit check draws Only when picked marked merge-queue.checks#check-unit-when#only-when-picked");
     assert.match(textOf(everyUnit!), /Every time/);

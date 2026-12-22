@@ -268,7 +268,7 @@ test("the sections are the brief's, in order, with today's intro and reset butto
   const { form } = await loaded();
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["summarizer", "summary-sizes", "stored-in"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Summarizer", "Summary sizes"]);
+  assert.deepEqual([...out.matchAll(/<h3 class="form-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Summarizer", "Summary sizes"]);
   assert.ok(
     out.includes(
       "With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it, and a fallback for when it can't run. A change applies from each chat's next summary.",
@@ -290,7 +290,7 @@ test("the sizes' names, defaults and costs are today's selects, and the line und
       selected: /\sselected(?:=""|\s|>)/.test(m[0]!),
     }));
   const hintOf = (id: string): string => {
-    const m = new RegExp(`id="setting-${id}-hint"[^>]*>([\\s\\S]*?)<div class="set-row-control">`).exec(out);
+    const m = new RegExp(`id="setting-${id}-hint"[^>]*>([\\s\\S]*?)<div class="form-row-control">`).exec(out);
     return (m?.[1] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   };
   assert.deepEqual(
@@ -353,7 +353,7 @@ test("V3 (MEM-009): a saved fallback set to none saves, reads back as none, and 
 
 test("item 24 drift (MEM-015): Memory's real page data draws a stored UniiChat size outside the list (96 and 90) with today's label and full sentence", async () => {
   const hintOf = (out: string, id: string): string => {
-    const m = new RegExp(`id="setting-${id}-hint"[^>]*>([\\s\\S]*?)<div class="set-row-control">`).exec(out);
+    const m = new RegExp(`id="setting-${id}-hint"[^>]*>([\\s\\S]*?)<div class="form-row-control">`).exec(out);
     return (m?.[1] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   };
   const optionsOf = (out: string, id: string) => {

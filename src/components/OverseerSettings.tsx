@@ -68,7 +68,7 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   };
 
   const LimitsAbout = () => (
-    <p class="sec-lead" data-item="overseer.running-at-once#about">
+    <p class="form-lead" data-item="overseer.running-at-once#about">
       Before acting, the Overseer checks these. When one is reached it stops and asks you instead. "Per message" counts restart each time you message it.
     </p>
   );
@@ -90,13 +90,13 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   };
 
   const PairHeading = () => (
-    <h4 class="legend overseer-subhead" data-item="overseer.pair-notes#heading">
+    <h4 class="form-legend overseer-subhead" data-item="overseer.pair-notes#heading">
       Between paired chats
     </h4>
   );
 
   const QuickAbout = () => (
-    <p class="sec-lead" data-item="overseer.quick-actions#about">
+    <p class="form-lead" data-item="overseer.quick-actions#about">
       The Quick Actions button in the Overseer's composer foot lists these. Picking one sends its prompt.
     </p>
   );
@@ -115,7 +115,7 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   );
 
   const ExplorerAbout = () => (
-    <p class="sec-lead" data-item="overseer.explorer#about">
+    <p class="form-lead" data-item="overseer.explorer#about">
       When you keep working on an idea, the Overseer can launch an agent to plan it with you. It reads, never edits a repository, and reports back to the Overseer.
     </p>
   );

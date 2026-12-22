@@ -532,7 +532,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     const panel = page.locator("#settings-panel-alignment");
     await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
     await page.evaluate(() => {
-      const body = document.querySelector<HTMLElement>("#settings-alignment-defaults .sec-body")!;
+      const body = document.querySelector<HTMLElement>("#settings-alignment-defaults .form-body")!;
       const probe = document.createElement("div");
       probe.id = "headingless-first-row";
       probe.textContent = "First row of the headingless section.";

@@ -29,7 +29,7 @@ export interface ChoiceSelectOption {
 }
 
 /**
- * The select surface the select paths share (items 24/142): one row (SettingsDialog.css, .set-row), its label, Changed word,
+ * The select surface the select paths share (items 24/142): one row (SettingsDialog.css, .form-row), its label, Changed word,
  * problem, hint line (with the row's byState line when `stateKey`), why and AtOnceLines on the left, the native
  * select over `options` at the right. The path module
  * owns the options, hint and pick; this draws them identically.
@@ -61,8 +61,8 @@ function ChoiceSelectSurfaceFor<T>(props: {
   const describedBy = rowDescribedBy(field, fid, why);
   return (
     <Show when={field.shown()}>
-      <div class="field set-row row-select" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
-        <div class="set-row-text">
+      <div class="field form-row row-select" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
+        <div class="form-row-text">
           <div class="cluster">
             <label class={(props.copy as LinesCopy | undefined)?.hideLabel ? "visually-hidden" : "field-label"} for={fid}>
               {field.decl.label}
@@ -76,7 +76,7 @@ function ChoiceSelectSurfaceFor<T>(props: {
           <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
           <AtOnceLines field={field} fid={fid} />
         </div>
-        <div class="set-row-control">
+        <div class="form-row-control">
           <div class="select-wrap">
             <select
               class="select"

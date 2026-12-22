@@ -9,7 +9,7 @@
  * `frame:<screen>#load-error`, its failed save `#save-error` and a landed save's notes `#save-notes` after the
  * sections, a section `data-section="<id>"` and its heading `frame:<screen>#section-<id>` (a titled section only),
  * an item's address `data-address`. The where-and-when line of a section heading is the frame's
- * (`span.sec-scope[data-when]`, empty until its words function lands).
+ * (`span.settings-scope[data-when]`, empty until its words function lands).
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
@@ -290,7 +290,7 @@ function sectionWord(view: PageViewProps<any>, sectionId: string): string | unde
 }
 
 /**
- * Whether an item is a plain row (SettingsDialog.css, .set-list): every setting row but choice cards, a fact, and a
+ * Whether an item is a plain row (SettingsDialog.css, .form-list): every setting row but choice cards, a fact, and a
  * model with its thinking. Everything else (cards, groups, editors, views, buttons) is a block of its own.
  */
 function isListed(item: PageItem<Screen>, view: PageViewProps<any>): boolean {
@@ -314,7 +314,7 @@ function Items(props: { items: readonly PageItem<Screen>[]; view: PageViewProps<
     <For each={runs}>
       {(run) => {
         const drawn = <For each={run.items}>{(x) => <Item item={x.item} view={props.view} sectionId={props.sectionId} path={x.path} />}</For>;
-        return run.list ? <div class="set-list">{drawn}</div> : drawn;
+        return run.list ? <div class="form-list">{drawn}</div> : drawn;
       }}
     </For>
   );
@@ -539,22 +539,22 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
     );
   }
   const title = (t: string) => (
-    <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} data-item={`frame:${screen}#section-${s.id}`} tabindex="-1">
+    <h3 class="form-title" id={`settings-${screen}-${s.id}-title`} data-item={`frame:${screen}#section-${s.id}`} tabindex="-1">
       {t}
       {s.suffix !== undefined ? suffix() : null}
     </h3>
   );
   return (
     <Show when={!hidden()}>
-      <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
+      <section class="form-section" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
         <Show when={s.title || props.line || s.reset || s.end}>
-          <div class="sec-head">
+          <div class="form-head">
             <div class="cluster">
               {s.title ? title(s.title) : null}
               <Show when={props.line}>{(line) => <ReadLine screen={screen} loading={line()()} />}</Show>
             </div>
-            <div class="sec-head-end">
-              <span class="sec-scope scope" data-when="">
+            <div class="form-head-end">
+              <span class="settings-scope" data-when="">
                 {where()?.word}
               </span>
               {headEnd()}
@@ -563,7 +563,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
           </div>
         </Show>
         <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-        <div class="sec-body stack-5">
+        <div class="form-body stack-5">
           <SectionTitleScope title={s.title}>
             <Items items={s.items as readonly PageItem<Screen>[]} view={view} sectionId={s.id} path={(i) => `${s.id}/${i}`} />
           </SectionTitleScope>

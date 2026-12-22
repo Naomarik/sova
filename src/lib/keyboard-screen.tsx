@@ -735,7 +735,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
           )}
         </Show>
         <Show when={!keysReadOnly()}>
-          <div class="set-actions kb-set-actions" data-item="keyboard.rename-set#cluster">
+          <div class="form-actions kb-set-actions" data-item="keyboard.rename-set#cluster">
             <button type="button" class="button button-sm" title="Make a new set from a copy of this one" data-local="New Set" data-item="keyboard.new-set#start" disabled={busyLock() !== null} aria-describedby={described()} onClick={startNew}>
               <Icon name="plus" small />
               New Set

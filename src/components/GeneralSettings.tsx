@@ -251,7 +251,7 @@ export function AgentCpuEditor(p: EditorProps<"general.agent-cpu">): JSX.Element
   };
   return (
     <div class="settings-general-notes" data-item="general.agent-cpu" aria-busy={busy() ? "true" : undefined}>
-      <div class="set-list">
+      <div class="form-list">
         <SwitchRow field={enabled} copy={words} />
         <Show when={on()}>
           <NumberRow field={cores} copy={{ unit: `of ${coresWord(info()?.cores ?? 1)}` }} />
@@ -340,7 +340,7 @@ export function UpdatesEditor(p: EditorProps<"general.update-source" | "general.
     },
   };
   return (
-    <div class="set-list">
+    <div class="form-list">
       <div data-item="general.update-source" aria-busy={readBusy() ? "true" : undefined}>
         <ChoiceSelectSurface
           field={field}
@@ -364,20 +364,20 @@ export function UpdatesEditor(p: EditorProps<"general.update-source" | "general.
             <Show
               when={listed()}
               fallback={
-                <div class="set-row">
-                  <div class="set-row-text">
-                    <span class="set-row-label">{TAG_PART.label}</span>
+                <div class="form-row">
+                  <div class="form-row-text">
+                    <span class="form-row-label">{TAG_PART.label}</span>
                     <Show when={listing() || !tag()}>
-                      <span class="set-row-hint">{listing() ? "Listing releases…" : "Choose a release"}</span>
+                      <span class="form-row-hint">{listing() ? "Listing releases…" : "Choose a release"}</span>
                     </Show>
                     <Show when={releases() && !failedList()}>
-                      <span class="set-row-hint" data-item="general.update-source#no-release">
+                      <span class="form-row-hint" data-item="general.update-source#no-release">
                         No release this copy can install was found.
                       </span>
                     </Show>
                   </div>
-                  <div class="set-row-control">
-                    <span class="set-row-value">{tag()}</span>
+                  <div class="form-row-control">
+                    <span class="form-row-value">{tag()}</span>
                   </div>
                 </div>
               }

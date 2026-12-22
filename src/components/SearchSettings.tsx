@@ -76,16 +76,16 @@ function LocalState(props: { source: SearchViewSource }) {
       {(it) => {
         const local = () => it().local;
         return (
-          <div class="set-list search-local">
-            <div class="set-row set-row-short">
-              <div class="set-row-text" role="status" aria-live="polite">
+          <div class="form-list search-local">
+            <div class="form-row form-row-short">
+              <div class="form-row-text" role="status" aria-live="polite">
                 <span class="search-local-line">{localLine(local())}</span>
               </div>
-              <div class="set-row-control">
+              <div class="form-row-control">
                 <Chip tone={localChip(local()).tone} word={localChip(local()).word} part={`search.local-service#${localPart(local())}`} testid="search-local-chip" />
               </div>
               <Show when={canRetry(local())}>
-                <div class="set-actions search-retry" data-item={props.source.action.error() ? "search.start#failed" : undefined}>
+                <div class="form-actions search-retry" data-item={props.source.action.error() ? "search.start#failed" : undefined}>
                   <ButtonRow action={props.source.action} size="sm" />
                 </div>
               </Show>
@@ -103,13 +103,13 @@ function Engine(props: { source: SearchViewSource }) {
   return (
     <Show when={info()}>
       {(it) => (
-        <div class="set-list search-local" data-item={`search.engine#${enginePart(it().local)}`}>
-          <div class="set-row set-row-short">
-            <div class="set-row-text">
+        <div class="form-list search-local" data-item={`search.engine#${enginePart(it().local)}`}>
+          <div class="form-row form-row-short">
+            <div class="form-row-text">
               <span class="field-label" data-item="search.engine">
                 {SEARCH["search.engine"].label}
               </span>
-              <span class="set-row-hint">{engineLine(it().local)}</span>
+              <span class="form-row-hint">{engineLine(it().local)}</span>
             </div>
           </div>
         </div>
@@ -137,7 +137,7 @@ function Foot(props: { source: SearchViewSource }) {
 function FactList(props: { titleId: string; part: string; children: JSX.Element }) {
   return (
     <div data-item={`${props.part}#list`}>
-      <ul class="set-list search-facts" data-item={props.part} aria-labelledby={props.titleId}>
+      <ul class="form-list search-facts" data-item={props.part} aria-labelledby={props.titleId}>
         {props.children}
       </ul>
     </div>
@@ -152,13 +152,13 @@ function Sources(props: { source: SearchViewSource }) {
         <FactList titleId="settings-search-sources-title" part="search.sources">
           <For each={it().sources}>
             {(s) => (
-              <li class="set-row set-row-short">
-                <div class="set-row-text">
-                  <span class="set-row-label">{s.label}</span>
-                  <span class="set-row-hint">{s.role}</span>
-                  <Show when={!s.available ? s.why : undefined}>{(why) => <span class="set-row-hint">{why()}</span>}</Show>
+              <li class="form-row form-row-short">
+                <div class="form-row-text">
+                  <span class="form-row-label">{s.label}</span>
+                  <span class="form-row-hint">{s.role}</span>
+                  <Show when={!s.available ? s.why : undefined}>{(why) => <span class="form-row-hint">{why()}</span>}</Show>
                 </div>
-                <div class="set-row-control">
+                <div class="form-row-control">
                   <Chip tone={sourceChip(s).tone} word={sourceChip(s).word} />
                 </div>
               </li>
@@ -178,12 +178,12 @@ function Helpers(props: { source: SearchViewSource }) {
         <FactList titleId="settings-search-helpers-title" part="search.helpers">
           <For each={it().helpers}>
             {(h) => (
-              <li class="set-row set-row-short">
-                <div class="set-row-text">
-                  <span class="set-row-label text-mono">{h.name}</span>
-                  <span class="set-row-hint">Reads {h.reads}</span>
+              <li class="form-row form-row-short">
+                <div class="form-row-text">
+                  <span class="form-row-label text-mono">{h.name}</span>
+                  <span class="form-row-hint">Reads {h.reads}</span>
                 </div>
-                <div class="set-row-control">
+                <div class="form-row-control">
                   <Chip tone={helperChip(h).tone} word={helperChip(h).word} />
                 </div>
               </li>

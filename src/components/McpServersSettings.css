@@ -5,9 +5,9 @@
 
 /* The form's section: no room while it is closed (its editor always draws its host), its place words on the form's own
    heading line while it is open. */
-[data-section="add-edit"]:has(.mcps-form, .mcps-result) > .sec-head { position: absolute; inset: var(--space-4) 0 auto auto; }
+[data-section="add-edit"]:has(.mcps-form, .mcps-result) > .form-head { position: absolute; inset: var(--space-4) 0 auto auto; }
 .settings-modal [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) { padding: 0; border: 0; }
-[data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) .sec-scope { display: none; }
+[data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) .settings-scope { display: none; }
 
 /* One server: its name, facts and state, then its next action, its switch and Details, which end on one line in every row. */
 .mcps-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); min-width: 0; }
@@ -41,7 +41,7 @@
 /* Opened: its groups, 16 apart, each a small heading over its lines. */
 .mcps-body { display: flex; flex-direction: column; gap: var(--space-4); padding-block: var(--space-2); }
 .mcps-group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.mcps-group > .set-actions { margin-top: var(--space-2); }
+.mcps-group > .form-actions { margin-top: var(--space-2); }
 .mcps-heading { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
 .mcps-line { color: var(--color-ink-2); overflow-wrap: anywhere; }
 .mcps-runs { display: grid; gap: var(--space-1); margin: 0; }
@@ -59,11 +59,11 @@
 .mcps-secret-form { display: flex; flex: 0 1 26rem; align-items: center; gap: var(--space-2); min-width: 0; }
 .mcps-secret-box { flex: 1; }
 /* A box with its label over it (the sign-in dialog) or hidden (a secret): the kit's row without its columns. */
-:is(.mcps-secret-box, .mcps-stacked) .set-row { grid-template-columns: minmax(0, 1fr); padding: 0; }
+:is(.mcps-secret-box, .mcps-stacked) .form-row { grid-template-columns: minmax(0, 1fr); padding: 0; }
 .mcps-errors { max-height: 12rem; margin: 0; padding: var(--space-2) var(--space-3); overflow: auto; border-radius: var(--r-sm); background: var(--color-sunken); list-style: none; overflow-wrap: anywhere; }
 
 .settings-modal .mcps-ways { grid-template-columns: auto minmax(0, 1fr); }
-.mcps-ways > .set-row-control { justify-content: flex-end; }
+.mcps-ways > .form-row-control { justify-content: flex-end; }
 /* The form's ways, and its name's warning under the Name row. */
 .mcps-tab { min-height: var(--control-sm); padding: 0 var(--space-3); border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-md); background: none; color: var(--color-ink-2); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
 .mcps-tab-on { border-color: var(--color-accent); background: var(--color-accent-tint); color: var(--color-ink); font-weight: var(--fw-medium); }
@@ -81,9 +81,9 @@
 @media (max-width: 767px) {
   .mcps-tab { min-height: var(--tap-min); }
 }
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .settings-modal .mcps-ways { grid-template-columns: minmax(0, 1fr); }
-  .mcps-ways > .set-row-control { justify-content: flex-start; }
+  .mcps-ways > .form-row-control { justify-content: flex-start; }
   .mcps-card-bar { flex: 1 1 100%; }
   .mcps-card-switch { margin-inline-end: auto; order: -1; }
   .mcps-secret-form { flex: 1 1 100%; }

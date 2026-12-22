@@ -197,19 +197,19 @@
    lead, then blocks. A run of settings is one bordered list, a hairline between rows; each row has its words on the
    left and its control at the right, so every control ends on one line and wide ones start on one line too. The kit
    (src/components/form/) draws pages this way; a screen's own view uses the same classes. Sizes ask the panel, never
-   the window: Profiles' editor is a settings-panel container of its own. ---- */
+   the window: Profiles' editor is a `.form` of its own. ---- */
 .settings-modal .settings-panel {
-  container: settings-panel / inline-size;
-  --set-control: min(20rem, 56%);
+  container: form / inline-size;
+  --form-control: min(20rem, 56%);
 }
 
 /* Sections: a hairline with even room on both sides. A first section with no title needs neither. */
-.settings-modal .sec { position: relative; padding-block: var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); }
-.settings-modal .sec:last-child { padding-bottom: 0; }
-.settings-modal .settings-page > .sec:not(.sec ~ .sec):not(:has(.sec-title:not(.visually-hidden))) { border-top: 0; padding-top: 0; }
+.settings-modal .form-section { position: relative; padding-block: var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .form-section:last-child { padding-bottom: 0; }
+.settings-modal .settings-page > .form-section:not(.form-section ~ .form-section):not(:has(.form-title:not(.visually-hidden))) { border-top: 0; padding-top: 0; }
 /* A section that draws nothing takes no space, unless it carries the page's "Not read yet." */
-.settings-modal .sec:has(> .sec-body:empty):not(:has(> .sec-head [role="status"]:not(:empty))) { display: none; }
-.settings-modal .sec-head {
+.settings-modal .form-section:has(> .form-body:empty):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
+.settings-modal .form-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -217,61 +217,61 @@
   gap: 0 var(--space-4);
   margin-bottom: var(--space-3);
 }
-.settings-modal .sec-head:has(+ :is(.field-hint, .sec-lead)) { margin-bottom: var(--space-1); }
+.settings-modal .form-head:has(+ :is(.field-hint, .form-lead)) { margin-bottom: var(--space-1); }
 /* A head with no title holds only the reading line, in the gap above, so nothing moves when the read lands. */
-.settings-modal .sec-head:not(:has(.sec-title, .fold-summary, .button, .sec-scope:not(:empty))) { position: absolute; bottom: 100%; margin: 0; }
-.settings-modal .sec-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-inline-start: auto; }
+.settings-modal .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { position: absolute; bottom: 100%; margin: 0; }
+.settings-modal .form-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-inline-start: auto; }
 /* A head's button adds no height, so headings keep one rhythm; its words end on the panel's edge. */
-.settings-modal .sec-head .button { min-height: var(--control-sm); margin-block: calc(var(--space-2) * -1); padding-inline: var(--space-3); font-size: var(--fs-caption); }
-.settings-modal .sec-head-end .button-ghost:last-child,
-.settings-modal .sec-head-end > .cluster:last-child .button-ghost:last-child { margin-inline-end: calc(var(--space-3) * -1); }
-.settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
-.settings-modal .sec-title:focus-visible { outline-offset: 4px; }
-.settings-modal .sec-scope,
-.settings-modal .legend > .scope { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); font-weight: var(--fw-regular); }
-.settings-modal .legend > .scope { margin-inline-start: var(--space-2); }
-.settings-modal .sec-lead,
-.settings-modal .sec > .field-hint { max-width: var(--measure); margin: 0 0 var(--space-3); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.settings-modal .form-head .button { min-height: var(--control-sm); margin-block: calc(var(--space-2) * -1); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.settings-modal .form-head-end .button-ghost:last-child,
+.settings-modal .form-head-end > .cluster:last-child .button-ghost:last-child { margin-inline-end: calc(var(--space-3) * -1); }
+.settings-modal .form-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.settings-modal .form-title:focus-visible { outline-offset: 4px; }
+.settings-modal .settings-scope,
+.settings-modal .form-legend > .settings-scope { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); font-weight: var(--fw-regular); }
+.settings-modal .form-legend > .settings-scope { margin-inline-start: var(--space-2); }
+.settings-modal .form-lead,
+.settings-modal .form-section > .field-hint { max-width: var(--measure); margin: 0 0 var(--space-3); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
 
 /* Gaps are the container's: a hint that is a paragraph brings none of its own. */
 :where(.settings-modal) p:is(.field-hint, .field-error) { margin-block: 0; }
-.settings-modal :is(.sec-body, .set-stack, .rows) > p { margin-block: 0; }
+.settings-modal :is(.form-body, .form-stack) > p { margin-block: 0; }
 /* A fold's summary is a 44px target whose extra height isn't a gap. */
-.settings-modal :is(.sec-head, .legend) > .fold-summary { margin-block: calc(var(--space-2) * -1); }
+.settings-modal :is(.form-head, .form-legend) > .fold-summary { margin-block: calc(var(--space-2) * -1); }
 /* A lead a view draws keeps the same gaps: 4 to the heading or the lead above, 12 to what follows. */
-.settings-modal :is(.sec-body, .set-stack, .rows) > .sec-lead { margin-bottom: calc(var(--space-1) * -1); }
-.settings-modal :is(.sec-body, .set-stack, .rows) > .sec-lead + .sec-lead { margin-top: calc(var(--space-2) * -1); }
-.settings-modal .sec-head:has(+ .sec-body > .sec-lead:first-child) { margin-bottom: var(--space-1); }
+.settings-modal :is(.form-body, .form-stack) > .form-lead { margin-bottom: calc(var(--space-1) * -1); }
+.settings-modal :is(.form-body, .form-stack) > .form-lead + .form-lead { margin-top: calc(var(--space-2) * -1); }
+.settings-modal .form-head:has(+ .form-body > .form-lead:first-child) { margin-bottom: var(--space-1); }
 
 /* Blocks: lists, cards, groups, buttons. One with its own sub-heading stands further from what is above it. */
-.settings-modal :is(.sec-body, .set-stack, .rows) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
-.settings-modal :is(.sec-body, .set-stack, .rows) > :not(:first-child):is(.set-group, .row-group, .row-choice, :has(> :is(.set-group, .row-group, .row-choice))):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
-.settings-modal :is(.sec-body, .rows) > [data-address]:empty { display: none; }
+.settings-modal :is(.form-body, .form-stack) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.settings-modal :is(.form-body, .form-stack) > :not(:first-child):is(.form-group, .row-group, .row-choice, :has(> :is(.form-group, .row-group, .row-choice))):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
+.settings-modal :is(.form-body, .form-stack) > [data-address]:empty { display: none; }
 .settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.editor) { display: block; border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings-modal :where(fieldset.row-model) { border: 0; margin: 0; padding: 0; min-width: 0; }
-.settings-modal .set-group { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
-.settings-modal .legend,
+.settings-modal .form-group { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-modal .form-legend,
 .settings-modal :is(.row-choice, .row-group) > .field-label { display: block; padding: 0; margin: 0 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
 /* A changed choice says so on its sub-heading's line. */
 .settings-modal :is(.row-choice, .row-group) > .field-label { float: inline-start; margin-inline-end: var(--space-2); }
 .settings-modal :is(.row-choice, .row-group) > .row-changed { margin-block: 3px var(--space-2); }
 .settings-modal :is(.row-choice, .row-group) > .choices { clear: both; }
 .settings-modal .settings-page > [data-item]:has(> .banner) { margin-block: 0 var(--space-4); }
-.settings-modal .settings-page > .sec ~ [data-item]:has(> .banner) { margin-block: var(--space-4) 0; }
-.settings-modal :is(.set-group, .row-group) > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
+.settings-modal .settings-page > .form-section ~ [data-item]:has(> .banner) { margin-block: var(--space-4) 0; }
+.settings-modal :is(.form-group, .row-group) > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
 /* A group's own Reset, at the end of its sub-heading's line. A fieldset places from under its legend, so the button
    stands on that edge, centred on the legend's line. */
-.settings-modal .row-group:has(> .group-end) { position: relative; }
-.settings-modal .group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
-.settings-modal .group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
-.settings-modal .set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.settings-modal .set-empty { margin: 0; color: var(--color-ink-muted); }
+.settings-modal .row-group:has(> .form-group-end) { position: relative; }
+.settings-modal .form-group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
+.settings-modal .form-group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.settings-modal .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.settings-modal .form-empty { margin: 0; color: var(--color-ink-muted); }
 
 /* The list and its rows. The line sits on the list's children, so a row that opens grows with no line inside it. */
-.settings-modal .set-list { min-width: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
-.settings-modal .set-list > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
-.settings-modal .set-list:not(:has(> :not(:empty))) { display: none; }
-.settings-modal :is(.set-row, .setrow) {
+.settings-modal .form-list { min-width: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+.settings-modal .form-list > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .form-list:not(:has(> :not(:empty))) { display: none; }
+.settings-modal :is(.form-row, .form-switch) {
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -281,38 +281,38 @@
   margin: 0;
   padding: var(--space-1) var(--space-3);
 }
-.settings-modal .set-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--set-control); align-items: center; gap: var(--space-1) var(--space-4); }
-.settings-modal .set-row-short { grid-template-columns: minmax(0, 1fr) auto; }
-.settings-modal .set-row-wide { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
-.settings-modal .set-row-text { display: flex; flex-direction: column; min-width: 0; padding-block: var(--space-1); }
-.settings-modal :is(.set-row-label, .set-row-text .field-label, .setrow .toggle-title) { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); color: var(--color-ink); overflow-wrap: anywhere; }
-.settings-modal :is(.set-row-hint, .set-row-text .field-hint, .setrow .field-hint) { max-width: var(--measure); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.settings-modal .set-row-text .text-num { font-variant-numeric: tabular-nums; }
-.settings-modal .set-row-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.settings-modal .set-row-short > .set-row-control { justify-content: flex-end; }
-.settings-modal .set-row:not(.set-row-short) > .set-row-control > :is(.input, .select-wrap, .num-line) { flex: 1 1 100%; width: 100%; }
-.settings-modal .set-row-control > .select-wrap > .select { width: 100%; }
-.settings-modal :is(.set-row-value, .fact-value) { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.settings-modal .form-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--form-control); align-items: center; gap: var(--space-1) var(--space-4); }
+.settings-modal .form-row-short { grid-template-columns: minmax(0, 1fr) auto; }
+.settings-modal .form-row-wide { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+.settings-modal .form-row-text { display: flex; flex-direction: column; min-width: 0; padding-block: var(--space-1); }
+.settings-modal :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); color: var(--color-ink); overflow-wrap: anywhere; }
+.settings-modal :is(.form-row-hint, .form-row-text .field-hint, .form-switch .field-hint) { max-width: var(--measure); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.settings-modal .form-row-text .text-num { font-variant-numeric: tabular-nums; }
+.settings-modal .form-row-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.settings-modal .form-row-short > .form-row-control { justify-content: flex-end; }
+.settings-modal .form-row:not(.form-row-short) > .form-row-control > :is(.input, .select-wrap, .form-number) { flex: 1 1 100%; width: 100%; }
+.settings-modal .form-row-control > .select-wrap > .select { width: 100%; }
+.settings-modal :is(.form-row-value, .fact-value) { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
 /* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
-.settings-modal :is(.set-row-control, .set-row-end) .button:not(.limit-inf) { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
-.settings-modal .set-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-.settings-modal .row-fact > .set-row-control { justify-content: flex-end; text-align: end; }
+.settings-modal :is(.form-row-control, .form-row-end) .button:not(.limit-inf) { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.settings-modal .form-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.settings-modal .row-fact > .form-row-control { justify-content: flex-end; text-align: end; }
 /* A read-only list: label, value, then what goes with it (a chip, small buttons) at the end. */
-.settings-modal .set-row-fact { grid-template-columns: minmax(7rem, 24%) minmax(9rem, 1fr) auto; }
-.settings-modal :is(.set-row-fact, .row-fact) > :is(.set-row-control, .set-row-end) { padding-block: var(--space-1); }
+.settings-modal .form-row-fact { grid-template-columns: minmax(7rem, 24%) minmax(9rem, 1fr) auto; }
+.settings-modal :is(.form-row-fact, .row-fact) > :is(.form-row-control, .form-row-end) { padding-block: var(--space-1); }
 /* A row's own lines under its two columns: why it is off, why its save failed. */
 .settings-modal :is(.row-number, .row-text) > :is(.row-why, .row-failed, .row-stored) { display: block; margin-top: calc(var(--space-2) * -1); padding: 0 var(--space-3) var(--space-2); }
 .settings-modal .row-hint:not(:has(.row-applies[data-item], .row-state, .row-note)):not(.row-button *):has(.row-applies) { display: none; }
 
 /* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
-.settings-modal .num-line { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-.settings-modal .num-line > .field-hint { order: 0; white-space: nowrap; }
-.settings-modal .num-line > .row-after { order: -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); text-align: right; }
-.settings-modal .num-line > .row-after:empty { display: none; }
+.settings-modal .form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.settings-modal .form-number > .field-hint { order: 0; white-space: nowrap; }
+.settings-modal .form-number > .row-after { order: -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); text-align: right; }
+.settings-modal .form-number > .row-after:empty { display: none; }
 .settings-modal .input-num { flex: none; width: 7.5rem; }
 
 /* A switch: the whole row is the target, the switch centred at its end. */
-.settings-modal .setrow {
+.settings-modal .form-switch {
   display: flex;
   flex-flow: row wrap;
   align-items: center;
@@ -320,31 +320,31 @@
   gap: 0 var(--space-2);
   padding-block: var(--space-2);
 }
-.settings-modal .setrow > .toggle { position: static; min-height: 0; padding: 0; }
-.settings-modal .setrow > .toggle::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
-.settings-modal .setrow > .toggle:has(input:is(:disabled, [aria-disabled="true"]))::after { cursor: default; }
-.settings-modal .setrow:has(> .toggle-switch) { padding-inline-end: calc(var(--space-3) + 40px + var(--space-4)); }
-.settings-modal .setrow > .toggle-switch > .toggle-box { position: absolute; inset-inline-end: var(--space-3); top: 50%; translate: 0 -50%; }
-.settings-modal .setrow > :is(.field-hint, .field-error) { flex-basis: 100%; }
-.settings-modal .setrow > .set-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
+.settings-modal .form-switch > .toggle { position: static; min-height: 0; padding: 0; }
+.settings-modal .form-switch > .toggle::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.settings-modal .form-switch > .toggle:has(input:is(:disabled, [aria-disabled="true"]))::after { cursor: default; }
+.settings-modal .form-switch:has(> .toggle-switch) { padding-inline-end: calc(var(--space-3) + 40px + var(--space-4)); }
+.settings-modal .form-switch > .toggle-switch > .toggle-box { position: absolute; inset-inline-end: var(--space-3); top: 50%; translate: 0 -50%; }
+.settings-modal .form-switch > :is(.field-hint, .field-error) { flex-basis: 100%; }
+.settings-modal .form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
 /* Checkboxes: a box and its words, side by side while they fit. */
-.settings-modal .set-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
-.settings-modal .set-checks .setrow { width: auto; padding-inline: 0; }
+.settings-modal .form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.settings-modal .form-checks .form-switch { width: auto; padding-inline: 0; }
 
 /* A group headed by its own switch is one list: the switch's row, then its settings. */
 .settings-modal fieldset.row-group-switch { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); }
-.settings-modal .row-group-switch > .legend { float: inline-start; width: 100%; margin: 0; font-size: inherit; line-height: inherit; }
-.settings-modal .row-group-switch > .legend + * { clear: both; }
-.settings-modal .row-group-switch > .legend > .scope { display: block; margin: calc(var(--space-1) * -1) 0 0; padding: 0 var(--space-3) var(--space-2); }
+.settings-modal .row-group-switch > .form-legend { float: inline-start; width: 100%; margin: 0; font-size: inherit; line-height: inherit; }
+.settings-modal .row-group-switch > .form-legend + * { clear: both; }
+.settings-modal .row-group-switch > .form-legend > .settings-scope { display: block; margin: calc(var(--space-1) * -1) 0 0; padding: 0 var(--space-3) var(--space-2); }
 .settings-modal .row-group-switch > .field-hint { margin: 0; padding: 0 var(--space-3) var(--space-2); }
-.settings-modal .row-group-switch > .rows { gap: 0; }
-.settings-modal .row-group-switch > .rows > .set-list { border-width: var(--stroke-thin) 0 0; border-radius: 0; background: none; }
-.settings-modal .row-group-switch > .rows > :not(.set-list, :empty) { margin: 0; padding: var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .row-group-switch > .form-stack { gap: 0; }
+.settings-modal .row-group-switch > .form-stack > .form-list { border-width: var(--stroke-thin) 0 0; border-radius: 0; background: none; }
+.settings-modal .row-group-switch > .form-stack > :not(.form-list, :empty) { margin: 0; padding: var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
 
 /* Kit rows inside another row's control are bare: that row is their box. */
-.settings-modal .set-row-control :is(.set-row, .setrow) { display: inline-flex; width: auto; min-height: 0; padding: 0; }
-.settings-modal .set-row-control .setrow:has(> .toggle-switch) { padding: 0; }
-.settings-modal .set-row-control .setrow > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
+.settings-modal .form-row-control :is(.form-row, .form-switch) { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.settings-modal .form-row-control .form-switch:has(> .toggle-switch) { padding: 0; }
+.settings-modal .form-row-control .form-switch > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
 
 /* A text list's boxes, one to a line. */
 .settings-modal .row-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); }
@@ -358,9 +358,9 @@
    side and each one's lines take the whole width under them. */
 .settings-modal .row-button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
 .settings-modal .row-button > .confirm { align-self: stretch; }
-.settings-modal .set-actions .row-button,
-.settings-modal .set-actions .row-button > .cluster { display: contents; }
-.settings-modal .set-actions .row-button > :is(.confirm, .field-hint, .field-error) { flex: 1 1 100%; order: 10; }
+.settings-modal .form-actions .row-button,
+.settings-modal .form-actions .row-button > .cluster { display: contents; }
+.settings-modal .form-actions .row-button > :is(.confirm, .field-hint, .field-error) { flex: 1 1 100%; order: 10; }
 .settings-modal .confirm {
   display: flex;
   flex-direction: column;
@@ -373,25 +373,25 @@
   background: var(--color-surface);
 }
 .settings-modal .confirm > p { max-width: var(--measure); margin: 0; }
-.settings-modal .confirm .set-row { padding-inline: 0; }
+.settings-modal .confirm .form-row { padding-inline: 0; }
 .settings-modal :is(.confirm-actions, .button-row) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .settings-modal .confirm-actions .row-button,
 .settings-modal .confirm-actions .row-button > .cluster { display: contents; }
 .settings-modal .confirm-options { display: flex; flex-direction: column; }
 .settings-modal .confirm-option { justify-content: flex-start; }
 
-@container settings-panel (width < 480px) {
-  .settings-modal .set-row:not(.set-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+@container form (width < 480px) {
+  .settings-modal .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
   /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
-  .settings-modal .set-row-fact:not(.set-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
-  .settings-modal .set-row-fact > .set-row-control { grid-column: 1 / -1; grid-row: 2; }
-  .settings-modal .setrow > .chip ~ .field-hint { margin-top: var(--space-1); }
+  .settings-modal .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
+  .settings-modal .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
+  .settings-modal .form-switch > .chip ~ .field-hint { margin-top: var(--space-1); }
   /* A summary that wraps fills its target: its gaps are its own again. */
-  .settings-modal :is(.sec-head, .legend) > .fold-summary { margin-block: 0; }
+  .settings-modal :is(.form-head, .form-legend) > .fold-summary { margin-block: 0; }
   /* What a number is now goes under its row's words, not beside its box. */
-  .settings-modal .set-row-short:has(.row-after:not(:empty)) { padding-bottom: calc(var(--space-2) + 1lh); }
-  .settings-modal .set-row-short .num-line > .row-after { position: absolute; inset-inline: var(--space-3); inset-block-end: var(--space-2); text-align: start; }
-  .settings-modal .row-fact > .set-row-control { justify-content: flex-start; text-align: start; }
+  .settings-modal .form-row-short:has(.row-after:not(:empty)) { padding-bottom: calc(var(--space-2) + 1lh); }
+  .settings-modal .form-row-short .form-number > .row-after { position: absolute; inset-inline: var(--space-3); inset-block-end: var(--space-2); text-align: start; }
+  .settings-modal .row-fact > .form-row-control { justify-content: flex-start; text-align: start; }
 }
 .settings-modal .choices { display: grid; gap: var(--space-2); }
 /* Short answers with nothing to explain sit side by side, never as bars across the panel. */
@@ -473,9 +473,9 @@
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
   /* Every small button in the dialog is a 44px target on a phone; one in a heading's line still adds no height. */
-  .settings-modal :is(.button-sm, .set-row-control .button, .set-row-end .button):not(.limit-inf) { min-height: var(--control-md); }
-  .settings-modal :is(.sec-head, .group-end) .button { min-height: var(--control-md); margin-block: calc(var(--space-3) * -1); }
-  .settings-modal .group-end { bottom: calc(100% + var(--space-2)); }
+  .settings-modal :is(.button-sm, .form-row-control .button, .form-row-end .button):not(.limit-inf) { min-height: var(--control-md); }
+  .settings-modal :is(.form-head, .form-group-end) .button { min-height: var(--control-md); margin-block: calc(var(--space-3) * -1); }
+  .settings-modal .form-group-end { bottom: calc(100% + var(--space-2)); }
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }

@@ -5,7 +5,7 @@
  * PageView's `rowDrawers={{ number: NUMBER_ROW_DRAWER }}`; PageView routes such a row to it and throws
  * `PageView needs rowDrawers.number for <id>` without it.
  *
- * Item 70: the ∞ button sits beside the box in its `num-line`, marked `<id>#unlimited` (the line, box and button
+ * Item 70: the ∞ button sits beside the box in its `form-number`, marked `<id>#unlimited` (the line, box and button
  * together, so R1 reads the box's "No limit" placeholder inside the mark): pressed while the value is null, the box is
  * disabled and reads "No limit"; a press picks null through the field binding and a second press picks the last valid
  * number typed before it, else the declaration's default. The field binding is the form's: staged stages, immediate
@@ -127,7 +127,7 @@ function UnlimitedNumberRowFor(props: RowDrawerProps): JSX.Element {
     rule: base.rule,
     errorOnly: true,
     errorMark: base.errorMark,
-    afterClass: "num-line",
+    afterClass: "form-number",
     afterItem: unlimited ? `${id}#unlimited` : undefined,
     after: (
       <>

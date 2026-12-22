@@ -409,7 +409,7 @@ test("an Account's tunnel shows under a heading true of it, and a held Verify Ad
   assert.match(saved, /data-item="public-links\.route#tunnel-state"/, "the Account's tunnel state is drawn");
   assert.doesNotMatch(textOf(saved), /Cloudflare Free/, "never under Cloudflare Free's name");
   const held = sectionOf(await drawn("a new Cloudflare Account"), "address");
-  assert.match(held, /<span class="set-row-hint" aria-hidden="true">Save the Account setting first\.<\/span>/, "the reason is on screen, not only read aloud");
+  assert.match(held, /<span class="form-row-hint" aria-hidden="true">Save the Account setting first\.<\/span>/, "the reason is on screen, not only read aloud");
 });
 
 test("item 115: the find box follows the route conditions — each heading and its rows only on its route", () => {

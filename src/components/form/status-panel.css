@@ -51,7 +51,7 @@
   color: var(--color-ink-2);
 }
 
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .status-panel-main { flex-basis: 100%; }
   .status-panel-actions .button { flex: 1 1 auto; }
 }

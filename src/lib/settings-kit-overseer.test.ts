@@ -374,7 +374,7 @@ test("the page draws the brief's sections in order, with today's hints, about li
   const { form } = await loaded();
   const closed = renderPage(form);
   assert.deepEqual([...closed.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["proactivity", "model", "overseer-limits", "quick-actions", "standing-notes", "advanced", "stored-in"]);
-  assert.deepEqual([...closed.matchAll(/class="sec-title[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Proactivity", "Model", "Limits", "Quick actions", "Standing notes", "Advanced"]);
+  assert.deepEqual([...closed.matchAll(/class="form-title[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Proactivity", "Model", "Limits", "Quick actions", "Standing notes", "Advanced"]);
   assert.equal((closed.match(/>Reset to Defaults</g) ?? []).length, 2, "Limits and Quick actions draw their head resets");
   assert.ok(!closed.includes('data-item="overseer.explorer#about"'), "Advanced starts folded: its body is not drawn");
   assert.ok(closed.includes("All at default"), "the Per-message limits fold's summary is drawn closed");

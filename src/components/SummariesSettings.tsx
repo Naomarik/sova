@@ -71,18 +71,18 @@ const titlesPath = (): string => {
 /** The two section intros (SUM-001, SUM-015) and the policy marker: static, no form state. */
 const SummaryIntro = () => (
   <>
-    <p class="sec-lead" data-item="frame:summaries#intro">
+    <p class="form-lead" data-item="frame:summaries#intro">
       A small model writes the line under each session's title as the session goes. Pick it, and a fallback for when it
       can't run. A change applies to sessions started afterwards, here and in pi in the terminal.
     </p>
-    <p class="sec-lead" data-item="frame:summaries#intro">
+    <p class="form-lead" data-item="frame:summaries#intro">
       This model also writes the merge queue's branch summaries.
     </p>
   </>
 );
 
 const TitlesIntro = () => (
-  <p class="sec-lead" data-item="frame:summaries#intro">
+  <p class="form-lead" data-item="frame:summaries#intro">
     A small model can name each session from what it became. The pencil on a section's heading names its unnamed sessions
     now; the switch below names new ones as they settle.
   </p>
@@ -147,7 +147,7 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
   return (
     <fieldset class="editor" data-item="summaries.line-models" aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">Summary line</legend>
-      <div class="set-stack">
+      <div class="form-stack">
         <Show when={builtIn()}>
           <span class="field-hint" data-item="summaries.line-models#built-in">
             These are the built-in models.
@@ -174,14 +174,14 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
           </div>
         </Show>
         <Show when={optionsLoadingNow()}>
-          <p class="sec-lead" role="status" data-item="summaries.line-models#checking">
+          <p class="form-lead" role="status" data-item="summaries.line-models#checking">
             Checking which models each backend offers…
           </p>
         </Show>
         <Show when={draft()}>
           {(d) => (
             <>
-              <div class="set-list">
+              <div class="form-list">
                 <div>
                   <ModelWorkerRow field={primaryPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
                   <SummaryIssue slot="Primary" issue={issue(d().primary, null)} />

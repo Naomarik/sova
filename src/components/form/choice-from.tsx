@@ -92,8 +92,8 @@ function ChoiceFromRowFor<T>(props: ChoiceFromRowProps<T>): JSX.Element {
   }
   return (
     <Show when={field.shown()}>
-      <div class="field set-row row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)}>
-        <div class="set-row-text">
+      <div class="field form-row row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)}>
+        <div class="form-row-text">
           <div class="cluster">
             <label class="field-label" for={fid}>
               {field.decl.label}
@@ -102,7 +102,7 @@ function ChoiceFromRowFor<T>(props: ChoiceFromRowProps<T>): JSX.Element {
           </div>
           <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={select ? chosenHint : undefined} />
         </div>
-        <div class="set-row-control">
+        <div class="form-row-control">
           <div class="select-wrap">
               <select
                 class="select"

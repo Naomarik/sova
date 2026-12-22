@@ -20,7 +20,7 @@
 .notifications-screen .notifications-send-test .notifications-action { display: flex; flex-direction: column; gap: var(--space-1); }
 
 /* Delivery: the eight event switches in two columns on a wide panel, one column on a phone (J's rows-2). */
-.notifications-screen .sec[data-section="delivery"] fieldset.row-group .rows {
+.notifications-screen .form-section[data-section="delivery"] fieldset.row-group .form-stack {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--space-5);
 }
@@ -49,7 +49,7 @@
 .notifications-screen .notifications-stored-in code { overflow-wrap: anywhere; }
 
 @media (max-width: 767px) {
-  .notifications-screen .sec[data-section="delivery"] fieldset.row-group .rows { grid-template-columns: minmax(0, 1fr); }
+  .notifications-screen .form-section[data-section="delivery"] fieldset.row-group .form-stack { grid-template-columns: minmax(0, 1fr); }
   .notifications-screen .notifications-this-device { align-items: stretch; }
   .notifications-screen .notifications-this-device .push-status { flex: 1 1 100%; }
   .notifications-screen .notifications-this-device .notifications-action,

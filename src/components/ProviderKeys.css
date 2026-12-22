@@ -20,7 +20,7 @@
   margin: 0;
   min-width: 0;
 }
-.accounts-panel .fold-group > .legend { width: 100%; padding: 0; margin: 0; }
+.accounts-panel .fold-group > .form-legend { width: 100%; padding: 0; margin: 0; }
 .accounts-panel .fold-summary.group-fold {
   display: flex;
   align-items: center;
@@ -55,7 +55,7 @@
 }
 .accounts-panel .fold-body { padding: var(--space-2) 0 var(--space-4) 26px; display: grid; gap: var(--space-4); }
 .accounts-panel .fold-body[hidden] { display: none; }
-.accounts-panel .fold-body > .rows { display: grid; gap: var(--space-4); }
+.accounts-panel .fold-body > .form-stack { display: grid; gap: var(--space-4); }
 .accounts-part-body { display: grid; gap: var(--space-4); }
 
 @media (max-width: 767px) {

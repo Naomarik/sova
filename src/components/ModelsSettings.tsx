@@ -92,7 +92,7 @@ const accountOf = (source: ModelsSource, provider: string): string | undefined =
 function SwitchCell(props: { field: unknown }) {
   const why = () => (props.field as { disabled(): string | null }).disabled() ?? undefined;
   return (
-    <div class="set-row-control models-cell" title={why()}>
+    <div class="form-row-control models-cell" title={why()}>
       <SwitchRow field={props.field as never} />
     </div>
   );
@@ -141,7 +141,7 @@ function OllamaCheck(props: { source: ModelsSource; status: ModelCheckStatus }) 
       <span class="models-check-line" data-item="models.ollama-check" aria-live="polite">
         {line()}
       </span>
-      <span class="set-actions" data-item="models.check-ollama">
+      <span class="form-actions" data-item="models.check-ollama">
         <ButtonRow
           size="sm"
           action={props.source.ollamaAction()}
@@ -189,7 +189,7 @@ function FireworksCheck(props: { source: ModelsSource }) {
       <Show
         when={tryAgain()}
         fallback={
-          <span class="set-actions" data-item="models.check-fireworks">
+          <span class="form-actions" data-item="models.check-fireworks">
             <ButtonRow
               size="sm"
               action={c.fireworksAction()}
@@ -198,7 +198,7 @@ function FireworksCheck(props: { source: ModelsSource }) {
           </span>
         }
       >
-        <span class="set-actions" data-item="models.check-fireworks#try-again">
+        <span class="form-actions" data-item="models.check-fireworks#try-again">
           {/* View-only local button (Kit item 88): reads Fireworks' last check again. */}
           <button type="button" class="button button-sm" data-local="Try Again" onClick={() => void c.refreshFireworks()}>
             Try Again
@@ -370,7 +370,7 @@ function ProvidersEditor(props: {
 
   return (
     <Show when={!policyFailed()}>
-      <div class="set-stack models-editor">
+      <div class="form-stack models-editor">
         <span class="field-label visually-hidden" data-item="models.request-limits" aria-busy={rowBusy(lf as never) ? "true" : undefined}>
           At once
         </span>
@@ -411,9 +411,9 @@ function ProvidersEditor(props: {
             <div data-item="models.list">
               <Show
                 when={matching().length > 0}
-                fallback={<p class="set-empty">0 models match “{source.query().trim()}”.</p>}
+                fallback={<p class="form-empty">0 models match “{source.query().trim()}”.</p>}
               >
-                <ul class="set-list models-list">
+                <ul class="form-list models-list">
                   <For each={matching()}>
                     {(group) => {
                       const account = () => accountOf(source, group.provider);
@@ -447,7 +447,7 @@ function ProvidersEditor(props: {
                             </Show>
                             <SwitchCell field={providerOff(group.provider)} />
                             <SwitchCell field={subagentProvider(group.provider)} />
-                            <div class="set-row-control models-cell" data-item="models.request-limits">
+                            <div class="form-row-control models-cell" data-item="models.request-limits">
                               <span class="field-label visually-hidden">At once</span>
                               <NumberRow
                                 field={props.part("models.request-limits", limitPartSpec(group.provider) as never) as never}
@@ -563,7 +563,7 @@ function SearchView(props: { source: ModelsSource; ctx: ViewContext }) {
           </p>
         </Show>
         <Show when={counts().empty}>
-          <p class="set-empty" data-item="frame:models#empty">
+          <p class="form-empty" data-item="frame:models#empty">
             0 models match “{props.source.query().trim()}”.
           </p>
         </Show>

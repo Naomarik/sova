@@ -100,11 +100,11 @@ function InstructionsFold(props: { form: FormBinding<any>; teamRole: "coordinato
 function ReadOnlyTeam(props: { teams: TeamsSetting; teamRole: "coordinator" | "monitor" }) {
   const t = () => props.teams;
   const row = (label: string, value: JSX.Element, wide = false) => (
-    <div class="set-row" classList={{ "set-row-wide": wide }}>
-      <div class="set-row-text">
-        <span class="set-row-label">{label}</span>
+    <div class="form-row" classList={{ "form-row-wide": wide }}>
+      <div class="form-row-text">
+        <span class="form-row-label">{label}</span>
       </div>
-      <div class="set-row-control set-row-value">{value}</div>
+      <div class="form-row-control form-row-value">{value}</div>
     </div>
   );
   const number = (f: TeamNumberField) => row(TEAM_RULES[f].label, String(teamNumber(t(), f) ?? ""));
@@ -168,7 +168,7 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
                 <TextRow field={part((l) => teamRolePart(l, props.teamRole)) as never} />
                 <TextRow field={part((l) => teamInstructionsPart(l, props.teamRole)) as never} copy={{ hint: `Added to the ${props.teamRole}'s standing instructions in every new team.` }} />
               </InstructionsFold>
-              <div class="set-actions">
+              <div class="form-actions">
                 <PartPickButton
                   field={form().field("profiles.helpers" as never) as never}
                   part="use-default-model"

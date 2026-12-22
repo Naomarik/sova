@@ -56,9 +56,9 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 .models-cell :is(.row-why, .field-label, .row-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .models-cell > .row-number,
 .models-cell .input { width: 100%; }
-.settings-modal .models-cell .set-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; }
-.models-cell .set-row-text { align-items: center; padding: 0; text-align: center; }
-.models-cell .set-row-text:has(.row-changed, .field-error) { padding-top: var(--space-1); }
+.settings-modal .models-cell .form-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; }
+.models-cell .form-row-text { align-items: center; padding: 0; text-align: center; }
+.models-cell .form-row-text:has(.row-changed, .field-error) { padding-top: var(--space-1); }
 
 /* Opened: its check, then its models, their names on the provider's own. */
 .models-body { padding-bottom: var(--space-2); }
@@ -78,7 +78,7 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 
 .models-skeleton { display: grid; gap: var(--space-2); }
 
-@container settings-panel (width < 480px) {
+@container form (width < 480px) {
   .models-editor { --models-columns: minmax(0, 1fr) repeat(3, 3.5rem); }
   .models-heads { font-size: var(--fs-micro); }
   .models-row { gap: var(--space-1); }

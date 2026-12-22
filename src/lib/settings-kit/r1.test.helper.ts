@@ -1471,7 +1471,7 @@ export function suffixProblems(page: Page<Screen>, out: string, viewText: (name:
 }
 
 /**
- * Item 75: a section's head reset (`Section.reset`) is drawn inside that section's head (`.sec-head`), by the screen's
+ * Item 75: a section's head reset (`Section.reset`) is drawn inside that section's head (`.form-head`), by the screen's
  * reset drawer, with its part's parity mark (when given) and its label; a missing button or one outside the head is
  * red. A section not drawn in this render (hidden by a condition) is checked in its own state.
  */
@@ -1482,7 +1482,7 @@ export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: st
     if (!r) continue;
     const el = elementsByAttribute(out, "data-section", sec.id)[0];
     if (!el) continue;
-    const at = el.indexOf('<div class="sec-head">');
+    const at = el.indexOf('<div class="form-head">');
     const head = at < 0 ? "" : (elementAt(el, at) ?? "");
     if (!head) {
       problems.push(`${sec.id}: a section with a head reset draws no section head`);
@@ -3067,7 +3067,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     // nothing moves when the read lands; it is empty once read.
     for (const [state, out] of [["reading", readingOut], ["read", ready], ["read failed", readFailed], ["save failed", saveFailed], ["saving", saving], ...partialStates.map((p) => ["saved in part", p.out] as const)] as const) {
       check(out.split(`id="${lineId}"`).length - 1 === 1, `${screen}: the page's reading line isn't drawn once when ${state}`);
-      const head = /<section\b[^>]*>\s*(<div class="sec-head">)/.exec(out);
+      const head = /<section\b[^>]*>\s*(<div class="form-head">)/.exec(out);
       if (!head) {
         failures.push(`${screen}: the first section has no head when ${state}`);
         continue;

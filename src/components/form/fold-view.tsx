@@ -104,13 +104,13 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   const mounted = (): boolean => isOpen() || seen();
   const slug = props.id.replace(/[^\w-]/g, "-");
   const bodyId = `fold-${screen}-${slug}`;
-  const where = <span class="sec-scope scope" data-when="">{props.where}</span>;
+  const where = <span class="settings-scope" data-when="">{props.where}</span>;
   const title = (): JSX.Element => (
     <Show
       when={props.section?.title}
       fallback={
         <>
-          <span class={`legend${props.group?.legend === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${slug}-legend`}>
+          <span class={`form-legend${props.group?.legend === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${slug}-legend`}>
             {props.group?.legend}
           </span>
           {where}
@@ -119,7 +119,7 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
     >
       {(t) => (
         <>
-          <span class={`sec-title${t() === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.sectionId}-title`} data-item={`frame:${screen}#section-${props.sectionId}`} tabindex="-1">
+          <span class={`form-title${t() === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.sectionId}-title`} data-item={`frame:${screen}#section-${props.sectionId}`} tabindex="-1">
             {t()}
             {props.section?.suffix !== undefined ? (viewOf(props.section.suffix) as unknown as JSX.Element) : null}
           </span>
@@ -163,14 +163,14 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   );
   if (props.kind === "section") {
     return (
-      <section class="sec" data-section={props.sectionId} id={`settings-${screen}-${props.sectionId}`} aria-labelledby={props.section?.title ? `settings-${screen}-${props.sectionId}-title` : undefined}>
-        <div class="sec-head">
+      <section class="form-section" data-section={props.sectionId} id={`settings-${screen}-${props.sectionId}`} aria-labelledby={props.section?.title ? `settings-${screen}-${props.sectionId}-title` : undefined}>
+        <div class="form-head">
           {summary("sec-fold")}
           {props.head?.() as unknown as JSX.Element}
         </div>
         {mounted() ? (
           <div class="fold-body" id={bodyId} hidden={!isOpen()}>
-            {content(<div class="sec-body stack-5">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
+            {content(<div class="form-body stack-5">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
           </div>
         ) : null}
       </section>
@@ -178,10 +178,10 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   }
   return (
     <fieldset class="field row-group fold-group" data-fold-group={props.id}>
-      <legend class="legend">{summary("group-fold")}</legend>
+      <legend class="form-legend">{summary("group-fold")}</legend>
       {mounted() ? (
         <div class="fold-body" id={bodyId} hidden={!isOpen()}>
-          {content(<div class="rows">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
+          {content(<div class="form-stack">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
         </div>
       ) : null}
     </fieldset>

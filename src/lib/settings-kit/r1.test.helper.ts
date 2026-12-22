@@ -1737,7 +1737,7 @@ type OptionWords = { label?: string; hint?: string; part?: string };
 type ChoiceCopy = {
   choices?: Record<string, OptionWords | undefined>;
   choicesFrom?: string;
-  none?: { form?: "cards" | "select"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
+  none?: { form: "select"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
   as?: string;
   hint?: string;
 };
@@ -1748,7 +1748,7 @@ type ChoiceCopy = {
  * 9: `copy.none { form: "switch" }`) draws no cards: its `<id>#none` toggle's own accessible name is its label, and it
  * is no choice card for the radio count. A row drawn inside an editor (item 97) is not a page row: its cards are the
  * `label.choice` elements inside that editor's drawn region (`data-editor="<name>"`) marked `<id>#<part>` for a
- * setting the editor declares (a choice row's cards, a model row's copy.none cards, a composite's CompositeChoice
+ * setting the editor declares (a choice row's cards, a composite's CompositeChoice
  * option labels); a radio of a setting the editor doesn't declare, or outside its region, is still outside. Each
  * problem is one line.
  */
@@ -1842,7 +1842,7 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
       continue;
     }
     if (d.kind === "model" && none?.form === "switch") {
-      // A switch-form none draws no None / A model cards: its toggle is named by the switch's label.
+      // A switch-form none: its toggle is named by the switch's label.
       const toggle = elementsOf(ready, `${it.row}#none`)[0];
       if (!toggle) continue;
       const input = /<input\b[^>]*type="checkbox"[^>]*>/.exec(toggle)?.[0] ?? "";
@@ -1854,17 +1854,17 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
       if (name !== none.label) problems.push(`${it.row}#none: named "${name}", not "${none.label}"`);
       continue;
     }
-    // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
+    // A choice's cards: every radio is one of these. A model row's None / A model (copy.none) is a select.
     const expected: [string, OptionWords | undefined][] =
       d.kind === "choice"
         ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
-        : d.kind === "model" && none && none.form !== "switch"
+        : d.kind === "model" && none?.form === "select"
           ? [
               ["none", none.none],
               ["model", none.some],
             ]
           : [];
-    if (d.kind === "choice" && copy?.as === "select") {
+    if ((d.kind === "choice" && copy?.as === "select") || (d.kind === "model" && none?.form === "select")) {
       // Item 24: a select row's choices are <option>s marked `<id>#<key>` labelled by the page's OptionCopy.label;
       // the chosen option's hint (else the row's static hint) is drawn under the box.
       const rowEl = elementsOf(ready, it.row as string)[0] ?? "";
@@ -1880,7 +1880,7 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
         if (label !== (words?.label ?? key)) problems.push(`${it.row}#${key}: option says "${label}", not "${words?.label ?? key}"`);
         if (/\sselected(?:=""|\s|>)/.test(option.slice(0, option.indexOf(">")))) chosen.push([key, words]);
       }
-      const hintText = chosen.length === 1 ? (chosen[0]![1]?.hint ?? copy.hint ?? "") : (copy.hint ?? "");
+      const hintText = chosen.length === 1 ? (chosen[0]![1]?.hint ?? copy?.hint ?? "") : (copy?.hint ?? "");
       if (hintText && !textOf(rowEl).includes(hintText)) problems.push(`${it.row}: a select row doesn't draw its chosen hint "${hintText}"`);
       continue;
     }

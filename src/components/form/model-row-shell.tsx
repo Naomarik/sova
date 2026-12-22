@@ -103,7 +103,7 @@ export interface ModelRowProps<T> extends RowProps<T> {
   retryOptions?: () => void;
 }
 
-/** A model row's "none" head (switch or cards), as its own module (model-none.tsx) draws it. */
+/** A model row's "none" head (switch or select), as its own module (model-none.tsx) draws it. */
 export interface NoneHeadProps {
   field: RowProps<any>["field"];
   id: string;
@@ -121,7 +121,7 @@ export interface NoneHeadProps {
 
 /** What a row that may hold none hands ModelRowShell as its `none` prop (model-none.tsx NONE_SUPPORT). */
 export interface NoneSupport {
-  /** Draws the row's none switch or cards above the picker. */
+  /** Draws the row's none switch or select above the picker. */
   Head: (props: NoneHeadProps) => JSX.Element;
   /** Choosing "none" or "some" (chooseNone in model-none.tsx). */
   choose(field: RowProps<any>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void, seed?: unknown): void;
@@ -169,7 +169,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
   const fid = `setting-${id}`;
   const copy = () => props.copy as RowCopy<T> | undefined;
   const none = copy()?.none;
-  // Items 163/169: a none seed (switch or cards form) stages a worker choice { backend, model, effort }; it is refused
+  // Items 163/169: a none seed (switch or select form) stages a worker choice { backend, model, effort }; it is refused
   // on another picker at render.
   if (none?.seed !== undefined && props.kind !== "worker") throw new Error(`settings kit: ${id} names a none seed but is a ${props.kind} row: a seed is for a worker picker`);
   const [choosing, setChoosing] = createSignal(props.startChoosing === true);
@@ -191,7 +191,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
   // hidden, matching master (no fallback control before the read lands: SummarizerSettings.tsx:139,154;
   // SessionTitleSettings.tsx:99,147).
   const on = () => (value() !== undefined && value() !== null) || choosing();
-  // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or cards) and
+  // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or select) and
   // NO picker, as master draws no fallback control before its read lands.
   const showPicker = () => (none === undefined || (field.form.loaded() && on())) && !props.hidePicker;
   const choose = (which: "none" | "some") => {

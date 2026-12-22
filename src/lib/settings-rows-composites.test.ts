@@ -36,6 +36,8 @@ const selectOf = (d: ReturnType<typeof domOf>, id: string) => {
 };
 const optionsOf = (d: ReturnType<typeof domOf>, id: string) => d.options(selectOf(d, id));
 const optionOf = (d: ReturnType<typeof domOf>, id: string, value: string) => optionsOf(d, id).find((o) => o.value === value);
+/** A row's None / A model select: its words in order, and which is picked. */
+const noneWords = (d: ReturnType<typeof domOf>, id: string) => optionsOf(d, `setting-${id}-none`).map((o) => [o.text, o.selected]);
 
 // ---- model-row catalogues ---------------------------------------------------------------------------------------
 const MODELS_A: ModelInfo[] = [
@@ -251,7 +253,7 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     none: { form: "switch" as const, label: "Fallback", offLine: "No fallback: when the primary can't run, summaries wait until it can." },
   };
 
-  test("item 170/170b: until the read lands a none row draws NO none control (no switch or cards) and NO picker; it draws the read value once the read lands", async () => {
+  test("item 170/170b: until the read lands a none row draws NO none control (no switch or select) and NO picker; it draws the read value once the read lands", async () => {
     let release!: (read: { values: Record<string, unknown> }) => void;
     const spec: FormSpec<any> = {
       screen: "summaries",
@@ -264,13 +266,12 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
     const loading = form.load();
     const switchCopyReading = { picker: "worker" as const, none: { form: "switch" as const, label: "Fallback", offLine: "No fallback." } };
-    const cardsCopy = { picker: "worker" as const, none: { none: { label: "None" }, some: { label: "A model" } } };
-    for (const [name, copy] of [["switch", switchCopyReading], ["cards", cardsCopy]] as const) {
+    const selectCopy = { picker: "worker" as const, none: { form: "select" as const, none: { label: "None" }, some: { label: "A model" } } };
+    for (const [name, copy] of [["switch", switchCopyReading], ["select", selectCopy]] as const) {
       const reading = domOf(() => modelRow.ModelRow({ field: form.field("summaries.titles-fallback" as never), copy }));
       assert.equal(reading.byAttr("aria-busy", "true").length, 1, `${name}: the row is busy while its form reads`);
       assert.equal(reading.text(reading.legend(reading.mark("summaries.titles-fallback", "fieldset"))!), "Fallback", `${name}: the row's label may stay while reading`);
-      assert.equal(reading.byAttr("type", "checkbox").length, 0, `${name}: NO none control (switch or cards) before the read lands`);
-      assert.equal(reading.byAttr("type", "radio").length, 0, `${name}: NO none control before the read lands`);
+      assert.equal(reading.byAttr("type", "checkbox").length, 0, `${name}: NO none control before the read lands`);
       assert.equal(reading.role("switch").length, 0);
       assert.equal(reading.byMark("summaries.titles-fallback#none").length, 0, `${name}: no none control is marked`);
       assert.equal(reading.byMark("summaries.titles-fallback#model").length, 0, `${name}: no picker before the read lands`);
@@ -284,12 +285,9 @@ describe("model row: a setting that may hold none (copy.none)", () => {
     assert.equal(loaded.attr(sw2, "type"), "checkbox");
     assert.equal(loaded.checked(sw2), true, "once read, a held model shows the switch on");
     assert.equal(loaded.byMark("summaries.titles-fallback#model").length, 1, "and the picker is drawn");
-    const loadedCards = domOf(() => modelRow.ModelRow({ field, copy: cardsCopy }));
-    assert.ok(loadedCards.role("radiogroup").length >= 1, "once read, the cards form draws its cards");
-    assert.equal(loadedCards.checked(loadedCards.one("input", loadedCards.mark("summaries.titles-fallback#model", "label"))), true, "the held model checks A model");
-    assert.equal(loadedCards.checked(loadedCards.one("input", loadedCards.mark("summaries.titles-fallback#none", "label"))), false);
-    assert.ok(loadedCards.byMark("summaries.titles-fallback#model").length >= 1, "and its picker is drawn");
-    assert.ok(loadedCards.byTag("select").length === 3, "the worker picker's three selects are drawn");
+    const loadedSelect = domOf(() => modelRow.ModelRow({ field, copy: selectCopy }));
+    assert.deepEqual(noneWords(loadedSelect, "summaries.titles-fallback"), [["None", false], ["A model", true]], "once read, the held model picks A model");
+    assert.equal(loadedSelect.byTag("select").length, 4, "the worker picker's three selects are drawn under it");
   });
 
   test("item 164: copy.hideLabel draws a model row's legend visually hidden for its name, so the none switch label is the one visible name; left out, the legend shows", async () => {
@@ -375,37 +373,13 @@ describe("model row: a setting that may hold none (copy.none)", () => {
       () => modelRow.ModelRow({ field, copy: { picker: "ref", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: { backend: "pi" } } } }),
       /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
     );
-    // Item 169: the cards none carries the same seed and refuses another picker too.
+    // Item 169: the select none carries the same seed and refuses another picker too.
     assert.throws(
-      () => modelRow.ModelRow({ field, copy: { picker: "ref", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "pi" } } } }),
+      () => modelRow.ModelRow({ field, copy: { picker: "ref", none: { form: "select", none: { label: "None" }, some: { label: "A model" }, seed: { backend: "pi" } } } }),
       /memory\.fallback names a none seed but is a ref row: a seed is for a worker picker/,
     );
   });
 
-  test("none cards holding none: None (#none) and A model (#model) cards, None checked and the picker hidden", async () => {
-    const field = await bindForTest("decisions.fallback", { stored: null });
-    const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } } }));
-    const group = d.role("radiogroup");
-    assert.equal(group.length, 1);
-    assert.equal(d.aria(group[0]!, "label"), "Fallback model");
-    const none = d.one("input", d.mark("decisions.fallback#none", "label"));
-    const some = d.one("input", d.mark("decisions.fallback#model", "label"));
-    assert.equal(d.attr(none, "type"), "radio");
-    assert.equal(d.checked(none), true);
-    assert.equal(d.checked(some), false);
-    assert.ok(d.text(d.mark("decisions.fallback#none", "label")).includes("None"));
-    assert.ok(d.text(d.mark("decisions.fallback#model", "label")).includes("A model"));
-    assert.equal(d.byTag("select").length, 0);
-  });
-
-  test("none cards holding a model: A model is checked and the picker shows under its mark", async () => {
-    const field = await bindForTest("decisions.fallback", { stored: sonnet });
-    const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } } }));
-    assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#model", "label"))), true);
-    assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#none", "label"))), false);
-    const model = d.mark("decisions.fallback#model", "div");
-    assert.ok(d.byTag("select", model).some((s) => d.attr(s, "id") === "setting-decisions.fallback-backend"));
-  });
 });
 
 describe("model row: ref picker (a model ref over the model list)", () => {
@@ -497,36 +471,24 @@ describe("model row: its fieldset, legend and picker grid as drawn", () => {
 
 describe("model row: none, unchecked and refused (item 14)", () => {
   beforeEach(seedModel);
-  const NONE = { none: { label: "None", hint: "No fallback: Jev alone checks." }, some: { label: "A model", hint: "A model answers when Jev can't." } };
+  const NONE = { form: "select" as const, none: { label: "None" }, some: { label: "A model" } };
 
-  test("none with the value null: the two cards None and A model are drawn before the picker (None checked) and the picker stays hidden", async () => {
+  test("none with the value null: one select on the row's line, named by the row, None picked before A model; the picker stays hidden", async () => {
     const field = await bindForTest("decisions.fallback", { stored: null });
     const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", none: NONE } }));
-    const noneCard = d.mark("decisions.fallback#none", "label");
-    const someCard = d.mark("decisions.fallback#model", "label");
-    const none = d.one("input", noneCard);
-    assert.equal(d.attr(none, "type"), "radio");
-    assert.equal(d.attr(none, "name"), "setting-decisions.fallback-none");
-    assert.equal(d.checked(none), true);
-    assert.equal(d.attr(none, "aria-labelledby"), "setting-decisions.fallback-none-title");
-    assert.equal(d.text(d.byId("setting-decisions.fallback-none-title")!), "None");
-    assert.equal(d.text(d.byId("setting-decisions.fallback-none-desc")!), "No fallback: Jev alone checks.");
-    const some = d.one("input", someCard);
-    assert.equal(d.checked(some), false);
-    assert.equal(d.attr(some, "aria-labelledby"), "setting-decisions.fallback-some-title");
-    assert.equal(d.text(d.byId("setting-decisions.fallback-some-title")!), "A model");
-    assert.equal(d.byAttr("data-disabled", "true").length, 0, "cards are on while the row is enabled");
-    assert.equal(d.byTag("select").length, 0, "the picker is hidden while the value is none");
-    const labels = d.byTag("label");
-    assert.ok(labels.indexOf(noneCard) < labels.indexOf(someCard), "None first, then A model");
+    assert.deepEqual(noneWords(d, "decisions.fallback"), [["None", true], ["A model", false]]);
+    assert.equal(d.labelText(selectOf(d, "setting-decisions.fallback-none")), "Fallback model");
+    assert.equal(d.byMark("decisions.fallback#none", "option").length, 1);
+    assert.equal(d.byMark("decisions.fallback#model", "option").length, 1);
+    assert.equal(d.disabled(selectOf(d, "setting-decisions.fallback-none")), false);
+    assert.equal(d.byTag("select").length, 1, "the picker is hidden while the value is none");
   });
 
-  test("startChoosing opens the picker with nothing picked (value stays null, form clean): A model checked, the placeholders showing and Effort off", async () => {
+  test("startChoosing opens the picker with nothing picked (value stays null, form clean): A model picked, the placeholders showing and Effort off", async () => {
     const field = await bindForTest("decisions.fallback", { stored: null });
     const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", none: NONE }, startChoosing: true }));
-    assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#model", "label"))), true);
-    assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#none", "label"))), false);
-    assert.equal(d.byTag("select").length, 3, "the picker is drawn");
+    assert.deepEqual(noneWords(d, "decisions.fallback"), [["None", false], ["A model", true]]);
+    assert.equal(d.byTag("select").length, 4, "the picker is drawn");
     const firstModel = optionsOf(d, "setting-decisions.fallback-model")[0]!;
     assert.deepEqual([firstModel.value, firstModel.text, firstModel.selected, firstModel.disabled], ["", "Choose a model", true, true]);
     assert.equal(d.disabled(selectOf(d, "setting-decisions.fallback-effort")), true);
@@ -534,31 +496,18 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     assert.equal(field.dirty(), false, "a model row's start-choosing state is not an edit");
   });
 
-  test("none with a model chosen: the picker shows and A model is the checked card", async () => {
+  test("none with a model chosen: the picker shows and A model is picked", async () => {
     const field = await bindForTest("decisions.fallback", { stored: sonnet });
     const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker", none: NONE } }));
-    assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#model", "label"))), true);
-    assert.equal(d.checked(d.one("input", d.mark("decisions.fallback#none", "label"))), false);
-    assert.equal(d.byTag("select").length, 3);
+    assert.deepEqual(noneWords(d, "decisions.fallback"), [["None", false], ["A model", true]]);
+    assert.equal(d.byTag("select").length, 4);
     assert.ok(d.byId("setting-decisions.fallback-backend"));
     const pickedModel = optionOf(d, "setting-decisions.fallback-model", "claude-sonnet-5-5")!;
     assert.deepEqual([pickedModel.selected, pickedModel.text], [true, "Claude Sonnet 5.5"]);
-    // Disabled with why: the cards are marked disabled with the selects.
+    // Disabled with why: None / A model is off with the picker's selects.
     const off = await bindForTest("decisions.fallback", { stored: sonnet }, { disabled: () => "Saving…" });
     const offD = domOf(() => modelRow.ModelRow({ field: off, copy: { picker: "worker", none: NONE } }));
-    const radios = offD.byAttr("type", "radio");
-    assert.equal(radios.length, 2);
-    assert.ok(radios.every((r) => offD.disabled(r)), "the cards are disabled with the selects");
-  });
-
-  test("OptionCopy.part names a card's mark: <id>#<part> overrides #none and #model", async () => {
-    const field = await bindForTest("decisions.fallback", { stored: null });
-    const copy = { picker: "worker" as const, none: { none: { label: "None", part: "off" }, some: { label: "A model", part: "on" } } };
-    const d = domOf(() => modelRow.ModelRow({ field, copy }));
-    assert.equal(d.byMark("decisions.fallback#off", "label").length, 1, "the None card under #off");
-    assert.equal(d.byMark("decisions.fallback#on", "label").length, 1, "the A model card under #on");
-    assert.equal(d.byMark("decisions.fallback#none").length, 0);
-    assert.equal(d.byMark("decisions.fallback#model", "label").length, 0);
+    assert.ok(offD.byTag("select").every((sel) => offD.disabled(sel)));
   });
 
   test("unchecked: the warn banner under <id>#options-unchecked with its title, body and retry, only while the options list failed and the value isn't none", async () => {

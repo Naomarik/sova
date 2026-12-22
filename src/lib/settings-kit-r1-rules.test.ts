@@ -892,7 +892,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
   );
 });
 
-test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model cards", () => {
+test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model", () => {
   const page = {
     screen: "summaries",
     sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: …" } } }] }],
@@ -905,16 +905,15 @@ test("item 106: a model row's switch-form none checks the #none toggle's name, n
   assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback", false)), ["summaries.titles-fallback#none: draws no switch"]);
   // A radio still must be a named choice card: the switch is no card for it.
   assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback") + `<input type="radio" name="x" />`), ["summaries: a radio drawn outside a choice card the page names"]);
-  // Cards-form none is still checked: each card's radio named by its title and described by its hint.
-  const cardsPage = {
+  // A select-form none is still checked: each word is an option marked and named as the page says.
+  const selectPage = {
     screen: "summaries",
-    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { none: { label: "None", hint: "No fallback." }, some: { label: "A model", hint: "Pick one." } } } }] }],
+    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "select", none: { label: "None" }, some: { label: "A model" } } } }] }],
   };
-  const card = (key: string, label: string, hint: string) =>
-    `<label class="choice" data-item="summaries.titles-fallback#${key}"><input type="radio" aria-labelledby="setting-summaries.titles-fallback-${key}-title" aria-describedby="setting-summaries.titles-fallback-${key}-desc" /><span class="choice-title" id="setting-summaries.titles-fallback-${key}-title">${label}</span><span class="choice-desc" id="setting-summaries.titles-fallback-${key}-desc">${hint}</span></label>`;
-  const cards = card("none", "None", "No fallback.") + card("model", "A model", "Pick one.");
-  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, cards), []);
-  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, card("none", "No model", "No fallback.") + card("model", "A model", "Pick one.")), ['summaries.titles-fallback#none: named "No model", not "None"']);
+  const select = (none: string) =>
+    `<fieldset data-item="summaries.titles-fallback"><select><option value="none" data-item="summaries.titles-fallback#none" selected>${none}</option><option value="some" data-item="summaries.titles-fallback#model">A model</option></select></fieldset>`;
+  assert.deepEqual(choiceCardProblems("summaries", selectPage as never, select("None")), []);
+  assert.deepEqual(choiceCardProblems("summaries", selectPage as never, select("No model")), ['summaries.titles-fallback#none: option says "No model", not "None"']);
   // A choice row's cards are still checked: a wrong sentence is red.
   const choicePage = {
     screen: "alignment",
@@ -931,7 +930,7 @@ test("item 106: a model row's switch-form none checks the #none toggle's name, n
   ]);
 });
 
-test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (ModelRow none cards, choice cards, CompositeChoice option labels), and only there", () => {
+test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (choice cards, CompositeChoice option labels), and only there", () => {
   const card = (mark: string, label: string) => {
     const dom = mark.replace(/[^a-z0-9]/gi, "-");
     return `<label class="choice" data-item="${mark}"><input type="radio" name="choice" aria-labelledby="${dom}-title" aria-describedby="${dom}-desc" /><span class="toggle-box" aria-hidden="true" /><span class="choice-text"><span class="choice-title" id="${dom}-title">${label}</span><span class="choice-desc" id="${dom}-desc">A line.</span></span></label>`;
@@ -947,9 +946,7 @@ test("item 97: radios inside an editor's declared settings' rows are counted as 
   const pausePage = { screen: "outreach", sections: [{ id: "pause", items: [{ editor: "pause", settings: ["outreach.paused"] }] }] };
   assert.deepEqual(choiceCardProblems("outreach", pausePage as never, editor("pause", card("outreach.sender#off", "Off"))), ["outreach: a radio drawn outside a choice card the page names"]);
   assert.deepEqual(choiceCardProblems("outreach", senderPage as never, card("outreach.sender#off", "Off")), ["outreach: a radio drawn outside a choice card the page names"]);
-  // (a) A ModelRow's copy.none cards inside an editor (Decisions' fallback editor draws its model row), and a choice row's cards.
-  const modelPage = { screen: "decisions", sections: [{ id: "fallback", items: [{ editor: "fallback", settings: ["decisions.fallback"] }] }] };
-  assert.deepEqual(choiceCardProblems("decisions", modelPage as never, editor("fallback", card("decisions.fallback#none", "None") + card("decisions.fallback#model", "A model"))), []);
+  // (a) A choice row's cards inside an editor.
   const choicePage = { screen: "alignment", sections: [{ id: "all", items: [{ editor: "eagerness", settings: ["alignment.eagerness"] }] }] };
   assert.deepEqual(choiceCardProblems("alignment", choicePage as never, editor("eagerness", card("alignment.eagerness#eager", "Eager") + card("alignment.eagerness#careful", "Careful"))), []);
 });

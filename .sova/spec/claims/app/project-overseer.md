@@ -264,7 +264,7 @@ user row.
   and its refusals and history lines use that label; the overseer's column keeps "Start, offer
   and close gatherings".
 - **Always allowed, in both columns, and never braked:** reading the project and its sessions,
-  keeping notes, filing ideas and gaps, asking with a card, planning a gathering for later, sorting
+  keeping notes, filing ideas and gaps, asking with a card, renaming the project's coding sessions, planning a gathering for later, sorting
   decisions into drafts (the reconciler), writing requirements into a spec draft, cancelling a held
   act, stopping a running copy, taking a share link back and asking the operator to deploy
   (`deploy.request`) or to release (`release.request`). **The operator's only, ever:** the to-do list, a free set-state, deleting a file
@@ -487,6 +487,22 @@ user row.
   §app.project-services/deploy-callers). Of the release verbs it carries only `release.status`,
   `release.logs`, `release.request` (always allowed), and `release.start` and `release.publish`, which
   run only as the project's release act (`release/run`, power `release`, held, §app.release/power).
+- **Renaming its coding sessions.** `sova_rename_session {session, title}` renames one of the sessions
+  `sova_send` reaches (the project's coding sessions, wherever their worktree is, and ordinary sessions
+  whose folder is inside the project root), in Sova's list only, as the route's rename does: the
+  session's file, branch and work are untouched. The title is cleaned as the store keeps it (trimmed,
+  one line, 1–`SESSION_TITLE_MAX` characters, no control characters) and recorded as the overseer's
+  (`overseer`, §app.session-list/session-titles), so the automatic namer never replaces it; an empty
+  title puts the session's own title back. Its description asks for a short label (2–5 words, at most
+  36 characters reads best). It is refused, renaming nothing, for anything else: a session not listed
+  as above ("No coding session "{what was given}" in this project: pass an id sova_list_sessions
+  lists."), a gathering session ("That session is not a coding session: its participants see its
+  name. Nothing was renamed."), a chat whose name Sova fixes (its fixed-name refusal, then "Nothing
+  was renamed.", §app.session-list/fixed-names), and a title the store won't keep ("A title is
+  1–80 characters with no control characters. Nothing was renamed."). Each rename is logged in its
+  activity with its new name. The title a coding session gets when it starts it with
+  `sova_create_session`'s `title` is recorded as the overseer's too; a title the operator gives a
+  start (Start Coding Session, New Coding Session) stays theirs (`user`).
 - `sova_promote` asks the reconciler as the overseer (`by: "overseer"`): a decision made outside its
   author's decision area (they don't own that area, §app.requirements/promotion: neither its
   roster owner nor, for an area no one owns, the main stakeholder) is refused for it in every turn,
@@ -503,7 +519,7 @@ user row.
   start. Always: `sova_note`, `sova_card`, `sova_settings` (get, reference, propose, withdraw: it prepares
   settings changes, applying a card is the operator's, §app.project-overseer/settings), `sova_idea`, `sova_decide` (a deliberate decision of its own,
   an abstention included, recorded in the history and changing no statechart,
-  §app.org-history/negatives), `sova_reconcile`, `sova_hold` (cancel). `gather`: `sova_start_gathering` (one active roster
+  §app.org-history/negatives), `sova_reconcile`, `sova_hold` (cancel), `sova_rename_session` (above). `gather`: `sova_start_gathering` (one active roster
   person, or the operator), `sova_offer` (two or more), `sova_close_gathering`. `ownerUpdates`:
   `sova_owner_update` (an update on the owner page, §app.owner-page/updates). `whatsapp`:
   `sova_send_to_person` (a WhatsApp message to a roster person — their gathering link, a preview

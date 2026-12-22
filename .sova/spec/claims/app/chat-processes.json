@@ -325,7 +325,8 @@
       "server/chat-runtime/host.test.ts",
       "server/tours/tools.ts",
       "server/project-services/worker-verbs.test.ts",
-      "server/background-jobs-request.ts"
+      "server/background-jobs-request.ts",
+      "server/chat-rename-tool.ts"
     ],
     "requires": [
       "§app/chat-processes",
@@ -334,9 +335,9 @@
       "§app/tours"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T10:59Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#8ffa61c9"
+      "by": "user",
+      "at": "2026-12-16T14:30Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#d05e2b20"
     },
     "evidence": "verified"
   },

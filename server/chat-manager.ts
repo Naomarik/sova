@@ -1401,7 +1401,8 @@ class ChatSession {
   /** The browser messages waiting behind a model switch or a rewind still under way, in arrival
       order (§chat.transcript/send-while-starting); null when none is. */
   private behind: Promise<void> | null = null;
-  /** The person's turns, where the loadout tells them apart (SpecialLoadoutResult.attribution). */
+  /** The person's turns: an ordinary chat's (its served calls' `attended`/`own`), and a special loadout's that tells
+      them apart (SpecialLoadoutResult.attribution); null for a worker and any other special kind. */
   userTurns: UserTurns | null = null;
   /** Which keyed send each user message came from (§app.chat-processes/worker-instructions); watched on
       every session the runtime builds. */
@@ -1780,16 +1781,18 @@ class ChatSession {
     if (!isCompactionInProgress(err) || this.disposed) this.sendKeys.done(key);
   }
 
-  /** Hand a message to the SDK. Where the loadout tells the person's turns apart (the Overseer, a
-      project overseer), one the user sent from the UI (`origin` "client") is marked as it goes, so
+  /** Hand a message to the SDK. Where the chat tells the person's turns apart (an ordinary chat, the
+      Overseer, a project overseer), one the user sent from the UI (`origin` "client") is marked as it goes, so
       the turn it opens is known as theirs by identity, not text; a confirm card's click in the Overseer
       and in a project overseer (whose copy cards it approves, §app.overseer/copies). */
   private toSdk<T>(origin: QueueItem["origin"], send: () => T, confirm?: string, byOverseer = false): T {
+    if (origin !== "client") return send();
+    // A profile session with powers tells the user's own messages by identity too (its limits): its own
+    // tracker marks the same message as the chat's, each in its own async context.
+    const run = this.profileState?.run;
+    const marked = run ? () => run.turns.send(send) : send;
     // `byOverseer`: the global Overseer sent it (its message route): the operator's, but never their own message.
-    if (origin === "client" && this.userTurns) return this.userTurns.send(send, this.takesClicks ? confirm : undefined, { overseer: byOverseer });
-    // A profile session with powers tells the user's own messages by identity too (its limits).
-    if (origin === "client" && this.profileState?.run) return this.profileState.run.turns.send(send);
-    return send();
+    return this.userTurns ? this.userTurns.send(marked, this.takesClicks ? confirm : undefined, { overseer: byOverseer }) : marked();
   }
 
   /**
@@ -5295,7 +5298,9 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     // A loadout that loads no extension never registers the provider itself: it waits for the
     // runtime's own start, when this process started it (the server at boot; a chat's own process).
     if (spec?.loader.noExtensions && runtimeWarm) await runtimeWarm;
-    if (spec?.attribution) runs.turns ??= new UserTurns();
+    // The person's turns: a special loadout's that tells them apart, and every ordinary chat's, whose server-hosted calls
+    // carry them (rename_chat acts only in a turn the user's own message started). A worker returned above, with none.
+    if (spec?.attribution || !kind) runs.turns ??= new UserTurns();
     // The memory minor mode's engine (§chat/memory), bound to the chat that hosts this runtime.
     const memory = () => memoryExtension(() => (visHost.chat && !visHost.chat.disposed ? visHost.chat.memoryHost() : null));
     // A special loadout, built from its spec (server/chat-special.ts): its tools and file tools are the server's.
@@ -5462,6 +5467,12 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
           const run = profile.run;
           run.turns.watch(session);
           session.subscribe((event) => run.observe(event));
+        }
+        // An ordinary chat's own turns (a special loadout's are heard in hearRuns, below).
+        if (!special && runs.turns) {
+          const turns = runs.turns;
+          turns.watch(session);
+          session.subscribe((event) => void turns.observe(event));
         }
         // A special loadout hears its runs, and tells a message the user sent from every other by
         // the object it reaches the Agent as, from here: where its own watch was, so every listener

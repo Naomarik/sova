@@ -880,7 +880,7 @@ export function buildApp(deps: AppDeps) {
   // the .jsonl is never opened, let alone written — a session open in a TUI can be renamed here
   // without touching the file that TUI owns. `title: null` clears the override, and the derived
   // title (the first user message) comes back. `source` says who is setting it ("user", the default,
-  // or "overseer"); either way the title is explicit, and Sova's own namer never replaces it.
+  // "overseer", or "agent" for Undo's restore); either way the title is explicit, and Sova's own namer never replaces it.
   app.post("/api/sessions/title", async (c) => {
     let body: { path?: unknown; title?: unknown; source?: unknown };
     try {
@@ -892,8 +892,10 @@ export function buildApp(deps: AppDeps) {
     } catch {
       return c.json({ error: "Expected JSON body { path, title }" }, 400);
     }
-    if (body.source !== undefined && body.source !== "user" && body.source !== "overseer")
-      return c.json({ error: 'source must be "user" or "overseer" (or absent, for "user")' }, 400);
+    // "agent" is accepted only so Regenerate title's Undo can put back the name a chat's agent gave it (the agent
+    // itself renames through its own server-hosted tool, never this route).
+    if (body.source !== undefined && body.source !== "user" && body.source !== "overseer" && body.source !== "agent")
+      return c.json({ error: 'source must be "user", "overseer" or "agent" (or absent, for "user")' }, 400);
     const source: SessionTitleSource = body.source ?? "user";
     if (body.title !== null && typeof body.title !== "string") return c.json({ error: "title must be a string, or null to clear it" }, 400);
     const title = body.title === null ? null : cleanSessionTitle(body.title);

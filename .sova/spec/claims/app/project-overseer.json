@@ -42,10 +42,24 @@
       "§app.access/your-click"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-05T03:54Z",
-      "source": "pi-session:4ff7a076-864d-4370-9783-4c5b6119e95c#5bc9ed14"
-    }
+      "by": "user",
+      "at": "2026-12-16T14:25Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#d05e2b20"
+    },
+    "decisions": [
+      {
+        "id": "dec_03dd8f3f-62d0-4371-840d-9c94b5b64199",
+        "ask": "Should a project's overseer be able to rename its project's coding sessions after they start, and on its own or only when you ask?",
+        "chosenOption": "Yes, at any time, its project's sessions only",
+        "recommendation": "Yes, at any time, its project's sessions only",
+        "rationale": "It matches what the main Overseer already does, a rename is harmless and easy to reverse, and it is limited to sessions the overseer already manages. Recording its names as an overseer's fixes a small inaccuracy either way.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T14:17:18.599Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Yes, at any time, its project's sessions only"
+      }
+    ]
   },
   "§app.project-overseer/coding-mode": {
     "kind": "behavior",
@@ -1055,9 +1069,9 @@
       "§app.organizations/field-authority"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-16T14:25Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#d05e2b20"
     }
   },
   "§app.project-overseer/watch-loop": {

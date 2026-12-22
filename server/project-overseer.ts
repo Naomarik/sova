@@ -758,7 +758,7 @@ function toolHost(rt: Rt): PoToolHost {
       // A gap's build starts on what the contributing layer names (it rests on the gap's promoted decisions).
       const target = gap && gap !== "none" ? gapsOf(engine(), projectId)?.buildTarget(gap) : undefined;
       const { alreadyAgreed, ...start } = rest;
-      const made = await startCodingSession(projectId, { ...start, kind: "coding", envelope: envelope(), overseerBrief: { alreadyAgreed: !!alreadyAgreed }, ...(target ? { item: target } : {}) });
+      const made = await startCodingSession(projectId, { ...start, kind: "coding", envelope: envelope(), overseerBrief: { alreadyAgreed: !!alreadyAgreed }, titleBy: "overseer", ...(target ? { item: target } : {}) });
       if (made.held) return { id: "", path: "", cwd: "", held: made.held, ...(made.confirmBrief ? { confirmBrief: true } : {}) };
       return {
         id: made.sessionId,
@@ -788,6 +788,8 @@ function toolHost(rt: Rt): PoToolHost {
       const r = (fx?.result ?? {}) as { queued?: boolean; modeApplies?: "now" | "after-turn"; modeNow?: ProjectCodingMode; profile?: string | null };
       return { queued: !!r.queued, ...(r.modeApplies ? { modeApplies: r.modeApplies } : {}), ...(r.modeNow ? { modeNow: r.modeNow, profile: r.profile ?? null } : {}) };
     },
+    // A rename in Sova's list only (the session's file is never opened), recorded as the overseer's (§app.session-list/session-titles).
+    renameSession: (sessionId, title) => void setSessionTitle(sessionId, title, "overseer"),
     coding: () => codingOf(projectId),
     builds: () => codingWorktrees(projectId, projectOf(projectId).root),
     startedCoding: () => new Map(readBuilds(projectId).map((r) => [r.sessionId, { removed: !!r.removed }])),
@@ -1130,6 +1132,8 @@ async function startCodingSession(
     /** An Overseer's start (§app.project-overseer/confirm-brief): unless the operator already agreed what to build, its
         first prompt asks them to confirm the brief first (with align on in its mode). Absent: the brief as given. */
     overseerBrief?: { alreadyAgreed: boolean };
+    /** Who gave the title (§app.session-list/session-titles): the project's overseer's start records it as its own; absent, the operator's. */
+    titleBy?: "overseer";
     /** Whoever asked for it: its starter. Absent: nobody did just now (an overseer, the assistant), and none is recorded. */
     asked?: AskedBy;
   },
@@ -1155,7 +1159,7 @@ async function startCodingSession(
   // project's own coding model (§app.project-overseer/coding-mode).
   const choice = codingChoice(input, settings, await overseerRunning(projectId), input.mode?.profile ? {} : (defaultTakes() ?? {}));
   // The title store first: the worktree's branch is named after a title given.
-  if (title) setSessionTitle(sessionId, title);
+  if (title) setSessionTitle(sessionId, title, input.titleBy ?? "user");
   // A Build from a conversation's draft: its worktree gets the draft when it is cut (server/draft-carry.ts).
   const carry = typeof input.extra?.conversationDraft === "string" ? input.extra.conversationDraft : null;
   if (carry) expectCarry(sessionId, project.root, carry);

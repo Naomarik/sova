@@ -28,6 +28,7 @@ const { createSettingsTool } = await import("./create-settings-tool");
 const { createGuideTool } = await import("../pi-config/extensions/mode/create-guide-tool.ts");
 const { specCodingTool } = await import("./spec-coding-tool");
 const { specReviewTool } = await import("./spec-review");
+const rename = await import("./chat-rename-tool");
 
 const SNAPSHOT = new URL("./agent-loadouts.snapshot.json", import.meta.url);
 const CWD = "/work/project";
@@ -75,6 +76,8 @@ function families(): Record<string, Decl[]> {
     // A Create chat's settings cards (§chat.create-mode/settings-cards): prepares only, opened on purpose.
     "create-settings": [createSettingsTool({ sessionId: "s-1", mode: () => "create", cwd: () => CWD })].map(decl),
     spec: [specCodingTool(), specReviewTool({ append: () => "" }, () => false)].map(decl),
+    // An ordinary chat's own rename (al_1 agent-rename): a plain chat's, never a worker's or a fixed-name chat's.
+    "chat-rename": [decl(rename.chatRenameTool("/s/1.jsonl", { own: () => true }))],
     "project-overseer+onboard": po.projectOverseerTools(poHost({ onboard: () => {} }), identity).map(decl),
     "project-overseer+gaps": po.projectOverseerTools(poHost({ gaps: () => ({ param: GAP_PARAM }) }), identity).map(decl),
     "project-overseer+copies": po.projectOverseerTools(poHost({ confirmedClicks: () => null }), identity).map(decl),
@@ -146,6 +149,7 @@ function refusals(): Record<string, unknown> {
       PREVIEW_IN_GATHERING: po.PREVIEW_IN_GATHERING,
     },
     "sessions-index.archiveSession": archiveRefusals(),
+    "chat-rename-tool": { CHAT_RENAME_NOT_OWN: rename.CHAT_RENAME_NOT_OWN, CHAT_RENAME_BAD_NAME: rename.CHAT_RENAME_BAD_NAME, CHAT_RENAME_NOT_FOUND: rename.CHAT_RENAME_NOT_FOUND },
   };
 }
 

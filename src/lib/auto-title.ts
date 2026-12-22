@@ -142,8 +142,8 @@ export const REGENERATE_TITLE_DESC = "A short name from what the session became.
 /** What Undo writes back: the title the row had, by whom it had it, or `null` when it had none stored. Pure. */
 export function undoTitleOf(s: Pick<SessionSummary, "title" | "titleBy" | "originalTitle">): { title: string | null; source?: SessionTitleSource } {
   if (s.titleBy === undefined && s.originalTitle === undefined) return { title: null };
-  // An "auto" title comes back as the user's: the rename route writes only "user" or "overseer".
-  return s.titleBy === "overseer" ? { title: s.title, source: "overseer" } : { title: s.title };
+  // An "auto" title comes back as the user's: the rename route writes only "user", "overseer" or "agent".
+  return s.titleBy === "overseer" || s.titleBy === "agent" ? { title: s.title, source: s.titleBy } : { title: s.title };
 }
 
 export interface RegenerateDeps {

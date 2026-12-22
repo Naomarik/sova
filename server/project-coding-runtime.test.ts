@@ -38,6 +38,8 @@ const orgs = await import("./orgs");
 const po = await import("./project-overseer");
 po.startProjectOverseerLoop();
 const store = await import("./project-overseer-store");
+const { readSessionTitleRecords } = await import("./session-titles");
+const pick = (t: { title: string; by: string } | undefined) => t && { title: t.title, by: t.by };
 const { acquireChat, disposeAllChats, disposeHeldChat, onAgentStarted } = await import("./chat-manager");
 const { addTodo } = await import("./overseer-todos");
 const { resolveChatMode } = await import("./mode-state");
@@ -125,6 +127,7 @@ describe("a project's coding sessions", async () => {
     assert.ok(row?.worktree && row.path, JSON.stringify(row));
     started = { path: row.path, sessionId: row.sessionId };
     assert.equal(row.title, "Build the login page", "its title travels with the build, for a host without its file");
+    assert.equal(readSessionTitleRecords()[row.sessionId]?.by, "user", "the operator's start: the title is theirs");
     const w = row.worktree;
     assert.equal(w.path, join(tmp, "src", ".worktrees", `client-${w.branch.replace(/^sova\//, "")}`));
     assert.match(w.branch, /^sova\/build-the-login-page-[0-9a-f]{6}$/);
@@ -271,6 +274,7 @@ describe("a project's coding sessions", async () => {
     assert.ok(row?.worktree && row.path, JSON.stringify(row));
     assert.match(row.worktree.branch, /^sova\/api-[0-9a-f]{6}$/);
     assert.equal(row.title, "API");
+    assert.deepEqual(pick(readSessionTitleRecords()[row.sessionId]), { title: "API", by: "overseer" }, "the overseer's start: the title is the overseer's");
     // Untitled: the build still carries one, the prompt's first line (never Sova's commit paragraph).
     const before2 = readBuilds(project.id).length;
     await asked.execute("t4", { gap: "none", prompt: "Fix the footer\nIt overlaps the menu on phones." }, undefined, undefined, undefined as never).catch(() => {});

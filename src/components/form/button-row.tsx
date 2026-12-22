@@ -181,7 +181,7 @@ export interface ConfirmBoxProps {
   look?: "destructive" | "quiet" | "primary";
   /**
    * It stands in the place of the button that opened it, so focus moves in when that button had it: to its first box,
-   * else to Cancel for a destructive action (a second Enter never confirms one), else to the yes button.
+   * else to Cancel, whatever its look, so a second or held Enter never confirms anything.
    */
   takesFocus?: boolean;
   /** A declared action drawn inside the confirm (ButtonRow's confirmAction). */
@@ -204,11 +204,9 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
   // Item 187: while open, the confirm registers a window keydown listener in the capture phase (focus may sit on the
   // opener outside it); Escape cancels as the Cancel button does, stops the event and returns focus to the opener.
   let box: HTMLDivElement | undefined;
+  let cancel: HTMLButtonElement | undefined;
   onMount(() => {
-    if (props.takesFocus && box && openedFrom?.closest?.("[data-row]")?.contains(box)) {
-      const actions = box.querySelectorAll<HTMLElement>(":scope > .confirm-actions > button");
-      (box.querySelector<HTMLElement>("input") ?? actions[props.look === "destructive" ? actions.length - 1 : 0])?.focus({ preventScroll: true });
-    }
+    if (props.takesFocus && box && openedFrom?.closest?.("[data-row]")?.contains(box)) (box.querySelector<HTMLElement>("input") ?? cancel)?.focus({ preventScroll: true });
     const done = registerConfirmEscape({
       cancel: () => {
         if (props.busy) return false;
@@ -258,7 +256,7 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
           {props.confirmLabel}
         </button>
         <Show when={props.extraBeforeCancel === true}>{props.renderExtra?.()}</Show>
-        <button type="button" class="button button-ghost" data-item={`${props.id}#${props.parts?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
+        <button type="button" ref={cancel} class="button button-ghost" data-item={`${props.id}#${props.parts?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
           {props.cancelLabel ?? "Cancel"}
         </button>
       </div>

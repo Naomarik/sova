@@ -265,6 +265,9 @@ i.icon {
 }
 .button-split > .button:focus-visible { position: relative; z-index: 1; }
 
+/* A line of buttons: 8px apart, wrapping. A box that needs its own spread or edge adds only that. */
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
 /* Unlimited (∞) beside a limit's box: a 44px square whose glyph reads at heading size. Pressed
    says so by fill and edge both (accent tint inside an accent outline), never by tint alone.
    Pair with aria-pressed and aria-label="Unlimited: <the limit>". Settings → Overseer and the
@@ -4603,6 +4606,10 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
    PART D · UTILITIES — small and curated
    ============================================================================= */
 
+.text-display-xl { font-size: var(--fs-display-xl); line-height: var(--lh-display-xl); letter-spacing: var(--ls-display); font-weight: var(--fw-display); }
+.text-heading-m { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.text-heading-s { font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); letter-spacing: var(--ls-heading-s); font-weight: var(--fw-semibold); }
+.text-body    { font-size: var(--fs-body); line-height: var(--lh-body); }
 .text-caption { font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .text-mono    { font-family: var(--font-mono); font-size: var(--fs-mono); }
 .text-eyebrow {
@@ -4621,6 +4628,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 
 .stack   { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack-2 { display: flex; flex-direction: column; gap: var(--space-2); }
+.stack-5 { display: flex; flex-direction: column; gap: var(--space-5); }
 .cluster { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .spread  { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 
@@ -4634,7 +4642,9 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   overscroll-behavior: contain;
 }
 
-.measure { max-width: var(--measure); }
+.measure,
+.prose p,
+.prose li { max-width: var(--measure); }
 
 .visually-hidden {
   position: absolute;

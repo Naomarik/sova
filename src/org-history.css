@@ -265,9 +265,6 @@
 .orghist-detail-meta { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
 .orghist-mono { font-family: var(--font-mono); font-size: var(--fs-mono); }
 .orghist-superseded { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--r-md); background: var(--status-warn-bg); color: var(--color-ink); font-size: var(--fs-caption); }
-/* The app has no .button-row rule: here it is a wrapping row, every control on one centre line (an
-   <a class="button"> beside <button>s otherwise sits on the text baseline, a few px lower). */
-.orghist .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .orghist-block { display: flex; flex-direction: column; gap: var(--space-1); }
 .orghist-block > p { margin: 0; overflow-wrap: anywhere; }
 .orghist-block-title { margin: 0; font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: var(--ls-eyebrow); text-transform: uppercase; color: var(--color-ink-muted); font-weight: var(--fw-semibold); }

@@ -9,7 +9,7 @@ import type { Page } from "../../../shared/settings-kit";
  * Try Again action are drawn by the screen's own views (src/components/SearchSettings.tsx), over the same server
  * standing the switch reads, so each shows its state's parity marks and Try Again appears only when it can start
  * the service. Sources and Helper programs are titled sections whose live suffixes draw their counts (" · n", an
- * ellipsis before the first answer) from that standing; Stored in is the kit's titled section.
+ * ellipsis before the first answer) from that standing; Stored in is the page's last line, under no heading.
  */
 export const PAGE = {
   screen: "search",
@@ -36,14 +36,16 @@ export const PAGE = {
             "search.local-service#running",
             "search.local-service#cant-start",
             "search.local-service#failed",
+            "search.start#failed",
           ],
+          actions: ["search.start"],
         },
         { view: "engine", parts: ["search.engine#not-checked", "search.engine#none", "search.engine#found"], facts: ["search.engine"] },
-        { view: "foot", parts: ["search.start#failed"], actions: ["search.start"] },
+        { view: "foot", parts: [] },
       ],
     },
     { id: "sources", title: "Sources", suffix: "sources-title", items: [{ view: "sources", parts: ["search.sources#list"], facts: ["search.sources"] }] },
     { id: "helpers", title: "Helper programs", suffix: "helpers-title", items: [{ view: "helpers", parts: ["search.helpers#list"], facts: ["search.helpers"] }] },
-    { id: "stored-in", title: "Stored in", items: [{ view: "stored-in", parts: ["frame:search#stored-in"] }] },
+    { id: "stored-in", items: [{ view: "stored-in", parts: ["frame:search#stored-in"] }] },
   ],
 } as const satisfies Page<"search">;

@@ -89,7 +89,12 @@ const [info, setInfo] = createSignal<OutreachInfo | null>(null);
 export const outreachInfo = info;
 /** An answer arrived (a form's read or save, a live read, a control's answer): what the screen knows now. */
 export const noteOutreachInfo = (next: OutreachInfo | null): void => {
+  const moved = next?.selected !== info()?.selected;
   setInfo(next);
+  // Another number is shown: what was said about the last one's row is over. After setInfo, or that row opens again.
+  if (!moved) return;
+  setFoldedSender(null);
+  setUnreadSender(null);
 };
 export const setOutreachInfo = noteOutreachInfo;
 
@@ -100,6 +105,10 @@ export { managed, setManaged };
 const [foldedSender, setFoldedSender] = createSignal<string | null>(null);
 /** The managed number's row while it is folded (null: it is open). */
 export { foldedSender, setFoldedSender };
+
+const [unreadSender, setUnreadSender] = createSignal<string | null>(null);
+/** The number whose row was pressed and whose state couldn't be read, so its row is still folded. */
+export { unreadSender, setUnreadSender };
 
 const [acceptHeld, setAcceptHeld] = createSignal<string | null>(null);
 /** "These peers" picked with no peer on yet: the draft's list (as JSON) it was picked over, so any change to it ends the hold. */

@@ -9,6 +9,7 @@ import {
   acceptHeld,
   blockedReconnectQuestion,
   baseLabel,
+  foldedSender,
   managed,
   newNumberProblem,
   noteOutreachInfo,
@@ -27,6 +28,7 @@ import {
   setManaged,
   setPhoneError,
   setUnlinked,
+  setUnreadSender,
   linkView,
 } from "./outreach";
 import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE, type AcceptMode } from "./outreach-parts";
@@ -137,6 +139,7 @@ export function clearNumberVisit(): void {
 export function openOutreach(): void {
   setManaged(null);
   setFoldedSender(null);
+  setUnreadSender(null);
   setAcceptHeld(null);
   setAcceptBefore(null);
   setAdding(false);
@@ -151,6 +154,7 @@ export function openOutreach(): void {
 export function closeOutreach(): void {
   setManaged(null);
   setFoldedSender(null);
+  setUnreadSender(null);
   setAcceptHeld(null);
   setAcceptBefore(null);
   setAdding(false);
@@ -187,6 +191,8 @@ export interface OutreachScreen {
   problemMark(): string | undefined;
   defaultRemoved(): boolean;
   manageButton(id: string): LocalButton;
+  /** A sender's row is pressed: the open one folds; another opens once it is read, and until then nothing else moves. */
+  toggleSender(id: string): void;
   removeUnsavedButton(id: string): LocalButton;
   removeStagedButton(id: string): LocalButton;
   addOpenButton: LocalButton;
@@ -196,7 +202,7 @@ export interface OutreachScreen {
   actions: Readonly<Record<OutreachActionKey, ButtonBinding>>;
   senderActionErrors(): boolean;
   linkActionErrors(): boolean;
-  readInfo(id?: string): Promise<boolean>;
+  readInfo(id?: string, wanted?: () => boolean): Promise<boolean>;
   readLink(id?: string): Promise<SenderLinkView | null>;
   /** One read of the roster (this host's and its peers' senders) over this screen's transport. */
   readSenders(): Promise<void>;
@@ -267,10 +273,10 @@ export function createOutreachScreen(forms: readonly FormStatus[], t: Transport 
     return null;
   };
 
-  /** One GET of the sender's standing over this screen's transport: what the screen knows now. */
-  const readInfo = async (id?: string): Promise<boolean> => {
+  /** One GET of the sender's standing over this screen's transport: what the screen knows now, unless it isn't `wanted` any more. */
+  const readInfo = async (id?: string, wanted: () => boolean = () => true): Promise<boolean> => {
     const a = await route<OutreachInfo>(t, `/api/outreach${which(id)}`);
-    if (!a.ok) return false;
+    if (!a.ok || !wanted()) return false;
     noteOutreachInfo(a.body);
     setLastRead(isoNow());
     return true;
@@ -324,9 +330,21 @@ export function createOutreachScreen(forms: readonly FormStatus[], t: Transport 
   const manageButton = (id: string): LocalButton =>
     local(async () => {
       setManaged(id);
+      setUnreadSender(null);
       clearVisit();
-      await readInfo(id);
+      await readInfo(id, () => managed() === id);
+      // An id the server doesn't know answers with the default's state: that one wasn't read either.
+      if (managed() === id && outreachInfo()?.selected !== id) setUnreadSender(id);
     });
+
+  const toggleSender = (id: string): void => {
+    if (id !== selected()) return void manageButton(id).press();
+    if (foldedSender() !== id) return void setFoldedSender(id);
+    // The one already read opens at once, and one pressed meanwhile is no longer asked for.
+    setManaged(id);
+    setUnreadSender(null);
+    setFoldedSender(null);
+  };
 
   const removeUnsavedButton = (id: string): LocalButton =>
     local(() => {
@@ -610,6 +628,7 @@ export function createOutreachScreen(forms: readonly FormStatus[], t: Transport 
     problemMark,
     defaultRemoved,
     manageButton,
+    toggleSender,
     removeUnsavedButton,
     removeStagedButton,
     addOpenButton,
@@ -692,7 +711,8 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
 
   const live = (): void => {
     if (stopped || (typeof document !== "undefined" && document.hidden)) return;
-    void sc.readInfo(managed() ?? undefined);
+    const id = managed();
+    void sc.readInfo(id ?? undefined, () => managed() === id);
   };
 
   const watchFile = (text: string | null): void => {

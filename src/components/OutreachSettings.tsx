@@ -22,8 +22,8 @@ import {
   senderStatePart,
   senderUse,
   senderWords,
-  setFoldedSender,
   unlinked,
+  unreadSender,
 } from "../lib/outreach";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, peerPart, type AcceptMode } from "../lib/outreach-parts";
 import { acceptIsHeld, acceptModeOf, acceptPeerOf, createOutreachScreen, useOutreachScreen, type OutreachActionKey, type OutreachScreen } from "../lib/outreach-screen";
@@ -371,11 +371,6 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
   const keysNow = (): string[] => rowsNow().map((e, n, all) => (all.findIndex((x) => x.id === e.id) === n ? e.id : `${e.id} ${n}`));
   const rowOf = (key: string): Row | undefined => rowsNow()[keysNow().indexOf(key)];
   const isOpen = (key: string) => key === sc.selected() && foldedSender() !== key && rowOf(key)?.unsaved !== true;
-  const toggle = (key: string) => {
-    if (isOpen(key)) return void setFoldedSender(key);
-    setFoldedSender(null);
-    if (key !== sc.selected()) void sc.manageButton(key).press();
-  };
 
   const senderRow = (key: string, i: () => OutreachInfo): JSX.Element => {
     const found = createMemo(() => rowOf(key));
@@ -412,11 +407,19 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
                       id={row}
                       label={sc.labelFor(e().id)}
                       tag={chips()}
-                      hint={!isOpen(key) && quiet() ? <span data-item={mark()}>{quiet()}</span> : undefined}
+                      hint={
+                        unreadSender() === e().id ? (
+                          <span class="field-error" role="alert" data-item="outreach.sender#unreadable">
+                            This sender can't be read. Press it again to retry.
+                          </span>
+                        ) : !isOpen(key) && quiet() ? (
+                          <span data-item={mark()}>{quiet()}</span>
+                        ) : undefined
+                      }
                       changed={changed()}
                       open={isOpen(key)}
                       busy={sc.manageButton(e().id).disabled() !== null}
-                      onToggle={() => toggle(key)}
+                      onToggle={() => sc.toggleSender(key)}
                     >
                       {senderBody(e().id, i)}
                     </OpenRow>

@@ -298,6 +298,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | A fact nobody edits here | `.form-row` with `.form-row-value` | Plain text; paths and IDs in mono |
 | Several facts with states | `.form-row.form-row-fact` | Value in `.form-row-control`, then a chip or small button in `.form-row-end` beside it. Its columns differ from other rows', so give the facts a list of their own. Inside a row that opens, use a plain `.form-row` instead, with the value and its chip together in `.form-row-control` |
 | A thing with a state and actions: a host, a login, a device | `.form-row.form-row-short` | Left: its name, then its chips, with one quiet line under them. Right: one or two small buttons. More than that, or something to edit: a row that opens |
+| Which of several things is the default | `.form-row` with a select, in a list of its own above theirs | The select names it, or says "Off" when there is none. The default thing also has a Default chip after its name |
 | Several values edited together | A row that opens | Closed, it shows the values in words |
 | One of 2 to 5, each needing a sentence | `.choices` of `.choice` | Not in a list; a block of its own |
 | One of a few in plain words | `.form-row` with a select | Never full-width cards |
@@ -378,7 +379,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | State | What to show |
 |---|---|
 | Nothing in a list yet | `.form-empty`: one line in place of the list |
-| Still reading | `.form-empty` with a line that says so, and `aria-busy="true"` on the block. Never draw a default as if it were the saved value |
+| Still reading | `.form-empty` with a line that says so, and `aria-busy="true"` on the block. No control stands there yet: one drawn early shows a value nobody saved, such as a switch that is off or a select on its first option |
 | A value is wrong | `.field-error` under the row's hint, and `aria-invalid="true"` on the control |
 | A row's save failed | `.field-error` in that row, and the control shows the value that is really saved |
 | The whole form couldn't be read | A `.banner` inside `.form`, above the first section |
@@ -413,6 +414,7 @@ Right: a `.form-legend` over a `.form-list`, with "Planning" as a row that opens
 - **DO** Put rows of one kind in one `.form-list` — the list draws the lines and keeps the columns.
 - **DO** Name each control with a real `<label>`, and its hint with `aria-describedby` — position on screen says nothing to a screen reader.
 - **DO** Open the form at 1440 and 390 with real values before calling it done — a class with no CSS and a gap that is wrong both build cleanly.
+- **DON'T** Draw a control before its value is read — an off switch reads as "off", not as "still loading".
 - **DON'T** Put a box inside a box — a list already has its border; a second one says there are two groups.
 - **DON'T** Draw your own divider between rows — the list draws it, and two of them stack into a thick line.
 - **DON'T** Stretch a short control across the panel — the width says how much is expected.

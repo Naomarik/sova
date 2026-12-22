@@ -1,6 +1,6 @@
 /**
  * Settings kit: a screen's "Stored in <path>" line, the last thing on its page or section. One quiet caption line, the
- * path in it and Copy Path right after it; a long path wraps inside the line and the button stays with it. Every
+ * path in it and Copy Path right after its last word, also when a long path wraps. Every
  * screen that names its file draws it here, so the line looks and sits the same on all of them.
  */
 import { Show, type JSX } from "solid-js";
@@ -25,7 +25,7 @@ export function StoredIn(props: {
       <span>
         Stored in <code>{props.path}</code>
         {props.after ?? "."}
-      </span>
+      </span>{" "}
       <Show when={props.canCopy}>
         <CopyButton label="Copy Path" text={() => props.path} onCopy={(t) => (props.onCopy ? props.onCopy(t) : copyText(t, "Copied the path."))} />
       </Show>

@@ -1,20 +1,21 @@
 /* Settings kit: "Stored in <path>. Copy Path" (stored-in.tsx), the last line of a page: caption, no divider of its own. */
 .settings-modal .stored-in {
-  display: flex;
-  align-items: start;
-  gap: 0 var(--space-2);
   margin: 0;
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
   color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
 }
-.settings-modal .stored-in > span { min-width: 0; overflow-wrap: anywhere; }
 .settings-modal .stored-in code { font-family: var(--font-mono); font-size: inherit; color: var(--color-ink-2); }
-/* Centred on the first line of text, adding no height to it. */
-.settings-modal .stored-in > .button { flex: none; margin-block: calc((var(--fs-caption) * var(--lh-caption) - var(--control-sm)) / 2); margin-inline-end: calc(var(--space-3) * -1); }
+/* Inline, so it follows the last word at every width, whether the path wraps or not, and starts on the text's edge when
+   it wraps itself; it adds no height to its line. */
+.settings-modal .stored-in > span { margin-inline-end: var(--space-2); }
+.settings-modal .stored-in > .button {
+  vertical-align: middle;
+  margin-block: calc((1lh - var(--tap-min)) / 2);
+  margin-inline-start: calc(var(--space-1) * -1);
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
 /* A page item that is only this line is no section to the eye. */
 .settings-modal .form-section:has(> .form-body > .stored-in:only-child) { border-top: 0; padding-top: 0; }
-@container form (width < 480px) {
-  .settings-modal .stored-in { flex-wrap: wrap; }
-  .settings-modal .stored-in > .button { margin: 0 0 0 calc(var(--space-3) * -1); }
-}

@@ -15,6 +15,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 | `.form-body / .form-stack` | Blocks, one under another | `--space-4` between; `.form-body` is a section's own, `.form-stack` any other |
 | `.form-group / .form-legend / .form-group-end` | A sub-heading over a block, and its Reset | `--space-5` above, `--space-2` below |
 | `.form-list` | The bordered box of rows | Draws the hairlines between its children |
+| `.form-list-dense` | A long list people scan | Row labels 12.5 semibold; see Dense lists |
 | `.form-row` | Words left, control right | Control column: 20rem, at most 56% |
 | `.form-row-short` | Control as wide as itself | Number, small button, chip |
 | `.form-row-wide` | Control under the words, full width | Long text, lists |
@@ -234,9 +235,19 @@ Each heading is nearer to what it names than to what is above it. These are the 
 | The last block and the next section's title | 16, a hairline, 16 |
 | Two rows of a list | A hairline only |
 
-Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names inside one long list people scan, such as groups of keys or commands, are `.list-group-label`, not sub-headings. The rows under them are the same rows as anywhere else. A sub-heading that only repeats the section's title is `visually-hidden`.
+Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names inside one long list people scan, such as groups of keys or commands, are `.list-group-label`, not sub-headings. A sub-heading that only repeats the section's title is `visually-hidden`.
 
 Gaps come from the parent's `gap`. Don't add margins to a row, a hint or a paragraph inside a form.
+
+### Dense lists
+
+`.form-list-dense` on the list makes its row labels 12.5 semibold. Nothing else changes: the same rows, lines, gaps and 44px targets. Use it only when all three are true:
+
+- The list is long, about 20 rows or more, and people scan it for one entry.
+- Every row is the same kind, with one short control at the right edge.
+- It has a filter above it, or short group names (`.list-group-label`) inside it.
+
+A list of keyboard shortcuts is one. A page of settings is not, however long it is: people read those row by row.
 
 ### Rows that open
 

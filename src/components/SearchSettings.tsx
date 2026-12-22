@@ -18,7 +18,8 @@ import {
 } from "../lib/search-settings";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PAGE } from "../lib/settings-pages/search";
-import { copyText } from "../lib/ui-state";
+import { tildePath } from "../lib/format";
+import { copyText, home } from "../lib/ui-state";
 import { ButtonRow } from "./form/button-row";
 import { PageView, type FormWords } from "./form/page";
 import { StatusPanel } from "./form/status-panel";
@@ -195,9 +196,9 @@ function Helpers(props: { source: SearchViewSource }) {
   );
 }
 
-/** Stored in: the settings file's path and Copy Path (J-150), the page's last line. */
+/** Stored in: the settings file's path, home shortened, and Copy Path (J-150), the page's last line. */
 function FileLine(props: { source: SearchViewSource }) {
-  return <Show when={props.source.info()}>{(it) => <StoredIn screen="search" path={it().file} canCopy onCopy={props.source.copy} />}</Show>;
+  return <Show when={props.source.info()}>{(it) => <StoredIn screen="search" path={tildePath(it().file, home())} canCopy onCopy={props.source.copy} />}</Show>;
 }
 
 /** A titled section's live count (" · 4"); an ellipsis before the first answer, when there is nothing to count yet. */

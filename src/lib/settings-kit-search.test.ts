@@ -20,6 +20,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { SEARCH_FORM } from "./settings-forms/search";
 import { PAGE } from "./settings-pages/search";
+import { setHome } from "./ui-state";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
@@ -354,11 +355,17 @@ test("Sources and Helper programs are today's rows with their chips and reasons;
   assert.match(textOf(off), /Docker found\. Sova tries it when you turn this on\./);
 
   assert.ok(marksIn(off).has("frame:search#stored-in"));
-  // Stored in draws the file path the server sends, with Copy Path beside it.
+  // Stored in draws the file path the server sends, home shortened, with Copy Path beside it.
   const stored = await renderState("off", form, "/srv/sample/search-settings.json");
   assert.match(textOf(stored), /Stored in/);
   assert.ok(textOf(stored).includes("/srv/sample/search-settings.json"));
   assert.match(stored, /<button[^>]*>[\s\S]*?Copy Path[\s\S]*?<\/button>/);
+  setHome("/home/proof");
+  try {
+    assert.match(textOf(await renderState("off", form, "/home/proof/.pi/agent/sova/search-settings.json")), /Stored in ~\/\.pi\/agent\/sova\/search-settings\.json/);
+  } finally {
+    setHome(null);
+  }
 });
 
 test("loading shows intro and the kit's waiting line; a failed read shows the load-error banner in the screen's words", async () => {

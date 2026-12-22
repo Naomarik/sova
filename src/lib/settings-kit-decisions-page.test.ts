@@ -206,9 +206,7 @@ async function renderState(name?: string): Promise<{ out: string; forms: readonl
   }
   // The read state over the live views and editors, drawn over the test's own forms: the same factory, a stand-in
   // source with the default server answer (the forms' read is what brings it, its file included).
-  // Somebody can answer, so each feature says its own hint.
-  const info = { ...DECISION_SNAPSHOTS.default!.snapshot.info!, chain: DECISION_SNAPSHOTS.answering!.snapshot.info!.chain };
-  const source = snapshotSource({ info }, forms);
+  const source = snapshotSource({ info: DECISION_SNAPSHOTS.default!.snapshot.info }, forms);
   for (const f of forms) setFormSource(f, source);
   const out = html(() => PageView({ page: PAGE, forms, words, views: screen.makeDecisionsViews(source), editors, actions, rowDrawers }));
   return { out, forms };
@@ -238,7 +236,6 @@ test("the read state draws the switch rows with today's hints, Jev's about line,
   for (const words of [
     "TypeSafe's classifier. Fast and cheap — about $0.0001 a check.",
     "After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.",
-    "Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent.",
     "Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.",
     "Sessions started in the pi terminal stay on this machine.",
     "One per line. Sessions in these folders, and their subfolders, are never checked.",
@@ -246,6 +243,9 @@ test("the read state draws the switch rows with today's hints, Jev's about line,
   ]) {
     assert.ok(textOf(out).includes(words), words);
   }
+  // Reconcile decisions is on unless saved off, so its own hint stands only while somebody can answer (DEC-036 below).
+  const { out: answering } = await renderState("answering");
+  assert.ok(textOf(answering).includes("Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent."));
   assert.match(out, /data-item="frame:decisions#stored-in"[\s\S]*Stored in[\s\S]*Copy Path/);
   assert.ok(marksIn(out).has("decisions.jev-key#enter"));
   assert.ok(marksIn(out).has("decisions.fallback"));

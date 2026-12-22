@@ -161,11 +161,11 @@ export function makeMemoryViews(source: MemoryViewSource) {
   const formOf = (ctx?: MemoryViewContext): FormBinding<any> => ctx?.forms?.[0] ?? source.form;
   return {
     "how-it-works": () => (
-      <p class="sec-lead memory-settings-title" data-item="memory.how-it-works#open">
-        <span>Compare the UniiChat and Zoomable memory types.</span>
+      <span data-item="memory.how-it-works#open">
         <MemoryHelp saved={source.savedType()} />
-      </p>
+      </span>
     ),
+    "how-it-works-place": () => null,
     "sizes-applies": () => (
       <p class="field-hint" data-item="memory.size-uniichat#applies">
         {SIZE_LINES.both}

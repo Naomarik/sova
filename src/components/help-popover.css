@@ -14,6 +14,7 @@
   justify-content: center;
 }
 .help-button-mark {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -90,12 +91,11 @@
 .help-card-body .tabs { flex: none; }
 .help-card-body p { margin: 0; }
 
-/* The memory help's own parts (MemorySettings.tsx). The `?` sits right after its line. */
-.memory-settings-title { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
-/* The button keeps its touch size without making the line any taller. */
-.memory-settings-title .help-button { margin-block: calc((1lh - var(--tap-min)) / 2); }
-.memory-settings-title .help-button:is(:hover, :active) { background: none; }
-.memory-settings-title .help-button:hover .help-button-mark { border-color: var(--color-ink-2); color: var(--color-ink); }
+/* The memory help's own parts (MemorySettings.tsx). The `?` sits in a section's heading line: it keeps its touch size
+   without making the line any taller. */
+.settings-modal .sec-head .help-button { margin-block: calc((1lh - var(--tap-min)) / 2); }
+.settings-modal .sec-head .help-button:is(:hover, :active) { background: none; }
+.settings-modal .sec-head .help-button:hover .help-button-mark { border-color: var(--color-ink-2); color: var(--color-ink); }
 .memory-help-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 .memory-help-text { display: flex; flex-direction: column; gap: var(--space-2); color: var(--color-ink-2); }
 .memory-help-credit { font-size: var(--fs-caption); color: var(--color-ink-muted); }

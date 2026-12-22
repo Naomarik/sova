@@ -8,8 +8,8 @@ const UNIICHAT_OUTSIDE_HINT =
 
 /**
  * Settings → Memory's page (shared/settings-kit/page.ts), as its brief places the inventory items
- * (settings-parallel/briefs/memory.md): Summarizer (its Reset, the Primary and Fallback model rows), Summary sizes (its
- * Reset, the help that compares the two types, the two sizes and the line that says when they apply), then the stored-in
+ * (settings-parallel/briefs/memory.md): Summarizer (the "How memory works" help and its Reset in the head, the Primary
+ * and Fallback model rows), Summary sizes (its Reset, the two sizes and the line that says when they apply), then the stored-in
  * path. The headings, the intro and the hints are today's words (memory-help.ts; the sizes' labels as memory-ui.ts
  * reads them). J's sample sizes, unified reset and "The next summary uses these" lead are not used.
  *
@@ -24,6 +24,7 @@ export const PAGE = {
     {
       id: "summarizer",
       title: "Summarizer",
+      end: "how-it-works",
       reset: { settings: ["memory.summarizer", "memory.fallback"], label: "Reset to Defaults", part: "memory.summarizer#reset" },
       items: [
         {
@@ -50,6 +51,8 @@ export const PAGE = {
             },
           },
         },
+        // Draws nothing: it places the head's help (`end` above) in this section, for the find box.
+        { view: "how-it-works-place", facts: ["memory.how-it-works"], parts: ["memory.how-it-works#open", "memory.how-it-works#keyboard"] },
       ],
     },
     {
@@ -57,7 +60,6 @@ export const PAGE = {
       title: "Summary sizes",
       reset: { settings: ["memory.size-uniichat", "memory.size-zoomable"], label: "Reset to Defaults", part: "memory.size-uniichat#reset" },
       items: [
-        { view: "how-it-works", facts: ["memory.how-it-works"], parts: ["memory.how-it-works#open", "memory.how-it-works#keyboard"] },
         {
           row: "memory.size-uniichat",
           copy: {

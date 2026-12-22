@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TUI_ONLY_COMMANDS, enterRunsLocal, localCommand, menuCommands, slashMenuSuppressed, sourceChip, tuiOnlyCommand } from "./slash";
+import { fixedNameRefusal } from "../../shared/fixed-names";
+import { SESSION_TITLE_MAX, type SlashCommand } from "../../shared/protocol";
+import { typedPlaybook } from "./playbook-card";
+import { RENAME_COMMAND, TUI_ONLY_COMMANDS, enterRunsLocal, localCommand, menuCommands, renameCommand, renameStep, slashMenuSuppressed, sourceChip, tuiOnlyCommand, typedRename, withRenameRow } from "./slash";
 
 test("localCommand claims a bare /agents and /subagents", () => {
   assert.equal(localCommand("/agents"), "subagents");
@@ -153,4 +156,73 @@ test("a row's source chip: a playbook's row says playbook, whatever source it ri
   assert.equal(sourceChip({ name: "ab-cycle", source: "builtin", playbook: { source: "sova", id: "ab-cycle" } }), "playbook");
   assert.equal(sourceChip({ name: "compact", source: "builtin" }), "built-in");
   assert.equal(sourceChip({ name: "x", source: "extension" }), "ext");
+});
+
+test("renameCommand: only a whole /rename message, the rest of it the name on one line", () => {
+  assert.deepEqual(renameCommand("/rename"), { name: null });
+  assert.deepEqual(renameCommand("  /rename  \n"), { name: null });
+  assert.deepEqual(renameCommand("/rename Fix the login"), { name: "Fix the login" });
+  assert.deepEqual(renameCommand("/rename \"quoted\" name "), { name: "\"quoted\" name" });
+  assert.deepEqual(renameCommand("/rename first line\nsecond\t line"), { name: "first line second line" });
+  assert.deepEqual(renameCommand("/rename\nOn the next line"), { name: "On the next line" });
+  // Anything else is an ordinary message.
+  assert.equal(renameCommand("/renamed"), null);
+  assert.equal(renameCommand("/renamex y"), null);
+  assert.equal(renameCommand("please /rename x"), null);
+  assert.equal(renameCommand("rename x"), null);
+  assert.equal(renameCommand("/name x"), null);
+  // Not one of the bare local commands: those stay as they were.
+  assert.equal(localCommand("/rename"), null);
+  assert.equal(slashMenuSuppressed("/rename"), false);
+});
+
+test("renameStep: each refusal, the title field, and the rename", () => {
+  const chat = { title: "Old name" };
+  assert.deepEqual(renameStep("New name", chat), { kind: "rename", title: "New name" });
+  assert.deepEqual(renameStep(null, chat), { kind: "field" });
+  assert.deepEqual(renameStep("Old name", chat), { kind: "refuse", text: "Already named \u201cOld name\u201d.", keep: false });
+  // 80 is the store's limit: at it renames, past it stays in the box.
+  assert.equal(renameStep("x".repeat(SESSION_TITLE_MAX), chat).kind, "rename");
+  assert.deepEqual(renameStep("x".repeat(SESSION_TITLE_MAX + 1), chat), { kind: "refuse", text: "A title is at most 80 characters.", keep: true });
+  // A fixed name refuses every form, bare included, with that chat's own sentence.
+  for (const name of ["New name", null, "x".repeat(200)]) {
+    assert.deepEqual(renameStep(name, { title: "Overseer", fixedName: "overseer" }), { kind: "refuse", text: fixedNameRefusal("overseer"), keep: false });
+  }
+});
+
+test("withRenameRow: Sova's row, listed only where the name can change, and nothing of yours named rename", () => {
+  const own: SlashCommand = { name: "rename", source: "prompt", description: "my template" };
+  const pb: SlashCommand = { name: "rename", source: "builtin", playbook: { source: "user", id: "rename" } };
+  const other: SlashCommand = { name: "review", source: "extension" };
+  const rows = withRenameRow([own, other, pb], true, true);
+  assert.deepEqual(rows, [other, RENAME_COMMAND]);
+  assert.equal(sourceChip(RENAME_COMMAND), "built-in");
+  assert.equal(RENAME_COMMAND.description, "Rename this chat");
+  // A playbook of yours named rename can no longer be what "/rename x" opens.
+  assert.equal(typedPlaybook("/rename x", [pb]) !== null, true, "the playbook row alone would take it");
+  assert.equal(typedPlaybook("/rename x", rows), null);
+  // A fixed name: no row of Sova's, and none of yours either (typed, Sova refuses it).
+  assert.deepEqual(withRenameRow([own, other, pb], true, false), [other]);
+  // No sessions-list row: the page doesn't answer it, so the list is the chat's own.
+  assert.deepEqual(withRenameRow([own, other], false, true), [own, other]);
+  // Before the chat lists its commands, the menu has Sova's row to offer.
+  assert.deepEqual(withRenameRow([], true, true), [RENAME_COMMAND]);
+});
+
+test("typedRename: whatever holds Send doesn't hold it; a box you can't type in, picks or a chat that doesn't answer it do", () => {
+  const box = { answers: true, readOnly: false, picks: false, blocked: false };
+  assert.deepEqual(typedRename("/rename X", box), { name: "X" });
+  // Connecting, compacting, a model switch, the model turned off, a turn being saved: Send waits, /rename doesn't.
+  assert.deepEqual(typedRename("/rename X", { ...box, blocked: true }), { name: "X" });
+  assert.equal(typedRename("/rename X", { ...box, readOnly: true }), null);
+  assert.equal(typedRename("/rename X", { ...box, picks: true }), null);
+  assert.equal(typedRename("/rename X", { ...box, answers: false }), null);
+  assert.equal(typedRename("hello", box), null);
+});
+
+test("renameStep refuses a control character in the page, with a sentence, and keeps the text", () => {
+  assert.deepEqual(renameStep("bell\u0007name", { title: "Old" }), { kind: "refuse", text: "A title can't hold control characters.", keep: true });
+  assert.deepEqual(renameStep("del\u007fname", { title: "Old" }), { kind: "refuse", text: "A title can't hold control characters.", keep: true });
+  // Whitespace of any kind is not refused: renameCommand already made it one space.
+  assert.deepEqual(renameStep(renameCommand("/rename a\tb\r\nc")!.name, { title: "Old" }), { kind: "rename", title: "a b c" });
 });

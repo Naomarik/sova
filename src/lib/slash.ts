@@ -1,7 +1,8 @@
 // Slash-command autocomplete logic for the composer: find the "/token" at the caret, rank the
 // session's commands against it, and splice the chosen command back into the text.
 
-import type { SlashCommand } from "../../shared/protocol";
+import { fixedNameRefusal } from "../../shared/fixed-names";
+import { SESSION_TITLE_MAX, type SessionSummary, type SlashCommand } from "../../shared/protocol";
 
 export interface SlashToken {
   /** Index of the "/" in the text. */
@@ -132,6 +133,62 @@ export function enterRunsLocal(text: string, key: string, shiftKey: boolean, opt
 /** No "/" menu once the whole text is a bare local command ("/ne" still gets one). */
 export function slashMenuSuppressed(text: string, opts: LocalCommandOptions = {}): boolean {
   return localCommand(text, opts) !== null;
+}
+
+/**
+ * The `/rename` a message is: the whole message, so "/renamed" and "please /rename x" are ordinary
+ * messages. `name` is everything after the command with each run of whitespace (a line break too)
+ * made one space, as the title store keeps it; null for a bare "/rename".
+ */
+export function renameCommand(text: string): { name: string | null } | null {
+  const m = /^\/rename(?:\s+([\s\S]*))?$/.exec(text.trim());
+  if (!m) return null;
+  const name = (m[1] ?? "").replace(/\s+/g, " ").trim();
+  return { name: name || null };
+}
+
+/** Sova's own "/rename" row: the page adds it, so it is there before the chat lists its commands. */
+export const RENAME_COMMAND: SlashCommand = { name: "rename", description: "Rename this chat", source: "builtin" };
+
+/**
+ * The "/" menu's commands where the page answers "/rename" (`answers`: the chat has a sessions-list row):
+ * any command or playbook row of the same name is dropped, since Sova's always runs, and Sova's row is
+ * added unless the chat's name is fixed (`listed` false), where typing it only gets the refusal.
+ */
+export function withRenameRow(commands: readonly SlashCommand[], answers: boolean, listed: boolean): SlashCommand[] {
+  if (!answers) return [...commands];
+  const rest = commands.filter((c) => c.name !== RENAME_COMMAND.name);
+  return listed ? [...rest, RENAME_COMMAND] : rest;
+}
+
+/**
+ * The `/rename` a Send runs in the page, or null: the chat answers it (`answers`), the box can be typed in
+ * (not `readOnly`), and no alignment picks wait in it (with picks it is part of that message, as every local
+ * command is). Whatever holds Send (`blocked`: connecting, a compaction, a model switch, the model turned off,
+ * a turn being saved) doesn't hold it: it needs nothing of the chat.
+ */
+export function typedRename(text: string, box: { answers: boolean; readOnly: boolean; picks: boolean; blocked: boolean }): { name: string | null } | null {
+  if (!box.answers || box.readOnly || box.picks) return null;
+  return renameCommand(text);
+}
+
+export const RENAME_TOO_LONG = `A title is at most ${SESSION_TITLE_MAX} characters.`;
+export const RENAME_CONTROL = "A title can't hold control characters.";
+
+/**
+ * What a sent "/rename" does in a chat: refuse (its toast; `keep` leaves the text in the box), open the
+ * title field (bare), or rename to `title`. Nothing here is sent to the chat.
+ */
+export type RenameStep = { kind: "refuse"; text: string; keep: boolean } | { kind: "field" } | { kind: "rename"; title: string };
+
+export function renameStep(name: string | null, chat: Pick<SessionSummary, "title" | "fixedName">): RenameStep {
+  if (chat.fixedName) return { kind: "refuse", text: fixedNameRefusal(chat.fixedName), keep: false };
+  if (name === null) return { kind: "field" };
+  if (name.length > SESSION_TITLE_MAX) return { kind: "refuse", text: RENAME_TOO_LONG, keep: true };
+  // Whitespace is already one space (renameCommand); what is left is the title store's refusal (cleanSessionTitle).
+  if (/[\u0000-\u001f\u007f]/.test(name)) return { kind: "refuse", text: RENAME_CONTROL, keep: true };
+  if (name === chat.title) return { kind: "refuse", text: `Already named \u201c${name}\u201d.`, keep: false };
+  return { kind: "rename", title: name };
 }
 
 /** Replaces the token with "/name " and returns the new text with the caret after the space. */

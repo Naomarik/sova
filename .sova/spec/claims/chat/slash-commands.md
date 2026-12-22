@@ -6,7 +6,7 @@ pi's slash commands, offered while you type. The server sends the list once per 
 Sending `/name args` from the composer runs the command, as any typed message is sent.
 
 Owns: when the menu opens, its markup, filtering, keys and announcements, where its tap target went (the Commands row),
-what a sent command leaves in the thread, the bare commands Sova answers itself, `/compact-handoff`, `/btw` and its side chat,
+what a sent command leaves in the thread, the bare commands Sova answers itself, `/rename`, `/compact-handoff`, `/btw` and its side chat,
 the commands that need the terminal UI, and the terminal's own `/subagents` and palette. Not here:
 the composer it opens in (§chat/composer), the dialogs a command may raise
 (§app/extension-dialogs), and the session pane that `/agents` and `/tree` open (§app/subagents-pane).
@@ -27,8 +27,10 @@ without a command list or while the composer is disabled.
 
   A token dismissed with `Esc` doesn't reopen until its text changes.
 - **When it never opens.**
-  - There is nothing to offer: no `commands` message has arrived yet and no playbook has a row
-    (§chat.playbooks/ways-in), or the list is empty.
+  - There is nothing to offer: no `commands` message has arrived yet, no playbook has a row
+    (§chat.playbooks/ways-in) and the page adds no `/rename` row (§chat.slash-commands/in-the-thread:
+    every chat with a sessions-list row whose name can change has one, even before its own list
+    comes), or the list is empty.
   - The composer is disabled (read-only, connecting, reconnecting, or a model switch is pending).
     If it becomes disabled while the menu is open, close it.
   - The box is in shell mode (§chat.shell-mode/box).
@@ -91,7 +93,8 @@ The textarea gains these attributes, and keeps them only while the menu is open:
     the chip, so line 2 is just the right-aligned location. With no location either, the row is
     a single line and still 44px tall. The description tier of filtering skips it.
 - **Source chip.** A neutral `.chip` with no dot and no color: `ext` (extension), `prompt`,
-  `skill`, or `playbook` (a playbook's row, §chat.playbooks/ways-in). It's a category, not a status, so it carries no hue and no dot.
+  `skill`, `built-in` (a command Sova answers itself: `/compact`, `/rename`), or `playbook` (a
+  playbook's row, §chat.playbooks/ways-in). It's a category, not a status, so it carries no hue and no dot.
 - **Id.** Option ids are `cmd-` plus the name, with anything outside `[a-z0-9-]` replaced by
   `-`. Add a suffix if two names collide.
 - **Head.** "Commands · {n}" is the visible count. It's `aria-hidden` because the announcement
@@ -207,6 +210,29 @@ answered by Sova itself and never sent.
   is a local command that switches nothing: it clears the draft's text and says "The Overseer is
   always in normal mode." in a toast and to assistive technology. `mode` is not in its menu.
   Anywhere else Sova answers it, and `/align` and `/review` too (§chat.mode-menu/typed-commands).
+- **`/rename`.** In any chat with a sessions-list row, `/rename {name}` renames that chat as your
+  own rename (§app.session-list/session-titles) and is never sent. Only a whole message counts:
+  everything after `/rename` is the name, as typed (quotes included; a line break counts as a
+  space), and `/renamed` or a `/rename` later in a message is an ordinary message. The text clears,
+  nothing is added to the thread and the agent isn't told: a running reply goes on untouched, it
+  isn't steered or queued, and a resting chat stays resting. It needs nothing of the chat, so what
+  holds Send doesn't hold it: it runs while the chat connects or reconnects, compacts, switches
+  model, saves a turn or has its model turned off. A box you can't type in (a watched session, a
+  baton you don't hold) takes none, and an archived chat has no message box. It ends as the row menu's Rename…
+  does (§app.session-list/row-menu): the toast "Renamed to “{name}”.", with no Undo, and the
+  sidebar row, the Agents board row and the chat's head show the name. Attached images stay in the
+  box. A bare `/rename` opens the command palette on this chat's title field, as Rename this
+  session does (§app.command-palette/picking): Enter saves, an empty title goes back to the first
+  message's, Esc closes it. The menu lists it as "Rename this chat" with the `built-in` chip, and
+  Sova's row hides any command or playbook of your own named `rename`: typed, Sova's always runs.
+  - **Refused.** In a chat whose name Sova fixes (§app.session-list/fixed-names) it isn't listed;
+    typed anyway, it isn't sent, its text clears, and a toast says that chat's refusal. A name over
+    80 characters changes nothing, stays in the box and says "A title is at most 80 characters."; one
+    with a control character the same way, saying "A title can't hold control characters.". A
+    name that is already the chat's title changes nothing, clears the text and says "Already named
+    “{name}”.". A rename that can't be saved says "Couldn't rename this session. {reason}" and the
+    text stays. While an alignment card's picks wait in the box (§chat.alignment/card), it is part
+    of that message, as every local command is.
 - **`/new`.** Bare `/new` is a local command too, as in the TUI: it creates an empty session in
   the chat's folder, opens it with the composer focused, and archives the session it left (only
   once the new one exists). A session that isn't web-spawned, or whose subagents are working,

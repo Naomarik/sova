@@ -645,7 +645,13 @@ the person clicks.
 | Menu head | Commands · {n} |
 | Listbox `aria-label` | Commands |
 | Row name | /{name} |
-| Source chip | ext · prompt · skill · playbook |
+| Source chip | ext · prompt · skill · built-in · playbook |
+| `/rename` row description | Rename this chat |
+| `/rename {name}` done (toast) | Renamed to “{name}”. |
+| `/rename` over 80 characters (toast) | A title is at most 80 characters. |
+| `/rename` with a control character (toast) | A title can't hold control characters. |
+| `/rename` to the current title (toast) | Already named “{name}”. |
+| `/rename` not saved (toast) | Couldn't rename this session. {reason} |
 | Empty | 0 commands match “/{query}”. Enter sends it as a message. · touch mode (§chat.composer/behavior): 0 commands match “/{query}”. |
 | Foot (≥768) | `Enter` or `Tab` to insert · `Esc` to close |
 | Announce | {n} commands available. · empty: 0 commands match. |

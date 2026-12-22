@@ -35,15 +35,16 @@
       "src/components/ComposerMenu.tsx",
       "src/components/Composer.tsx",
       "src/lib/palette.ts",
-      "src/lib/palette.test.ts"
+      "src/lib/palette.test.ts",
+      "src/components/ChatView.tsx"
     ],
     "requires": [],
     "authority": "accepted",
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T09:44Z",
-      "source": "pi-session:80b72f11-88cc-4293-acfa-308dd86743ee#f8fe1afd"
+      "at": "2026-12-16T15:14Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
     }
   },
   "§app.command-palette/picking": {

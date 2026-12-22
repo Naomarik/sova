@@ -641,7 +641,10 @@
       "src/lib/overseer.ts",
       "src/lib/overseer.test.ts",
       "server/state-stores.test.ts",
-      "server/session-scan.ts"
+      "server/session-scan.ts",
+      "src/lib/slash.ts",
+      "src/lib/slash.test.ts",
+      "src/components/ChatView.tsx"
     ],
     "agreed": {
       "by": "naomarik",
@@ -1186,7 +1189,21 @@
       "by": "user",
       "at": "2026-12-11T10:59Z",
       "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_f86fdaf7-02be-409e-916f-403c53b5c491",
+        "ask": "Should the \"Renamed to …\" toast after /rename offer Undo?",
+        "chosenOption": "No Undo, the same toast as the sidebar's Rename…",
+        "recommendation": "No Undo, the same toast as the sidebar's Rename…",
+        "rationale": "You asked for the same rename the sidebar does, and you have just typed the command on purpose. Undo for all renames is a sensible later change of its own.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T15:02:09.769Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "No Undo, the same toast as the sidebar's Rename…"
+      }
+    ]
   },
   "§app.session-list/saved-listing": {
     "kind": "behavior",
@@ -1310,7 +1327,9 @@
       "server/app.ts",
       "server/sessions-index.ts",
       "server/fixed-names.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "src/lib/slash.ts",
+      "src/components/ChatView.tsx"
     ],
     "agreed": {
       "by": "naomarik",

@@ -2,7 +2,8 @@ import { fireworksModelName, providerWord } from "../../shared/fireworks";
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
-import { archiveSession } from "../lib/session-actions";
+import { archiveSession, renameSession } from "../lib/session-actions";
+import { openPalette } from "../commands/palette-open";
 import { startBeside } from "../lib/scratch";
 import { createPressTracker, notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
 import { batch, createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, type JSX } from "solid-js";
@@ -25,7 +26,7 @@ import type {
 } from "../../shared/protocol";
 import { createTurnOwner, goTo } from "../lib/overseer";
 import { batonComposerGate } from "../lib/baton-strip";
-import { tuiOnlyCommand } from "../lib/slash";
+import { renameStep, tuiOnlyCommand, withRenameRow } from "../lib/slash";
 import { keptAtHello, UnackedSends } from "../lib/unacked-sends";
 import { commandOf, UnlistedSends } from "../lib/command-wait";
 import { CardClicks, CLICK_NOT_DELIVERED, handBack, reopenCards, type Unsent } from "../lib/hand-back";
@@ -296,6 +297,8 @@ export function ChatView(props: {
   onArchiveChanged?(path: string, archived: boolean): void;
   /** A bare "/new" in the composer; resolves to the new session's folder label, or null. */
   onNewSession?(): Promise<string | null>;
+  /** A typed "/rename" renamed this chat: the sessions list re-reads it, as after the row menu's Rename…. */
+  onRenamed?(): void;
   /** Opens the session pane's Timeline tab: a bare "/timeline" unfiltered; a bare "/tree" and
       the status row's inputs trigger with `inputsOnly`, on your own messages. */
   onShowTimeline?(inputsOnly?: boolean): void;
@@ -2649,6 +2652,28 @@ export function ChatView(props: {
     }
   };
 
+  /** A typed "/rename" (§chat.slash-commands/in-the-thread): this chat's own row, renamed as the row menu's
+      Rename… renames it, or its title field opened in the palette; nothing reaches the runtime. Resolves
+      whether the text leaves the box. Only while the chat has a sessions-list row (the Composer's
+      `onRename` is absent without one, and "/rename" is then a message). */
+  const renameHere = async (name: string | null, trigger: HTMLElement): Promise<boolean> => {
+    const s = props.summary?.();
+    if (!s) return false;
+    const step = renameStep(name, s);
+    if (step.kind === "refuse") {
+      toast(step.text);
+      announce(step.text);
+      return !step.keep;
+    }
+    if (step.kind === "field") {
+      openPalette({ path: props.path, rename: props.path, trigger });
+      return true;
+    }
+    const ok = await renameSession(s, step.title);
+    if (ok) props.onRenamed?.();
+    return ok !== false;
+  };
+
   /** The composer's Unarchive (§chat.transcript/instant-open, "An archived chat"): the same request and toast
       as Unarchive Session; Send comes back, and the chat starts at the first send. */
   const unarchive = async () => {
@@ -3073,7 +3098,12 @@ export function ChatView(props: {
         blocked={blocked()}
         notice={sizeNote()}
         readOnly={batonGate()}
-        commands={props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands())}
+        commands={withRenameRow(
+          props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands()),
+          !!props.summary?.(),
+          !props.summary?.()?.fixedName,
+        )}
+        onRename={props.summary?.() ? renameHere : undefined}
         running={live.running}
         compacting={compacting()}
         stopping={live.stopping}

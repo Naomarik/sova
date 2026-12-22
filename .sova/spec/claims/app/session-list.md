@@ -2066,8 +2066,7 @@ replaced by `.sidebar-region-note`, which names only the places below that hold 
 sessions outside your projects. The archive below has the rest." while the Archive shows; "No
 sessions outside your projects. Scratch below has the rest." when only Scratch (§app.session-list/scratch) does,
 since a scratch session is never in the Archive; "No sessions outside your projects." when neither
-does. The archive is also forced open (case 1 below). Emptied by an extension's filter, it says
-that instead, and nothing is forced open (§app.session-list/extension-filter).
+does. Emptied by an extension's filter, it says that instead (§app.session-list/extension-filter).
 
 **Folders open/closed state.** Folders is a native `<details>`, **open by default**, like Projects:
 the whole summary row toggles it and the chevron rotates. A collapse is remembered for the tab in
@@ -2084,19 +2083,19 @@ key (prefix `t`, §app.session-list/content-rules).
 **Archive open/closed state.**
 
 - It's a native `<details>`, **collapsed by default**. The whole 44px summary row toggles it,
-  and the chevron rotates 90° when open.
+  and the chevron rotates 90° when open. What Folders holds plays no part: with Folders at 0 it
+  still starts closed and its heading still opens and closes it.
 - Remember the user's choice in `sessionStorage["sova:archive-open"]` (`"1"`/`"0"`), read on
   load and written on `toggle`. It lasts for the browser session, not across restarts.
 - It opens automatically, **without** changing the stored choice, when:
-  1. Folders is empty (otherwise the sidebar would show nothing but a closed strip);
-  2. you move to a session in the archive (a click, a link, a notification, or
+  1. you move to a session in the archive (a click, a link, a notification, or
      loading the page on it), or the open session moves into it (archived while open), so its
      `aria-current` row is visible: opened once for that visit, then yours to close, and a
      collapse you make while on that session stays shut through every refresh until you open it
      or move to a session again;
-  3. a search query is non-empty (see Search).
+  2. a search query is non-empty (see Search).
 
-  When the condition ends, it goes back to the stored choice. Case 2 never closes under the user
+  When the condition ends, it goes back to the stored choice. Case 1 never closes under the user
   while they're on that session, and never reopens over their collapse either.
 
 **Ordering.** Needs you, Recent, Groups, Automations, Projects, Folders, Scratch, Organizations,
@@ -2104,7 +2103,7 @@ Archive: the shortcut regions first, then Projects with Folders directly under i
 Folders (only while it holds a session, §app.session-list/scratch), then Organizations, and the
 Archive last. Inside each region, groups and rows are ordered by the rules above. A session moves between regions in place on refresh, for
 example when its TUI closes and `live` becomes null. If it's the selected row, it keeps
-`aria-current`, and case 2 keeps the archive open unless the user collapsed it while on that
+`aria-current`, and case 1 keeps the archive open unless the user collapsed it while on that
 session.
 
 **Archiving.** Sessions started from Sova (`origin === "web"`) can be archived by hand, so
@@ -2130,7 +2129,7 @@ the top region doesn't keep every one of them forever.
   toast is "Deleted. It had no messages, so there was nothing to archive." with no Undo.
   Otherwise the toast is "Archived. Find it under Archive.", with "It couldn't be compressed yet;
   Sova tries again in the background." added when it wasn't. The row moves to the Archive, and
-  case 2 keeps it visible while it's open.
+  case 1 keeps it visible while it's open.
 - **Changed outside this server.** The file is the archived set, whoever wrote it. When another
   process changes `archived-sessions.json` (another Sova server on the same state, a test, a script,
   an edit by hand), this server reads it again at its next look at a session's archived state after
@@ -2626,7 +2625,7 @@ projects (§app.projects/list).
   session inside it (a click, a link, a notification, or loading the page on it) the
   region, its org and, if needed, its Done open for that visit without changing any choice, so its
   `aria-current` row, or its project's `aria-current` eye, is visible; then each is yours to close
-  (the Archive's case 2): a collapse you make while on that session stays shut through every
+  (the Archive's case 1): a collapse you make while on that session stays shut through every
   refresh, running agent and new message until you open it or move to a session again. A folder
   session of this computer's project opens its sections the same way, here or in the Projects
   region, since Folders no longer lists it; one Folders still lists (a peer's, or an archived one)

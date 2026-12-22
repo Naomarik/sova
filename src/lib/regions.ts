@@ -131,10 +131,11 @@ export const storedFoldersOpen = (raw: string | null): boolean => raw !== "0";
 export const foldersOpen = (input: { stored: boolean; searching: boolean; hits: number; holdsSelected: boolean; dismissed: boolean }): boolean =>
   (input.searching && input.hits > 0) || (input.holdsSelected && !input.dismissed) || input.stored;
 
-/** Whether the Archive is open: collapsed by default; forced open while searching or while Folders is empty; opened for
-    the open session inside it unless the user collapsed it on this visit; otherwise the tab's choice. */
-export const archiveOpen = (input: { stored: boolean; searching: boolean; topEmpty: boolean; holdsSelected: boolean; dismissed: boolean }): boolean =>
-  input.searching || input.topEmpty || (input.holdsSelected && !input.dismissed) || input.stored;
+/** Whether the Archive is open: collapsed by default; forced open while searching; opened for the open session inside it
+    unless the user collapsed it on this visit; otherwise the tab's choice. How many sessions Folders lists has no part in
+    it: in a project-only list Folders is always empty, and the Archive would never close. */
+export const archiveOpen = (input: { stored: boolean; searching: boolean; holdsSelected: boolean; dismissed: boolean }): boolean =>
+  input.searching || (input.holdsSelected && !input.dismissed) || input.stored;
 
 /** Whether an Archive date section is open: forced open while searching; opened for the open session inside it unless
     the user collapsed it on this visit; otherwise its stored choice. */

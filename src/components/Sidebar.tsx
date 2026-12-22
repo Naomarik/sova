@@ -1761,10 +1761,10 @@ export function Sidebar(props: {
   const [storedOpen, setStoredOpen] = createSignal(readKey(sessionStorage, ARCHIVE_KEY) === "1");
   /** Folders is empty only because the filter at the top hides its sessions. */
   const foldersFiltered = () => topHits().length === 0 && outside().some((s) => isOrdinarySession(s) && inFolders(s, here(s)));
-  /** Forced open while searching, when the top is empty, or when the open session is archived. */
+  /** Forced open while searching, or when the open session is archived (until the user collapses it on that visit). */
   const archiveHolds = () => archiveHits().some((s) => s.path === props.selected);
   const archiveOpen = () =>
-    archiveOpenRule({ stored: storedOpen(), searching: searching(), topEmpty: topHits().length === 0 && !foldersFiltered(), holdsSelected: archiveHolds(), dismissed: dismissed("archive") });
+    archiveOpenRule({ stored: storedOpen(), searching: searching(), holdsSelected: archiveHolds(), dismissed: dismissed("archive") });
   const onArchiveToggle = (e: Event & { currentTarget: HTMLDetailsElement }) => {
     const open = e.currentTarget.open;
     if (open === archiveOpen()) return; // our own `open` update, not the user's
@@ -1774,7 +1774,7 @@ export function Sidebar(props: {
   };
   // The rows the page's first read left out (lib/archived-rows) are read while a place that shows them is open:
   // the Archive open, a search (it finds archived sessions too), the Groups region open (a group can hold archived
-  // sessions). Never before the first list lands: an empty top region forces the Archive open until then.
+  // sessions). Never before the first list lands, so a tab that left the Archive open asks only after the page's first read.
   createEffect(() => needArchivedRows("sidebar", props.sessions !== undefined && (archiveOpen() || searching() || groupsRegionOpen())));
   onCleanup(() => needArchivedRows("sidebar", false));
   // Folders: OPEN by default, like Projects; a collapse is remembered for the tab. Forced open, the stored choice left alone,

@@ -1087,8 +1087,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-18T15:07Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#2134b9ee"
     }
   },
   "§app.session-list/recent": {
@@ -1125,6 +1125,7 @@
       "src/lib/recent.ts",
       "server/sessions-index.ts",
       "src/lib/regions.test.ts",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "server/index.ts",
       "server/app.ts",
       "src/lib/session-actions.ts",
@@ -1154,9 +1155,24 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T14:32Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
-    }
+      "at": "2026-12-18T15:06Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#2134b9ee"
+    },
+    "decisions": [
+      {
+        "id": "dec_f08829a4-ceb9-441f-98cd-dd053fca0044",
+        "ask": "I need a decision from you: when the Folders section holds no session, how does the Archive start?",
+        "recommendation": "Option i: closed, as at any other time",
+        "rationale": "It's what the report asks for (the Archive toggles like the other sections), makes \"collapsed by default\" true with no exception, and the Folders line already points to the archive.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "stated",
+        "reason": "The Archive and Folders are unrelated sections, so one should not control the other",
+        "recordedBy": "agent",
+        "at": "2026-12-18T15:04:02.083Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Option i: the Archive does not depend on Folders at all; it starts closed like any other time and its heading always opens and closes it"
+      }
+    ]
   },
   "§app.session-list/row-menu": {
     "kind": "behavior",

@@ -562,7 +562,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 
 ### Narrow
 
-A form asks its own width, never the window's: `@container form (width < 480px)`. Below that, a `.form-row` puts its control under its words at full width. Switches and numbers stay on the label's line. A hint that fits stays under its label, beside the control; a longer one takes the row's width under both. Buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with less room, or for a word too long to fit there, the words take the row's width, and the buttons go to the next line, at the end. In a row that opens, the words wrap beside a switch, and a button always has the next line. Long names and paths wrap, and nothing scrolls sideways.
+A form asks its own width, never the window's: `@container form (width < 480px)`. Below that, a `.form-row` puts its control under its words at full width. Switches and numbers stay on the label's line. A hint that fits stays under its label, beside the control; a longer one takes the row's width under both. Buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with less room, or for a word too long to fit there, the words take the row's width, and the buttons go to the next line, at the end. Anything after them in the row, such as a command or a meter, has the whole width under both. In a row that opens, the words wrap beside a switch, and a button always has the next line. Long names and paths wrap, and nothing scrolls sideways.
 
 Without a `.form` around it, a row never stacks, and nothing reports it.
 

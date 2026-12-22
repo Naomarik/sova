@@ -1836,6 +1836,8 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text .form-row-label { overflow-wrap: break-word; }
+  /* Anything after them (a command, a meter) has the whole width under both. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button) > :not(.form-row-text, .form-row-control, .form-row-end) { flex: 1 0 100%; min-width: 0; }
   /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */
   .form-row-short.open-row-head:has(> .open-row-control > .form-row-end) > .form-row-text { display: flex; }
   /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and

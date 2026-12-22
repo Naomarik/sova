@@ -334,7 +334,7 @@ export const BRAND = [
     dos: [['Use the `currentColor` source and let context color it','one file, every colorway'],
           ['Keep one panel-width of clear space','the mark stops reading when text crowds the crease'],
           ['Replace it when a real mark exists','it is explicitly a placeholder']],
-    donts: [['Rotate, stretch, or gradient it','all three destroy the one idea the mark carries'],
+    donts: [['Rotate, stretch, gradient, or shadow it','each of them destroys the one idea the mark carries'],
             ['Re-set the wordmark in another face','it is Inter 640 at -0.03em, or it is not the wordmark'],
             ['Treat it as a registered trademark','it is generated, unregistered, and yours to discard']],
   },

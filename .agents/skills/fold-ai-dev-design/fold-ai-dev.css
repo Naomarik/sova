@@ -1773,18 +1773,22 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 /* A long list of one kind of row that people scan. */
 .form-list-dense :is(.form-row-label, .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
 
-/* Three selects that make one value, on one line. The outer two are as wide as their longest words; the middle one, the
-   value people come to read, has the rest. The box around them is asked, never the form: a list may be narrow in a
-   wide panel. */
+/* Two or three selects that make one value, on one line. The outer two are as wide as their longest words; the middle
+   one, the value people come to read, has the rest. The box around them is asked, never the form: a list may be narrow
+   in a wide panel. */
 :is(.form-row-control, fieldset):has(> .form-picks) { container: form-picks / inline-size; }
 .form-picks { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 9rem; gap: var(--space-2); min-width: 0; }
+/* Two of them keep the same lines: the model also takes the column of the one that is missing. */
+.form-picks-no-first { grid-template-columns: minmax(0, 1fr) 9rem; }
+.form-picks-no-last { grid-template-columns: 11rem minmax(0, 1fr); }
 .form-row-control > .form-picks { flex: 1 1 100%; }
-.form-picks > .field { gap: var(--space-1); min-width: 0; }
-:is(.form-picks, .form-table-row) > .field > .field-label { font-weight: var(--fw-medium); color: var(--color-ink-2); }
+.form-picks > .field, .form-picks > .field .field { gap: var(--space-1); min-width: 0; }
+.form-picks > .field .field-label, .form-table-row > .field > .field-label { font-weight: var(--fw-medium); color: var(--color-ink-2); }
 .form-picks .select { width: 100%; text-overflow: ellipsis; }
 @container form-picks (width < 42rem) {
   .form-picks { grid-template-columns: minmax(0, 1fr) 9rem; }
-  .form-picks > :nth-child(2) { grid-column: 1; }
+  .form-picks-no-last { grid-template-columns: minmax(0, 1fr); }
+  .form-picks:not(.form-picks-no-first) > :nth-child(2) { grid-column: 1; }
 }
 @container form-picks (width < 30rem) {
   .form-picks { grid-template-columns: minmax(0, 1fr); }

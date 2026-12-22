@@ -365,7 +365,8 @@ export const FORM = {
     ['.form-row-wide', 'Control under the words, full width', 'Long text, lists'],
     ['.form-row-fact', 'Label, value, then chip or button', 'A list of its own: its columns are not the other rows\''],
     ['.form-table / .form-table-names / .form-table-row', 'Items that each hold several controls', 'Columns from `--form-columns`, set on `.form-table`'],
-    ['.form-picks', 'Three selects on one line', 'In a `.form-row-wide`\'s control, or straight in a `<fieldset>`. 11rem, the rest, 9rem'],
+    ['.form-picks', 'Two or three selects on one line', 'In a `.form-row-wide`\'s control, or straight in a `<fieldset>`. 11rem, the rest, 9rem'],
+    ['.form-picks-no-first / .form-picks-no-last', 'Added to `.form-picks` when one of the outer two is missing', 'The middle select takes its column too'],
     ['.form-row-text / -label / -hint', 'The row\'s left side', 'Label 14.5 medium, hint 12.5 muted'],
     ['.form-row-control / -value / -end', 'The row\'s right side', '`-value` for plain text, `-end` for what follows it'],
     ['.open-row / .open-row-head / .open-row-toggle / .open-row-control', 'A row that opens', '`.is-open` while open. The toggle is the label\'s button; its target is the whole row'],
@@ -404,7 +405,7 @@ export const FORM = {
     ['A list of facts', FACTS],
     ['A state and what to do about it', STATUS],
     ['Steps with progress', STEPS],
-    ['Three selects that make one value', PICKS],
+    ['Selects that make one value', PICKS],
     ['Items with several controls', TABLE],
     ['A dense list', DENSE],
     ['Choice cards', CHOICES],
@@ -433,6 +434,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | Which of several things is the default | \`.form-row\` with a select, in a list of its own above theirs | The select names it, or says "Off" when there is none. The default thing also has a Default chip after its name |
 | Several values edited together | A row that opens | Closed, it shows the values in words |
 | One of 2 to 5, each needing a sentence | \`.choices\` of \`.choice\` | Not in a list; a block of its own |
+| Two or three selects that make one value: provider, model, effort | \`.form-row.form-row-wide\` with \`.form-picks\` | Side by side, a small label over each |
 | One of a few in plain words | \`.form-row\` with a select | Never full-width cards |
 | Several of a few | \`.form-row\` with \`.form-checks\` | Box and label, side by side. More than 3, or longer than a word each: \`.form-row-wide\` |`],
     ['Choice cards', `- **Explain every option or none.** Explained, the cards stack at full width. With no explanations they stand side by side, at least 12rem each, and wrap.
@@ -454,7 +456,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.
 
-**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label: \`.form-picks\` in a \`.form-row-wide\`, each in a \`.field\` with its label. The outer two are 11rem and 9rem, as wide as their longest words, and the middle one, the value people come to read, has the rest. They ask the width of the box around them, not the form's: under 42rem the first takes a line of its own above the second, and under 30rem each has its own. When the form asks for only one or two of them, each is a row of its own in the control column.
+**Two or three selects that make one value**, such as provider, model and effort, always stand on one line under the row's label, never as a row each: \`.form-picks\` in a \`.form-row-wide\`, each in a \`.field\` with its label. The outer two are 11rem and 9rem, as wide as their longest words, and the middle one, the value people come to read, has the rest. They ask the width of the box around them, not the form's: under 42rem the first takes a line of its own above the second, and under 30rem each has its own. With only two, add \`.form-picks-no-first\` (model and effort) or \`.form-picks-no-last\` (provider and model): the model takes the missing column, so every line in the list starts and ends where one with three does. A model on its own is a plain \`.form-row\`.
 
 **Items that each hold several controls** share one set of columns down the whole list, with the column names above it. Use \`.form-table\`: set \`--form-columns\` on it, put the names in \`.form-table-names\` above the \`.form-list\`, and give each control its own \`<label>\`. The labels show only when the form is under 40rem; then the names go, and the item's name takes a line of its own over as many columns of controls as fit, two on a phone. An item's name is never broken to save a line.
 

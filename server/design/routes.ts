@@ -2,7 +2,7 @@
 // starts a turn in the main chat or writes to its context.
 import { existsSync } from "node:fs";
 import type { Context, Hono } from "hono";
-import { DESIGN_ASK_ABOVE, designEffortReason, isDesignLabel, type DesignRun } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, designEffortReason, isDesignLabel, type DesignRun, type DesignSendAnswer, type DesignTakeBackAnswer } from "../../shared/design";
 import { DESIGN_RUN } from "../harness/state-kinds";
 import { chatHandle, acquireChatHandle } from "../chat-handle";
 import { notPage } from "../page-only";
@@ -14,14 +14,16 @@ import { mountDesignLiveRoutes } from "./live-route";
 import { mountDesignAssetRoutes } from "./asset-routes";
 import { showAssets } from "./assets";
 import { mountDescribeRoutes } from "./describe-routes";
-import { deleteDesign, deliverDesign, DesignLimitError, DesignRefused, designCount, removeDesign, restoreDesign, retryDesign, stopDesign, type DesignParent } from "./batch";
+import { deleteDesign, DesignLimitError, DesignRefused, designCount, postDesign, removeDesign, restoreDesign, retryDesign, stopDesign, takeBackDesign, type DesignParent } from "./batch";
 import { readHistory } from "./history";
+import { TAKEN_BACK_NOT } from "./routes-words";
 import { designView, livePage } from "./live";
 import { estimateForRun, launchEffortField } from "./setup";
 import { commitSetup, hideSection, SetupRefused } from "./setup-change";
 import { changeDesigns, designOf, readDesigns, readPage, readStill, runOf } from "./store";
 
 const BAD_PATH = "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)";
+const ONLY_YOUR_IMAGES = "Only your own message box in Sova's page can attach images.";
 const ONLY_YOUR_CLICK = "Only your own click on the Lookbook's brief in Sova's page starts the designs.";
 
 function parentOf(c: Context): DesignParent | null {
@@ -145,19 +147,33 @@ export function mountDesignRoutes(app: Hono): void {
       const text = b.text.trim();
       const key = b.key;
       const quick = (b.quick as string[] | undefined) ?? [];
-      if (!text && !quick.length) return c.json({ error: "Say what to change." }, 400);
+      // A message's own images; a Refine looks at its page and takes none.
+      const images = name === "message" && Array.isArray(b.images) ? b.images.filter((x): x is string => typeof x === "string").slice(0, 20) : [];
+      if (images.length && notPage(c)) return c.json({ error: ONLY_YOUR_IMAGES }, 403);
+      if (!text && !quick.length && !images.length) return c.json({ error: "Say what to change." }, 400);
       const label = c.req.param("label");
       if (!isDesignLabel(label) || !designOf(p.sessionId, label)) return c.json({ error: `No design ${label} in this chat.` }, 404);
       try {
         const words = name === "refine" ? refineMessage(text, quick) : text;
         const asked = [...quick, ...(text ? [text] : [])].join("\n");
-        return c.json(await deliverDesign(p, label, { text: words, key, by: "user", version: name === "refine" ? "refine" : "chat", ...(name === "refine" ? { historyText: asked } : {}) }));
+        const { entry } = postDesign(p, label, { text: words, key, by: "user", version: name === "refine" ? "refine" : "chat", ...(name === "refine" ? { historyText: asked, refine: { quick, text } } : {}), ...(images.length ? { paths: images } : {}) });
+        return c.json({ ...(entry ? { waiting: entry } : {}) } satisfies DesignSendAnswer);
       } catch (err) {
         return c.json({ error: message(err) }, err instanceof DesignRefused ? 409 : 502);
       }
     });
   send("message");
   send("refine");
+
+  // Take a waiting message back, or acknowledge one that wasn't delivered: only one caller ever gets it.
+  app.delete("/api/design/:label/waiting/:key", (c) => {
+    const p = parentOf(c);
+    if (!p) return c.json({ error: BAD_PATH }, 400);
+    const label = c.req.param("label");
+    if (!isDesignLabel(label) || !designOf(p.sessionId, label)) return c.json({ error: `No design ${label} in this chat.` }, 404);
+    const out = takeBackDesign(p, label, c.req.param("key"));
+    return typeof out === "object" ? c.json(out satisfies DesignTakeBackAnswer) : c.json({ error: TAKEN_BACK_NOT[out] }, out === "handed" ? 409 : 404);
+  });
 
   app.post("/api/design/:label/retry", (c) => {
     const p = parentOf(c);

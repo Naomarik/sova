@@ -4,7 +4,7 @@
 // what was there. Writes are whole-file and atomic; the state of each chat is read once and kept.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { designLabel, isDesignLabel, type DesignChatView, type DesignCoordinatorView, type DesignRecord, type DesignRun, type DesignRunPhase, DESIGN_ASK_ABOVE, DESIGN_BATCH_DEFAULT } from "../../shared/design";
+import { designLabel, isDesignLabel, type DesignChatView, type DesignCoordinatorView, type DesignRecord, type DesignRun, type DesignRunPhase, type DesignWaiting, DESIGN_ASK_ABOVE, DESIGN_BATCH_DEFAULT } from "../../shared/design";
 import { agentRoot } from "../state-root";
 import type { DesignPicture } from "./pictures";
 
@@ -23,7 +23,34 @@ interface DiskState {
   cwd?: string;
   /** The runner's own notes per label; never shown to the page. */
   internal?: Record<string, DesignInternal>;
+  /** Messages not taken yet, oldest first: per design by its label, and the Creative Director's (server/design/waiting.ts). */
+  waiting?: Record<string, HeldMessage[]>;
+  /** The keys that left each line lately, with the digest of the exact text a listed one's session was given. */
+  sent?: Record<string, { key: string; at: string; body?: string }[]>;
 }
+
+/** A waiting message with what the server needs to hand it over. */
+export interface HeldMessage extends DesignWaiting {
+  /** The key its session is sent it under. */
+  sendKey: string;
+  /** Sova's own message: it keeps its place in the line and the page isn't shown it. */
+  hidden?: true;
+  /** What to hand over, in its line's own words (batch.ts, coordinator.ts). */
+  job: unknown;
+  /** While handed over: the text its session was given, and its file's size just before. */
+  given?: { body: string; from: number };
+  /** Handing it over starts a session. */
+  fresh?: true;
+}
+
+/** A waiting message as the page reads it. */
+export const waitingShown = (m: HeldMessage): DesignWaiting => ({
+  key: m.key, text: m.text, where: m.where, by: m.by, at: m.at, state: m.state,
+  ...(m.handed ? { handed: true as const } : {}),
+  ...(m.error ? { error: m.error } : {}),
+  ...(m.images?.length ? { images: m.images } : {}),
+  ...(m.refine ? { refine: m.refine } : {}),
+});
 
 export interface DesignInternal {
   attempt: number;
@@ -94,13 +121,19 @@ export function announceDesignChange(sessionId: string): void {
   }
 }
 
+/** An older Sova kept one mark for the last message sent, without its words: there is nothing to list. */
+function withoutOldDelivery(s: DiskState): DiskState {
+  for (const x of [...s.designs, s.coordinator]) if (x) delete (x as { delivery?: unknown }).delivery;
+  return s;
+}
+
 function read(sessionId: string): DiskState {
   const have = states.get(sessionId);
   if (have) return have;
   let s = empty();
   try {
     const parsed = JSON.parse(readFileSync(join(dirOf(sessionId), "state.json"), "utf8")) as DiskState;
-    if (parsed?.v === 1 && Array.isArray(parsed.runs) && Array.isArray(parsed.designs)) s = { ...empty(), ...parsed };
+    if (parsed?.v === 1 && Array.isArray(parsed.runs) && Array.isArray(parsed.designs)) s = withoutOldDelivery({ ...empty(), ...parsed });
   } catch {
     // Nothing yet, or a broken file: an empty set of designs reads correctly, and the next write replaces it.
   }
@@ -142,12 +175,16 @@ export function designSessions(): string[] {
 
 export function viewOf(sessionId: string): DesignChatView {
   const s = read(sessionId);
+  const withWaiting = <T extends object>(x: T, id: string): T => {
+    const list = s.waiting?.[id]?.filter((m) => !m.hidden);
+    return list?.length ? { ...x, waiting: list.map(waitingShown) } : x;
+  };
   return {
     v: 1,
     sessionId,
     runs: s.runs,
-    designs: s.designs,
-    coordinator: s.coordinator,
+    designs: s.designs.map((d) => withWaiting(d, d.label)),
+    coordinator: s.coordinator && withWaiting(s.coordinator, "coordinator"),
     caps: { batchDefault: DESIGN_BATCH_DEFAULT, askAbove: DESIGN_ASK_ABOVE },
   };
 }

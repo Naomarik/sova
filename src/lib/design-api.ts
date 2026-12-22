@@ -1,4 +1,4 @@
-import type { DesignChatView, DesignHistory, DesignLinkUse, DesignSetup } from "../../shared/design";
+import type { DesignChatView, DesignHistory, DesignLinkUse, DesignSendAnswer, DesignSetup, DesignTakeBackAnswer } from "../../shared/design";
 import type { DesignAssetCatalogue, DesignAssetShown, DesignShotWords } from "../../shared/design-assets";
 import { ApiError, uploadImage, withJsonType } from "./api";
 import { onAuthorized, onUnauthorized } from "./auth";
@@ -65,15 +65,20 @@ export function designApi(path: string, host: string | null) {
     briefConflict: (runId: string, choice: "keep" | "rewrite") => json<unknown>(url(`${run(runId)}/brief/conflict`), post({ choice })),
     briefLink: (runId: string, link: string, use: DesignLinkUse) => json<unknown>(url(`${run(runId)}/brief/link`), post({ url: link, use })),
     briefNotThisScreen: (runId: string, text?: string) => json<unknown>(url(`${run(runId)}/brief/not-this-screen`), post(text ? { text } : {})),
-    message: (l: string, text: string, key: string) => json<{ queued?: boolean }>(url(`${label(l)}/message`), post({ text, key })),
-    refine: (l: string, text: string, quick: readonly string[], key: string) => json<{ queued?: boolean }>(url(`${label(l)}/refine`), post({ text, quick, key })),
+    /** Answers once the message is listed; a key already sent is never sent twice. */
+    message: (l: string, text: string, key: string, images?: readonly string[]) => json<DesignSendAnswer>(url(`${label(l)}/message`), post({ text, key, ...(images?.length ? { images } : {}) })),
+    /** Takes a waiting message back, or says its undelivered words are in the box again. 404: the session has it (or
+        another page took it); 409: it is being handed over now. */
+    takeBack: (target: { kind: "coordinator" } | { kind: "design"; label: string }, key: string) =>
+      json<DesignTakeBackAnswer>(url(`${target.kind === "design" ? label(target.label) : "/coordinator"}/waiting/${encodeURIComponent(key)}`), { method: "DELETE" }),
+    refine: (l: string, text: string, quick: readonly string[], key: string) => json<DesignSendAnswer>(url(`${label(l)}/refine`), post({ text, quick, key })),
     retry: (l: string) => json<unknown>(url(`${label(l)}/retry`), post()),
     /** Stop, Remove, Restore: the card's More menu. Start Again is retry. */
     stop: (l: string) => json<unknown>(url(`${label(l)}/stop`), post()),
     remove: (l: string) => json<unknown>(url(`${label(l)}/remove`), post()),
     restore: (l: string) => json<unknown>(url(`${label(l)}/restore`), post()),
     history: () => json<DesignHistory>(url("/history")),
-    coordinatorMessage: (text: string, key: string, images?: readonly string[]) => json<{ queued?: boolean }>(url("/coordinator/message"), post({ text, key, ...(images?.length ? { images } : {}) })),
+    coordinatorMessage: (text: string, key: string, images?: readonly string[]) => json<DesignSendAnswer>(url("/coordinator/message"), post({ text, key, ...(images?.length ? { images } : {}) })),
     /** Stores a pasted image where the coordinator's box can name it. */
     uploadImage: (file: File) => uploadImage(file, path),
     coordinatorAnswer: (id: string, answer: unknown) => json<unknown>(url("/coordinator/answer"), post({ id, answer })),
@@ -110,6 +115,8 @@ export function designApi(path: string, host: string | null) {
       return res.text();
     },
     assets: () => json<DesignAssetCatalogue>(url("/assets")),
+    /** Your own uploaded images, into the chat's set: a run on Setup starts with them. */
+    ownImages: (paths: readonly string[]) => json<{ refused: { what: string; reason: string }[] }>(url("/assets/own"), post({ paths })),
     /** A captured image as the page may show it; only "original" downloads. */
     assetUrl: (name: string, part: DesignAssetShown | "original") => routeUrl(url(`/assets/${encodeURIComponent(name)}/${part}`)),
     /** words: a screenshot's words for designers as you saved them; null gives them back to the Creative Director's. */

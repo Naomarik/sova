@@ -1,5 +1,12 @@
 import { createEffect, createSignal, For, on, Show } from "solid-js";
-import type { DesignAsk, DesignChatView, DesignDelivery } from "../../shared/design";
+import type { DesignAsk, DesignChatView } from "../../shared/design";
+import { DESIGN_ASSET_LIMITS } from "../../shared/design-assets";
+import type { Outbox, OutboxApi } from "../lib/design-outbox";
+import { notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
+import { announce } from "../lib/ui-state";
+import { AttachmentDrop, AttachmentStrip, createAttachments } from "./ComposerAttachments";
+import { ComposerTools } from "./ComposerTools";
+import { createVoiceInput, VoiceStrip } from "./VoiceInput";
 import type { DesignStore } from "../lib/design-store";
 import type { DesignCoordinatorInfo } from "../lib/design-ui";
 import { Markdown } from "./Markdown";
@@ -8,121 +15,86 @@ import { Chip, Icon } from "./ui";
 
 const STATUS_WORD = { starting: "Starting", running: "Working", idle: "Idle", ended: "Stopped" } as const;
 
-export function designKey(): string {
-  return `k_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/** The line that says where a message stands: on its way, or left with you. */
-export function DesignDeliveryLine(props: { delivery?: DesignDelivery; name: string }) {
-  return (
-    <Show when={props.delivery}>
-      {(d) => (
-        <Show when={d().state === "queued"} fallback={<p class="field-error">{d().error || `That didn't reach ${props.name}. Your text is still in the box.`}</p>}>
-          <p class="text-caption text-muted">Queued for {props.name}, after its current work.</p>
-        </Show>
-      )}
-    </Show>
-  );
-}
-
-/** A message box that keeps your words until they're handed over, under one key, so a retry can't send twice. */
-export function DesignMessageBox(props: { placeholder: string; label: string; delivery?: DesignDelivery; name: string; send(text: string, key: string, images?: readonly string[]): Promise<unknown>; onSent?(): void; upload?(file: File): Promise<{ path: string; name: string }> }) {
-  const [text, setText] = createSignal("");
-  const [images, setImages] = createSignal<{ path: string; name: string }[]>([]);
-  const [uploading, setUploading] = createSignal(0);
-  const [busy, setBusy] = createSignal(false);
-  const [error, setError] = createSignal("");
-  let key = designKey();
-  let field: HTMLTextAreaElement | undefined;
+/**
+ * An open Lookbook chat's message box: the main composer's mic, plus, attachments and recording strip over its own
+ * plain box. Send empties it at once; the message shows in the chat, and comes back here when it can't be delivered.
+ */
+export function DesignMessageBox(props: { placeholder: string; label: string; box: Outbox; api: OutboxApi; path: string }) {
+  let field!: HTMLTextAreaElement;
+  let press: SendPress | null = null;
+  const box = props.box;
   // Auto-grow fallback where `field-sizing: content` isn't supported, as in the main composer.
   createEffect(
-    on(text, () => {
+    on(box.text, () => {
       if (!field || CSS.supports("field-sizing", "content")) return;
       field.style.height = "auto";
       field.style.height = `${field.scrollHeight}px`;
     }),
   );
-  const attach = (files: File[]) => {
-    setError("");
-    setUploading((n) => n + files.length);
-    for (const file of files)
-      props.upload!(file)
-        .then((u) => setImages((list) => [...list, { path: u.path, name: u.name }]))
-        .catch((e) => setError(e instanceof Error ? e.message : "That image couldn't be attached."))
-        .finally(() => setUploading((n) => n - 1));
-  };
-  const submit = async () => {
-    const body = text().trim();
-    if ((!body && images().length === 0) || busy() || uploading() > 0) return;
-    setBusy(true);
-    setError("");
-    try {
-      await props.send(body, key, images().map((x) => x.path));
-      key = designKey();
-      setText("");
-      setImages([]);
-      props.onSent?.();
-    } catch (e) {
-      setError(e instanceof Error ? `${e.message} Your text is still in the box.` : "That didn't go through. Your text is still in the box.");
-    } finally {
-      setBusy(false);
-    }
+  const voice = createVoiceInput({ input: () => field, announce });
+  const attach = createAttachments({ path: () => props.path, list: box.images, setList: (_path, list) => box.setImages(list), maxBytes: DESIGN_ASSET_LIMITS.eachBytes, off: () => false, input: () => field, announce });
+  const canSend = () => attach.uploading() === 0 && (box.text().trim() !== "" || box.images().length > 0);
+  const submit = (from: SendPress | null) => {
+    if (!canSend() || !box.send(props.api)) return;
+    attach.sent();
+    if (refocusAfterSend(from)) field.focus();
   };
   return (
-    <form
-      class="composer-inner design-message-box"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <div class="design-box-status">
-        <Show when={error() === "" && (images().length > 0 || uploading() > 0)}>
-          <p class="text-caption text-muted">
-            {uploading() > 0 ? "Attaching your image." : `${images().length} image${images().length === 1 ? "" : "s"} attached. Goes with your next message.`}{" "}
-            <button type="button" class="design-box-link" onClick={() => setImages([])}>
-              Remove
-            </button>
-          </p>
-        </Show>
-        <Show when={error()} fallback={<Show when={images().length === 0 && uploading() === 0}><DesignDeliveryLine delivery={props.delivery} name={props.name} /></Show>}>
-          <p class="field-error" role="alert">
-            {error()}
-          </p>
-        </Show>
-      </div>
-      <div class="composer-row">
-        <TextArea
-          class="design-message-field"
-          inputClass="composer-input"
-          label={props.label}
-          hideLabel
-          rows="1"
-          placeholder={props.placeholder}
-          value={text()}
-          ref={field}
-          onInput={setText}
-          onPaste={(e) => {
-            const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-            if (!files.length || !props.upload) return;
-            e.preventDefault();
-            attach(files);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-        />
-        <div class="composer-actions">
-          <button type="submit" class="button button-primary" aria-disabled={busy() || uploading() > 0 || (!text().trim() && images().length === 0) ? "true" : undefined}>
-            <Icon name="arrow-right" small />
-            <span class="button-label">Send</span>
-          </button>
+    <div class="composer design-open-composer" data-drop={attach.drop() ?? undefined} onDragOver={attach.onDragOver} onDragLeave={attach.onDragLeave} onDrop={attach.onDrop}>
+      <AttachmentDrop attach={attach} />
+      <form
+        class="composer-inner design-message-box"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(press);
+          press = null;
+        }}
+      >
+        <VoiceStrip voice={voice} />
+        <AttachmentStrip attach={attach} />
+        <div class="design-box-status">
+          <Show when={box.error()} fallback={<Show when={attach.uploading() > 0}><p class="text-caption text-muted">Uploading…</p></Show>}>
+            <p class="field-error" role="alert">
+              {box.error()}
+            </p>
+          </Show>
         </div>
-      </div>
-    </form>
+        <div class="composer-row">
+          <ComposerTools voice={voice} attach={attach} path={props.path} onRefocus={() => field.focus()} />
+          <TextArea
+            class="design-message-field"
+            inputClass="composer-input"
+            label={props.label}
+            hideLabel
+            rows="1"
+            placeholder={props.placeholder}
+            value={box.text()}
+            ref={field}
+            onInput={box.setText}
+            onPaste={(e) => {
+              // A paste with text keeps its text; the files are ours either way.
+              const files = [...(e.clipboardData?.files ?? [])];
+              if (!files.length) return;
+              if (!e.clipboardData?.getData("text/plain")) e.preventDefault();
+              attach.add(files, true);
+            }}
+            onKeyDown={(e) => {
+              press = null;
+              if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                submit(null);
+              }
+            }}
+          />
+          <div class="composer-actions">
+            <button type="submit" class="button button-primary" aria-disabled={canSend() ? undefined : "true"} onPointerDown={(e) => (press = notePress(e, field))}>
+              <Icon name="arrow-right" small />
+              <span class="button-label">Send</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -236,11 +208,6 @@ export function DesignCoordinatorPanel(props: { coordinator: DesignCoordinatorIn
           <Markdown text={props.coordinator.card} />
         </Show>
       </div>
-      <Show when={props.bare}>
-        <div class="design-box-status">
-          <DesignDeliveryLine delivery={props.coordinator.delivery} name="the Creative Director" />
-        </div>
-      </Show>
     </div>
   );
 }

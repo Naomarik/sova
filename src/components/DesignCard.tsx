@@ -23,7 +23,7 @@ import {
   useDesignStore,
   type DesignStore,
 } from "../lib/design-store";
-import {
+import { hasQueued, undeliveredLine, undeliveredOf,
   batchLine,
   briefTitle,
   lookbookTitle,
@@ -54,7 +54,7 @@ import { designPageText } from "../lib/design-store";
 import { createDesignWaits } from "../lib/design-waits";
 import { rememberDesignCardHeight } from "../lib/design-card-size";
 import { DesignBriefRow, DesignBriefStep } from "./DesignBrief";
-import { coordinatorChip, DesignAskPanel, DesignDeliveryLine } from "./DesignCoordinator";
+import { coordinatorChip, DesignAskPanel } from "./DesignCoordinator";
 import { DesignCardFoot } from "./DesignCardFoot";
 import { ActionMenu } from "./ActionMenu";
 import { Markdown } from "./Markdown";
@@ -214,7 +214,7 @@ function DesignCardIn(props: {
                 />
               }
             >
-              <DesignSetupCard run={r()} store={store} />
+              <DesignSetupCard run={r()} store={store} path={props.path} />
             </Show>
           )}
         </Show>
@@ -225,7 +225,7 @@ function DesignCardIn(props: {
 
 // ---- Setup ------------------------------------------------------------------------------------
 
-function DesignSetupCard(props: { run: DesignRunView; store: DesignStore }) {
+function DesignSetupCard(props: { run: DesignRunView; store: DesignStore; path: string }) {
   const setup = createSetupDraft(() => props.run, props.store);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -264,7 +264,7 @@ function DesignSetupCard(props: { run: DesignRunView; store: DesignStore }) {
       </div>
       <div class="design-card-body design-setup">
         <div class="design-request-group">
-          <DesignRequestField setup={setup} openKey={`${props.run.id}:setup`} />
+          <DesignRequestField setup={setup} openKey={`${props.run.id}:setup`} store={props.store} path={props.path} />
           {/* The links in the request, each with how it's used, and the run's design skills, under its preview. */}
           <Show when={linkUrls().length > 0}>
             <div class="design-setup-links" aria-label="Links">
@@ -488,8 +488,17 @@ export function CoordinatorLine(props: { store: DesignStore }) {
               </Chip>
             </span>
             {/* With no note its line folds away, so the name sits on the bar's centre line; the bar keeps its height. */}
-            <span class="text-caption design-run-foot-note" data-empty={co().delivery ? undefined : ""}>
-              <DesignDeliveryLine delivery={co().delivery} name="the Creative Director" />
+            <span class="text-caption design-run-foot-note" data-empty={hasQueued(co()) || undeliveredOf(co()) ? undefined : ""}>
+              <Show
+                when={undeliveredOf(co())}
+                fallback={
+                  <Show when={hasQueued(co())}>
+                    <p class="text-caption text-muted">Queued for the Creative Director, after its current work.</p>
+                  </Show>
+                }
+              >
+                {(w) => <p class="field-error">{undeliveredLine(w(), "its chat")}</p>}
+              </Show>
             </span>
           </div>
         );
@@ -854,14 +863,8 @@ export function DesignTile(props: {
       return { text: "It waits until you or the Creative Director start it.", error: false, alert: false };
     if (props.d.status === "stopped")
       return { text: `${STOPPED_BY[props.d.stopped?.by ?? "user"]} Start Again writes the page afresh.`, error: false, alert: false };
-    if (props.d.delivery?.state === "undelivered")
-      return {
-        text:
-          props.d.delivery.error ||
-          "That message couldn't be delivered. Your text is still in the box.",
-        error: true,
-        alert: false,
-      };
+    const lost = undeliveredOf(props.d);
+    if (lost) return { text: undeliveredLine(lost, `${props.d.label}'s chat`), error: true, alert: false };
     if (props.wait) return { text: drawn() ? designWaitLine(props.wait) : "", error: false, alert: false };
     return { text: designNoteLine(props.d), error: false, alert: false };
   };
@@ -894,12 +897,12 @@ export function DesignTile(props: {
           <span class="design-tile-chip">
             <Chip
               tone={
-                props.d.delivery?.state === "queued" && !props.wait
+                hasQueued(props.d) && !props.wait
                   ? "accent"
                   : designStatusTone(props.d, props.wait)
               }
               live={
-                designIsBusy(props.d, props.wait) && props.d.delivery?.state !== "queued"
+                designIsBusy(props.d, props.wait) && !hasQueued(props.d)
               }
               title={designWaitLine(props.wait) || undefined}
             >

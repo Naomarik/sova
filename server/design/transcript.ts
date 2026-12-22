@@ -2,10 +2,11 @@
 // the session's transcript sees a short line in its place.
 import { DESIGN_PAGE_END, DESIGN_PAGE_START } from "../../pi-config/extensions/mode/design-guide.ts";
 import type { TranscriptItem } from "../../shared/protocol";
-import { coordinatorMessageRow, designMessageRow, type LookbookSend } from "../../shared/lookbook-words";
+import { coordinatorMessageRow, designMessageRow, type LookbookRow, type LookbookSend } from "../../shared/lookbook-words";
 import { readHistory } from "./history";
 import { designChatDeleted, designSessions, readDesigns } from "./store";
 import { withoutPages } from "./stream-decode";
+import { COORDINATOR_LANE, keyOfRow } from "./waiting";
 
 /** The note a page between markers leaves behind. */
 export const PAGE_NOTE = "\n(The page is on its card.)\n";
@@ -45,22 +46,31 @@ type Normalize = (text: string, part: "snapshot" | "append") => TranscriptItem[]
 export function lookbookNormalize(base: Normalize, s: LookbookSession, sends: (s: LookbookSession) => (LookbookSend & { id: string })[] = historySends): Normalize {
   let seen = 0;
   let used = new Set<string>();
+  /** The listed messages' keys its rows have answered to: one row each. */
+  let keyed = new Set<string>();
+  const withKey = (row: LookbookRow, text: string): LookbookRow => {
+    const key = keyOfRow(s.sessionId, s.kind === "design" ? s.label : COORDINATOR_LANE, text, keyed);
+    if (!key) return row;
+    keyed.add(key);
+    return { ...row, key };
+  };
   return (text, part) => {
     const rows = base(text, part);
     if (part === "snapshot") {
       seen = 0;
       used = new Set();
+      keyed = new Set();
     }
     let left: (LookbookSend & { id: string })[] | null = null;
     return rows.map((r) => {
       if (r.kind !== "user" || typeof r.text !== "string") return r;
       const first = seen++ === 0;
-      if (s.kind === "coordinator") return { ...r, lookbook: coordinatorMessageRow(r.text) };
+      if (s.kind === "coordinator") return { ...r, lookbook: withKey(coordinatorMessageRow(r.text), r.text) };
       left ??= sends(s).filter((x) => !used.has(x.id));
       const before = new Set(left.map((x) => x.id));
       const row = designMessageRow(r.text, { first, sends: left });
       for (const id of before) if (!left.some((x) => x.id === id)) used.add(id);
-      return row ? { ...r, lookbook: row } : r;
+      return row ? { ...r, lookbook: withKey(row, r.text) } : r;
     });
   };
 }

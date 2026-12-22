@@ -3,6 +3,7 @@
 // both the server and the web app import it.
 import { claudeName } from "../pi-config/extensions/claude-code/catalog.ts";
 import { fireworksModelName } from "./fireworks";
+import type { LookbookWhere } from "./lookbook-words";
 
 /** A design's life, as kept. queued: its session is being started, or its model's first reply hasn't begun;
     writing: its session is at work (a wait for its provider in the middle of a turn changes no status: the
@@ -73,14 +74,37 @@ export interface DesignView {
   problem?: string;
 }
 
-/** What is known of the message a person or the main chat last sent a design's session (t20). */
-export interface DesignDelivery {
-  /** queued: it waits behind the session's run; undelivered: it could not be handed over, and the
-      sender's text stays in the box. */
-  state: "queued" | "undelivered";
+/** A message sent to the Creative Director or a design that its session hasn't taken yet. Sova holds it and hands it
+    over when the session's turn ends, one at a time, in the order sent; it leaves the list once the session takes it. */
+export interface DesignWaiting {
+  /** The sender's own key: the page's as it posted it. */
   key: string;
+  /** The words as their sender wrote them, never what Sova wraps around them; empty for images alone. */
+  text: string;
+  where: LookbookWhere;
+  by: "user" | "main" | "coordinator";
   at: string;
+  /** sending: being handed over now. queued: it waits behind the session's work or an earlier message. undelivered: it
+      never reached the session; its words stay here until the page takes them back. */
+  state: "sending" | "queued" | "undelivered";
+  /** The session's process has it already, so it can't be taken back. Always set while "sending". */
+  handed?: true;
+  /** undelivered: why, in plain words. */
   error?: string;
+  /** The images the page sent with it: their upload paths, as posted. */
+  images?: string[];
+  /** A Refine: its quick prompts and its words apart (`text` holds both, one a line). */
+  refine?: { quick: string[]; text: string };
+}
+
+/** What a send answers. No `waiting`: that key was already handed over or taken back, and nothing is sent twice. */
+export interface DesignSendAnswer {
+  waiting?: DesignWaiting;
+}
+
+/** What taking a waiting message back answers: it will never be delivered, and only one caller ever gets it. */
+export interface DesignTakeBackAnswer {
+  removed: DesignWaiting;
 }
 
 export interface DesignUsage {
@@ -156,7 +180,8 @@ export interface DesignRecord {
   workerState: "idle" | "working" | "stopped" | "ended";
   /** The model can read images; if false, Refine looks at a text outline and the card says so. */
   vision: boolean;
-  delivery?: DesignDelivery;
+  /** Messages its session hasn't taken yet, oldest first; absent when there are none. */
+  waiting?: DesignWaiting[];
   usage?: DesignUsage;
   createdAt: string;
   updatedAt: string;
@@ -463,7 +488,8 @@ export interface DesignCoordinatorView {
   /** Its card's full text, newest revision (a2); empty until it writes one. */
   card: string;
   revision: number;
-  delivery?: DesignDelivery;
+  /** Messages its session hasn't taken yet, oldest first; absent when there are none. */
+  waiting?: DesignWaiting[];
   /** Designs it knows of: their count, for the card's header. */
   tracking: number;
   /** A question it is waiting on you for, on its card. */

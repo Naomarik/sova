@@ -228,7 +228,15 @@ export function Thinking(props: { text: string; streaming?: boolean }) {
  * Director's words to a design under its name; whatever Sova added folded under one closed "Sova's
  * note"; a designer's first message folded as "The brief". The model read the whole message.
  */
-export function LookbookMessage(props: { row: LookbookRow; time?: string; images?: string[]; attachments?: TmpAttachment[] }) {
+export function LookbookMessage(props: {
+  row: LookbookRow;
+  time?: string;
+  images?: string[];
+  attachments?: TmpAttachment[];
+  /** A message its session hasn't taken yet: where it stands, and why it couldn't be delivered. */
+  state?: LiveUserState | "undelivered";
+  error?: string;
+}) {
   const noteLabel = () => (props.row.from === "brief" ? "The brief" : props.row.fix ? "Sova's note · asked it to fix its page" : "Sova's note");
   const note = () => (
     <Show when={props.row.note}>
@@ -257,11 +265,15 @@ export function LookbookMessage(props: { row: LookbookRow; time?: string; images
           <span class="message-author">{props.row.from === "you" ? "You" : "Creative Director"}</span>
           <Show when={props.row.where}>{(w) => <span class="message-where">{LOOKBOOK_WHERE_LINE[w()]}</span>}</Show>
           <Stamp iso={props.time} />
+          <Show when={props.state === "undelivered" ? "Not delivered" : props.state && PENDING_LABEL[props.state]}>{(label) => <span class="message-pending">{label()}</span>}</Show>
         </div>
         <ImageStrip images={props.images} where="in your message" />
         <For each={props.attachments}>{(a) => <PathAttachment attachment={a} where="in your message" />}</For>
         <Show when={props.row.words}>
           <div class="message-body message-text">{props.row.words}</div>
+        </Show>
+        <Show when={props.state === "undelivered" && props.error}>
+          <p class="field-error">{props.error}</p>
         </Show>
         {note()}
       </article>

@@ -3,14 +3,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Context, Hono } from "hono";
-import { isDesignLinkUse, isDesignSignInAnswer, type DesignSignInAnswer } from "../../shared/design";
+import { isDesignLinkUse, isDesignSignInAnswer, type DesignSendAnswer, type DesignSignInAnswer, type DesignTakeBackAnswer } from "../../shared/design";
 import { notPage } from "../page-only";
 import { resolveSessionPath } from "../paths";
 import { idOf } from "../sessions-index";
 import type { BrowseParent } from "./browse";
-import { ownImages } from "./asset-routes";
-import { answerBrief, answerCoordinator, editBrief, messageCoordinator, notThisScreen, resolveBriefConflict, setBriefImage, setBriefLink, setBriefScreenshot, shotsDir } from "./coordinator";
+import { answerBrief, answerCoordinator, editBrief, notThisScreen, resolveBriefConflict, setBriefImage, setBriefLink, setBriefScreenshot, sendCoordinator, shotsDir, takeBackCoordinator } from "./coordinator";
 import { designView } from "./live";
+import { TAKEN_BACK_NOT } from "./routes-words";
 
 const BAD_PATH = "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)";
 
@@ -84,14 +84,24 @@ export function mountCoordinatorRoutes(app: Hono): void {
     const images = Array.isArray(b.images) ? b.images.filter((x): x is string => typeof x === "string").slice(0, 20) : [];
     if ((!words && !images.length) || !text(b.key)) return c.json({ error: "A message needs its text or an image, and a key." }, 400);
     try {
-      // Your own images join the chat's set here; the Creative Director hears their names, and sees them when it reads pictures.
+      // Your own images join the chat's set as the message goes, in its turn; the Creative Director hears their names, and sees them when it reads pictures.
       if (images.length && notPage(c)) return c.json({ error: YOUR_CLICK }, 403);
-      const added = images.length ? await ownImages(p, images) : { line: "", names: [] };
-      const said = [words, added.line].filter(Boolean).join("\n\n");
       // Only the person's own page vouches for an address it names (a script's or a chat's call still delivers).
-      return c.json(await messageCoordinator(p, said, `user:${text(b.key)}`, notPage(c) === null, added.names));
+      const waiting = sendCoordinator(p, { text: words, key: text(b.key), vouches: notPage(c) === null, ...(images.length ? { paths: images } : {}) });
+      return c.json({ ...(waiting ? { waiting } : {}) } satisfies DesignSendAnswer);
     } catch (err) {
       return c.json({ error: message(err) }, 409);
+    }
+  });
+
+  app.delete("/api/design/coordinator/waiting/:key", (c) => {
+    const p = parentOf(c);
+    if (!p) return c.json({ error: BAD_PATH }, 400);
+    try {
+      const out = takeBackCoordinator(p, c.req.param("key"));
+      return typeof out === "object" ? c.json(out satisfies DesignTakeBackAnswer) : c.json({ error: TAKEN_BACK_NOT[out] }, out === "handed" ? 409 : 404);
+    } catch (err) {
+      return c.json({ error: message(err) }, 404);
     }
   });
 

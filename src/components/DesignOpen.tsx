@@ -13,6 +13,10 @@ import { createDesignWaits } from "../lib/design-waits";
 import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designEffortWord, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
 import { useMinuteNow } from "../lib/minute-clock";
 import { DesignActionsMenu, designStatusTone, DesignTiles, designGrid, designWaiting, type DesignOpenTarget } from "./DesignCard";
+import { outboxOf, waitingItem, type OutboxApi, type OutboxTarget } from "../lib/design-outbox";
+import { latestMessageRow } from "../lib/design-chat-bar";
+import { announce } from "../lib/ui-state";
+import { createWaitingChat, DesignWaitingRows, type WaitingChat } from "./DesignWaiting";
 import { DesignCoordinatorPanel, DesignMessageBox } from "./DesignCoordinator";
 import { DesignSealedFrame, DesignStreamFrame } from "./DesignFrame";
 import { WorkerTranscript } from "./SubagentPane";
@@ -75,7 +79,7 @@ function PageFrame(props: { d: DesignRecord; wait?: ProviderWait; version: numbe
  * The view's chat. Always mounted, so its typed words, its scroll place and its bar's line live as long
  * as the view: on a phone it starts folded to a bar (the newest message on one line) that shows it.
  */
-function ChatPane(props: { sessionFile?: string; host: string | null; name: string; author: string; streaming: boolean; children: any; note?: string; rows?: (items: TranscriptItem[]) => TranscriptItem[]; fold: ChatFold; empty: string }) {
+function ChatPane(props: { sessionFile?: string; host: string | null; name: string; author: string; streaming: boolean; children: any; note?: string; rows?: (items: TranscriptItem[]) => TranscriptItem[]; fold: ChatFold; empty: string; waiting: WaitingChat }) {
   const id = createUniqueId();
   const line = createMemo(() => props.fold.line(props.author));
   let bar!: HTMLButtonElement;
@@ -128,21 +132,39 @@ function ChatPane(props: { sessionFile?: string; host: string | null; name: stri
           <Show
             when={props.sessionFile}
             keyed
-            fallback={
-              <div class="empty subagents-empty">
-                <p class="empty-body">Its session hasn't started yet. Your messages can wait until it does.</p>
-              </div>
-            }
+            fallback={<NoSessionYet waiting={props.waiting} author={props.author} onLatest={props.fold.onLatest} />}
           >
-            {(file) => <WorkerTranscript source={{ kind: "pi", path: file }} host={props.host} name={props.name} author={props.author} streaming={props.streaming} onContext={() => {}} rows={props.rows} onLatest={props.fold.onLatest} />}
+            {(file) => <WorkerTranscript source={{ kind: "pi", path: file }} host={props.host} name={props.name} author={props.author} streaming={props.streaming} onContext={() => {}} rows={props.rows} onLatest={props.fold.onLatest} waiting={props.waiting} />}
           </Show>
         </div>
         <Show when={props.note}>
           <p class="field-hint design-open-note">{props.note}</p>
         </Show>
-        <div class="composer design-open-composer">{props.children}</div>
+        {props.children}
       </div>
     </section>
+  );
+}
+
+/** A chat whose session has no file yet: what waits for it, or that it hasn't started. */
+function NoSessionYet(props: { waiting: WaitingChat; author: string; onLatest(row: TranscriptItem | undefined): void }) {
+  const rows = createMemo(() => props.waiting.rows([]));
+  createEffect(() => props.onLatest(latestMessageRow(rows().map(waitingItem), props.author)));
+  return (
+    <Show
+      when={rows().length > 0}
+      fallback={
+        <div class="empty subagents-empty">
+          <p class="empty-body">Its session hasn't started yet. Your messages can wait until it does.</p>
+        </div>
+      }
+    >
+      <section class="subagents-transcript pane" aria-label="Messages waiting" tabindex="0">
+        <div class="thread">
+          <DesignWaitingRows rows={rows()} chat={props.waiting} />
+        </div>
+      </section>
+    </Show>
   );
 }
 
@@ -173,6 +195,15 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
     return { rows: historyRows(items), folded: foldedCalls(items) };
   });
   const withPromptItems = (list: TranscriptItem[]) => mergeHistory(list, promptItems().rows, promptItems().folded);
+  // The box and what it sent belong to the design (or the Creative Director), not to this view.
+  const target: OutboxTarget = untrack(() => (props.target.kind === "design" ? { kind: "design", label: props.target.label } : { kind: "coordinator" }));
+  const box = outboxOf(untrack(() => props.path), target, announce);
+  const api: OutboxApi = {
+    send: (text, key, images) => (target.kind === "design" ? props.store.api.message(target.label, text, key, images) : props.store.api.coordinatorMessage(text, key, images)),
+    takeBack: (key) => props.store.api.takeBack(target, key),
+    refresh: () => props.store.refresh(),
+  };
+  const waiting = createWaitingChat({ box, api, waiting: () => (target.kind === "design" ? d()?.waiting : coordinator()?.waiting) ?? [], where: target.kind === "design" ? "chat" : "box" });
   const [hideChat, setHideChat] = createSignal(false);
   // Below 768px the chat folds to a bar instead, and every view starts folded: nothing is remembered.
   const chat = createChatFold();
@@ -232,6 +263,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
               </div>
               <ChatPane
                 fold={chat}
+                waiting={waiting}
                 empty={`Message ${x().label}`}
                 sessionFile={x().sessionFile}
                 host={hostOf()}
@@ -240,7 +272,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
                 streaming={x().status === "writing"}
                 note={x().workerState === "stopped" ? `${x().label}'s session has shut down. A message starts it again.` : x().sessionEnded ? `${x().label}'s session has ended. A message starts a fresh one from its stored page.` : undefined}
               >
-                <DesignMessageBox label={`Message ${x().label}`} placeholder={`Message ${x().label}`} delivery={x().delivery} name={x().label} send={(text, key) => props.store.api.message(x().label, text, key)} onSent={() => props.store.refresh()} />
+                <DesignMessageBox label={`Message ${x().label}`} placeholder={`Message ${x().label}`} box={box} api={api} path={props.path} />
               </ChatPane>
             </>
           )}
@@ -252,8 +284,8 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
                 <DesignCoordinatorPanel coordinator={c()} view={view()} store={props.store} bare />
                 <DesignTiles designs={designGrid(view())} store={props.store} cacheKey={props.path} class="design-open-grid" onOpen={(label) => props.onSwitch({ kind: "design", label })} />
               </div>
-              <ChatPane fold={chat} empty="Message the Creative Director" sessionFile={c().sessionFile} host={hostOf()} name="the Creative Director" author="Creative Director" streaming={c().status === "running"} note="It knows each design and can open its saved page." rows={withPromptItems}>
-                <DesignMessageBox label="Message the Creative Director" placeholder="Message the Creative Director" delivery={c().delivery} name="the Creative Director" send={(text, key, images) => props.store.api.coordinatorMessage(text, key, images)} upload={props.store.api.uploadImage} onSent={() => props.store.refresh()} />
+              <ChatPane fold={chat} waiting={waiting} empty="Message the Creative Director" sessionFile={c().sessionFile} host={hostOf()} name="the Creative Director" author="Creative Director" streaming={c().status === "running"} note="It knows each design and can open its saved page." rows={withPromptItems}>
+                <DesignMessageBox label="Message the Creative Director" placeholder="Message the Creative Director" box={box} api={api} path={props.path} />
               </ChatPane>
             </>
           )}

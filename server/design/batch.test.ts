@@ -69,6 +69,8 @@ function makeRegistry(): void {
           call: async (m, a) => {
             if (m === "send") {
               f.sends.push(a as Fake["sends"][number]);
+              // As a real session does: a message that starts a turn is told of, by its key, before its receipt.
+              if (!f.queued) takes(f, f.sends.at(-1)!.key);
               return { queued: f.queued, turnId: null };
             }
             return null;
@@ -90,6 +92,20 @@ function makeRegistry(): void {
     checkViews: (_p, label, version) => void viewChecks.push(`${label}${version}`),
   });
 }
+
+const seqs = new Map<Fake, number>();
+const feed = (f: Fake, event: unknown): void => {
+  const seq = (seqs.get(f) ?? 0) + 1;
+  seqs.set(f, seq);
+  registry.onFeed(f as never, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq }, event } as never);
+};
+/** The session's turn begins with the message sent under `sendKey`. */
+const takes = (f: Fake, sendKey: string): void => feed(f, { type: "message_start", message: { role: "user" }, sendKey });
+/** The session runs a turn, or comes to rest with no turn's end to tell. */
+const working = (f: Fake, on: boolean): void => {
+  f.mirror.running = on;
+  registry.onState(f as never);
+};
 
 /** The browser passes asked for, as label and version. */
 const viewChecks: string[] = [];
@@ -129,6 +145,8 @@ function newRun(models: string[], directions: string[], layouts: string[] = [], 
   return id;
 }
 
+/** What the page sees waiting for a design: each message's words and state. */
+const waits = (label: string) => (store.viewOf(parent.sessionId).designs.find((d) => d.label === label)?.waiting ?? []).map((m) => `${m.text}: ${m.state}${m.handed ? ", handed" : ""}`);
 const stat = (label: string) => store.designOf(parent.sessionId, label)!;
 const finish = async (f: Fake, label: string): Promise<void> => {
   const tools = sessionDesignTools(parent, label);

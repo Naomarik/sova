@@ -24,6 +24,8 @@ export interface AttachTarget {
       upload that lands after a switch still joins its own draft. */
   list(path: string): UploadResult[];
   setList(path: string, list: UploadResult[]): void;
+  /** The most one image may weigh; a chat's own limit when absent. */
+  maxBytes?: number;
   /** Nothing attaches now. */
   off(): boolean;
   input(): HTMLElement | undefined;
@@ -85,7 +87,7 @@ export function createAttachments(target: AttachTarget): AttachControl {
     const path = target.path();
     setUploading((n) => n + result.accepted.length);
     const ready = result.accepted.map(async (a) => {
-      const prepared = await prepareAccepted(a);
+      const prepared = await prepareAccepted(a, target.maxBytes);
       if ("reason" in prepared) {
         setUploading((n) => n - 1);
         if (!disposed) setRejected((r) => [...r, { id: a.id, name: a.name, reason: prepared.reason }]);
@@ -210,7 +212,8 @@ export function AttachmentStrip(props: { attach: AttachControl }) {
                 <span class="attachment-name" title={img.name}>
                   {img.name}
                 </span>
-                <span class="attachment-meta">{wasResized(img.path) ? `${size(img.size)} · resized` : size(img.size)}</span>
+                <span class="attachment-meta">{/* An image handed back is known by its path alone: no size to say. */}
+                  {!img.size ? "Image" : wasResized(img.path) ? `${size(img.size)} · resized` : size(img.size)}</span>
               </span>
               <button type="button" class="button button-icon" title={`Remove ${img.name}`} aria-label={`Remove ${img.name}`} onClick={() => a.remove(img, i())}>
                 <Icon name="close" small />

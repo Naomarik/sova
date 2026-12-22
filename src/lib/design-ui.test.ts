@@ -330,7 +330,7 @@ test("a design's chip says what its session is doing", () => {
   assert.equal(word({ status: "writing", readingSkill: true, live: { version: 1, chars: 10 } }), "Writing");
   assert.equal(word({ workerState: "working" }), "Working", "a refine with no page yet");
   assert.equal(word({ status: "failed" }), "Failed");
-  assert.equal(word({ workerState: "working", delivery: { state: "queued", key: "k", at: "" } }), "Queued", "a queued message says so first");
+  assert.equal(word({ workerState: "working", waiting: [{ state: "undelivered", key: "j", at: "", text: "", where: "chat", by: "user" }, { state: "queued", key: "k", at: "", text: "", where: "chat", by: "user" }] }), "Queued", "a queued message says so first");
   assert.equal(designIsBusy({ ...rec("A", "ready"), workerState: "working" }), true);
   assert.equal(designIsBusy(rec("A", "ready")), false);
   assert.equal(designIsBusy(rec("A", "queued")), false);

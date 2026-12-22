@@ -13,7 +13,7 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, NeedsWriteDrawer, NeedsWriteDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, GroupReset, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, NeedsWriteDrawer, NeedsWriteDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue } from "../../../shared/settings/decl-runtime";
 import type { Condition, Decl, Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
@@ -365,10 +365,12 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
       props.view,
       groupWhere(switchId, item.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)),
     );
+    const reset = (item as { reset?: GroupReset<Screen> }).reset;
     return addressed(
       <Drawer
         view={props.view as FoldDrawerProps["view"]}
         group={head}
+        end={reset && (() => resetButton(props.view as PageViewProps<Screen>, reset))}
         copy={(item as { copy?: RowCopy<unknown> }).copy}
         hint={item.hint}
         fold={(item as { fold?: FoldDrawerProps["fold"] }).fold}
@@ -483,6 +485,12 @@ function pageWhereTag(view: PageViewProps<any>, word: WhereWord | undefined): Wh
   return visibleWhere(word, pageHeadWhere(view.page.screen, pageSyncing(view), pageDecls(view)));
 }
 
+/** A heading's own reset (a section's or a group's), by the screen's reset drawer; missing throws naming the prop. */
+function resetButton(view: PageViewProps<Screen>, r: GroupReset<Screen>): JSX.Element {
+  const Drawer = drawerOf(view.rowDrawers, "reset", r.part ?? r.label) as unknown as Component<ResetDrawerProps>;
+  return <Drawer screen={view.page.screen} label={r.label} part={r.part} fields={r.settings.map((id) => fieldOf(view.forms, id))} />;
+}
+
 function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
@@ -495,12 +503,11 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
   // drawn without a title, and a name the screen doesn't supply throws as any named view does.
   const suffix = (): JSX.Element | null => (s.suffix === undefined ? null : (viewOf(screen, props.view.views, s.suffix, props.view.forms, pageReading(props.view.forms)) as JSX.Element));
+  // What adds to the section's list, at its head's end (Section.end): one of the screen's views.
+  const headEnd = (): JSX.Element | null => (s.end === undefined ? null : (viewOf(screen, props.view.views, s.end, props.view.forms, pageReading(props.view.forms)) as JSX.Element));
   // Item 75: the section's head reset (Section.reset), drawn in the section's head by the screen's reset drawer.
   const headReset = (): JSX.Element | null => {
-    const r = s.reset;
-    if (!r) return null;
-    const Drawer = drawerOf(view.rowDrawers, "reset", r.part ?? r.label) as unknown as Component<ResetDrawerProps>;
-    return <Drawer screen={screen} label={r.label} part={r.part} fields={r.settings.map((id) => fieldOf(view.forms, id))} />;
+    return s.reset ? resetButton(view, s.reset as GroupReset<Screen>) : null;
   };
   // Item 68: a folded section is the screen's fold drawer (FOLD_DRAWER; a fold without it throws naming the prop).
   if (s.fold) {
@@ -540,7 +547,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   return (
     <Show when={!hidden()}>
       <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
-        <Show when={s.title || props.line || s.reset}>
+        <Show when={s.title || props.line || s.reset || s.end}>
           <div class="sec-head">
             <div class="cluster">
               {s.title ? title(s.title) : null}
@@ -550,6 +557,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
               <span class="sec-scope scope" data-when="">
                 {where()?.word}
               </span>
+              {headEnd()}
               {headReset()}
             </div>
           </div>

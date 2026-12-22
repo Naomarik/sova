@@ -316,7 +316,7 @@ export const FORM = {
     ['--space-5', '24: above a block that has its own sub-heading.'],
     ['--tap-min', '44px: the least height of a row.'],
     ['--fs-heading-m / --fs-heading-s / --fs-body / --fs-caption', '20 section title, 16 sub-heading, 14.5 row label, 12.5 hint.'],
-    ['--measure', '72ch: the longest line of explanation.'],
+    ['--measure', '72ch: the longest line of explanation. The app lets it grow to 110ch in a wide window.'],
   ],
   snippets: [
     ['A page', PAGE],
@@ -363,7 +363,9 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
     ['Status panels', `- **Use one when a state has something to do about it and something follows from it**: progress, a warning, a log. A state with neither is a row.
 - The title says the state in words, and the icon repeats it. The line under it says when, or why.
 - One or two buttons stand at the end of the state's line, the main one first. Three go under the words together.
-- A question or an error from one of its buttons goes last in \`.status-panel-actions\`, where it takes the full width under the line.
+- Work that ran and failed is a new state: the title says so ("Installing 3.3.0 failed") and the icon changes. A press that was refused, so nothing ran, is a \`.field-error\` last in \`.status-panel-actions\`, under the buttons, which stay where they are.
+- A question takes the buttons' place there. It has no border of its own: the panel is its box.
+- On a phone the buttons go under the words and share the line's width.
 - A state that changes while you watch is \`aria-live="polite"\` on \`.status-panel-text\`.`],
     ['Columns and widths', `**Every control in a list ends on one line, and the wide ones start on one line too.** The control column is \`min(20rem, 56%)\`, set once by \`.form\`. Don't give one row its own columns.
 

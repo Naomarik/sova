@@ -52,6 +52,8 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 /* A cell holds one control, centred under its head, with Changed (or what is wrong) under it. */
 .models-cell { flex-direction: column; justify-content: center; }
 .models-cell > .row-switch { flex-direction: column; justify-content: center; }
+/* The switch's own words are hidden, so its press area is a full target around it, not the switch alone. */
+.models-cell > .row-switch > .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); }
 .models-cell > .row-switch > .toggle > .toggle-text,
 .models-cell :is(.row-why, .field-label, .row-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .models-cell > .row-number,
@@ -60,12 +62,15 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 .models-cell .form-row-text { align-items: center; padding: 0; text-align: center; }
 .models-cell .form-row-text:has(.row-changed, .field-error) { padding-top: var(--space-1); }
 
+/* Why Subagents is off, across the row: its column is too narrow for a sentence. */
+.models-off-why { grid-column: 1 / -1; margin: 0; padding: 0 0 var(--space-1) var(--models-indent); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+
 /* Opened: its check, then its models, their names on the provider's own. */
 .models-body { padding-bottom: var(--space-2); }
 .models-body[hidden] { display: none; }
 .models-model-row { padding-block: 0; }
 .models-model-name { padding-inline-start: var(--models-indent); overflow-wrap: anywhere; }
-.models-model-name .fireworks-kept { display: block; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.fireworks-kept { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 .models-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + var(--models-indent)); }
 .models-check-line { min-width: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); overflow-wrap: anywhere; }
 
@@ -73,15 +78,19 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 .fireworks-unoffered { padding: var(--space-3) var(--space-3) 0 calc(var(--space-3) + var(--models-indent)); }
 .fireworks-unoffered-title { margin: 0 0 var(--space-1); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
 .fireworks-unoffered > ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.fireworks-unoffered-name { display: block; color: var(--color-ink-2); overflow-wrap: anywhere; }
-.fireworks-unoffered-why { display: block; max-width: var(--measure); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.fireworks-unoffered-name { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.fireworks-unoffered-why { max-width: var(--measure); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
 
 .models-skeleton { display: grid; gap: var(--space-2); }
 
+.models-limit-word { display: none; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+
+/* Narrow: only providers have At once, so its box goes under its provider and every name keeps the room to stay whole. */
 @container form (width < 480px) {
-  .models-editor { --models-columns: minmax(0, 1fr) repeat(3, 3.5rem); }
-  .models-heads { font-size: var(--fs-micro); }
-  .models-row { gap: var(--space-1); }
-  .models-cell .input { padding-inline: var(--space-1); text-align: center; }
-  .models-cell .input::placeholder { font-size: var(--fs-caption); }
+  .models-editor { --models-columns: minmax(0, 1fr) repeat(2, 3.75rem); }
+  .models-row { gap: 0 var(--space-1); }
+  .models-heads > :last-child, .models-model-row > :last-child { display: none; }
+  .models-limit { grid-column: 1 / -1; flex-flow: row nowrap; align-items: flex-start; justify-content: flex-end; padding-bottom: var(--space-1); }
+  .models-limit > .row-number { width: 7.5rem; }
+  .models-limit-word { display: block; line-height: var(--tap-min); }
 }

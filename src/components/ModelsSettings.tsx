@@ -112,9 +112,8 @@ function ModelRow(props: {
   const mark = () => (m().provider === FIREWORKS_PROVIDER ? "models.fireworks-check#new" : "models.ollama-check#new");
   return (
     <li class="models-row models-model-row">
-      <span class="models-model-name" data-item="models.list#model-id" title={m().ref}>
+      <div class="models-model-name" data-item="models.list#model-id" title={m().ref}>
         {props.word(m(), m().id)}
-        <Show when={props.kept.get(m().ref)}>{(why) => <span class="fireworks-kept" data-item="models.fireworks-check#kept">{why()}</span>}</Show>
         <Show when={props.freshOllama.has(m().ref) || props.freshFireworks.has(m().ref)}>
           {" "}
           <span data-item={mark()} title={tip()}>
@@ -124,7 +123,8 @@ function ModelRow(props: {
             </span>
           </span>
         </Show>
-      </span>
+        <Show when={props.kept.get(m().ref)}>{(why) => <div class="fireworks-kept" data-item="models.fireworks-check#kept">{why()}</div>}</Show>
+      </div>
       <SwitchCell field={props.enable()} />
       <SwitchCell field={props.subagent()} />
       {/* A model row has no At once box: the limit is its provider's (MOD-034). */}
@@ -209,7 +209,8 @@ function FireworksCheck(props: { source: ModelsSource }) {
   );
 }
 
-function FireworksUnoffered(props: { refused: FireworksModelState[]; unanswered: FireworksModelState[] }) {
+/** The models this key can't use, or got no answer for, each with why. */
+export function FireworksUnoffered(props: { refused: FireworksModelState[]; unanswered: FireworksModelState[] }) {
   const name = createMemo(() => listNames([...props.refused, ...props.unanswered]));
   const List = (p: { title: string; mark: string; models: FireworksModelState[] }) => (
     <Show when={p.models.length > 0}>
@@ -219,8 +220,8 @@ function FireworksUnoffered(props: { refused: FireworksModelState[]; unanswered:
           <For each={p.models}>
             {(m) => (
               <li title={m.ref}>
-                <span class="fireworks-unoffered-name">{name()(m.ref) ?? m.name}</span>
-                <span class="fireworks-unoffered-why">{reasonText(m)}</span>
+                <div class="fireworks-unoffered-name">{name()(m.ref) ?? m.name}</div>
+                <div class="fireworks-unoffered-why">{reasonText(m)}</div>
               </li>
             )}
           </For>
@@ -314,6 +315,7 @@ function ProvidersEditor(props: {
       },
     };
   };
+  const providerOffWhy = (provider: string) => `${providerName(provider)} is off, so subagents can't use it either`;
   const subagentProvider = (provider: string) => {
     const part = props.part("models.subagent-providers-off", subagentProviderSpec(provider) as never) as {
       pick(v: boolean): void;
@@ -323,7 +325,7 @@ function ProvidersEditor(props: {
     };
     return {
       ...part,
-      disabled: () => part.disabled() ?? (providerEnabled(policyNow(), provider) ? null : `${providerName(provider)} is off, so subagents can't use it either`),
+      disabled: () => part.disabled() ?? (providerEnabled(policyNow(), provider) ? null : providerOffWhy(provider)),
       pick: (on: boolean) => {
         part.pick(on);
         if (!on) {
@@ -401,18 +403,18 @@ function ProvidersEditor(props: {
               </div>
             )}
           </Show>
-          <div class="models-row models-heads" data-item="models.list#columns">
-            <span>Model</span>
-            <span>Enabled</span>
-            <span>Subagents</span>
-            <span>At once</span>
-          </div>
+          {/* Nothing matches: the filter's own line says so (SearchView), and no heads stand over an empty list. */}
+          <Show when={matching().length > 0}>
+            <div class="models-row models-heads" data-item="models.list#columns">
+              <span>Model</span>
+              <span>Enabled</span>
+              <span>Subagents</span>
+              <span>At once</span>
+            </div>
+          </Show>
           <div data-item="models.list#providers">
             <div data-item="models.list">
-              <Show
-                when={matching().length > 0}
-                fallback={<p class="form-empty">0 models match “{source.query().trim()}”.</p>}
-              >
+              <Show when={matching().length > 0}>
                 <ul class="form-list models-list">
                   <For each={matching()}>
                     {(group) => {
@@ -447,13 +449,24 @@ function ProvidersEditor(props: {
                             </Show>
                             <SwitchCell field={providerOff(group.provider)} />
                             <SwitchCell field={subagentProvider(group.provider)} />
-                            <div class="form-row-control models-cell" data-item="models.request-limits">
+                            <div class="form-row-control models-cell models-limit" data-item="models.request-limits">
+                              {/* Narrow, the box is under its provider with no head over it, so its word stands beside it. */}
+                              <span class="models-limit-word" aria-hidden="true">
+                                At once
+                              </span>
                               <span class="field-label visually-hidden">At once</span>
                               <NumberRow
                                 field={props.part("models.request-limits", limitPartSpec(group.provider) as never) as never}
                                 copy={{ placeholder: "No limit", title: limitTip(group.provider) }}
                               />
                             </div>
+                            {/* Said once, on the provider's row, for its own Subagents switch and every model under it; the
+                                switch itself names the same words to screen readers. */}
+                            <Show when={!providerEnabled(policyNow(), group.provider)}>
+                              <p class="models-off-why" aria-hidden="true">
+                                {providerOffWhy(group.provider)}
+                              </p>
+                            </Show>
                           </div>
                           <Show when={hasRows(group)}>
                             <div class="models-body" id={bodyId} hidden={!isOpen(group.provider)}>
@@ -558,7 +571,7 @@ function SearchView(props: { source: ModelsSource; ctx: ViewContext }) {
           <ModelsSearch source={props.source} disabled={reading()} describedBy={reading() ? readLineId("models") : undefined} />
         </div>
         <Show when={!reading()}>
-          <p class="models-count" data-item="models.list#count" role="status">
+          <p class={counts().empty ? "visually-hidden" : "models-count"} data-item="models.list#count" role="status">
             {counts().text}
           </p>
         </Show>

@@ -135,7 +135,8 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
         {((S.startedNow() && !S.projectsErrorNow() && projects() !== null && (projects() ?? []).length === 0) ? <p class="text-caption text-muted" data-item="frame:merge-queue#empty">
             No projects yet. Add one on the Projects page and its queue shows here.
           </p> : null)}
-        {((current() && S.queueLoadingNow()) ? <p class="text-caption text-muted" data-item="frame:merge-queue#loading">
+        {/* While the page's own line says it isn't read yet, this one would say it again. */}
+        {((current() && S.queueLoadingNow() && !ctx.reading()) ? <p class="text-caption text-muted" data-item="frame:merge-queue#loading">
             Reading the merge queue.
           </p> : null)}
         {((view()) ? <div class="spread mqs-from-row">
@@ -233,7 +234,7 @@ function LandingRows(props: EditorProps<"merge-queue.squash" | "merge-queue.push
           <SwitchRow
             field={({ ...push, disabled: () => push.disabled() ?? (!hasOrigin() ? "" : null) }) as FieldBinding<boolean>}
             tag={chipOf("merge-queue.push")}
-            copy={{ get hint() { return hasOrigin() ? undefined : "This project has no origin, so nothing is pushed."; } } as RowCopy<boolean>}
+            copy={{ get hint() { return view() === null || hasOrigin() ? undefined : "This project has no origin, so nothing is pushed."; } } as RowCopy<boolean>}
           />
         </> : null)}
       <SwitchRow field={del} tag={chipOf("merge-queue.delete-branches")} copy={{ get hint() { return deleteBranchesHint(del.value() === true); } } as RowCopy<boolean>} />
@@ -523,8 +524,9 @@ export function MergeQueueSettingsSection(props: { project?: string | null }) {
   // No project yet (or the projects read failed): only the project bar, with no forms left unread behind it.
   const onlyFrame = () => S.startedNow() && !S.currentProjectNow();
   const frameOnlyPage = { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame") };
+  // Until the queue is read there is nothing to show under a heading: every row would name a value that isn't known.
   const page = () =>
-    onlyFrame()
+    onlyFrame() || S.viewNow() === null
       ? frameOnlyPage
       : bare()
         ? { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame" || s.id === "setup") }

@@ -185,7 +185,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
           </Show>
           <div class="form-actions">
             <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} look="primary" />
-            <button type="button" data-local="discard-changes" class="button button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
+            <button type="button" data-local="discard-changes" class="button" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes
             </button>
           </div>

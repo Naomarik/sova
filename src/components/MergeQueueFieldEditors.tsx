@@ -135,6 +135,9 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
   );
 }
 
+/** What each column of the checks is, over the list and, in a narrow one, over each control. */
+const CHECK_COLUMNS = { limit: "Time limit", rerun: "Reruns failed files", when: "When it runs" } as const;
+
 const checkSpecCache = new WeakMap<object, Map<string, ReturnType<typeof checkParts>>>();
 function partsFor(field: object, row: CheckRow): ReturnType<typeof checkParts> {
   let map = checkSpecCache.get(field);
@@ -184,7 +187,16 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
           </Show>
         </div>
         <Show when={rows().length > 0}>
-        <div class="form-list mq-check-list">
+        {/* A form of its own: beside Proposed changes it is narrower than the page. */}
+        <div class="form">
+        <div class="form-table mq-check-table">
+        <div class="form-table-names" aria-hidden="true">
+          <span>Check</span>
+          <span>{CHECK_COLUMNS.limit}</span>
+          <span>{CHECK_COLUMNS.rerun}</span>
+          <span>{CHECK_COLUMNS.when}</span>
+        </div>
+        <div class="form-list">
         <For each={stableVisible()}>
           {(row) => {
             const parts = partsFor(field, row);
@@ -192,22 +204,24 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
             const rerunPart = () => props.part("merge-queue.checks", parts.rerun);
             const whenPart = () => props.part("merge-queue.checks", parts.when);
             return (
-              <div class="form-row form-row-short mq-check" data-check={row.id}>
-                <div class="form-row-text">
-                  <span class="cluster">
-                    <span class="form-row-label">{row.label}</span>
-                    <Show when={minutesPart().dirty() || rerunPart().dirty() || whenPart().dirty()}>
-                      <ChangedMark fid={`setting-merge-queue.checks-${row.id}`} />
-                    </Show>
-                  </span>
-                </div>
-                <div class="form-row-control">
-                  {/* The box's own name says which check too; this is the same fact for the eye. */}
-                  <span class="mq-check-limit" aria-hidden="true">
-                    Time limit
-                  </span>
+              <div class="form-table-row mq-check" role="group" aria-label={row.label} data-check={row.id}>
+                <span class="form-row-label cluster">
+                  <span>{row.label}</span>
+                  <Show when={minutesPart().dirty() || rerunPart().dirty() || whenPart().dirty()}>
+                    <ChangedMark fid={`setting-merge-queue.checks-${row.id}`} />
+                  </Show>
+                </span>
+                {/* Each control's own name says which check too; its column's name is the same fact for the eye. */}
+                <div class="field mq-check-limit">
+                  <span class="field-label" aria-hidden="true">{CHECK_COLUMNS.limit}</span>
                   <NumberRow field={minutesPart() as PartBinding<number>} copy={{ unit: "min", hideLabel: true } as RowCopy<number>} />
+                </div>
+                <div class="field">
+                  <span class="field-label" aria-hidden="true">{CHECK_COLUMNS.rerun}</span>
                   <SwitchRow field={rerunPart()} />
+                </div>
+                <div class="field">
+                  <span class="field-label" aria-hidden="true">{CHECK_COLUMNS.when}</span>
                   <ChoiceSelectRow
                     field={whenPart()}
                     copy={
@@ -227,6 +241,8 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
             );
           }}
         </For>
+        </div>
+        </div>
         </div>
         </Show>
         {((more()) ? <button type="button" data-local="show-more-checks" class="button" data-item="merge-queue.checks#show-more" disabled={rdNow() !== undefined} aria-describedby={rdNow()} aria-expanded={showAll()} onClick={() => mergeQueueLive.toggleShowAll()}>

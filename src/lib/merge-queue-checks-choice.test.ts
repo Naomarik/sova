@@ -49,7 +49,7 @@ test("checks' when-it-runs choice is a select over the check's when part: its pa
     const first = draw();
     const everyUnit = elementsOf(first, "merge-queue.checks#check-unit-when#every-time")[0];
     const pickedUnit = elementsOf(first, "merge-queue.checks#check-unit-when#only-when-picked")[0];
-    assert.match(first, /<div class="form-row [^"]*mq-check" data-check="unit"[\s\S]*?<span class="form-row-label">Unit<\/span>/, "each check's row says its name");
+    assert.match(first, /<div class="form-table-row mq-check" role="group" aria-label="Unit" data-check="unit"><span class="form-row-label cluster"><span>Unit<\/span>/, "each check's row says its name");
     assert.ok(everyUnit, "the unit check draws Every time marked merge-queue.checks#check-unit-when#every-time");
     assert.ok(pickedUnit, "the unit check draws Only when picked marked merge-queue.checks#check-unit-when#only-when-picked");
     assert.match(textOf(everyUnit!), /Every time/);
@@ -99,4 +99,26 @@ test("Keep it draws through Kit's ChoiceRow over view-only local state: option m
   const chosen = draw("project");
   assert.equal(checkedOf(elementsOf(chosen, "merge-queue.land-here#this-computer")[0] ?? ""), false);
   assert.equal(checkedOf(elementsOf(chosen, "merge-queue.land-here#project-file")[0] ?? ""), true);
+});
+
+test("a project is said to have no origin only once it is read and has none", async () => {
+  const { MERGE_QUEUE_EDITORS } = (await importSsr(new URL("../components/MergeQueueSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {
+    MERGE_QUEUE_EDITORS: Record<string, (props: unknown) => unknown>;
+  };
+  const form = formsOver([MERGE_QUEUE_PROJECT_FORM])[0]! as unknown as { load(): Promise<void>; field(id: string): unknown };
+  await form.load();
+  const ids = ["merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches"];
+  const draw = (view: unknown) => {
+    setMergeQueueOverride({ view: view as never });
+    return textOf(html(() => MERGE_QUEUE_EDITORS["landing-rows"]!({ fields: Object.fromEntries(ids.map((id) => [id, form.field(id)])) })));
+  };
+  try {
+    assert.match(draw({ target: "master", heads: { hasOrigin: false } }), /This project has no origin, so nothing is pushed\./);
+    assert.doesNotMatch(draw({ target: "master", heads: { hasOrigin: true } }), /no origin/);
+    const reading = draw(null);
+    assert.match(reading, /Push after each landing/, "the row is drawn");
+    assert.doesNotMatch(reading, /no origin/, "not read yet: nothing is known about its origin");
+  } finally {
+    setMergeQueueOverride(null);
+  }
 });

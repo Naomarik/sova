@@ -36,6 +36,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 | `.status-panel / .status-panel-head / -main / -text / -title / -meta` | A state and what to do about it | A block of its own, never inside a `.form-list` |
 | `.status-panel-icon / -accent / -success / -warn / -error` | The state's icon and its color | Both classes on the 20px icon; without a color it is quiet |
 | `.status-panel-actions / -body / -foot` | Its buttons, what follows from the state, plain facts | Leave out the body or the foot when it has nothing to hold |
+| `.choice-group / .choice-group-title` | Cards under a name, inside `.choices` | The title is a sub-heading: 16, `--space-5` above |
 | `.confirm / .confirm-actions / .confirm-options` | A question in place | Bordered, `--space-3` inside |
 
 ## Tokens used
@@ -388,6 +389,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 - **Explain every option or none.** Explained, the cards stack at full width. With no explanations they stand side by side, at least 12rem each, and wrap.
 - The whole card is the target. The chosen one has the accent outline, the tint and the dot; hover changes the outline only.
 - A state chip goes in a `.choice-tags` after `.choice-title`, both inside `.choice-text`. A line about all the options goes under them.
+- Cards that fall into named groups stand in one `.choices`, each group in a `.choice-group` (`role="group"`) that starts with its `.choice-group-title`. It stays one choice: the radios share a `name`.
 - What a choice opens follows directly under the cards.
 - Two or three plain words fit a select as well. Use cards when seeing every option at once helps someone choose.
 

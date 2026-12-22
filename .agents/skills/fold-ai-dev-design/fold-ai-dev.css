@@ -1958,8 +1958,9 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 .choice-title { font-weight: var(--fw-medium); color: var(--color-ink); }
 .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
 .choice-group { display: grid; gap: var(--space-2); }
-.choice-group:not(:first-child) { margin-top: var(--space-2); }
-.choice-group-title { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
+/* Its title is a sub-heading: 24 above, the cards' own gap counted, and 8 below. */
+.choice-group:not(:first-child) { margin-top: var(--space-4); }
+.choice-group-title { margin: 0; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); }
 
 @container form (width >= 40rem) {
   .form-table-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

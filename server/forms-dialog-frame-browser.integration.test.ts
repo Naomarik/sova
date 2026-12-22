@@ -152,11 +152,20 @@ const scanPhoneTargets = (args: { sel: string; screen: string; allowed: readonly
     }
     return false;
   };
+  // A row's label or button that takes presses on the whole row does it with its own ::after, laid over the row: that
+  // box is its target, not its words'.
+  const pressArea = (e: HTMLElement): HTMLElement => {
+    const over = getComputedStyle(e, "::after");
+    if (over.content === "none" || over.position !== "absolute" || over.pointerEvents === "none") return e;
+    let at: HTMLElement | null = e;
+    while (at && getComputedStyle(at).position === "static") at = at.parentElement;
+    return at ?? e;
+  };
   const small: { label: string; tag: string; cls: string; w: number; h: number }[] = [];
   const exempt: { label: string; w: number; h: number }[] = [];
   for (const e of modal.querySelectorAll<HTMLElement>(sel)) {
     if (!e.getClientRects().length) continue;
-    const b = e.getBoundingClientRect();
+    const b = pressArea(e).getBoundingClientRect();
     if (b.width <= 0 || b.height <= 0) continue;
     if (b.width >= 44 && b.height >= 44) continue;
     const label = (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -599,6 +608,65 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.equal(afterSection.tabindex, "-1", "the first row wasn't made focusable");
     assert.equal(afterSection.focused, true);
     await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
+  });
+
+  test("a hit lands on what is drawn: the button of a row with no box of its own, the box around one that is off, or a control outside the item's hidden section", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    await open("alignment");
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    const pick = async () => {
+      await page.evaluate(() => {
+        document.querySelector<HTMLElement>("#settings-panel-alignment")!.scrollTop = 0;
+      });
+      await page.locator(".settings-find-trigger").click();
+      const box = page.locator("#settings-find-q");
+      await box.waitFor({ timeout: 10_000 });
+      await box.fill("Reset Alignment to Defaults");
+      await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000);
+      await page.keyboard.press("Enter");
+    };
+    /** The element in focus is `selector`'s and is inside the panel's view. */
+    const landed = (what: string, selector: string) =>
+      until(
+        what,
+        () =>
+          page.evaluate((sel) => {
+            const p = document.querySelector<HTMLElement>("#settings-panel-alignment")!;
+            const at = document.querySelector<HTMLElement>(sel);
+            if (!at || document.activeElement !== at) return false;
+            const r = at.getBoundingClientRect();
+            const b = p.getBoundingClientRect();
+            return r.top >= b.top - 1 && r.top < b.bottom;
+          }, selector),
+        10_000,
+        () => page.evaluate(() => `active ${document.activeElement?.tagName}#${document.activeElement?.id}[${document.activeElement?.getAttribute("data-item") ?? ""}]`),
+      );
+    // The row leaves its layout to the box around it, as a line of buttons does. Its button is off: that box is it.
+    await page.evaluate(() => {
+      const row = document.querySelector<HTMLElement>('#settings-panel-alignment [data-item="alignment.reset"]')!;
+      const around = document.createElement("div");
+      around.id = "fixture-around";
+      row.replaceWith(around);
+      around.append(row);
+      row.style.display = "contents";
+      row.querySelector("button")!.id = "fixture-button";
+    });
+    await pick();
+    await landed("the box around the row takes focus while its button is off", "#fixture-around");
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>("#fixture-button")!.disabled = false;
+    });
+    await pick();
+    await landed("the row's own button takes focus", "#fixture-button");
+    // The item's section draws nothing now, and its Add button stands in another section's heading, after a chip.
+    await page.evaluate(() => {
+      document.getElementById("settings-alignment-defaults")!.style.display = "none";
+      const head = document.querySelector<HTMLElement>("#settings-alignment-review .form-head")!;
+      head.insertAdjacentHTML("beforeend", '<span data-item="alignment.reset#chip">Off</span><span data-item="alignment.reset#start" style="display: contents"><button type="button" id="fixture-start">Start</button></span>');
+    });
+    await pick();
+    await landed("the item's control outside its hidden section takes focus, never its chip", "#fixture-start");
   });
 
   test("a hit whose row isn't drawn gives up to its section", async () => {

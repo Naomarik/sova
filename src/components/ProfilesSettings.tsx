@@ -1024,13 +1024,13 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
       </p>
       <p class="stored-in">
         <span>
-          and <code>{helpers()}</code>.
+          and <code>{helpers()}</code>.{" "}
+          <a href={FORMAT_URL} target="_blank" rel="noopener">
+            File Format
+          </a>
         </span>{" "}
         <CopyButton label="Copy Path" text={() => helpers()} onCopy={(t) => copyText(t, "Path copied.")} />
       </p>
-      <a href={FORMAT_URL} target="_blank" rel="noopener">
-        File Format
-      </a>
     </div>
     </Show>
   );

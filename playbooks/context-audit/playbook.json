@@ -58,7 +58,7 @@
           "brief": "Reads one subject across every file that touches it and lists each possible contradiction with both sides located",
           "kind": "investigation",
           "models": [
-            { "model": "claude-code/claude-opus-5-5", "effort": "medium" },
+            { "model": "claude-code/claude-opus-5-6", "effort": "medium" },
             { "model": "claude-code/claude-fable-5-2", "effort": "medium" }
           ],
           "notes": "references/roles/investigator.md"
@@ -75,7 +75,7 @@
           "kind": "planning",
           "models": [
             { "model": "claude-code/claude-fable-5-2", "effort": "high" },
-            { "model": "claude-code/claude-opus-5-5", "effort": "high" }
+            { "model": "claude-code/claude-opus-5-6", "effort": "high" }
           ],
           "notes": "references/roles/challenger.md"
         }
@@ -90,8 +90,8 @@
           "brief": "Writes the report shown in the chat and stays available to answer questions about any finding",
           "kind": "planning",
           "models": [
-            { "model": "claude-code/claude-opus-5-5", "effort": "medium" },
-            { "model": "claude-code/claude-sonnet-5-5", "effort": "medium" }
+            { "model": "claude-code/claude-opus-5-6", "effort": "medium" },
+            { "model": "claude-code/claude-sonnet-5-6", "effort": "medium" }
           ],
           "notes": "references/roles/writer.md"
         }
@@ -106,8 +106,8 @@
           "brief": "Moves and removes text exactly as picked, never rewording, and commits each group on its own",
           "kind": "routine",
           "models": [
-            { "model": "claude-code/claude-sonnet-5-5", "effort": "medium" },
-            { "model": "claude-code/claude-opus-5-5", "effort": "medium" }
+            { "model": "claude-code/claude-sonnet-5-6", "effort": "medium" },
+            { "model": "claude-code/claude-opus-5-6", "effort": "medium" }
           ],
           "notes": "references/roles/fixer.md"
         }

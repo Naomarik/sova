@@ -44,7 +44,7 @@ computer:
 
 | Profile | For | This chat | Delegate | Teams |
 |---|---|---|---|---|
-| **Claude** | a Claude sign-in | Opus 5.5, medium | Planning on Opus 5.5 at high, or on Fable 5.2 at high [where your plan includes it](#planning-on-fable); Investigation and Routine on Opus 5.5 at medium; Complex on Opus 5.5 at high | Coordinator on Opus 5.5 at medium, monitor on Haiku 5.5 at medium |
+| **Claude** | a Claude sign-in | Opus 5.6, medium | Planning on Opus 5.6 at high, or on Fable 5.2 at high [where your plan includes it](#planning-on-fable); Investigation and Routine on Opus 5.6 at medium; Complex on Opus 5.6 at high | Coordinator on Opus 5.6 at medium, monitor on Haiku 5.5 at medium |
 | **OpenAI** | an OpenAI sign-in | GPT-6.2 Sol, medium | GPT-6.2 Sol: Planning at xhigh, Investigation at low, Routine at medium, Complex at high | None chosen: both run on the chat's own model |
 | **DeepSeek** | an Ollama Cloud key | DeepSeek V4.1 Flash, high | DeepSeek V4.1 Flash: Planning at max, Investigation at low, Routine and Complex at high | Coordinator at high, monitor at low |
 
@@ -52,15 +52,15 @@ Each names fixed models: a newer model doesn't move them.
 
 ### Planning on Fable
 
-The Claude profile plans on Fable 5.2, with Opus 5.5 as its fallback, only when Sova is sure that
+The Claude profile plans on Fable 5.2, with Opus 5.6 as its fallback, only when Sova is sure that
 every Claude login that is on and signed in here includes Fable in its plan: Max, Ultra, or a premium seat on a
-Team plan. With any other plan, or one Sova can't tell, it plans on Opus 5.5, because Fable would
+Team plan. With any other plan, or one Sova can't tell, it plans on Opus 5.6, because Fable would
 [bill usage credits](https://support.claude.com/en/articles/15424964) there. A premium Enterprise
 seat counts as one it can't tell. Add, remove or turn off a login and the next message follows. A
 Claude profile you changed keeps the planner you saved.
 
 With linked computers, a login one of them can lend here counts too, and while Sova can't read that
-list, or its server is restarting, it plans on Opus 5.5. A login reserved for a group of computers
+list, or its server is restarting, it plans on Opus 5.6. A login reserved for a group of computers
 counts for everyone while that group can use it. One that nobody can use doesn't count.
 
 ### Changing a built-in profile
@@ -104,7 +104,7 @@ profiles sync to your other devices, but each keeps its own default.
 
 The mode menu's **Profile · {name}** row names the profile this chat's helpers run on, and opens a
 picker: your profiles, this project's and the built-in ones, each with its **footprint**, the
-distinct models it uses with the chat's own first, for example `Opus 5.5 + GPT-6.2 Sol` (at most 3,
+distinct models it uses with the chat's own first, for example `Opus 5.6 + GPT-6.2 Sol` (at most 3,
 then "+N"). The one this chat is on is checked; picking it again changes nothing.
 
 Picking one switches **this chat's whole Models part**, at any time, before or after its first

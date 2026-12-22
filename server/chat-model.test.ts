@@ -99,11 +99,12 @@ test("only a message-less branch that already records that exact model calls the
 });
 
 test("an unmigrated chat recorded on an old Claude id reopens on the catalog model it means, never the default (§app.claude-code-provider/legacy-ids)", () => {
-  const OPUS = { provider: "claude-code-cli", id: "claude-opus-5-5", contextWindow: 1_000_000 };
+  const OPUS = { provider: "claude-code-cli", id: "claude-opus-5-6", contextWindow: 1_000_000 };
+  const OPUS_5_5 = { provider: "claude-code-cli", id: "claude-opus-5-5", contextWindow: 1_000_000 };
   const HAIKU = { provider: "claude-code-cli", id: "claude-haiku-4-5", contextWindow: 200_000 };
-  const rt = runtime({ "claude-code-cli/claude-opus-5-5": OPUS, "claude-code-cli/claude-haiku-4-5": HAIKU, "zai/glm-5.3": GLM }, ["claude-code-cli", "zai"]);
+  const rt = runtime({ "claude-code-cli/claude-opus-5-6": OPUS, "claude-code-cli/claude-opus-5-5": OPUS_5_5, "claude-code-cli/claude-haiku-4-5": HAIKU, "zai/glm-5.3": GLM }, ["claude-code-cli", "zai"]);
   const saved = rt.getModel("zai", "glm-5.3")!;
-  for (const [id, model] of [["opus[1m]", OPUS], ["opus", OPUS], ["claude-opus-5-5[1m]", OPUS], ["haiku", HAIKU]] as const) {
+  for (const [id, model] of [["opus[1m]", OPUS], ["opus", OPUS], ["claude-opus-5-5[1m]", OPUS_5_5], ["haiku", HAIKU]] as const) {
     const sm = manager([{ role: "user" }, { role: "assistant" }], { provider: "claude-code-cli", modelId: id });
     assert.equal(legacyClaudeModelForOpen(sm, rt), model, id);
     assert.equal(modelForSessionOpen(sm, rt, saved), model, `${id}: the catalog model outranks the default`);
@@ -113,5 +114,5 @@ test("an unmigrated chat recorded on an old Claude id reopens on the catalog mod
   assert.equal(legacyClaudeModelForOpen(manager([{ role: "user" }], { provider: "zai", modelId: "opus" }), rt), undefined);
   assert.equal(legacyClaudeModelForOpen(manager([{ role: "user" }], { provider: "claude-code-cli", modelId: "claude-opus-6" }), rt), undefined, "an id the catalog doesn't know");
   // The SDK's own guards: no auth, no model.
-  assert.equal(legacyClaudeModelForOpen(manager([{ role: "user" }], { provider: "claude-code-cli", modelId: "opus[1m]" }), runtime({ "claude-code-cli/claude-opus-5-5": OPUS }, [])), undefined);
+  assert.equal(legacyClaudeModelForOpen(manager([{ role: "user" }], { provider: "claude-code-cli", modelId: "opus[1m]" }), runtime({ "claude-code-cli/claude-opus-5-6": OPUS }, [])), undefined);
 });

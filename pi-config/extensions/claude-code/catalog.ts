@@ -15,6 +15,9 @@
  * `--model claude-sonnet-5-5` reports 1,000,000 and 128,000. On 2.1.295 (2026-10-09),
  * `--model claude-haiku-5-5` answers as claude-haiku-5-5 with 1,000,000 and 128,000.
  * Fable 5.2 (and Fable 5.1 turning previous) comes from the table in claude 2.1.321.
+ * Opus 5.6 and Sonnet 5.6 (released 2026-12-21; Opus 5.5 and Sonnet 5.5 turning previous) come from
+ * Anthropic's model page and the claude 2.1.354 changelog, not from a table read: same window, output
+ * cap and efforts as their 5.5s, ids with no date and no separate alias.
  * This table is the starting point and what a machine without Claude Code gets; what Claude Code's
  * own table adds arrives through `mergeClaudeCatalog`, and every lookup below reads the merged view.
  */
@@ -58,14 +61,16 @@ const model = (m: Omit<ClaudeModel, "apiIds" | "priceKey"> & { apiIds?: readonly
 
 /** The seed, in offer order: each family's newest first, then the rest, each family newest first. Lists read `claudeOffer()`. */
 export const CLAUDE_MODELS: readonly ClaudeModel[] = Object.freeze([
-	model({ id: "claude-opus-5-5", family: "opus", version: "5.5", name: "Opus 5.5", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "current", released: "2026-09-21T18:00:00Z" }),
-	model({ id: "claude-sonnet-5-5", family: "sonnet", version: "5.5", name: "Sonnet 5.5", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "current", released: "2026-10-01T18:00:00Z" }),
+	model({ id: "claude-opus-5-6", family: "opus", version: "5.6", name: "Opus 5.6", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "current", released: "2026-12-21T18:00:00Z" }),
+	model({ id: "claude-sonnet-5-6", family: "sonnet", version: "5.6", name: "Sonnet 5.6", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "current", released: "2026-12-21T18:00:00Z" }),
 	model({ id: "claude-fable-5-2", family: "fable", version: "5.2", name: "Fable 5.2", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "current" }),
 	model({ id: "claude-haiku-5-5", family: "haiku", version: "5.5", name: "Haiku 5.5", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "current", released: "2026-10-07T00:00:00Z" }),
+	model({ id: "claude-opus-5-5", family: "opus", version: "5.5", name: "Opus 5.5", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "previous", released: "2026-09-21T18:00:00Z" }),
 	model({ id: "claude-opus-5", family: "opus", version: "5", name: "Opus 5", window: CLAUDE_1M_WINDOW, maxOutput: 64_000, efforts: ALL_EFFORTS, status: "previous" }),
 	model({ id: "claude-opus-4-8", family: "opus", version: "4.8", name: "Opus 4.8", window: CLAUDE_1M_WINDOW, maxOutput: 64_000, efforts: ALL_EFFORTS, status: "previous" }),
 	model({ id: "claude-opus-4-7", family: "opus", version: "4.7", name: "Opus 4.7", window: CLAUDE_1M_WINDOW, maxOutput: 64_000, efforts: ALL_EFFORTS, status: "previous" }),
 	model({ id: "claude-opus-4-6", family: "opus", version: "4.6", name: "Opus 4.6", window: CLAUDE_DEFAULT_WINDOW, maxOutput: 64_000, efforts: NO_XHIGH, status: "previous" }),
+	model({ id: "claude-sonnet-5-5", family: "sonnet", version: "5.5", name: "Sonnet 5.5", window: CLAUDE_1M_WINDOW, maxOutput: 128_000, efforts: ALL_EFFORTS, status: "previous", released: "2026-10-01T18:00:00Z" }),
 	model({ id: "claude-sonnet-5", family: "sonnet", version: "5", name: "Sonnet 5", window: CLAUDE_1M_WINDOW, maxOutput: 64_000, efforts: ALL_EFFORTS, status: "previous" }),
 	model({ id: "claude-sonnet-4-6", family: "sonnet", version: "4.6", name: "Sonnet 4.6", window: CLAUDE_DEFAULT_WINDOW, maxOutput: 32_000, efforts: NO_XHIGH, status: "previous" }),
 	model({ id: "claude-fable-5-1", family: "fable", version: "5.1", name: "Fable 5.1", window: CLAUDE_1M_WINDOW, maxOutput: 64_000, efforts: ALL_EFFORTS, status: "previous" }),
@@ -203,6 +208,8 @@ interface CatalogView {
 	readonly registered: readonly ClaudeModel[];
 	/** What built-in defaults follow, by family. */
 	readonly defaults: ReadonlyMap<string, ClaudeModel>;
+	/** Ids a whole table read says the installed Claude Code doesn't have. */
+	readonly dropped: ReadonlySet<string>;
 }
 
 function seedCurrent(family: string): ClaudeModel | undefined {
@@ -249,7 +256,7 @@ function buildView(data: ClaudeCatalogData, generation: number): CatalogView {
 		(a.family < b.family ? -1 : a.family > b.family ? 1 : 0) ||
 		compareVersions(b, a));
 	const registered = [...offer, ...[...byId.values()].filter((m) => dropped.has(m.id))];
-	return { generation, byId, byAnswer, offer: Object.freeze(offer), registered: Object.freeze(registered), defaults };
+	return { generation, byId, byAnswer, offer: Object.freeze(offer), registered: Object.freeze(registered), defaults, dropped };
 }
 
 let view: CatalogView | undefined;
@@ -284,6 +291,23 @@ export function latestClaude(family: ClaudeFamily): ClaudeModel | undefined {
 	return catalog().defaults.get(family) ?? claudeModel(seedCurrent(family)?.id);
 }
 
+/**
+ * A model Sova's shipped setup names (a built-in profile's, a playbook's list, what a plain alias means
+ * today) as the installed Claude Code can run it: when the table read says that Claude Code doesn't have
+ * it (dropped), its family's current model (`latestClaude`), else the id as given, provider prefix kept.
+ * With no table read (unread, macOS, no Claude Code) nothing is dropped and nothing changes. Never for a
+ * model the user chose by its id: that runs as chosen.
+ */
+export function shippedClaudeId(id: string): string {
+	const bare = claudeBareId(id);
+	const m = claudeByAnswer(bare);
+	const { dropped } = catalog();
+	if (!m || !dropped.has(m.id)) return id;
+	const current = latestClaude(m.family);
+	if (!current || current.id === m.id || dropped.has(current.id)) return id;
+	return id.slice(0, id.length - bare.length) + current.id;
+}
+
 /** Every model an id can resolve to: the offer, then what the table dropped (an old chat still opens on one). */
 export function claudeRegistered(): readonly ClaudeModel[] {
 	return catalog().registered;
@@ -295,7 +319,7 @@ export function isClaudeIdShape(id: string): boolean {
 }
 
 interface LegacyTarget { readonly until?: string; readonly id: string }
-const OPUS: readonly LegacyTarget[] = [{ until: "2026-09-21T18:00:00Z", id: "claude-opus-5" }, { id: "claude-opus-5-5" }];
+const OPUS: readonly LegacyTarget[] = [{ until: "2026-09-21T18:00:00Z", id: "claude-opus-5" }, { until: "2026-12-21T18:00:00Z", id: "claude-opus-5-5" }, { id: "claude-opus-5-6" }];
 const SONNET: readonly LegacyTarget[] = [{ until: "2026-10-01T18:00:00Z", id: "claude-sonnet-5" }, { id: "claude-sonnet-5-5" }];
 const HAIKU: readonly LegacyTarget[] = [{ id: "claude-haiku-4-5" }];
 const FABLE: readonly LegacyTarget[] = [{ id: "claude-fable-5-1" }];
@@ -330,8 +354,10 @@ export function resolveLegacyClaude(id: string, o: { at?: number | string; answe
 	const answered = claudeByAnswer(o.answered);
 	if (answered && targets.some((t) => t.id === answered.id)) return answered;
 	const at = o.at === undefined ? undefined : typeof o.at === "number" ? o.at : Date.parse(o.at);
-	const pick = at === undefined || !Number.isFinite(at) ? targets[targets.length - 1]! : targets.find((t) => !t.until || at < Date.parse(t.until)) ?? targets[targets.length - 1]!;
-	return claudeModel(pick.id);
+	// A record's time names what the alias meant then, whatever this Claude Code has; with none it is
+	// today's meaning, which is a shipped choice: what the installed Claude Code can run.
+	if (at !== undefined && Number.isFinite(at)) return claudeModel((targets.find((t) => !t.until || at < Date.parse(t.until)) ?? targets[targets.length - 1]!).id);
+	return claudeModel(shippedClaudeId(targets[targets.length - 1]!.id));
 }
 
 /** Any Claude id or ref (catalog id, apiId, `[1m]` form, old alias) → its catalog model. */

@@ -13,7 +13,7 @@
  *
  *     { "version": 1, "profiles": {
  *         "planning": { "primary":  {"backend":"claude-code","model":"claude-fable-5-2","effort":"medium"},
- *                       "fallback": {"backend":"claude-code","model":"claude-opus-5-5","effort":"high"} },
+ *                       "fallback": {"backend":"claude-code","model":"claude-opus-5-6","effort":"high"} },
  *         "investigation": { "primary": {...}, "fallback": null }, "routine": {...}, "complex": {...} } }
  *
  * `fallback: null` means "no fallback": when the primary is unavailable the orchestrator asks the

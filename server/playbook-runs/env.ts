@@ -10,6 +10,7 @@ import { resolveRoleModel } from "../../shared/playbook-models";
 import { THINKING_LEVELS } from "../../shared/profiles";
 import type { ModelInfo, PlaybookInfo, WorkerChoice } from "../../shared/protocol";
 import { resolveSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
+import { claudeName } from "../../pi-config/extensions/claude-code/catalog.ts";
 import { chatHandle } from "../chat-handle";
 import { workerDenial } from "../delegate";
 import { modelDenial, readModelPolicy } from "../model-policy";
@@ -19,6 +20,7 @@ import { listPlaybooks } from "../playbooks";
 import { projectOf } from "../project-root";
 import { servedByQueue } from "../merge-queue/served";
 import { agentRoot } from "../state-root";
+import { claudeMissing, withClaudeStandIns } from "./claude-fallback";
 import type { CardEnv } from "./plan";
 import type { PlaybookRef } from "./store";
 
@@ -78,7 +80,7 @@ export async function liveEnv(spec: PlaybookSpec, info: PlaybookInfo, chatPath?:
   };
   const name = (c: WorkerChoice) => {
     const ref = chatRefOf(c);
-    return { label: fireworksModelName(ref) ?? names.get(ref) ?? c.model.replace(/^.*\//, ""), provider: ref.slice(0, Math.max(0, ref.indexOf("/"))) };
+    return { label: fireworksModelName(ref) ?? names.get(ref) ?? (c.backend === "claude-code" ? claudeName(c.model) : undefined) ?? c.model.replace(/^.*\//, ""), provider: ref.slice(0, Math.max(0, ref.indexOf("/"))) };
   };
   /** A model in words for a reason: "GLM 5.3 · z.ai". */
   const words = (c: WorkerChoice) => {
@@ -120,7 +122,12 @@ export async function liveEnv(spec: PlaybookSpec, info: PlaybookInfo, chatPath?:
     commandLabel: (id) => findCommand(id)?.label ?? id,
     commandChanges: (id) => findCommand(id)?.effect !== "looks",
     resolve: (input, as) => {
-      const r = resolveRoleModel(input, { routes, chat: chatModel, denial: (c) => {
+      // A Claude model the playbook lists that the installed Claude Code doesn't have is skipped with that
+      // reason, for its family's newest one it has right after it (claude-fallback.ts).
+      const list = withClaudeStandIns(input.list);
+      const r = resolveRoleModel({ ...input, list }, { routes, chat: chatModel, denial: (c) => {
+        const missing = claudeMissing(c);
+        if (missing) return missing;
         const why = denial(c, as);
         return why ? rest(c, why) : null;
       }, name: words });

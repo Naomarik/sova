@@ -40,17 +40,17 @@ function profile(over: Partial<SubagentProfile> = {}): SubagentProfile {
 }
 
 test("each closed section's summary says what is inside", () => {
-  assert.equal(delegateSummary(profile()), "Fable 5.1 · Opus 5.5 · 1 fallback");
+  assert.equal(delegateSummary(profile()), "Fable 5.1 · Opus 5.6 · 1 fallback");
   const none = profile();
   none.delegate.planning.fallback = null;
-  assert.equal(delegateSummary(none), "Fable 5.1 · Opus 5.5 · no fallbacks");
+  assert.equal(delegateSummary(none), "Fable 5.1 · Opus 5.6 · no fallbacks");
 
   assert.equal(teamsSummary(profile()), "Coordinator + monitor on the default model");
   // Members follow Delegate's work kinds now: a saved members value is no part of the summary.
-  assert.equal(teamsSummary(profile({ teams: teams(), members: claude("sonnet") as never })), "Coordinator on Opus 5.5 · monitor on deepseek-v4.1-flash");
+  assert.equal(teamsSummary(profile({ teams: teams(), members: claude("sonnet") as never })), "Coordinator on Opus 5.6 · monitor on deepseek-v4.1-flash");
   const blank = teams();
   blank.monitor.primary = { backend: "pi", model: "", effort: "low" };
-  assert.equal(teamsSummary(profile({ teams: blank })), "Coordinator on Opus 5.5 · monitor on a model not chosen yet");
+  assert.equal(teamsSummary(profile({ teams: blank })), "Coordinator on Opus 5.6 · monitor on a model not chosen yet");
 
   assert.equal(specSummary(profile()), "Off · the session writes it");
   assert.equal(specSummary(profile({ specWriter: { primary: claude("sonnet"), fallback: null } })), "Sonnet 5.5");
@@ -63,7 +63,7 @@ test("each closed section's summary says what is inside", () => {
 });
 
 test("a summary names a model the way the list's footprint does", () => {
-  for (const [id, short] of ([["opus[1m]", "Opus 5.5"], ["claude-fable-5-1[1m]", "Fable 5.1"], ["claude-sonnet-4-6", "Sonnet 4.6"], ["claude-code-cli/claude-haiku-4-5", "Haiku 4.5"], ["claude-opus-6", "Opus 6"], ["zai/glm-5.3", "glm-5.3"], ["ollama-cloud/deepseek-v4.1-flash", "deepseek-v4.1-flash"]] as [string, string][]))
+  for (const [id, short] of ([["opus[1m]", "Opus 5.6"], ["claude-fable-5-1[1m]", "Fable 5.1"], ["claude-sonnet-4-6", "Sonnet 4.6"], ["claude-code-cli/claude-haiku-4-5", "Haiku 4.5"], ["claude-opus-6", "Opus 6"], ["zai/glm-5.3", "glm-5.3"], ["ollama-cloud/deepseek-v4.1-flash", "deepseek-v4.1-flash"]] as [string, string][]))
     assert.equal(footprintModel(id), short, id);
   // The copy is the extension's rule: pin the two bodies together so neither drifts alone.
   const ext = readFileSync(new URL("../../pi-config/extensions/subagents/subagent-profiles.ts", import.meta.url), "utf8");

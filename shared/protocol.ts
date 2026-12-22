@@ -4484,7 +4484,7 @@ export interface OverseerSettings {
   quickActions: OverseerQuickAction[];
   caps: OverseerCaps;
   /** The exploratory agent: the subagent sova_idea `explore` launches per idea. Default
-      `{backend:"claude-code", model:"opus[1m]", effort:"medium"}` (Claude Opus 5.5). Absent or
+      `{backend:"claude-code", model:<the current Opus>, effort:"medium"}` (Claude Opus 5.6). Absent or
       invalid on read → the default. */
   explorer: WorkerChoice;
   /** Resume the runs a server restart cut off (§app.overseer/auto-resume). Absent = on. */

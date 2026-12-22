@@ -34,7 +34,7 @@ test("saveDefaults merges per field instead of clobbering", () => {
 test("a stored old Claude Code id reads as its catalog model (§app.claude-code-provider/legacy-ids)", () => {
   const old = join(agentDir, "old-defaults.json");
   writeFileSync(old, JSON.stringify({ version: 1, model: "claude-code-cli/opus[1m]", thinking: "high" }));
-  assert.deepEqual(loadDefaults(old), { model: "claude-code-cli/claude-opus-5-5", thinking: "high" });
+  assert.deepEqual(loadDefaults(old), { model: "claude-code-cli/claude-opus-5-6", thinking: "high" });
   writeFileSync(old, JSON.stringify({ version: 1, model: "anthropic/opus" }));
   assert.deepEqual(loadDefaults(old), { model: "anthropic/opus" }, "another provider's id is its own");
 });

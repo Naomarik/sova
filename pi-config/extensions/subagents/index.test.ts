@@ -553,7 +553,7 @@ test("a claude-code team member is a pi worker on the Claude Code provider: its 
 		});
 		const w = h.workers[1]; // after Sova's coordinator
 		assert.equal(w.backend, "pi");
-		assert.equal(w.model, "claude-code-cli/claude-sonnet-5-5");
+		assert.equal(w.model, "claude-code-cli/claude-sonnet-5-6");
 		assert.equal(w.effort, "xhigh");
 		assert.deepEqual(w.tools, ["read", "find", "bash"]);
 		assert.ok(w.extensions.includes(MEMBER_EXTENSION));
@@ -569,7 +569,7 @@ test("claude-code spawns: catalog ids, Claude tool names, effort and backendOpti
 	try {
 		h.ctx.modelRegistry.find = () => undefined; // the child registers the provider itself
 		await h.call("agent_spawn", { prompt: "old id", backend: "claude-code", model: "opus[1m]", wake: false });
-		assert.equal(h.workers[0].model, "claude-code-cli/claude-opus-5-5", "an old id runs as its catalog id");
+		assert.equal(h.workers[0].model, "claude-code-cli/claude-opus-5-6", "an old id runs as its catalog id");
 		assert.equal(h.workers[0].effort, "medium");
 		assert.deepEqual(h.workers[0].tools, ["read", "bash", "edit", "write", "grep", "find", "ls"]);
 		await h.call("agent_spawn", { prompt: "plan", backend: "claude-code", backendOptions: { permissionMode: "plan" }, wake: false });
@@ -2763,7 +2763,7 @@ test("team members get a parent-issued identity, private mailbox and only the me
 		// A Claude member is a pi worker on the Claude Code provider: the member extension, the identity in its env.
 		assert.equal(created.length, 0, "no native Claude process");
 		const claude = h.workers.find((w: any) => w.id === "ag_04");
-		assert.equal(claude.model, "claude-code-cli/claude-sonnet-5-5");
+		assert.equal(claude.model, "claude-code-cli/claude-sonnet-5-6");
 		assert.deepEqual(claude.extensions, [MARKER_EXTENSION, PROVIDER_LIMITS_EXTENSION, MODEL_LEVELS_EXTENSION, MEMBER_EXTENSION, CLAUDE_CODE_EXTENSION]);
 		assert.equal(claude.mcpServers, undefined);
 		const writer = h.memberOf("ag_04")!;
@@ -3095,7 +3095,7 @@ test("a remote session's workers run on the target: pi and claude-code workers l
 		await h.call("agent_spawn", { prompt: "claude task", backend: "claude-code", tools: ["Read"], systemPrompt: "be terse", cwd: "sub/dir" });
 		const claude = h.workers[1];
 		assert.equal(created.length, 0, "no native Claude process");
-		assert.equal(claude.model, "claude-code-cli/claude-sonnet-5-5");
+		assert.equal(claude.model, "claude-code-cli/claude-sonnet-5-6");
 		assert.deepEqual(claude.tools, ["read"], "Claude's names map to Sova's, which run on the target");
 		assert.deepEqual(claude.extensions, [MARKER_EXTENSION, PROVIDER_LIMITS_EXTENSION, MODEL_LEVELS_EXTENSION, REMOTE_EXTENSION, CLAUDE_CODE_EXTENSION]);
 		assert.deepEqual(claude.flags, { target: "box", [CLAUDE_CODE_PROVIDER_FLAG]: true });
@@ -3329,7 +3329,7 @@ test("pin: with the sandbox off and no worktree, a claude-code worker's launch o
 		h.bus.emit(SANDBOX_STATE_EVENT, SANDBOX_OFF);
 		await h.call("agent_spawn", { prompt: "claude task", backend: "claude-code", systemPrompt: "be terse", wake: false });
 		const want = {
-			model: "claude-code-cli/claude-sonnet-5-5", effort: "medium", tools: ["read", "bash", "edit", "write", "grep", "find", "ls"], systemPrompt: "be terse",
+			model: "claude-code-cli/claude-sonnet-5-6", effort: "medium", tools: ["read", "bash", "edit", "write", "grep", "find", "ls"], systemPrompt: "be terse",
 			extensions: [MARKER_EXTENSION, PROVIDER_LIMITS_EXTENSION, MODEL_LEVELS_EXTENSION, CLAUDE_CODE_EXTENSION], forkSession: undefined,
 			backendOptions: undefined, flags: { [CLAUDE_CODE_PROVIDER_FLAG]: true }, backend: "pi", groupId: "run_01", name: "agent", task: "claude task", cwd: h.ctx.cwd, wake: false,
 		};
@@ -3717,7 +3717,7 @@ test("a host's own chats (the no-helper-profile flag): with no default chosen, t
 		process.env.CLAUDE_CONFIG_DIR = claudeDir;
 		try {
 			const user = await run({});
-			assert.match(user.text, /\n {2}Coordinator: role "coordinator", primary claude-code · claude-opus-5-5 · medium, fallback none\n/, "the built-in Claude profile");
+			assert.match(user.text, /\n {2}Coordinator: role "coordinator", primary claude-code · claude-opus-5-6 · medium, fallback none\n/, "the built-in Claude profile");
 			const ownSignedIn = await run({ "no-helper-profile": true });
 			assert.match(ownSignedIn.text, /^Team defaults: [^\n]*no helper profile/, "Sova's own chats: still none");
 		} finally {

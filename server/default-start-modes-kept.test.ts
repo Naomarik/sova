@@ -125,7 +125,7 @@ test("a card that sets no modes, picked after a board edit, starts in the saved 
 
 test("a default whose model can't be used still gives a new chat its modes", async () => {
   const path = await chatOnSaved();
-  writeFileSync(join(agentDir, "model-policy.json"), JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["claude-code-cli/claude-opus-5-5"], subagentDisabledProviders: [], subagentDisabledModels: [] }));
+  writeFileSync(join(agentDir, "model-policy.json"), JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["claude-code-cli/claude-opus-5-6"], subagentDisabledProviders: [], subagentDisabledModels: [] }));
   const r = await startOnDefault(path, cwd, false);
   assert.equal(r.ok, false, "the empty screen still says the profile wasn't applied");
   assert.deepEqual(await modesOf(path), SAVED);

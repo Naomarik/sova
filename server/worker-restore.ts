@@ -114,7 +114,7 @@ function workerInfo(m: FoldedWorkerManifest, summary: WorkerTranscriptSummary | 
   const spawn = m.backend === "claude-code" ? claudeSpawnModel(m) : undefined;
   const w: WorkerInfo = { id: m.workerId, name: m.name ?? m.workerId, status, working: false, backend: m.backend };
   if (model) w.model = model;
-  const asked = model && spawn ? askedOtherModel(model, spawn) : undefined;
+  const asked = model && spawn ? askedOtherModel(model, spawn, summary?.startedAt ?? m.firstAt) : undefined;
   if (asked) w.asked = asked;
   const provider = m.backend === "claude-code" ? "claude code" : modelProvider(model);
   if (provider) w.provider = provider;

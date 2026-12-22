@@ -141,13 +141,13 @@ test("an old Claude id counts as listed when the catalog lists the model it mean
   const listsBase: DelegateOptions = {
     backends: [
       { id: "pi", label: "pi", models: [{ id: "zai/glm-5.3", name: "zai/glm-5.3", efforts: ["low", "high"] }] },
-      { id: "claude-code", label: "Claude Code", models: [{ id: "claude-opus-5-5", name: "Opus 5.5", efforts: ["low", "high"] }] },
+      { id: "claude-code", label: "Claude Code", models: [{ id: "claude-opus-5-6", name: "Opus 5.6", efforts: ["low", "high"] }] },
     ],
   };
   const pick = claude("opus[1m]", "high");
   assert.equal(slotIssue(info, listsBase, pick, null, "primary"), null);
-  assert.deepEqual(modelSelectOptions(listsBase, pick)[0], { value: "opus[1m]", label: "Opus 5.5", title: "opus[1m]" });
-  assert.equal(withModel(claude("claude-opus-5-5", "high"), "opus[1m]", listsBase).effort, "high");
+  assert.deepEqual(modelSelectOptions(listsBase, pick)[0], { value: "opus[1m]", label: "Opus 5.6", title: "opus[1m]" });
+  assert.equal(withModel(claude("claude-opus-5-6", "high"), "opus[1m]", listsBase).effort, "high");
   // The catalog model's efforts still apply.
   assert.equal(slotIssue(info, listsBase, claude("opus[1m]", "max"), null, "primary")?.tone, "error");
   // An id the catalog doesn't know reads not verified.

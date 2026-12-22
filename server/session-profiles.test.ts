@@ -103,7 +103,7 @@ describe("the model", () => {
     assert.deepEqual(src.builtins.map((p) => p.key), ["sova:default", "sova:claude", "sova:deepseek", "sova:openai"]);
     // Each built-in one: the chat's own model and effort and its helpers, changing no tool or power.
     assert.deepEqual(src.builtins.slice(1).map((p) => [p.label, p.model, p.thinking, p.subagents, p.remove.length + p.grant.length]), [
-      ["Claude", "claude-code-cli/claude-opus-5-5", "medium", "claude", 0],
+      ["Claude", "claude-code-cli/claude-opus-5-6", "medium", "claude", 0],
       ["DeepSeek", "ollama-cloud/deepseek-v4.1-flash", "high", "deepseek", 0],
       ["OpenAI", "openai-codex/gpt-6.2-sol", "medium", "openai", 0],
     ]);

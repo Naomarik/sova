@@ -15,7 +15,8 @@ import {
   type ProfileSource,
   type ProfilesListing,
 } from "../shared/profiles";
-import { BUILTIN_CHAT_MODELS, BUILTIN_PROFILE_IDS, BUILTIN_PROFILE_NAMES, type BuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
+import { BUILTIN_CHAT_MODELS, builtinChatModel, builtinHelpers, BUILTIN_PROFILE_IDS, BUILTIN_PROFILE_NAMES, type BuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
+import { claudeName } from "../pi-config/extensions/claude-code/catalog.ts";
 import { approvalOf, readTrust } from "./profile-trust";
 import { profilesFile, readProfiles } from "./profiles-store";
 import { projectOf, type ProjectDeps } from "./project-root";
@@ -37,10 +38,16 @@ const SYSTEM_DIR = fileURLToPath(new URL("../profiles/system/", import.meta.url)
 /** Where a project keeps its profiles, relative to its root. */
 export const PROJECT_PROFILES = join(".sova", "profiles");
 
-const BUILTIN_DESCRIPTIONS: Record<BuiltinProfileId, string> = {
-  claude: "Opus 5.5 for the chat, Fable 5.2 for planning and Opus 5.5 for the other helpers.",
-  openai: "GPT-6.2 Sol for the chat and every helper.",
-  deepseek: "DeepSeek V4.1 Flash on Ollama Cloud for the chat and every helper.",
+/** A model's name as a description says it: "Opus 5.6" (the Claude model the installed Claude Code runs). */
+const named = (id: string) => claudeName(id) ?? id;
+/** Read at each call: Claude's names what the installed Claude Code runs, "Opus 5.5" on one without Opus 5.6. */
+const BUILTIN_DESCRIPTIONS: Record<BuiltinProfileId, () => string> = {
+  claude: () => {
+    const helpers = builtinHelpers("claude", { claudeFable: true }).delegate;
+    return `${named(builtinChatModel("claude").model)} for the chat, ${named(helpers.planning.primary.model)} for planning and ${named(helpers.complex.primary.model)} for the other helpers.`;
+  },
+  openai: () => "GPT-6.2 Sol for the chat and every helper.",
+  deepseek: () => "DeepSeek V4.1 Flash on Ollama Cloud for the chat and every helper.",
 };
 
 /**
@@ -52,11 +59,13 @@ export function builtinSessionProfile(id: BuiltinProfileId): Profile {
     id,
     label: BUILTIN_PROFILE_NAMES[id],
     icon: "network",
-    description: BUILTIN_DESCRIPTIONS[id],
+    description: BUILTIN_DESCRIPTIONS[id](),
     remove: [],
     grant: [],
     singleton: false,
     limits: { ...DEFAULT_PROFILE.limits },
+    // As named (claude-opus-5-6), never what this Claude Code runs it as: this is what a reset or a chosen default
+    // saves, and a later Claude Code update must reach it. A chat set to it runs it through shippedChatModel.
     model: BUILTIN_CHAT_MODELS[id].model,
     thinking: BUILTIN_CHAT_MODELS[id].thinking as Profile["thinking"],
     subagents: id,

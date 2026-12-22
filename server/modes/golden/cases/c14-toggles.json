@@ -520,7 +520,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "mode": "@3294c74d3857dbb3"
+       "mode": "@314227609b6fd759"
       }
      },
      {
@@ -556,7 +556,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "mode": "@3294c74d3857dbb3"
+      "mode": "@314227609b6fd759"
      }
     }
    }
@@ -643,7 +643,7 @@
       "content": "",
       "sections": {
        "tools": "@0bcd720c63875ca0",
-       "mode": "@eef6528600f78c64"
+       "mode": "@1a7cd3b2730c6e28"
       },
       "toolsAdded": [
        {
@@ -720,7 +720,7 @@
      "content": "",
      "sections": {
       "tools": "@0bcd720c63875ca0",
-      "mode": "@eef6528600f78c64"
+      "mode": "@1a7cd3b2730c6e28"
      },
      "toolsAdded": [
       {

@@ -461,11 +461,11 @@ test("config keeps up to 3 bullets per topic by default", async () => {
   assert.equal(defaultConfig().limits.maxBullets, 3);
 });
 
-test("the default chain is pi deepseek-v4.1-flash, then Claude Code's current Sonnet, claude-sonnet-5-5 (server/topic-outline-settings.ts mirrors it)", async () => {
+test("the default chain is pi deepseek-v4.1-flash, then Claude Code's current Sonnet, claude-sonnet-5-6 (server/topic-outline-settings.ts mirrors it)", async () => {
   const { defaultConfig } = await import("./config.ts");
   assert.deepEqual(defaultConfig().summarizers, [
     { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", timeoutMs: 60_000 },
-    { backend: "claude-code", model: "claude-sonnet-5-5", timeoutMs: 45_000, maxBudgetUsd: 0.05 },
+    { backend: "claude-code", model: "claude-sonnet-5-6", timeoutMs: 45_000, maxBudgetUsd: 0.05 },
   ]);
 });
 

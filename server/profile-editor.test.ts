@@ -448,7 +448,7 @@ describe("from a chat", () => {
     assert.ok(r.ok, !r.ok ? r.error : "");
     assert.equal(r.ok && r.savedKey, "user:claude");
     const s = json<Yours>(yoursFile).profiles.find((p) => p.id === "claude")!;
-    assert.deepEqual([s.label, s.mode, s.minorModes, s.model, s.thinking, s.subagents], ["Claude", "delegate", ["align", "spec"], "claude-code-cli/claude-opus-5-5", "high", "claude"]);
+    assert.deepEqual([s.label, s.mode, s.minorModes, s.model, s.thinking, s.subagents], ["Claude", "delegate", ["align", "spec"], "claude-code-cli/claude-opus-5-6", "high", "claude"]);
     const rows = await joinedProfiles();
     assert.deepEqual([pickJoined(rows, "sova:claude")?.key, rows.some((x) => x.key === "sova:claude")], ["user:claude", false], "the built-in's key finds the copy; the built-in isn't listed");
     // Frozen: a later Update saves into the copy, and nothing of Sova's built-in reaches it again.

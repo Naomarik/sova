@@ -34,16 +34,18 @@ test("one entry per real model: catalog ids, CLI names, no aliases and no [1m] f
 });
 
 test("the names the user reads", () => {
-	assert.equal(latestClaude("opus").name, "Opus 5.5");
-	assert.equal(latestClaude("sonnet").name, "Sonnet 5.5");
+	assert.equal(latestClaude("opus").name, "Opus 5.6");
+	assert.equal(latestClaude("sonnet").name, "Sonnet 5.6");
 	assert.equal(latestClaude("fable").name, "Fable 5.2");
 	assert.equal(latestClaude("haiku").name, "Haiku 5.5");
 	assert.equal(claudeModel("claude-haiku-4-5")?.status, "previous", "Haiku 4.5 is still offered");
-	assert.deepEqual(["opus", "sonnet", "fable", "haiku"].map((f) => latestClaude(f as "opus").id), ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"]);
+	assert.equal(claudeModel("claude-opus-5-5")?.status, "previous", "Opus 5.5 is still offered");
+	assert.equal(claudeModel("claude-sonnet-5-5")?.status, "previous", "Sonnet 5.5 is still offered");
+	assert.deepEqual(["opus", "sonnet", "fable", "haiku"].map((f) => latestClaude(f as "opus").id), ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"]);
 	// Under any provider, by any id the API or an old file uses.
 	for (const [id, name] of [
 		["claude-opus-5-5", "Opus 5.5"], ["claude-code-cli/claude-opus-5-5", "Opus 5.5"], ["anthropic/claude-haiku-4-5-20251001", "Haiku 4.5"],
-		["claude-haiku-4-5-20251001", "Haiku 4.5"], ["claude-opus-5-5[1m]", "Opus 5.5"], ["claude-code-cli/opus[1m]", "Opus 5.5"],
+		["claude-haiku-4-5-20251001", "Haiku 4.5"], ["claude-opus-5-5[1m]", "Opus 5.5"], ["claude-code-cli/opus[1m]", "Opus 5.6"],
 		["claude-fable-5-1[1m]", "Fable 5.1"], ["claude-opus-5[1m]", "Opus 5"], ["sonnet", "Sonnet 5.5"],
 	] as const) assert.equal(claudeName(id), name, id);
 	for (const id of ["zai/glm-5.3", "gpt-5-mini", "ollama/opus", ""]) assert.equal(claudeName(id), undefined, id);
@@ -57,7 +59,11 @@ test("an answer id maps to its catalog model; [1m] dropped", () => {
 });
 
 test("legacy ids: the answer decides when it is one of the alias's models, else the date, else today's", () => {
-	assert.equal(resolveLegacyClaude("opus[1m]")?.id, "claude-opus-5-5", "no record: today's target");
+	assert.equal(resolveLegacyClaude("opus[1m]")?.id, "claude-opus-5-6", "no record: today's target");
+	assert.equal(resolveLegacyClaude("opus[1m]", { at: "2026-12-21T17:59:59Z" })?.id, "claude-opus-5-5", "before Opus 5.6's release: Opus 5.5");
+	assert.equal(resolveLegacyClaude("opus", { at: "2026-12-21T18:00:00Z" })?.id, "claude-opus-5-6");
+	assert.equal(resolveLegacyClaude("opus[1m]", { at: "2026-12-22T00:00:00Z", answered: "claude-opus-5-5" })?.id, "claude-opus-5-5", "Opus 5.5 answered after the date: the answer wins");
+	assert.equal(resolveLegacyClaude("default", { at: "2026-12-22T00:00:00Z" })?.id, "claude-opus-5-6");
 	assert.equal(resolveLegacyClaude("opus[1m]", { at: "2026-09-20T00:00:00Z" })?.id, "claude-opus-5");
 	assert.equal(resolveLegacyClaude("opus[1m]", { at: "2026-09-22T00:00:00Z", answered: "claude-opus-5" })?.id, "claude-opus-5", "the CLI moved the alias late: the answer wins over the date");
 	assert.equal(resolveLegacyClaude("opus[1m]", { at: "2026-09-20T00:00:00Z", answered: "claude-opus-5-5" })?.id, "claude-opus-5-5");
@@ -75,8 +81,8 @@ test("legacy ids: the answer decides when it is one of the alias's models, else 
 });
 
 test("what is stored and spawned: the catalog id; an unknown id as given", () => {
-	assert.equal(canonicalClaudeId("opus[1m]"), "claude-opus-5-5");
-	assert.equal(canonicalClaudeId("claude-code-cli/opus[1m]"), "claude-code-cli/claude-opus-5-5", "the provider prefix is kept");
+	assert.equal(canonicalClaudeId("opus[1m]"), "claude-opus-5-6");
+	assert.equal(canonicalClaudeId("claude-code-cli/opus[1m]"), "claude-code-cli/claude-opus-5-6", "the provider prefix is kept");
 	assert.equal(canonicalClaudeId("claude-haiku-4-5-20251001"), "claude-haiku-4-5");
 	assert.equal(canonicalClaudeId("claude-opus-6"), "claude-opus-6");
 	assert.equal(canonicalClaudeId("zai/glm-5.3"), "zai/glm-5.3");

@@ -55,11 +55,11 @@ describe("GET /api/settings/team", () => {
   test("the pinned built-in values", () => {
     assert.deepEqual(defaultTeamDefaults(), {
       version: 1,
-      coordinator: { role: "coordinator", primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "medium" }, fallback: null, instructions: "" },
+      coordinator: { role: "coordinator", primary: { backend: "claude-code", model: "claude-opus-5-6", effort: "medium" }, fallback: null, instructions: "" },
       monitor: {
         role: "monitor",
         primary: { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "low" },
-        fallback: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" },
+        fallback: { backend: "claude-code", model: "claude-sonnet-5-6", effort: "low" },
         contextPct: 60,
         everyMinutes: 10,
         usage: { enabled: true, pausePct: 90, resumeMarginMinutes: 5 },
@@ -178,12 +178,12 @@ describe("PUT /api/settings/team", () => {
     const dir = agentDir();
     const body = on();
     body.coordinator.fallback = sonnet;
-    const policy: ModelPolicy = { ...EMPTY, disabledModels: ["claude-opus-5-5"], subagentDisabledModels: ["ollama-cloud/deepseek-v4.1-flash"] };
+    const policy: ModelPolicy = { ...EMPTY, disabledModels: ["claude-opus-5-6"], subagentDisabledModels: ["ollama-cloud/deepseek-v4.1-flash"] };
     const result = await saveTeamDefaults(body, sources({ policy: () => policy }), dir);
     assert.equal(result.status, 200, JSON.stringify(result.body));
     if (result.status !== 200) return;
     assert.deepEqual(result.body.warnings, [
-      "Coordinator primary: claude-opus-5-5 is turned off in Settings → Models; the team uses the fallback or isn't created",
+      "Coordinator primary: claude-opus-5-6 is turned off in Settings → Models; the team uses the fallback or isn't created",
       "Monitor primary: ollama-cloud/deepseek-v4.1-flash is off for subagents in Settings → Models; the team uses the fallback or isn't created",
     ]);
     assert.ok(existsSync(teamDefaultsFile(dir)));

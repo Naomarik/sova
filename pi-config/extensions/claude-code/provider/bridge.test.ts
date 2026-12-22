@@ -814,7 +814,7 @@ test("a model change restarts rather than continuing on a stale child", { timeou
 	});
 
 	assert.equal(children.length, 2);
-	assert.equal(children[1]!.argv[children[1]!.argv.indexOf("--model") + 1], "claude-opus-5-5", "an old id reaches the CLI as its catalog id");
+	assert.equal(children[1]!.argv[children[1]!.argv.indexOf("--model") + 1], "claude-opus-5-6", "an old id reaches the CLI as its catalog id");
 	await bridge.disposeAll();
 });
 

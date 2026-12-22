@@ -233,7 +233,7 @@
           "kind": "investigation",
           "models": [
             {
-              "model": "claude-code/claude-opus-5-5",
+              "model": "claude-code/claude-opus-5-6",
               "effort": "medium"
             },
             {
@@ -267,7 +267,7 @@
           "kind": "planning",
           "models": [
             {
-              "model": "claude-code/claude-opus-5-5",
+              "model": "claude-code/claude-opus-5-6",
               "effort": "high"
             },
             {

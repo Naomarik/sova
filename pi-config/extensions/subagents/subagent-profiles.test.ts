@@ -86,7 +86,7 @@ test("the retired members key: what an older build wrote reads as that build rea
 	const cases: [unknown, unknown][] = [
 		[pi("zai/glm-5.3"), pi("zai/glm-5.3")],
 		[claude("claude-sonnet-5-5"), claude("claude-sonnet-5-5")],
-		[claude("opus[1m]"), claude("claude-opus-5-5")], // an older build reads its catalog id, and hashes that
+		[claude("opus[1m]"), claude("claude-opus-5-6")], // an older build reads its catalog id, and hashes that
 		[null, null],
 		[undefined, null],
 	];
@@ -354,8 +354,8 @@ const PRO: Account = { organizationType: "claude_pro", organizationRateLimitTier
 const MAX_5X: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_5x" };
 /** Ultra: Claude Code stores the old Max 20x's values for it. */
 const ULTRA: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_20x" };
-const FABLE = { primary: { backend: "claude-code", model: "claude-fable-5-2", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" } };
-const OPUS = { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" }, fallback: null };
+const FABLE = { primary: { backend: "claude-code", model: "claude-fable-5-2", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-6", effort: "high" } };
+const OPUS = { primary: { backend: "claude-code", model: "claude-opus-5-6", effort: "high" }, fallback: null };
 
 /** A computer with its own agent dir and Claude directory; CLAUDE_CONFIG_DIR names it while `run` runs. */
 function claudeComputer() {
@@ -607,12 +607,12 @@ test("profileSlots enumerates every slot — a disabled coordinator and monitor 
 test("footprints and providers", () => {
 	// A Claude model reads its catalog name, under any id it was stored as (§app.claude-code-provider/model-names).
 	assert.equal(shortModel("claude-opus-5-5"), "Opus 5.5");
-	assert.equal(shortModel("opus[1m]"), "Opus 5.5");
+	assert.equal(shortModel("opus[1m]"), "Opus 5.6");
 	assert.equal(shortModel("claude-fable-5-1"), "Fable 5.1");
 	assert.equal(shortModel("zai/glm-5.3"), "glm-5.3");
 	assert.equal(shortModel("claude-code-cli/claude-sonnet-4-6"), "Sonnet 4.6");
 	const p = profile("a", "A", { specWriter: { primary: pi("zai/glm-5.3"), fallback: null } });
-	assert.equal(footprint(p), "Fable 5.2 · Opus 5.5 · glm-5.3");
+	assert.equal(footprint(p), "Fable 5.2 · Opus 5.6 · glm-5.3");
 	assert.deepEqual(profileProviders(p).sort(), ["claude", "zai"]);
 	assert.deepEqual(profileProviders(profile("z", "Z", { delegate: Object.fromEntries(Object.entries(delegateDefaults().profiles).map(([k]) => [k, { primary: pi("zai/glm-5.3"), fallback: null }])) as SubagentProfile["delegate"] })), ["zai"]);
 });
@@ -663,7 +663,7 @@ test("seedReviewer: the default goes only to profiles without the key; None and 
 	assert.ok(after.state === "ok");
 	const [bare, none, own] = after.value.profiles;
 	assert.deepEqual(bare!.reviewer, defaultReviewer());
-	assert.deepEqual(defaultReviewer(), { primary: { backend: "pi", model: "openai-codex/gpt-6.2-sol", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" } });
+	assert.deepEqual(defaultReviewer(), { primary: { backend: "pi", model: "openai-codex/gpt-6.2-sol", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-6", effort: "high" } });
 	assert.equal(none!.reviewer, null, "an explicit None is never overwritten");
 	assert.deepEqual(own!.reviewer, mine, "an existing route is never overwritten");
 	const bytes = fs.readFileSync(subagentProfilesPath(dir), "utf8");

@@ -25,7 +25,7 @@ one:
 | | Backend | Model | Effort |
 |---|---|---|---|
 | Primary | pi | `openai-codex/gpt-6.1-sol` | high |
-| Fallback | Claude Code | Opus 5.5 | high |
+| Fallback | Claude Code | Opus 5.6 | high |
 
 A profile whose reviewer you switched off, or set yourself, is never changed. Turning the
 switch off and on again adds nothing.

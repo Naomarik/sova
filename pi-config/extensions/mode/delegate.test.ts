@@ -50,11 +50,11 @@ test("defaults: fable planning, opus implementation, and a conservative Investig
 	assert.deepEqual(DELEGATE_PROFILES, ["planning", "investigation", "routine", "complex"]);
 	assert.deepEqual(d.profiles.planning, {
 		primary: { backend: "claude-code", model: "claude-fable-5-2", effort: "medium" },
-		fallback: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" },
+		fallback: { backend: "claude-code", model: "claude-opus-5-6", effort: "high" },
 	});
-	assert.deepEqual(d.profiles.routine, { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "low" }, fallback: null });
-	assert.deepEqual(d.profiles.complex, { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "medium" }, fallback: null });
-	assert.deepEqual(d.profiles.investigation, { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "low" }, fallback: null });
+	assert.deepEqual(d.profiles.routine, { primary: { backend: "claude-code", model: "claude-opus-5-6", effort: "low" }, fallback: null });
+	assert.deepEqual(d.profiles.complex, { primary: { backend: "claude-code", model: "claude-opus-5-6", effort: "medium" }, fallback: null });
+	assert.deepEqual(d.profiles.investigation, { primary: { backend: "claude-code", model: "claude-opus-5-6", effort: "low" }, fallback: null });
 	assert.notEqual(delegateDefaults(), delegateDefaults(), "a fresh object each time");
 	assert.notEqual(delegateDefaults().profiles.planning.primary, d.profiles.planning.primary, "never aliased");
 	assert.deepEqual(
@@ -65,18 +65,18 @@ test("defaults: fable planning, opus implementation, and a conservative Investig
 
 test("parseChoice is backend-aware", () => {
 	assert.deepEqual(parseChoice({ backend: "pi", model: "zai/glm-5.3", effort: "high" }), { backend: "pi", model: "zai/glm-5.3", effort: "high" });
-	assert.deepEqual(parseChoice({ backend: "claude-code", model: "claude-opus-5-5", effort: "max", extra: 1 }), { backend: "claude-code", model: "claude-opus-5-5", effort: "max" });
+	assert.deepEqual(parseChoice({ backend: "claude-code", model: "claude-opus-5-6", effort: "max", extra: 1 }), { backend: "claude-code", model: "claude-opus-5-6", effort: "max" });
 	// pi efforts are pi's thinking ladder; claude's are the CLI's.
 	assert.deepEqual(PI_EFFORTS, ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 	assert.deepEqual(CLAUDE_EFFORTS, ["low", "medium", "high", "xhigh", "max"]);
-	assert.ok("error" in parseChoice({ backend: "claude-code", model: "claude-opus-5-5", effort: "off" }), "claude has no off");
-	assert.ok("error" in parseChoice({ backend: "claude-code", model: "claude-opus-5-5", effort: "minimal" }));
+	assert.ok("error" in parseChoice({ backend: "claude-code", model: "claude-opus-5-6", effort: "off" }), "claude has no off");
+	assert.ok("error" in parseChoice({ backend: "claude-code", model: "claude-opus-5-6", effort: "minimal" }));
 	assert.ok(!("error" in parseChoice({ backend: "pi", model: "a/b", effort: "off" })), "pi does");
 	for (const bad of [
 		null,
 		[],
-		"claude-opus-5-5",
-		{ model: "claude-opus-5-5", effort: "low" },
+		"claude-opus-5-6",
+		{ model: "claude-opus-5-6", effort: "low" },
 		{ backend: "codex", model: "x", effort: "low" },
 		{ backend: "pi", model: "glm-5.3", effort: "low" }, // pi needs provider/model
 		{ backend: "pi", model: "/glm", effort: "low" },
@@ -86,8 +86,8 @@ test("parseChoice is backend-aware", () => {
 		{ backend: "claude-code", model: "opus 1m", effort: "low" },
 		{ backend: "claude-code", model: " opus", effort: "low" },
 		{ backend: "claude-code", model: "", effort: "low" },
-		{ backend: "claude-code", model: "claude-opus-5-5", effort: "LOW" },
-		{ backend: "claude-code", model: "claude-opus-5-5" },
+		{ backend: "claude-code", model: "claude-opus-5-6", effort: "LOW" },
+		{ backend: "claude-code", model: "claude-opus-5-6" },
 	]) {
 		assert.ok("error" in parseChoice(bad), `rejected: ${JSON.stringify(bad)}`);
 	}

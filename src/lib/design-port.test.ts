@@ -17,10 +17,10 @@ const SKILL_MD = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/
 const BASE_CSS = fileURLToPath(new URL("../design/base.css", import.meta.url));
 const SKILL_CSS = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/fold-ai-dev.css", import.meta.url));
 const COMPONENTS_DIR = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/reference/components/", import.meta.url));
-// 26 components (one reference file and one class-index row each) in 28 table rows:
+// 26 components (one reference file and one class-index row each) and Utilities, in 29 table rows:
 // the Components table splits Overlay into Modal, Sheet and Popover.
 const EXPECTED_COMPONENTS = 26;
-const EXPECTED_ROWS = 28;
+const EXPECTED_ROWS = 29;
 
 // ---- Markdown tables ----------------------------------------------------------
 
@@ -226,8 +226,7 @@ const SHARED_WITH_SOVA: Record<string, string[]> = {
 /**
  * Demo helpers, measured from the skill's own CSS: a rule whose comment says
  * "Demo helper." styles a documentation page, not the component, so the app need not
- * ship it. Today that is `.button-row` (fold-ai-dev.css:106) and `.tip-static`
- * (fold-ai-dev.css:1200). The `.is-*` static states (fold-ai-dev.css:93 and :214,
+ * ship it. Today that is `.tip-static`. The `.is-*` static states (fold-ai-dev.css:93 and :214,
  * "DEMO/DOCUMENTATION ONLY") never reach this list: the class index files them after
  * its own "· demo only:" marker, which classesOf() drops.
  */
@@ -256,10 +255,9 @@ type Claim = {
 };
 
 const SKILL = readFileSync(SKILL_MD, "utf8");
-/** Class-index rows that are components (not the Utilities row). */
+/** Every class-index row: the components, and Utilities, which has no reference file of its own. */
 const INDEX_COMPONENTS = parseTable(SKILL, "Class index", ["Component", "Selectors"])
-  .map((r) => r.Component)
-  .filter((c) => c !== "Utilities");
+  .map((r) => r.Component);
 
 function claims(): Claim[] {
   const md = SKILL;
@@ -314,7 +312,7 @@ test(`SKILL.md's Components table covers all ${EXPECTED_COMPONENTS} components i
   const covered = new Set(CLAIMS.map((c) => c.indexName));
   const uncovered = INDEX_COMPONENTS.filter((c) => !covered.has(c));
   assert.deepEqual(uncovered, [], `class-index components with no Ported claim: ${uncovered.join(", ")}`);
-  assert.equal(covered.size, EXPECTED_COMPONENTS, `Components table covers ${covered.size} class-index components: ${[...covered].join(", ")}`);
+  assert.equal(covered.size, EXPECTED_COMPONENTS + 1, `Components table covers ${covered.size} class-index components: ${[...covered].join(", ")}`);
   const files = readdirSync(COMPONENTS_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_COMPONENTS, `reference/components/ has ${files.length} files`);
   const said = /^(\d+) components\./m.exec(SKILL)?.[1];
@@ -342,7 +340,7 @@ test("the CSS reader is not fooled by comments, markdown, :not() or stubs", () =
 test("demo helpers are measured, not assumed", () => {
   // If the skill drops or adds a "Demo helper." rule, this list and the comment on
   // demoHelpers() must change with it.
-  assert.deepEqual([...DEMO.keys()].sort(), ["button-row", "tip-static"]);
+  assert.deepEqual([...DEMO.keys()].sort(), ["tip-static"]);
 });
 
 /**

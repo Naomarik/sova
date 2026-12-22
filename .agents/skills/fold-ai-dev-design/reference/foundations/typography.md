@@ -9,9 +9,9 @@ Inter for what a person reads, JetBrains Mono for what a machine produced. The m
 | Class | Role | Notes |
 |---|---|---|
 | `.text-display-xl` | 40px display | One per page |
-| `.text-display-l` | 29px display | Section openers |
-| `.text-heading-m` | 20px | Card group, modal title |
-| `.text-heading-s` | 16px | Card title |
+| `.text-display-l` | 29px display | A page's title inside a dialog or a pane |
+| `.text-heading-m` | 20px | Dialog title, a form's section, a card group |
+| `.text-heading-s` | 16px | Card title, a sub-heading in a section |
 | `.text-body` | 14.5px | Default |
 | `.text-caption` | 12.5px | Metadata |
 | `.text-mono` | 12.5px mono | Machine facts only |
@@ -31,9 +31,9 @@ Inter for what a person reads, JetBrains Mono for what a machine produced. The m
 | Step | Size | Line height | Usage |
 |---|---|---|---|
 | `display-xl` | `40px` | `1.05` | Page title. One per page. |
-| `display-l` | `29px` | `1.12` | Section opener. |
-| `heading-m` | `20px` | `1.25` | Card group heading, modal title. |
-| `heading-s` | `16px` | `1.35` | Card title, list section header. |
+| `display-l` | `29px` | `1.12` | The title of a page inside a dialog or pane. |
+| `heading-m` | `20px` | `1.25` | Dialog title, a form's section, card group. |
+| `heading-s` | `16px` | `1.35` | Card title, a sub-heading in a section. |
 | `body` | `14.5px` | `1.55` | Everything else. |
 | `caption` | `12.5px` | `1.45` | Metadata, hints, timestamps. |
 | `mono` | `12.5px` | `1.5` | IDs, paths, diffs, counts. |

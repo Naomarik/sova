@@ -122,7 +122,7 @@
 .button-ghost.is-active { background: var(--color-sunken); color: var(--color-ink); }
 .button.is-disabled { opacity: .42; cursor: not-allowed; }
 
-/* Demo helper. */
+/* A line of buttons: 8px apart, wrapping. */
 .button-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 
 
@@ -224,22 +224,6 @@
 .field-label { font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink); }
 .field-hint  { font-size: var(--fs-caption); color: var(--color-ink-muted); }
 .field-error { font-size: var(--fs-caption); color: var(--status-error); }
-
-/* `.field` is a stack, and some fields are a row — a switch beside its label, a
-   filter beside its select. A class composed onto `.field` that sets only
-   `display: flex` and `align-items` inherits the column and silently doubles
-   the row's height, because nothing overrode `flex-direction`; nothing had to.
-   So the system names the row rather than leaving every caller to restate it.
-
-   Declared after `.field` on purpose: equal specificity, resolved by source
-   order. No `!important` and no `.field.field-row` — a compound here would beat
-   a screen's own class, which is the next bug rather than a fix for this one. */
-.field-row {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
 
 .input {
   min-height: var(--control-md);
@@ -1613,10 +1597,6 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .text-warn    { color: var(--status-warn); }
 .text-error   { color: var(--status-error); }
 .text-num     { font-variant-numeric: tabular-nums; }
-
-.surface { background: var(--color-surface); }
-.sunken  { background: var(--color-sunken); }
-.bordered{ border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); }
 
 .stack   { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack-2 { display: flex; flex-direction: column; gap: var(--space-2); }

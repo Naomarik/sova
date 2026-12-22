@@ -267,9 +267,9 @@ on-system.
 | Step | Size | Line height | Usage |
 |---|---|---|---|
 | `display-xl` | 40px | 1.05 | Page title. One per page. |
-| `display-l` | 29px | 1.12 | Section opener. |
-| `heading-m` | 20px | 1.25 | Card group heading, modal title. |
-| `heading-s` | 16px | 1.35 | Card title, list section header. |
+| `display-l` | 29px | 1.12 | The title of a page inside a dialog or pane. |
+| `heading-m` | 20px | 1.25 | Dialog title, a form's section, card group. |
+| `heading-s` | 16px | 1.35 | Card title, a sub-heading in a section. |
 | `body` | 14.5px | 1.55 | Everything else. |
 | `caption` | 12.5px | 1.45 | Metadata, hints, timestamps. |
 | `mono` | 12.5px | 1.5 | IDs, paths, diffs, counts. |
@@ -344,10 +344,11 @@ its content measures 0px) are in `fold-ai-dev.css` beside the rules, in
 `reference/foundations/grid-composition.md`, and in `reference/components/table.md`. Name any
 container you declare yourself — the snippet is in `fold-ai-dev.css` under THE PANE.
 
-**Touch minimum is 44×44px at every breakpoint, desktop included.** Hover never hides or reveals
-the only control — a phone has no hover. Every gesture has a visible equivalent; swipe is an
-accelerator, never the door. Destructive actions keep an 8px gap and never sit adjacent to the
-primary action in a thumb arc. **Bigger targets, same information.**
+**Touch minimum is 44×44px at every breakpoint, desktop included.** The one exception is
+`.button-sm`, 36px, for a button inside a row or a heading's line; a `.form` makes it 44px on a
+phone. Hover never hides or reveals the only control — a phone has no hover. Every gesture has a
+visible equivalent; swipe is an accelerator, never the door. Destructive actions keep an 8px gap
+and never sit adjacent to the primary action in a thumb arc. **Bigger targets, same information.**
 
 ## Focus & motion
 
@@ -389,7 +390,7 @@ Policy, not vibes:
   needs 4.5, UI boundaries 3.0. One boundary reads under: `--color-border-strong` on light sunken
   is 2.99, excepted because a control on sunken carries its own surface fill (3.61). Add a pair,
   measure it.
-- **Touch.** 44×44px minimum, every breakpoint.
+- **Touch.** 44×44px minimum, every breakpoint; `.button-sm` as under **Responsive**.
 - **Focus.** Visible on every interactive element, always.
 - **Status.** Never hue alone; dot plus word.
 - **Motion.** `prefers-reduced-motion` honored globally in `tokens.css`.
@@ -469,7 +470,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 |---|---|---|---|---|
 | Button | primary, secondary, destructive, ghost, icon, split | sm 36 · md 44 · lg 52 | One primary per view. Destructive outlined, never filled. A split joins an action and its ▾ menu. | partial — no `.button-lg` |
 | Chip | success, warn, error, info, accent, solid, count | 16px | Status is round. A dot *and* the word — never hue alone. One chip: every status pill, tag and count uses it, never sized or nudged on its screen. | yes |
-| Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column unless you say `.field-row`. | partial — no `.field-row`; no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
+| Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column; label and control on one line is a Form row. | partial — no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
 | Form | section, list of rows, row that opens, choice cards, stacked fields, confirm | row ≥44 | Every row shows its value. Controls end on one line. Each heading is nearest to what it names. | no |
 | Select | select, combobox | md 44 | Options are 44px targets too. | partial — no combobox (`.combobox-list`, `.combobox-option`) |
 | Toggle | checkbox, radio, switch | 18px box / 40px switch | The label row is the target, not the 18px box. | partial — no `.toggle-radio`; Sova's switch adds a mixed state (an indeterminate input: knob halfway, a dash in it) and `.toggle-held` (set but not in force: drawn disabled, still pressable), and draws its track's edge as an inset ring so the knob's 4px inset is exact |
@@ -487,7 +488,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 | Table | stacked below 768 | — | At folded width a table is not a table. **Always inside a `.table-wrap`** — that is the box it measures. | no |
 | Filter bar | filter, set, order, count | md 44 | The count lives in the bar with the filters it answers to. A set filter says its value in words, never by tint alone. | no |
 | Meter | measure, ghost | 6px track | Number first, bar second, **never a bar alone**. The third term is context, not the denominator. | yes |
-| Modal | — | ≤520px | Becomes a sheet at folded width. | yes |
+| Modal | — | ≤520px | Becomes a sheet at folded width. Only a dialog with its own navigation is wider: the app's `.modal-wide`, 1120px. | yes |
 | Sheet | — | ≤85vh | Arrives inside the thumb arc. | partial — no `.sheet`; only `.sheet-grip`, as a folded-width state of `.modal` |
 | Popover | menu: one-line, detail (label + description), mono, checked, disabled, busy, section label, separator | ≥200px · 44px rows | **Every menu, dropdown, ⋯ overflow and flyout is a `.popover` of `.popover-item` rows** — see Menus & dropdowns. Its trigger is always visible, never revealed on hover. | yes |
 | Tooltip | on a term, on a figure, start · end aligned | ≤32ch | One sentence, on hover and keyboard focus. **Never the only place a fact lives.** | yes |
@@ -495,6 +496,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 | Diff viewer | unified, split ≥768 | — | Added/removed carry a gutter sign as well as a color. Split measures its `.diff`, not the window. | no |
 | Approval bar | — | — | Sticky at folded width, inline from unfolded — measured on its `.pane`. Destructive apart from primary. | no |
 | Chat thread | worker, user, tool | — | Tool turns are mono and visually quieter than either speaker. | partial — no `.message-tool` |
+| Utilities | text styles, stacks, rows, measure | — | A gap comes from a stack or a cluster, never from a margin on the child. | partial — no `.text-display-l`, `.text-accent`, `.text-success`, `.page` |
 
 Sova's own `.timeline` is a different component (its session axis), not Run timeline; the chip
 status-word mapping lives in `reference/components/chip.md`.
@@ -535,7 +537,7 @@ something this table lacks, add a variant here and in `fold-ai-dev.css` first.
 |---|---|
 | Button | `.button` `.button-primary` `.button-destructive` `.button-ghost` `.button-sm` `.button-lg` `.button-icon` `.button-split` `.button-row` · demo only: `.is-hover` `.is-focus` `.is-active` `.is-disabled` |
 | Chip | `.chip` `.chip-dot` `.chip-success` `.chip-warn` `.chip-error` `.chip-info` `.chip-accent` `.chip-solid` `.chip-count` |
-| Input | `.field` `.field-row` `.field-label` `.field-hint` `.field-error` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
+| Input | `.field` `.field-label` `.field-hint` `.field-error` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
 | Form | `.form` `.form-section` `.form-head` `.form-head-end` `.form-title` `.form-lead` `.form-body` `.form-stack` `.form-group` `.form-legend` `.form-group-end` `.form-list` `.form-list-dense` `.form-row` `.form-row-short` `.form-row-wide` `.form-row-fact` `.form-row-text` `.form-row-label` `.form-row-hint` `.form-row-control` `.form-row-value` `.form-row-end` `.open-row` `.open-row-head` `.open-row-toggle` `.open-row-control` `.open-row-value` `.open-row-action` `.open-row-chevron` `.open-row-body` `.form-switch` `.form-checks` `.form-number` `.input-num` `.form-actions` `.form-empty` `.choices` `.choice` `.choice-text` `.choice-title` `.choice-tags` `.choice-desc` `.confirm` `.confirm-actions` `.confirm-options` |
 | Select | `.select` `.select-wrap` `.select-caret` `.combobox-list` `.combobox-option` |
 | Toggle | `.toggle` `.toggle-box` `.toggle-radio` `.toggle-switch` |
@@ -559,7 +561,7 @@ something this table lacks, add a variant here and in `fold-ai-dev.css` first.
 | Diff viewer | `.diff` `.diff-file` `.diff-stat-add` `.diff-stat-del` `.diff-hunk` `.diff-line` `.diff-gutter` `.diff-add` `.diff-del` `.diff-split` |
 | Approval bar | `.approvalbar` `.approvalbar-summary` `.approvalbar-spacer` |
 | Chat thread | `.thread` `.message` `.message-head` `.message-author` `.message-body` `.message-user` `.message-tool` |
-| Utilities | `.text-display-xl|display-l|heading-m|heading-s|body|caption|mono|eyebrow` `.text-muted|accent|success|warn|error|num` `.surface` `.sunken` `.bordered` `.stack` `.stack-2` `.stack-5` `.cluster` `.spread` `.page` `.pane` `.measure` `.prose` `.visually-hidden` |
+| Utilities | `.text-display-xl` `.text-display-l` `.text-heading-m` `.text-heading-s` `.text-body` `.text-caption` `.text-mono` `.text-eyebrow` `.text-muted` `.text-accent` `.text-success` `.text-warn` `.text-error` `.text-num` `.stack` `.stack-2` `.stack-5` `.cluster` `.spread` `.page` `.pane` `.measure` `.prose` `.visually-hidden` |
 
 ## Tokens by group
 

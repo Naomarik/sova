@@ -9,7 +9,7 @@ Three ways to put something on top. At folded width a modal becomes a bottom she
 | Class | Role | Notes |
 |---|---|---|
 | `.scrim` | Fixed dim layer | Click closes |
-| `.modal` | Centered dialog, ≤520px | `--shadow-3` |
+| `.modal` | Centered dialog, ≤520px | `--shadow-3`; only a dialog with its own navigation is wider (`.modal-wide` in the app) |
 | `.modal-head / -title / -body / -foot` | Dialog parts | Foot holds actions |
 | `.sheet` | Bottom sheet, ≤85vh | Folded-width modal |
 | `.sheet-grip` | Drag handle | Affordance only |

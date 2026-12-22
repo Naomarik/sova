@@ -99,9 +99,9 @@ export const FOUNDATIONS = [
 </div></div>` },
     ],
     classes: [['.text-display-xl','40px display','One per page'],
-              ['.text-display-l','29px display','Section openers'],
-              ['.text-heading-m','20px','Card group, modal title'],
-              ['.text-heading-s','16px','Card title'],
+              ['.text-display-l','29px display','A page\'s title inside a dialog or a pane'],
+              ['.text-heading-m','20px','Dialog title, a form\'s section, a card group'],
+              ['.text-heading-s','16px','Card title, a sub-heading in a section'],
               ['.text-body','14.5px','Default'],
               ['.text-caption','12.5px','Metadata'],
               ['.text-mono','12.5px mono','Machine facts only'],
@@ -396,8 +396,8 @@ const SPECS = {
   },
   typography: {
     head: ['Step', 'Size', 'Line height', 'Usage'],
-    rows: [['display-xl', 'Page title. One per page.'], ['display-l', 'Section opener.'], ['heading-m', 'Card group heading, modal title.'],
-           ['heading-s', 'Card title, list section header.'], ['body', 'Everything else.'], ['caption', 'Metadata, hints, timestamps.'],
+    rows: [['display-xl', 'Page title. One per page.'], ['display-l', 'The title of a page inside a dialog or pane.'], ['heading-m', 'Dialog title, a form\'s section, card group.'],
+           ['heading-s', 'Card title, a sub-heading in a section.'], ['body', 'Everything else.'], ['caption', 'Metadata, hints, timestamps.'],
            ['mono', 'IDs, paths, diffs, counts.'], ['micro', 'Eyebrow labels only. Never a sentence. Chip text is its own size, set by `.chip`.']]
       .map(([n, u]) => [`\`${n}\``, `\`${token(`--fs-${n}`)}\``, `\`${token(`--lh-${n}`)}\``, u]),
     prose: [

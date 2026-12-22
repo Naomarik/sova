@@ -83,8 +83,8 @@
   <button class="button button-primary">Default · 44</button>
   <button class="button button-primary button-lg">Large · 52</button>
 </div>
-<p class="text-muted">Small is allowed only inside an already-tapped context — a popover, a desktop table cell —
-never as the sole action on a touch surface.</p></div>
+<p class="text-muted">Small is for a button inside a row, a card's head or a heading's line. A <code>.form</code> makes it 44px on a phone.
+It is never the only action on a surface.</p></div>
       </section>
       <section class="docs-section" id="split">
         <h2 class="docs-h2">Split</h2>
@@ -148,7 +148,7 @@ the menu the main part stands alone with both rounded ends.</p></div>
           <tr><td class="text-mono">.button-sm / .button-lg</td><td>36px / 52px</td><td>Label size shifts with it</td></tr>
           <tr><td class="text-mono">.button-icon</td><td>Square 44px</td><td>Requires <code>aria-label</code></td></tr>
           <tr><td class="text-mono">.button-split</td><td>Joins a main <code>.button</code> and its ▾ <code>.button-icon</code></td><td>One outline, <code>--stroke-thin</code> divider; neither part shrinks</td></tr>
-          <tr><td class="text-mono">.button-row</td><td>Demo helper — wrapping row</td><td>Demo only</td></tr>
+          <tr><td class="text-mono">.button-row</td><td>A line of buttons</td><td>8px apart, wraps; under a block in a form, use <code>.form-actions</code></td></tr>
           <tr><td class="text-mono">.is-hover / .is-focus / .is-active / .is-disabled</td><td>Static states on <code>.button</code></td><td><b>Demo only</b> — production uses pseudo-classes</td></tr>
           </tbody>
         </table></div>
@@ -176,7 +176,7 @@ the menu the main part stands alone with both rounded ends.</p></div>
           </div>
           <div class="dont">
             <p class="text-eyebrow text-error">Don't</p>
-            <ul><li><b>Fill a destructive button</b> — it becomes the most inviting target on screen.</li><li><b>Put the ▾ inside the main part of a split button</b> — a button nested in a button or link loses its role and its own target.</li><li><b>Use `.button-sm` as the only action on a touch surface</b> — 36px is below the 44px minimum.</li><li><b>Ship the `.is-*` state helpers in production</b> — they are documentation scaffolding; use the real pseudo-classes.</li></ul>
+            <ul><li><b>Fill a destructive button</b> — it becomes the most inviting target on screen.</li><li><b>Put the ▾ inside the main part of a split button</b> — a button nested in a button or link loses its role and its own target.</li><li><b>Use `.button-sm` for an action on a line of its own, or as a surface's only action</b> — small is for a button inside a row or a heading's line; a `.form` makes it 44px on a phone.</li><li><b>Mix two button sizes on one line</b> — the bigger one looks like a different kind of thing.</li><li><b>Ship the `.is-*` state helpers in production</b> — they are documentation scaffolding; use the real pseudo-classes.</li></ul>
           </div>
         </div>
       </section>

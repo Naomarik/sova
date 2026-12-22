@@ -259,7 +259,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 ### Buttons, saving and questions
 
 - Buttons for a block go under it, at the left edge, in `.form-actions`. The main one is first.
-- **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which grows to 44 on a phone. Buttons on one line share one size. A button that *is* the value, such as a recorded key, is a control: 44px, like an input.
+- **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which is 44 on a phone. Buttons on one line share one size. A button that *is* the value, such as a recorded key, is a control: 44px, like an input.
 - A button for one row goes in that row's control. One for the whole section (Add, Reset) goes in `.form-head-end`.
 - **A form either saves each change as it's made or has a Save button**, and a switch follows the form it's in. Under a Save button, a switch is a pending change like any other row. Don't mix the two in one block.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.

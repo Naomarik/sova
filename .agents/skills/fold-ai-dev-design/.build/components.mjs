@@ -20,8 +20,8 @@ export const COMPONENTS = [
   <button class="button button-primary">Default · 44</button>
   <button class="button button-primary button-lg">Large · 52</button>
 </div>
-<p class="text-muted">Small is allowed only inside an already-tapped context — a popover, a desktop table cell —
-never as the sole action on a touch surface.</p>` },
+<p class="text-muted">Small is for a button inside a row, a card's head or a heading's line. A <code>.form</code> makes it 44px on a phone.
+It is never the only action on a surface.</p>` },
       { id: 'split', name: 'Split', html: `
 <div class="button-row">
   <div class="button-split">
@@ -43,7 +43,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
               ['.button-sm / .button-lg','36px / 52px','Label size shifts with it'],
               ['.button-icon','Square 44px','Requires `aria-label`'],
               ['.button-split','Joins a main `.button` and its ▾ `.button-icon`','One outline, `--stroke-thin` divider; neither part shrinks'],
-              ['.button-row','Demo helper — wrapping row','Demo only'],
+              ['.button-row','A line of buttons','8px apart, wraps; under a block in a form, use `.form-actions`'],
               ['.is-hover / .is-focus / .is-active / .is-disabled','Static states on `.button`','**Demo only** — production uses pseudo-classes']],
     tokens: [['--control-sm|md|lg','36 / 44 / 52px heights.'],
              ['--r-md','8px corner.'],
@@ -64,7 +64,8 @@ the menu the main part stands alone with both rounded ends.</p>` },
           ['Keep destructive out of the thumb arc beside primary','one mis-tap on a train should not throw work away']],
     donts: [['Fill a destructive button','it becomes the most inviting target on screen'],
             ['Put the ▾ inside the main part of a split button','a button nested in a button or link loses its role and its own target'],
-            ['Use `.button-sm` as the only action on a touch surface','36px is below the 44px minimum'],
+            ['Use `.button-sm` for an action on a line of its own, or as a surface\'s only action','small is for a button inside a row or a heading\'s line; a `.form` makes it 44px on a phone'],
+            ['Mix two button sizes on one line','the bigger one looks like a different kind of thing'],
             ['Ship the `.is-*` state helpers in production','they are documentation scaffolding; use the real pseudo-classes']],
   },
   {
@@ -167,9 +168,8 @@ the menu the main part stands alone with both rounded ends.</p>` },
 </div>` },
     ],
     classes: [['.field','Label + control + message column','`--space-2` gap'],
-              ['.field-row','Same field, laid out as a row','A switch beside its label'],
               ['.field-label','12.5px semibold label','Always present'],
-              ['.field-hint','Muted help text','Below the control'],
+              ['.field-hint','Muted help text','Below the control; in a `.form-row`, below the label (`form.md`)'],
               ['.field-error','Error message','Pairs with `aria-invalid`'],
               ['.input','Base — 44px, 8px radius','`--control-md`'],
               ['.textarea','Multi-line, vertical resize','Min 88px'],
@@ -188,19 +188,15 @@ the menu the main part stands alone with both rounded ends.</p>` },
 </div>`],
       ['Invalid', `<input class="input input-invalid" aria-invalid="true" value="prototype/gone">
 <span class="field-error">That branch doesn't exist. Pick one that does.</span>`],
-      ['Field as a row', `<div class="field field-row">
-  <label class="field-label" for="live">Follow the run</label>
-  <span class="toggle-switch"><input type="checkbox" id="live" checked></span>
-</div>`],
     ],
     dos: [['Always ship a visible `<label>` tied by `for`','a placeholder vanishes exactly when the user needs it'],
           ['Say what to do in an error, not just what broke','"Pick one that does" is actionable; "Invalid" is not'],
           ['Use `.input-mono` for IDs and paths','it signals the value is exact'],
-          ['Add `.field-row` when a field is a row','`.field` is a column, and a class that sets only `display:flex` inherits it']],
+          ['Use `form.md`\'s rows when the label and control share a line','`.field` is a column']],
     donts: [['Use the placeholder as the label','it fails on review, on autofill, and for screen readers'],
             ['Shrink an input below 44px','it is the most-tapped control in any form'],
             ['Color an invalid field without a message','color alone does not say what is wrong'],
-            ['Restate `flex-direction` on your own class to undo `.field`','`.field-row` is the supported name; a second one drifts']],
+            ['Restate `flex-direction` on your own class to undo `.field`','`.form-row` and `.form-switch` are the rows; a third one drifts']],
   },
   FORM,
   {
@@ -262,7 +258,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
     classes: [['.toggle','Label row — 44px target','Wraps a hidden native input'],
               ['.toggle-box','18px visual box','Checkbox by default'],
               ['.toggle-radio','Round box','Radio semantics'],
-              ['.toggle-switch','40×24 track and knob','Immediate-effect settings']],
+              ['.toggle-switch','40×24 track and knob','One thing on or off']],
     tokens: [['--tap-min','44px row height.'],
              ['--r-xs / --r-full','Square checkbox / round radio and switch.'],
              ['--color-accent','Checked fill.'],
@@ -278,10 +274,11 @@ the menu the main part stands alone with both rounded ends.</p>` },
 </label>`],
     ],
     dos: [['Wrap the input in the label','the whole row becomes the target with no extra markup'],
-          ['Use a switch only for settings that apply immediately','a switch that needs a Save button is lying'],
+          ['Use a switch for one thing that is on or off, and let it save the way the form around it does','under a Save button it is a pending change like any other row; with no Save button it applies at once'],
+          ['Use checkboxes to pick several from a set','a switch says on or off, not chosen'],
           ['Keep the native input in the DOM','it carries keyboard and screen-reader behavior for free']],
     donts: [['Replace the native input with a `<div>`','you inherit every accessibility bug you then have to fix'],
-            ['Use a switch inside a form that submits','use a checkbox'],
+            ['Mix switches that apply at once with ones that wait for Save in one block','nobody can tell which is which'],
             ['Shrink the row below 44px to fit more settings','a settings list is not where density pays']],
   },
   {
@@ -329,7 +326,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
     purpose: `Brand, context, and status — nothing else. Actions that belong to the content belong in the content; an app bar that collects them becomes a junk drawer the user has to search.`,
     sections: [
       { id: 'anatomy', name: 'Anatomy', html: `
-<div class="bordered" style="overflow:hidden">
+<div style="border:var(--stroke-thin) solid var(--color-border);border-radius:var(--r-lg);overflow:hidden">
   <div class="appbar">
     <a class="appbar-brand" href="#">{{SYMBOL18}}Fold</a>
     <span class="appbar-title">Attention</span>
@@ -364,7 +361,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
     purpose: `One navigation, two placements: a bottom bar under 768px where the thumb is, a side rail above it. Never both at once — two navs in one view means neither is the answer to "where am I?"`,
     sections: [
       { id: 'bottom', name: 'Bottom bar · under 768', html: `
-<div class="bordered" style="overflow:hidden;max-width:420px">
+<div style="border:var(--stroke-thin) solid var(--color-border);border-radius:var(--r-lg);overflow:hidden;max-width:420px">
   <nav class="bottombar">
     <a class="navitem navitem-active" href="#" aria-current="page"><span class="navitem-label">Queue</span></a>
     <a class="navitem" href="#"><span class="navitem-label">Runs</span></a>
@@ -373,7 +370,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
   </nav>
 </div>` },
       { id: 'rail', name: 'Side rail · 768 and up', html: `
-<div class="bordered" style="overflow:hidden;display:flex;max-width:420px">
+<div style="border:var(--stroke-thin) solid var(--color-border);border-radius:var(--r-lg);overflow:hidden;display:flex;max-width:420px">
   <nav class="rail">
     <a class="navitem navitem-active" href="#" aria-current="page"><span class="navitem-label">Queue</span></a>
     <a class="navitem" href="#"><span class="navitem-label">Runs</span></a>
@@ -410,7 +407,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
     purpose: `Tabs switch views; they never submit. And the active tab belongs in the address — a view you cannot link to or reload back into is a view the user will lose.`,
     sections: [
       { id: 'anatomy', name: 'Anatomy', html: `
-<div class="bordered" style="overflow:hidden">
+<div style="border:var(--stroke-thin) solid var(--color-border);border-radius:var(--r-lg);overflow:hidden">
   <div class="tabs" role="tablist">
     <button class="tab tab-active" role="tab" aria-selected="true">Queue</button>
     <button class="tab" role="tab" aria-selected="false">Runs</button>
@@ -947,7 +944,7 @@ track reads as zero — and zero is a measurement.</p>` },
 </div>` },
     ],
     classes: [['.scrim','Fixed dim layer','Click closes'],
-              ['.modal','Centered dialog, ≤520px','`--shadow-3`'],
+              ['.modal','Centered dialog, ≤520px','`--shadow-3`; only a dialog with its own navigation is wider (`.modal-wide` in the app)'],
               ['.modal-head / -title / -body / -foot','Dialog parts','Foot holds actions'],
               ['.sheet','Bottom sheet, ≤85vh','Folded-width modal'],
               ['.sheet-grip','Drag handle','Affordance only'],

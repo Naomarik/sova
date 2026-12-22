@@ -84,7 +84,7 @@
           <tr><td class="text-mono">.toggle</td><td>Label row — 44px target</td><td>Wraps a hidden native input</td></tr>
           <tr><td class="text-mono">.toggle-box</td><td>18px visual box</td><td>Checkbox by default</td></tr>
           <tr><td class="text-mono">.toggle-radio</td><td>Round box</td><td>Radio semantics</td></tr>
-          <tr><td class="text-mono">.toggle-switch</td><td>40×24 track and knob</td><td>Immediate-effect settings</td></tr>
+          <tr><td class="text-mono">.toggle-switch</td><td>40×24 track and knob</td><td>One thing on or off</td></tr>
           </tbody>
         </table></div>
       </section>
@@ -105,11 +105,11 @@
         <div class="do-dont">
           <div class="do">
             <p class="text-eyebrow text-success">Do</p>
-            <ul><li><b>Wrap the input in the label</b> — the whole row becomes the target with no extra markup.</li><li><b>Use a switch only for settings that apply immediately</b> — a switch that needs a Save button is lying.</li><li><b>Keep the native input in the DOM</b> — it carries keyboard and screen-reader behavior for free.</li></ul>
+            <ul><li><b>Wrap the input in the label</b> — the whole row becomes the target with no extra markup.</li><li><b>Use a switch for one thing that is on or off, and let it save the way the form around it does</b> — under a Save button it is a pending change like any other row; with no Save button it applies at once.</li><li><b>Use checkboxes to pick several from a set</b> — a switch says on or off, not chosen.</li><li><b>Keep the native input in the DOM</b> — it carries keyboard and screen-reader behavior for free.</li></ul>
           </div>
           <div class="dont">
             <p class="text-eyebrow text-error">Don't</p>
-            <ul><li><b>Replace the native input with a `&lt;div&gt;`</b> — you inherit every accessibility bug you then have to fix.</li><li><b>Use a switch inside a form that submits</b> — use a checkbox.</li><li><b>Shrink the row below 44px to fit more settings</b> — a settings list is not where density pays.</li></ul>
+            <ul><li><b>Replace the native input with a `&lt;div&gt;`</b> — you inherit every accessibility bug you then have to fix.</li><li><b>Mix switches that apply at once with ones that wait for Save in one block</b> — nobody can tell which is which.</li><li><b>Shrink the row below 44px to fit more settings</b> — a settings list is not where density pays.</li></ul>
           </div>
         </div>
       </section>

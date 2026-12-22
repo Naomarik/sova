@@ -102,9 +102,8 @@
           <thead><tr><th>Class</th><th>Role</th><th>Notes</th></tr></thead>
           <tbody>
           <tr><td class="text-mono">.field</td><td>Label + control + message column</td><td><code>--space-2</code> gap</td></tr>
-          <tr><td class="text-mono">.field-row</td><td>Same field, laid out as a row</td><td>A switch beside its label</td></tr>
           <tr><td class="text-mono">.field-label</td><td>12.5px semibold label</td><td>Always present</td></tr>
-          <tr><td class="text-mono">.field-hint</td><td>Muted help text</td><td>Below the control</td></tr>
+          <tr><td class="text-mono">.field-hint</td><td>Muted help text</td><td>Below the control; in a <code>.form-row</code>, below the label (<code>form.md</code>)</td></tr>
           <tr><td class="text-mono">.field-error</td><td>Error message</td><td>Pairs with <code>aria-invalid</code></td></tr>
           <tr><td class="text-mono">.input</td><td>Base — 44px, 8px radius</td><td><code>--control-md</code></td></tr>
           <tr><td class="text-mono">.textarea</td><td>Multi-line, vertical resize</td><td>Min 88px</td></tr>
@@ -132,11 +131,11 @@
         <div class="do-dont">
           <div class="do">
             <p class="text-eyebrow text-success">Do</p>
-            <ul><li><b>Always ship a visible `&lt;label&gt;` tied by `for`</b> — a placeholder vanishes exactly when the user needs it.</li><li><b>Say what to do in an error, not just what broke</b> — "Pick one that does" is actionable; "Invalid" is not.</li><li><b>Use `.input-mono` for IDs and paths</b> — it signals the value is exact.</li><li><b>Add `.field-row` when a field is a row</b> — `.field` is a column, and a class that sets only `display:flex` inherits it.</li></ul>
+            <ul><li><b>Always ship a visible `&lt;label&gt;` tied by `for`</b> — a placeholder vanishes exactly when the user needs it.</li><li><b>Say what to do in an error, not just what broke</b> — "Pick one that does" is actionable; "Invalid" is not.</li><li><b>Use `.input-mono` for IDs and paths</b> — it signals the value is exact.</li><li><b>Use `form.md`'s rows when the label and control share a line</b> — `.field` is a column.</li></ul>
           </div>
           <div class="dont">
             <p class="text-eyebrow text-error">Don't</p>
-            <ul><li><b>Use the placeholder as the label</b> — it fails on review, on autofill, and for screen readers.</li><li><b>Shrink an input below 44px</b> — it is the most-tapped control in any form.</li><li><b>Color an invalid field without a message</b> — color alone does not say what is wrong.</li><li><b>Restate `flex-direction` on your own class to undo `.field`</b> — `.field-row` is the supported name; a second one drifts.</li></ul>
+            <ul><li><b>Use the placeholder as the label</b> — it fails on review, on autofill, and for screen readers.</li><li><b>Shrink an input below 44px</b> — it is the most-tapped control in any form.</li><li><b>Color an invalid field without a message</b> — color alone does not say what is wrong.</li><li><b>Restate `flex-direction` on your own class to undo `.field`</b> — `.form-row` and `.form-switch` are the rows; a third one drifts.</li></ul>
           </div>
         </div>
       </section>

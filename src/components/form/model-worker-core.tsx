@@ -83,7 +83,8 @@ function WorkerPicker(props: {
   // Without it (effort: false, item 61), a backend change picks { backend, model: "" } at once (the model blanks).
   const [browsingBackend, setBrowsingBackend] = createSignal<string | null>(null);
   const [browsingEffort, setBrowsingEffort] = createSignal<string | null>(null);
-  const backend = () => browsingBackend() ?? value()?.backend ?? (backends()[0]?.value ?? "claude-code");
+  // Before the read there is no backend to say: the select shows a blank, never its first option.
+  const backend = () => browsingBackend() ?? value()?.backend ?? (props.field.form.loaded() ? (backends()[0]?.value ?? "claude-code") : "");
   const model = () => value()?.model ?? "";
   const effort = () => (noEffort ? "" : (browsingEffort() ?? value()?.effort ?? ""));
   const choice = (): DraftChoice => ({ backend: backend() as DelegateBackendId, model: model(), effort: effort() });
@@ -117,7 +118,7 @@ function WorkerPicker(props: {
         hideLabel={props.compact}
         row={noEffort ? "column" : undefined}
         value={choice().backend}
-        options={backends()}
+        options={props.field.form.loaded() ? backends() : [{ value: "", label: "" }, ...backends()]}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
         onChange={(v) => {

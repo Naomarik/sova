@@ -12,6 +12,7 @@
  */
 import { createEffect, createSignal, Show, type JSX } from "solid-js";
 import "./fold-view.css";
+import { Icon } from "../ui";
 import type { FieldBinding, FoldDrawerProps, FoldSpec } from "../../../shared/settings-kit";
 import { fieldOf, viewOf as pageViewOf } from "./page";
 
@@ -135,9 +136,7 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
   const summary = (cls: string): JSX.Element => {
     const body = (
       <>
-        <span class="fold-twisty" aria-hidden="true">
-          {isOpen() ? "▾" : "▸"}
-        </span>
+        <Icon name="chevron-right" small class="fold-twisty" />
         {title()}
         <span class="fold-summary-text">{fold.summary}</span>
         <Show when={fold.status !== undefined && statusRead()}>

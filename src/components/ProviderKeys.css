@@ -6,7 +6,6 @@
 .settings-modal .accounts-panel .fold-group > .form-legend { width: 100%; margin: 0; border-top: var(--stroke-thin) solid var(--color-border); }
 .settings-modal .accounts-panel .fold-group .fold-summary { display: flex; width: 100%; margin: 0; padding-block: var(--space-2); }
 .settings-modal .accounts-panel .fold-summary-text { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); overflow-wrap: anywhere; }
-.settings-modal .accounts-panel .fold-twisty { flex: none; width: 1em; font-size: var(--fs-caption); }
 .settings-modal .accounts-panel .fold-status { margin-inline-start: auto; }
 .settings-modal .accounts-panel .fold-body { padding-block: var(--space-1) var(--space-5); }
 .settings-modal .accounts-panel .fold-body[hidden] { display: none; }

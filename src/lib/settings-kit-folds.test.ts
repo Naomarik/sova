@@ -81,7 +81,7 @@ test("item 68: a fold's summary is words, its status names a view, and its close
     foldAlign.PageView({ page: foldedPage(), forms: [form], words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }),
   );
   assert.match(out, /<section class="form-section" data-section="choices"/);
-  assert.match(out, /class="fold-summary sec-fold" aria-expanded="false"[^>]*>[\s\S]*?<span class="fold-twisty" aria-hidden="true">▸<\/span>/);
+  assert.match(out, /class="fold-summary sec-fold" aria-expanded="false"[^>]*>[\s\S]*?<span class="icon icon-sm fold-twisty"[^>]*aria-hidden="true"/);
   assert.match(out, /<span class="form-title visually-hidden"[^>]*>Plan choices/, "title equal to summary is visually hidden");
   assert.match(out, /<span class="fold-summary-text">Plan choices<\/span>/);
   assert.match(out, /<span class="fold-status">Open by default<\/span>/, "the status view draws in the summary");

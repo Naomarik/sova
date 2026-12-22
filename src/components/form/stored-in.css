@@ -19,5 +19,7 @@
   padding-inline: var(--space-1);
   white-space: nowrap;
 }
+/* Taller than its line, so it is never filled: a fill would cover the path. */
+.settings-modal .stored-in > .button:is(:hover, :active) { background: none; }
 /* A page item that is only this line is no section to the eye. */
 .settings-modal .form-section:has(> .form-body > .stored-in:only-child) { border-top: 0; padding-top: 0; }

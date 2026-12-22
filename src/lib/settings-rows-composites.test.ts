@@ -87,6 +87,23 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     assert.ok(d.byTag("select").every((s) => !d.disabled(s)));
   });
 
+  test("while it reads, and after a failed read, Backend is blank, never the first of its options; its value once read", async () => {
+    let fail!: (e: Error) => void;
+    const spec: FormSpec<any> = { screen: "memory", label: "Memory", save: "staged", settings: ["memory.summarizer"], read: () => new Promise((_r, no) => (fail = no)), write: async (_t, next) => ({ ok: true, read: { values: next } }) };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    const shown = (field: any) => {
+      const list = optionsOf(domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker" } })), "setting-memory.summarizer-backend");
+      return (list.find((o) => o.selected) ?? list[0]!).text;
+    };
+    const loading = form.load();
+    assert.equal(shown(form.field("memory.summarizer" as never)), "", "while it reads");
+    fail(new Error("no"));
+    await loading;
+    assert.notEqual(form.loadError(), null);
+    assert.equal(shown(form.field("memory.summarizer" as never)), "", "after a failed read");
+    assert.equal(shown(await bindForTest("memory.summarizer", { stored: sonnet })), "Claude Code");
+  });
+
   test("a null fallback starts blank: backend first, Choose a model and Choose, Effort waits", async () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     const d = domOf(() => modelRow.ModelRow({ field, copy: { picker: "worker" } }));

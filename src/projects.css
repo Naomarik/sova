@@ -750,10 +750,7 @@ a.pipeline-link:hover, button.pipeline-link:hover, summary.pipeline-link:hover {
 .rel-opt-kind { margin: 0; padding: 0; border: 0; min-width: 0; }
 .rel-opt-kind .field-hint { margin: 0; }
 .rel-opt-kinds { display: flex; flex-wrap: wrap; column-gap: var(--space-5); }
-/* The kinds are radios: round, the checked one a dot (as Settings' Text size), so they read apart from the checkboxes. */
 .rel-opt-kinds .toggle { justify-content: flex-start; }
-.rel-opt-kinds .toggle-box { border-radius: var(--r-full); }
-.rel-opt-kinds input:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-sunken); }
 .rel-opt-presets { gap: var(--space-2); }
 .rel-opt-presets .button[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-tint); color: var(--color-accent); }
 .rel-opt-group { display: flex; flex-direction: column; border-top: var(--stroke-thin) solid var(--color-border); }

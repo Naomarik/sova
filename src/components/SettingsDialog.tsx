@@ -43,6 +43,31 @@ function focusRow(row: HTMLElement): void {
   row.focus({ preventScroll: true });
 }
 
+const laidOut = (el: Element): boolean => el.getClientRects().length > 0;
+/** Whether a control of `el` (or `el` itself, one) is on the page: something a person can go to, never a chip or a hint. */
+const holdsControl = (el: HTMLElement): boolean => [el, ...el.querySelectorAll(NATURALLY_FOCUSABLE)].some((x) => x.matches(NATURALLY_FOCUSABLE) && laidOut(x));
+
+/** Where a pick of `row` lands. A row that leaves its layout to its parent (display: contents, a button in a line of
+    buttons) has no box to scroll to or focus: its first control that can take focus stands for it, or while that one is
+    off the nearest box around it. */
+function landingOf(row: HTMLElement): HTMLElement {
+  if (laidOut(row)) return row;
+  const control = [...row.querySelectorAll<HTMLElement>(NATURALLY_FOCUSABLE)].find((x) => laidOut(x) && !x.matches(":disabled"));
+  if (control) return control;
+  let around = row.parentElement;
+  while (around && !laidOut(around)) around = around.parentElement;
+  return around ?? row;
+}
+
+/** A picked item whose own section draws nothing now, found elsewhere in the panel (a list's Add button in its heading):
+    the item itself, else, once the screen has read, the first control among its parts (`<item>#…`). */
+function drawnElsewhere(panel: HTMLElement, item: string): HTMLElement | undefined {
+  const marked = (selector: string) => [...panel.querySelectorAll<HTMLElement>(selector)];
+  const own = marked(`[data-item="${CSS.escape(item)}"]`).find((x) => laidOut(x) || holdsControl(x));
+  if (own || panel.querySelector('[aria-busy="true"]')) return own;
+  return marked(`[data-item^="${CSS.escape(`${item}#`)}"]`).find(holdsControl);
+}
+
 /** How long a section ask waits for a requested row to be drawn before giving up and landing on its section (or the
     screen's top and title when there is no section). */
 const SECTION_GIVE_UP_MS = 1000;
@@ -433,11 +458,14 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     };
     const scrollTo = (el: HTMLElement, focus: () => void) => {
       requestAnimationFrame(() => {
-        // A row laid out by its parent (display: contents) has no box of its own: its first part that has one stands for it.
-        const box = el.getClientRects().length > 0 ? el : ([...el.querySelectorAll<HTMLElement>("*")].find((x) => x.getClientRects().length > 0) ?? el);
-        panel.scrollTop += box.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+        panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
         focus();
       });
+    };
+    const landOn = (row: HTMLElement) => {
+      settle();
+      const at = landingOf(row);
+      scrollTo(at, () => focusRow(at));
     };
     const armGiveUp = () => {
       if (timer === undefined && !answered) timer = setTimeout(giveUp, SECTION_GIVE_UP_MS);
@@ -450,13 +478,17 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
         if (!section || !panel.contains(section)) return;
         // A section drawn but not laid out yet (its part or lazy body has not shown it, e.g. Profiles' When a Chat
         // Starts while Models is still the chosen part) is not an answer: wait for the mutation that shows it, so
-        // the heading can actually take focus instead of the ask settling on a display:none heading.
-        if (section.getClientRects().length === 0) return;
+        // the heading can actually take focus instead of the ask settling on a display:none heading. A section that
+        // draws nothing at all stays hidden: a pick whose control is drawn elsewhere lands there.
+        if (!laidOut(section)) {
+          const elsewhere = ask.item ? drawnElsewhere(panel, ask.item) : undefined;
+          if (elsewhere) landOn(elsewhere);
+          return;
+        }
         const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
         if (row) {
           // An item hit whose row is drawn lands on that row, whatever kind of section it is in.
-          settle();
-          scrollTo(row, () => focusRow(row));
+          landOn(row);
           return;
         }
         if (!ask.item) {
@@ -475,8 +507,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
       if (panel.querySelector('[data-item$="#chunk-loading"]') || panel.querySelector('[aria-busy="true"]')) return;
       const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
       if (row) {
-        settle();
-        scrollTo(row, () => focusRow(row));
+        landOn(row);
         return;
       }
       armGiveUp();
@@ -498,7 +529,8 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     answer();
     if (answered) return;
     const mo = new MutationObserver(answer);
-    mo.observe(panel, { childList: true, subtree: true });
+    // aria-busy too: a pick of a control drawn elsewhere waits for the screen's read to end.
+    mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-busy"] });
     onCleanup(() => {
       clearTimer();
       mo.disconnect();

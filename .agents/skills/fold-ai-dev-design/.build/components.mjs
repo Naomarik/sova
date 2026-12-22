@@ -248,16 +248,16 @@ the menu the main part stands alone with both rounded ends.</p>` },
     sections: [
       { id: 'variants', name: 'Variants', html: `
 <div class="stack-2">
-  <label class="toggle"><input type="checkbox" checked><span class="toggle-box">✓</span>Auto-approve runs that only touch tests</label>
-  <label class="toggle"><input type="checkbox"><span class="toggle-box">✓</span>Pause other workers while I review</label>
-  <label class="toggle toggle-radio"><input type="radio" name="d" checked><span class="toggle-box"></span>Unified diff</label>
-  <label class="toggle toggle-radio"><input type="radio" name="d"><span class="toggle-box"></span>Side-by-side diff</label>
+  <label class="toggle"><input type="checkbox" checked><span class="toggle-box"></span>Auto-approve runs that only touch tests</label>
+  <label class="toggle"><input type="checkbox"><span class="toggle-box"></span>Pause other workers while I review</label>
+  <label class="toggle"><input type="radio" name="d" checked><span class="toggle-box"></span>Unified diff</label>
+  <label class="toggle"><input type="radio" name="d"><span class="toggle-box"></span>Side-by-side diff</label>
   <label class="toggle toggle-switch"><input type="checkbox" checked><span class="toggle-box"></span>Notify me when a run wants a decision</label>
 </div>` },
     ],
     classes: [['.toggle','Label row — 44px target','Wraps a hidden native input'],
-              ['.toggle-box','18px visual box','Checkbox by default'],
-              ['.toggle-radio','Round box','Radio semantics'],
+              ['.toggle-box','18px visual box','The input\'s type draws it: a tick for a checkbox, a dash when mixed, round with a ring for a radio'],
+              ['.toggle-held','Set but not in force','Drawn as disabled, still pressable'],
               ['.toggle-switch','40×24 track and knob','One thing on or off']],
     tokens: [['--tap-min','44px row height.'],
              ['--r-xs / --r-full','Square checkbox / round radio and switch.'],
@@ -265,7 +265,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
              ['--dur-fast','Knob travel.']],
     snippets: [
       ['Checkbox', `<label class="toggle">
-  <input type="checkbox" checked><span class="toggle-box">✓</span>
+  <input type="checkbox" checked><span class="toggle-box"></span>
   Auto-approve runs that only touch tests
 </label>`],
       ['Switch', `<label class="toggle toggle-switch">
@@ -911,8 +911,8 @@ track reads as zero — and zero is a measurement.</p>` },
   <div class="sheet-grip"></div>
   <h4 class="text-heading-s">Filter queue</h4>
   <div class="stack-2" style="margin-top:var(--space-3)">
-    <label class="toggle"><input type="checkbox" checked><span class="toggle-box">✓</span>Only waiting on me</label>
-    <label class="toggle"><input type="checkbox"><span class="toggle-box">✓</span>Include finished runs</label>
+    <label class="toggle"><input type="checkbox" checked><span class="toggle-box"></span>Only waiting on me</label>
+    <label class="toggle"><input type="checkbox"><span class="toggle-box"></span>Include finished runs</label>
   </div>
 </div>` },
       { id: 'popover', name: 'Popover (action menu)', html: `

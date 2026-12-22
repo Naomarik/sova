@@ -103,10 +103,13 @@ export const PAGE = {
           },
         },
         { view: "titles-policy", parts: ["summaries.titles-primary#policy"] },
-        // S1 (desk 5 W1): the count (and done line) comes first, then what Shorten Long Titles does (SUM-029).
-        { fact: "summaries.long-titles" },
-        { view: "long-titles-hint", parts: ["summaries.long-titles#hint"] },
-        { view: "shorten-titles", parts: ["summaries.shorten-titles#block", "summaries.shorten-titles#failed"], actions: ["summaries.shorten-titles"] },
+        // One row: the count (and done line) first, then what Shorten Long Titles does (SUM-029), the button at its end.
+        {
+          view: "long-titles",
+          parts: ["summaries.long-titles#hint", "summaries.shorten-titles#block", "summaries.shorten-titles#failed"],
+          facts: ["summaries.long-titles"],
+          actions: ["summaries.shorten-titles"],
+        },
         { view: "stored-in", parts: ["frame:summaries#stored-in"] },
       ],
     },

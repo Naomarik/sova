@@ -115,7 +115,7 @@ function SummaryIssue(props: { slot: "Primary" | "Fallback"; issue: { tone: stri
   return (
     <Show when={props.issue}>
       {(i) => (
-        <p class={`summary-issue settings-delegate-issue settings-delegate-issue-${i().tone}`} role="group" aria-label={props.slot} data-item="summaries.line-models#row-problems">
+        <p class={`summary-line-note settings-delegate-issue settings-delegate-issue-${i().tone}`} role="group" aria-label={props.slot} data-item="summaries.line-models#row-problems">
           {i().text}
         </p>
       )}
@@ -148,11 +148,6 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
     <fieldset class="editor" data-item="summaries.line-models" aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">Summary line</legend>
       <div class="form-stack">
-        <Show when={builtIn()}>
-          <span class="field-hint" data-item="summaries.line-models#built-in">
-            These are the built-in models.
-          </span>
-        </Show>
         <Show when={info()?.unreadable}>
           {(reason) => (
             <div data-item="summaries.line-models#unreadable">
@@ -185,6 +180,11 @@ export function SummaryLineEditor(props: EditorProps<"summaries.line-models">): 
                 <div>
                   <ModelWorkerRow field={primaryPart} copy={SUMMARY_LINE_ROW_COPY} optionsFailed={props.offer?.failed() === true} retryOptions={props.offer?.retry} />
                   <SummaryIssue slot="Primary" issue={issue(d().primary, null)} />
+                  <Show when={builtIn()}>
+                    <p class="summary-line-note field-hint" data-item="summaries.line-models#built-in">
+                      These are the built-in models.
+                    </p>
+                  </Show>
                 </div>
                 <div>
                   <SwitchRow field={form.part("summaries.line-models", FALLBACK_SWITCH)} copy={d().fallback ? undefined : { hint: SUMMARY_NO_FALLBACK }} />
@@ -231,8 +231,8 @@ function shortenButtonBinding(action: ActionBinding): ActionBinding {
 }
 
 /** Builds the screen's views over one pair of forms: the page's real ones, a factory's, or a named state's test forms
- * (`liveAction` the action the Shorten view draws when no named state overrides it). */
-export function screenOver(forms: readonly FormBinding<any>[], liveAction?: ActionBinding) {
+ * (`liveAction` the action the Long titles row draws when no named state overrides it, `fact` its count). */
+export function screenOver(forms: readonly FormBinding<any>[], liveAction?: ActionBinding, fact: FactBinding = longTitlesFact) {
   const titles = () => forms.find((f) => f.label === "Session titles") ?? titlesForm;
   const titlesLoaded = () => {
     const f = titles();
@@ -242,35 +242,42 @@ export function screenOver(forms: readonly FormBinding<any>[], liveAction?: Acti
     "summary-intro": SummaryIntro,
     "titles-intro": TitlesIntro,
     "titles-policy": TitlesPolicy,
-    "shorten-titles": () => {
+    "long-titles": () => {
       const action = () => shortenActionNow(liveAction ?? shortenAction);
       const running = () => shorteningNow() > 0 || action().running();
-      const count = () => longCountNow();
+      const count = () => (fact.loading() ? "Reading…" : (fact.error() ?? fact.text()));
       const failure = () => action().error();
       return (
         <Show when={titlesLoaded()}>
-          <div class="field" data-item="summaries.shorten-titles#block">
-            <ButtonRow
-              action={shortenButtonBinding(action())}
-              size="sm"
-              label={running() ? shorteningLabel(shorteningNow() || count() || 0) : "Shorten Long Titles"}
-            />
-            <Show when={failure()}>
-              {(e) => (
-                <div data-item="summaries.shorten-titles#failed">
-                  <Banner tone="error" title="Couldn't shorten the titles." body={sentence(e().message)} />
-                </div>
-              )}
-            </Show>
+          <div class="form-list">
+            <div class="form-row form-row-short" data-row="summaries.long-titles" data-item="summaries.long-titles" aria-busy={fact.loading() ? "true" : undefined}>
+              <div class="form-row-text">
+                <span class="form-row-label">{fact.decl.label}</span>
+                {/* The count (and what the last press did) first, then what the button does (S1). */}
+                <Show when={count()}>{(line) => <span class="form-row-hint">{line()}</span>}</Show>
+                <span class="form-row-hint" data-item="summaries.long-titles#hint">
+                  Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.
+                </span>
+              </div>
+              <div class="form-row-control" data-item="summaries.shorten-titles#block">
+                <ButtonRow
+                  action={shortenButtonBinding(action())}
+                  size="sm"
+                  label={running() ? shorteningLabel(shorteningNow() || longCountNow() || 0) : "Shorten Long Titles"}
+                />
+              </div>
+            </div>
           </div>
+          <Show when={failure()}>
+            {(e) => (
+              <div data-item="summaries.shorten-titles#failed">
+                <Banner tone="error" title="Couldn't shorten the titles." body={sentence(e().message)} />
+              </div>
+            )}
+          </Show>
         </Show>
       );
     },
-    "long-titles-hint": () => (
-      <p class="field-hint" data-item="summaries.long-titles">
-        <span data-item="summaries.long-titles#hint">Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.</span>
-      </p>
-    ),
     "stored-in": () => (
       <Show when={titlesInfoNow() !== null}>
         <StoredIn

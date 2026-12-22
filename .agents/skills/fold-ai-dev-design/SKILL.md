@@ -473,7 +473,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 | Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column; label and control on one line is a Form row. | partial — no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
 | Form | section, list of rows, row that opens, choice cards, stacked fields, confirm | row ≥44 | Every row shows its value. Controls end on one line. Each heading is nearest to what it names. | yes |
 | Select | select, combobox | md 44 | Options are 44px targets too. | partial — no combobox (`.combobox-list`, `.combobox-option`) |
-| Toggle | checkbox, radio, switch | 18px box / 40px switch | The label row is the target, not the 18px box. | partial — no `.toggle-radio`; Sova's switch adds a mixed state (an indeterminate input: knob halfway, a dash in it) and `.toggle-held` (set but not in force: drawn disabled, still pressable), and draws its track's edge as an inset ring so the knob's 4px inset is exact |
+| Toggle | checkbox, radio, switch; mixed, held | 18px box / 40px switch | The label row is the target, not the 18px box. What is chosen reads from a shape: a tick, a dash, a ring, a knob. | yes |
 | Card | resting, raised, interactive | — | Interactive cards need a focus ring, not just a hover. | partial — no `.card-raised` |
 | App bar | — | 56px | Brand, context, and status. Never actions that belong to content. | no |
 | Rail & bottom bar | rail, bottombar | 44px items | One or the other, never both. Bottom under 768px. | no |
@@ -540,7 +540,7 @@ something this table lacks, add a variant here and in `fold-ai-dev.css` first.
 | Input | `.field` `.field-label` `.field-hint` `.field-error` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
 | Form | `.form` `.form-section` `.form-head` `.form-head-end` `.form-title` `.form-lead` `.form-body` `.form-stack` `.form-group` `.form-legend` `.form-group-end` `.form-list` `.form-list-dense` `.form-row` `.form-row-short` `.form-row-wide` `.form-row-fact` `.form-row-text` `.form-row-label` `.form-row-hint` `.form-row-control` `.form-row-value` `.form-row-end` `.open-row` `.open-row-head` `.open-row-toggle` `.open-row-control` `.open-row-value` `.open-row-action` `.open-row-chevron` `.open-row-body` `.form-switch` `.form-checks` `.form-number` `.input-num` `.form-actions` `.form-empty` `.choices` `.choice` `.choice-text` `.choice-title` `.choice-tags` `.choice-desc` `.confirm` `.confirm-actions` `.confirm-options` |
 | Select | `.select` `.select-wrap` `.select-caret` `.combobox-list` `.combobox-option` |
-| Toggle | `.toggle` `.toggle-box` `.toggle-radio` `.toggle-switch` |
+| Toggle | `.toggle` `.toggle-box` `.toggle-switch` `.toggle-held` |
 | Card | `.card` `.card-head` `.card-title` `.card-body` `.card-foot` `.card-raised` `.card-interactive` |
 | App bar | `.appbar` `.appbar-brand` `.appbar-title` `.appbar-spacer` |
 | Rail & bottom bar | `.rail` `.rail-collapsed` `.bottombar` `.navitem` `.navitem-active` `.navitem-label` |

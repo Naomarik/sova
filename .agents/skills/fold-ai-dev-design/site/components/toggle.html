@@ -69,10 +69,10 @@
         <h2 class="docs-h2">Variants</h2>
         <div class="docs-demo">
 <div class="stack-2">
-  <label class="toggle"><input type="checkbox" checked><span class="toggle-box">✓</span>Auto-approve runs that only touch tests</label>
-  <label class="toggle"><input type="checkbox"><span class="toggle-box">✓</span>Pause other workers while I review</label>
-  <label class="toggle toggle-radio"><input type="radio" name="d" checked><span class="toggle-box"></span>Unified diff</label>
-  <label class="toggle toggle-radio"><input type="radio" name="d"><span class="toggle-box"></span>Side-by-side diff</label>
+  <label class="toggle"><input type="checkbox" checked><span class="toggle-box"></span>Auto-approve runs that only touch tests</label>
+  <label class="toggle"><input type="checkbox"><span class="toggle-box"></span>Pause other workers while I review</label>
+  <label class="toggle"><input type="radio" name="d" checked><span class="toggle-box"></span>Unified diff</label>
+  <label class="toggle"><input type="radio" name="d"><span class="toggle-box"></span>Side-by-side diff</label>
   <label class="toggle toggle-switch"><input type="checkbox" checked><span class="toggle-box"></span>Notify me when a run wants a decision</label>
 </div></div>
       </section>
@@ -82,8 +82,8 @@
           <thead><tr><th>Class</th><th>Role</th><th>Notes</th></tr></thead>
           <tbody>
           <tr><td class="text-mono">.toggle</td><td>Label row — 44px target</td><td>Wraps a hidden native input</td></tr>
-          <tr><td class="text-mono">.toggle-box</td><td>18px visual box</td><td>Checkbox by default</td></tr>
-          <tr><td class="text-mono">.toggle-radio</td><td>Round box</td><td>Radio semantics</td></tr>
+          <tr><td class="text-mono">.toggle-box</td><td>18px visual box</td><td>The input's type draws it: a tick for a checkbox, a dash when mixed, round with a ring for a radio</td></tr>
+          <tr><td class="text-mono">.toggle-held</td><td>Set but not in force</td><td>Drawn as disabled, still pressable</td></tr>
           <tr><td class="text-mono">.toggle-switch</td><td>40×24 track and knob</td><td>One thing on or off</td></tr>
           </tbody>
         </table></div>

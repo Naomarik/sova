@@ -9,8 +9,8 @@ Checkbox, radio, and switch, sharing one label row. The label row is the target,
 | Class | Role | Notes |
 |---|---|---|
 | `.toggle` | Label row — 44px target | Wraps a hidden native input |
-| `.toggle-box` | 18px visual box | Checkbox by default |
-| `.toggle-radio` | Round box | Radio semantics |
+| `.toggle-box` | 18px visual box | The input's type draws it: a tick for a checkbox, a dash when mixed, round with a ring for a radio |
+| `.toggle-held` | Set but not in force | Drawn as disabled, still pressable |
 | `.toggle-switch` | 40×24 track and knob | One thing on or off |
 
 ## Tokens used
@@ -26,7 +26,7 @@ Checkbox, radio, and switch, sharing one label row. The label row is the target,
 
 ```html
 <label class="toggle">
-  <input type="checkbox" checked><span class="toggle-box">✓</span>
+  <input type="checkbox" checked><span class="toggle-box"></span>
   Auto-approve runs that only touch tests
 </label>
 ```

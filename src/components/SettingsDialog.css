@@ -188,10 +188,8 @@
 .settings-find-option[aria-selected="true"] { background: var(--color-accent-tint); }
 .settings-find-foot { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
-/* A radio is round, its checked dot a ring of surface inside the accent (shape, not hue alone), its words beside it. */
+/* A radio's words stand beside it. */
 .settings-modal .toggle:has(> input[type="radio"]) { justify-content: flex-start; }
-.settings-modal .toggle input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
-.settings-modal .toggle input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
 
 /* ---- THE KIT'S OWN PARTS. The layout is base.css's FORM section (.form-*, .open-row, .confirm, .choice); here is only
    what the kit's hooks (.row-*) and the dialog's page add to it. Profiles' editor is a .form of its own. ---- */

@@ -1079,6 +1079,26 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   border-radius: 1px;
   background: var(--color-surface);
 }
+/* What is chosen reads from a shape, never only from the fill: a tick in a checkbox, a dash when it is mixed, and a
+   radio is round with a ring inside. A .toggle-switch has its own knob. */
+.toggle:not(.toggle-switch) input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
+.toggle:not(.toggle-switch) input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
+.toggle:not(.toggle-switch) input[type="checkbox"] ~ .toggle-box { position: relative; }
+.toggle:not(.toggle-switch) input[type="checkbox"]:indeterminate ~ .toggle-box { background: var(--color-accent); border-color: var(--color-accent); }
+.toggle:not(.toggle-switch) input[type="checkbox"]:is(:checked, :indeterminate) ~ .toggle-box::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 10px;
+  border: solid var(--color-on-accent);
+  border-width: 0 2px 2px 0;
+  translate: 0 -1px;
+  rotate: 45deg;
+}
+.toggle:not(.toggle-switch) input[type="checkbox"]:indeterminate ~ .toggle-box::after { width: 8px; height: 2px; border-width: 0 0 2px; translate: none; rotate: none; }
 .toggle input:focus-visible ~ .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 /* Held (`.toggle-held`): set but not in force, as when a brake holds every switch Off. Drawn as
    disabled, still pressable, so the knob keeps showing what a press changes. */

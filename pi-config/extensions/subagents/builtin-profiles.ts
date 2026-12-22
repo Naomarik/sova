@@ -54,6 +54,15 @@ export function builtinChatModel(id: BuiltinProfileId): { model: string; thinkin
 	return { model: shippedClaudeId(m.model), thinking: m.thinking };
 }
 
+/**
+ * The model a chat is set to from a profile or the saved new-chat default: a built-in profile's own chat model
+ * (stored as named, so a later Claude Code update reaches it) runs as the installed Claude Code can run it;
+ * any other model as given.
+ */
+export function shippedChatModel(ref: string): string {
+	return Object.values(BUILTIN_CHAT_MODELS).some((m) => m.model === ref) ? shippedClaudeId(ref) : ref;
+}
+
 const tuple = (w: WorkerChoice): WorkerTuple => ({ backend: w.backend, model: w.model, effort: w.effort as WorkerTuple["effort"] });
 function teams(coordinator: WorkerChoice, monitor: WorkerChoice): TeamsSetting {
 	return {

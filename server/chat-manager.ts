@@ -28,7 +28,7 @@ import { appliesAfter, type BranchEntries, chatModeOf, CREATE_NOT_TAKEN, default
 import { loadDefaults } from "./web-defaults";
 import { subagentProfilesInfo, requireSubagentProfile, saveSubagentProfileDefault } from "./subagent-profiles";
 import { restorePick, pickEntryFor, shortModel } from "../pi-config/extensions/subagents/subagent-profiles.ts";
-import { isBuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
+import { isBuiltinProfileId, shippedChatModel } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 /** The profile a chat is on when it names none: Off (§chat.subagent-profiles/off). */
 /** No profile to name: a chat whose helpers can't be named (Sova's own chats, which show no picker, or a library that
     can't be read), or one with no helper profile at all (nothing chosen, no account connected). An older build's Off
@@ -2999,9 +2999,11 @@ class ChatSession {
       return { ok: false, status: 400, error: err instanceof Error ? err.message : String(err) };
     }
     if (!t.model) return { ok: true };
-    const denial = modelDenial(readModelPolicy(), t.model);
+    // A built-in profile's own chat model runs as this Claude Code can run it (Opus 5.5 where it lacks Opus 5.6).
+    const ref = shippedChatModel(t.model);
+    const denial = modelDenial(readModelPolicy(), ref);
     if (denial) return { ok: false, status: 400, error: denial };
-    const found = await this.harness.findModel(t.model).catch(() => null);
+    const found = await this.harness.findModel(ref).catch(() => null);
     if (!found?.ok) return { ok: false, status: 400, error: `No credentials here for ${fireworksModelName(t.model) ?? shortModel(t.model)}.` };
     // The lookup was async: a TUI or another writer may have appeared meanwhile.
     const again = this.profileSwitchRefusal();
@@ -3072,7 +3074,7 @@ class ChatSession {
     // On it by its helpers alone (no switch or start named it whole: a chat made while no default was chosen): its
     // model and effort are still the chat's own, so a target that sets others changes them.
     const helpersOnly = on.libraryId !== undefined && on.model === undefined;
-    const ownModels = helpersOnly && ((!!t.model && t.model !== ref) || (!!t.thinking && t.thinking !== this.harness.thinking()));
+    const ownModels = helpersOnly && ((!!t.model && shippedChatModel(t.model) !== ref) || (!!t.thinking && t.thinking !== this.harness.thinking()));
     return on.id === t.id && !edited && samePick && !ownModels;
   }
 
@@ -3089,7 +3091,8 @@ class ChatSession {
       if (t.thinking && t.thinking !== this.harness.thinking()) this.harness.setThinking(t.thinking);
       const entry = pick !== undefined ? pickEntryFor(this.extensionBranch(), pick) : null;
       if (entry) this.harness.state.append(SUBAGENT_PROFILE, entry.data);
-      const named: ChatProfileEntryData = { v: 1, id: t.id, ...(t.key ? { key: t.key } : {}), name: t.name, ...(t.model ? { model: t.model } : {}), ...(t.thinking ? { thinking: t.thinking } : {}) };
+      // The model it set the chat to (a built-in's runs as this Claude Code can run it), so the chat isn't "edited".
+      const named: ChatProfileEntryData = { v: 1, id: t.id, ...(t.key ? { key: t.key } : {}), name: t.name, ...(t.model ? { model: shippedChatModel(t.model) } : {}), ...(t.thinking ? { thinking: t.thinking } : {}) };
       this.harness.state.append(CHAT_PROFILE, named);
     } catch (err) {
       // All or nothing: never the new model with the old helpers. Put the model and effort back.
@@ -5436,7 +5439,9 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
         if (read.branch().some((h) => h.kind === "user")) return null;
         const opening = openingChoices.get(path);
         openingChoices.delete(path);
-        const defaults = spec ? { model: spec.model ?? undefined, thinking: spec.thinking ?? undefined } : { ...loadDefaults(), ...opening };
+        const saved = spec ? { model: spec.model ?? undefined, thinking: spec.thinking ?? undefined } : { ...loadDefaults(), ...opening };
+        // A saved built-in profile's chat model opens as this Claude Code can run it.
+        const defaults = { ...saved, ...(saved.model ? { model: shippedChatModel(saved.model) } : {}) };
         return {
           // A stored default the user has since turned off is stale like any other: skipped here, so
           // the session opens on pi's own default rather than on a model it would refuse to send with.

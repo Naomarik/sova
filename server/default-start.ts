@@ -6,6 +6,7 @@ import { modelDenial, readModelPolicy } from "./model-policy";
 import type { ModePatch } from "./mode-state";
 import { noteDefaultNotApplied } from "./default-start-notes";
 import { applyProfile } from "./session-profile-routes";
+import { shippedChatModel } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 
 /**
  * A new chat with no profile named starts on this computer's default (§chat.profiles/default).
@@ -92,10 +93,11 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: 
     const chat = await acquireChatHandle(path);
     const mode = ownProfile ? null : modesOf(half);
     if (mode) await chat.switchMode(mode).then(() => chat.pinMode()).catch((e) => failed.push(`modes (${String(e)})`));
-    if (half.model && half.model !== chat.mirror.model?.ref) {
-      const why = modelDenial(readModelPolicy(), half.model) ?? (await chat.findModel(half.model).then((f) => (f.ok ? null : f.error)));
+    const model = half.model ? shippedChatModel(half.model) : undefined;
+    if (model && model !== chat.mirror.model?.ref) {
+      const why = modelDenial(readModelPolicy(), model) ?? (await chat.findModel(model).then((f) => (f.ok ? null : f.error)));
       if (why) failed.push(`model (${why})`);
-      else await chat.setModel(half.model).catch((e) => failed.push(`model (${String(e)})`));
+      else await chat.setModel(model).catch((e) => failed.push(`model (${String(e)})`));
     }
     if (half.thinking) await chat.setThinking(half.thinking).catch((e) => failed.push(`effort (${String(e)})`));
     if (row.library && helpers === undefined) await chat.switchSubagentProfile(row.library.id).catch((e) => failed.push(`helpers (${String(e)})`));

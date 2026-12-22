@@ -4,11 +4,14 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { offerFromTable, parseClaudeProgram } from "../pi-config/extensions/claude-code/bundle-table.ts";
-import { canonicalClaudeId, claudeOffer, mergeClaudeCatalog, resolveLegacyClaude, shippedClaudeId } from "../pi-config/extensions/claude-code/catalog.ts";
+import { canonicalClaudeId, claudeName, claudeOffer, mergeClaudeCatalog, resolveLegacyClaude, shippedClaudeId } from "../pi-config/extensions/claude-code/catalog.ts";
 import { fixtureProgram } from "../pi-config/extensions/claude-code/tests/compiled-program.ts";
 import { delegateDefaults } from "../pi-config/extensions/mode/delegate.ts";
-import { builtinChatModel, builtinHelpers } from "../pi-config/extensions/subagents/builtin-profiles.ts";
+import { builtinChatModel, builtinHelpers, shippedChatModel } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 import { builtinSessionProfile } from "./profile-sources";
+import { claudeMissing, withClaudeStandIns } from "./playbook-runs/claude-fallback";
+import { resolveRoleModel } from "../shared/playbook-models";
+import type { WorkerChoice } from "../shared/protocol";
 
 after(() => mergeClaudeCatalog({ models: [] }));
 
@@ -27,7 +30,11 @@ for (const [version, opus, sonnet] of [["2.1.346", "claude-opus-5-5", "claude-so
 
     // The built-in Claude profile: the chat, every Delegate route (Fable known or not), the coordinator and monitor.
     assert.equal(builtinChatModel("claude").model, `claude-code-cli/${opus}`);
-    assert.equal(builtinSessionProfile("claude").model, `claude-code-cli/${opus}`);
+    // What a reset or a chosen default saves stays as named, so a Claude Code update reaches it; a chat set to it,
+    // or opened on it as the saved default, runs what this Claude Code has.
+    assert.equal(builtinSessionProfile("claude").model, "claude-code-cli/claude-opus-5-6");
+    assert.equal(shippedChatModel(builtinSessionProfile("claude").model!), `claude-code-cli/${opus}`);
+    assert.equal(shippedChatModel("claude-code-cli/claude-sonnet-5-6"), "claude-code-cli/claude-sonnet-5-6", "a model no built-in profile names runs as chosen");
     assert.match(builtinSessionProfile("claude").description, new RegExp(`^${opus === "claude-opus-5-6" ? "Opus 5\\.6" : "Opus 5\\.5"} for the chat`));
     for (const claudeFable of [false, true]) {
       const helpers = builtinHelpers("claude", claudeFable ? { claudeFable } : {});
@@ -53,6 +60,25 @@ for (const [version, opus, sonnet] of [["2.1.346", "claude-opus-5-5", "claude-so
     assert.equal(canonicalClaudeId("claude-opus-5-6"), "claude-opus-5-6");
   });
 }
+
+test("a playbook's listed Claude model this Claude Code lacks is skipped with the reason, for its family's newest (§chat.playbooks/model-order)", () => {
+  const claude = (model: string): WorkerChoice => ({ backend: "claude-code", model, effort: "medium" });
+  // The card's words for a model: its name and provider, as server/playbook-runs/env.ts gives them.
+  const name = (c: WorkerChoice) => `${claudeName(c.model) ?? c.model} · Claude Code`;
+  const resolve = (list: WorkerChoice[]) => resolveRoleModel({ list: withClaudeStandIns(list), only: false }, { routes: null, chat: null, denial: claudeMissing, name });
+
+  onClaudeCode("2.1.346");
+  const older = resolve([claude("claude-opus-5-6"), claude("claude-haiku-5-5")]);
+  assert.deepEqual([older.use?.model, older.source, older.reason], ["claude-opus-5-5", "list", "Opus 5.6 · Claude Code needs a newer Claude Code, so Opus 5.5 · Claude Code"]);
+  assert.deepEqual(older.chain.map((e) => [e.choice.model, e.why ?? null]), [["claude-opus-5-6", "needs a newer Claude Code"], ["claude-opus-5-5", null], ["claude-haiku-5-5", null]]);
+  const listed = resolve([claude("claude-sonnet-5-6"), claude("claude-sonnet-5-5")]);
+  assert.deepEqual(listed.chain.map((e) => e.choice.model), ["claude-sonnet-5-6", "claude-sonnet-5-5"], "a stand-in the list already has is not added twice");
+  assert.equal(listed.reason, "Sonnet 5.6 · Claude Code needs a newer Claude Code, so Sonnet 5.5 · Claude Code");
+
+  onClaudeCode("2.1.354");
+  const newer = resolve([claude("claude-opus-5-6"), claude("claude-haiku-5-5")]);
+  assert.deepEqual([newer.use?.model, newer.reason, newer.chain.length], ["claude-opus-5-6", undefined, 2]);
+});
 
 test("with no table read nothing is dropped, so nothing falls back", () => {
   mergeClaudeCatalog({ models: [] });

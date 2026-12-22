@@ -15,7 +15,7 @@ import {
   type ProfileSource,
   type ProfilesListing,
 } from "../shared/profiles";
-import { builtinChatModel, builtinHelpers, BUILTIN_PROFILE_IDS, BUILTIN_PROFILE_NAMES, type BuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
+import { BUILTIN_CHAT_MODELS, builtinChatModel, builtinHelpers, BUILTIN_PROFILE_IDS, BUILTIN_PROFILE_NAMES, type BuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 import { claudeName } from "../pi-config/extensions/claude-code/catalog.ts";
 import { approvalOf, readTrust } from "./profile-trust";
 import { profilesFile, readProfiles } from "./profiles-store";
@@ -64,8 +64,10 @@ export function builtinSessionProfile(id: BuiltinProfileId): Profile {
     grant: [],
     singleton: false,
     limits: { ...DEFAULT_PROFILE.limits },
-    model: builtinChatModel(id).model,
-    thinking: builtinChatModel(id).thinking as Profile["thinking"],
+    // As named (claude-opus-5-6), never what this Claude Code runs it as: this is what a reset or a chosen default
+    // saves, and a later Claude Code update must reach it. A chat set to it runs it through shippedChatModel.
+    model: BUILTIN_CHAT_MODELS[id].model,
+    thinking: BUILTIN_CHAT_MODELS[id].thinking as Profile["thinking"],
     subagents: id,
     // It changes no tool or power, so the Overseer may start it as any helpers-only profile.
     overseerMayStart: true,

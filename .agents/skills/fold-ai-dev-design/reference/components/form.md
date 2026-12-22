@@ -54,6 +54,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 
 ```html
 <div class="stack">
+  <!-- in a dialog or a pane; a page of its own has .text-display-xl -->
   <h1 class="text-display-l">Project options</h1>
   <div class="form">
     <!-- a .banner here when the whole form failed -->
@@ -291,6 +292,36 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 </div>
 ```
 
+### The same question for one row of a list
+
+```html
+<div class="form-list">
+  <div class="form-row form-row-short">
+    <div class="form-row-text">
+      <span class="form-row-label">Dec 22</span>
+      <span class="form-row-hint">4.2 GB, encrypted</span>
+    </div>
+    <div class="form-row-control"><button class="button button-sm button-destructive" aria-label="Remove the backup from Dec 22">Remove</button></div>
+  </div>
+  <!-- pressed: the question takes the button's place, under the row's words -->
+  <div class="form-row form-row-short">
+    <div class="form-row-text">
+      <span class="form-row-label">Dec 21</span>
+      <span class="form-row-hint">4.1 GB, encrypted</span>
+    </div>
+    <div class="form-row-control">
+      <div class="confirm" role="group" aria-label="Remove backup">
+        <p>Remove the backup from Dec 21? The other backups stay.</p>
+        <div class="confirm-actions">
+          <button class="button button-destructive">Remove Backup</button>
+          <button class="button button-ghost">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+```
+
 ### Fill in and submit
 
 ```html
@@ -383,7 +414,7 @@ Each heading is nearer to what it names than to what is above it. These are the 
 | The last section, and the whole form's Save | 24 |
 | Two rows of a list | A hairline only |
 
-The class sets a heading's size and the element its level: pick `h2`, `h3` or `h4` by the page's outline. Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names over groups of one long list people scan are `.text-eyebrow`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is `visually-hidden`.
+The class sets a heading's size and the element its level: pick `h2`, `h3` or `h4` by the page's outline. Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names over groups of one long list people scan are `.text-eyebrow`, not sub-headings (Dense lists). A sub-heading that only repeats the section's title is `visually-hidden`. A page with one section has no section title: leave out the `.form-head`, and name the section after the page's title with `aria-labelledby`.
 
 Sections go straight into `.form`, one after another, with no `.form-stack` around them: each brings its own room. Every other gap comes from the parent's `gap`. Don't add margins to a row, a hint or a paragraph inside a form.
 
@@ -413,10 +444,10 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which is 44 on a phone. Buttons on one line share one size.
 - A button for one row goes in that row's control. One for the whole section (Add, Reset) goes in `.form-head-end`.
 - **A form either saves each change as it's made or has a Save button**, and a switch follows the form it's in. Under a Save button, a switch is a pending change like any other row. Don't mix the two in one block.
-- **In a dialog, the buttons go in its `.modal-foot`**, not in `.form-actions`.
+- **In a dialog, the buttons go in its `.modal-foot`**, not in `.form-actions`: the main one first, then a `.modal-spacer`, then Cancel at the far end.
 - One Save for a form of several sections goes in a `.form-actions` straight in `.form`, after the last section, never inside it.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.
-- Something that can't be undone asks in place with `.confirm`, which takes the button's place: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc.
+- Something that can't be undone asks in place with `.confirm`, which takes the button's place: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc. For one row of a list it goes in that row's control, where the row is its box: it draws no border of its own, and takes the row's width under the words.
 - A button that's off says why in visible words under its row.
 
 ### Empty, loading and error
@@ -427,7 +458,8 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | Still reading | `.form-empty` with a line that says so, and `aria-busy="true"` on the block. No control stands there yet: one drawn early shows a value nobody saved, such as a switch that is off or a select on its first option |
 | A value is wrong | `.field-error` under the row's hint, and `aria-invalid="true"` on the control |
 | A row's save failed | `.field-error` in that row, and the control shows the value that is really saved |
-| The whole form couldn't be read | A `.banner` inside `.form`, above the first section |
+| A search finds nothing | `.form-empty` in place of the lists, naming what was typed: "No commands match “teleport”." |
+| The whole form couldn't be read | A `.banner` inside `.form`, with Try Again in its `.banner-action`. Leave out the sections whose values are missing |
 | The whole form couldn't be saved | A `.banner` above the first section, or at the form's end when a save bar that is always in view already names the failure |
 
 ### Narrow

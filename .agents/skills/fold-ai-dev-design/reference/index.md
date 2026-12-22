@@ -58,7 +58,7 @@ status-word mapping lives in `reference/components/chip.md`.
 | Rail & bottom bar | `.rail` `.rail-collapsed` `.bottombar` `.navitem` `.navitem-active` `.navitem-label` |
 | Tabs | `.tabs` `.tab` `.tab-active` |
 | Breadcrumb | `.breadcrumb` `.breadcrumb-sep` `.breadcrumb-current` |
-| Banner | `.banner` `.banner-title` `.banner-body` `.banner-icon` `.banner-success|warn|error|info` |
+| Banner | `.banner` `.banner-main` `.banner-title` `.banner-body` `.banner-icon` `.banner-action` `.banner-success|warn|error|info` |
 | Toast | `.toast` `.toast-body` `.toast-action` `.toast-stack` |
 | Empty state | `.empty` `.empty-mark` `.empty-title` `.empty-body` `.empty-action` |
 | Skeleton | `.skeleton` `.skeleton-line` `.skeleton-title` `.skeleton-row` |
@@ -67,7 +67,7 @@ status-word mapping lives in `reference/components/chip.md`.
 | Table | `.table-wrap` `.table` `.table-stack` `.table-num` `.table-mono` |
 | Filter bar | `.filterbar` `.filterbar-filters` `.filterbar-filter` `.filterbar-filter-on` `.filterbar-value` `.filterbar-order` `.filterbar-count` |
 | Meter | `.meter` `.meter-head` `.meter-label` `.meter-value` `.meter-of` `.meter-track` `.meter-fill` `.meter-context` `.meter-ghost` |
-| Overlay | `.scrim` `.modal` `.modal-head` `.modal-title` `.modal-body` `.modal-foot` `.sheet` `.sheet-grip` `.popover` `.popover-item` `.popover-item-detail` `.popover-item-mono` `.popover-item-icon` `.popover-item-check` `.popover-item-text` `.popover-item-label` `.popover-item-desc` `.popover-item-end` `.popover-label` `.popover-sep` |
+| Overlay | `.scrim` `.modal` `.modal-head` `.modal-title` `.modal-body` `.modal-foot` `.modal-spacer` `.sheet` `.sheet-grip` `.popover` `.popover-item` `.popover-item-detail` `.popover-item-mono` `.popover-item-icon` `.popover-item-check` `.popover-item-text` `.popover-item-label` `.popover-item-desc` `.popover-item-end` `.popover-label` `.popover-sep` |
 | Tooltip | `.tip` `.tip-bubble` `.tip-start` `.tip-end` `.tip-static` |
 | Run timeline | `.timeline` `.timeline-step` `.timeline-marker` `.timeline-title` `.timeline-meta` `.timeline-body` `.timeline-done|running|waiting|failed` |
 | Diff viewer | `.diff` `.diff-file` `.diff-stat-add` `.diff-stat-del` `.diff-hunk` `.diff-line` `.diff-gutter` `.diff-add` `.diff-del` `.diff-split` |

@@ -10,7 +10,8 @@ Three ways to put something on top. At folded width a modal becomes a bottom she
 |---|---|---|
 | `.scrim` | Fixed dim layer | Click closes |
 | `.modal` | Centered dialog, ≤520px | `--shadow-3`; only a dialog with its own navigation is wider (`.modal-wide` in the app) |
-| `.modal-head / -title / -body / -foot` | Dialog parts | Foot holds actions |
+| `.modal-head / -title / -body / -foot` | Dialog parts | Foot holds the actions: the main one first |
+| `.modal-spacer` | Goes in the foot, before Cancel | Pushes Cancel to the far end |
 | `.sheet` | Bottom sheet, ≤85vh | Folded-width modal |
 | `.sheet-grip` | Drag handle | Affordance only |
 | `.popover` | Anchored menu, dropdown or picker panel | `--shadow-2`, min 200px |
@@ -41,7 +42,7 @@ Three ways to put something on top. At folded width a modal becomes a bottom she
   <div class="modal-body">The worker's 7 changed files go away. Nothing was merged, so nothing else changes.</div>
   <div class="modal-foot">
     <button class="button button-destructive">Discard Run</button>
-    <span class="approvalbar-spacer"></span>
+    <span class="modal-spacer"></span>
     <button class="button button-ghost">Cancel</button>
   </div>
 </div>

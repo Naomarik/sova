@@ -483,23 +483,25 @@ the menu the main part stands alone with both rounded ends.</p>` },
     sections: [
       { id: 'variants', name: 'Variants', html: `
 <div class="stack">
-  <div class="banner banner-warn"><span class="banner-icon">!</span><div>
+  <div class="banner banner-warn"><span class="banner-icon">!</span><div class="banner-main">
     <p class="banner-title">2 runs are waiting on you.</p>
     <p class="banner-body">Nothing merges until you decide.</p></div></div>
-  <div class="banner banner-error"><span class="banner-icon">×</span><div>
+  <div class="banner banner-error"><span class="banner-icon">×</span><div class="banner-main">
     <p class="banner-title">This run failed at step 4 and stopped.</p>
     <p class="banner-body">Nothing was merged. Retry or discard it.</p></div></div>
-  <div class="banner banner-success"><span class="banner-icon">✓</span><div>
+  <div class="banner banner-success"><span class="banner-icon">✓</span><div class="banner-main">
     <p class="banner-title">Merged to main.</p></div></div>
-  <div class="banner banner-info"><span class="banner-icon">i</span><div>
+  <div class="banner banner-info"><span class="banner-icon">i</span><div class="banner-main">
     <p class="banner-title">Workers pause while you review.</p>
     <p class="banner-body">Nothing changes underneath you mid-review.</p></div></div>
 </div>` },
     ],
     classes: [['.banner','Base — 12px radius, in flow','Border by default'],
               ['.banner-icon','Leading glyph','Takes the status color'],
+              ['.banner-main','Wraps the title and the body','Always: without it, the words drop under the icon when narrow'],
               ['.banner-title','Semibold first line','The fact'],
               ['.banner-body','Muted second line','The consequence'],
+              ['.banner-action','One small button at the end','Leave it out when there is nothing to do'],
               ['.banner-success|warn|error|info','Soft background','Border becomes transparent']],
     tokens: [['--status-*-bg','Soft fill per status.'],
              ['--status-*','Icon color.'],
@@ -507,10 +509,11 @@ the menu the main part stands alone with both rounded ends.</p>` },
     snippets: [
       ['Error banner', `<div class="banner banner-error">
   <span class="banner-icon">×</span>
-  <div>
+  <div class="banner-main">
     <p class="banner-title">This run failed at step 4 and stopped.</p>
     <p class="banner-body">Nothing was merged. Retry or discard it.</p>
   </div>
+  <div class="banner-action"><button class="button button-sm">Retry</button></div>
 </div>`],
     ],
     dos: [['Lead with what happened, follow with what it means','the second line is where the user finds their next move'],
@@ -913,7 +916,7 @@ track reads as zero — and zero is a measurement.</p>` },
   <div class="modal-head"><h3 class="modal-title">Discard this run?</h3></div>
   <div class="modal-body">The worker's 7 changed files go away. Nothing was merged, so nothing else changes.</div>
   <div class="modal-foot"><button class="button button-destructive">Discard Run</button>
-    <span class="approvalbar-spacer"></span><button class="button button-ghost">Cancel</button></div>
+    <span class="modal-spacer"></span><button class="button button-ghost">Cancel</button></div>
 </div>` },
       { id: 'sheet', name: 'Sheet', html: `
 <div class="sheet sheet-static">
@@ -954,7 +957,8 @@ track reads as zero — and zero is a measurement.</p>` },
     ],
     classes: [['.scrim','Fixed dim layer','Click closes'],
               ['.modal','Centered dialog, ≤520px','`--shadow-3`; only a dialog with its own navigation is wider (`.modal-wide` in the app)'],
-              ['.modal-head / -title / -body / -foot','Dialog parts','Foot holds actions'],
+              ['.modal-head / -title / -body / -foot','Dialog parts','Foot holds the actions: the main one first'],
+              ['.modal-spacer','Goes in the foot, before Cancel','Pushes Cancel to the far end'],
               ['.sheet','Bottom sheet, ≤85vh','Folded-width modal'],
               ['.sheet-grip','Drag handle','Affordance only'],
               ['.popover','Anchored menu, dropdown or picker panel','`--shadow-2`, min 200px'],
@@ -977,7 +981,7 @@ track reads as zero — and zero is a measurement.</p>` },
   <div class="modal-body">The worker's 7 changed files go away. Nothing was merged, so nothing else changes.</div>
   <div class="modal-foot">
     <button class="button button-destructive">Discard Run</button>
-    <span class="approvalbar-spacer"></span>
+    <span class="modal-spacer"></span>
     <button class="button button-ghost">Cancel</button>
   </div>
 </div>`],

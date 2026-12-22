@@ -72,7 +72,7 @@
   <div class="modal-head"><h3 class="modal-title">Discard this run?</h3></div>
   <div class="modal-body">The worker's 7 changed files go away. Nothing was merged, so nothing else changes.</div>
   <div class="modal-foot"><button class="button button-destructive">Discard Run</button>
-    <span class="approvalbar-spacer"></span><button class="button button-ghost">Cancel</button></div>
+    <span class="modal-spacer"></span><button class="button button-ghost">Cancel</button></div>
 </div></div>
       </section>
       <section class="docs-section" id="sheet">
@@ -130,7 +130,8 @@
           <tbody>
           <tr><td class="text-mono">.scrim</td><td>Fixed dim layer</td><td>Click closes</td></tr>
           <tr><td class="text-mono">.modal</td><td>Centered dialog, ≤520px</td><td><code>--shadow-3</code>; only a dialog with its own navigation is wider (<code>.modal-wide</code> in the app)</td></tr>
-          <tr><td class="text-mono">.modal-head / -title / -body / -foot</td><td>Dialog parts</td><td>Foot holds actions</td></tr>
+          <tr><td class="text-mono">.modal-head / -title / -body / -foot</td><td>Dialog parts</td><td>Foot holds the actions: the main one first</td></tr>
+          <tr><td class="text-mono">.modal-spacer</td><td>Goes in the foot, before Cancel</td><td>Pushes Cancel to the far end</td></tr>
           <tr><td class="text-mono">.sheet</td><td>Bottom sheet, ≤85vh</td><td>Folded-width modal</td></tr>
           <tr><td class="text-mono">.sheet-grip</td><td>Drag handle</td><td>Affordance only</td></tr>
           <tr><td class="text-mono">.popover</td><td>Anchored menu, dropdown or picker panel</td><td><code>--shadow-2</code>, min 200px</td></tr>

@@ -1544,6 +1544,8 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .form-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-inline-start: auto; }
 /* A head's button adds no height, so headings keep one rhythm; its words end on the form's edge. */
 .form-head .button { min-height: var(--control-sm); margin-block: calc(var(--space-2) * -1); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+/* One with an outline is seen to its edge, so it keeps the heading's gap under it. */
+.form-head .button:not(.button-ghost) { margin-block: 0; }
 .form-head-end .button-ghost:last-child,
 .form-head-end > .cluster:last-child .button-ghost:last-child { margin-inline-end: calc(var(--space-3) * -1); }
 .form-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
@@ -1578,6 +1580,7 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 
 /* The list and its rows. The line sits on the list's children, so a row that opens grows with no line inside it. */
 .form-list { min-width: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+:is(ul, ol).form-list { margin: 0; padding: 0; list-style: none; }
 .form-list > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
 .form-list:not(:has(> :not(:empty))) { display: none; }
 :is(.form-row, .form-switch) {
@@ -1714,6 +1717,12 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .confirm .form-row { padding-inline: 0; }
 .confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .confirm-options { display: flex; flex-direction: column; }
+/* For one row of a list the row is its box: the question takes the row's whole width under the words. */
+.form-row:has(> .form-row-control .confirm) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+.form-row > .form-row-control:has(.confirm) { grid-column: 1; grid-row: auto; }
+.form-row-control > :is(.confirm, :has(> .confirm)) { flex: 1 1 100%; }
+.form-row-control .confirm { padding: 0; border: 0; background: none; }
+.form-row-control .confirm .button:not(.limit-inf) { min-height: var(--control-md); padding-inline: var(--space-4); font-size: var(--fs-body); }
 .confirm-option { justify-content: flex-start; }
 
 /* A standing fact with something to do about it: its state in one line with a quieter one under it, its actions at the
@@ -1806,6 +1815,7 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
   .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
   /* A tag under a long name stands clear of the hint. */
+  .form-row-text > .cluster:has(> .chip) + .form-row-hint,
   .form-switch > :not(.toggle, .field-hint, .field-error, .visually-hidden) ~ .field-hint { margin-top: var(--space-1); }
   /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
   .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
@@ -1817,7 +1827,8 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 /* A phone's buttons are 44px targets; one in a heading's line still adds no height. */
 @media (max-width: 767px) {
   .form :is(.button-sm, .form-row-control .button, .form-row-end .button):not(.limit-inf) { min-height: var(--control-md); }
-  .form :is(.form-head, .form-group-end) .button { min-height: var(--control-md); margin-block: calc(var(--space-3) * -1); }
+  .form :is(.form-head, .form-group-end) .button { min-height: var(--control-md); }
+  .form :is(.form-head, .form-group-end) .button-ghost { margin-block: calc(var(--space-3) * -1); }
   .form-group-end { bottom: calc(100% + var(--space-2)); }
 }
 
@@ -7161,16 +7172,6 @@ a.subagent-row { text-decoration: none; }
 .decisions-key { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .decisions-key > .field { flex: 1; min-width: 12rem; }
 
-/* Settings → Notifications → Phone Notifications. This device: a chip (dot and word) and the fact,
-   then its one action. Devices: one row each, the label over its facts, Remove at the end. */
-.push-this-device { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.push-status { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-caption); color: var(--color-ink-2); }
-.push-devices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.push-device { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.push-device-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.push-device-name { color: var(--color-ink); font-weight: var(--fw-medium); }
-.push-device-fact { font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.push-device-error { color: var(--status-error); }
 /* Settings → Accounts (§app.claude-logins): this device's Claude logins, in order. */
 .accounts-logins { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .accounts-login { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
@@ -7207,8 +7208,6 @@ a.subagent-row { text-decoration: none; }
 /* The OpenAI sign-in's short code (§app.openai-login/sign-in): read aloud, typed on another device. */
 .accounts-flow-code { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: 0.08em; color: var(--color-ink); }
 .accounts-flow-url a { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-caption); }
-.push-quiet { display: flex; gap: var(--space-3); flex-wrap: wrap; }
-.push-quiet > .field { min-width: 8rem; }
 
 /* The Session tab's two actions (Move into group, Archive) at the right end of the Path heading
    row: small icon squares, each named by its aria-label and title. The square is the small

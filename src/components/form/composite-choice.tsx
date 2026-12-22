@@ -13,7 +13,7 @@
  * under a titled `role="group"` wrapper, in order; ungrouped options stay flat cards. Each option's DOM ids come
  * from its position, never from its parity key, so options sharing a key keep distinct ids.
  */
-import { For, Show, type JSX } from "solid-js";
+import { For, onCleanup, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
 import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
 import { followField } from "./follow-field";
@@ -69,6 +69,25 @@ export function chooseComposite<C>(field: FieldBinding<C>, option: CompositeOpti
   else field.pick(option.value as C);
 }
 
+/**
+ * A group's radios by option. The browser marks a pressed radio itself; an option that only opens its setup picks
+ * nothing, so no value changes and nothing would unmark it. After such a press every radio says the field's value
+ * again (read after the setup opened: some setups pick at once), and pressing it again opens its setup again.
+ */
+export function compositeRadios<C>(field: FieldBinding<C>): { ref(option: CompositeOption<C>): (el: HTMLInputElement) => void; press(input: HTMLInputElement, option: CompositeOption<C>, ignore: boolean): void } {
+  const radios = new Map<HTMLInputElement, CompositeOption<C>>();
+  return {
+    ref: (option) => (el) => {
+      radios.set(el, option);
+      onCleanup(() => radios.delete(el));
+    },
+    press(input, option, ignore) {
+      const applied = checkboxChange(input, option.is(field.value()), ignore, () => chooseComposite(field, option));
+      if (applied && option.opensSetup) for (const [radio, its] of radios) radio.checked = its.is(field.value());
+    },
+  };
+}
+
 /** Whether an option gives exactly one of `value` and `opensSetup` (checked at render). */
 export function checkOption<C>(id: string, option: CompositeOption<C>): void {
   const picks = option.value !== undefined;
@@ -104,6 +123,7 @@ function CompositeChoiceFor<C>(props: CompositeChoiceProps<C>): JSX.Element {
   const offNow = () => field.disabled() !== null;
   const describedBy = () =>
     [readingId(field), problem() && `${fid}-error`, why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
+  const radios = compositeRadios(field);
   const card = (option: CompositeOption<C>, index: number) => {
     checkOption(id, option);
     const oid = `${fid}-option-${index}`;
@@ -125,9 +145,8 @@ function CompositeChoiceFor<C>(props: CompositeChoiceProps<C>): JSX.Element {
           onClick={(e) => {
             if (off().ignore) e.preventDefault();
           }}
-          onChange={(e) =>
-            void checkboxChange(e.currentTarget, option.is(field.value()), off().ignore, () => chooseComposite(field, option))
-          }
+          ref={radios.ref(option)}
+          onChange={(e) => radios.press(e.currentTarget, option, off().ignore)}
         />
         <span class="toggle-box" aria-hidden="true" />
         <span class="choice-text">

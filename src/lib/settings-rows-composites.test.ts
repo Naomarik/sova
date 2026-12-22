@@ -1768,6 +1768,28 @@ describe("composite choice (item 47)", () => {
     { key: "through", label: "Through another computer", is: (v: unknown) => v === "through", opensSetup: () => void opened++ },
   ];
 
+  test("a press on a card that only opens its setup leaves the chosen card marked; one that picks inside its setup is marked itself", async () => {
+    const field = await route();
+    const cards = [...options(), { key: "needs-setup", label: "Your Domain", is: (v: unknown) => v === "account", opensSetup: () => field.pick("account" as never) }];
+    const radios = cc.compositeRadios(field);
+    const inputs = cards.map((option) => {
+      const el = { checked: option.is(field.value()) };
+      radios.ref(option)(el);
+      return el;
+    });
+    // The browser marks the pressed radio and unmarks the rest before the change event.
+    const press = (i: number, ignore = false) => {
+      inputs.forEach((el, n) => (el.checked = n === i));
+      radios.press(inputs[i], cards[i], ignore);
+      return inputs.map((el) => el.checked);
+    };
+    const before = opened;
+    assert.deepEqual(press(2), [true, false, false, false], "the setup opened, and Cloudflare Free is still the one marked");
+    assert.equal(opened, before + 1);
+    assert.equal(field.value(), "quick", "nothing was picked");
+    assert.deepEqual(press(3), [false, true, false, true], "its setup picked: every card says the new value");
+  });
+
   test("string render: the root is the composite's editor root, each option a card <id>#<key>, its radio named by its title and described by its hint", async () => {
     const field = await route();
     const d = domOf(() => cc.CompositeChoice({ field, options: options() }));

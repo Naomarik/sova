@@ -195,8 +195,10 @@ test("Use Default Model takes both team roles back to the chat's own model, and 
     await until("the Coordinator's row is open", () => buttonText(root, "Use Default Model") !== undefined);
     mouseClick(doc, buttonText(root, "Use Default Model")!);
     await until("both roles use the chat's own model", () => teams() === null && buttonText(root, "Choose Models") !== undefined);
+    await until("focus goes on to Choose Models", () => doc.activeElement !== null && doc.activeElement === buttonText(root, "Choose Models"));
     mouseClick(doc, buttonText(root, "Choose Models")!);
     await until("both roles have a model again", () => teams() !== null);
+    await until("focus goes on to the Coordinator's row", () => doc.activeElement !== null && textOf(doc.activeElement).trim() === "Coordinator");
     assert.deepEqual([teams()!.coordinator.primary, teams()!.monitor.primary], [defaults.coordinator.primary, defaults.monitor.primary]);
     assert.equal(buttonText(root, "Choose Models"), undefined, "the button goes once they are chosen");
   } finally {

@@ -198,7 +198,7 @@ test("V1: a failed read draws one banner at the top, and no raw server text outs
   assert.ok(out.includes("Couldn't load the memory settings."), "the banner says the screen's words");
   assert.ok(out.includes("Nothing was changed."), "the banner's unchanged words");
   assert.ok(!out.includes("boom"), "the raw server text appears nowhere (Kit 118: never the read's error text)");
-  assert.ok(out.includes('<code>…</code>'), "a failed read leaves the stored path blank");
+  assert.ok(!out.includes("Stored in"), "with no path read there is no Stored in line");
   assert.doesNotMatch(out, /Copy Path/, "no Copy Path before a read landed");
 });
 

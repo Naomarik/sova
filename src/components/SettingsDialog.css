@@ -211,6 +211,8 @@
 .settings-modal .form-legend > .settings-scope { margin-inline-start: var(--space-2); }
 /* A fold's summary is a 44px target whose extra height isn't a gap. */
 .settings-modal :is(.form-head, .form-legend) > .fold-summary { margin-block: calc(var(--space-2) * -1); }
+/* Folded, there is nothing under it to stand clear of. */
+.settings-modal .form-legend:has(> .fold-summary[aria-expanded="false"]) { margin-bottom: 0; }
 
 /* The kit's groups and choices are fieldsets: a sub-heading, then its rows or cards. */
 .settings-modal :is(.form-body, .form-stack) > :not(:first-child):is(.row-group, .row-choice, :has(> :is(.row-group, .row-choice))):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
@@ -270,7 +272,7 @@
   /* A heading's place and its button share a line of their own under the title, the same on every section. */
   .form-head-end:has(> .settings-scope:not(:empty)):has(.button) { flex-basis: 100%; justify-content: space-between; }
   /* A summary that wraps fills its target: its gaps are its own again. */
-  .settings-modal :is(.form-head, .form-legend) > .fold-summary { margin-block: 0; }
+  .settings-modal .form-head > .fold-summary { margin-block: 0; }
   /* What a number is now goes under its row's words, not beside its box. */
   .settings-modal .form-row-short:has(.row-after:not(:empty)) { padding-bottom: calc(var(--space-2) + 1lh); }
   .settings-modal .form-row-short .form-number > .row-after { position: absolute; inset-inline: var(--space-3); inset-block-end: var(--space-2); text-align: start; }

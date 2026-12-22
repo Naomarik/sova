@@ -11,7 +11,7 @@ import "./stored-in.css";
 export function StoredIn(props: {
   /** The page's screen: the line's mark is `frame:<screen>#stored-in`. */
   screen: string;
-  /** The file, home shortened; "…" while it isn't read. */
+  /** The file, home shortened; "…" while it isn't read: then the line isn't drawn. */
   path: string;
   /** The rest of the sentence, straight after the path. Default: a full stop. */
   after?: string;
@@ -21,14 +21,16 @@ export function StoredIn(props: {
   onCopy?(text: string): Promise<boolean>;
 }): JSX.Element {
   return (
-    <p class="stored-in" data-item={`frame:${props.screen}#stored-in`}>
-      <span>
-        Stored in <code>{props.path}</code>
-        {props.after ?? "."}
-      </span>{" "}
-      <Show when={props.canCopy}>
-        <CopyButton label="Copy Path" text={() => props.path} onCopy={(t) => (props.onCopy ? props.onCopy(t) : copyText(t, "Copied the path."))} />
-      </Show>
-    </p>
+    <Show when={props.path !== "…"}>
+      <p class="stored-in" data-item={`frame:${props.screen}#stored-in`}>
+        <span>
+          Stored in <code>{props.path}</code>
+          {props.after ?? "."}
+        </span>{" "}
+        <Show when={props.canCopy}>
+          <CopyButton label="Copy Path" text={() => props.path} onCopy={(t) => (props.onCopy ? props.onCopy(t) : copyText(t, "Copied the path."))} />
+        </Show>
+      </p>
+    </Show>
   );
 }

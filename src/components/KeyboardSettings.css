@@ -56,6 +56,8 @@
   .kb-row .row-key > .row-hint { grid-column: 1; grid-row: 2; }
   .kb-row .row-key > .cluster:nth-child(2) { grid-row: 1 / span 2; }
 }
+/* The row is the question's box, and its hint stays with its name. */
+.kb-row .confirm { order: 1; padding: var(--space-1) 0; border: 0; background: none; }
 .kb-row-keys:empty { display: none; }
 .kb-row-note, .kb-row > .confirm { flex-basis: 100%; white-space: normal; }
 .kb-row-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex-shrink: 0; }

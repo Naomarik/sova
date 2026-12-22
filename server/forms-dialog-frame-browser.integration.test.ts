@@ -940,7 +940,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
           const m = document.querySelector<HTMLElement>(".settings-modal")!;
           const p = m.querySelector<HTMLElement>(".settings-panel")!;
           for (const d of p.querySelectorAll<HTMLDetailsElement>("details:not([open])")) d.open = true;
-          for (const b of p.querySelectorAll<HTMLButtonElement>(".model-policy-provider button[aria-expanded='false']")) b.click();
+          for (const b of p.querySelectorAll<HTMLButtonElement>("button[data-item='models.list#twisty'][aria-expanded='false']")) b.click();
           await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           m.scrollTop = 10_000;
           const scrolled = m.scrollTop;

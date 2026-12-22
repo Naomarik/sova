@@ -85,6 +85,19 @@ function limitProviders(limits: Record<string, number> | undefined, source: Mode
 /** One provider's account words beside its count (addition #16), in Accounts' own words. */
 const accountOf = (source: ModelsSource, provider: string): string | undefined => accountFor(provider, source.keys(), source.claudeAccounts());
 
+/**
+ * One switch in its column. The column's head and the row's name say what it is, so its own words, and why it is off,
+ * are for screen readers; the pointer gets the reason as a tooltip.
+ */
+function SwitchCell(props: { field: unknown }) {
+  const why = () => (props.field as { disabled(): string | null }).disabled() ?? undefined;
+  return (
+    <div class="set-row-control models-cell" title={why()}>
+      <SwitchRow field={props.field as never} />
+    </div>
+  );
+}
+
 function ModelRow(props: {
   m: ModelInfo;
   word(m: ModelInfo, id: string): string;
@@ -98,13 +111,13 @@ function ModelRow(props: {
   const tip = () => (m().provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week");
   const mark = () => (m().provider === FIREWORKS_PROVIDER ? "models.fireworks-check#new" : "models.ollama-check#new");
   return (
-    <li class="models-model-row">
+    <li class="models-row models-model-row">
       <span class="models-model-name" data-item="models.list#model-id" title={m().ref}>
         {props.word(m(), m().id)}
         <Show when={props.kept.get(m().ref)}>{(why) => <span class="fireworks-kept" data-item="models.fireworks-check#kept">{why()}</span>}</Show>
         <Show when={props.freshOllama.has(m().ref) || props.freshFireworks.has(m().ref)}>
           {" "}
-          <span class="models-new" data-item={mark()} title={tip()}>
+          <span data-item={mark()} title={tip()}>
             <span class="chip chip-info">
               <i class="chip-dot" aria-hidden="true" />
               New
@@ -112,10 +125,10 @@ function ModelRow(props: {
           </span>
         </Show>
       </span>
-      <SwitchRow field={props.enable() as never} />
-      <SwitchRow field={props.subagent() as never} />
+      <SwitchCell field={props.enable()} />
+      <SwitchCell field={props.subagent()} />
       {/* A model row has no At once box: the limit is its provider's (MOD-034). */}
-      <span class="models-no-limit" aria-hidden="true" data-item="models.request-limits#per-provider" />
+      <span aria-hidden="true" data-item="models.request-limits#per-provider" />
     </li>
   );
 }
@@ -124,12 +137,13 @@ function OllamaCheck(props: { source: ModelsSource; status: ModelCheckStatus }) 
   const line = () =>
     props.source.checkError() ? `Couldn't check: ${sentence(props.source.checkError()!)}` : checkLine(props.status, props.source.now(), props.source.checking());
   return (
-    <div class="model-policy-check models-check">
-      <span class="model-policy-check-line" data-item="models.ollama-check" aria-live="polite">
+    <div class="models-check">
+      <span class="models-check-line" data-item="models.ollama-check" aria-live="polite">
         {line()}
       </span>
-      <span class="models-check-action" data-item="models.check-ollama">
+      <span class="set-actions" data-item="models.check-ollama">
         <ButtonRow
+          size="sm"
           action={props.source.ollamaAction()}
           title={
             props.status.enabled
@@ -155,8 +169,8 @@ function FireworksCheck(props: { source: ModelsSource }) {
   };
   const tryAgain = () => !status() && !!loadError();
   return (
-    <div class="model-policy-check models-check fireworks-check">
-      <span class="model-policy-check-line" data-item="models.fireworks-check" aria-live="polite">
+    <div class="models-check">
+      <span class="models-check-line" data-item="models.fireworks-check" aria-live="polite">
         {line()}
       </span>
       <Show when={status() && !status()!.hasKey}>
@@ -175,15 +189,16 @@ function FireworksCheck(props: { source: ModelsSource }) {
       <Show
         when={tryAgain()}
         fallback={
-          <span class="models-check-action" data-item="models.check-fireworks">
+          <span class="set-actions" data-item="models.check-fireworks">
             <ButtonRow
+              size="sm"
               action={c.fireworksAction()}
               title={c.checkFireworksBlocked() ?? "Check which Fireworks models this key can use now"}
             />
           </span>
         }
       >
-        <span class="models-check-action" data-item="models.check-fireworks#try-again">
+        <span class="set-actions" data-item="models.check-fireworks#try-again">
           {/* View-only local button (Kit item 88): reads Fireworks' last check again. */}
           <button type="button" class="button button-sm" data-local="Try Again" onClick={() => void c.refreshFireworks()}>
             Try Again
@@ -268,13 +283,9 @@ function ProvidersEditor(props: {
   const freshFireworks = createMemo(() => newFireworksRefs(source.fireworks() ?? undefined, source.now()));
   const keptFireworks = createMemo(() => new Map((source.fireworks()?.models ?? []).map((m) => [m.ref, keptNote(m)])));
   const isOpen = (provider: string) => tokens().length > 0 || source.opened().includes(provider);
-  const onToggle = (provider: string, e: Event & { currentTarget: HTMLDetailsElement }) => {
-    const el = e.currentTarget;
-    if (tokens().length > 0) {
-      if (!el.open) el.open = true;
-      return;
-    }
-    if (el.open !== source.opened().includes(provider)) source.toggleProvider(provider);
+  // A search opens every provider it found, and they stay open while it is typed.
+  const onToggle = (provider: string) => {
+    if (tokens().length === 0) source.toggleProvider(provider);
   };
   const listedFor = (group: ProviderGroup): readonly ModelInfo[] => (group.models.length ? group.models : (groups().find((g) => g.provider === group.provider)?.models ?? []));
   const metaFor = (group: ProviderGroup) => providerMetaText(group, policyNow(), listedFor(group), !!source.fireworks()?.hasKey, loweredFor(source, group.provider));
@@ -359,7 +370,7 @@ function ProvidersEditor(props: {
 
   return (
     <Show when={!policyFailed()}>
-      <div class="models-editor">
+      <div class="set-stack models-editor">
         <span class="field-label visually-hidden" data-item="models.request-limits" aria-busy={rowBusy(lf as never) ? "true" : undefined}>
           At once
         </span>
@@ -390,48 +401,70 @@ function ProvidersEditor(props: {
               </div>
             )}
           </Show>
-          <div class="model-policy-head" data-item="models.list#columns">
+          <div class="models-row models-heads" data-item="models.list#columns">
             <span>Model</span>
             <span>Enabled</span>
             <span>Subagents</span>
             <span>At once</span>
           </div>
-          <div class="models-groups" data-item="models.list#providers">
-            <div class="models-list" data-item="models.list">
+          <div data-item="models.list#providers">
+            <div data-item="models.list">
               <Show
                 when={matching().length > 0}
-                fallback={<p class="model-policy-empty">0 models match “{source.query().trim()}”.</p>}
+                fallback={<p class="set-empty">0 models match “{source.query().trim()}”.</p>}
               >
-                <ul class="model-policy-list">
+                <ul class="set-list models-list">
                   <For each={matching()}>
                     {(group) => {
                       const account = () => accountOf(source, group.provider);
-                      const controls = (
-                        <div class="models-item-head">
-                          <SwitchRow field={providerOff(group.provider) as never} />
-                          <SwitchRow field={subagentProvider(group.provider) as never} />
-                          <div class="models-limit-cell" data-item="models.request-limits">
-                            <span class="field-label visually-hidden">At once</span>
-                            <NumberRow
-                              field={props.part("models.request-limits", limitPartSpec(group.provider) as never) as never}
-                              copy={{ placeholder: "No limit", title: limitTip(group.provider) }}
-                            />
-                          </div>
-                        </div>
+                      const bodyId = `models-body-${group.provider}`;
+                      const name = () => (
+                        <span class="models-provider-text">
+                          <span class="models-provider-name">{providerName(group.provider)}</span>
+                          <span class="models-provider-meta">
+                            <span data-item="models.list#provider-count">{metaFor(group)}</span>
+                            <Show when={account()}>{(a) => <span class="models-account">{a()}</span>}</Show>
+                          </span>
+                        </span>
                       );
-                      const body = (
-                        <>
-                          {controls}
-                          <Show when={group.provider === OLLAMA_CLOUD && source.check()?.provider === group.provider ? source.check() : null}>
-                            {(status) => <OllamaCheck source={source} status={status()} />}
-                          </Show>
-                          <Show when={group.provider === FIREWORKS_PROVIDER}>
-                            <FireworksCheck source={source} />
-                          </Show>
+                      return (
+                        <li>
+                          {/* The provider's own switches and limit sit on its row, open or not, over its models' columns. */}
+                          <div class="models-row">
+                            <Show when={hasRows(group)} fallback={<div class="models-provider-head">{name()}</div>}>
+                              <button
+                                type="button"
+                                class="models-provider-head"
+                                data-local="Open provider"
+                                data-item="models.list#twisty"
+                                aria-expanded={isOpen(group.provider)}
+                                aria-controls={bodyId}
+                                onClick={() => onToggle(group.provider)}
+                              >
+                                <Icon name="chevron-right" small class={isOpen(group.provider) ? "icon-twist models-twist-open" : "icon-twist"} />
+                                {name()}
+                              </button>
+                            </Show>
+                            <SwitchCell field={providerOff(group.provider)} />
+                            <SwitchCell field={subagentProvider(group.provider)} />
+                            <div class="set-row-control models-cell" data-item="models.request-limits">
+                              <span class="field-label visually-hidden">At once</span>
+                              <NumberRow
+                                field={props.part("models.request-limits", limitPartSpec(group.provider) as never) as never}
+                                copy={{ placeholder: "No limit", title: limitTip(group.provider) }}
+                              />
+                            </div>
+                          </div>
                           <Show when={hasRows(group)}>
-                            <div class="models-group-body">
+                            <div class="models-body" id={bodyId} hidden={!isOpen(group.provider)}>
+                              <Show when={group.provider === OLLAMA_CLOUD && source.check()?.provider === group.provider ? source.check() : null}>
+                                {(status) => <OllamaCheck source={source} status={status()} />}
+                              </Show>
+                              <Show when={group.provider === FIREWORKS_PROVIDER}>
+                                <FireworksCheck source={source} />
+                              </Show>
                               <Show when={group.models.length > 0}>
-                                <ul class="model-policy-models models-models">
+                                <ul class="models-models">
                                   <For each={group.models}>
                                     {(m) => (
                                       <ModelRow
@@ -452,40 +485,12 @@ function ProvidersEditor(props: {
                               </Show>
                             </div>
                           </Show>
-                        </>
-                      );
-                      return (
-                        <li class="model-policy-group models-provider-group">
-                          <Show
-                            when={hasRows(group)}
-                            fallback={
-                              <div class="models-provider models-provider-static">
-                                <div class="models-summary">
-                                  <span class="models-provider-name">{providerName(group.provider)}</span>
-                                  <span class="models-sum-meta">
-                                    <span class="model-policy-meta" data-item="models.list#provider-count">
-                                      {metaFor(group)}
-                                    </span>
-                                    <Show when={account()}>{(a) => <span class="models-account">{a()}</span>}</Show>
-                                  </span>
-                                </div>
-                                {body}
-                              </div>
-                            }
-                          >
-                            <details class="disc boxed models-provider" open={isOpen(group.provider)} onToggle={(e) => onToggle(group.provider, e)}>
-                              <summary class="models-summary" data-item="models.list#twisty">
-                                <Icon name={isOpen(group.provider) ? "chevron-down" : "chevron-right"} small />
-                                <span class="models-provider-name">{providerName(group.provider)}</span>
-                                <span class="models-sum-meta">
-                                  <span class="model-policy-meta" data-item="models.list#provider-count">
-                                    {metaFor(group)}
-                                  </span>
-                                  <Show when={account()}>{(a) => <span class="models-account">{a()}</span>}</Show>
-                                </span>
-                              </summary>
-                              <div class="disc-body">{body}</div>
-                            </details>
+                          {/* With no models to open, its check (a key with none it can use, or none saved) still shows. */}
+                          <Show when={!hasRows(group) && group.provider === FIREWORKS_PROVIDER}>
+                            <FireworksCheck source={source} />
+                          </Show>
+                          <Show when={!hasRows(group) && group.provider === OLLAMA_CLOUD && source.check()?.provider === group.provider ? source.check() : null}>
+                            {(status) => <OllamaCheck source={source} status={status()} />}
                           </Show>
                         </li>
                       );
@@ -549,16 +554,16 @@ function SearchView(props: { source: ModelsSource; ctx: ViewContext }) {
   return (
     <Show when={!failed()}>
       <div class="models-search">
-        <div class="model-policy-search" data-item="frame:models#search">
+        <div data-item="frame:models#search">
           <ModelsSearch source={props.source} disabled={reading()} describedBy={reading() ? readLineId("models") : undefined} />
         </div>
         <Show when={!reading()}>
-          <p class="model-policy-foot models-count" data-item="models.list#count" role="status">
+          <p class="models-count" data-item="models.list#count" role="status">
             {counts().text}
           </p>
         </Show>
         <Show when={counts().empty}>
-          <p class="model-policy-empty" data-item="frame:models#empty">
+          <p class="set-empty" data-item="frame:models#empty">
             0 models match “{props.source.query().trim()}”.
           </p>
         </Show>

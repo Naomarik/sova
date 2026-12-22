@@ -1,109 +1,87 @@
-/* Settings → Models (design J): the filter row and its count, provider disclosures (summary + body), the item head
-   of the open provider, and model rows. The kit rows keep their own look; this file only lays out the screen. */
+/* Settings → Models: the filter and its count, then one list of providers. A provider's row and its models' rows share
+   four columns (name, Enabled, Subagents, At once), so every switch sits under its head, open or closed. */
 
-.models-search { display: flex; flex-direction: column; gap: var(--space-2); }
-.models-count { margin: 0; }
+.models-search { display: grid; gap: var(--space-2); }
+.models-count { margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 
-.models-provider-group { border-bottom: var(--stroke-thin) solid var(--color-border); }
-.models-provider-group:last-child { border-bottom: 0; }
-
-.models-provider { padding: 0; border: 0; background: none; }
-details.models-provider { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); margin: var(--space-2) 0; background: var(--color-surface); }
-details.models-provider > summary { list-style: none; }
-details.models-provider > summary::-webkit-details-marker { display: none; }
-
-.models-summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  min-height: var(--tap-min);
-  padding: var(--space-2) var(--space-3);
-  cursor: pointer;
-}
-.models-provider-static > .models-summary { cursor: default; padding-inline: var(--space-2); }
-.models-summary .icon { flex: none; color: var(--color-ink-muted); }
-.models-provider-name {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  font-weight: var(--fw-semibold);
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
-}
-.models-sum-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-1) var(--space-2); margin-inline-start: auto; min-width: 0; text-align: right; }
-.models-account { font-size: var(--fs-caption); color: var(--color-ink-2); }
-.disc-body { padding: 0 var(--space-3) var(--space-3) calc(16px + var(--space-2) + var(--space-2)); display: flex; flex-direction: column; gap: var(--space-2); }
-
-.models-item-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); }
-.models-item-head > .row-switch { flex: 1 1 180px; min-width: 0; }
-.models-limit-cell { display: flex; flex-direction: column; gap: 2px; flex: 0 1 180px; min-width: 120px; }
-.models-limit-cell .field-label { margin: 0; }
-.models-limit-cell .row-number { margin: 0; }
-.models-limit-cell .input { width: 100%; min-height: var(--tap-min); }
-
-.models-group-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.models-models { margin: 0; padding: 0; border-left: var(--stroke-thin) solid var(--color-border); list-style: none; }
-.models-editor { --models-enabled: 84px; --models-columns: minmax(0, 1fr) var(--models-enabled) 100px 112px; }
-.models-editor .model-policy-head {
-  position: static;
-  margin: 0 0 var(--space-1);
-  grid-template-columns: var(--models-columns);
-  gap: var(--space-2);
-  padding-right: calc(var(--space-3) + var(--stroke-thin));
-}
-.models-model-row {
+.models-editor { --models-columns: minmax(0, 1fr) 5rem 5.5rem 7.5rem; --models-indent: calc(16px + var(--space-2)); gap: var(--space-2); }
+.models-row {
   display: grid;
   grid-template-columns: var(--models-columns);
-  gap: var(--space-1) var(--space-2);
   align-items: center;
+  gap: var(--space-2);
   min-height: var(--tap-min);
-  padding: var(--space-1) 0 var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
 }
-.models-model-row > .row-switch { min-width: 0; justify-content: center; padding: 0; margin: 0; min-height: var(--tap-min); }
-.models-no-limit { display: block; }
-.models-model-name { font-size: var(--fs-body); color: var(--color-ink); overflow-wrap: anywhere; }
-.models-model-name .fireworks-kept { display: block; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.models-new { display: inline-flex; align-items: center; gap: 4px; }
-.models-check-action { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.models-check-why { margin: 0; }
-.models-skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
-
-@container settings-panel (min-width: 620px) {
-  /* All columns share a right edge: expanded providers already have this inset on .disc-body. */
-  .models-provider-static .models-item-head { padding-inline: var(--space-2) calc(var(--space-3) + var(--stroke-thin)); }
-  .models-item-head { display: grid; grid-template-columns: var(--models-columns); gap: var(--space-2); }
-  .models-item-head .models-limit-cell { min-width: 0; width: 100%; }
-  .models-item-head .row-number .field { gap: 0; }
-  .models-item-head .row-number .field-error { margin-top: var(--space-1); }
-  .models-item-head .row-switch:first-child { grid-column: 1 / span 2; }
-  .models-editor .models-item-head .row-switch:first-child .toggle {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--models-enabled);
-    gap: var(--space-2);
-  }
-  .models-item-head .toggle-box { justify-self: center; }
-  .models-editor .models-item-head .row-switch:nth-child(2) .toggle,
-  .models-editor .models-model-row .toggle { justify-content: center; }
-  /* The column heads name the controls; retain the full labels for screen readers. */
-  .models-item-head .row-switch:nth-child(2) .toggle-text,
-  .models-item-head .row-number .field-label,
-  .models-model-row .row-switch .toggle-text,
-  .models-model-row .row-switch .row-why {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+.models-heads {
+  min-height: 0;
+  padding-block: 0;
+  border-inline: var(--stroke-thin) solid transparent;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--color-ink-muted);
 }
+.models-heads > :not(:first-child) { text-align: center; }
 
-@container settings-panel (max-width: 619px) {
-  .disc-body { padding-left: var(--space-2); }
-  .models-sum-meta { flex-basis: 100%; justify-content: flex-start; text-align: left; margin-inline-start: 0; }
-  .models-editor .model-policy-head { display: none; }
-  .models-model-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-left: var(--space-2); }
-  .models-no-limit { display: none; }
-  .models-item-head { flex-direction: column; }
-  .models-item-head > .row-switch, .models-limit-cell { flex: 1 1 auto; width: 100%; }
+.models-list, .models-models { margin: 0; padding: 0; list-style: none; }
+
+/* A provider: the name and its count open its models. */
+.models-provider-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.models-provider-head { cursor: pointer; }
+button.models-provider-head:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
+div.models-provider-head { padding-inline-start: var(--models-indent); }
+.models-provider-head > .icon { flex: none; color: var(--color-ink-muted); }
+.models-twist-open { transform: rotate(90deg); }
+.models-provider-text { display: grid; min-width: 0; }
+.models-provider-name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.models-provider-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.models-account { color: var(--color-ink-2); }
+
+/* A cell holds one control, centred under its head, with Changed (or what is wrong) under it. */
+.models-cell { flex-direction: column; justify-content: center; }
+.models-cell > .row-switch { flex-direction: column; justify-content: center; min-height: var(--tap-min); }
+.models-cell > .row-switch > .toggle > .toggle-text,
+.models-cell :is(.row-why, .field-label, .row-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.models-cell > .row-number,
+.models-cell .input { width: 100%; }
+.settings-modal .models-cell .set-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; }
+.models-cell .set-row-text { align-items: center; padding: 0; text-align: center; }
+.models-cell .set-row-text:has(.row-changed, .field-error) { padding-top: var(--space-1); }
+
+/* Opened: its check, then its models, their names on the provider's own. */
+.models-body { padding-bottom: var(--space-2); }
+.models-body[hidden] { display: none; }
+.models-model-row { padding-block: 0; }
+.models-model-name { padding-inline-start: var(--models-indent); overflow-wrap: anywhere; }
+.models-model-name .fireworks-kept { display: block; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.models-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + var(--models-indent)); }
+.models-check-line { min-width: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); overflow-wrap: anywhere; }
+
+/* Fireworks' models this key can't use: each one's name, and why under it. */
+.fireworks-unoffered { padding: var(--space-3) var(--space-3) 0 calc(var(--space-3) + var(--models-indent)); }
+.fireworks-unoffered-title { margin: 0 0 var(--space-1); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
+.fireworks-unoffered > ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.fireworks-unoffered-name { display: block; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.fireworks-unoffered-why { display: block; max-width: var(--measure); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+
+.models-skeleton { display: grid; gap: var(--space-2); }
+
+@container settings-panel (width < 480px) {
+  .models-editor { --models-columns: minmax(0, 1fr) repeat(3, 3.5rem); }
+  .models-heads { font-size: var(--fs-micro); }
+  .models-row { gap: var(--space-1); }
+  .models-cell .input { padding-inline: var(--space-1); text-align: center; }
+  .models-cell .input::placeholder { font-size: var(--fs-caption); }
 }

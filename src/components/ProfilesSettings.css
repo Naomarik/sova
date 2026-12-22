@@ -56,7 +56,7 @@
 .settings-modal .profiles-screen [data-section="starts"]:not(:has(.profiles-starts)) { display: none; }
 
 /* The list. */
-.profiles-list-groups { display: grid; gap: var(--space-4); min-width: 0; }
+.profiles-list-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
 .profiles-group-head { margin: 0; padding: 0 var(--space-3) var(--space-1); }
 .profiles-none { max-width: var(--measure); padding-inline: var(--space-3); }
 .profiles-picks { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -111,7 +111,8 @@
 .profiles-default > span:last-child { display: inline-flex; }
 .settings-modal .profiles-editor-head .button { min-height: var(--control-md); }
 .profiles-this-chat { display: contents; }
-.profiles-this-chat > .chip { align-self: center; }
+/* Level with the Default chip and the buttons, whatever stands under the name's box. */
+.profiles-this-chat > .chip { margin-top: calc((var(--control-md) - var(--chip-h)) / 2); }
 .profiles-this-chat > .field-hint { flex: 1 1 100%; order: 1; margin: 0; }
 .profiles-more { position: relative; }
 .profiles-more > summary { list-style: none; }

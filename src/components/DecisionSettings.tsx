@@ -180,8 +180,7 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
  */
 export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<string, (props: EditorProps<any>) => JSX.Element>> {
   /**
-   * Use Jev and, under it in the same list, Jev's status line (DEC-010, DEC-011) with Test Decisions at its end
-   * (DEC-022) and what the test said (DEC-023).
+   * Use Jev and, under it in the same list, Jev's status line (DEC-010, DEC-011).
    */
   function JevEditor(props: EditorProps<"decisions.jev">) {
     const field = props.fields["decisions.jev"];
@@ -202,14 +201,6 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
               Jev <Show when={chip()}>{(c) => <Chip tone={c().tone}>{c().word}</Chip>}</Show>
             </span>
             <Show when={chip()}>{(c) => <span class="set-row-hint">{c().fact}</span>}</Show>
-            <Show when={source().probe() || source().probeError()}>
-              <span class={source().probe() ? "set-row-hint" : "field-error"} role="status" data-item="decisions.test#result">
-                {source().probe() ? probeLine(source().probe()!) : sentence(source().probeError()!)}
-              </span>
-            </Show>
-          </div>
-          <div class="set-row-control">
-            <ButtonRow action={source().actions().test} />
           </div>
         </div>
       </div>
@@ -268,6 +259,8 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
     const keyForm = () => keyFormOf(source());
     const savingKey = () => saveAction().running() || keyForm().saving();
     const busy = () => savingKey() || removeAction().running();
+    /** Test Decisions sits with the key's own buttons, whatever the key's state (DEC-022). */
+    const TestButton = () => <ButtonRow action={source().actions().test} />;
     /** The key form's own failed save: the row says it under the box (`decisions.jev-key#failed`), once only. */
     const rowFailed = () => field.atOnce()?.state === "failed";
     /**
@@ -310,6 +303,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                 Cancel
               </button>
             </Show>
+            <TestButton />
           </div>
         </Show>
         <Show when={!showBox() && !env() && present()}>
@@ -339,7 +333,20 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
               </button>
             </Show>
             <ButtonRow action={removeAction()} look="destructive" />
+            <Show when={removeAction().asking() === null}>
+              <TestButton />
+            </Show>
           </div>
+        </Show>
+        <Show when={env()}>
+          <div class="set-actions">
+            <TestButton />
+          </div>
+        </Show>
+        <Show when={source().probe() || source().probeError()}>
+          <p class={source().probe() ? "field-hint" : "field-error"} role="status" data-item="decisions.test#result">
+            {source().probe() ? probeLine(source().probe()!) : sentence(source().probeError()!)}
+          </p>
         </Show>
         <Show when={refusal()}>{(m) => <p class="field-error" role="alert" data-item="decisions.jev-key#refused">{m()}</p>}</Show>
       </div>

@@ -18,14 +18,14 @@ export const PAGE = {
       title: "Jev classifier",
       items: [
         { view: "jev-about", parts: ["decisions.jev#about"] },
-        // Use Jev, then its status line with Test Decisions at the end and what the test said, in one list.
-        { editor: "jev", settings: ["decisions.jev"], facts: ["decisions.jev-status"], actions: ["decisions.test"] },
+        // Use Jev, then its status line, in one list.
+        { editor: "jev", settings: ["decisions.jev"], facts: ["decisions.jev-status"] },
       ],
     },
     {
       id: "secret-key",
       title: "Secret key",
-      items: [{ editor: "secret-key", settings: ["decisions.jev-key"], actions: ["decisions.save-key", "decisions.remove-key"] }],
+      items: [{ editor: "secret-key", settings: ["decisions.jev-key"], actions: ["decisions.save-key", "decisions.remove-key", "decisions.test"] }],
     },
     {
       id: "fallback",

@@ -199,12 +199,12 @@ export function KeyRow(props: {
               field={keyPart()}
               label={keyBusy()[props.provider] === "save" || form.saving() ? (r()?.checkable ? "Checking…" : "Saving…") : "Save"}
             />
+            <Test />
             <Show when={keyReplacing()[props.provider]}>
               <button type="button" class="button button-ghost" data-local="Cancel Replace" data-item="accounts.api-keys#cancel" onClick={cancelReplace}>
                 Cancel
               </button>
             </Show>
-            <Test />
           </div>
           <LastCheck class="field-hint" />
         </Show>

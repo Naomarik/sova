@@ -27,7 +27,10 @@ import { plainCells } from "./settings-kit/cells";
 import { Banner, Chip, Icon } from "../components/ui";
 import { ChangedMark, readLineId, rowBusy } from "../components/form/rows";
 import { ButtonRow } from "../components/form/button-row";
+import { OpenRow } from "../components/form/open-row";
 import { PartPickButton } from "../components/form/part-pick";
+import { StatusPanel } from "../components/form/status-panel";
+import { Steps } from "../components/form/steps";
 import { captureSupported, startCapture, type Recorder } from "./voice/capture";
 import { voiceDeviceInfo } from "./voice/device";
 import {
@@ -1137,22 +1140,19 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   // ---- views ----
   const StepList = (props: { steps: VoiceStep[] }): JSX.Element => (
-    <ol class="voice-steps" aria-label="Setup steps" data-item="voice.setup#steps">
-      <For each={props.steps}>
-        {(step) => (
-          <li class="voice-step" data-state={step.state}>
-            <span class="voice-step-mark" aria-hidden="true">
-              <Icon name={step.state === "done" || step.state === "skipped" ? "check" : step.state === "failed" ? "alert-circle" : "clock"} small />
-            </span>
-            <span class="voice-step-label">{STEP_LABEL[step.id]}</span>
-            <span class="voice-step-state">{STEP_STATE_WORD[step.state]}</span>
-            <Show when={(step.state === "running" && stepFigure(step)) || step.note}>
-              {(detail) => <span class="voice-step-detail text-mono">{detail()}</span>}
-            </Show>
-          </li>
-        )}
-      </For>
-    </ol>
+    <Steps
+      label="Setup steps"
+      mark="voice.setup#steps"
+      steps={props.steps.map((step) => ({ id: step.id, label: STEP_LABEL[step.id], state: step.state, word: STEP_STATE_WORD[step.state], detail: ((step.state === "running" && stepFigure(step)) || step.note) ?? undefined }))}
+    />
+  );
+
+  /** Copy Command, for a command to run by hand; the command itself stands full width below. */
+  const CopyCommand = (props: { mark?: string; copied: boolean; onCopy(): void }): JSX.Element => (
+    <button type="button" class="button" data-local="Copy Command" data-item={props.mark} aria-describedby={described()} disabled={!form.loaded()} onClick={() => props.onCopy()}>
+      <Icon name={props.copied ? "check" : "copy"} small />
+      {props.copied ? "Copied." : "Copy Command"}
+    </button>
   );
 
   const LogBlock = (): JSX.Element => (
@@ -1204,103 +1204,98 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       const gpu = `${BACKEND_LABEL[s.gpu.backend]}${s.gpu.device ? ` · ${s.gpu.device}` : ""}`;
       return `Dictation runs on this Sova host, not in the browser. Setup builds whisper.cpp for ${gpu} (a few minutes), downloads the ${model} MB speech model, and tests it. Audio never leaves this host.`;
     };
+    /** Beside Check Again and Retry, where a prebuilt CPU binary exists. */
+    const UseCpu = (): JSX.Element => (
+      <Show when={offerCpu()}>
+        <div data-item="voice.setup#cpu">
+          <ButtonRow action={drawn(setupBinding("cpu"))} label="Use CPU Instead" look="quiet" />
+        </div>
+      </Show>
+    );
     return (
-      <>
+      <div class="form-stack">
         <Show when={s.state === "unsupported"}>
-          <p class="settings-intro" data-item="voice.status#unsupported">
-            {s.reason}
-          </p>
+          <StatusPanel icon="info" title={s.reason} mark="voice.status#unsupported" />
         </Show>
         <Show when={s.state === "not-installed"}>
-          <div data-item="voice.status#not-installed">
-            <p class="settings-intro">{intro()}</p>
+          <div class="form-stack" data-item="voice.status#not-installed">
+            <p class="form-lead">{intro()}</p>
             <Show when={s.install?.outcome === "cancelled"}>
-              <p class="settings-intro" data-item="voice.cancel-setup#cancelled">
+              <p class="form-lead" data-item="voice.cancel-setup#cancelled">
                 Setup cancelled. Everything done so far is kept; Set Up Voice picks up where it stopped.
               </p>
             </Show>
-            <div class="voice-actions">
-              <ButtonRow action={drawn(setupBinding("gpu"))} />
+            <div class="form-actions">
+              <ButtonRow action={drawn(setupBinding("gpu"))} look="primary" />
             </div>
           </div>
         </Show>
         <Show when={s.state === "installing"}>
           <div data-item="voice.setup#progress">
-          <p class="voice-progress-line" aria-live="off">
-            Setting up voice · step {stepIndex()} of {s.install?.steps.length ?? 7}
-          </p>
-          <StepList steps={s.install?.steps ?? []} />
-          <div class="voice-actions">
-            <ButtonRow action={drawn(actions["voice.cancel-setup"]!)} look="quiet" />
-          </div>
-          <LogBlock />
+            <StatusPanel
+              icon="progress"
+              tone="accent"
+              title={`Setting up voice · step ${stepIndex()} of ${s.install?.steps.length ?? 7}`}
+              actions={<ButtonRow action={drawn(actions["voice.cancel-setup"]!)} look="quiet" />}
+            >
+              <StepList steps={s.install?.steps ?? []} />
+              <LogBlock />
+            </StatusPanel>
           </div>
         </Show>
         <Show when={s.state === "needs-packages" && s.missing}>
           {(m) => (
             <div data-item="voice.setup#needs-packages">
-              <p class="voice-needs-title">
-                This host needs {m().packages.length} {m().packages.length === 1 ? "package" : "packages"} to build whisper.cpp.
-              </p>
-              <Show when={m().command} fallback={<p class="settings-intro">Install these, then check again: {m().packages.join(", ")}.</p>}>
-                {(cmd) => (
+              <StatusPanel
+                icon="alert-triangle"
+                tone="warn"
+                title={`This host needs ${m().packages.length} ${m().packages.length === 1 ? "package" : "packages"} to build whisper.cpp.`}
+                meta={m().command ? "Run this on the Sova host, then check again. Sova never runs sudo." : `Install these, then check again: ${m().packages.join(", ")}.`}
+                actions={
                   <>
-                    <p class="settings-intro">Run this on the Sova host, then check again. Sova never runs sudo.</p>
-                    <pre class="voice-command text-mono">{cmd()}</pre>
+                    <div data-item="voice.setup#check-again">
+                      <ButtonRow action={drawn(setupBinding("resume"))} label="Check Again" look="primary" />
+                    </div>
+                    <Show when={m().command}>{(cmd) => <CopyCommand mark="voice.setup#copy-command" copied={copied() === "setup"} onCopy={() => void copySetupCommand(cmd())} />}</Show>
+                    <UseCpu />
                   </>
-                )}
-              </Show>
-              <div class="voice-actions">
-                <div data-item="voice.setup#check-again">
-                  <ButtonRow action={drawn(setupBinding("resume"))} label="Check Again" />
-                </div>
-                <Show when={m().command}>
-                  {(cmd) => (
-                    <button type="button" class="button" data-local="Copy Command" data-item="voice.setup#copy-command" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copySetupCommand(cmd())}>
-                      <Icon name={copied() === "setup" ? "check" : "copy"} small />
-                      {copied() === "setup" ? "Copied." : "Copy Command"}
-                    </button>
-                  )}
-                </Show>
-                <Show when={offerCpu()}>
-                  <div data-item="voice.setup#cpu">
-                    <ButtonRow action={drawn(setupBinding("cpu"))} label="Use CPU Instead" look="quiet" />
+                }
+              >
+                <Show when={m().command}>{(cmd) => <pre class="voice-command text-mono">{cmd()}</pre>}</Show>
+                <Show when={copyFailed() === "setup"}>
+                  <div data-item="voice.setup#copy-failed">
+                    <Banner tone="error" title="That didn't work." body="Couldn't copy. Select the command and copy it by hand." />
                   </div>
                 </Show>
-              </div>
-              <Show when={copyFailed() === "setup"}>
-                <div data-item="voice.setup#copy-failed">
-                  <Banner tone="error" title="That didn't work." body="Couldn't copy. Select the command and copy it by hand." />
-                </div>
-              </Show>
+              </StatusPanel>
             </div>
           )}
         </Show>
         <Show when={s.state === "failed"}>
-          <div data-item="voice.setup#stopped">
-            <Banner
-              tone="error"
-              title={`Setup stopped at ${failedStep() ? STEP_LABEL[failedStep()!.id].toLowerCase() : "a step"}.`}
-              body={`${failedStep()?.error ?? "Unknown error"}. Everything before it is kept.`}
-            />
-          </div>
-          <div class="voice-actions">
-            <div data-item="voice.setup#retry">
-              <ButtonRow action={drawn(setupBinding("resume"))} label="Retry" />
-            </div>
-            <Show when={offerCpu()}>
-              <div data-item="voice.setup#cpu">
-                <ButtonRow action={drawn(setupBinding("cpu"))} label="Use CPU Instead" look="quiet" />
-              </div>
+          <StatusPanel
+            icon="alert-circle"
+            tone="error"
+            title={`Setup stopped at ${failedStep() ? STEP_LABEL[failedStep()!.id].toLowerCase() : "a step"}.`}
+            meta={`${failedStep()?.error ?? "Unknown error"}. Everything before it is kept.`}
+            mark="voice.setup#stopped"
+            live
+            actions={
+              <>
+                <div data-item="voice.setup#retry">
+                  <ButtonRow action={drawn(setupBinding("resume"))} label="Retry" look="primary" />
+                </div>
+                <UseCpu />
+              </>
+            }
+          >
+            <Show when={(s.install?.steps ?? []).length > 0}>
+              <StepList steps={s.install?.steps ?? []} />
             </Show>
-          </div>
-          <Show when={(s.install?.steps ?? []).length > 0}>
-            <StepList steps={s.install?.steps ?? []} />
-          </Show>
-          <LogBlock />
+            <LogBlock />
+          </StatusPanel>
         </Show>
         <ActionError />
-      </>
+      </div>
     );
   };
 
@@ -1309,35 +1304,33 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const micTag = () => (micResult() ? `voice.test-mic#${micResult()!.kind === "heard" || micResult()!.kind === "nothing" ? "heard" : micResult()!.kind === "no-recording" ? "no-recording" : micResult()!.kind === "blocked" ? "blocked" : "timed-out"}` : "voice.test-mic#heard");
     return (
       <Show when={s.state === "ready"}>
-        <div data-item="voice.status#ready">
-          <span class="visually-hidden" data-item="voice.status" />
-          <p class="voice-ready-line">
-            <span class="chip chip-success">
-              <span class="chip-dot" />
-              Ready
-            </span>{" "}
-            <span>{readyLine(s).replace(/^Ready · /, "")}</span>
-          </p>
-          <Show when={s.runtime.crashedOut}>
-            <div data-item="voice.status#stopped-server">
-              <Banner tone="error" title="whisper-server stopped 3 times in a minute." body="Repair to try again." />
-            </div>
-          </Show>
-          <div class="voice-test">
-            <ButtonRow
-              action={drawn(visibleTestMicBinding())}
-              label={micPhase() === "recording" ? `Stop (${micLeft()} s)` : micPhase() === "working" ? "Transcribing…" : "Test Microphone"}
-            />
-            <Show when={micResult()}>
-              {(r) => (
-                <p class="voice-test-result" data-item={micTag()}>
-                  {r().text}
-                </p>
-              )}
-            </Show>
+        <div class="form-stack">
+          <div data-item="voice.status#ready">
+            <span class="visually-hidden" data-item="voice.status" />
+            <StatusPanel
+              icon="mic"
+              tone="success"
+              title="Ready"
+              meta={readyLine(s).replace(/^Ready · /, "")}
+              actions={
+                <div class="voice-mic-test">
+                  <ButtonRow
+                    action={drawn(visibleTestMicBinding())}
+                    label={micPhase() === "recording" ? `Stop (${micLeft()} s)` : micPhase() === "working" ? "Transcribing…" : "Test Microphone"}
+                  />
+                </div>
+              }
+            >
+              <Show when={s.runtime.crashedOut}>
+                <div data-item="voice.status#stopped-server">
+                  <Banner tone="error" title="whisper-server stopped 3 times in a minute." body="Repair to try again." />
+                </div>
+              </Show>
+              <Show when={micResult()}>{(r) => <p data-item={micTag()}>{r().text}</p>}</Show>
+            </StatusPanel>
           </div>
+          <ActionError />
         </div>
-        <ActionError />
       </Show>
     );
   };
@@ -1386,7 +1379,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const testing = (m: VoiceModelState) => job()?.kind === "switch" && job()!.model === m.id;
     const showRow = () => s.state === "ready";
     return (
-      <div class="voice-models-root" data-item="voice.model" aria-labelledby="voice-model-label" aria-busy={rowBusy(field)} aria-describedby={field.dirty() ? `${fid}-changed` : undefined}>
+      <div class="form-stack" data-item="voice.model" aria-labelledby="voice-model-label" aria-busy={rowBusy(field)} aria-describedby={field.dirty() ? `${fid}-changed` : undefined}>
         <span class="field-label visually-hidden" id="voice-model-label">
           Model
         </span>
@@ -1402,42 +1395,110 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           )}
         </Show>
         <Show when={showRow()}>
-          <p class="settings-intro" data-item="voice.model#one-per-host">
+          <p class="form-lead" data-item="voice.model#one-per-host">
             One model runs for the whole host. Each device keeps its own settings for each model.
           </p>
-          <ul class="list voice-models" aria-label="Models">
-            <For each={models().map((m) => m.id)}>
-              {(id) => {
-                const m = () => models().find((x) => x.id === id)!;
-                return (
-                  <li class="list-row voice-model" data-item={`voice.model#${modelPart(id)}`} data-state={m().state}>
-                    <div class="list-main">
-                      <p class="voice-model-name">
-                        <span>{modelName(m())}</span>
-                        <span data-item="voice.model#in-use">
-                          <Show when={m().active}>
-                            <Chip tone="success" title="Switch to another model first.">
-                              In Use
-                            </Chip>
-                          </Show>
-                          <Show when={m().recommended && !m().active}>
-                            <Chip tone="info">Recommended</Chip>
+          <div class="stack-2">
+            <ul class="form-list voice-list" aria-label="Models">
+              <For each={models().map((m) => m.id)}>
+                {(id) => {
+                  const m = () => models().find((x) => x.id === id)!;
+                  const waiting = () => m().state === "absent" || m().state === "failed";
+                  return (
+                    <li class="form-row form-row-short" classList={{ "voice-row-buttons": m().state === "needs-packages" || (m().state === "ready" && !m().active) }} data-item={`voice.model#${modelPart(id)}`} data-state={m().state}>
+                      <div class="form-row-text">
+                        <span class="cluster">
+                          <span class="form-row-label">{modelName(m())}</span>
+                          <span class="cluster" data-item="voice.model#in-use">
+                            <Show when={m().active}>
+                              <Chip tone="success" title="Switch to another model first.">
+                                In Use
+                              </Chip>
+                            </Show>
+                            <Show when={m().recommended && !m().active}>
+                              <Chip tone="info">Recommended</Chip>
+                            </Show>
+                          </span>
+                        </span>
+                        <span class="form-row-hint" data-item="voice.models#sizes">
+                          {meta(m())}
+                          <Show when={m().importedFrom}>
+                            {(path) => (
+                              <>
+                                {" "}
+                                <button type="button" class="button button-sm button-ghost voice-copy-path" data-local="Copy Path" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyPath(id, path())}>
+                                  <Icon name={copied() === `path:${id}` ? "check" : "copy"} small />
+                                  Copy Path
+                                </button>
+                              </>
+                            )}
                           </Show>
                         </span>
-                      </p>
-                      <p class="voice-model-meta" data-item="voice.models#sizes">
-                        {meta(m())}
-                      </p>
-                      <Show when={m().importedFrom}>
-                        {(path) => (
-                          <button type="button" class="button button-sm button-ghost" data-local="Copy Path" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyPath(id, path())}>
-                            <Icon name={copied() === `path:${id}` ? "check" : "copy"} small />
-                            Copy Path
-                          </button>
-                        )}
-                      </Show>
+                        <Show when={waiting() && downloadBlocked(m())}>
+                          {(why) => (
+                            <span class="form-row-hint" data-item="voice.download-model#space">
+                              {why()}
+                            </span>
+                          )}
+                        </Show>
+                        <Show when={testing(m())}>
+                          <span class="form-row-hint" data-item="voice.download-model#progress">
+                            Testing…
+                          </span>
+                        </Show>
+                        <Show when={failureOf(m())}>
+                          {(e) => (
+                            <span class="field-error" data-item="voice.download-model#failed">
+                              {e()}
+                            </span>
+                          )}
+                        </Show>
+                      </div>
+                      <div class="form-row-control">
+                        <Show when={waiting()}>
+                          <ButtonRow
+                            action={drawn(downloadBindingFor(m().id))}
+                            label={m().state === "failed" ? "Retry" : "Download"}
+                            name={`${m().state === "failed" ? "Retry" : "Download"} ${modelName(m())}`}
+                            title={downloadBlocked(m()) ?? undefined}
+                          />
+                        </Show>
+                        <Show when={m().state === "needs-packages"}>
+                          <div class="cluster" data-item="voice.download-model#check-again">
+                            <ButtonRow action={drawn(checkAgainBindingFor(m().id))} label="Check Again" name={`Check Again ${modelName(m())}`} />
+                            <Show when={m().missing?.command}>{(cmd) => <CopyCommand copied={copied() === `model:${m().id}`} onCopy={() => void copyModelCommand(m().id, cmd())} />}</Show>
+                          </div>
+                        </Show>
+                        <Show when={m().state === "downloading" || m().state === "verifying"}>
+                          <div data-item="voice.download-model#cancel">
+                            <ButtonRow action={drawn(cancelDownloadBinding())} label="Cancel Download" name={`Cancel Download ${modelName(m())}`} look="quiet" />
+                          </div>
+                        </Show>
+                        <Show when={m().state === "ready" && !m().active && !testing(m())}>
+                          <Show when={isVoiceModelId(m().id) ? m().id : null}>
+                            {(modelId) => (
+                              <div onClick={() => clearActionErrors(allBindings.map(clearable))}>
+                                <PartPickButton
+                                  field={field}
+                                  part="choose"
+                                  value={modelId()}
+                                  label={switchBlocked() ? `Use This Model · ${switchBlocked()}` : "Use This Model"}
+                                  name="Use This Model"
+                                  disabled={busyNow() ? "Another action is running." : switchBlocked()}
+                                />
+                              </div>
+                            )}
+                          </Show>
+                          <ButtonRow
+                            action={drawn(deleteModelAction(m().id))}
+                            name={`Delete Model ${modelName(m())}`}
+                            look="destructive"
+                            confirmCopy={{ confirm: "Delete" }}
+                          />
+                        </Show>
+                      </div>
                       <Show when={m().state === "downloading" || m().state === "verifying"}>
-                        <div class="meter voice-model-meter" data-item="voice.download-model#progress">
+                        <div class="meter voice-row-more" data-item="voice.download-model#progress">
                           <p class="meter-head">
                             <span class="meter-label">{m().state === "verifying" ? `Checking the file… ${pct(m().progress)}%` : "Downloading"}</span>
                             <Show when={m().state === "downloading" && m().progress}>
@@ -1453,104 +1514,28 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                           </div>
                         </div>
                       </Show>
-                      <Show when={testing(m())}>
-                        <p class="voice-model-meta" data-item="voice.download-model#progress">
-                          Testing…
-                        </p>
-                      </Show>
-                      <Show when={failureOf(m())}>
-                        {(e) => (
-                          <p class="voice-model-error" data-item="voice.download-model#failed">
-                            <Icon name="alert-circle" small />
-                            <span>{e()}</span>
-                          </p>
-                        )}
-                      </Show>
                       <Show when={m().state === "needs-packages" && m().missing}>
                         {(miss) => (
-                          <div class="voice-needs" data-item="voice.download-model#needs-packages">
-                            <p class="voice-needs-title">
-                              Parakeet needs {miss().packages.length} {miss().packages.length === 1 ? "package" : "packages"} to build its engine.
+                          <div class="stack-2 voice-row-more" data-item="voice.download-model#needs-packages">
+                            <p class="form-row-hint">
+                              Parakeet needs {miss().packages.length} {miss().packages.length === 1 ? "package" : "packages"} to build its engine.{" "}
+                              {miss().command ? "Run this on the Sova host, then check again." : `Install these, then check again: ${miss().packages.join(", ")}.`}
                             </p>
-                            <Show when={miss().command} fallback={<p class="settings-intro">Install these, then check again: {miss().packages.join(", ")}.</p>}>
-                              {(cmd) => (
-                                <>
-                                  <p class="settings-intro">Run this on the Sova host, then check again.</p>
-                                  <pre class="voice-command text-mono">{cmd()}</pre>
-                                </>
-                              )}
-                            </Show>
+                            <Show when={miss().command}>{(cmd) => <pre class="voice-command text-mono">{cmd()}</pre>}</Show>
                           </div>
                         )}
                       </Show>
-                    </div>
-                    <div class="voice-model-actions">
-                      <Show when={m().state === "absent" || m().state === "failed"}>
-                        <Show when={downloadBlocked(m())}>
-                          {(why) => (
-                            <span class="field-hint" data-item="voice.download-model#space">
-                              {why()}
-                            </span>
-                          )}
-                        </Show>
-                        <ButtonRow
-                          action={drawn(downloadBindingFor(m().id))}
-                          label={m().state === "failed" ? "Retry" : "Download"}
-                          name={`${m().state === "failed" ? "Retry" : "Download"} ${modelName(m())}`}
-                          title={downloadBlocked(m()) ?? undefined}
-                        />
-                      </Show>
-                      <Show when={m().state === "needs-packages"}>
-                        <div class="cluster" data-item="voice.download-model#check-again">
-                          <ButtonRow action={drawn(checkAgainBindingFor(m().id))} label="Check Again" name={`Check Again ${modelName(m())}`} />
-                          <Show when={m().missing?.command}>
-                            {(cmd) => (
-                              <button type="button" class="button button-sm" data-local="Copy Command" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyModelCommand(m().id, cmd())}>
-                                <Icon name={copied() === `model:${m().id}` ? "check" : "copy"} small />
-                                {copied() === `model:${m().id}` ? "Copied." : "Copy Command"}
-                              </button>
-                            )}
-                          </Show>
-                        </div>
-                      </Show>
-                      <Show when={m().state === "downloading" || m().state === "verifying"}>
-                        <div data-item="voice.download-model#cancel">
-                          <ButtonRow action={drawn(cancelDownloadBinding())} label="Cancel Download" name={`Cancel Download ${modelName(m())}`} look="quiet" />
-                        </div>
-                      </Show>
-                      <Show when={m().state === "ready" && !m().active && !testing(m())}>
-                        <Show when={isVoiceModelId(m().id) ? m().id : null}>
-                          {(modelId) => (
-                            <div onClick={() => clearActionErrors(allBindings.map(clearable))}>
-                              <PartPickButton
-                                field={field}
-                                part="choose"
-                                value={modelId()}
-                                label={switchBlocked() ? `Use This Model · ${switchBlocked()}` : "Use This Model"}
-                                name="Use This Model"
-                                disabled={busyNow() ? "Another action is running." : switchBlocked()}
-                              />
-                            </div>
-                          )}
-                        </Show>
-                        <ButtonRow
-                          action={drawn(deleteModelAction(m().id))}
-                          name={`Delete Model ${modelName(m())}`}
-                          look="destructive"
-                          confirmCopy={{ confirm: "Delete" }}
-                        />
-                      </Show>
-                    </div>
-                  </li>
-                );
-              }}
-            </For>
-          </ul>
-          <p class="voice-caption" data-item="voice.models#sizes">
-            {models().filter((m) => m.state === "ready").length === 1 ? "1 model" : `${models().filter((m) => m.state === "ready").length} models`} ·{" "}
-            {diskSize(models().filter((m) => m.state === "ready").reduce((n, m) => n + m.bytes, 0))} on disk
-            <Show when={s.diskFree !== undefined}> · {diskSize(s.diskFree!)} free on this disk</Show>
-          </p>
+                    </li>
+                  );
+                }}
+              </For>
+            </ul>
+            <p class="field-hint" data-item="voice.models#sizes">
+              {models().filter((m) => m.state === "ready").length === 1 ? "1 model" : `${models().filter((m) => m.state === "ready").length} models`} ·{" "}
+              {diskSize(models().filter((m) => m.state === "ready").reduce((n, m) => n + m.bytes, 0))} on disk
+              <Show when={s.diskFree !== undefined}> · {diskSize(s.diskFree!)} free on this disk</Show>
+            </p>
+          </div>
         </Show>
       </div>
     );
@@ -1568,7 +1553,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       const d = s.device ?? device();
       return `${d.label}${d.app ? " (app)" : ""}`;
     };
-    const others = () => (s?.devices ?? []).filter((d) => d.id !== myId() && d.calibrated.length > 0);
     const calibrated = () => (s?.device?.source !== "default" ? s?.device?.calibration : undefined);
     const job = () => (s.modelJob && !s.modelJob.outcome ? s.modelJob : undefined);
     const runBlocked = (): string | null => {
@@ -1633,304 +1617,330 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       const most = Math.max(0, ...r.rows.map((x) => x.scored));
       return r.rows.filter((x) => x.scored === most && most > 0).sort((a, b) => a.errors - b.errors || a.medianMs - b.medianMs)[0];
     };
+    const running = () => {
+      const r = run();
+      return r && r.phase === "running" ? r : undefined;
+    };
+    const result = () => {
+      const r = run();
+      return r && !running() && r.id !== calHidden() ? r : undefined;
+    };
+    const title = () => <span data-item="voice.device-settings#this-device">This device: {label()}</span>;
+
+    /** At rest: what this device uses, and what to do about it. */
+    const Rest = (): JSX.Element => (
+      <StatusPanel
+        icon="sliders"
+        title={title()}
+        meta={<span data-item={active() && !active()!.tunable ? "voice.device-settings#parakeet" : undefined}>{summary()}</span>}
+        actions={
+          <Show when={cal()}>
+            <Show when={enough()}>
+              <ButtonRow action={drawn(findBestRunBinding())} label={runLabelOf(s)} title={runBlocked() ?? undefined} look="primary" />
+            </Show>
+            <button type="button" class="button" data-local="Calibrate" data-item="voice.calibrate" aria-describedby={described()} disabled={off(why())} title={why() ?? undefined} onClick={() => !why() && openCalibration()}>
+              <Icon name="mic" small />
+              {(active() && !active()!.tunable ? parakeetScore() : calibrated() || clips() > 0) ? "Calibrate Again" : "Calibrate This Device"}
+            </button>
+            <Show when={clips() > 0}>
+              <ButtonRow action={drawn(actions["voice.delete-clips"]!)} look="destructive" />
+            </Show>
+          </Show>
+        }
+      >
+        <Show when={cal()}>
+          <Show when={runBlocked()}>
+            {(w) => (
+              <p class="field-hint" data-item="voice.calibrate#busy">
+                {w()}
+              </p>
+            )}
+          </Show>
+          <Show when={!calibrated() && clips() > 0}>
+            <p class="field-hint">
+              {clips()} {clips() === 1 ? "clip" : "clips"} recorded
+            </p>
+          </Show>
+          <Show when={!enough()}>
+            <p class="field-hint" data-item="voice.find-best#needs-clips">
+              At least 4 clips are needed.
+            </p>
+          </Show>
+        </Show>
+      </StatusPanel>
+    );
+
+    /** A run on this host: which setting, how long, the best so far. */
+    const Running = (p: { r: VoiceCalibrationRun }): JSX.Element => (
+      <StatusPanel
+        icon="progress"
+        tone="accent"
+        title={title()}
+        meta={`${p.r.grid === "score" ? `Parakeet has no settings to try. Scoring it on your ${p.r.progress.clips} clips. ` : ""}You can close Settings; the run keeps going on this host.`}
+        actions={
+          <div data-item="voice.find-best#stop">
+            <ButtonRow action={drawn(findBestStopBinding())} label="Stop Calibration" look="quiet" />
+          </div>
+        }
+      >
+        <div class="meter" data-item="voice.find-best#progress">
+          <p class="meter-head">
+            <span class="meter-label">
+              {p.r.grid === "score" ? `Clip ${p.r.progress.clip} of ${p.r.progress.clips}` : `Trying setting ${p.r.progress.setting} of ${p.r.progress.settings} · clip ${p.r.progress.clip} of ${p.r.progress.clips}`}
+            </span>
+            <span class="meter-value">{pct({ done: p.r.progress.done, total: p.r.progress.total })}%</span>
+          </p>
+          <div class="meter-track">
+            <span class="meter-fill" style={{ "--meter-pct": `${pct({ done: p.r.progress.done, total: p.r.progress.total })}%` }} />
+          </div>
+          <Show when={p.r.progress.pausedForDictation || p.r.progress.etaSec !== undefined}>
+            <p class="meter-context">{p.r.progress.pausedForDictation ? "Paused for dictation." : etaSentence(p.r.progress.etaSec!)}</p>
+          </Show>
+        </div>
+        <Show when={p.r.grid !== "score" && bestSoFar(p.r)}>
+          {(b) => (
+            <p class="field-hint" data-item="voice.find-best#best-so-far">
+              Best so far: {percentWer(b().wer)} word error · {perClip(b().medianMs)} per clip.
+            </p>
+          )}
+        </Show>
+      </StatusPanel>
+    );
+
+    /** The recording flow, in the panel's place. */
+    const Recording = (): JSX.Element => (
+      <div data-item={calPhase() === "recording" ? "voice.calibrate#escape" : undefined} onKeyDown={(e) => calKeyDown(e)}>
+        <StatusPanel
+          icon="mic"
+          tone={calPhase() === "recording" ? "accent" : "quiet"}
+          title={eyebrow() ? <span data-item="voice.calibrate#sentence">{eyebrow()}</span> : title()}
+          meta={sentence()?.long ? "Optional. About 35 seconds." : undefined}
+          actions={
+            <button type="button" class="button button-ghost" data-local="Cancel Calibration" data-item="voice.calibrate#cancel" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeCalibration()}>
+              Cancel Calibration
+            </button>
+          }
+        >
+          <Show
+            when={sentence()}
+            fallback={
+              <>
+                <p data-item="voice.find-best#needs-clips">
+                  {enough()
+                    ? `${est().settings} ${est().settings === 1 ? "setting" : "settings"} × ${clips()} clips ≈ ${roughTime(est().sec)} on ${backend()}`
+                    : "At least 4 clips are needed."}
+                </p>
+                <div class="form-actions">
+                  <ButtonRow action={drawn(findBestRunBinding())} label={runLabelOf(s)} title={runBlocked() ?? (enough() ? undefined : "At least 4 clips are needed.")} look="primary" />
+                </div>
+              </>
+            }
+          >
+            {(sn) => {
+              const got = () => calPhase() === "idle" && clipOf(sn().n);
+              return (
+                <>
+                  <p class="voice-sentence">{sn().text}</p>
+                  {/* One line for the time and level, then what came of it, so the buttons stay where they are. */}
+                  <div class="voice-sentence-line">
+                    <Show when={calPhase() === "recording"}>
+                      <span class="cluster" aria-live="off">
+                        <span>Recording {clock(calSec())}</span>
+                        <span class="voice-level" aria-hidden="true">
+                          <span class="voice-level-num text-num">{calLevel()}</span>
+                          <span class="voice-level-track">
+                            <span class="voice-level-fill" style={{ width: `${calLevel()}%` }} />
+                          </span>
+                        </span>
+                      </span>
+                    </Show>
+                    <Show when={calLine() ?? (got() ? `Got ${clipOf(sn().n)!.sec.toFixed(1)} s.` : null)}>
+                      {(l) => (
+                        <span data-item={calLine() === "Didn't catch any speech. Record it again." ? "voice.calibrate#no-speech" : calLine() === "Recording stopped when the app went to the background. Record this sentence again." ? "voice.calibrate#backgrounded" : "voice.calibrate#got"}>
+                          {l()}
+                        </span>
+                      )}
+                    </Show>
+                  </div>
+                  <div class="form-actions">
+                    <Show
+                      when={got()}
+                      fallback={
+                        <div class="voice-record" data-item="voice.calibrate#record">
+                          <ButtonRow action={drawn(recordBinding())} label={calPhase() === "recording" ? "Stop Recording" : "Record Sentence"} icon={calPhase() === "recording" ? "stop" : "mic"} iconSmall look="primary" />
+                        </div>
+                      }
+                    >
+                      <button type="button" class="button button-primary" data-local="Next Sentence" data-item="voice.calibrate#next" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
+                        Next Sentence
+                      </button>
+                      <div data-item="voice.calibrate#record-again">
+                        <ButtonRow action={drawn(recordBinding())} label="Record Again" />
+                      </div>
+                    </Show>
+                    <Show when={calPhase() === "idle" && !clipOf(sn().n)}>
+                      <button type="button" class="button button-ghost" data-local="Skip Sentence" data-item="voice.calibrate#skip" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
+                        Skip Sentence
+                      </button>
+                    </Show>
+                  </div>
+                </>
+              );
+            }}
+          </Show>
+        </StatusPanel>
+      </div>
+    );
+
+    /** The last run's results: what came of it with its one button, then a row for each setting. */
+    const Results = (p: { r: VoiceCalibrationRun }): JSX.Element => (
+      <>
+        <Show when={p.r.phase === "failed"}>
+          <div data-item="voice.find-best#stopped">
+            <Banner
+              tone="error"
+              title={tunableRun() ? `Calibration stopped at setting ${p.r.progress.setting} of ${p.r.progress.settings}.` : `Scoring stopped at clip ${p.r.progress.clip} of ${p.r.progress.clips}.`}
+              body={`${(p.r.error ?? "Unknown error").replace(/\.$/, "")}. Your clips are kept; ${tunableRun() ? "Find Best Settings" : "Score This Model"} tries again.`}
+            />
+          </div>
+        </Show>
+        <Show when={p.r.hostBusy}>
+          <div data-item="voice.find-best#host-busy">
+            <Banner tone="warn" title="The host was busy during calibration." body="Timings may be slower than usual; word error isn't affected. Run it again when the host is quiet for truer times." />
+          </div>
+        </Show>
+        <div class="stack-2">
+          <div class="form-list">
+            <Show when={outcome()}>
+              {(o2) => (
+                <div class="form-row form-row-short voice-row-buttons">
+                  <div class="form-row-text">
+                    <span class="form-row-label" data-item="voice.device-settings#saved">
+                      {o2()}
+                    </span>
+                  </div>
+                  <div class="form-row-control">
+                    <Show when={tunableRun() && p.r.phase === "done" && !currentWon() && !reverted() && s.device?.canRevert}>
+                      <ButtonRow action={drawn(actions["voice.device-settings#revert"]!)} icon="undo" iconSmall />
+                    </Show>
+                    <Show when={tunableRun() && p.r.phase === "done" && currentWon()}>
+                      <button type="button" class="button" data-local="Done" data-item="voice.device-settings#done" aria-describedby={described()} disabled={!form.loaded()} onClick={() => setCalHidden(p.r.id)}>
+                        Done
+                      </button>
+                    </Show>
+                  </div>
+                </div>
+              )}
+            </Show>
+            <Show when={shown().length > 0}>
+              <ul class="voice-list" aria-label="Calibration results" data-item="voice.device-settings#results">
+                <For each={shown().map((x) => x.key)}>{(key) => <ResultRow r={p.r} rowKey={key} />}</For>
+                <For each={scores()}>
+                  {(sc) => (
+                    <li class="form-row form-row-short" data-item="voice.device-settings#other-models">
+                      <div class="form-row-text">
+                        <span class="form-row-label">{nameOf(s, sc.model)}</span>
+                        <span class="form-row-hint">{figures(sc)}</span>
+                      </div>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
+          </div>
+          <Show when={shown().length > 0 && tunableRun()}>
+            <p class="field-hint">Sorted by word error, then jargon, then time.</p>
+          </Show>
+          <Show when={p.r.vadSkipped}>
+            {(n) => (
+              <p class="field-hint" data-item="voice.find-best#no-vad">
+                Couldn't get the voice-detection model, so the {n()} settings that use it were skipped.
+              </p>
+            )}
+          </Show>
+        </div>
+      </>
+    );
+    const figures = (x: { wer: number; jargonHits: number; jargonTotal: number; medianMs: number }): string =>
+      `${percentWer(x.wer)} word error · ${x.jargonHits} of ${x.jargonTotal} jargon · ${perClip(x.medianMs)} per clip`;
+
+    /** One setting's result: open, what was read and heard, clip by clip. */
+    const ResultRow = (p: { r: VoiceCalibrationRun; rowKey: string }): JSX.Element => {
+      const key = p.rowKey;
+      const row = () => shown().find((x) => x.key === key)!;
+      const textOf = (n: number) => cal()?.sentences.find((x) => x.n === n)?.text ?? "";
+      const best = () => key === p.r.best && tunableRun();
+      const current = () => row().current && tunableRun();
+      return (
+        <li data-item="voice.device-settings#compare">
+          <OpenRow
+            id={`voice-result-${modelPart(key)}`}
+            label={tunableRun() ? settingsWords(row().settings) : nameOf(s, p.r.model)}
+            tag={
+              <>
+                <Show when={best()}>
+                  <Chip tone="success">Best</Chip>
+                </Show>
+                <Show when={current()}>
+                  <Chip>Current</Chip>
+                </Show>
+              </>
+            }
+            hint={figures(row())}
+            open={compareOpen() === key}
+            onToggle={() => setCompareOpen(compareOpen() === key ? null : key)}
+            end={
+              <Show when={tunableRun() && !row().applied}>
+                <ButtonRow action={drawn(applyAction(key))} size="sm" />
+              </Show>
+            }
+          >
+            <ol class="voice-clips">
+              <For each={row().clips}>
+                {(cl) => (
+                  <li>
+                    <p class="voice-clip-read">Read: {textOf(cl.n)}</p>
+                    <p>
+                      {"Heard: "}
+                      <For each={wordDiff(textOf(cl.n), cl.heard)}>
+                        {(w) =>
+                          w.op === "same" ? (
+                            <span>{w.word} </span>
+                          ) : w.op === "case" ? (
+                            <span title="Heard in the wrong case">
+                              ~{w.word}{" "}
+                            </span>
+                          ) : w.op === "missed" ? (
+                            <del class="voice-diff-missed">−{w.word} </del>
+                          ) : (
+                            <ins class="voice-diff-extra">+{w.word} </ins>
+                          )
+                        }
+                      </For>
+                    </p>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </OpenRow>
+        </li>
+      );
+    };
+
     return (
-      <div class="voice-device-root" data-item="voice.device-settings" aria-labelledby="voice-device-settings-label" aria-busy={rowBusy(field)}>
+      <div data-item="voice.device-settings" aria-labelledby="voice-device-settings-label" aria-busy={rowBusy(field)}>
         <span class="field-label visually-hidden" id="voice-device-settings-label">
           This device's settings
         </span>
         <Show when={show()}>
-          <p class="settings-intro" data-item="voice.device-settings#this-device">
-            This device: {label()}
-          </p>
-          <Show when={cal()} fallback={<p class="settings-intro">{summary()}</p>}>
-            {(c) => (
-              <>
-                <Show when={calOpen() === null}>
-                  <Show
-                    when={run() && run()!.phase === "running" ? run() : undefined}
-                    fallback={
-                      <>
-                        <p class="settings-intro" data-item={active() && !active()!.tunable ? "voice.device-settings#parakeet" : undefined}>
-                          {summary()}
-                        </p>
-                        <Show when={runBlocked()}>
-                          {(w) => (
-                            <p class="field-hint" data-item="voice.calibrate#busy">
-                              {w()}
-                            </p>
-                          )}
-                        </Show>
-                        <Show when={calibrated() || clips() > 0 || (active() && !active()!.tunable && parakeetScore())}>
-                          <p class="voice-caption">
-                            {calibrated()
-                              ? `${calibrated()!.clips} clips · ${percentWer(calibrated()!.wer)} word error · ${perClip(calibrated()!.medianMs)} per clip`
-                              : `${clips()} ${clips() === 1 ? "clip" : "clips"} recorded`}
-                          </p>
-                        </Show>
-                        <div class="voice-actions">
-                          <Show when={enough()}>
-                            <ButtonRow action={drawn(findBestRunBinding())} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? undefined} />
-                          </Show>
-                          <button type="button" class="button" data-local="Calibrate" data-item="voice.calibrate" aria-describedby={described()} disabled={off(why())} title={why() ?? undefined} onClick={() => !why() && openCalibration()}>
-                            <Icon name="mic" small />
-                            {(active() && !active()!.tunable ? parakeetScore() : calibrated() || clips() > 0) ? "Calibrate Again" : "Calibrate This Device"}
-                          </button>
-                          <Show when={!enough()}>
-                            <span class="field-hint" data-item="voice.find-best#needs-clips">
-                              At least 4 clips are needed.
-                            </span>
-                          </Show>
-                        </div>
-                        <Show when={run() && run()!.id !== calHidden() && run()}>
-                          {(r) => (
-                            <>
-                              <Show when={r().phase === "failed"}>
-                                <div data-item="voice.find-best#stopped">
-                                  <Banner
-                                    tone="error"
-                                    title={tunableRun() ? `Calibration stopped at setting ${r().progress.setting} of ${r().progress.settings}.` : `Scoring stopped at clip ${r().progress.clip} of ${r().progress.clips}.`}
-                                    body={`${(r().error ?? "Unknown error").replace(/\.$/, "")}. Your clips are kept; ${tunableRun() ? "Find Best Settings" : "Score This Model"} tries again.`}
-                                  />
-                                </div>
-                              </Show>
-                              <Show when={r().hostBusy}>
-                                <div data-item="voice.find-best#host-busy">
-                                  <Banner tone="warn" title="The host was busy during calibration." body="Timings may be slower than usual; word error isn't affected. Run it again when the host is quiet for truer times." />
-                                </div>
-                              </Show>
-                              <Show when={outcome()}>
-                                {(o2) => (
-                                  <p class="voice-cal-outcome" data-item="voice.device-settings#saved">
-                                    {o2()}
-                                  </p>
-                                )}
-                              </Show>
-                              <Show when={tunableRun() && r().phase === "done" && !currentWon() && !reverted() && s?.device?.canRevert}>
-                                <div class="voice-actions">
-                                  <ButtonRow action={drawn(actions["voice.device-settings#revert"]!)} icon="undo" iconSmall />
-                                </div>
-                              </Show>
-                              <Show when={tunableRun() && r().phase === "done" && currentWon()}>
-                                <div class="voice-actions">
-                                  <button type="button" class="button" data-local="Done" data-item="voice.device-settings#done" aria-describedby={described()} disabled={!form.loaded()} onClick={() => setCalHidden(r().id)}>
-                                    Done
-                                  </button>
-                                </div>
-                              </Show>
-                              <Show when={r().vadSkipped}>
-                                {(n) => (
-                                  <p class="voice-caption" data-item="voice.find-best#no-vad">
-                                    Couldn't get the voice-detection model, so the {n()} settings that use it were skipped.
-                                  </p>
-                                )}
-                              </Show>
-                              <Show when={shown().length > 0}>
-                                <Show when={tunableRun()}>
-                                  <p class="voice-caption">Sorted by word error, then jargon, then time.</p>
-                                </Show>
-                                <ul class="list voice-results" aria-label="Calibration results" data-item="voice.device-settings#results">
-                                  <For each={shown().map((x) => x.key)}>
-                                    {(key) => {
-                                      const row = () => shown().find((x) => x.key === key)!;
-                                      const textOf = (n: number) => c().sentences.find((x) => x.n === n)?.text ?? "";
-                                      const tunable = () => tunableRun();
-                                      return (
-                                        <li class="list-row voice-result">
-                                          <div class="list-main">
-                                            <button type="button" class="voice-result-toggle" data-local="Compare Row" data-item="voice.device-settings#compare" aria-expanded={compareOpen() === key ? "true" : "false"} onClick={() => setCompareOpen(compareOpen() === key ? null : key)}>
-                                              <Icon name={compareOpen() === key ? "chevron-down" : "chevron-right"} small />
-                                              <span class="voice-result-name">{tunable() ? settingsWords(row().settings) : s ? nameOf(s, r().model) : r().model}</span>
-                                            </button>
-                                            <p class="voice-result-tags">
-                                              <Show when={key === r().best && tunable()}>
-                                                <Chip tone="success">Best</Chip>
-                                              </Show>
-                                              <Show when={row().current && tunable()}>
-                                                <Chip>Current</Chip>
-                                              </Show>
-                                            </p>
-                                            <p class="voice-model-meta">
-                                              {percentWer(row().wer)} word error · {row().jargonHits} of {row().jargonTotal} jargon · {perClip(row().medianMs)} per clip
-                                            </p>
-                                            <Show when={compareOpen() === key}>
-                                              <ol class="voice-result-clips">
-                                                <For each={row().clips}>
-                                                  {(cl) => (
-                                                    <li class="voice-result-clip">
-                                                      <p class="voice-result-ref">Read: {textOf(cl.n)}</p>
-                                                      <p class="voice-diff">
-                                                        {"Heard: "}
-                                                        <For each={wordDiff(textOf(cl.n), cl.heard)}>
-                                                          {(w) =>
-                                                            w.op === "same" ? (
-                                                              <span>{w.word} </span>
-                                                            ) : w.op === "case" ? (
-                                                              <span class="voice-diff-case" title="Heard in the wrong case">
-                                                                ~{w.word}{" "}
-                                                              </span>
-                                                            ) : w.op === "missed" ? (
-                                                              <del class="voice-diff-missed">−{w.word} </del>
-                                                            ) : (
-                                                              <ins class="voice-diff-extra">+{w.word} </ins>
-                                                            )
-                                                          }
-                                                        </For>
-                                                      </p>
-                                                    </li>
-                                                  )}
-                                                </For>
-                                              </ol>
-                                            </Show>
-                                          </div>
-                                          <Show when={tunable() && !row().applied}>
-                                            <div class="voice-model-actions">
-                                              <ButtonRow action={drawn(applyAction(key))} size="sm" />
-                                            </div>
-                                          </Show>
-                                        </li>
-                                      );
-                                    }}
-                                  </For>
-                                  <For each={scores()}>
-                                    {(sc) => (
-                                      <li class="list-row voice-result" data-item="voice.device-settings#other-models">
-                                        <div class="list-main">
-                                          <p class="voice-model-name">{s ? nameOf(s, sc.model) : sc.model}</p>
-                                          <p class="voice-model-meta">
-                                            {percentWer(sc.wer)} word error · {sc.jargonHits} of {sc.jargonTotal} jargon · {perClip(sc.medianMs)} per clip
-                                          </p>
-                                        </div>
-                                      </li>
-                                    )}
-                                  </For>
-                                </ul>
-                              </Show>
-                            </>
-                          )}
-                        </Show>
-                        <Show when={clips() > 0}>
-                          <div class="voice-actions">
-                            <ButtonRow action={drawn(actions["voice.delete-clips"]!)} look="destructive" />
-                          </div>
-                        </Show>
-                      </>
-                    }
-                  >
-                    {(r) => (
-                      <div class="voice-cal-flow" data-item={calPhase() === "recording" ? "voice.calibrate#escape" : undefined}>
-                        <Show when={r().grid === "score"}>
-                          <p class="settings-intro">Parakeet has no settings to try. Scoring it on your {r().progress.clips} clips.</p>
-                        </Show>
-                        <div class="meter" data-item="voice.find-best#progress">
-                          <p class="meter-head">
-                            <span class="meter-label">
-                              {r().grid === "score" ? `Clip ${r().progress.clip} of ${r().progress.clips}` : `Trying setting ${r().progress.setting} of ${r().progress.settings} · clip ${r().progress.clip} of ${r().progress.clips}`}
-                            </span>
-                            <span class="meter-value">{pct({ done: r().progress.done, total: r().progress.total })}%</span>
-                          </p>
-                          <div class="meter-track">
-                            <span class="meter-fill" style={{ "--meter-pct": `${pct({ done: r().progress.done, total: r().progress.total })}%` }} />
-                          </div>
-                          <Show when={r().progress.pausedForDictation || r().progress.etaSec !== undefined}>
-                            <p class="meter-context">{r().progress.pausedForDictation ? "Paused for dictation." : etaSentence(r().progress.etaSec!)}</p>
-                          </Show>
-                        </div>
-                        <Show when={r().grid !== "score" && bestSoFar(r())}>
-                          {(b) => (
-                            <p class="settings-intro" data-item="voice.find-best#best-so-far">
-                              Best so far: {percentWer(b().wer)} word error · {perClip(b().medianMs)} per clip.
-                            </p>
-                          )}
-                        </Show>
-                        <p class="settings-intro">You can close Settings; the run keeps going on this host.</p>
-                        <div class="voice-actions">
-                          <div data-item="voice.find-best#stop">
-                            <ButtonRow action={drawn(findBestStopBinding())} label="Stop Calibration" look="quiet" />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </Show>
-                </Show>
-                <Show when={calOpen() !== null}>
-                  <div class="voice-cal-flow" data-item={calPhase() === "recording" ? "voice.calibrate#escape" : undefined} onKeyDown={(e) => calKeyDown(e)}>
-                    <div class="voice-cal-flow-head">
-                      <span class="text-eyebrow" data-item="voice.calibrate#sentence">
-                        {eyebrow()}
-                      </span>
-                      <button type="button" class="button button-sm button-ghost" data-local="Cancel Calibration" data-item="voice.calibrate#cancel" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeCalibration()}>
-                        Cancel Calibration
-                      </button>
-                    </div>
-                    <Show
-                      when={sentence()}
-                      fallback={
-                        <>
-                          <p class="settings-intro" data-item="voice.find-best#needs-clips">
-                            {enough()
-                              ? `${est().settings} ${est().settings === 1 ? "setting" : "settings"} × ${clips()} clips ≈ ${roughTime(est().sec)} on ${backend()}`
-                              : "At least 4 clips are needed."}
-                          </p>
-                          <div class="voice-actions">
-                            <ButtonRow action={drawn(findBestRunBinding())} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? (enough() ? undefined : "At least 4 clips are needed.")} />
-                          </div>
-                        </>
-                      }
-                    >
-                      {(sn) => (
-                        <>
-                          <p class="voice-cal-sentence">{sn().text}</p>
-                          <Show when={sn().long}>
-                            <p class="settings-intro">Optional. About 35 seconds.</p>
-                          </Show>
-                          <Show when={calPhase() === "recording"}>
-                            <div class="voice-cal-recording" aria-live="off">
-                              <span>Recording {clock(calSec())}</span>
-                              <span class="voice-level" aria-hidden="true">
-                                <span class="voice-level-num text-num">{calLevel()}</span>
-                                <span class="voice-level-track">
-                                  <span class="voice-level-fill" style={{ width: `${calLevel()}%` }} />
-                                </span>
-                              </span>
-                            </div>
-                          </Show>
-                          <Show when={calLine() ?? (calPhase() === "idle" && clipOf(sn().n) ? `Got ${clipOf(sn().n)!.sec.toFixed(1)} s.` : null)}>
-                            {(l) => (
-                              <p class="voice-test-result" data-item={calLine() === "Didn't catch any speech. Record it again." ? "voice.calibrate#no-speech" : calLine() === "Recording stopped when the app went to the background. Record this sentence again." ? "voice.calibrate#backgrounded" : "voice.calibrate#got"}>
-                                {l()}
-                              </p>
-                            )}
-                          </Show>
-                          <div class="voice-actions">
-                            <Show
-                              when={calPhase() === "idle" && clipOf(sn().n)}
-                              fallback={
-                                <div data-item="voice.calibrate#record">
-                                  <ButtonRow action={drawn(recordBinding())} label={calPhase() === "recording" ? "Stop Recording" : "Record Sentence"} />
-                                </div>
-                              }
-                            >
-                              <button type="button" class="button button-primary" data-local="Next Sentence" data-item="voice.calibrate#next" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
-                                Next Sentence
-                              </button>
-                              <div data-item="voice.calibrate#record-again">
-                                <ButtonRow action={drawn(recordBinding())} label="Record Again" />
-                              </div>
-                            </Show>
-                            <Show when={calPhase() === "idle" && !clipOf(sn().n)}>
-                              <button type="button" class="button button-ghost" data-local="Skip Sentence" data-item="voice.calibrate#skip" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
-                                Skip Sentence
-                              </button>
-                            </Show>
-                          </div>
-                        </>
-                      )}
-                    </Show>
-                  </div>
-                </Show>
-              </>
-            )}
-          </Show>
+          <div class="form-stack">
+            <Show when={calOpen() === null || !cal()} fallback={<Recording />}>
+              <Show when={running()} fallback={<Rest />}>
+                {(r) => <Running r={r()} />}
+              </Show>
+              <Show when={result()}>{(r) => <Results r={r()} />}</Show>
+            </Show>
+          </div>
         </Show>
       </div>
     );
@@ -1943,18 +1953,18 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const labelOf = (d: { label: string; app: boolean }) => `${d.label}${d.app ? " (app)" : ""}`;
     return (
       <div data-item="voice.device-settings#other-devices">
-        <Show when={others().length > 0} fallback={<p class="settings-intro">No other device has calibrated settings on this host.</p>}>
-          <ul class="list voice-devices" aria-label="Other devices">
+        <Show when={others().length > 0} fallback={<p class="form-empty">No other device has calibrated settings on this host.</p>}>
+          <ul class="form-list voice-list" aria-label="Other devices">
             <For each={others()}>
               {(d) => (
-                <li class="list-row">
-                  <div class="list-main">
-                    <p class="voice-model-name">{labelOf(d)}</p>
-                    <p class="voice-model-meta">
+                <li class="form-row form-row-short">
+                  <div class="form-row-text">
+                    <span class="form-row-label">{labelOf(d)}</span>
+                    <span class="form-row-hint">
                       seen {relativeTime(d.lastSeenAt)} · calibrated for {d.calibrated.map((id) => nameOf(s, id)).join(", ")}
-                    </p>
+                    </span>
                   </div>
-                  <div class="voice-model-actions">
+                  <div class="form-row-control">
                     <ButtonRow action={drawn(forgetAction(d.id, labelOf(d)))} name={`Forget ${labelOf(d)}`} look="destructive" />
                   </div>
                 </li>
@@ -1972,7 +1982,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     return (
       <div>
         <Show when={show()}>
-          <div class="voice-actions" data-item="voice.uninstall#open">
+          <div class="form-actions" data-item="voice.uninstall#open">
             <ButtonRow action={drawn(actions["voice.repair"]!)} title="Checks every file again, every model included, and reruns the self-test." />
             <ButtonRow action={drawn(actions["voice.uninstall"]!)} part="open" look="destructive" confirmCopy={{ confirm: "Uninstall" }} />
           </div>

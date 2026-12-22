@@ -73,6 +73,7 @@ import { NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { ChoiceFromRow } from "./form/choice-from";
 import { ButtonRow } from "./form/button-row";
 import { NUMBER_ROW_DRAWER } from "./form/number-row";
+import { Steps } from "./form/steps";
 import { StatusPanel, type StatusTone } from "./form/status-panel";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, CopyButton, trapFocus } from "./ui";
@@ -1155,18 +1156,16 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
               }
             >
               <Show when={running()}>
-                <ol class="settings-updates-steps" role="status" aria-label={now().line} data-item="general.upgrade#progress">
-                  <For each={STEPS}>
-                    {(x, i) => {
-                      const at = () => STEPS.findIndex((y) => y.step === st().job?.step);
-                      return (
-                        <li classList={{ done: i() < at(), now: i() === at() }} aria-current={i() === at() ? "step" : undefined}>
-                          {x.label}
-                        </li>
-                      );
-                    }}
-                  </For>
-                </ol>
+                <Steps
+                  across
+                  live
+                  label={now().line}
+                  mark="general.upgrade#progress"
+                  steps={STEPS.map((x, i) => {
+                    const at = STEPS.findIndex((y) => y.step === st().job?.step);
+                    return { id: x.step, label: x.label, state: i < at ? "done" : i === at ? "running" : "pending" };
+                  })}
+                />
               </Show>
               <Show when={withdrawn()}>
                 {(w) => (

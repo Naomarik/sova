@@ -252,7 +252,6 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   { file: "src/lib/voice-screen.tsx", name: "Copy Path", why: "Copy Path beside a copied model's path copies that path to the clipboard, changing only the view (addition #14; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Calibrate", why: "Calibrate This Device / Calibrate Again opens the recording flow, changing only the view; each recorded sentence uploads through the declared voice.calibrate binding (VOI-053)" },
   { file: "src/lib/voice-screen.tsx", name: "Done", why: "Done dismisses an unchanged calibration result, changing only the view (VOI-075; no declaration, no effects, no find entry)" },
-  { file: "src/lib/voice-screen.tsx", name: "Compare Row", why: "a score row opens or closes its recorded clips' comparison, a read that changes only the view (VOI-077; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Cancel Calibration", why: "Cancel Calibration leaves the recording flow, changing only the view; clips already kept stay (VOI-065; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Next Sentence", why: "Next Sentence moves to the next sentence to read, changing only the view (VOI-062; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Skip Sentence", why: "Skip Sentence moves past a sentence with no clip, changing only the view (VOI-064; no declaration, no effects, no find entry)" },

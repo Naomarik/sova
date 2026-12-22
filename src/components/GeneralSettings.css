@@ -3,24 +3,6 @@
 .settings-modal .form-title > .update-dot { position: static; display: inline-block; margin-inline-start: var(--space-2); vertical-align: middle; box-shadow: none; }
 .settings-updates-version { font-weight: var(--fw-medium); color: var(--color-ink); }
 
-/* An upgrade's steps: a track of five, each with its word under it; what is done and what runs also read from the mark. */
-.settings-updates-steps {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-caption);
-  color: var(--color-ink-muted);
-}
-.settings-updates-steps li { padding-top: var(--space-2); border-top: 3px solid var(--color-border-strong); }
-.settings-updates-steps li::before { content: "○ "; }
-.settings-updates-steps li.done { color: var(--color-ink-2); border-color: var(--color-accent); }
-.settings-updates-steps li.done::before { content: "✓ "; }
-.settings-updates-steps li.now { color: var(--color-ink); font-weight: var(--fw-medium); border-color: var(--color-accent); }
-.settings-updates-steps li.now::before { content: "● "; }
-
 .settings-updates-last { display: grid; gap: var(--space-2); }
 .settings-updates-copy { display: flex; align-items: center; gap: var(--space-2); }
 .settings-updates-copy > p { flex: 1; min-width: 0; }
@@ -31,8 +13,6 @@
 
 @container form (width < 480px) {
   .settings-updates-version { flex-basis: 100%; }
-  .settings-updates-steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-  .settings-updates-steps li { padding: 0 0 0 var(--space-3); border-top: 0; border-left: 3px solid var(--color-border-strong); }
 }
 
 /* An editor's list and the lines that belong to them. */

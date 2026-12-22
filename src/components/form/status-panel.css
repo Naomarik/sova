@@ -1,6 +1,6 @@
 /* The status panel's look is the design system's (base.css). These are the kit's own hooks: a ButtonRow's wrappers give
    way, so its button, its question and its error stand in the panel's line as plain ones do. */
-.status-panel-actions > [data-item],
+.status-panel-actions > [data-item]:not(.button),
 .status-panel-actions :is(.row-button, .row-disclosure),
 .status-panel-actions :is(.row-button, .row-disclosure) > .cluster { display: contents; }
 .status-panel-actions .row-button > :is(.confirm, .field-error) { flex: 1 1 100%; order: 1; }

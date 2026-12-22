@@ -1,0 +1,18 @@
+/* Settings kit: named steps with progress (steps.tsx). A ring to do, a filled ring running, a tick done, an alert failed. */
+.form-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.form-step { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2); padding-block: var(--space-1); }
+.form-step-mark { display: inline-flex; box-sizing: border-box; width: 16px; height: 16px; }
+.form-step:is([data-state="pending"], [data-state="running"]) > .form-step-mark { width: 10px; height: 10px; margin: 3px; border: 2px solid var(--color-border-strong); border-radius: var(--r-full); }
+.form-step[data-state="running"] > .form-step-mark { border-color: var(--color-accent); background: var(--color-accent); }
+.form-step:is([data-state="done"], [data-state="skipped"]) > .form-step-mark { color: var(--status-success); }
+.form-step[data-state="failed"] > :is(.form-step-mark, .form-step-state) { color: var(--status-error); }
+.form-step[data-state="pending"] > .form-step-label { color: var(--color-ink-muted); }
+.form-step[data-state="running"] > .form-step-label { font-weight: var(--fw-medium); }
+.form-step-state { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.form-step-detail { grid-column: 2 / -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+
+@container form (width >= 480px) {
+  .form-steps-across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .form-steps-across > .form-step { padding: var(--space-2) 0 0; border-top: 3px solid var(--color-border-strong); font-size: var(--fs-caption); }
+  .form-steps-across > .form-step:is([data-state="done"], [data-state="running"]) { border-color: var(--color-accent); }
+}

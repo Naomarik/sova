@@ -8,8 +8,10 @@
 }
 .settings-modal .stored-in code { font-family: var(--font-mono); font-size: inherit; color: var(--color-ink-2); }
 /* Inline, so it follows the last word at every width, whether the path wraps or not, and starts on the text's edge when
-   it wraps itself; it adds no height to its line. */
-.settings-modal .stored-in > span { margin-inline-end: var(--space-2); }
+   it wraps itself; it adds no height to its line. The gap before it is the space between them, which takes no room at the
+   end of a line, so the full stop is never pushed off the path's line. */
+.settings-modal .stored-in { word-spacing: var(--space-2); }
+.settings-modal .stored-in > * { word-spacing: normal; }
 .settings-modal .stored-in > .button {
   vertical-align: middle;
   margin-block: calc((1lh - var(--tap-min)) / 2);

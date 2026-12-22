@@ -155,7 +155,7 @@ export const FORM = {
     ['.form-number / .input-num', 'A number\'s line and its box', 'Box 7.5rem'],
     ['.form-actions', 'Buttons under a block', 'Left edge, `--space-2` apart, wraps'],
     ['.form-empty', 'One muted line where a list would be', 'No box'],
-    ['.choices / .choice / .choice-text / .choice-title / .choice-desc', 'Choice cards', '`--space-2` apart'],
+    ['.choices / .choice / .choice-text / .choice-title / .choice-tags / .choice-desc', 'Choice cards', '`--space-2` apart'],
     ['.confirm / .confirm-actions / .confirm-options', 'A question in place', 'Bordered, `--space-3` inside'],
   ],
   tokens: [
@@ -196,6 +196,11 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | One of 2 to 5, each needing a sentence | \`.choices\` of \`.choice\` | Not in a list; a block of its own |
 | One of a few in plain words | \`.form-row\` with a select | Never full-width cards |
 | Several of a few | \`.form-row\` with \`.form-checks\` | Box and label, side by side |`],
+    ['Choice cards', `- **Explain every option or none.** Explained, the cards stack at full width. With no explanations they stand side by side, at least 12rem each, and wrap.
+- The whole card is the target. The chosen one has the accent outline, the tint and the dot; hover changes the outline only.
+- A state chip follows the option's title, in \`.choice-tags\`. A line about all the options goes under them.
+- What a choice opens follows directly under the cards.
+- Two or three plain words fit a select as well. Use cards when seeing every option at once helps someone choose.`],
     ['Columns and widths', `**Every control in a list ends on one line, and the wide ones start on one line too.** The control column is \`min(20rem, 56%)\`, set once by \`.form\`. Don't give one row its own columns.
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.

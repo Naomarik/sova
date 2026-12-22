@@ -27,11 +27,9 @@
 .mcps-tool-list { margin: 0; padding: 0; list-style: none; }
 .mcps-tool { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--row-height); }
 .mcps-tool-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-/* The row names its tool, so the switch's own words ("Use {tool}") are for screen readers. */
 .mcps-tool > .mcps-plain { flex: none; }
-.mcps-tool .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); margin-inline: -2px; }
-.mcps-tool .toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mcps-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.mcps-secret + .mcps-secret { margin-top: var(--space-1); }
 .mcps-secret-name { overflow-wrap: anywhere; }
 .mcps-secret-form { display: flex; flex: 0 1 26rem; align-items: center; gap: var(--space-2); min-width: 0; }
 .mcps-secret-box { flex: 1; }

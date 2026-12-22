@@ -49,12 +49,11 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 .models-provider-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 .models-account { color: var(--color-ink-2); }
 
-/* A cell holds one control, centred under its head, with Changed (or what is wrong) under it. */
+/* A cell holds one control, centred under its head, with Changed (or what is wrong) under it: every control and the name
+   keep to the row's first line, whatever stands under one of them. */
 .models-cell { flex-direction: column; justify-content: center; }
+.models-row:not(.models-heads) { align-items: start; }
 .models-cell > .row-switch { flex-direction: column; justify-content: center; }
-/* The switch's own words are hidden, so its press area is a full target around it, not the switch alone. */
-.models-cell > .row-switch > .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); }
-.models-cell > .row-switch > .toggle > .toggle-text,
 .models-cell :is(.row-why, .field-label, .row-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .models-cell > .row-number,
 .models-cell .input { width: 100%; }
@@ -69,7 +68,7 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 .models-body { padding-bottom: var(--space-2); }
 .models-body[hidden] { display: none; }
 .models-model-row { padding-block: 0; }
-.models-model-name { padding-inline-start: var(--models-indent); overflow-wrap: anywhere; }
+.models-model-name { align-content: center; min-height: var(--tap-min); padding-inline-start: var(--models-indent); overflow-wrap: anywhere; }
 .fireworks-kept { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 .models-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + var(--models-indent)); }
 .models-check-line { min-width: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); overflow-wrap: anywhere; }
@@ -92,5 +91,10 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
   .models-heads > :last-child, .models-model-row > :last-child { display: none; }
   .models-limit { grid-column: 1 / -1; flex-flow: row nowrap; align-items: flex-start; justify-content: flex-end; padding-bottom: var(--space-1); }
   .models-limit > .row-number { width: 7.5rem; }
+  /* The box's own words are hidden, so they keep no place beside it or under it: only Changed, or an error, does. */
+  .settings-modal .models-limit .form-row.form-row-short { padding: 0; }
+  .settings-modal .models-limit .form-row.form-row-short > .form-row-text::before { content: none; }
+  .settings-modal .models-limit .form-row.form-row-short > .form-row-text > :first-child { padding-top: 0; }
+  .settings-modal .models-limit .form-row.form-row-short > .form-row-text:has(.row-changed, .field-error) { padding-top: var(--space-1); }
   .models-limit-word { display: block; line-height: var(--tap-min); }
 }

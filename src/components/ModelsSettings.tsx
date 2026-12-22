@@ -93,7 +93,7 @@ function SwitchCell(props: { field: unknown }) {
   const why = () => (props.field as { disabled(): string | null }).disabled() ?? undefined;
   return (
     <div class="form-row-control models-cell" title={why()}>
-      <SwitchRow field={props.field as never} />
+      <SwitchRow field={props.field as never} copy={{ hideLabel: true }} />
     </div>
   );
 }

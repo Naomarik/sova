@@ -5,7 +5,6 @@
 .search-screen .form-body > .search-local { margin-top: calc(var(--space-4) * -1); border-start-start-radius: 0; border-start-end-radius: 0; }
 /* Nothing is read yet, or the read failed: the page's line or banner says so, and no switch is drawn as if it were set. */
 .search-screen:not(:has(.search-local)) [data-section="overall"] .form-list { display: none; }
-.settings-modal .search-screen:not(:has(.search-local)) [data-section="overall"] > .form-head { position: static; }
 .search-local-line { color: var(--color-ink-2); overflow-wrap: anywhere; }
 
 .search-retry { grid-column: 1 / -1; padding-bottom: var(--space-1); }

@@ -364,7 +364,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                         </Show>
                       </span>
                       <fieldset class="mcps-plain form-row-control" disabled={busy() || undefined}>
-                        <SwitchRow field={props.p.part("mcp-servers.tools", toolPart(r().id, t.name))} />
+                        <SwitchRow field={props.p.part("mcp-servers.tools", toolPart(r().id, t.name))} copy={{ hideLabel: true }} />
                       </fieldset>
                     </li>
                   )}
@@ -441,7 +441,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                 name={`Remove ${r().name}`}
                 look={refused()?.why === "reserved" ? undefined : "quiet"}
                 size="sm"
-                confirmCopy={{ confirm: "Remove", cancel: "Keep", parts: { question: "confirm", yes: "confirm-button", cancel: "keep" } }}
+                confirmCopy={{ confirm: "Remove", cancel: "Keep", look: "destructive", parts: { question: "confirm", yes: "confirm-button", cancel: "keep" } }}
               />
             </Show>
           </div>

@@ -10,6 +10,8 @@
 //   did not carry).
 // - Finding "add server" or "add extension" puts focus on that button: it stands in its list's heading, while the
 //   setting the find box names is a form that isn't drawn until the button is pressed.
+// - An extension's Remove question stands in Remove's place, and focus goes in and back out with it.
+// - On a phone, a closed server's button never stands on its name or its state.
 // In the "forms" group.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -188,5 +190,38 @@ test("finding Add Server or Add Extension puts focus on the button itself", { sk
     await page.locator(".settings-find-option").first().waitFor({ timeout: 10_000 });
     await page.keyboard.press("Enter");
     await until(`${button} has focus`, () => page.evaluate(([id, name]) => document.activeElement?.tagName === "BUTTON" && document.activeElement.textContent?.trim() === name && !!document.activeElement.closest(`#settings-panel-${id}`), [screen, button] as const), 10_000);
+  }
+});
+
+test("an extension's Remove question takes Remove's place: focus goes to Keep, and back to Remove when it is kept", { skip, timeout: 60_000 }, async () => {
+  const list = "**/api/extensions/installed";
+  await page.route(list, (r) => r.fulfill({ json: { rows: [{ key: "notes", id: "notes", title: "Notes", folder: "/x/notes", state: "off", on: false }], others: [], has: "1.22", home: "/x" } }));
+  try {
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/extensions`);
+    const remove = page.locator('[data-item="extensions.remove"] > .cluster > button');
+    await remove.waitFor({ timeout: 20_000 });
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim());
+    await until("focus on Keep", async () => (await focused()) === "Keep", 5_000);
+    assert.equal(await remove.isVisible(), false, "the button that asked is still beside its question");
+    await page.keyboard.press("Enter");
+    await until("focus back on Remove", async () => (await focused()) === "Remove" && (await page.locator(".exts-card .confirm").count()) === 0, 5_000);
+  } finally {
+    await page.unroute(list);
+  }
+});
+
+test("on a phone a closed server's button and switch stand under its words, never on them", { skip, timeout: 60_000 }, async () => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  try {
+    await openPage();
+    const row = card("notes").locator(".open-row-head");
+    await row.locator(".form-row-end button").first().waitFor();
+    const [words, end] = await Promise.all([row.locator(".form-row-text > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom)), row.locator(".form-row-end").evaluate((e) => e.getBoundingClientRect().top)]);
+    assert.ok(Math.max(...words) <= end, `the words end at ${Math.max(...words)}, the button starts at ${end}`);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
   }
 });

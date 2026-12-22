@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch, type JSX } from "solid-js";
+import { createEffect, For, Match, Show, Switch, type JSX } from "solid-js";
 import type { ExtensionAsks, ExtensionReview, ExtensionRow } from "../../shared/extension-loader";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
 import { onPart, trustPart } from "../lib/extensions-parts";
@@ -66,6 +66,20 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
   const actions = () => rowActions(r().state, r());
   const busy = () => reading() || ui().busy === true;
 
+  // The question stands in Remove's place: Remove goes while it is asked, focus moves to Keep, and comes back to Remove
+  // once it is answered, unless the person has gone elsewhere.
+  let opener: HTMLSpanElement | undefined;
+  let keep: HTMLButtonElement | undefined;
+  createEffect((asked: boolean) => {
+    const asks = ui().confirm === true;
+    if (asks !== asked)
+      queueMicrotask(() => {
+        const at = document.activeElement;
+        if (asks ? opener?.contains(at) : opener?.isConnected && (at === null || at === document.body)) (asks ? keep : opener!.querySelector("button"))?.focus({ preventScroll: true });
+      });
+    return asks;
+  }, false);
+
   return (
     <article class="exts-card" data-item="extensions.installed#row" aria-label={r().title}>
       <div class="exts-card-head">
@@ -89,7 +103,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         {/* Its label ("Turn on {title}") is for screen readers: the row already names the extension. */}
         <Show when={r().on !== undefined && !props.through}>
           <div class="form-row-control exts-card-on" data-item="extensions.installed">
-            <SwitchRow field={props.part("extensions.installed", onPart(r()))} />
+            <SwitchRow field={props.part("extensions.installed", onPart(r()))} copy={{ hideLabel: true }} />
           </div>
         </Show>
       </div>
@@ -102,7 +116,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         </div>
       </Show>
       <Show when={!props.through && actions().length}>
-        <div class="form-actions">
+        <div class="form-actions" style={{ display: ui().confirm && actions().length === 1 ? "none" : undefined }}>
           <For each={actions()}>
             {(a) => (
               <Switch>
@@ -126,7 +140,9 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
                 </Match>
                 <Match when={a === "remove"}>
                   {/* Quiet beside other buttons; alone, a quiet button would float at an indent. */}
-                  <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} look={actions().length > 1 ? "quiet" : undefined} size="sm" />
+                  <span ref={opener} style={{ display: ui().confirm ? "none" : "contents" }}>
+                    <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} look={actions().length > 1 ? "quiet" : undefined} size="sm" />
+                  </span>
                 </Match>
               </Switch>
             )}
@@ -145,7 +161,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
           />
           <div class="confirm-actions">
             <ButtonRow action={props.source.confirmRemoveButton(key())} name={`Remove ${r().title}`} look="destructive" />
-            <button type="button" class="button button-ghost" data-local="Keep" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
+            <button ref={keep} type="button" class="button button-ghost" data-local="Keep" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
               Keep
             </button>
           </div>

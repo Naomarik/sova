@@ -1775,7 +1775,8 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
    value people come to read, has the rest. The box around them is asked, never the form: a list may be narrow in a
    wide panel. */
 :is(.form-row-control, fieldset):has(> .form-picks) { container: form-picks / inline-size; }
-.form-picks { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 9rem; gap: var(--space-2); width: 100%; min-width: 0; }
+.form-picks { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 9rem; gap: var(--space-2); min-width: 0; }
+.form-row-control > .form-picks { flex: 1 1 100%; }
 .form-picks > .field { gap: var(--space-1); min-width: 0; }
 :is(.form-picks, .form-table-row) > .field > .field-label { font-weight: var(--fw-medium); color: var(--color-ink-2); }
 .form-picks .select { width: 100%; text-overflow: ellipsis; }

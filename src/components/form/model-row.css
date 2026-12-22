@@ -27,7 +27,7 @@
 .settings-modal .form-list .row-model:not([data-compact]) > :not(.form-switch, .form-row, .visually-hidden) { margin: 0 var(--space-3) var(--space-2); }
 .settings-modal .form-list .row-model:not([data-compact]) > :is(legend.field-label, .row-changed) { margin-top: var(--space-2); }
 .settings-modal .form-list .row-model:not([data-compact]) > .row-changed { margin-inline-start: 0; }
-.settings-modal .form-list .row-model[data-picker="line"]:not([data-compact]) > .picker-grid { width: auto; margin-bottom: var(--space-3); }
+.settings-modal .form-list .row-model[data-picker="line"]:not([data-compact]) > .picker-grid { margin-bottom: var(--space-3); }
 .settings-modal .form-list .row-model[data-picker="rows"] > .picker-grid { margin: 0; }
 .settings-modal .form-list .row-model > .form-row.row-none ~ .picker-grid { margin-top: var(--space-1); }
 
@@ -36,6 +36,7 @@
 .settings-modal .row-model-thinking > * + *,
 .settings-modal .row-model[data-picker="rows"] .picker-grid > .form-row + .form-row { border-top: var(--stroke-thin) solid var(--color-border); }
 
-/* Under a name of their own ("Primary", a Fallback switch) they are its parts: ordinary text, no line between. */
-.settings-modal .row-model[data-picker="rows"]:has(> :is(legend.field-label, .form-switch)) .picker-grid > .form-row { border-top: 0; }
-.settings-modal .row-model[data-picker="rows"]:has(> :is(legend.field-label, .form-switch)) .picker-grid .field-label { font-weight: var(--fw-regular); }
+/* Under a name of their own ("Primary"; a Fallback switch, in the row or just before it) they are its parts: ordinary
+   text, no line between. */
+.settings-modal :is(.row-model:has(> :is(legend.field-label, .form-switch)), .form-switch ~ .row-model)[data-picker="rows"] .picker-grid > .form-row { border-top: 0; }
+.settings-modal :is(.row-model:has(> :is(legend.field-label, .form-switch)), .form-switch ~ .row-model)[data-picker="rows"] .picker-grid .field-label { font-weight: var(--fw-regular); }

@@ -32,6 +32,8 @@ export const PAGE = {
     },
     {
       id: "server-details",
+      title: "Servers",
+      end: "add-button",
       items: [
         { view: "empty", parts: ["frame:mcp-servers#empty"] },
         {

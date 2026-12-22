@@ -1,79 +1,90 @@
-/* Settings → MCP Servers: the inline Add/Edit form and the server cards (design J's item cards). */
-.mcps-add-edit { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.mcps-add-head { display: flex; justify-content: flex-end; }
-.mcps-form { border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.mcps-form-title { margin: 0; font-size: var(--fs-heading-s); font-weight: var(--fw-semibold); line-height: var(--lh-heading-s); color: var(--color-ink); overflow-wrap: anywhere; }
-.mcps-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.mcps-tab { min-height: var(--tap-min); padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--r-md); background: var(--color-surface); color: var(--color-ink-2); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
-.mcps-tab-on { border-color: var(--color-accent); color: var(--color-ink); background: var(--color-accent-tint); font-weight: var(--fw-medium); }
-.mcps-tab:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.mcps-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.mcps-form-actions { justify-content: flex-end; flex-wrap: wrap; }
-.mcps-result { border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.mcps-result-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.mcps-cards { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.mcps-empty { margin-top: var(--space-2); }
-.mcps-card { display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-3); min-width: 0; }
-.mcps-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
-.mcps-row-open { flex: 1 1 12rem; min-width: 0; min-height: var(--tap-min); display: flex; align-items: center; gap: var(--space-2); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.mcps-row-open:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
-.mcps-twist-open { transform: rotate(90deg); }
-.mcps-card-title { min-width: 0; display: flex; flex-direction: column; }
-.mcps-card-name { color: var(--color-ink); font-size: var(--fs-heading-s); font-weight: var(--fw-semibold); line-height: var(--lh-heading-s); overflow-wrap: anywhere; }
-.mcps-card-facts { font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.mcps-chip { flex: none; }
-.mcps-card-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.mcps-card-switch { display: flex; align-items: center; min-width: 0; }
-.mcps-card-switch .row-switch { padding: 0; border: 0; background: none; min-height: var(--tap-min); }
-.mcps-card-switch .toggle-title { font-size: var(--fs-caption); }
-.mcps-details-toggle { display: inline-flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
-.mcps-note { margin: 0; }
-.mcps-body { display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--color-border); padding-top: var(--space-3); min-width: 0; }
-.mcps-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.mcps-heading { margin: 0; font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
-.mcps-line { margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
-.mcps-runs { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.mcps-runs > div { display: flex; gap: var(--space-2); min-width: 0; }
-.mcps-runs dt { flex: none; width: 5rem; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.mcps-runs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.mcps-tool-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.mcps-tool { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-height: var(--row-height); border-top: 1px solid var(--color-border); min-width: 0; }
-.mcps-tool:first-child { border-top: 0; }
-.mcps-tool-text { min-width: 0; flex: 1 1 10rem; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.mcps-tool .row-switch { padding: 0; border: 0; background: none; min-width: 0; }
-.mcps-plain { border: 0; margin: 0; padding: 0; min-width: 0; }
-.mcps-secret { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: var(--tap-min); min-width: 0; }
-.mcps-secret-name { flex: none; max-width: 100%; overflow-wrap: anywhere; }
-.mcps-secret-form { flex: 1 1 14rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.mcps-secret-form .mcps-plain { flex: 1 1 8rem; min-width: 0; }
-.mcps-secret-form .input { width: 100%; min-width: 0; }
-.mcps-errors { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--r-sm); background: var(--color-sunken); max-height: 12rem; overflow: auto; overflow-wrap: anywhere; }
-.mcps-actions { flex-wrap: wrap; }
-.mcps-confirm { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.mcps-confirm .button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Settings → MCP Servers: one server's row and what it opens to. Lists, rows, buttons, confirms and the form's fields
+   are the shared ones (SettingsDialog.css). */
 
-/* The sign-in dialog, drawn within the card (a part of one server, never a section). */
-.mcps-signin-scrim { position: fixed; inset: 0; background: var(--color-scrim, rgb(0 0 0 / 0.4)); z-index: 52; }
-.mcps-signin-modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-4); z-index: 53; pointer-events: none; }
-.mcps-signin { pointer-events: auto; width: min(100%, 34rem); max-height: calc(100vh - 2 * var(--space-4)); overflow: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.mcps-signin-title { margin: 0; font-size: var(--fs-heading-s); font-weight: var(--fw-semibold); line-height: var(--lh-heading-s); overflow-wrap: anywhere; }
-.mcps-signin-actions { flex-wrap: wrap; justify-content: flex-end; }
+.mcps-plain { min-width: 0; margin: 0; padding: 0; border: 0; }
+
+/* The form's section: no room while it is closed (its editor always draws its host), its place words on the form's own
+   heading line while it is open. */
+[data-section="add-edit"]:has(.mcps-form, .mcps-result) > .sec-head { position: absolute; inset: var(--space-4) 0 auto auto; }
+.settings-modal [data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) { padding: 0; border: 0; }
+[data-section="add-edit"]:not(:has(.mcps-form, .mcps-result)) .sec-scope { display: none; }
+
+/* One server: its name, facts and state, then its next action, its switch and Details, which end on one line in every row. */
+.mcps-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); min-width: 0; }
+.mcps-card p { margin: 0; }
+.mcps-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.mcps-row-open {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mcps-row-open:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
+.mcps-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-width: 0; }
+.mcps-card-name { min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.mcps-card-facts { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.mcps-chip { flex: none; }
+.mcps-card-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-inline-start: auto; }
+.mcps-card-switch .toggle-switch { gap: var(--space-2); }
+.mcps-details-toggle { gap: var(--space-1); padding-inline-end: 0; }
+.mcps-twist-open { transform: rotate(90deg); }
+
+/* Opened: its groups, 16 apart, each a small heading over its lines. */
+.mcps-body { display: flex; flex-direction: column; gap: var(--space-4); padding-block: var(--space-2); }
+.mcps-group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.mcps-group > .set-actions { margin-top: var(--space-2); }
+.mcps-heading { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
+.mcps-line { color: var(--color-ink-2); overflow-wrap: anywhere; }
+.mcps-runs { display: grid; gap: var(--space-1); margin: 0; }
+.mcps-runs > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-2); }
+.mcps-runs dt { color: var(--color-ink-muted); }
+.mcps-runs dd { margin: 0; overflow-wrap: anywhere; }
+.mcps-tool-list { margin: 0; padding: 0; list-style: none; }
+.mcps-tool { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--row-height); }
+.mcps-tool-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+/* The row names its tool, so the switch's own words ("Use {tool}") are for screen readers. */
+.mcps-tool > .mcps-plain { flex: none; }
+.mcps-tool .toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mcps-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.mcps-secret-name { overflow-wrap: anywhere; }
+.mcps-secret-form { display: flex; flex: 0 1 26rem; align-items: center; gap: var(--space-2); min-width: 0; }
+.mcps-secret-box { flex: 1; }
+/* A box with its label over it (the sign-in dialog) or hidden (a secret): the kit's row without its columns. */
+:is(.mcps-secret-box, .mcps-stacked) .set-row { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.mcps-errors { max-height: 12rem; margin: 0; padding: var(--space-2) var(--space-3); overflow: auto; border-radius: var(--r-sm); background: var(--color-sunken); list-style: none; overflow-wrap: anywhere; }
+
+.settings-modal .mcps-ways { grid-template-columns: auto minmax(0, 1fr); }
+.mcps-ways > .set-row-control { justify-content: flex-end; }
+/* The form's ways, and its name's warning under the Name row. */
+.mcps-tab { min-height: var(--control-sm); padding: 0 var(--space-3); border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-md); background: none; color: var(--color-ink-2); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
+.mcps-tab-on { border-color: var(--color-accent); background: var(--color-accent-tint); color: var(--color-ink); font-weight: var(--fw-medium); }
+.mcps-tab:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.mcps-form p { margin: 0; }
+.mcps-field > p { padding: 0 var(--space-3) var(--space-2); }
+.settings-modal .mcps-result { flex-direction: row; align-items: center; gap: var(--space-2); }
+
+/* The sign-in dialog, over Settings' own (50, 51). */
+.mcps-signin-scrim { z-index: 52; }
+.mcps-signin-modal { z-index: 53; }
+.mcps-signin { display: contents; }
+.mcps-signin .mcps-line { margin: 0; }
 
 @media (max-width: 767px) {
-  .mcps-add-head { justify-content: stretch; }
-  .mcps-add-head .button { width: 100%; }
-  .mcps-form-actions .button, .mcps-result .button { width: 100%; }
-  .mcps-card-name { font-size: var(--fs-heading-s); }
-  .mcps-card .button { min-height: var(--tap-min); }
-  .mcps-card-bar { align-items: stretch; }
-  .mcps-card-switch { width: 100%; }
-  .mcps-card-bar > .button { flex: 1 1 auto; }
-  .mcps-details-toggle { margin-inline-start: 0; }
-  .mcps-tool { align-items: stretch; }
-  .mcps-tool .mcps-plain { width: 100%; }
+  .mcps-tab { min-height: var(--tap-min); }
+}
+@container settings-panel (width < 480px) {
+  .settings-modal .mcps-ways { grid-template-columns: minmax(0, 1fr); }
+  .mcps-ways > .set-row-control { justify-content: flex-start; }
+  .mcps-card-bar { flex: 1 1 100%; }
+  .mcps-card-switch { margin-inline-end: auto; order: -1; }
   .mcps-secret-form { flex: 1 1 100%; }
-  .mcps-secret-form .button { min-height: var(--tap-min); }
-  .mcps-signin-modal { padding: var(--space-2); align-items: flex-end; }
-  .mcps-signin { width: 100%; max-height: calc(100vh - 2 * var(--space-2)); }
-  .mcps-signin-actions .button { width: 100%; }
 }

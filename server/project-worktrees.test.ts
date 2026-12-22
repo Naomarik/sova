@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
-import { gitRootStats, readWorktreeRefs, refReadingStats } from "./project-worktrees";
+import { gitRootStats, ownWork, readWorktreeRefs, refReadingStats } from "./project-worktrees";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { commitSpec, cutWorktree, DETACHED, gitRootOf, mergeBack, NO_COMMITS, NOT_GIT, readWorktree, removeWorktree, specSnapshot, worktreeSlug, type GitRoot } from "./project-worktrees";
@@ -73,6 +73,34 @@ describe("a coding session's worktree", () => {
     assert.deepEqual(await readWorktree(cut.worktree, root), { state: "open", merged: false, branch: true, ahead: 0, unmerged: 0, dirty: false, worktree: cut.worktree.path, head: git(root, "rev-parse", cut.worktree.branch) });
     // git refuses (the branch exists): the reason is git's.
     await assert.rejects(cutWorktree(await rootOf(root), root, "Fix it", undefined, "abc123"), /already exists/);
+  });
+
+  test("a branch with no commit of its own is never merged, however far it moved onto its target", async () => {
+    const root = repo();
+    const cut = await cutWorktree(await rootOf(root), root, "Empty", undefined, "e0e0e0");
+    commitIn(root, "others.txt", "someone else's landing\n");
+    // The session merges master into its empty branch: a fast-forward onto someone else's commit.
+    git(cut.worktree.path, "merge", "-q", "master");
+    assert.equal(git(root, "rev-parse", cut.worktree.branch), git(root, "rev-parse", "master"), "the empty branch now sits inside master");
+    const read = await readWorktree(cut.worktree, root);
+    assert.deepEqual([read.state, read.merged, read.ahead, read.unmerged], ["open", false, 0, 0]);
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, root), { merged: false, branch: true });
+    // Its own commit, landed: merged.
+    commitIn(cut.worktree.path, "mine.txt", "mine\n");
+    git(root, "merge", "-q", "--ff-only", cut.worktree.branch);
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, root), { merged: true, branch: true });
+    // No reflog to read: counted as no commits of its own.
+    git(root, "reflog", "expire", "--expire=all", `refs/heads/${cut.worktree.branch}`);
+    commitIn(root, "later.txt", "later\n");
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, root), { merged: false, branch: true });
+  });
+
+  test("only lines that make no commit leave a branch without work of its own", () => {
+    const moves = ["branch: Created from 8e9d5d7", "branch: Reset to master", "reset: moving to HEAD~1", "merge origin/master: Fast-forward", "pull: Fast-forward", "rebase (finish): refs/heads/x onto 1234"];
+    assert.equal(ownWork([]), false, "no reflog");
+    assert.equal(ownWork(moves), false);
+    for (const work of ["commit: Fix it", "commit (amend): Fix it", "commit (merge): Merge branch 'master'", "merge master: Merge made by the 'ort' strategy.", "cherry-pick: Fix", "revert: Revert x", ""])
+      assert.equal(ownWork([...moves, work]), true, JSON.stringify(work));
   });
 
   test("repeated readings follow every ref move, packing and dirt; the folder's return is read again", async () => {

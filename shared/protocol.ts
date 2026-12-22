@@ -64,9 +64,10 @@ export interface SessionSummary {
   originalTitle?: string;
   /** Who set the stored title (server/session-titles.ts, §app.session-list/auto-titles): "user"
       (the UI's rename, and every title stored before provenance existed), "overseer" (its
-      sova_create_session / sova_set_session), or "auto" (Sova named it). Present whenever a title
+      sova_create_session / sova_set_session, or a project's overseer), "agent" (the chat's own agent
+      renamed it, at its user's word), or "auto" (Sova named it). Present whenever a title
       is stored for this session, even one equal to the derived title; absent when none is, and
-      from older servers. "user" and "overseer" are explicit and never renamed automatically. */
+      from older servers. "user", "overseer" and "agent" are explicit and never renamed automatically. */
   titleBy?: SessionTitleBy;
   /** A chat whose name Sova fixes (shared/fixed-names.ts): `title` is that name, whatever its first message,
       an automatic title, a rename, an alias or a pi session name says. "overseer": "Overseer" (current and earlier
@@ -2194,11 +2195,13 @@ export const GROUP_NAME_MAX = 60;
     both read it from here. */
 export const SESSION_TITLE_MAX = 80;
 
-/** Who set a stored session title (SessionSummary.titleBy). */
-export type SessionTitleBy = "user" | "overseer" | "auto";
+/** Who set a stored session title (SessionSummary.titleBy). "agent": the chat's own agent, with its rename
+    tool, in a turn the user's own message started. */
+export type SessionTitleBy = "user" | "overseer" | "agent" | "auto";
 /** What POST /api/sessions/title takes as its optional `source` (absent = "user"). Only Sova's own
-    namer writes "auto", never through that route. */
-export type SessionTitleSource = "user" | "overseer";
+    namer writes "auto", never through that route; "agent" is sent only by Regenerate title's Undo, putting
+    back the name a chat's agent had given (the agent itself renames through its server-hosted tool). */
+export type SessionTitleSource = "user" | "overseer" | "agent";
 
 // POST /api/sessions/auto-title AutoTitleRequest -> AutoTitleResponse (§app.session-list/auto-titles).
 // Names each path's session with the title model from Settings → Summaries → Session titles,

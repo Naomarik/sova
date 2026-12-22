@@ -13,6 +13,8 @@ import { type Redactor, redactingTool, serverRedactor } from "./overseer-redact"
 import { logAction, NOTES_MAX, readNotes, writeNotes } from "./overseer-store";
 import { addTodo, readTodos, removeTodo, TodoError, updateTodo } from "./overseer-todos";
 import { renderTranscript, sessionRef } from "./session-guards";
+import { cleanSessionTitle, SESSION_TITLE_MAX } from "./session-titles";
+import { fixedNameRefusal } from "../shared/fixed-names";
 import { ALREADY_AGREED_PARAM, alignDropRefusal, alreadyAgreedOf, confirmBriefWords, describeCodingMode, overseerStartMode, profileName, startProfileWords, type ModeRequest } from "./project-coding-mode";
 import { profileLine, type JoinedRow } from "./overseer-profiles";
 import { OrgError } from "./org-error";
@@ -113,6 +115,8 @@ export interface PoToolHost {
   /** Every coding session the project started (both kinds), by id: they may run in worktrees outside
       the root; `removed`: the operator removed its worktree. */
   startedCoding(): Map<string, { removed: boolean }>;
+  /** Rename one of the project's sessions in Sova's list, as the overseer's title; null puts its own title back. */
+  renameSession(sessionId: string, title: string | null): void;
   /** Coding sessions it started: their ids and whether each runs now. */
   coding(): { sessionId: string; path: string | null; running: boolean }[];
   /** Every coding session the project started (both kinds) as the project page lists it: who
@@ -179,6 +183,7 @@ const PLAIN_POWER: Record<string, ToolPower> = {
   sova_todo: "operator",
   sova_pipeline: "always",
   sova_previews: "always",
+  sova_rename_session: "always", // a name in Sova's list, recorded as the overseer's (al_1 q5)
   sova_hold: "always", // hold/cancel only (al_3 q2: nothing approves a hold)
   sova_set_state: "operator", // the engine takes it only in the operator's turn
   sova_files: "per-op", // §app.project-overseer/files
@@ -864,6 +869,28 @@ export function projectOverseerTools(host: PoToolHost, redactor: () => Redactor 
           ? ` It now runs ${describeCodingMode(r.modeNow)}${r.profile ? `, ${mode?.profile !== undefined ? "profile" : "subagent profile"} ${r.profile}` : ""}${r.modeApplies === "after-turn" ? " (from after its running turn)" : ""}.`
           : "";
         return { content: text(`${r.queued ? `Queued in ${link(s)} behind its running turn.` : `Sent to ${link(s)}.`}${modeSaid}`), details: { id: s.id, queued: r.queued, ...(mode ? { mode } : {}) } };
+      }),
+    },
+    {
+      name: "sova_rename_session",
+      label: "Rename session",
+      description:
+        `Rename one of the project's coding sessions (or an ordinary session whose folder is inside the project root): the name Sova's lists and its chat show, recorded as yours, which Sova's own namer never replaces. An empty title puts back its own title. Never a gathering session or your own conversation. Keep it a short label: 2–5 words, at most 36 characters reads best; up to ${SESSION_TITLE_MAX} are accepted. Only Sova's name changes: the session's file, its branch and its work are untouched.`,
+      promptSnippet: "rename one of the project's coding sessions",
+      parameters: obj({ session: str(SESSION_PARAM), title: str("The new name, a short label; empty puts back the session's own title.") }, ["session", "title"]),
+      execute: act("sova_rename_session", async (q) => {
+        const id = sessionRef(q.session);
+        const { coding, otherIds } = await scoped();
+        if (otherIds.has(id)) throw new Refusal("That session is not a coding session: its participants see its name. Nothing was renamed.");
+        const s = coding.find((x) => x.id === id);
+        if (!s) throw new Refusal(`No coding session "${String(q.session ?? "").trim()}" in this project: pass an id sova_list_sessions lists.`);
+        if (s.fixedName) throw new Refusal(`${fixedNameRefusal(s.fixedName)} Nothing was renamed.`);
+        const raw = typeof q.title === "string" ? q.title : "";
+        const title = raw.trim() ? cleanSessionTitle(raw) : null;
+        if (raw.trim() && title === null) throw new Refusal(`A title is 1–${SESSION_TITLE_MAX} characters with no control characters. Nothing was renamed.`);
+        host.renameSession(s.id, title);
+        const said = title ? `Renamed ${link(s)} to "${title}".` : `${link(s)} has its own title again.`;
+        return { content: text(said), details: { id: s.id, title, note: title ? `Renamed to "${title}".` : "Its own title again." } };
       }),
     },
     // ---- files people sent (§app.project-overseer/files) ---------------------------------------

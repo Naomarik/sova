@@ -1698,7 +1698,8 @@ same toasts.
 ## §app.session-list/session-titles — Session titles: Sova's own store
 
 **Renaming is Sova's, and only Sova's.** A session's title, set by a rename (the Agents board's `Rename…`,
-§app.insights/team-cards), by the Overseer or by the automatic namer (§app.session-list/auto-titles),
+§app.insights/team-cards), by the Overseer, by the chat's own agent at your word
+(§app.session-list/agent-rename) or by the automatic namer (§app.session-list/auto-titles),
 is stored by session id in
 `~/.pi/agent/sova/session-titles.json`, or for a chat with a home in that home (§app.chat-homes/layout)
 (`POST /api/sessions/title`, `server/session-titles.ts`)
@@ -1714,14 +1715,21 @@ for one, and a title stored for one before is not shown.
 
 **Every stored title says who set it.** The store is version 2: `titles[id]` is either a bare
 string, a title from before provenance existed, or `{title, by, at}` with `by` one of `user`,
-`overseer` or `auto` and `at` the ms epoch it was set. The route takes an optional `source`
-(`user` or `overseer`, anything else is a 400): the UI sends none, so `user`, and the Overseer's
+`overseer`, `agent` or `auto` and `at` the ms epoch it was set. The route takes an optional `source`
+(`user`, `overseer` or `agent`, anything else is a 400): the UI sends none, so `user`, and the Overseer's
 `sova_create_session` and `sova_set_session` send `overseer`, on this host and on a peer (an older
-peer ignores the field and stores a `user` title, which protects it just the same). Nobody but
+peer ignores the field and stores a `user` title, which protects it just the same). A project's
+overseer writes `overseer` too, on the server without the route: its `sova_rename_session` and the
+`title` its `sova_create_session` gives a coding session (§app.project-overseer/tools); a title the
+operator gives a coding session they start stays `user`. `agent` is a
+chat's own agent renaming its chat with its `rename_chat` tool (§app.session-list/agent-rename),
+which writes the store on the server without the route; the route takes `agent` only from
+Regenerate title's Undo, putting back a name an agent gave (§app.session-list/auto-titles). Nobody but
 the automatic namer (§app.session-list/auto-titles) writes `auto`. **A title is explicit when a
-user or the Overseer set it, and every bare string counts as explicit** — so every title stored
+user, the Overseer or a chat's own agent set it, and every bare string counts as explicit** — so every title stored
 before this rule is protected, whoever really set it. Every summary carries the stored title's
-provenance as `titleBy` (`user`, `overseer` or `auto`; a bare string reads `user`), present
+provenance as `titleBy` (`user`, `overseer`, `agent` or `auto`; a bare string reads `user`, and so
+does a `by` this build doesn't know), present
 whenever a title is stored for the session, even one that equals the derived title. Clearing
 deletes the entry whatever set it; nothing remembers that a title was cleared, so a cleared session
 is unnamed again, and the automatic namer may name it.
@@ -1734,16 +1742,47 @@ and why, and the title stays as it was. A name Sova gives a chat it just started
 a playbook run's, a merge thread's, a Transport agent's) that can't be saved is logged, and the
 chat starts with its derived title.
 
+## §app.session-list/agent-rename — A chat renames itself when you ask
+
+Ask an ordinary chat to rename itself ("call this chat Billing export") and its agent does, with one
+server-hosted tool, `rename_chat` (§app.chat-processes/server-actions). Nothing else changes: the
+name goes into Sova's title store as the agent's (`agent`, §app.session-list/session-titles), never
+into the session's `.jsonl`.
+
+- **Which chats.** Every ordinary chat has the tool. A worker or team member never does, nor a
+  powers profile's chat, the Overseer, a project overseer, or any chat whose name Sova fixes
+  (§app.session-list/fixed-names): the tool isn't in its list, and a call that reached the server
+  anyway is refused, nothing stored (in a turn your own message started, with that chat's
+  fixed-name sentence).
+- **Only its own chat.** The tool takes no chat: it renames the chat the agent is in, and no other.
+- **Only at your word.** It renames only in a turn your own typed message started (or your own
+  click on a card). In any other turn — one the Overseer's message or a wake-up started, or any
+  turn no message of yours started — it changes nothing and answers one sentence: "Only the
+  user's own message can have this chat renamed, so its name is unchanged." Its description tells
+  the agent to rename the chat only when you ask.
+- **It may replace any name**, including one you typed. Afterwards the name is explicit like the
+  Overseer's: the automatic namer never replaces it, Shorten long titles may shorten it, and
+  Regenerate title or your own Rename… replace it as always; Undo after Regenerate puts the
+  agent's name back as the agent's (§app.session-list/auto-titles).
+- **The name.** Its description asks for a short label, 2 to 5 words and at most 36 characters;
+  up to 80 (`SESSION_TITLE_MAX`) are accepted, cleaned like a typed title (trimmed, one line). A
+  longer one, or one with control characters, is refused with one sentence and changes nothing.
+  An empty name puts the chat's original title (its first message) back, whoever set the name.
+- **Nothing announces it.** Its only trace is the tool's own step in the transcript, which reads
+  "Renamed this chat to “{name}”." (or "Put this chat's original title back: “{title}”."). No
+  toast, no notification and no new control. The sidebar, the Agents board and the open chat's
+  head show the new name through the session feed, with no reload (§app.decisions/push).
+
 ## §app.session-list/auto-titles — Automatic session titles
 
 A session is named by its first message until someone renames it, and a first message is a
 question or an instruction, not a name. So Sova can name sessions itself, the way the Overseer does
 when asked: one short title per session from what the session became, written into Sova's own
 title store (§app.session-list/session-titles) as an `auto` title. Never into the
-`.jsonl`, and **never over an explicit title** automatically: a title a user or the Overseer set,
-or any title stored before provenance existed, is never replaced by the sweep or by the section
-button. Only two presses go further: **Shorten long titles** may replace a long Overseer or
-pre-provenance title (never a typed one), and **Regenerate title** (an open session's head, a
+`.jsonl`, and **never over an explicit title** automatically: a title a user, the Overseer or a
+chat's own agent set (§app.session-list/agent-rename), or any title stored before provenance
+existed, is never replaced by the sweep or by the section button. Only two presses go further:
+**Shorten long titles** may replace a long Overseer, agent or pre-provenance title (never a typed one), and **Regenerate title** (an open session's head, a
 sidebar row's menu, the Agents board's ⋯) may replace whatever title that one session has.
 
 **A title is a short label.** The sidebar row's title line holds about 32 characters, and the
@@ -1814,8 +1853,8 @@ Anything else leaves the session as it was.
 read of the store at write time, the session still has no explicit title (the sweep and the
 section button). Shorten long titles and Regenerate title read the session's stored entry when
 their call starts, and write only if a fresh read at write time finds that entry unchanged (same
-title, same setter, same time; still absent if it was absent). A title the user or the Overseer set
-while the call was out wins, and the model's answer is dropped.
+title, same setter, same time; still absent if it was absent). A title the user, the Overseer or a
+chat's agent set while the call was out wins, and the model's answer is dropped.
 
 **The Overseer's titles follow the same budget.** `sova_create_session`'s and
 `sova_set_session`'s `title` parameter tells the Overseer: 2 to 5 words, at most 36 characters, a
@@ -1862,20 +1901,20 @@ tries it again.
 `POST /api/sessions/auto-title {paths, dryRun?}` (at most 200 paths) answers
 `{results: [{path, outcome, title?, reason?}]}` in request order, 4 sessions at a time: `named`
 with the title, `would-name` on a dry run, or `skipped` with a reason — `explicit` (it has a title
-a user or the Overseer set), `not-found`, `not-listed` (a husk, a worker's session, an Overseer
+a user, the Overseer or a chat's agent set), `not-found`, `not-listed` (a husk, a worker's session, an Overseer
 file), `no-input` (nothing to name it from), `no-model` (no title model can run) or `failed` (the
 models failed, or answered with no usable title). The route may name an archived session and one
 with no summary line, and **may redo an `auto` title**, never an explicit one; the button itself
 sends only unnamed rows.
 
 `POST /api/sessions/auto-title {paths: [path], redo: true}` is the **regenerate** form: exactly
-one path (anything else is a 400), and it may replace any stored title, auto, Overseer,
+one path (anything else is a 400), and it may replace any stored title, auto, Overseer, agent,
 pre-provenance or typed, since pressing it is an explicit request; it needs no summary line. It
 answers like any other call; `explicit` there means the title changed while the call was out.
 
 **Shorten long titles.** `POST /api/sessions/shorten-titles {dryRun?}` finds this host's listed
 sessions whose stored title is longer than 36 characters and was set by the namer (`auto`), the
-Overseer (`overseer`) or before provenance existed (a bare string), **never one with `by:
+Overseer (`overseer`), a chat's own agent (`agent`) or before provenance existed (a bare string), **never one with `by:
 "user"`**, and renames each through the title call, 4 at a time, at most 200 per call; it
 answers `{results}` like the auto-title route, with one more reason, `short` (by the time its turn
 came, the session's title was no longer one it may shorten). A dry run calls no model and lists them as
@@ -1897,7 +1936,7 @@ a menu closes the menu. Every press shows one toast for that session, read aloud
 "Regenerating title…" and is then replaced by the outcome. When a title comes back the list is
 fetched again, the head and the rows show it, and the toast says "Renamed to “{title}”." with
 **Undo** for about 6 seconds, which puts back the name the session had: its previous stored title
-(an Overseer's title back as the Overseer's, any other as the user's), or, when none was stored,
+(an Overseer's title back as the Overseer's, an agent's back as the agent's, any other as the user's), or, when none was stored,
 its first-message name again. Undo then toasts "Title back to “{previous title}”.", or, when the
 write fails, "Couldn't undo the new title." with the reason. When no title comes back, the title
 stays as it was and the toast says "Couldn't regenerate the title." with the reason.
@@ -1940,16 +1979,19 @@ a name that can't be saved is logged, and rebuilt again at the next listing.
   tool results, briefs and notifications (§app.overseer/session-names), and every link to it.
 - **Nothing overrides it.** Not its first message (the derived title), not an automatic title (the
   sweep, Name sessions, Shorten long titles or Regenerate title, §app.session-list/auto-titles),
-  not a rename by the user or by the Overseer (§app.session-list/session-titles), and not an alias
+  not a rename by the user, by the Overseer or by a chat's own agent (§app.session-list/session-titles,
+  §app.session-list/agent-rename), and not an alias
   (§app.overseer/session-names).
 - **Nothing offers to.** On such a chat the Agents board's ⋯ and the sidebar row's menu have no
   Rename…, Regenerate Title or Reset to Original Title (§app.insights/team-cards,
   §app.session-list/row-menu), and an open chat's head has no Regenerate
-  title. Every other way is refused (409 from the title route), nothing stored, with one plain
+  title, and its agent has no `rename_chat` (§app.session-list/agent-rename). Every other way is
+  refused (409 from the title route, an error from the tool), nothing stored, with one plain
   sentence: "An overseer keeps its own name.", "The merge queue's chats keep the names Sova gives
   them.", "A release chat keeps the name Sova gives it." or "A gathering session keeps its public
   title as its name." That covers the Overseer's `sova_set_session` with a title or an alias (the
-  sentence, then "Nothing was changed."). The automatic-title route skips one as `not-listed`.
+  sentence, then "Nothing was changed.") and a project overseer's `sova_rename_session` (the
+  sentence, then "Nothing was renamed.", §app.project-overseer/tools). The automatic-title route skips one as `not-listed`.
 - **Names set before.** A title or alias already stored for such a chat stops showing: the fixed
   name takes its place, with nothing for the user to clear. A merge thread, reviewer, release chat
   or gathering session someone renamed reads its Sova name again.

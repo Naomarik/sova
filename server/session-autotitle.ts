@@ -358,7 +358,7 @@ export interface NameDeps extends TitleDeps {
 /**
  * How a session is being named. "sweep": no stored title at all, from its summary line. "button":
  * no explicit title (may redo an auto one). "shorten": a stored title longer than TITLE_MAX_CHARS
- * set by the namer, the Overseer or before provenance — never a typed one. "regenerate": an open
+ * set by the namer, an Overseer, a chat's own agent or before provenance — never a typed one. "regenerate": an open
  * session's own button, any title at all (the press is the explicit request).
  */
 export type NameMode = "button" | "sweep" | "shorten" | "regenerate";

@@ -90,9 +90,12 @@ describe("the title store's provenance", () => {
     assert.equal(raw.version, 2);
     assert.equal(raw.titles.a, "Legacy one"); // untouched legacy entries stay bare strings
     assert.deepEqual(raw.titles.c, { title: "Set by the Overseer", by: "overseer", at: 42 });
-    // The namer never replaces a legacy or an Overseer title, redo or not.
+    setSessionTitle("e", "Named by its agent", "agent", 43);
+    assert.deepEqual(readSessionTitleRecords().e, { title: "Named by its agent", by: "agent", at: 43 });
+    // The namer never replaces a legacy, an Overseer's or a chat agent's title, redo or not.
     assert.equal(writeAutoTitle("a", "Auto over legacy", { redo: true }), false);
     assert.equal(writeAutoTitle("c", "Auto over overseer", { redo: true }), false);
+    assert.equal(writeAutoTitle("e", "Auto over agent", { redo: true }), false);
     assert.equal(readSessionTitleRecords().a?.title, "Legacy one");
     // Unnamed: written; the sweep (no redo) never renames it; the button (redo) may.
     assert.equal(writeAutoTitle("d", "First auto title"), true);
@@ -104,7 +107,7 @@ describe("the title store's provenance", () => {
     assert.equal(readSessionTitleRecords().d?.by, "user");
     setSessionTitle("d", null);
     assert.equal(readSessionTitleRecords().d, undefined);
-    for (const id of ["a", "b", "c"]) setSessionTitle(id, null);
+    for (const id of ["a", "b", "c", "e"]) setSessionTitle(id, null);
   });
 
   test("an object entry with an unknown `by` is explicit, and a broken one costs only itself", () => {
@@ -125,6 +128,9 @@ describe("the title store's provenance", () => {
     assert.equal((await getSessionSummary(s.path))?.titleBy, "overseer");
     assert.equal((await post({ path: s.path, title: "Sneaky", source: "auto" })).status, 400);
     assert.equal(readSessionTitleRecords()[s.id]?.title, "By the Overseer");
+    // "agent" is Regenerate's Undo putting back a chat agent's name.
+    assert.equal((await post({ path: s.path, title: "Back as the agent's", source: "agent" })).status, 200);
+    assert.equal((await getSessionSummary(s.path))?.titleBy, "agent");
     const res = await post({ path: s.path, title: "By hand" });
     assert.equal(((await res.json()) as SessionSummary).titleBy, "user");
     // A stored title equal to the derived one still says who set it (so no button counts it).
@@ -145,6 +151,7 @@ describe("eligibility", () => {
     assert.equal(at.buttonSkip(null), "not-found");
     assert.equal(at.buttonSkip({ ...base, titleBy: "user", originalTitle: "t0" }), "explicit");
     assert.equal(at.buttonSkip({ ...base, titleBy: "overseer" }), "explicit");
+    assert.equal(at.buttonSkip({ ...base, titleBy: "agent" }), "explicit");
     assert.equal(at.buttonSkip({ ...base, originalTitle: "t0" }), "explicit");
     assert.equal(at.buttonSkip({ ...base, workerSession: true }), "not-listed");
     assert.equal(at.buttonSkip({ ...base, overseer: true }), "not-listed");
@@ -157,6 +164,7 @@ describe("eligibility", () => {
     assert.equal(ok({}), true);
     assert.equal(ok({ titleBy: "auto" }), false); // named once
     assert.equal(ok({ titleBy: "user" }), false);
+    assert.equal(ok({ titleBy: "agent" }), false);
     assert.equal(ok({ originalTitle: "x" }), false);
     assert.equal(ok({ archived: true }), false);
     assert.equal(ok({ outlineGist: undefined }), false);
@@ -614,9 +622,10 @@ describe("regenerate and shorten", () => {
     for (const id of ["r1", "r2"]) setSessionTitle(id, null);
   });
 
-  test("shortenable: long auto, Overseer and legacy titles; never a typed one; never a short one", () => {
+  test("shortenable: long auto, Overseer, agent and legacy titles; never a typed one; never a short one", () => {
     assert.equal(at.shortenable({ title: long, by: "auto" }), true);
     assert.equal(at.shortenable({ title: long, by: "overseer" }), true);
+    assert.equal(at.shortenable({ title: long, by: "agent" }), true);
     assert.equal(at.shortenable({ title: long, by: "user", legacy: true }), true);
     assert.equal(at.shortenable({ title: long, by: "user" }), false);
     assert.equal(at.shortenable({ title: "x".repeat(36), by: "auto" }), false);
@@ -652,7 +661,7 @@ describe("regenerate and shorten", () => {
   test("shortenPicks: listed long titles that aren't typed, newest first, no workers or Overseer files", () => {
     const row = (id: string, last: string, over: Partial<SessionSummary> = {}) =>
       ({ id, path: `/p/${id}`, cwd: "/", title: "t", createdAt: "", lastActiveAt: last, model: null, live: null, busy: false, origin: "web", archived: false, ...over }) as SessionSummary;
-    const rows = [row("a", "2026-01-01"), row("b", "2026-03-01", { archived: true }), row("c", "2026-02-01"), row("w", "2026-04-01", { workerSession: true }), row("u", "2026-05-01"), row("s", "2026-06-01")];
+    const rows = [row("a", "2026-01-01"), row("b", "2026-03-01", { archived: true }), row("c", "2026-02-01"), row("w", "2026-04-01", { workerSession: true }), row("u", "2026-05-01"), row("s", "2026-06-01"), row("g", "2026-01-15")];
     const records = {
       a: { title: long, by: "auto" as const },
       b: { title: long, by: "user" as const, legacy: true as const },
@@ -660,8 +669,9 @@ describe("regenerate and shorten", () => {
       w: { title: long, by: "auto" as const },
       u: { title: long, by: "user" as const },
       s: { title: "Short", by: "auto" as const },
+      g: { title: long, by: "agent" as const },
     };
-    assert.deepEqual(at.shortenPicks(rows, records).map((s) => s.id), ["b", "c", "a"]);
+    assert.deepEqual(at.shortenPicks(rows, records).map((s) => s.id), ["b", "c", "g", "a"]);
   });
 
   test("the routes: redo takes exactly one path and may name a typed title; shorten's dry run lists only what it may touch", async () => {

@@ -21,6 +21,69 @@
       "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
+  "§app.session-list/agent-rename": {
+    "kind": "behavior",
+    "requires": [
+      "§app.session-list/session-titles",
+      "§app.session-list/auto-titles",
+      "§app.session-list/fixed-names",
+      "§app.chat-processes/server-actions",
+      "§app.decisions/push"
+    ],
+    "authority": "accepted",
+    "code": [
+      "server/chat-rename-tool.ts",
+      "server/chat-rename-tool.test.ts",
+      "server/chat-handle.ts",
+      "server/agent-loadouts.test.ts",
+      "server/agent-loadouts.snapshot.json",
+      "server/chat-manager.ts",
+      "server/chat-rename-turn.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-16T15:10Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#4e58707e"
+    },
+    "decisions": [
+      {
+        "id": "dec_209b9d25-b705-4052-881c-a47e9014dd2f",
+        "ask": "Should a worker be able to rename anything: the chat it works for, or itself?",
+        "chosenOption": "No renaming for workers",
+        "recommendation": "No renaming for workers",
+        "rationale": "The request is about the sidebar title, which belongs to the chat you talk to. Workers already get their names from that chat, and letting them rename it adds risk without a use anyone has asked for.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T14:17:18.599Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "No renaming for workers"
+      },
+      {
+        "id": "dec_40ce09b7-db83-42ca-bc2b-bf3b4ce22f27",
+        "ask": "Should an agent rename its chat only while answering a message you typed in that chat, or whenever it judges a new name fits?",
+        "chosenOption": "Only in a turn your own message started, and only when you ask",
+        "recommendation": "Only in a turn your own message started, and only when you ask",
+        "rationale": "It covers the request exactly and makes the confusing case impossible rather than discouraged. Sova already knows whether a turn was opened by your own message, so the rule costs nothing extra.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T14:17:18.599Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Only in a turn your own message started, and only when you ask"
+      },
+      {
+        "id": "dec_f5ee9502-8a93-4ef5-ade3-4addae9977f4",
+        "ask": "When an agent renames its chat, should anything announce it beyond the new name appearing?",
+        "chosenOption": "The agent's step in the transcript, nothing else",
+        "recommendation": "The agent's step in the transcript, nothing else",
+        "rationale": "With renames limited to turns you started, you are looking at the chat and have just asked for the name. A toast would only repeat it. The \"agent\" record keeps a hint possible later.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T14:17:18.599Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "The agent's step in the transcript, nothing else"
+      }
+    ]
+  },
   "§app.session-list/anatomy": {
     "kind": "behavior",
     "authority": "accepted",
@@ -276,8 +339,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-08T17:59Z",
-      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
+      "at": "2026-12-16T14:30Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#d05e2b20"
     }
   },
   "§app.session-list/chip": {
@@ -641,12 +704,15 @@
       "src/lib/overseer.ts",
       "src/lib/overseer.test.ts",
       "server/state-stores.test.ts",
-      "server/session-scan.ts"
+      "server/session-scan.ts",
+      "server/chat-rename-tool.ts",
+      "server/chat-handle.ts",
+      "server/project-overseer-tools.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:52Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-16T15:13Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
     }
   },
   "§app.session-list/group-picker": {
@@ -1310,13 +1376,32 @@
       "server/app.ts",
       "server/sessions-index.ts",
       "server/fixed-names.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "shared/protocol.ts",
+      "shared/wire-areas.json",
+      "server/session-autotitle.test.ts",
+      "server/project-overseer.ts",
+      "server/chat-rename-tool.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
-    }
+      "by": "user",
+      "at": "2026-12-16T15:13Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
+    },
+    "decisions": [
+      {
+        "id": "dec_76571750-adb7-4760-b428-21d7b580c683",
+        "ask": "When an agent names a chat, should Sova record it as \"set by the agent\", and how should the automatic namer and Shorten long titles treat that name?",
+        "chosenOption": "Its own kind, protected like the Overseer's",
+        "recommendation": "Its own kind, protected like the Overseer's",
+        "rationale": "Knowing who set a name is cheap to record now and impossible to recover later. An agent's name deserves the same standing as the Overseer's: kept, but not held above a tidy-up you ask for.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T14:17:18.599Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Its own kind, protected like the Overseer's"
+      }
+    ]
   },
   "§app.session-list/spine": {
     "kind": "behavior",

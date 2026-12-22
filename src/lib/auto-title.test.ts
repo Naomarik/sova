@@ -108,6 +108,7 @@ test("Undo writes back what the row had: nothing stored clears it, an Overseer t
   assert.deepEqual(undoTitleOf(row("a", { title: "Mine", titleBy: "user", originalTitle: "first message" })), { title: "Mine" });
   assert.deepEqual(undoTitleOf(row("a", { title: "first message", titleBy: "user" })), { title: "first message" }); // stored, equal to the derived one
   assert.deepEqual(undoTitleOf(row("a", { title: "Ops", titleBy: "overseer", originalTitle: "first message" })), { title: "Ops", source: "overseer" });
+  assert.deepEqual(undoTitleOf(row("a", { title: "Chat named", titleBy: "agent", originalTitle: "first message" })), { title: "Chat named", source: "agent" });
   assert.deepEqual(undoTitleOf(row("a", { title: "Auto", titleBy: "auto", originalTitle: "first message" })), { title: "Auto" });
   assert.deepEqual(undoTitleOf(row("a", { title: "Old", originalTitle: "first message" })), { title: "Old" }); // an older server's override
 });

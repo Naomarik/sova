@@ -10,6 +10,7 @@ import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { currentView } from "./archive-compress/view";
 import type { ProfileSwitchTarget } from "../shared/profile-switch";
 import { createSettingsTool } from "./create-settings-tool";
+import { chatRenameTool } from "./chat-rename-tool";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -691,6 +692,11 @@ export interface ServerToolRun {
 const runs = new AsyncLocalStorage<ServerToolRun>();
 /** The server-hosted tool run this code runs inside (across its awaits), or undefined. */
 export const serverToolCall = (): ServerToolRun | undefined => runs.getStore();
+/** The server-hosted call running now is `chatId`'s, in a turn its user's own typed message started (the call's `own`). */
+export const ownTurnOf = (chatId: ChatId): boolean => {
+  const run = runs.getStore();
+  return !!run && run.call.chatId === chatId && run.call.attended && run.call.own === true;
+};
 
 /** Runs by effect id: in flight, then the last few hundred outcomes, so a call delivered again is
     answered with its first run's outcome and never runs twice. */
@@ -775,8 +781,9 @@ export async function fileSnapshot(path: string, w: Partial<ServerToolCtxWire> &
 
 /** The server-hosted tools of an ordinary chat in a process of its own, hosted here: their
     declarations go to the chat in its `open`, in loadout order. `known`: the title the chat reports
-    (its pi session name, often none), used only when the session's display title can't be read. */
-export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => string | undefined, powers = false, plain = !powers, web = false): ServerToolDecl[] {
+    (its pi session name, often none), used only when the session's display title can't be read. `rename`: its own
+    rename_chat (a plain chat whose name Sova doesn't fix: servedToolsForChat decides). */
+export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => string | undefined, powers = false, plain = !powers, web = false, rename = plain): ServerToolDecl[] {
   const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine()), queuePushTool({ sessionId: () => sessionId, title: () => senderTitle(chatId, known) }), ...tourTools(sessionId, chatId), jobTool({ path: chatId })];
   // Search and Read, when this chat is offered them (server/web/offered.ts: a new chat, or one that started with them).
   if (web) specs.push(...webTools({ path: chatId, sessionId }));
@@ -785,6 +792,8 @@ export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => s
   // Declared for a plain chat only: a special kind's own tool of this name (a project overseer's) must keep answering.
   // Its extension keeps it active only in Create (§chat.create-mode/settings-cards).
   if (plain) specs.push(createSettingsTool({ sessionId, mode: () => chatHandle(chatId)?.mirror.mode.mode, cwd: () => chatHandle(chatId)?.mirror.cwd ?? "" }));
+  // rename_chat: the chat renames itself, only in a turn its user's own message started (server/chat-rename-tool.ts).
+  if (plain && rename) specs.push(chatRenameTool(chatId, { own: () => ownTurnOf(chatId) }));
   if (process.env.SOVA_CHAT_TEST_SERVED === "1") specs.push(trialServedSleep());
   // A powers profile's queue_open (its own extension registers it, from this declaration) and its
   // sends, a server action (§app.chat-processes/server-actions).
@@ -825,7 +834,9 @@ export function servedCoordinatorTools(chatId: ChatId, parentSessionId: string):
 export async function servedToolsForChat(chatId: ChatId, sessionId: string, known: () => string | undefined, kind: string | null): Promise<ServerToolDecl[]> {
   // Search and Read: an ordinary or powers chat only (never a special kind), when its transcript allows (q6).
   const web = (kind === null || kind === "powers") && (await webOffered(chatId));
-  const decls = servedToolsFor(chatId, sessionId, known, kind === "powers", kind === null, web);
+  // Its own rename: an ordinary chat only, never one whose name Sova fixes (the merge queue's chats, a gathering's).
+  const rename = kind === null && !(await import("./sessions-index")).fixedNameOfPath(chatId);
+  const decls = servedToolsFor(chatId, sessionId, known, kind === "powers", kind === null, web, rename);
   if (kind !== null && kind !== "powers") return decls;
   // Then its `card` tool when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a
   // Transport agent's own `transport_setup` (§app.transport/agent), for that chat only.

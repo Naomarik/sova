@@ -49,9 +49,9 @@ export interface StoredTitle {
   legacy?: true;
 }
 
-const BY: readonly SessionTitleBy[] = ["user", "overseer", "auto"];
+const BY: readonly SessionTitleBy[] = ["user", "overseer", "agent", "auto"];
 
-/** A title a user or the Overseer set (or one from before provenance): never renamed automatically. */
+/** A title a user, an Overseer or a chat's own agent set (or one from before provenance): never renamed automatically. */
 export const isExplicitTitle = (t: StoredTitle | undefined): boolean => !!t && t.by !== "auto";
 
 function parseStored(v: unknown): StoredTitle | null {
@@ -178,7 +178,7 @@ export const memoSessionTitleRecords = (): Readonly<Record<string, StoredTitle>>
 
 /**
  * Set or clear ONE session's title; `null` clears it, whoever set it. `by` is who is setting it
- * ("user" unless the Overseer's tools say otherwise). Same write rules as drafts.ts and
+ * ("user" unless an Overseer's tools or a chat's own rename tool say otherwise). Same write rules as drafts.ts and
  * web-sessions.ts: re-read the file and change only this id, so a title another server instance
  * wrote survives. Returns what the session's title now is here, or null when it is the derived
  * one again. A title identical to what is stored, by the same setter, rewrites nothing.

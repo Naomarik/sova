@@ -442,6 +442,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 - What a choice opens follows directly under the cards.
 - Two or three plain words fit a select as well. Use cards when seeing every option at once helps someone choose.`],
     ['Status panels', `- **Use one when a state has something to do about it and something follows from it**: progress, a warning, a log. A state with neither is a row.
+- **Something that failed is seen at once**: with \`.status-panel-error\` on the icon, the panel's border takes the error color and the state's line an error banner's tint. The title still says what failed. When the failure isn't the panel's own state, such as an upgrade that failed while the app runs on, it's a \`.banner-error\` in the body, and the border follows. Never both: two tints say two things failed.
 - The title says the state in words, and the icon repeats it. The line under it says when, or why.
 - One or two buttons stand at the end of the state's line, the main one first. Three go under the words together.
 - Work that ran and failed is a new state: the title says so ("Installing 3.3.0 failed") and the icon changes. A press that was refused, so nothing ran, is a \`.field-error\` last in \`.status-panel-actions\`, under the buttons, which stay where they are.

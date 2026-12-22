@@ -1911,6 +1911,12 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 .status-panel-text { display: grid; gap: 2px; min-width: 0; }
 .status-panel-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .status-panel-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+/* Something failed: the border says it for the whole panel, also when an error banner in its body does. The state's own
+   line has that banner's tint, on which quiet words are a step stronger to stay readable. */
+.status-panel:has(> .status-panel-head > .status-panel-main > .status-panel-error, > .status-panel-body .banner-error) { overflow: clip; border-color: var(--status-error); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) { background: var(--status-error-bg); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) :is(.status-panel-meta, .button-ghost) { color: var(--color-ink-2); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) + .status-panel-body:has(> :not(:empty)) { padding-top: var(--space-3); }
 /* The buttons sit on the state's own line; a question or an error drops under it at full width. */
 .status-panel-actions { display: contents; }
 .status-panel-actions .button { min-height: var(--control-md); font-size: var(--fs-body); }

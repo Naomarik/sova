@@ -217,7 +217,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.
 
-**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label (`.form-row-wide`), in the same proportions everywhere: 4 : 5 : 3.5. When the form asks for only one or two of them, each is a row of its own in the control column.
+**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label (`.form-row-wide`), in the same proportions everywhere: 3.5 : 5.5 : 3. When the row is too narrow, the first select takes a line of its own. When the form asks for only one or two of them, each is a row of its own in the control column.
 
 Items that each hold several controls share one set of columns down the whole list, with the column names above it. When the list is too narrow for them, the item's name takes a line of its own.
 

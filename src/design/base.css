@@ -1699,6 +1699,9 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .confirm .form-row { padding-inline: 0; }
 .confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .confirm-options { display: flex; flex-direction: column; }
+/* Beside buttons that stay, in a row that opens, it keeps its box and takes the line under them. */
+.form-actions > .confirm { flex: 1 1 100%; }
+.open-row-body > .confirm { margin: var(--space-2) var(--space-3); }
 /* For one row of a list the row is its box: the question takes the row's whole width under the words. */
 .form-row:has(> .form-row-control .confirm) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
 .form-row > .form-row-control:has(.confirm) { grid-column: 1; grid-row: auto; }

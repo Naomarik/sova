@@ -175,7 +175,7 @@
           <tr><td class="text-mono">.form-row-text / -label / -hint</td><td>The row's left side</td><td>Label 14.5 medium, hint 12.5 muted</td></tr>
           <tr><td class="text-mono">.form-row-control / -value / -end</td><td>The row's right side</td><td><code>-value</code> for plain text, <code>-end</code> for what follows it</td></tr>
           <tr><td class="text-mono">.open-row / .open-row-head / .open-row-toggle / .open-row-control</td><td>A row that opens</td><td><code>.is-open</code> while open. The toggle is the label's button; its target is the whole row</td></tr>
-          <tr><td class="text-mono">.open-row-value / .open-row-action / .open-row-chevron / .open-row-body</td><td>Its value while closed, its one button, its chevron, its contents</td><td>The contents grow inside the same row. A control that stays in reach goes in a <code>.form-row-end</code> before the chevron</td></tr>
+          <tr><td class="text-mono">.open-row-value / .open-row-action / .open-row-chevron / .open-row-body</td><td>Its value while closed, its one button, its chevron, its contents</td><td>The contents grow inside the same row. <code>.open-row-action</code> holds only an Edit button that opens the row; any other control in reach goes in a <code>.form-row-end</code> before the chevron</td></tr>
           <tr><td class="text-mono">.form-switch</td><td>A switch's row</td><td>The whole row is the target</td></tr>
           <tr><td class="text-mono">.form-switch-bare</td><td>Added to <code>.form-switch</code>: the switch alone</td><td>For one named by its row or its column. Its words are <code>visually-hidden</code>, and it keeps a 44px press area</td></tr>
           <tr><td class="text-mono">.form-checks</td><td>Checkboxes side by side</td><td>Wraps; <code>--space-5</code> between them, <code>--space-2</code> from a box to its label</td></tr>
@@ -216,7 +216,7 @@
           </div>
           <div class="dont">
             <p class="text-eyebrow text-error">Don't</p>
-            <ul><li><b>Draw a control before its value is read</b> — an off switch reads as "off", not as "still loading".</li><li><b>Put a box inside a box</b> — a list already has its border; a second one says there are two groups.</li><li><b>Draw your own divider between rows</b> — the list draws it, and two of them stack into a thick line.</li><li><b>Stretch a short control across the panel</b> — the width says how much is expected.</li><li><b>Fix a gap on one screen</b> — a gap that is wrong here is wrong on every form; fix the rule.</li></ul>
+            <ul><li><b>Draw a control before its value is read</b> — an off switch reads as "off", not as "still loading".</li><li><b>Put a box inside a box</b> — a list already has its border; a second one says there are two groups. Only a question beside buttons that stay keeps its own.</li><li><b>Draw your own divider between rows</b> — the list draws it, and two of them stack into a thick line.</li><li><b>Stretch a short control across the panel</b> — the width says how much is expected.</li><li><b>Fix a gap on one screen</b> — a gap that is wrong here is wrong on every form; fix the rule.</li></ul>
           </div>
         </div>
       </section>

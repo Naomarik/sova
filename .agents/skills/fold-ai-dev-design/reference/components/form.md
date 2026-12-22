@@ -25,7 +25,7 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 | `.form-row-text / -label / -hint` | The row's left side | Label 14.5 medium, hint 12.5 muted |
 | `.form-row-control / -value / -end` | The row's right side | `-value` for plain text, `-end` for what follows it |
 | `.open-row / .open-row-head / .open-row-toggle / .open-row-control` | A row that opens | `.is-open` while open. The toggle is the label's button; its target is the whole row |
-| `.open-row-value / .open-row-action / .open-row-chevron / .open-row-body` | Its value while closed, its one button, its chevron, its contents | The contents grow inside the same row. A control that stays in reach goes in a `.form-row-end` before the chevron |
+| `.open-row-value / .open-row-action / .open-row-chevron / .open-row-body` | Its value while closed, its one button, its chevron, its contents | The contents grow inside the same row. `.open-row-action` holds only an Edit button that opens the row; any other control in reach goes in a `.form-row-end` before the chevron |
 | `.form-switch` | A switch's row | The whole row is the target |
 | `.form-switch-bare` | Added to `.form-switch`: the switch alone | For one named by its row or its column. Its words are `visually-hidden`, and it keeps a 44px press area |
 | `.form-checks` | Checkboxes side by side | Wraps; `--space-5` between them, `--space-2` from a box to its label |
@@ -142,6 +142,55 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
     </div>
     <div class="open-row-body" id="review-body">
       <!-- its rows, then its buttons in .form-actions -->
+    </div>
+  </div>
+</div>
+```
+
+### Things that open
+
+```html
+<div class="form-list">
+  <div class="open-row">
+    <div class="form-row form-row-short open-row-head">
+      <div class="form-row-text">
+        <span class="cluster">
+          <button class="form-row-label open-row-toggle" aria-expanded="false" aria-describedby="mail-state">Mail relay</button>
+          <span class="chip chip-error" id="mail-state"><i class="chip-dot"></i>Failing</span>
+        </span>
+        <span class="form-row-hint">Port 2525 · last answered 09:14</span>
+      </div>
+      <div class="form-row-control open-row-control">
+        <div class="form-row-end">
+          <button class="button button-sm" aria-label="Check Mail relay again">Check Again</button>
+          <div class="form-switch form-switch-bare">
+            <label class="toggle toggle-switch">
+              <span class="toggle-title visually-hidden">Run Mail relay</span>
+              <input type="checkbox" role="switch" checked><span class="toggle-box" aria-hidden="true"></span>
+            </label>
+          </div>
+        </div>
+        <svg class="icon icon-sm open-row-chevron" aria-hidden="true">…</svg>
+      </div>
+    </div>
+  </div>
+  <div class="open-row is-open">
+    <div class="form-row form-row-short open-row-head">
+      <!-- the same parts, with aria-expanded="true" and aria-controls="search-body" -->
+    </div>
+    <div class="open-row-body" id="search-body">
+      <!-- its fields and facts as rows -->
+      <div class="form-actions">
+        <button class="button">Restart</button>
+        <!-- Remove was pressed: the question is here instead of it -->
+        <div class="confirm" role="group" aria-label="Remove Search index">
+          <p>Remove Search index? Its files stay on this machine.</p>
+          <div class="confirm-actions">
+            <button class="button button-destructive">Remove Service</button>
+            <button class="button button-ghost">Cancel</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -455,7 +504,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - **Closed, the row shows its current value in words**, or "Not set". A label alone is a bug.
 - The whole row is the target, with a chevron at its right end that turns when it opens. A row with its own Edit button may use that in place of the chevron; it reads Done while open.
 - What opens sits inside the same row, with no line between them.
-- **A thing that opens** (a host, a login, a server) has no value to show, so its chips follow its name instead: add `.form-row-short` to its head, and put the name and chips in a `.cluster`. Closed and open show the same chips. Inside come its fields and facts as rows, then its buttons in a `.form-actions`, 44px each, with the one that removes it last.
+- **A thing that opens** (a host, a login, a server) has no value to show, so its chips follow its name instead: add `.form-row-short` to its head, and put the name and chips in a `.cluster`. Closed and open show the same chips. When it is failing, its quiet line can be the reason, as a `.field-error`. Inside come its fields and facts as rows, then its buttons in a `.form-actions`, 44px each, with the one that removes it last.
 - **Where every item of a list can be removed, Remove, Delete and Forget are plain outlined buttons**, in the closed row and in the open one. Only the button that says yes to the question is `.button-destructive`: a red button on every row competes with everything else on the page.
 - The button carries `aria-expanded` and `aria-controls`, and names the value with `aria-describedby`.
 
@@ -468,7 +517,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - **In a dialog, the buttons go in its `.modal-foot`**, not in `.form-actions`: the main one first, then a `.modal-spacer`, then Cancel at the far end.
 - One Save for a form of several sections goes in a `.form-actions` straight in `.form`, after the last section, never inside it.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.
-- Something that can't be undone asks in place with `.confirm`, which takes the button's place: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc. For one row of a list it goes in that row's control, where the row is its box: it draws no border of its own, and takes the row's width under the words.
+- Something that can't be undone asks in place with `.confirm`, which takes the button's place: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc. For one row of a list it goes in that row's control, where the row is its box: it draws no border of its own, and takes the row's width under the words. In a row that opens, only the pressed button makes way: the others stay, and the question goes last in the same `.form-actions`, on its own line, with its border, which shows what its Cancel belongs to.
 - A button that's off says why in visible words under its row.
 
 ### Empty, loading and error
@@ -513,7 +562,7 @@ Right: a `.form-legend` over a `.form-list`, with "Planning" as a row that opens
 - **DO** Name each control with a real `<label>`, and its hint with `aria-describedby` — position on screen says nothing to a screen reader.
 - **DO** Open the form at 1440 and 390 with real values before calling it done — a class with no CSS and a gap that is wrong both build cleanly.
 - **DON'T** Draw a control before its value is read — an off switch reads as "off", not as "still loading".
-- **DON'T** Put a box inside a box — a list already has its border; a second one says there are two groups.
+- **DON'T** Put a box inside a box — a list already has its border; a second one says there are two groups. Only a question beside buttons that stay keeps its own.
 - **DON'T** Draw your own divider between rows — the list draws it, and two of them stack into a thick line.
 - **DON'T** Stretch a short control across the panel — the width says how much is expected.
 - **DON'T** Fix a gap on one screen — a gap that is wrong here is wrong on every form; fix the rule.

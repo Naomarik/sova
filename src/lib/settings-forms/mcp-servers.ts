@@ -2,7 +2,7 @@ import type { McpNewServer, McpServerRow, McpServers, McpSignIn } from "../../..
 import type { FormRead, FormSpec, ScreenForm, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { MCP_SERVERS } from "../../../shared/settings/mcp-servers";
 import { editedServer, newServer, type AddFields, type AddWay } from "../mcp";
-import { draftOf, EMPTY_ADD_DRAFT, recordOf } from "../mcp-servers-parts";
+import { draftOf, recordOf } from "../mcp-servers-parts";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { UNREACHABLE } from "../settings-kit/http";
 
@@ -103,8 +103,9 @@ export function rowValuesOf(info: McpServers): Values<RowIds> {
   };
 }
 
+/** The server holds no draft: the boxes start from what the screen opened the form for (`startDraftFrom`). */
 async function readServers(_t: Transport): Promise<FormRead<ServerIds>> {
-  return { values: { "mcp-servers.servers": { ...EMPTY_ADD_DRAFT } as unknown as unknown[] } };
+  return { values: { "mcp-servers.servers": [] } };
 }
 
 /**
@@ -117,7 +118,7 @@ async function writeServers(t: Transport, next: Values<ServerIds>): Promise<Writ
   const way: AddWay = draft.paste.trim() ? "paste" : draft.command.trim() ? "command" : "address";
   const a = await postAddServer(t, way, draft);
   if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, setting: "mcp-servers.servers", partial: false, ...(a.status ? { status: a.status } : {}) };
-  return { ok: true, read: { values: { "mcp-servers.servers": { ...EMPTY_ADD_DRAFT } as unknown as unknown[] } } };
+  return { ok: true, read: { values: { "mcp-servers.servers": [] } } };
 }
 
 async function readRows(t: Transport): Promise<FormRead<RowIds>> {

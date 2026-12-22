@@ -25,6 +25,7 @@ import {
   recordOf,
   secretPart,
   signInAddressPart,
+  startDraftFrom,
   type AddDraft,
 } from "./mcp-servers-parts";
 import { clearActionConfirms, createAction } from "./settings-kit/actions";
@@ -349,6 +350,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     else state.addError.set(a.message);
   };
   const clearDraft = (): void => {
+    startDraftFrom();
     formServers.discard();
     state.addError.set(null);
     state.nameError.set(null);
@@ -366,6 +368,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     if (state.signIn.get()) closeSignIn();
     clearDraft();
     state.add.set({ step: "form", mode: "edit", way: row.kind, editing: row });
+    startDraftFrom(row.kind === "address" ? { address: row.edit?.address ?? "" } : { command: row.edit?.command ?? "", secretName: row.edit?.secretName ?? "" });
     if (row.kind === "address") part(ADD_ADDRESS_PART).input(row.edit?.address ?? "");
     else {
       part(ADD_COMMAND_PART).input(row.edit?.command ?? "");

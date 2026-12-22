@@ -338,7 +338,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                 </p>
               </Show>
               <div class="form-actions">
-                <ButtonRow action={props.source.approveAction(r())} look="primary" size="sm" />
+                <ButtonRow action={props.source.approveAction(r())} look="primary" />
               </div>
             </div>
           </Show>
@@ -423,24 +423,22 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
           </Show>
           <div class="form-actions">
             <Show when={!waiting() && !refused()}>
-              <ButtonRow action={props.source.checkAction(r())} size="sm" />
+              <ButtonRow action={props.source.checkAction(r())} />
               <Show when={r().signsIn}>
-                <button type="button" class="button button-sm" data-local="Sign In (open)" data-item="mcp-servers.sign-ins#sign-in" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openSignIn(r())}>
+                <button type="button" class="button" data-local="Sign In (open)" data-item="mcp-servers.sign-ins#sign-in" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.openSignIn(r())}>
                   Sign In
                 </button>
               </Show>
             </Show>
             <Show when={r().source === "computer"}>
               <Show when={refused()?.why !== "reserved"}>
-                <button type="button" class="button button-sm" data-local="Edit" data-item="mcp-servers.servers#edit" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.pressEdit(r())}>
+                <button type="button" class="button" data-local="Edit" data-item="mcp-servers.servers#edit" disabled={reading() || busy()} aria-describedby={readDesc()} onClick={() => props.source.pressEdit(r())}>
                   Edit
                 </button>
               </Show>
               <ButtonRow
                 action={props.source.removeAction(r())}
                 name={`Remove ${r().name}`}
-                look={refused()?.why === "reserved" ? undefined : "quiet"}
-                size="sm"
                 confirmCopy={{ confirm: "Remove", cancel: "Keep", look: "destructive", parts: { question: "confirm", yes: "confirm-button", cancel: "keep" } }}
               />
             </Show>

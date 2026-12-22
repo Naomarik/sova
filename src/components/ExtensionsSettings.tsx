@@ -121,27 +121,26 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
             {(a) => (
               <Switch>
                 <Match when={a === "review"}>
-                  <ButtonRow action={props.source.reviewButton(r())} size="sm" />
+                  <ButtonRow action={props.source.reviewButton(r())} />
                 </Match>
                 <Match when={a === "start"}>
-                  <ButtonRow action={props.source.startButton(r())} size="sm" />
+                  <ButtonRow action={props.source.startButton(r())} />
                 </Match>
                 <Match when={a === "restart"}>
-                  <ButtonRow action={props.source.restartButton(r())} size="sm" />
+                  <ButtonRow action={props.source.restartButton(r())} />
                 </Match>
                 <Match when={a === "log"}>
-                  <ButtonRow action={props.source.logButton(r())} look="quiet" size="sm" />
+                  <ButtonRow action={props.source.logButton(r())} />
                 </Match>
                 <Match when={a === "choose-folder"}>
-                  <ButtonRow action={props.source.chooseFolderButton(r())} size="sm" />
+                  <ButtonRow action={props.source.chooseFolderButton(r())} />
                 </Match>
                 <Match when={a === "updates"}>
-                  <ButtonRow action={props.source.updatesButton(r())} size="sm" />
+                  <ButtonRow action={props.source.updatesButton(r())} />
                 </Match>
                 <Match when={a === "remove"}>
-                  {/* Quiet beside other buttons; alone, a quiet button would float at an indent. */}
                   <span ref={opener} style={{ display: ui().confirm ? "none" : "contents" }}>
-                    <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} look={actions().length > 1 ? "quiet" : undefined} size="sm" />
+                    <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} />
                   </span>
                 </Match>
               </Switch>

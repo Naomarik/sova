@@ -221,7 +221,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
         </Show>
         <div class="profiles-list-groups" data-item={groups().yours.some((r) => r.unsaved) ? "profiles.yours#new" : undefined}>
         <div class="form-actions">
-          <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName />
+          <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName ownLine />
         </div>
         <section data-item="profiles.list#yours">
           <h4 class="text-eyebrow profiles-group-head">Yours</h4>
@@ -937,7 +937,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
             </span>
             <div class="form-actions">
               <Show when={yours() && !readOnly() && (listing()?.template || profilesLibraryNow()?.template)}>
-                <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} />
+                <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} ownLine />
               </Show>
               <Show when={allRowsOf(form()).find((x) => x.isDefault && x.key !== r()?.key)}>
                 {(d) => (
@@ -982,7 +982,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                 </div>
                 <Show when={!x().teams && !readOnly()}>
                   <div class="form-actions">
-                    <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} />
+                    <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} ownLine />
                   </div>
                 </Show>
               </div>
@@ -1045,13 +1045,14 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
         <CopyButton label="Copy Path" text={() => yours()} onCopy={(t) => copyText(t, "Path copied.")} />
       </p>
       <p class="stored-in">
+        and{" "}
         <span>
-          and <code>{helpers()}</code>.{" "}
-          <a href={FORMAT_URL} target="_blank" rel="noopener">
-            File Format
-          </a>
+          <code>{helpers()}</code>.
         </span>{" "}
-        <CopyButton label="Copy Path" text={() => helpers()} onCopy={(t) => copyText(t, "Path copied.")} />
+        <CopyButton label="Copy Path" text={() => helpers()} onCopy={(t) => copyText(t, "Path copied.")} />{" "}
+        <a href={FORMAT_URL} target="_blank" rel="noopener">
+          File Format
+        </a>
       </p>
     </div>
     </Show>

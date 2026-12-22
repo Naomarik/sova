@@ -174,6 +174,7 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
                   part="use-default-model"
                   value={{ library: libraryWithoutTeams(draftOfForm(form()).library, props.lib) } as never}
                   label="Use Default Model"
+                  ownLine
                 />
               </div>
             </>

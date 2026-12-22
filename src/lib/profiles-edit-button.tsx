@@ -8,7 +8,7 @@ import { profilesLive } from "./profiles-draft";
 import { loadProfilesEditHelpers, loadProfilesEdits, profilesEditHelpersNow, profilesEditsNow } from "./profiles-lazy";
 import type { EditPartKey } from "./profiles-edits";
 
-export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?: string; disabled?: string | null; focusName?: boolean; menuRow?: boolean }) {
+export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?: string; disabled?: string | null; focusName?: boolean; menuRow?: boolean; ownLine?: boolean }) {
   const yours = props.part === "new" || props.part === "duplicate" || props.part === "reset" || props.part === "delete";
   const field = () => props.form.field((yours ? "profiles.yours" : "profiles.helpers") as never) as never;
   // Always handed to the stage: each one finds the open profile in the rows and its helpers in the library.
@@ -56,6 +56,7 @@ export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; o
       values={values}
       disabled={props.disabled ?? null}
       menuRow={props.menuRow}
+      ownLine={props.ownLine}
     />
   );
 }

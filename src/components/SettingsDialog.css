@@ -197,7 +197,7 @@
 /* A first section with no title needs no line and no room above it. */
 .settings-modal .settings-page > .form-section:not(.form-section ~ .form-section):not(:has(.form-title:not(.visually-hidden))) { border-top: 0; padding-top: 0; }
 /* A section that draws nothing takes no space, unless it carries the page's "Not read yet." */
-.settings-modal .form-section:has(> .form-body:empty):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
+.settings-modal .form-section:has(> .form-body:empty, > .form-body > .editor-host:only-child:empty):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
 .settings-modal :is(.form-body, .form-stack) > :is([data-address], .editor-host):empty { display: none; }
 /* A head with no title holds only the reading line, in the middle of the gap above, so nothing moves when the read
    lands. */

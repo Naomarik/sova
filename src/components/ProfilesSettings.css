@@ -14,6 +14,9 @@
   .profiles-screen > .settings-page:not(:has(.profiles-list-pane)) > * { grid-column: 1 / -1; }
   .settings-modal #settings-profiles-list { grid-column: 1; grid-row: 1 / span 10; padding: var(--space-4) var(--space-4) 0 0; border-inline-end: var(--stroke-thin) solid var(--color-border); }
   .settings-modal #settings-profiles-editor-head { border-top: 0; }
+  /* Not read yet, or not readable: no list and no column line, only what the page has to say, clear of the head. */
+  .settings-modal .profiles-screen > .settings-page:not(:has(.profiles-list-pane)) > #settings-profiles-list { grid-column: 1 / -1; padding-inline-end: 0; border-inline-end: 0; }
+  .settings-modal .profiles-screen > .settings-page > [data-item]:first-child:has(> .banner) { margin-top: var(--space-4); }
   /* The list stays in view beside a long editor, and scrolls by itself when it is the taller one. */
   #settings-profiles-list > .form-body {
     position: sticky;
@@ -22,7 +25,23 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
+  /* While rows are hidden under its end, that end fades (as the tabs' strip does): there is more. */
+  @supports (animation-timeline: scroll()) {
+    #settings-profiles-list > .form-body {
+      mask: linear-gradient(to bottom, black calc(100% - var(--profiles-list-fade)), transparent);
+      animation: profiles-list-fade linear both;
+      animation-timeline: scroll(self block);
+    }
+  }
 }
+@property --profiles-list-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes profiles-list-fade {
+  from, 90% { --profiles-list-fade: var(--space-7); }
+  to { --profiles-list-fade: 0px; }
+}
+/* With no list drawn there is no gap above for the reading line: it has a line of its own. */
+.settings-modal .profiles-screen > .settings-page:not(:has(.profiles-list-pane)) > #settings-profiles-list > .form-head { position: static; }
+.settings-modal .profiles-screen > .settings-page > #settings-profiles-list { margin-top: 0; }
 /* The editor is a panel of its own: its rows stack by its width, not the dialog's. */
 .profiles-screen .form-section:not(#settings-profiles-list) { container: form / inline-size; }
 .settings-modal #settings-profiles-editor-head { padding-bottom: 0; }
@@ -69,7 +88,8 @@
 .profiles-pick[aria-disabled="true"] { cursor: default; }
 .profiles-pick-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); max-width: 100%; }
 .profiles-pick-title { min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); }
-.profiles-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+/* As tall as the name's line, so chips under a long name stand clear of the line below them. */
+.profiles-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: calc(var(--fs-body) * var(--lh-body)); }
 .profiles-chips:empty { display: none; }
 .profiles-pick-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 .profiles-pick.is-picked .profiles-pick-meta { color: var(--color-ink-2); }
@@ -83,7 +103,10 @@
 .profiles-editor-name-readonly { flex: 1 1 14rem; min-width: 0; margin: 0; align-self: center; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 /* The name's box is the head's, so it takes no row's padding or columns; its count sits under it. */
 .settings-modal .profiles-editor-name-field .form-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-1); min-height: 0; padding: 0; }
-.settings-modal .profiles-editor-name-field .form-row-text { padding: 0; }
+/* Changed stands on the count's line; a problem has one of its own. */
+.settings-modal .profiles-editor-name-field .form-row-text { flex-flow: row wrap; align-items: center; gap: 0; padding: 0; }
+.settings-modal .profiles-editor-name-field .form-row-text > .cluster { order: 1; margin-inline-start: var(--space-2); }
+.settings-modal .profiles-editor-name-field .form-row-text > .field-error:not(.text-num) { flex: 1 1 100%; order: 2; }
 .settings-modal .profiles-default { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); height: var(--control-md); margin: 0; padding: 0; border: 0; }
 .profiles-default > span:last-child { display: inline-flex; }
 .settings-modal .profiles-editor-head .button { min-height: var(--control-md); }

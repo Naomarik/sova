@@ -1920,7 +1920,7 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   .form-row-short > .form-row-text > * { grid-column: 1 / -1; }
   .form-row-short > .form-row-text > :first-child { grid-column: 1; }
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
-  .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
+  .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: var(--space-1); padding-bottom: var(--space-2); }
   /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
   .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
   .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }

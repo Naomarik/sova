@@ -9,7 +9,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding, OptionCopy, RowCopy, RowDrawer, RowDrawerProps, RowBinding } from "../../../shared/settings-kit";
-import { AtOnceLines, ChangedMark, controlOff, keyOf, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, rowValue, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, controlOff, keyOf, RowLines, rowBusy, rowDescribedBy, rowWhy, UnreadOption, whyMark, rowValue, type LinesCopy } from "./rows";
 import { followField } from "./follow-field";
 
 
@@ -71,7 +71,7 @@ function ChoiceSelectSurfaceFor<T>(props: {
           </div>
           <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
           <span class="field-hint row-hint" id={`${fid}-hint`}>
-            <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={props.stateKey?.()} hint={props.hint()} />
+            <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={field.form.loaded() ? props.stateKey?.() : undefined} hint={field.form.loaded() ? props.hint() : undefined} />
           </span>
           <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
           <AtOnceLines field={field} fid={fid} />
@@ -90,9 +90,10 @@ function ChoiceSelectSurfaceFor<T>(props: {
                 props.onPick(e.currentTarget.value);
               }}
             >
+              <UnreadOption field={field} />
               <For each={props.options()}>
                 {(option) => (
-                  <option value={option.key} data-item={option.mark} selected={option.selected}>
+                  <option value={option.key} data-item={option.mark} selected={field.form.loaded() && option.selected}>
                     {option.label}
                   </option>
                 )}

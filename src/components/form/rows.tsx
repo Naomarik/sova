@@ -18,7 +18,7 @@
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
  * .toggle-text .toggle-title .toggle-desc .form-number .confirm .confirm-actions, and a fieldset.field reset.
  */
-import { createContext, For, Show, useContext, type JSX } from "solid-js";
+import { createContext, createEffect, For, onCleanup, Show, useContext, type JSX } from "solid-js";
 import type {
   FieldBinding,
   RowBinding,
@@ -48,10 +48,7 @@ export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>
 export function ChangedMark(props: { fid: string }) {
   return (
     <>
-      <span class="chip row-changed" aria-hidden="true">
-        <i class="chip-dot" aria-hidden="true" />
-        Changed
-      </span>
+      <ChangedChip />
       <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
         Changed
       </span>
@@ -66,16 +63,53 @@ export function ChangedMark(props: { fid: string }) {
 export const PageReading = createContext<{ screen: string; reading: () => boolean; failed?: () => boolean } | null>(null);
 
 /** The title of the section a row is drawn in: a choice's or group's legend that only repeats it is read aloud, not shown. */
-const SectionTitle = createContext<string | undefined>(undefined);
+interface SectionHead {
+  title: string | undefined;
+  /** A row headed by the section's own title says there, not on a line of its own, that it changed. */
+  changed(id: string, on: boolean): void;
+}
+const SectionTitle = createContext<SectionHead | undefined>(undefined);
 
 /** Draws a section's items knowing its title. */
-export function SectionTitleScope(props: { title: string | undefined; children: JSX.Element }): JSX.Element {
-  return <SectionTitle.Provider value={props.title}>{props.children}</SectionTitle.Provider>;
+export function SectionTitleScope(props: SectionHead & { children: JSX.Element }): JSX.Element {
+  return <SectionTitle.Provider value={{ title: props.title, changed: props.changed }}>{props.children}</SectionTitle.Provider>;
+}
+
+/** The Changed chip alone, as a heading's line draws it: the row it is about keeps the word its control names. */
+export const ChangedChip = () => (
+  <span class="chip row-changed" aria-hidden="true">
+    <i class="chip-dot" aria-hidden="true" />
+    Changed
+  </span>
+);
+
+/**
+ * A changed row's mark: beside its own label, or, where the section's title is its heading (`headed`), in that title's
+ * line. The word its control names is with the row either way.
+ */
+export function HeadedChangedMark(props: { fid: string; dirty: boolean; headed: boolean }): JSX.Element {
+  const head = useContext(SectionTitle);
+  const inHead = () => props.headed && head !== undefined;
+  createEffect(() => {
+    if (!inHead()) return;
+    const id = props.fid;
+    head!.changed(id, props.dirty);
+    onCleanup(() => head!.changed(id, false));
+  });
+  return (
+    <Show when={props.dirty}>
+      <Show when={inHead()} fallback={<ChangedMark fid={props.fid} />}>
+        <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
+          Changed
+        </span>
+      </Show>
+    </Show>
+  );
 }
 
 /** Whether a legend repeats the title of the section it is drawn in (called where the row is set up). */
 export function inTitledSection(): (label: unknown) => boolean {
-  const title = useContext(SectionTitle);
+  const title = useContext(SectionTitle)?.title;
   return (label) => title !== undefined && label === title;
 }
 
@@ -128,6 +162,20 @@ export function WhyLine(props: { field: RowBinding<any>; fid: string }): JSX.Ele
 
 /** The value a row shows: the value in force while pinned, else the field's value. */
 export const rowValue = <T,>(field: RowBinding<T>): T | undefined => (rowPinned(field) ? (field.inForce()!.value as T) : field.value());
+
+/**
+ * The value a control shows. Until its form has read it, or after the read failed, that is none: a switch stands
+ * between on and off, a choice has nothing chosen and a select is empty, never a default drawn as the saved value.
+ * The control is off then too (`field.disabled()`).
+ */
+export const drawnValue = <T,>(field: RowBinding<T>): T | undefined => (field.form.loaded() ? rowValue(field) : undefined);
+
+/** A select's blank while its value isn't read (`drawnValue`): what shows is nothing, not its first option. */
+export const UnreadOption = (props: { field: RowBinding<any> }): JSX.Element => (
+  <Show when={!props.field.form.loaded()}>
+    <option value="" selected hidden />
+  </Show>
+);
 
 /** The why line's parity mark: `<id>#pinned` while the row is pinned, `<id>#unavailable` while this computer can't. */
 export const whyMark = (field: RowBinding<any>): string | undefined =>
@@ -250,7 +298,7 @@ export function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowC
     <>
       <Show when={props.field.problem()}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
-        <RowLines id={props.id} copy={props.copy as LinesCopy | undefined} state={props.stateKey()} hint={props.hint?.()} />
+        <RowLines id={props.id} copy={props.copy as LinesCopy | undefined} state={props.field.form.loaded() ? props.stateKey() : undefined} hint={props.field.form.loaded() ? props.hint?.() : undefined} />
       </span>
       <WhyLine field={props.field} fid={props.fid} />
       <AtOnceLines field={props.field} fid={props.fid} />
@@ -278,7 +326,8 @@ function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.
       type="checkbox"
       role={role === "switch" ? "switch" : undefined}
       id={fid}
-      checked={rowValue(field) === true}
+      checked={drawnValue(field) === true}
+      ref={(el) => createEffect(() => (el.indeterminate = !field.form.loaded()))}
       disabled={off().disabled}
       aria-disabled={off().ariaDisabled}
       aria-invalid={problem() ? "true" : undefined}
@@ -359,14 +408,14 @@ function ChoiceRowFor<T>(props: RowProps<T> & { choices?: readonly T[] }) {
     <Show when={field.shown()}>
       <fieldset class="field row-choice" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
         <legend class={repeatsSection(field.decl.label) ? "visually-hidden" : "field-label"}>{field.decl.label}</legend>
-        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        <HeadedChangedMark fid={fid} dirty={field.dirty()} headed={repeatsSection(field.decl.label)} />
         <div class="choices">
           <For each={choices()}>
             {(value) => {
               const key = keyOf(value);
               const copy = words(value);
               const part = copy?.part ?? key;
-              const on = () => Object.is(rowValue(field), value);
+              const on = () => field.form.loaded() && Object.is(rowValue(field), value);
               // The radio's name is the card's title only; its sentence is its description, not part of its name.
               const oid = `${fid}-${part}`;
               return (

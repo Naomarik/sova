@@ -21,7 +21,7 @@ import { modelList, thinkingLevelsFor } from "../../lib/models";
 import { usableModels } from "../../lib/model-policy";
 import { Select } from "./index";
 import { ensureModelCatalogue } from "./model-catalog";
-import { ChangedMark, changedId, controlOff, readingId, RowLines, rowBusy, rowWhy, WhyLine, type LinesCopy } from "./rows";
+import { ChangedMark, changedId, controlOff, readingId, RowLines, rowBusy, rowWhy, UnreadOption, WhyLine, type LinesCopy } from "./rows";
 import { followBindings } from "./follow-field";
 import "./model-row.css";
 
@@ -108,7 +108,8 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
           aria-disabled={mOff().ariaDisabled}
           onChange={pickModel}
         >
-          <option value="" selected={ref() === ""}>
+          <UnreadOption field={model} />
+          <option value="" selected={model.form.loaded() && ref() === ""}>
             {words?.keepOwn ?? "pi's default"}
           </option>
           <Show when={ref() !== "" && !listed()}>
@@ -150,7 +151,8 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
           aria-disabled={tOff().ariaDisabled === "true" || tOff().disabled || none() ? "true" : undefined}
           onChange={pickThinking}
         >
-          <option value="" selected={held() === null}>
+          <UnreadOption field={thinking} />
+          <option value="" selected={thinking.form.loaded() && held() === null}>
             {words?.effortDefault ?? "Model default"}
           </option>
           <For each={levels()}>{(level) => <option value={level} selected={level === held()}>{level}</option>}</For>

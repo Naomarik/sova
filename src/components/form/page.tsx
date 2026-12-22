@@ -11,7 +11,7 @@
  * an item's address `data-address`. The where-and-when line of a section heading is the frame's
  * (`span.settings-scope[data-when]`, empty until its words function lands).
  */
-import { For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch, type Component, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
 import type { ActionBinding, ButtonBinding, ButtonItemDrawer, ButtonItemDrawerProps, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FoldDrawerProps, FormBinding, FormStatus, GroupDrawer, GroupDrawerProps, GroupReset, ModelThinkingCopy, ModelThinkingDrawer, ModelThinkingDrawerProps, NeedsWriteDrawer, NeedsWriteDrawerProps, OfferRead, Page, PageAction, PageCondition, PageItem, ResetDrawer, ResetDrawerProps, RowCopy, RowDrawer, RowDrawerProps, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue } from "../../../shared/settings/decl-runtime";
@@ -24,7 +24,7 @@ import { clearActionConfirms, clearActionErrors, PARTIAL_SAVE_SENTENCE, partialS
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
-import { ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading, SectionTitleScope, SwitchRow, TextRow } from "./rows";
+import { ChangedChip, ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading, SectionTitleScope, SwitchRow, TextRow } from "./rows";
 import { followField } from "./follow-field";
 
 export type { OfferRead } from "../../../shared/settings-kit";
@@ -538,6 +538,9 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
       </Show>
     );
   }
+  // The rows this title is the heading of, that changed: said on its line (HeadedChangedMark).
+  const [headChanged, setHeadChanged] = createSignal<readonly string[]>([]);
+  const markHead = (id: string, on: boolean): void => void setHeadChanged((ids) => (ids.includes(id) === on ? ids : on ? [...ids, id] : ids.filter((x) => x !== id)));
   const title = (t: string) => (
     <h3 class="form-title" id={`settings-${screen}-${s.id}-title`} data-item={`frame:${screen}#section-${s.id}`} tabindex="-1">
       {t}
@@ -551,6 +554,9 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
           <div class="form-head">
             <div class="cluster">
               {s.title ? title(s.title) : null}
+              <Show when={headChanged().length > 0}>
+                <ChangedChip />
+              </Show>
               <Show when={props.line}>{(line) => <ReadLine screen={screen} loading={line()()} />}</Show>
             </div>
             <div class="form-head-end">
@@ -564,7 +570,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
         </Show>
         <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
         <div class="form-body">
-          <SectionTitleScope title={s.title}>
+          <SectionTitleScope title={s.title} changed={markHead}>
             <Items items={s.items as readonly PageItem<Screen>[]} view={view} sectionId={s.id} path={(i) => `${s.id}/${i}`} />
           </SectionTitleScope>
         </div>

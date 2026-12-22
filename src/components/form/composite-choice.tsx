@@ -15,7 +15,7 @@
  */
 import { For, onCleanup, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
-import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { changedId, checkboxChange, controlOff, HeadedChangedMark, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
 import { followField } from "./follow-field";
 
 export interface CompositeOption<C> {
@@ -136,7 +136,7 @@ function CompositeChoiceFor<C>(props: CompositeChoiceProps<C>): JSX.Element {
           type="radio"
           name={`${fid}-choice`}
           value={option.key}
-          checked={option.is(field.value())}
+          checked={field.form.loaded() && option.is(field.value())}
           disabled={off().disabled}
           aria-disabled={off().ariaDisabled}
           aria-invalid={problem() ? "true" : undefined}
@@ -170,7 +170,7 @@ function CompositeChoiceFor<C>(props: CompositeChoiceProps<C>): JSX.Element {
       <Show when={!props.labelledBy}>
         <legend class="field-label">{props.legend ?? field.decl.label}</legend>
       </Show>
-      <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+      <HeadedChangedMark fid={fid} dirty={field.dirty()} headed={props.labelledBy !== undefined} />
       <div class="choices">
         <For each={optionRuns(props.options)}>
           {(run, gi) =>

@@ -199,8 +199,11 @@
 /* A section that draws nothing takes no space, unless it carries the page's "Not read yet." */
 .settings-modal .form-section:has(> .form-body:empty):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
 .settings-modal :is(.form-body, .form-stack) > [data-address]:empty { display: none; }
-/* A head with no title holds only the reading line, in the gap above, so nothing moves when the read lands. */
-.settings-modal .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { position: absolute; bottom: 100%; margin: 0; }
+/* A head with no title holds only the reading line, in the middle of the gap above, so nothing moves when the read
+   lands. */
+.settings-modal .settings-page > .form-section:first-of-type:not(:has(.form-title)) { margin-top: var(--space-5); }
+.settings-modal .settings-page > .form-section:first-child:not(:has(.form-title)) { margin-top: var(--space-2); }
+.settings-modal .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { position: absolute; bottom: calc(100% + (var(--space-5) - 1lh) / 2); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .settings-modal .settings-page > [data-item]:has(> .banner) { margin-block: 0 var(--space-4); }
 .settings-modal .settings-page > .form-section ~ [data-item]:has(> .banner) { margin-block: var(--space-4) 0; }
 /* Where a section's or a group's settings are kept, in its heading's line. */

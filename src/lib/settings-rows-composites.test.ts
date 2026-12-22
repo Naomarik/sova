@@ -2046,11 +2046,11 @@ test("item 67: a select row draws the view's choices as <option>s (marked, selec
   const outsideD = domOf(() => choiceFrom.ChoiceFromRow({ field: outsideForm.field("alignment.style"), copy, page: page([outsideForm]) }));
   const outside = outsideD.options(outsideD.one("select")).find((o) => o.value === "legacy")!;
   assert.deepEqual([outside.mark, outside.text, outside.selected], ["alignment.style#outside", "legacy", true]);
-  // An empty list with an unread row: no option at all, the row still drawn.
+  // An empty list with an unread row: only the blank an unread select shows, the row still drawn.
   const empty = styleForm("pm", []).form;
   const unloadedD = domOf(() => choiceFrom.ChoiceFromRow({ field: empty.field("alignment.style"), copy, page: page([empty], []) }));
   assert.ok(unloadedD.one("select"));
-  assert.equal(unloadedD.options(unloadedD.one("select")).length, 0, "an empty list draws no options");
+  assert.deepEqual(unloadedD.options(unloadedD.one("select")).map((o) => o.text), [""], "an empty list draws no options of its own");
   // Cards too: an empty list draws no card and the list's labels.
   const cardsD = domOf(() => choiceFrom.ChoiceFromRow({ field: empty.field("alignment.style"), copy: { choicesFrom: "offers" }, page: page([empty], []) }));
   assert.equal(cardsD.byTag("label").length, 0, "an empty list draws no cards");

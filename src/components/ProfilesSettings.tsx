@@ -162,7 +162,10 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
   const Problem = (pp: { x: { file: string; error: string } }) => (
     <li class="profiles-problem" data-item="profiles.list#unreadable-file">
       <span class="profiles-pick-name">
-        <span class="profiles-pick-title">{pp.x.file.split("/").pop()}</span> <Chip tone="error">Can't be read</Chip>
+        <span class="profiles-pick-title">{pp.x.file.split("/").pop()}</span>{" "}
+        <span class="profiles-chips">
+          <Chip tone="error">Can't be read</Chip>
+        </span>
       </span>
       <span class="field-hint text-mono">{path(pp.x.file)}</span>
       <span class="field-error">{pp.x.error}</span>

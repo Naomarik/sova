@@ -610,6 +610,65 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
   });
 
+  test("a read that hasn't landed or failed shows no value on any control, and none can be changed", async () => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    // Screens whose settings are all the server's; each reads as its tab opens.
+    const screens = ["alignment", "memory", "summaries", "overseer"];
+    /** Every control that claims a value or can be changed, by its name. */
+    const claims = (screen: string) =>
+      page.evaluate((id) => {
+        const p = document.querySelector<HTMLElement>(`#settings-panel-${id}`)!;
+        // An empty picker's own words are no value: "Choose", or what it waits for.
+        const asks = (text: string) => text === "" || /^(Choose|Checking…)/.test(text);
+        const name = (e: Element) => e.closest("[data-item]")?.getAttribute("data-item") ?? e.id;
+        const out: string[] = [];
+        let seen = 0;
+        for (const e of p.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select, input")) {
+          seen++;
+          if (!e.disabled && e.getAttribute("aria-disabled") !== "true") out.push(`${name(e)} can be changed`);
+          if (e instanceof HTMLSelectElement ? !asks(e.selectedOptions[0]?.text ?? "") : e.type === "checkbox" ? !e.indeterminate : e.type === "radio" ? e.checked : e.value !== "")
+            out.push(`${name(e)} shows ${e instanceof HTMLSelectElement ? e.selectedOptions[0]?.text : e.type === "checkbox" ? (e.checked ? "on" : "off") : e.value}`);
+        }
+        return { seen, out };
+      }, screen);
+    const reads = /\/api\//;
+    const wrong: string[] = [];
+    for (const how of ["held", "failed"] as const) {
+      await open("keyboard");
+      const held: (() => void)[] = [];
+      await page.route(reads, async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        if (how === "failed") return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"fixture"}' });
+        await new Promise<void>((resolve) => held.push(resolve));
+        await route.continue().catch(() => {});
+      });
+      try {
+        for (const screen of screens) {
+          await page.locator(`#settings-tab-${screen}`).click();
+          await until(
+            `${screen}'s controls are drawn, its read ${how}`,
+            () =>
+              page.evaluate(
+                ([id, h]) => {
+                  const p = document.querySelector<HTMLElement>(`#settings-panel-${id}`);
+                  return !!p?.querySelector("select, input") && !!p.querySelector(h === "held" ? '[aria-busy="true"]' : '[data-item$="#load-error"]');
+                },
+                [screen, how] as const,
+              ),
+            10_000,
+          );
+          const c = await claims(screen);
+          assert.ok(c.seen > 0, `${screen} drew no control`);
+          wrong.push(...c.out.map((x) => `${how}: ${x}`));
+        }
+      } finally {
+        for (const release of held) release();
+        await page.unroute(reads);
+      }
+    }
+    assert.deepEqual(wrong, [], "controls that show or take a value nobody read");
+  });
+
   test("a hit lands on what is drawn: the button of a row with no box of its own, the box around one that is off, or a control outside the item's hidden section", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
     await open("alignment");

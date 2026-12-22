@@ -10,7 +10,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { DynamicChoice, FieldBinding, OptionCopy, RowBinding, RowCopy, RowDrawer, RowDrawerProps } from "../../../shared/settings-kit";
-import { ChangedMark, ChoiceRow, controlOff, keyOf, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue } from "./rows";
+import { ChangedMark, ChoiceRow, controlOff, keyOf, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue, UnreadOption } from "./rows";
 import { followField } from "./follow-field";
 
 /** One offered option: a DynamicChoice from the view, or the stored value outside its list (raw text, marked outside). */
@@ -117,12 +117,13 @@ function ChoiceFromRowFor<T>(props: ChoiceFromRowProps<T>): JSX.Element {
                   if (hit) field.pick(hit.choice.value as never);
                 }}
               >
+                <UnreadOption field={field} />
                 <For each={offered()}>
                   {(o) => (
                     <option
                       value={keyOf(o.choice.value)}
                       data-item={`${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`}
-                      selected={chosen(o.choice.value)}
+                      selected={field.form.loaded() && chosen(o.choice.value)}
                     >
                       {o.choice.label}
                     </option>

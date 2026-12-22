@@ -107,6 +107,39 @@ describe("every field row while the screen reads", () => {
   }
 });
 
+describe("a value that isn't read is never drawn", () => {
+  // A switch's neither-on-nor-off look is a DOM property, so the browser holds it, with every other control of whole
+  // screens (server/forms-dialog-frame-browser.integration.test.ts, "a read that hasn't landed…").
+  const kinds = [
+    ["choice", "alignment.eagerness", (field: any) => rows.ChoiceRow({ field, copy: eagerCopy })],
+    ["select", "memory.size-uniichat", (field: any) => choiceSelect.ChoiceSelectRow({ field, copy: { as: "select" } })],
+  ] as const;
+  /** What the control claims now: a chosen card, or the option a select shows, which is its first when none is selected. */
+  const claims = (d: ReturnType<typeof domOf>): string[] => [
+    ...d.byAttr("type", "radio").filter((c) => d.checked(c)).map((c) => `checked ${d.attr(c, "value") ?? ""}`),
+    ...d.byTag("select").map((s) => (d.options(s).find((o) => o.selected) ?? d.options(s)[0]!).text).filter((text) => text !== ""),
+  ];
+  for (const [kind, id, draw] of kinds) {
+    test(`${kind}: nothing while reading or after a failed read, and off; its value once read`, async () => {
+      const form = createForm(
+        { screen: id.split(".")[0], label: "Test", save: SETTINGS[id].save, settings: [id], read: async () => { throw new Error("no"); }, write: async () => ({ ok: true }) } as unknown as FormSpec<any>,
+        async () => Response.json({}),
+        plainCells,
+      );
+      const drawn = () => domOf(() => draw(form.field(id as never)));
+      const unread = drawn();
+      assert.deepEqual(claims(unread), [], "while it reads");
+      await form.load();
+      assert.notEqual(form.loadError(), null, "the read failed");
+      const failed = drawn();
+      assert.deepEqual(claims(failed), [], "after a failed read");
+      for (const d of [unread, failed]) assert.ok(d.controls().every((c) => d.disabled(c)), "and off");
+      const read = await bindForTest(id, { stored: SETTINGS[id].default });
+      assert.equal(claims(domOf(() => draw(read))).length, 1, "once read, its value shows");
+    });
+  }
+});
+
 describe("switch row", () => {
   test("default: label, switch off, hint as #applies with the when placeholder, no changed word", async () => {
     const field = await bindForTest("alignment.visuals", { stored: false });

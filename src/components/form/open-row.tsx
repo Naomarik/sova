@@ -13,7 +13,8 @@ import { Icon } from "../ui";
 export interface OpenRowProps {
   /** The row's element id; its parts are `<id>-tag`, `<id>-value`, `<id>-body` and `<id>-changed`. */
   id: string;
-  label: string;
+  /** Its words; drawn once, so they may carry a place to break. */
+  label: JSX.Element;
   /** The button's spoken name, starting with the label, where another row on the page has the same one. */
   name?: string;
   /** One or more chips right after the label, open or folded: what the thing is ("Default") and its state. */

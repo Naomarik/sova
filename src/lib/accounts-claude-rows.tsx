@@ -8,7 +8,7 @@ import type { ClaudeLoginRow, ClaudePoolLogin } from "../../shared/protocol";
 import type { EditorProps, PartBinding, ReorderCopy, RowCopy } from "../../shared/settings-kit";
 import type { AccountsLive } from "./settings-forms/accounts";
 import type { AccountsEditorCtx } from "./accounts-runtime";
-import { loginFacts, Standing } from "./accounts-view";
+import { Address, loginFacts, Standing } from "./accounts-view";
 import { addedText, loginName, sharedQuotaText } from "./claude-login-groups";
 import { holderChip, movingText, poolActions } from "./claude-pool";
 import * as claudeSlice from "./accounts-slice-claude";
@@ -137,7 +137,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
       <li class="form-list">
         <div class="form-row form-row-short">
           <div class="form-row-text" data-item="accounts.pool-order#account">
-            <span class="form-row-label accounts-account-name">{title()}</span>
+            <span class="form-row-label accounts-account-name"><Address text={title()} /></span>
             <Show when={factsLine()}>
               <span class="form-row-hint">{factsLine()}</span>
             </Show>

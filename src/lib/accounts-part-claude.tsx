@@ -7,7 +7,7 @@ import { settingsPath } from "../../shared/settings-screen-names";
 import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
 import { accountSetup, addLoginWords } from "./account-setup";
 import { nameOf, sentence } from "./accounts-text";
-import { factsOf, loginFacts, Standing } from "./accounts-view";
+import { Address, factsOf, loginFacts, Standing } from "./accounts-view";
 import { accountGroups } from "./claude-login-groups";
 import { accountUsage, keysOnlyNote } from "./claude-pool";
 import { movedLoginRow, takeBackError, takingBack } from "./take-back-state";
@@ -206,7 +206,7 @@ export function ClaudeBody(
                 <div data-login="default">
                   <OpenRow
                     id="accounts-login-default"
-                    label={nameOf(l())}
+                    label={<Address text={nameOf(l())} />}
                     tag={<Standing login={l()} ownOut={ownOut()} />}
                     hint={
                       <>

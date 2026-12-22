@@ -39,3 +39,15 @@ export function Standing(props: { login: { id: string; standing: ClaudeLoginRow[
 
 /** The coloured dot on a part's status line. */
 export const Dot = (props: { tone: ChipTone }): JSX.Element => <i class={`accounts-tab-dot${props.tone ? ` accounts-tab-dot-${props.tone}` : ""}`} aria-hidden="true" />;
+
+/** An address that breaks after its "@" before anywhere else, where it has to break. Read aloud and copied, it is the same. */
+export function Address(props: { text: string }): JSX.Element {
+  const at = () => props.text.indexOf("@") + 1;
+  return (
+    <Show when={at() > 0} fallback={props.text}>
+      {props.text.slice(0, at())}
+      <wbr />
+      {props.text.slice(at())}
+    </Show>
+  );
+}

@@ -4,6 +4,7 @@ import type { OpenAiLoginFlow } from "../../shared/protocol";
 import type { EditorProps } from "../../shared/settings-kit";
 import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
 import { sentence } from "./accounts-text";
+import { Address } from "./accounts-view";
 import { EXPIRED_TEXT, failedText, introText, sectionNote, signedInFacts, standingOf } from "./openai-login-view";
 import * as openaiSlice from "./accounts-slice-openai";
 import * as keysSlice from "./accounts-slice-keys";
@@ -46,7 +47,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                 <div class="form-list">
                   <OpenRow
                     id="accounts-login-openai"
-                    label={i().email ?? "ChatGPT subscription"}
+                    label={<Address text={i().email ?? "ChatGPT subscription"} />}
                     tag={
                       <Chip tone={standing() === "signed-in" ? "success" : standing() === "sign-in-again" ? "error" : undefined}>
                         {standing() === "signed-out" ? "Not signed in" : standing() === "sign-in-again" ? "Sign in again" : "Signed in"}

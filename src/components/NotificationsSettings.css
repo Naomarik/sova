@@ -1,64 +1,7 @@
-/* Settings → Notifications (NotificationsSettings.tsx): J's four sections — This device, Devices, Delivery, Quiet
-   hours. Scoped to .notifications-screen so nothing here reaches another screen. */
-
-/* This device: the dot-and-word status left, the one action right; wraps on a phone. */
-.notifications-screen .notifications-this-device {
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-}
-.notifications-screen .notifications-device-warning { margin: 0; }
-.notifications-screen .notifications-action { min-width: 0; }
-.notifications-screen .notifications-action .row-switch,
-.notifications-screen .notifications-action .row-text { margin: 0; }
-
-/* Devices: one row each, the label over its facts, Remove at the end; Send Test and its result under the list. */
-.notifications-screen .notifications-devices { gap: var(--space-3); }
-.notifications-screen .push-device { flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }
-.notifications-screen .push-device-text { flex: 1 1 12rem; }
-.notifications-screen .notifications-send-test { margin-top: var(--space-1); }
-.notifications-screen .notifications-send-test .notifications-action { display: flex; flex-direction: column; gap: var(--space-1); }
-
-/* Delivery: the eight event switches in two columns on a wide panel, one column on a phone (J's rows-2). */
-.notifications-screen .form-section[data-section="delivery"] fieldset.row-group .form-stack {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--space-5);
-}
-
-/* Quiet hours: the switch, the two time boxes side by side, the note and the validation line. */
-.notifications-screen .notifications-quiet { border: 0; margin: 0; padding: 0; min-width: 0; }
-.notifications-screen .notifications-quiet-times {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.notifications-screen .notifications-quiet-times .field { flex: 0 1 10rem; min-width: 8rem; }
-.notifications-screen .notifications-quiet-problem { margin: 0; }
-
-/* Stored in: the path and Copy Path beside it, wrapping on a phone. */
-.notifications-screen .notifications-stored-in {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-.notifications-screen .notifications-stored-in code { overflow-wrap: anywhere; }
-
-@media (max-width: 767px) {
-  .notifications-screen .form-section[data-section="delivery"] fieldset.row-group .form-stack { grid-template-columns: minmax(0, 1fr); }
-  .notifications-screen .notifications-this-device { align-items: stretch; }
-  .notifications-screen .notifications-this-device .push-status { flex: 1 1 100%; }
-  .notifications-screen .notifications-this-device .notifications-action,
-  .notifications-screen .push-device .notifications-action,
-  .notifications-screen .notifications-send-test .notifications-action { flex: 1 1 100%; }
-  .notifications-screen .push-device .notifications-action .button,
-  .notifications-screen .notifications-send-test .button,
-  .notifications-screen .notifications-this-device .button,
-  .notifications-screen .notifications-stored-in .button { width: 100%; min-height: var(--tap-min); }
-  .notifications-screen .notifications-quiet-times .field { flex: 1 1 100%; max-width: none; }
-  .notifications-screen .notifications-action .row-button > .cluster { width: 100%; }
-}
+/* Settings → Notifications (NotificationsSettings.tsx): only the quiet hours' two times, which one fieldset turns off
+   together and one line judges together. The list draws no line inside its own child, so the times draw theirs. */
+.notifications-quiet-times { min-width: 0; margin: 0; padding: 0; border: 0; }
+.notifications-quiet-times > * + * { border-top: var(--stroke-thin) solid var(--color-border); }
+.notifications-quiet-problem { margin: 0; padding: 0 var(--space-3) var(--space-3); }
+/* The form's own words for it follow "Notifications: " in the footer; here they start the sentence. */
+.notifications-quiet-problem::first-letter { text-transform: uppercase; }

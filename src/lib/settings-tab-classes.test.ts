@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const TABS: { tsx: string; css: string; prefix: RegExp }[] = [
+  { tsx: "GeneralSettings", css: "GeneralSettings", prefix: /^(settings-(updates|general|server)|chats-folder)-/ },
+  { tsx: "NotificationsSettings", css: "NotificationsSettings", prefix: /^notifications-/ },
   { tsx: "ModelsSettings", css: "ModelsSettings", prefix: /^(models|fireworks)-/ },
   { tsx: "McpSettings", css: "McpServersSettings", prefix: /^mcps-/ },
   { tsx: "SearchSettings", css: "SearchSettings", prefix: /^search-/ },

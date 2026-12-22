@@ -217,7 +217,7 @@ test("the quiet-hours editor draws the switch, From and To over the composite's 
   assert.match(off, /To/);
   assert.match(off, /value="22:00"/);
   assert.match(off, /value="07:00"/);
-  assert.match(off, /<fieldset class="push-quiet notifications-quiet-times" disabled/);
+  assert.match(off, /<fieldset class="notifications-quiet-times" disabled/);
   assert.doesNotMatch(off, /data-item="notifications\.quiet-hours#problems"/);
 
   form.part("notifications.quiet-hours", QUIET_ENABLED).pick(true);
@@ -225,7 +225,7 @@ test("the quiet-hours editor draws the switch, From and To over the composite's 
   const bad = render(form);
   assert.match(bad, /data-item="notifications\.quiet-hours#problems"/);
   assert.match(textOf(bad), /quiet hours can't start and end at the same time\./);
-  assert.doesNotMatch(bad, /<fieldset class="push-quiet notifications-quiet-times" disabled/);
+  assert.doesNotMatch(bad, /<fieldset class="notifications-quiet-times" disabled/);
   assert.equal(form.problem(), "Notifications: quiet hours can't start and end at the same time.");
 });
 
@@ -243,7 +243,7 @@ test("the views draw this browser's states, the support and permission blockers,
   const on = await view("device: on");
   assert.match(on, /On On for this device\./);
   assert.match(on, /Turn Off on This Device/);
-  assert.match(on, /Pixel 9 · Chrome · this device/);
+  assert.match(on, /Pixel 9 · Chrome This device/);
   assert.match(on, /Last delivered/);
 
   assert.match(await view("support: home screen"), /On iPhone and iPad, add Sova to your Home Screen first/);
@@ -392,7 +392,7 @@ test("a failed Remove says why on that device's row after the list is read again
     assert.equal(again.error()?.message, "The disk is full.", "after the re-read the row still says why Remove failed");
     assert.equal(live.source.remove({ ...PHONE }).error(), null, "another device's row says nothing");
     const out = render(form, live.source);
-    const rows = out.split(/<li class="push-device">/).slice(1).map((r) => r.split("</li>")[0]!);
+    const rows = out.split(/<li class="form-row form-row-short">/).slice(1).map((r) => r.split("</li>")[0]!);
     const laptopRow = rows.find((r) => r.includes("MacBook Air · Safari")) ?? "";
     const phoneRow = rows.find((r) => r.includes("Pixel 9 · Chrome")) ?? "";
     assert.match(laptopRow, /The disk is full\./);

@@ -1202,11 +1202,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
    place in the product that paints a color the current theme doesn't own);
    everything around them is token-built. --------------------------------- */
 
-.settings-theme-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--space-2);
-}
 /* While the list loads: card-shaped, in the same grid, so nothing jumps. */
 .settings-theme-skeleton { height: 104px; }
 
@@ -1240,38 +1235,10 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 }
 .settings-theme-font-sample .mono { font-family: var(--theme-font-mono, var(--font-mono)); font-size: var(--fs-mono); }
 
-.settings-theme-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: var(--stroke-thin) solid var(--color-border);
-  font-size: var(--fs-caption);
-  color: var(--color-ink-muted);
-  /* Pinned to the foot of the scrolling panel: with 18 built-ins the list is always
-     longer than the panel, and Refresh — the thing you reach for when the 2s poll is
-     what's broken — must not be 18 rows down. The negative `bottom` cancels the
-     panel's own padding, and the surface fill is the panel's, so rows pass under it. */
-  position: sticky;
-  bottom: calc(-1 * var(--space-4));
-  margin-top: auto;
-  padding-bottom: var(--space-4);
-  background: var(--color-surface);
-}
-.settings-theme-footer code { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink-2); }
-
 /* ---- SETTINGS · TYPOGRAPHY. Under the theme grid: two closed lists (Text,
    Code) over a preview that inherits the live root faces, so it is the page's
    own rendering rather than a picture of an option. ------------ */
 
-.settings-type {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: var(--stroke-thin) solid var(--color-border);
-}
 
 .settings-type-preview {
   display: flex;
@@ -1308,7 +1275,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
    native selects that sit side by side when there's room and stack when there
    isn't. ------------------------------------------------ */
 
-.settings-delegate { display: flex; flex-direction: column; gap: var(--space-4); }
 .settings-delegate-slot { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .settings-delegate-slot-label { font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
 /* Backend fits "Claude Code" with its caret; the model id takes what the row leaves. */
@@ -1323,15 +1289,9 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .settings-delegate-issue-error { color: var(--status-error); }
 .settings-delegate-issue-warn { color: var(--status-warn); }
 .settings-delegate-issue-muted { color: var(--color-ink-muted); }
-/* Left-aligned rows shrink to their text and control, so the empty row beside them is not a target. */
-.settings-delegate-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-/* When the row wraps (phone widths), Save stays at the trailing edge rather than starting a line. */
-.settings-delegate-actions .button-primary { margin-left: auto; }
 /* The dialog's "unsaved Delegate changes" hold: above the foot, outside the scrolling panel. */
 .settings-close-held { flex: none; padding: var(--space-2) var(--space-4) 0; }
 .settings-close-held-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.settings-delegate-file { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.settings-delegate-file code { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink-2); }
 .settings-intro code { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink); }
 @media (max-width: 640px) {
   .settings-delegate-fields { grid-template-columns: 1fr; }

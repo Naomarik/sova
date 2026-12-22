@@ -324,6 +324,51 @@
     ],
     "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; Sidebar.tsx:1996/2020 use it for overseer.open (Alt+O by default)."
   },
+  "§app.overseer/explorer": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "4eb21611f4637f44ddf43d258c7b90790f5ca4c9b31adacf168959b990dd9fa4",
+    "wordsSha256": "4c391008cc18b36297b52c16662404d416e91a6bb740d3f4bc58d3faaec97d8e",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "cdc92bd7f491121f17259ac422a453b89d35decc59729fa0eee6425cf3906a55"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-mark.ts",
+        "state": "present",
+        "sha256": "6e4d7b89cf70bfcc1ad9e1ac68ae1ea6712af46764dbf8566a4f706d8cf9c117"
+      },
+      {
+        "path": "server/overseer-idea-tools.ts",
+        "state": "present",
+        "sha256": "de038eafb413bcc293aabad834a53f12cc17786f8def6767455476e7f3dec61f"
+      },
+      {
+        "path": "server/overseer-prompt.md",
+        "state": "present",
+        "sha256": "674ec14c00387c1f35eb47bfa669467e23767cd25dfc39827f67654c8c202826"
+      },
+      {
+        "path": "server/overseer-store.ts",
+        "state": "present",
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "c5ec1da5c58de508b6d1db3074dbd29f63d69d89d08d8b53861ee6ec09139251"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      }
+    ],
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
+  },
   "§app.overseer/quick-actions": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",

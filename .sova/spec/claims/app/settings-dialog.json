@@ -353,8 +353,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-10T00:25Z",
-      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#40311bad"
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
     }
   },
   "§app.settings-dialog/number-boxes": {
@@ -506,9 +506,9 @@
       "§app.settings-dialog/overseer-checks"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-03T08:22Z",
-      "source": "pi-session:31f9f82a-0aee-47f8-b09f-094426566925#37df5470"
+      "by": "user",
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
     }
   },
   "§app.settings-dialog/overseer-checks": {
@@ -885,8 +885,9 @@
       "src/lib/settings/pages/summaries.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-12T23:33Z"
+      "by": "user",
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
     }
   },
   "§app.settings-dialog/themes": {

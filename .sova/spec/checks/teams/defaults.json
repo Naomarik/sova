@@ -1,0 +1,57 @@
+{
+  "§teams.defaults/file": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "a008a7f909a55320eb4c9487fbe3e74da3873f4bc55537d4948850ef18a721a7",
+    "wordsSha256": "0ad68a1ced711e59a09b6d61200a60632f863230fe00ec7a1510463e4a8988bb",
+    "files": [
+      {
+        "path": "pi-config/docs/native-teams.md",
+        "state": "present",
+        "sha256": "83b6eebb360b7866605cfe2e6e69326130dfea71def4964fde5e0aaf4153f2a2"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "a9edd207014cc17eebd7bde1227b44b0ff42ccdb8846197f193e4379e228d79a"
+      },
+      {
+        "path": "pi-config/extensions/subagents/coordination.ts",
+        "state": "present",
+        "sha256": "edfae01ca67a85e08291255923d7e2ad25d56683a23b0d21772aec1257a4be71"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "09bcf43d86105f2d35a7d62742ae261bc2a9d99be4e83bfc9bb2328df69a27b8"
+      },
+      {
+        "path": "pi-config/extensions/subagents/mailbox.ts",
+        "state": "present",
+        "sha256": "dd65c542ef8a84ac2d93cad789e3b2d5aaced746bd39137726be262ef9352d84"
+      },
+      {
+        "path": "pi-config/extensions/subagents/member.ts",
+        "state": "present",
+        "sha256": "2b56aaa29329239c6f82f867febd306d688640521cb1091bd37101929fdc9e0a"
+      },
+      {
+        "path": "pi-config/extensions/subagents/team-defaults.ts",
+        "state": "present",
+        "sha256": "1e73aecdcf9b6dad5e4a793b049af5b43ee9f0488c7935d127b17365ebd4fdd2"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "cb785dc6b65b6e2074fd3fa0b7c5fc3dcfbf2589b244254c6369880208537606"
+      },
+      {
+        "path": "server/team-defaults.test.ts",
+        "state": "present",
+        "sha256": "17e96600a35d84841b8c912d6820257aa14c419b2d757e80c4b785c8e1f83eb7"
+      }
+    ],
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The Sonnet fallbacks and the team coordinator follow the catalog's current models (latestClaude), now claude-sonnet-5-6 and claude-opus-5-6; summaries, session titles and team defaults tests pass."
+  }
+}

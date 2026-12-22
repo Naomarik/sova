@@ -113,15 +113,15 @@ one is never changed.
 
 | | Claude | OpenAI | DeepSeek |
 |---|---|---|---|
-| This chat | Claude Code `claude-opus-5-5` (Opus 5.5) · medium | `openai-codex/gpt-6.2-sol` (GPT-6.2 Sol) · medium | `ollama-cloud/deepseek-v4.1-flash` (DeepSeek V4.1 Flash) · high |
-| Planning | Claude Code `claude-fable-5-2` · high where your Claude plan includes it, else `claude-opus-5-5` · high | pi `openai-codex/gpt-6.2-sol` · xhigh | pi `ollama-cloud/deepseek-v4.1-flash` · max |
-| Investigation | Claude Code `claude-opus-5-5` · medium | the same Sol · low | the same Flash · low |
-| Routine | Claude Code `claude-opus-5-5` · medium | the same Sol · medium | the same Flash · high |
-| Complex | Claude Code `claude-opus-5-5` · high | the same Sol · high | the same Flash · high |
-| Teams | coordinator Claude Code `claude-opus-5-5` · medium, monitor Claude Code `claude-haiku-5-5` · medium | none chosen: both run on the chat's own model | coordinator the same Flash · high, monitor the same Flash · low |
+| This chat | Claude Code `claude-opus-5-6` (Opus 5.6) · medium | `openai-codex/gpt-6.2-sol` (GPT-6.2 Sol) · medium | `ollama-cloud/deepseek-v4.1-flash` (DeepSeek V4.1 Flash) · high |
+| Planning | Claude Code `claude-fable-5-2` · high where your Claude plan includes it, else `claude-opus-5-6` · high | pi `openai-codex/gpt-6.2-sol` · xhigh | pi `ollama-cloud/deepseek-v4.1-flash` · max |
+| Investigation | Claude Code `claude-opus-5-6` · medium | the same Sol · low | the same Flash · low |
+| Routine | Claude Code `claude-opus-5-6` · medium | the same Sol · medium | the same Flash · high |
+| Complex | Claude Code `claude-opus-5-6` · high | the same Sol · high | the same Flash · high |
+| Teams | coordinator Claude Code `claude-opus-5-6` · medium, monitor Claude Code `claude-haiku-5-5` · medium | none chosen: both run on the chat's own model | coordinator the same Flash · high, monitor the same Flash · low |
 
 No route has a fallback, except that every Fable route in the Claude profile falls back to Claude Code
-`claude-opus-5-5` · high; Planning is the only one. Where a built-in profile chooses team models, the
+`claude-opus-5-6` · high; Planning is the only one. Where a built-in profile chooses team models, the
 monitor wraps up at 60%
 context, checks every 10 minutes and pauses at 90% usage, resuming with a 5-minute margin, and the
 retire timeout is 10 minutes. None has a spec writer, a reviewer or an alignment override. Their When

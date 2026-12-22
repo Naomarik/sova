@@ -336,7 +336,8 @@
     "code": [
       "shared/playbook-models.ts",
       "shared/playbook-models.test.ts",
-      "server/playbook-runs/env.ts"
+      "server/playbook-runs/env.ts",
+      "server/playbook-runs/claude-fallback.ts"
     ]
   },
   "§chat.playbooks/pi-upgrade": {

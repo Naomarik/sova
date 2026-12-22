@@ -429,8 +429,8 @@ now (§chat.subagent-profiles/no-seeding).
 
 Built-in legacy Delegate values, used when those files are read and name none, each the catalog's current model of its family
 (§app.claude-code-provider/catalog): Planning & specs Claude Code `claude-fable-5-2` (Fable 5.2)
-medium, fallback `claude-opus-5-5` (Opus 5.5) high; Investigation `claude-opus-5-5` low; Routine
-`claude-opus-5-5` low; Complex `claude-opus-5-5` medium; no fallbacks but Planning's.
+medium, fallback `claude-opus-5-6` (Opus 5.6) high; Investigation `claude-opus-5-6` low; Routine
+`claude-opus-5-6` low; Complex `claude-opus-5-6` medium; no fallbacks but Planning's.
 
 ## §app.settings-dialog/summaries — Summaries
 
@@ -450,7 +450,7 @@ topic-outline extension reads the same agent dir that its server and pi run with
 server with an agent dir of its own never reads or follows the user's file. The TUI and every runtime read it once per session, at session start, so **a change
 applies to sessions started afterwards, here and in the terminal**, and the panel says so. A
 missing file, or one naming no usable summarizer, reads as the extension's built-in chain —
-pi `ollama-cloud/deepseek-v4.1-flash`, then Claude Code `claude-sonnet-5-5` (Sonnet 5.5) — and, while nothing is staged,
+pi `ollama-cloud/deepseek-v4.1-flash`, then Claude Code `claude-sonnet-5-6` (Sonnet 5.6) — and, while nothing is staged,
 the section heading says those are the built-in models, beside its Reset to Defaults.
 
 - **Choices, not free text.** Model lists are Delegate's (`GET /api/settings/delegate/options`),
@@ -506,7 +506,7 @@ the sweep's next run.
   but without Delegate's "off for subagents" marks (a title model is not a worker) — and the same
   Fallback switch as the summary line's; with it off, "No fallback: when the primary can't run,
   sessions keep their titles until it can." The defaults are pi
-  `ollama-cloud/deepseek-v4.1-flash` at effort `off`, then Claude Code `claude-sonnet-5-5` (Sonnet 5.5) at effort `low`.
+  `ollama-cloud/deepseek-v4.1-flash` at effort `off`, then Claude Code `claude-sonnet-5-6` (Sonnet 5.6) at effort `low`.
   **Reset to Defaults** in the section heading fills them in, with the switch and timing, and
   saves nothing; it is disabled while the form already shows them.
 - **When neither saved model can run**, a warning banner says so with each row's reason
@@ -922,7 +922,7 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
   turn and can add to them. They survive /clear."
 - **Advanced**, folded, its head "Idea explorer, extra instructions, resume after a restart":
   - **Idea explorer**: backend, model and effort of the explorers `sova_idea explore` launches
-    (§app.overseer/explorer). Default Claude Code, `claude-opus-5-5` (Opus 5.5, the catalog's
+    (§app.overseer/explorer). Default Claude Code, `claude-opus-5-6` (Opus 5.6, the catalog's
     current Opus), effort medium; `claude-opus-5` (Opus 5) is never offered; a save naming it for the explorer is refused, and a stored one reads back as the
     default.
   - **Extra instructions**: a textarea appended after the Overseer's own prompt. Its hint: "Added

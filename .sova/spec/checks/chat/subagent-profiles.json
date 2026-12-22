@@ -1,15 +1,15 @@
 {
   "§chat.subagent-profiles/builtins": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "15a1c408d688e14ea1ebedd2b3acfb9ca175e9928ec7abed3d856af77231f9b2",
-    "wordsSha256": "3b5a5e6a0950b51fb882f0d239f4b87113186e4e9434644254cad46690e77018",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "4451fbe04c747f65983bdec0997b5a35a620efdb743b3f00af592aa2fa7f2827",
+    "wordsSha256": "2c648e51924fd2fdbcee65b15cffcefc0a2aec0cb6b94513b2e61b443a704142",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
         "state": "present",
-        "sha256": "48897473950667261601b73bd226449cb7bec15f6196c5cd64e1ed709ea08809"
+        "sha256": "a5bd723dd2a9b5f119ae3a1fd3e9e0934e6c3c42321e506138f51d3864536be2"
       },
       {
         "path": "pi-config/extensions/claude-code/login-reservations.ts",
@@ -19,32 +19,32 @@
       {
         "path": "pi-config/extensions/subagents/builtin-profiles.ts",
         "state": "present",
-        "sha256": "9af5dfbb32fa65349ae8dd4af64e4d9fe43c48052d3cf88df2ab51a643a5f2f3"
+        "sha256": "66094a2a29ba71ac9d6bdcfc3cab9863a16b718c50663508bd9ad8fe0997a64c"
       },
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.test.ts",
         "state": "present",
-        "sha256": "ffe2607f5e600b054a9db01171f6df167149c31a2d353bde882d537962c53747"
+        "sha256": "5659d39c666df09444ed58ef7b46fc3945848010150bf5ffe3745d7adfe57af9"
       },
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.ts",
         "state": "present",
-        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+        "sha256": "979084d82d356a032d0ba8f8f2536dc40fac330736dc80f8a1982c2dfee29d56"
       },
       {
         "path": "server/default-profile-accounts.test.ts",
         "state": "present",
-        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+        "sha256": "0f123201851f0aa86abaa033369bf4c4e9eed305138bd6f92e9e8cf0cbf952f0"
       },
       {
         "path": "server/joined-profiles.test.ts",
         "state": "present",
-        "sha256": "5e820b7ff748d3230346ba57365f0ac06b8feb8a001be84d35735b84945db0ab"
+        "sha256": "7431b18e55e526f7cfd43404773ce95afec71a157334114eb0c65af5d8f82431"
       },
       {
         "path": "server/joined-profiles.ts",
         "state": "present",
-        "sha256": "67e7df94f6a78d477fbe13f39d5eb5f74b4fb7f9a1fe5ca6c867be944917e09e"
+        "sha256": "894c5a9af9bebcdb39e9adc021ee211b111d7d08c9958c62fbe43b2401c91317"
       },
       {
         "path": "server/plain-node.integration.test.ts",
@@ -54,20 +54,20 @@
       {
         "path": "server/profile-sources.ts",
         "state": "present",
-        "sha256": "83a2d37ab97007509d68e644cf750ca8d276455b18e249cfb9f5b0609e7f0b5d"
+        "sha256": "60fec4cc21d319fe3f0366bf41db26f2eb67b318dfac008a537540b702f6a131"
       },
       {
         "path": "server/subagent-profiles.test.ts",
         "state": "present",
-        "sha256": "0a9f9426a4f2e47d898ec0767600781916d9764c3005e5810daeae43eb288e83"
+        "sha256": "ed3679c82c40c772f1725fa0b911948db001cd55df117b7c51355d60bc511f7d"
       },
       {
         "path": "server/subagent-profiles.ts",
         "state": "present",
-        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
       }
     ],
-    "note": "Read and compared at f1b62996c. Read builtinHelpers, claudeFableKnown, lendable, includesFable and readPlanFile against each bullet. Run by me at f1b62996c, passing: subagent-profiles.test.ts (26, with a table of plans and logins, and macOS by a stand-in platform), default-profile-accounts.test.ts (5), plain-node.integration.test.ts (1). By the team on a running server, cc9d1389d: 24 of 24 login cases, and 3,015 setups where no chat on Pro would plan on Fable. The two known gaps in the text are the team's findings, not reproduced by me. Not verified: macOS, real logins, linked computers. That a premium Team seat is told by its 5x tier rests on third-party evidence."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. builtin-profiles and profile-sources name claude-opus-5-6 for the chat, Investigation, Routine, Complex, the coordinator and the Fable fallback. With Claude Code 2.1.346's table read (Opus 5.6 and Sonnet 5.6 not in it) the built-in Claude profile's chat, helpers and team, an undated opus and a saved built-in default of claude-opus-5-6 run claude-opus-5-5; an explicit pick of claude-opus-5-6 runs as picked; Reset or a chosen default saves claude-opus-5-6; with 2.1.354 all are 5.6. Not verified live: a chat on the built-in Claude profile answering on Opus 5.6."
   },
   "§chat.subagent-profiles/edited-builtin": {
     "by": "the user (Land)",

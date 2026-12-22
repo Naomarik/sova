@@ -49,6 +49,36 @@
     ],
     "note": "plusRows puts Playbooks second; its reason is the composer's or CHAT_REASON.noPlaybooks when no onPlaybooks is passed (watch view), as the palette's; ComposerMenu closes the flyout then calls onPlaybooks; ChatView still returns focus to composer-menu-trigger on close. Palette row unchanged."
   },
+  "§chat.playbooks/model-order": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "7845fb4dbc3af197e764122a9d7716d7e36a4fddd3660037d0dbe67d28a117ee",
+    "wordsSha256": "f7a853e9e4e059506090cd843e4a361c57adda4207fe641c0c70723165036e8a",
+    "files": [
+      {
+        "path": "server/playbook-runs/claude-fallback.ts",
+        "state": "present",
+        "sha256": "90dfc3a7363289a01adb6e27186b8939aa3844320c2af99ecadabb7387e9a8f1"
+      },
+      {
+        "path": "server/playbook-runs/env.ts",
+        "state": "present",
+        "sha256": "93a623a3a0c94c581d3bf8bfc7e8b0cd8fede9f3cb245b6c61b8580c986c6208"
+      },
+      {
+        "path": "shared/playbook-models.test.ts",
+        "state": "present",
+        "sha256": "53ce2f08ea33ad30dc95966bf618bebbf3057f9e2f2d1c810da9a8cf58d9f5b6"
+      },
+      {
+        "path": "shared/playbook-models.ts",
+        "state": "present",
+        "sha256": "4aa8e03937c5a62d753a9d20fedd593525652a8eec1948a61201f0056b43a2a5"
+      }
+    ],
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. With Claude Code 2.1.346's table read, a playbook role listing claude-opus-5-6 keeps it in its chain and gets Opus 5.5 right after it; the card's reason reads 'Opus 5.6 · Claude Code needs a newer Claude Code, so Opus 5.5 · Claude Code', the run plan keeps the chain; with 2.1.354 or no table read there is no reason and no stand-in."
+  },
   "§chat.playbooks/playbook-config": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",

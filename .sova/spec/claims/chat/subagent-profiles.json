@@ -25,8 +25,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-16T10:35Z",
-      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
     },
     "decisions": [
       {
@@ -61,6 +61,19 @@
         "basis": "stated",
         "by": "user",
         "recordedBy": "agent"
+      },
+      {
+        "id": "dec_a4cb57ea-6a89-4ebd-9a0f-bf0f7234e3a3",
+        "at": "2026-12-21T22:23:09.396Z",
+        "statement": "Every Fable route in the Claude profile falls back to Opus 5.6 at high effort, and the profile's chat, helpers and team coordinator run on Opus 5.6",
+        "ask": "Besides appearing in every Claude model picker, what should switch to Opus 5.6 now?",
+        "chosenOption": "Everything Sova ships",
+        "basis": "stated",
+        "by": "user",
+        "recommendation": "Pickers and Sova's fallbacks",
+        "rationale": "It is the smallest change and follows the rules already agreed. You can run Opus 5.6 on real work first, then move the Claude profile and playbooks in one small follow-up once the effort levels feel right.",
+        "supersedes": "dec_e0e48077-ed70-4e70-bbd0-c8d4a43fa6c8",
+        "recordedBy": "spec-writer"
       }
     ]
   },

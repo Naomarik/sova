@@ -26,8 +26,8 @@ seeding/fallback input.
   and `monitor.enabled` must be booleans when present and are otherwise ignored: they turn nothing
   off, and nothing writes them. `monitor.usage.enabled` is the usage pause's switch. A worker tuple is
   `{backend, model, effort?}`; `fallback` is a tuple or `null`. A key the file leaves out takes
-  the built-in default (coordinator `claude-code`/`claude-opus-5-5`/`medium`, monitor
-  `pi`/`ollama-cloud/deepseek-v4.1-flash` with fallback `claude-code`/`claude-sonnet-5-5`/`low`,
+  the built-in default (coordinator `claude-code`/`claude-opus-5-6`/`medium`, monitor
+  `pi`/`ollama-cloud/deepseek-v4.1-flash` with fallback `claude-code`/`claude-sonnet-5-6`/`low`,
   each Claude model its family's current one in Sova's catalog, §app.claude-code-provider/catalog; context 60 %,
   every 10 minutes, pause at 90 %, resume margin 5 minutes, retire after 10 minutes); a key it
   states must be valid.

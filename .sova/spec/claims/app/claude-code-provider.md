@@ -178,11 +178,12 @@ never costs the other Experimental switch (Antigravity, saved in this file) its 
 
 Sova keeps its own list of the Claude models it offers, one entry per real model. It starts from a
 built-in list in the claude-code extension's `catalog.ts` (imports nothing, so the extension, the
-server and the web app all read the same file) and grows by itself from Claude Code's own model
-table (§app.claude-code-provider/model-table). An entry is the model's id as that table names it,
-which is also what `--model` is given (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`,
+server and the web app all read the same file) and grows by itself from a Claude Code model table
+read as text (§app.claude-code-provider/model-table); a compiled Claude Code adds nothing, so there a
+new model arrives with Sova's own list. An entry is the model's id as that table names it,
+which is also what `--model` is given (`claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-2`,
 `claude-haiku-5-5`), the ids the API answers with for it (`claude-haiku-4-5-20251001` for Haiku
-4.5), its family and version, its name (`Opus 5.5`, `Sonnet 5.5`, `Fable 5.2`, `Haiku 5.5`,
+4.5), its family and version, its name (`Opus 5.6`, `Sonnet 5.6`, `Fable 5.2`, `Haiku 5.5`,
 §app.claude-code-provider/model-names), its context window (1,000,000 where the table says the
 model is natively 1M, else the window the table states, 200,000 when it states none), its output cap, the efforts it takes, whether it is the current
 model of its family or a previous one, and its price key. There are no aliases (`opus`, `sonnet`,
@@ -192,7 +193,7 @@ model of its family or a previous one, and its price key. There are no aliases (
   and every Settings row that picks a Claude Code model (Subagents, Decisions, Overseer, Summaries,
   Session titles) offer the catalog's offered entries, with their efforts, and nothing else. They
   are there at once, with no `claude` process and offline: the built-in list plus what Sova last
-  learned. No one edits Sova for a new model. Only `agent_models` can leave them out: while no Claude
+  learned. Only `agent_models` can leave them out: while no Claude
   login is connected here (§chat.subagent-profiles/builtins) it lists none, unless the chat itself runs on
   a Claude model, and an agent that asks for them there is told why and that the user connects one in
   Settings → Accounts.
@@ -204,6 +205,15 @@ model of its family or a previous one, and its price key. There are no aliases (
   (§app.claude-code-provider/default-test); the newest model in a picker can be a newer one that
   hasn't. With every model of a family dropped, it is the built-in list's current one. A choice the
   user saved stays as saved.
+- **Shipped choices run on what this Claude Code has.** Where a whole read of the installed Claude
+  Code's table (§app.claude-code-provider/model-table) lacks a model Sova's own setup names (the
+  built-in Claude profile's chat, routes and team, a playbook's listed Claude model, a plain `opus`
+  with no record time), its family's current entry runs instead: Opus 5.5 on a Claude Code without
+  5.6. Every place that names it names the model that runs, and a chat or worker records that; only
+  a playbook's card says why (§chat.playbooks/model-order: "Opus 5.6 · Claude Code needs a newer
+  Claude Code, so Opus 5.5 · Claude Code"). The built-in profile's chat model is saved as named
+  (Reset to Defaults, a default), so a later Claude Code update reaches it. Any other model the user
+  chose runs as chosen; with no whole read nothing changes.
 - **A model the catalog doesn't know** (a shape-valid id typed by hand, such as `claude-opus-6`
   before Claude Code's table lists it, or a table model Sova doesn't offer, such as
   `claude-mythos-5`) is still used, never refused: it reads as its name where it has one
@@ -211,8 +221,8 @@ model of its family or a previous one, and its price key. There are no aliases (
   row says "— not verified" and, under it, "Not verified: {model} is not in Sova's Claude catalog.
   It will still be used."; `agent_spawn` and `team_create` start it and their result says the same.
 - `pnpm run claude:catalog` (a dev script, no model call) reads the installed CLI's own model table
-  and prints how it differs from the built-in list. Nothing depends on running it: a release may
-  add a model to the built-in list, and a model not on it still arrives by itself.
+  (from a compiled one, its model ids) and prints how it differs from the built-in list, naming a
+  model the CLI knows and the list lacks, to add by hand.
 
 ## §app.claude-code-provider/model-table — New Claude models arrive from Claude Code's own table
 
@@ -223,7 +233,12 @@ no network, so what Sova learns can change only when Claude Code itself does. Th
 apps at initialize is never read, for the list or for any name or identity: it depends on the
 account and has been seen to change between asks.
 
-- **What is added.** The table names each family's latest model (`latest_per_family`), and adoption
+- **A compiled Claude Code** (2.1.340 on) holds its table only as machine code. From it Sova reads
+  which model ids the program holds and its version, nothing else: no window, output cap, efforts,
+  answer ids or latest. So it adds nothing (a model Sova doesn't ship waits for Sova's own list,
+  and `pnpm run claude:catalog` names it), and only **What leaves** applies. The macOS build's
+  compiled program can't be read this way and counts as unread.
+- **What is added**, from a table read as text. The table names each family's latest model (`latest_per_family`), and adoption
   stops there. A standard id (§app.claude-code-provider/model-names) comes in when the table names a
   latest for its family and its version is newer than the newest the built-in list has for that
   family and no newer than that latest: a row newer than the family's latest may be unreleased and
@@ -232,7 +247,7 @@ account and has been seen to change between asks.
   Fable 5.3 and a brand-new family's model appear by themselves, and Mythos 5 and Sonnet 3.5 stay out
   until the table names their family. A model added once stays in the catalog, a previous model when
   a newer one comes. Nothing announces it: it simply shows up in the lists.
-- **What the table gives.** For a model it lists, the table's context window, output cap, efforts
+- **What the table gives**, read as text. For a model it lists, the table's context window, output cap, efforts
   and answer ids are the model's, and it says which version is the family's latest. A field it
   doesn't give falls back to a 200,000 window, a 64,000 output cap and no efforts. Id, family,
   version and name never come from the table's labels.
@@ -242,7 +257,7 @@ account and has been seen to change between asks.
   runs on it, and its name and its Usage and Costs rows stay. If Anthropic has really shut it down,
   the chat shows Claude's own error. Only a whole table takes a model away: one that names a latest
   for at least one family, has each of those as a row, and has more than half of the built-in ids as
-  rows. So an older Claude Code that lacks a few of the newest models still removes them, and a
+  rows; from a compiled program, a complete read holding more than half of the built-in ids. So an older Claude Code that lacks a few of the newest models still removes them, and a
   fragment removes nothing.
 - **Remembered.** What Sova learned is kept on this computer in `<stateRoot>/claude-models.json`,
   written atomically by the server, and is ready at the next start, with no `claude` program,
@@ -324,11 +339,14 @@ provider without names of its own (Antigravity and Fireworks have them,
 Files written before the catalog name Claude models by CLI alias (`opus[1m]`, `opus`, `sonnet`,
 `haiku`, `claude-fable-5-1[1m]`). A frozen table in `catalog.ts` maps each to the catalog model it
 meant, and it is only ever read: it is never listed, never offered, never written to a file and
-never passed to `--model`. `opus` and `opus[1m]` meant Opus 5 until 2026-09-21T18:00Z and Opus 5.5
-from then; `sonnet` (and `sonnet[1m]`) meant Sonnet 5 until 2026-10-01T18:00Z and Sonnet 5.5 from
+never passed to `--model`. `opus` and `opus[1m]` meant Opus 5 until 2026-09-21T18:00Z, Opus 5.5
+until 2026-12-21T18:00Z and Opus 5.6 from then; `sonnet` (and `sonnet[1m]`) meant Sonnet 5 until 2026-10-01T18:00Z and Sonnet 5.5 from
 then; `haiku` meant Haiku 4.5; `fable`, `fable[1m]` and `claude-fable-5-1[1m]` meant Fable 5.1, and
 any `<catalog id>[1m]` means that catalog model. The answer a record carries decides when it is one
-of the alias's models; the date applies only to a record with no answer.
+of the alias's models; the date applies only to a record with no answer. A record with neither (a
+settings file, a chat's recorded model it reopens on, an id typed as input) reads as the alias's
+newest model: `opus` as Opus 5.6, or as Opus 5.5 where this Claude Code lacks 5.6
+(§app.claude-code-provider/catalog).
 
 - **Unmigrated sessions reopen on their model.** A chat whose recorded model (its last model change
   or reply) is an old Claude Code id opens on the catalog model the table maps it to, never on the
@@ -341,10 +359,13 @@ of the alias's models; the date applies only to a record with no answer.
 - **Typed as input, it is resolved.** `agent_spawn` and `team_create` given any old id for a Claude
   Code worker — an alias such as `opus`, `opus[1m]`, `sonnet` or `haiku`, or a `<catalog id>[1m]`
   form such as `claude-opus-5-5[1m]` (or a pi worker's `claude-code-cli/` ref to one) — start the
-  worker on the catalog model the table maps it to (`claude-opus-5-5`), with no message and no
+  worker on the catalog model the table maps it to (`opus` on `claude-opus-5-6`, `claude-opus-5-5[1m]`
+  on `claude-opus-5-5`), with no message and no
   warning, and that catalog id is what the worker is given and what is recorded for it.
 - **History is labelled and priced by it.** A usage record or a worker whose model is an old id is
-  named, grouped and priced as its catalog model.
+  named, grouped and priced as its catalog model, by the model that answered, else by its time (a
+  worker's first start): a worker started as `opus[1m]` that Opus 5.5 answered reads "Opus 5.5" and
+  is no mismatch.
 
 ## §app.claude-code-provider/pinned-model — Every `claude` process is given a catalog id
 

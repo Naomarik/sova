@@ -1,10 +1,10 @@
 {
   "§chat.alignment-review/route": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "5d470e27e00d17e621f2b2f801d9d0288ff3140df3dfd435027a640e85f329db",
-    "wordsSha256": "b1327c5a1110c346d9a1a001d740db66a8644495126d9b6645b46762227c1262",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "f5f6132ece50b3d5c03fbd588b4f134bc2dde7e697b286cd3e1e9acfb9ebbb94",
+    "wordsSha256": "b2c8d63372a362a1dc03a3e7689929f600e1367155d6f15acd1d52de1ae468d2",
     "files": [
       {
         "path": "pi-config/extensions/mode/align.ts",
@@ -29,17 +29,17 @@
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.test.ts",
         "state": "present",
-        "sha256": "ffe2607f5e600b054a9db01171f6df167149c31a2d353bde882d537962c53747"
+        "sha256": "5659d39c666df09444ed58ef7b46fc3945848010150bf5ffe3745d7adfe57af9"
       },
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.ts",
         "state": "present",
-        "sha256": "c6e435a05de25ccb2f26432c2db1baa157ab978367b38f82664ed479c4bf348a"
+        "sha256": "979084d82d356a032d0ba8f8f2536dc40fac330736dc80f8a1982c2dfee29d56"
       },
       {
         "path": "server/modes/engine-rules.test.ts",
         "state": "present",
-        "sha256": "bd7607021cd80e1ca2d5f024009fbe4851cb6c3edc262e01a15542ab79d06579"
+        "sha256": "e48fbf5d33f76524742a5a6e12c0aec136a733d41625c732495eedaabe0b8ae5"
       },
       {
         "path": "server/modes/engine.ts",
@@ -67,6 +67,6 @@
         "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
       }
     ],
-    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
   }
 }

@@ -1,10 +1,10 @@
 {
   "§app.transport/agent": {
     "by": "the user (Land)",
-    "at": "2026-12-13T16:21:30.972Z",
-    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
-    "recordSha": "3f13cb4d5df8f5398f201c2b1cab4c5e474878f221544226d338c930a03ca384",
-    "wordsSha256": "b3ade5fd70323e97456a93984fa96571ade8ebb56c1515208e90a1979e579f01",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "aedfcac6caea9c56d26b383205fcb51922abf04de0b0603702567fa477b6f7e3",
+    "wordsSha256": "61567d1950f6d2f646fbb43671c3aaedcc7473eda5c9e74dca85f29e4bc34c87",
     "files": [
       {
         "path": "server/chat-handle.test.ts",
@@ -14,12 +14,12 @@
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "01008765ab09f4d611e95f9a89aeeac3f5567d9df4110e7e1329f29d02a65443"
+        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "b3454d8eeaae80a91e5a65d22749dcf5d467985a595b664363fdb4a4e64c00ce"
+        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
       },
       {
         "path": "server/project-services/store.ts",
@@ -29,7 +29,7 @@
       {
         "path": "server/transcript.ts",
         "state": "present",
-        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
       },
       {
         "path": "server/transport/agent-asks.test.ts",
@@ -159,7 +159,7 @@
       {
         "path": "src/components/BuiltinKinds.tsx",
         "state": "present",
-        "sha256": "a096b5e3c445015e901c70ea300cecf6af79bb607f3ec065f05218617ee4e240"
+        "sha256": "17a2a35c02aed90d42461d8d7c939d4dbca76587d72c1d550b2fca350b0d8d57"
       },
       {
         "path": "src/components/TransportAgentCard.css",
@@ -202,6 +202,6 @@
         "sha256": "adc425c79ffa9beb0d4dd95f5d211f1410e8e72597f72c52ec623c09a3b7794d"
       }
     ],
-    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
   }
 }

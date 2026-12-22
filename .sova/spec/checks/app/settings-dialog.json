@@ -881,20 +881,20 @@
   },
   "§app.settings-dialog/modes": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "cd4a16d391bb5598bd1f02572e00cc98e4e9fcdd8bc3e0b20b16c42eb93b90f6",
-    "wordsSha256": "d9d38f98f78dff9c1121069340976864da7f3d9ed6d3c1615cfa204f2ab0f5b0",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "3d5c15713315487f81798539fdefd7b9fd66b201c1926bbd3aef58943b9d1598",
+    "wordsSha256": "fbc133697124220b5d41f2268f56724dcf5f3a467c3ed4cc28c635df54e74e0b",
     "files": [
       {
         "path": "pi-config/extensions/mode/delegate.ts",
         "state": "present",
-        "sha256": "13d1981949c5efc527efa4506cac21ff178d42a4e3138c076845804f18fbc102"
+        "sha256": "fb6cdfe8e38d44c2f9c5289c403f78e6eea436a606de81047d7f20d8e533730e"
       },
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "248c4fed8d10cadb1dd882472f76f28a372a8bbf728c3e6106de1fa059de1ab0"
+        "sha256": "406b6a10b62e3531b8f7102d6f7283b8e37765e8dd3a1638d3459a8f32bf5b85"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
@@ -904,7 +904,7 @@
       {
         "path": "pi-config/extensions/mode/routing.test.ts",
         "state": "present",
-        "sha256": "1fc4689d9d77472ea23fb34e1094daccf72f482bf3d1ff038bc3f4b00e6a3e8c"
+        "sha256": "6e3d01fd92e8706d2ae7837efed9fda915185a40775fe2d9b65f7bc6b4266ae5"
       },
       {
         "path": "pi-config/extensions/mode/routing.ts",
@@ -914,7 +914,7 @@
       {
         "path": "server/modes/engine-rules.test.ts",
         "state": "present",
-        "sha256": "bd7607021cd80e1ca2d5f024009fbe4851cb6c3edc262e01a15542ab79d06579"
+        "sha256": "e48fbf5d33f76524742a5a6e12c0aec136a733d41625c732495eedaabe0b8ae5"
       },
       {
         "path": "server/modes/engine.ts",
@@ -957,7 +957,7 @@
         "sha256": "fc15b4d70eb74be6cece6a9f253f07a59fc6306229c06e09315a51ace58e34e9"
       }
     ],
-    "note": "A failure after the library save now reads its reason then \"Your other changes were saved.\" (q14 by Kit 184's default, Profiles PRF-002); checked against src/lib/settings-kit/action-state.ts partialSaveWords and src/lib/profiles-write.ts at 7fc52f0bf; test src/lib/profiles-save-partial.test.ts; review screen-profiles.md (PASS at e4fbe2552)."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
   },
   "§app.settings-dialog/number-boxes": {
     "by": "the user (Land)",
@@ -1256,10 +1256,10 @@
   },
   "§app.settings-dialog/overseer": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "fb891c6b4dbae4c2692ba3a602c1f49c59a8e90d7b35f075089b2b4af88e5508",
-    "wordsSha256": "c0ae2ccc857b7e65c78606fa084006c0b2aee35e6c597e8118cdaaeb01e6ea17",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "07babe593f366f40e953e45a7441fd83679e467dc46d7005d5c58cadfba9ae80",
+    "wordsSha256": "bcff21baf321eb09f18851667d190a1580d183cbabc0e5d410344896515642dc",
     "files": [
       {
         "path": "server/app.ts",
@@ -1299,7 +1299,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/components/Composer.tsx",
@@ -1382,7 +1382,7 @@
         "sha256": "54cd54d301d7d0518833246e66ae9abe1669e4fa5593c282939df7abb5a3a8da"
       }
     ],
-    "note": "Quick-action rows: several open at once, all closed at each visit's start and end; checked against src/components/overseer-quick-actions.tsx and src/lib/overseer-live.ts at 1c6450662, test src/lib/overseer-live.test.ts; review screen-overseer.md."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
   },
   "§app.settings-dialog/overseer-checks": {
     "by": "the user (Land)",
@@ -2136,10 +2136,10 @@
   },
   "§app.settings-dialog/summaries": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "533ecb7224ed6f3faa869ea899c2ee4524ad01be7afc1471c7f448b0e29b8948",
-    "wordsSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "98cd2a790ee615b2d279ed92117786d97fdf4de9fa9045f12f284046a305158c",
+    "wordsSha256": "d75ae1f60175864b8b5a2a8b420de48dc36afb777c1e1dc1199e0d9d29cf1872",
     "files": [
       {
         "path": "pi-config/extensions/topic-outline/claude-cli.test.ts",
@@ -2154,7 +2154,7 @@
       {
         "path": "server/session-titles-settings.test.ts",
         "state": "present",
-        "sha256": "f4274e65b862b2c05d5d19f4a58ad87889ff099483d48d367766a20ab194724d"
+        "sha256": "983b4c5b2a0a31837c1a4529366bfea1009e3625d8c57319ab7cf80fa2ccef8c"
       },
       {
         "path": "server/session-titles-settings.ts",
@@ -2169,7 +2169,7 @@
       {
         "path": "server/topic-outline-settings.test.ts",
         "state": "present",
-        "sha256": "22d3cbc8164ba0e339f7ca5cda74ad0c309f14385ab4b1846a1be97f03fbc87f"
+        "sha256": "9fc4206dd57435e74fb6716378ff303125cfc26bc3c0ee5e331a28e28bbe0e31"
       },
       {
         "path": "server/topic-outline-settings.ts",
@@ -2237,7 +2237,7 @@
         "sha256": "a5c7519516fe3e8d28b829ca30d697115252d7787f1c6180ca027be2169ce581"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-summaries.md."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The Sonnet fallbacks and the team coordinator follow the catalog's current models (latestClaude), now claude-sonnet-5-6 and claude-opus-5-6; summaries, session titles and team defaults tests pass."
   },
   "§app.settings-dialog/themes": {
     "by": "the user (Land)",

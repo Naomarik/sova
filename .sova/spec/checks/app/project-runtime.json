@@ -1,10 +1,10 @@
 {
   "§app.project-runtime/onboard": {
     "by": "the user (Land)",
-    "at": "2026-12-13T16:21:30.972Z",
-    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
-    "recordSha": "3b1593d1c1f211c0597a2c4564254f59f3d5e8e477e748948481229bacfb811b",
-    "wordsSha256": "72bd2ef62849fad053ee09fd73557968daf8bdcd5f46a532ce5496e8033db8e8",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "572c4ddd388dd66e05bbef20dbe176a3e9779f74a5eb5cbd29396ee92088fdee",
+    "wordsSha256": "3b6f0fba2fdfd8c0e3a57f44f62836894e5ca15411bf74ea82ade601d9dbc239",
     "files": [
       {
         "path": "server/build-loadout.ts",
@@ -14,7 +14,7 @@
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "ed204b177ed48a203ca20618ad925d0dbf231608b193989569938ad652e72147"
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
       },
       {
         "path": "server/project-services/tools.ts",
@@ -24,7 +24,7 @@
       {
         "path": "server/projects/onboard.test.ts",
         "state": "present",
-        "sha256": "3aa98ce7493154093ea46fb545d9b37ab54ddc5d42057bfff3ce5c0ba500e596"
+        "sha256": "4685825335e6769944657fcff2a1eb6778e2e1c132232a6d102fba06413fedf0"
       },
       {
         "path": "server/projects/onboard.ts",
@@ -49,7 +49,7 @@
       {
         "path": "server/projects/runtime-routes.ts",
         "state": "present",
-        "sha256": "d9a9a35c8074438cd95dfbfe8b78b0071595b1048e98a86a8abc14dcfe30fb2d"
+        "sha256": "3843abf2cc23670f580976f8b8ee30c4e93e4316fa728b5da22c04276dcdf297"
       },
       {
         "path": "server/projects/runtime.test.ts",
@@ -59,17 +59,17 @@
       {
         "path": "server/projects/runtime.ts",
         "state": "present",
-        "sha256": "630f9101b2cbe08e5b1d7623aec4bfa07c015344016e2106cfe86bce910f8a88"
+        "sha256": "f01fed713cb9cab9116e8ca5e825fb98088751e05fefe69020fee6536623bad0"
       },
       {
         "path": "src/components/ProjectServicesTab.tsx",
         "state": "present",
-        "sha256": "711123241c53d0ab4222285663d2b87f6397d6f88e5d28a2cb7b7fbcf891d2eb"
+        "sha256": "ef062c2430436597abff32b0e949cf15746eb8fbbdf5610a47ecf4ed88139de2"
       },
       {
         "path": "src/components/ReleasesTab.tsx",
         "state": "present",
-        "sha256": "c618718138388a3ee8d25d2e4b86f76a6e946f0041da0a29d7b881e297e77314"
+        "sha256": "614c57fcc237008cb157ef3dcb25107596e9262021f27a99acf307ceaa47aaf5"
       },
       {
         "path": "statecharts/EVENTS.md",
@@ -102,7 +102,7 @@
         "sha256": "bcf62b978ad94da09dda4e43234ac6e2a9282769cc217c139212c23592e4b169"
       }
     ],
-    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
   },
   "§app.project-runtime/review": {
     "by": "the user (Land)",

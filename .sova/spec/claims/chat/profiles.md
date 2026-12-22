@@ -808,7 +808,7 @@ place (§chat.subagent-profiles/shadowing). With none of them connected there is
   OpenAI connected the default is OpenAI, and once Claude is connected it is Claude. It carries the
   Default chip like a chosen one. After the first Make Default it never moves by itself.
 - **A new chat takes it whole.** A new chat on it is picked onto the built-in profile at its start,
-  both parts, the chat's own model and effort included (Claude: Opus 5.5 at medium), as a chosen
+  both parts, the chat's own model and effort included (Claude: Opus 5.6 at medium), as a chosen
   default with a session half is; that writes the chat's own profile entry, never a default file.
   Chats already made never change model: one that follows the default's helpers takes the new
   helpers from its next turn or team action, and keeps its own model.

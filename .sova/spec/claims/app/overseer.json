@@ -482,7 +482,12 @@
     "requires": [
       "§app.overseer/ideas",
       "§app.overseer/caps"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
+    }
   },
   "§app.overseer/extension-commands": {
     "kind": "behavior",

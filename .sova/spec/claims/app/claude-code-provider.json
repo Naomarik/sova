@@ -83,13 +83,56 @@
       "server/team-defaults.ts",
       "server/projects/onboard.test.ts",
       "pi-config/extensions/topic-outline/index.ts",
-      "pi-config/extensions/subagents/index.test.ts"
+      "pi-config/extensions/subagents/index.test.ts",
+      "server/claude-shipped-fallback.test.ts",
+      "server/playbook-runs/env.ts",
+      "pi-config/extensions/subagents/builtin-profiles.ts",
+      "server/profile-sources.ts",
+      "server/playbook-runs/claude-fallback.ts",
+      "server/chat-manager.ts",
+      "server/default-start.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-16T11:21Z",
-      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
-    }
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
+    },
+    "decisions": [
+      {
+        "id": "dec_05d186a2-ce98-44b3-ae85-47021fd48569",
+        "ask": "Besides appearing in every Claude model picker, what should switch to Opus 5.6 now?",
+        "at": "2026-12-21T20:40:11.029Z",
+        "recordedBy": "agent",
+        "basis": "stated",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Pickers and Sova's fallbacks",
+        "rationale": "It is the smallest change and follows the rules already agreed. You can run Opus 5.6 on real work first, then move the Claude profile and playbooks in one small follow-up once the effort levels feel right.",
+        "statement": "Everything Sova ships switches to Opus 5.6"
+      },
+      {
+        "id": "dec_52472b9a-9a7a-424a-a95e-63f7aa778b0a",
+        "ask": "Sonnet 5.6 came out the same day. Add it in the same change?",
+        "at": "2026-12-21T20:40:11.029Z",
+        "recordedBy": "agent",
+        "basis": "stated",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Opus 5.6 only",
+        "rationale": "Adding Sonnet moves frequent background work to a new model on the spot, which deserves its own check rather than riding along.",
+        "statement": "Add Sonnet 5.6 in the same change"
+      },
+      {
+        "id": "dec_682548b7-4730-4bcf-ace1-3321d0a44ae2",
+        "ask": "When the installed Claude Code can't run a model Sova's shipped setup names (built-in profile, Delegate routes, plain \"opus\"), what should happen?",
+        "recommendation": "Fall back to the newest model it has",
+        "rationale": "It keeps an un-updated machine working instead of failing turns.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-21T23:24:38.559Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Fall back to the newest model the installed Claude Code has"
+      }
+    ]
   },
   "§app.claude-code-provider/concurrent-requests": {
     "kind": "behavior",
@@ -218,8 +261,43 @@
       "server/overseer-store.ts",
       "pi-config/extensions/subagents/restore.test.ts",
       "pi-config/extensions/subagents/index.test.ts",
-      "pi-config/extensions/subagents/claude-workers.ts"
-    ]
+      "pi-config/extensions/subagents/claude-workers.ts",
+      "server/worker-context.ts",
+      "server/worker-restore.ts",
+      "src/lib/format.ts",
+      "src/components/SubagentPane.tsx"
+    ],
+    "decisions": [
+      {
+        "id": "dec_bf0e408f-5af1-4437-8c69-5001d5782a3d",
+        "ask": "When you or an agent says just \"opus\", which model should that be?",
+        "at": "2026-12-21T20:40:11.029Z",
+        "recordedBy": "agent",
+        "basis": "accepted-recommendation",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Keep Opus 5.5 for now",
+        "rationale": "It matches the recommended first answer: try 5.6 by name first, then move the word. If you choose \"Everything Sova ships\" above, choose \"Move to Opus 5.6\" here so the two agree.",
+        "chosenOption": "Keep Opus 5.5 for now",
+        "statement": "Keep Opus 5.5 for now"
+      },
+      {
+        "id": "dec_5b879424-e81a-44f0-99c1-0277666f4be8",
+        "ask": "When you or an agent says just \"opus\", which model should that be?",
+        "recommendation": "Keep Opus 5.5 for now",
+        "rationale": "It matches the recommended first answer: try 5.6 by name first, then move the word. If you choose \"Everything Sova ships\" above, choose \"Move to Opus 5.6\" here so the two agree.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-21T22:20:01.895Z",
+        "recordedByModel": "claude-opus-5-5",
+        "supersedes": "dec_bf0e408f-5af1-4437-8c69-5001d5782a3d",
+        "statement": "Move the bare name \"opus\" to Opus 5.6, in agent rules and in what Sova starts for it"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-21T22:23Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
+    }
   },
   "§app.claude-code-provider/model-identity": {
     "kind": "behavior",
@@ -327,13 +405,42 @@
       "src/components/ProfilesSettings.tsx",
       "src/components/OverseerSettings.tsx",
       "src/components/SummariesSettings.tsx",
-      "src/lib/claude-catalog.browser.test.ts"
+      "src/lib/claude-catalog.browser.test.ts",
+      "pi-config/extensions/claude-code/aot-strings.ts",
+      "pi-config/extensions/claude-code/tests/compiled-program.ts",
+      "scripts/claude-catalog.mjs"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-13T20:59Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#d45e62e8"
-    }
+      "at": "2026-12-21T22:58Z",
+      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
+    },
+    "decisions": [
+      {
+        "id": "dec_a67c9b7d-4124-43b2-a673-19c2cefb3902",
+        "ask": "Sova can no longer read the model list of recent Claude Code versions, so new Claude models stop arriving by themselves. Repair that as part of this work?",
+        "at": "2026-12-21T20:40:11.029Z",
+        "recordedBy": "agent",
+        "basis": "stated",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Separate follow-up",
+        "rationale": "Adding Opus 5.6 is small and certain; the repair is neither, and Opus 5.6 has to ship in Sova's own list anyway for computers without Claude Code.",
+        "statement": "Repair automatic pick-up of new models in this work"
+      },
+      {
+        "id": "dec_8c58d8ae-29b1-4bf9-95f6-bef067188273",
+        "ask": "If the repair can only learn which models the installed Claude Code knows (not their sizes), what should Sova do with a model Claude Code knows but Sova doesn't ship?",
+        "chosenOption": "Wait for Sova's list",
+        "recommendation": "Wait for Sova's list",
+        "rationale": "A wrong context size or effort level shows up as a misleading gauge or a failed turn, and adding a model to Sova's list is a small change.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-21T22:28:29.364Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Wait for Sova's list"
+      }
+    ]
   },
   "§app.claude-code-provider/no-memory": {
     "kind": "behavior",

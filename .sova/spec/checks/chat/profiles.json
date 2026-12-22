@@ -316,20 +316,20 @@
   },
   "§chat.profiles/derived-default": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "ae5b3db81ab3a8ea6d3fca03f3c48c8f9bd156cf495b53c96039f0fcfef7f991",
-    "wordsSha256": "150f3cb87ae7c8b3e7fb04d2ba80736be8d9ecba0859865552b9409956feea77",
+    "at": "2026-12-22T10:08:35.912Z",
+    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
+    "recordSha": "5bea1068c7429f961b5047b4be062b3c241053508804f19887e7e32f83891a86",
+    "wordsSha256": "178d9a17f6505bfe1eb6cd5fb6821f7358eb338034121990f9f768e2d4708699",
     "files": [
       {
         "path": "pi-config/extensions/subagents/builtin-profiles.ts",
         "state": "present",
-        "sha256": "9af5dfbb32fa65349ae8dd4af64e4d9fe43c48052d3cf88df2ab51a643a5f2f3"
+        "sha256": "66094a2a29ba71ac9d6bdcfc3cab9863a16b718c50663508bd9ad8fe0997a64c"
       },
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.ts",
         "state": "present",
-        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+        "sha256": "979084d82d356a032d0ba8f8f2536dc40fac330736dc80f8a1982c2dfee29d56"
       },
       {
         "path": "server/coding-default-profile.ts",
@@ -339,27 +339,27 @@
       {
         "path": "server/default-profile-accounts.test.ts",
         "state": "present",
-        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+        "sha256": "0f123201851f0aa86abaa033369bf4c4e9eed305138bd6f92e9e8cf0cbf952f0"
       },
       {
         "path": "server/default-profile.ts",
         "state": "present",
-        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+        "sha256": "7e0a045e35b5648bbe659f3532757ca26c7078413755e446ce0a001be2fd9f78"
       },
       {
         "path": "server/default-start-builtin.test.ts",
         "state": "present",
-        "sha256": "4d90825e290e197044316099f402dc10510d7d2cfcf719d5e0faaa35ece6c090"
+        "sha256": "6180cc85c8a013c6754330efb6ef545507a4ef0fd13003afd326ccfe63d19d74"
       },
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+        "sha256": "fb7ecb4268039dfc5dc5b17510b1597946a40bad7e2cc78e0066819d0a767968"
       },
       {
         "path": "server/profile-reset-modes.test.ts",
         "state": "present",
-        "sha256": "6098389d9dda0fb26a89ac38449829fd518bbd2e64fa28280c29d789321edd28"
+        "sha256": "36c68b988281f8e8f5675504476154fa00f3ca6f948ea520ffdbf2e8279a7336"
       },
       {
         "path": "server/session-profile-cards.test.ts",
@@ -369,7 +369,7 @@
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "6d563cb441d17a625687a7bc6f8b26a9e86c6db26ce6bdec37194ee9d7d3860c"
+        "sha256": "2fb5547e786c474b9a9d9f478452471878eb8ea766af0e2d61b88bf708d0ee28"
       },
       {
         "path": "shared/profiles.ts",
@@ -379,15 +379,15 @@
       {
         "path": "src/lib/profiles-settings.test.ts",
         "state": "present",
-        "sha256": "45167712410d9f8630797411abf933e774dd94fb2ce190a469f673e6fd8aa1a4"
+        "sha256": "884638d5d2fd692d1b6f27149b3a6a537cf8917b0571b32b35bfa9bb66622ea1"
       },
       {
         "path": "src/lib/profiles-settings.ts",
         "state": "present",
-        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+        "sha256": "e01af26532de34dca1e1ea89da5b5394de744a5b37354b8d9b01734eec1e5e4b"
       }
     ],
-    "note": "Read and compared at 26f726e88. Read resetToBuiltin: for a default nobody chose it deletes the copy and writes no default file; 2a671cfca does not touch this. Run by me at 26f726e88, passing: profile-reset-modes.test.ts (16), default-profile-accounts.test.ts (5), default-start-builtin.test.ts (2).  Not verified: macOS, real logins, linked computers."
+    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. builtin-profiles and profile-sources name claude-opus-5-6 for the chat, Investigation, Routine, Complex, the coordinator and the Fable fallback. With Claude Code 2.1.346's table read (Opus 5.6 and Sonnet 5.6 not in it) the built-in Claude profile's chat, helpers and team, an undated opus and a saved built-in default of claude-opus-5-6 run claude-opus-5-5; an explicit pick of claude-opus-5-6 runs as picked; Reset or a chosen default saves claude-opus-5-6; with 2.1.354 all are 5.6. Not verified live: a chat on the built-in Claude profile answering on Opus 5.6."
   },
   "§chat.profiles/enforcement": {
     "by": "the user (Land)",

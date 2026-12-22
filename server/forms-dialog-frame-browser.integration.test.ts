@@ -207,7 +207,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
     await page.locator("#settings-tab-general").click();
     await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 15_000 });
-    await page.locator("#settings-panel-general .settings-field").first().waitFor({ timeout: 15_000 });
+    await page.locator("#settings-panel-general .form-row").first().waitFor({ timeout: 15_000 });
     // A script's scroll of the frame does nothing: it can't scroll at all. The probe makes content overflow the
     // frame, so `overflow: hidden` would scroll while `overflow: clip` still cannot; forcing hidden first proves the
     // probe sees the difference.
@@ -281,7 +281,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await until("ArrowUp returns to General", async () => (await activeId()) === "settings-tab-general", 5_000, activeId);
-    await page.locator("#settings-panel-general .settings-field").first().waitFor({ timeout: 10_000 });
+    await page.locator("#settings-panel-general .form-row").first().waitFor({ timeout: 10_000 });
     // Tab order: from the selected tab, through the rail's more cue when it shows, into the panel; back to the
     // selected tab, then the find trigger (other tabs are skipped: only the selected one is a tab stop).
     const where = () =>

@@ -506,7 +506,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     });
   });
   return (
-    <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>
+    <div class="settings-panel form" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>
       <ScreenHead id={id} title={props.page.title} scope={scope()} />
       <Show when={settingsNotice()?.tab === id && settingsNotice()}>
         {(n) => (

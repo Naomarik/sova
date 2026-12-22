@@ -105,7 +105,7 @@
 .profiles-foot { display: grid; justify-items: start; gap: var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 
 /* ---- Role rows and their editors. A role is one row of a .form-list: its label, its worker, and open, its editor in
-   the same row. The rows and fields are the shared ones (SettingsDialog.css, form/open-row.css, form/model-row.css); only what a role adds
+   the same row. The rows and fields are the shared ones (base.css FORM, form/model-row.css); only what a role adds
    is here. ---- */
 .profile-models-lead { display: grid; gap: var(--space-1); }
 .profile-models-lead > .field-hint { max-width: var(--measure); margin: 0; }

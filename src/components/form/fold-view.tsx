@@ -170,7 +170,7 @@ export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; 
         </div>
         {mounted() ? (
           <div class="fold-body" id={bodyId} hidden={!isOpen()}>
-            {content(<div class="form-body stack-5">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
+            {content(<div class="form-body">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
           </div>
         ) : null}
       </section>

@@ -735,11 +735,10 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A count, not a sentence: the field is as wide as the number it holds plus its spinner, so the
    Settings panel doesn't offer a 500px box for two digits. */
 .settings-field { max-width: 22rem; }
-.input-num { width: 7.5rem; font-variant-numeric: tabular-nums; }
 
 /* Settings → Public links (PublicLinksSettings). The Address row is one line that wraps: the
    address, its state chip, its source. Front and Local port sit side by side where they fit. */
-.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; align-items: baseline; }
+dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; align-items: baseline; }
 .public-links-address dt { font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--color-ink-2); }
 .public-links-address dt.visually-hidden + dd { grid-column: 1 / -1; }
 /* These single-card groups repeat the card name. Keep the group's accessible heading. */

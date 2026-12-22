@@ -6,7 +6,6 @@
  */
 import { Show, type JSX } from "solid-js";
 import { Icon } from "../ui";
-import "./open-row.css";
 
 export interface OpenRowProps {
   /** The row's element id; its parts are `<id>-value`, `<id>-body` and `<id>-changed`. */

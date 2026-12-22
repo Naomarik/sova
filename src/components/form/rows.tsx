@@ -423,7 +423,6 @@ export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, f
   const secret = field.decl.secret === true;
   return {
     id: fid,
-    class: "settings-field",
     label: field.decl.label,
     labelExtra: (
       <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>

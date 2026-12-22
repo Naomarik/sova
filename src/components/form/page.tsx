@@ -563,7 +563,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
           </div>
         </Show>
         <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-        <div class="form-body stack-5">
+        <div class="form-body">
           <SectionTitleScope title={s.title}>
             <Items items={s.items as readonly PageItem<Screen>[]} view={view} sectionId={s.id} path={(i) => `${s.id}/${i}`} />
           </SectionTitleScope>

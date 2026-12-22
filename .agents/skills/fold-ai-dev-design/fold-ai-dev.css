@@ -1572,6 +1572,221 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 }
 
 
+/* ---- FORM. How fields sit together on any screen. A section is a heading (its place or Reset at the far end), an
+   optional lead, then blocks. A run of values is one bordered list with a hairline between rows; each row has its words
+   on the left and its control at the right, so every control ends on one line and wide ones start on one line too.
+   Rows ask the nearest .form for their width, never the window. Gaps belong to the parent. ------------------------- */
+
+/* Its width must come from outside: a container sized by its contents measures nothing. */
+.form { container: form / inline-size; --form-control: min(20rem, 56%); }
+
+/* Sections: a hairline with even room on both sides. */
+.form-section { position: relative; padding-block: var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); }
+.form-section:last-child { padding-bottom: 0; }
+.form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.form-head:has(+ :is(.field-hint, .form-lead)) { margin-bottom: var(--space-1); }
+.form-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-inline-start: auto; }
+/* A head's button adds no height, so headings keep one rhythm; its words end on the form's edge. */
+.form-head .button { min-height: var(--control-sm); margin-block: calc(var(--space-2) * -1); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.form-head-end .button-ghost:last-child,
+.form-head-end > .cluster:last-child .button-ghost:last-child { margin-inline-end: calc(var(--space-3) * -1); }
+.form-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.form-title:focus-visible { outline-offset: 4px; }
+.form-lead,
+.form-section > .field-hint { max-width: var(--measure); margin: 0 0 var(--space-3); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+
+/* Blocks: lists, cards, groups, buttons. One with its own sub-heading stands further from what is above it. */
+:is(.form-body, .form-stack) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+:where(.form) p:is(.field-hint, .field-error) { margin-block: 0; }
+:is(.form-body, .form-stack) > p { margin-block: 0; }
+:is(.form-body, .form-stack) > :not(:first-child):is(.form-group, :has(> .form-group)):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
+/* A lead inside a body keeps the same gaps: 4 to the heading or the lead above, 12 to what follows. */
+:is(.form-body, .form-stack) > .form-lead { margin-bottom: calc(var(--space-1) * -1); }
+:is(.form-body, .form-stack) > .form-lead + .form-lead { margin-top: calc(var(--space-2) * -1); }
+.form-head:has(+ .form-body > .form-lead:first-child) { margin-bottom: var(--space-1); }
+.form-group { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-legend { display: block; padding: 0; margin: 0 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
+.form-group > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
+/* A group's own Reset, at the end of its sub-heading's line. A fieldset places from under its legend, so the button
+   stands on that edge, centered on the legend's line. */
+.form-group:has(> .form-group-end) { position: relative; }
+.form-group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
+.form-group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.form-empty { margin: 0; color: var(--color-ink-muted); }
+
+/* The list and its rows. The line sits on the list's children, so a row that opens grows with no line inside it. */
+.form-list { min-width: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+.form-list > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
+.form-list:not(:has(> :not(:empty))) { display: none; }
+:is(.form-row, .form-switch) {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--form-control, min(20rem, 56%)); align-items: center; gap: var(--space-1) var(--space-4); }
+.form-row-short { grid-template-columns: minmax(0, 1fr) auto; }
+.form-row-wide { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+/* A read-only list: label, value, then what goes with it (a chip, small buttons) at the end. */
+.form-row-fact { grid-template-columns: minmax(7rem, 24%) minmax(9rem, 1fr) auto; }
+.form-row-text { display: flex; flex-direction: column; min-width: 0; padding-block: var(--space-1); }
+:is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); color: var(--color-ink); overflow-wrap: anywhere; }
+:is(.form-row-hint, .form-row-text .field-hint, .form-switch .field-hint) { max-width: var(--measure); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.form-row-text .text-num { font-variant-numeric: tabular-nums; }
+.form-row-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.form-row-short > .form-row-control { justify-content: flex-end; }
+.form-row:not(.form-row-short) > .form-row-control > :is(.input, .select-wrap, .form-number) { flex: 1 1 100%; width: 100%; }
+.form-row-control > .select-wrap > .select { width: 100%; }
+.form-row-value { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.form-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.form-row-fact > :is(.form-row-control, .form-row-end) { padding-block: var(--space-1); }
+/* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
+:is(.form-row-control, .form-row-end) .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+/* A long list of one kind of row that people scan. */
+.form-list-dense :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); }
+
+/* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
+.form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.form-number > .field-hint { order: 0; white-space: nowrap; }
+.input-num { flex: none; width: 7.5rem; font-variant-numeric: tabular-nums; }
+
+/* A switch: the whole row is the target, the switch centered at its end. */
+.form-switch {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 var(--space-2);
+  padding-block: var(--space-2);
+}
+.form-switch > .toggle { position: static; min-height: 0; padding: 0; }
+.form-switch > .toggle::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.form-switch > .toggle:has(input:is(:disabled, [aria-disabled="true"]))::after { cursor: default; }
+.form-switch:has(> .toggle-switch) { padding-inline-end: calc(var(--space-3) + 40px + var(--space-4)); }
+.form-switch > .toggle-switch > .toggle-box { position: absolute; inset-inline-end: var(--space-3); top: 50%; translate: 0 -50%; }
+.form-switch > :is(.field-hint, .field-error) { flex-basis: 100%; }
+.form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
+/* Checkboxes: a box and its words, side by side while they fit. */
+.form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.form-checks .form-switch { width: auto; padding-inline: 0; }
+
+/* Rows inside another row's control are bare: that row is their box. */
+.form-row-control :is(.form-row, .form-switch) { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.form-row-control .form-switch:has(> .toggle-switch) { padding: 0; }
+.form-row-control .form-switch > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
+
+/* A row that opens: closed, its value starts where every control does; open, its content follows in the same row, with
+   no line between. The label is the button and its press area is the whole line; what stands on it keeps its own. */
+.open-row-toggle { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+/* The press area is the whole line; what stands on it keeps its own. */
+.open-row-toggle::after { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r-lg) - var(--stroke-thin)); }
+.open-row-toggle:focus-visible { outline: none; }
+.open-row-toggle:focus-visible::after { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
+.open-row-toggle[aria-disabled="true"] { cursor: default; }
+.form-row > .open-row-control { flex-wrap: nowrap; gap: var(--space-3); }
+.open-row-value, .open-row-action { flex: 1 1 auto; min-width: 0; }
+.open-row-value { display: grid; gap: var(--space-1); padding-block: var(--space-1); }
+.open-row-action { position: relative; z-index: 1; display: flex; pointer-events: none; }
+.open-row-action > * { pointer-events: auto; }
+.open-row-chevron { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
+.open-row-head:has(> .form-row-text .open-row-toggle:hover) .open-row-chevron { color: var(--color-ink); }
+
+/* Open: the action ends beside the chevron, on the name's own line at every width. */
+.open-row.is-open > .open-row-head { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: var(--space-1); }
+.open-row.is-open > .open-row-head .open-row-chevron { transform: rotate(90deg); }
+.open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-semibold); }
+.open-row-body { padding-bottom: var(--space-2); }
+/* What is inside reads under the row's name: ordinary text, never a second heading. */
+.open-row-body :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-weight: var(--fw-regular); }
+.open-row-body .open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-medium); }
+.open-row-body > .form-actions { padding: var(--space-2) var(--space-3); }
+
+/* A question in place. */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
+.confirm > p { max-width: var(--measure); margin: 0; }
+.confirm .form-row { padding-inline: 0; }
+.confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.confirm-options { display: flex; flex-direction: column; }
+.confirm-option { justify-content: flex-start; }
+
+/* Choice cards: one of a few, each with its line of explanation. Short answers with nothing to explain sit side by
+   side, never as bars across the form. */
+.choices { display: grid; gap: var(--space-2); }
+.choices:not(:has(.choice-desc)) { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-min);
+  /* A one-line card is a 44px target with its words centered. */
+  padding: calc((var(--tap-min) - 1lh) / 2 - var(--stroke-thin)) var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  position: relative;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.choice .toggle-box { margin-top: 2px; border-radius: var(--r-full); display: grid; place-items: center; }
+.choice .toggle-box::after { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: transparent; }
+.choice:hover { border-color: var(--color-border-strong); }
+.choice:has(input:checked) { background: var(--color-accent-tint); border-color: var(--color-accent); }
+.choice input:checked + .toggle-box { background: var(--color-surface); border-color: var(--color-accent); }
+.choice input:checked + .toggle-box::after { background: var(--color-accent); }
+.choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.choice:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; opacity: .6; }
+.choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+/* A state chip follows the name on its line; the name's words take the lines under it. */
+.choice-text:has(> .choice-tags) { flex-flow: row wrap; align-items: center; column-gap: var(--space-2); }
+.choice-text:has(> .choice-tags) > .choice-desc { flex-basis: 100%; }
+.choice-text > .choice-tags { gap: var(--space-1); }
+.choice-title { font-weight: var(--fw-medium); }
+.choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.choice-group { display: grid; gap: var(--space-2); }
+.choice-group:not(:first-child) { margin-top: var(--space-2); }
+.choice-group-title { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); }
+
+@container form (width < 480px) {
+  .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+  /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
+  .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
+  .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
+  .form-switch > .chip ~ .field-hint { margin-top: var(--space-1); }
+  /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
+  .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
+  .open-row:not(.is-open) > .open-row-head .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
+  .open-row-value { padding-block: 0; }
+}
+/* A phone's buttons are 44px targets; one in a heading's line still adds no height. */
+@media (max-width: 767px) {
+  .form :is(.button-sm, .form-row-control .button, .form-row-end .button) { min-height: var(--control-md); }
+  .form :is(.form-head, .form-group-end) .button { min-height: var(--control-md); margin-block: calc(var(--space-3) * -1); }
+  .form-group-end { bottom: calc(100% + var(--space-2)); }
+}
+
+
 /* =============================================================================
    UTILITIES — small and curated. This is not a utility framework.
    ============================================================================= */

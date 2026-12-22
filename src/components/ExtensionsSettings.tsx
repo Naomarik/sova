@@ -503,7 +503,7 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"
   return (
     <div role="group" data-item="extensions.installed" aria-labelledby="exts-installed-name" aria-busy={busy() ? "true" : undefined}>
       <span class="visually-hidden" id="exts-installed-name">Turn on</span>
-      <div class="form-stack exts-installed-inner" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
+      <div class="form-stack" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
         <span class="visually-hidden" id="exts-link-trust-name">Let it link computers without asking</span>
         <Show when={info()}>
           <Show when={rows().length}>

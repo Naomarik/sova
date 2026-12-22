@@ -120,7 +120,6 @@ function UnlimitedNumberRowFor(props: RowDrawerProps): JSX.Element {
   );
   const box = {
     id: base.id,
-    class: base.class,
     label: base.label,
     labelExtra: base.labelExtra,
     hint: base.hint,

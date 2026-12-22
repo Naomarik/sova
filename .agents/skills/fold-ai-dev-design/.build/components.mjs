@@ -1,5 +1,7 @@
 // Component content model — drives site/components/*.html and reference/components/*.md.
 
+import { FORM } from './form.mjs';
+
 export const COMPONENTS = [
   {
     slug: 'button', title: 'Button',
@@ -200,6 +202,7 @@ the menu the main part stands alone with both rounded ends.</p>` },
             ['Color an invalid field without a message','color alone does not say what is wrong'],
             ['Restate `flex-direction` on your own class to undo `.field`','`.field-row` is the supported name; a second one drifts']],
   },
+  FORM,
   {
     slug: 'select', title: 'Select & combobox',
     purpose: `A closed list and a searchable one, for picking a value the user may type to find. Options are 44px targets too — a menu is not somewhere to save vertical space, because the whole point of opening it is to hit one item. A menu of actions or choices with no typing is a \`.popover\` (see Modal, sheet & popover), not a combobox.`,

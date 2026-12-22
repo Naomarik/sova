@@ -71,8 +71,8 @@ const real = {
 const claims = [
   ['37 functional icons', real.functional, 37],
   ['4 logo files', real.logos, 4], ['2 font files', real.fonts, 2],
-  ['25 components', real.components, 25], ['7 foundations', real.foundations, 7],
-  ['2 brand topics', real.brand, 2], ['35 site pages', real.sitePages, 35],
+  ['26 components', real.components, 26], ['7 foundations', real.foundations, 7],
+  ['2 brand topics', real.brand, 2], ['36 site pages', real.sitePages, 36],
 ];
 for (const [label, actual, claimed] of claims)
   actual === claimed ? ok(`${label} — ${actual} on disk`) : bad(`${label} — ${actual} on disk`);
@@ -81,7 +81,7 @@ for (const [label, actual, claimed] of claims)
 // make a count claim that disagrees with disk.
 const skill = readFileSync(`${ROOT}/SKILL.md`, 'utf8');
 for (const [re, n, what] of [[/37 (?:line icons|functional)/, 37, 'functional icons'],
-                             [/25 components/, 25, 'components'],
+                             [/26 components/, 26, 'components'],
                              [/7 foundations/, 7, 'foundations']])
   re.test(skill) ? ok(`SKILL.md claims ${n} ${what} — matches disk`)
                  : bad(`SKILL.md missing ${what} count`);
@@ -173,7 +173,7 @@ if (!shapeBad) ok(`${shapeTotal} reference docs, each with exactly the one secti
 // every rebuild, so the scan covers .build/ and the shipped assets too. The
 // font license texts are third-party and excluded.
 console.log('\n== en-US spelling');
-const gb = /\b(?:colour\w*|grey\w*|centre\w*|centred|labell\w*|unlabell\w*|behaviour\w*|licence\w*|neighbour\w*|defence|favour\w*|honour\w*|organis\w*|apologis\w*|summaris\w*|harmonis\w*|recognis\w*|analys(?:e|ed|es|ing)\b|catalogue|artefact\w*|whilst|ellipsis(?:es|ed))\b/i;
+const gb = /\b(?:colour\w*|grey\w*|centre\w*|centred|labell(?!edby)\w*|unlabell\w*|behaviour\w*|licence\w*|neighbour\w*|defence|favour\w*|honour\w*|organis\w*|apologis\w*|summaris\w*|harmonis\w*|recognis\w*|analys(?:e|ed|es|ing)\b|catalogue|artefact\w*|whilst|ellipsis(?:es|ed))\b/i;
 const gbHits = files.filter((f) => /\.(css|md|html|mjs|svg)$/.test(f) && f !== SELF)
   .flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]))
   .filter(([, , l]) => gb.test(l));

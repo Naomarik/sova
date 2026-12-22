@@ -1,7 +1,7 @@
 // Run: npx tsx --test src/lib/design-port.test.ts (or npm test)
 //
 // Falsifies the design skill's `Ported` column against the CSS the app actually loads.
-// The skill documents 25 components; Sova imports only src/design/tokens.css + base.css,
+// The skill documents 26 components; Sova imports only src/design/tokens.css + base.css,
 // and base.css is a hand-ported subset. SKILL.md's `## Components` table says, per
 // component, whether that subset has it (yes / no / partial — <what is missing>). This
 // test reads the `## Class index` table for each component's selectors and checks each
@@ -17,10 +17,10 @@ const SKILL_MD = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/
 const BASE_CSS = fileURLToPath(new URL("../design/base.css", import.meta.url));
 const SKILL_CSS = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/fold-ai-dev.css", import.meta.url));
 const COMPONENTS_DIR = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/reference/components/", import.meta.url));
-// 25 components (one reference file and one class-index row each) in 27 table rows:
+// 26 components (one reference file and one class-index row each) in 28 table rows:
 // the Components table splits Overlay into Modal, Sheet and Popover.
-const EXPECTED_COMPONENTS = 25;
-const EXPECTED_ROWS = 27;
+const EXPECTED_COMPONENTS = 26;
+const EXPECTED_ROWS = 28;
 
 // ---- Markdown tables ----------------------------------------------------------
 

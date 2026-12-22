@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Form — Fold AI Dev</title>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../fold-ai-dev.css">
+<link rel="stylesheet" href="../../site/docs.css">
+</head>
+<body class="docs">
+  <div class="docs-shell">
+    <nav class="docsnav" aria-label="Reference">
+      <a class="docsnav-brand" href="../index.html"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" style="vertical-align:middle"><path fill="currentColor" d="M4.6 6.2 14.6 9.9v16.4L4.6 22.6z"/><path fill="currentColor" fill-opacity=".55" d="M27.4 6.2 17.4 9.9v16.4l10-3.7z"/></svg><b>Fold AI Dev</b></a>
+      
+      <p class="docsnav-label">Foundations</p>
+      <ul class="docsnav-list">
+        <li><a class="docsnav-link" href="../foundations/colors.html">Color</a></li>
+        <li><a class="docsnav-link" href="../foundations/typography.html">Typography</a></li>
+        <li><a class="docsnav-link" href="../foundations/spacing.html">Spacing</a></li>
+        <li><a class="docsnav-link" href="../foundations/radius.html">Radius</a></li>
+        <li><a class="docsnav-link" href="../foundations/shadow.html">Elevation</a></li>
+        <li><a class="docsnav-link" href="../foundations/grid-composition.html">Grid & responsive</a></li>
+        <li><a class="docsnav-link" href="../foundations/motion.html">Focus & motion</a></li>
+      </ul>
+      
+      <p class="docsnav-label">Brand</p>
+      <ul class="docsnav-list">
+        <li><a class="docsnav-link" href="../brand/logo.html">Logo</a></li>
+        <li><a class="docsnav-link" href="../brand/iconography.html">Iconography</a></li>
+      </ul>
+      
+      <p class="docsnav-label">Components</p>
+      <ul class="docsnav-list">
+        <li><a class="docsnav-link" href="../components/button.html">Button</a></li>
+        <li><a class="docsnav-link" href="../components/chip.html">Chip</a></li>
+        <li><a class="docsnav-link" href="../components/input.html">Input</a></li>
+        <li><a class="docsnav-link docsnav-link-active" href="../components/form.html">Form</a></li>
+        <li><a class="docsnav-link" href="../components/select.html">Select & combobox</a></li>
+        <li><a class="docsnav-link" href="../components/toggle.html">Toggle</a></li>
+        <li><a class="docsnav-link" href="../components/card.html">Card</a></li>
+        <li><a class="docsnav-link" href="../components/appbar.html">App bar</a></li>
+        <li><a class="docsnav-link" href="../components/nav.html">Rail & bottom bar</a></li>
+        <li><a class="docsnav-link" href="../components/tabs.html">Tabs</a></li>
+        <li><a class="docsnav-link" href="../components/breadcrumb.html">Breadcrumb</a></li>
+        <li><a class="docsnav-link" href="../components/banner.html">Banner</a></li>
+        <li><a class="docsnav-link" href="../components/toast.html">Toast</a></li>
+        <li><a class="docsnav-link" href="../components/empty.html">Empty state</a></li>
+        <li><a class="docsnav-link" href="../components/skeleton.html">Skeleton</a></li>
+        <li><a class="docsnav-link" href="../components/list.html">List & row</a></li>
+        <li><a class="docsnav-link" href="../components/tree.html">Tree</a></li>
+        <li><a class="docsnav-link" href="../components/table.html">Table</a></li>
+        <li><a class="docsnav-link" href="../components/filterbar.html">Filter bar</a></li>
+        <li><a class="docsnav-link" href="../components/meter.html">Meter</a></li>
+        <li><a class="docsnav-link" href="../components/overlay.html">Modal, sheet & popover</a></li>
+        <li><a class="docsnav-link" href="../components/tooltip.html">Tooltip</a></li>
+        <li><a class="docsnav-link" href="../components/timeline.html">Run timeline</a></li>
+        <li><a class="docsnav-link" href="../components/diff.html">Diff viewer</a></li>
+        <li><a class="docsnav-link" href="../components/approvalbar.html">Approval bar</a></li>
+        <li><a class="docsnav-link" href="../components/chat.html">Chat thread</a></li>
+      </ul>
+    </nav>
+    <main class="docs-main">
+      <button class="docs-theme button button-sm" data-theme-toggle>Theme</button>
+      <p class="text-eyebrow">Component</p>
+      <h1>Form</h1>
+      <p class="docs-purpose">How fields sit together: sections, rows, columns, widths and gaps, for any form on any screen. Each kind of value has one row, and every row shows its value. One field's own parts are in `input.md`, `select.md` and `toggle.md`.</p>
+      <section class="docs-section" id="anatomy">
+        <h2 class="docs-h2">Anatomy</h2>
+        <div class="docs-demo">
+<div class="form">
+<section class="form-section" aria-labelledby="runs">
+  <div class="form-head">
+    <h3 class="form-title" id="runs">Runs</h3>
+    <div class="form-head-end"><button class="button button-ghost button-sm">Reset to Defaults</button></div>
+  </div>
+  <p class="form-lead">Applies to runs you start from now on.</p>
+  <div class="form-body">
+    <div class="form-list">
+      <div class="form-row">
+        <div class="form-row-text">
+          <label class="form-row-label" for="model">Model</label>
+          <span class="form-row-hint" id="model-hint">Used when a run doesn't name one.</span>
+        </div>
+        <div class="form-row-control">
+          <div class="select-wrap">
+            <select class="select" id="model" aria-describedby="model-hint"><option>Fast</option><option>Careful</option></select>
+            <span class="select-caret" aria-hidden="true">▾</span>
+          </div>
+        </div>
+      </div>
+      <div class="form-row form-row-short">
+        <div class="form-row-text">
+          <label class="form-row-label" for="limit">Runs at once</label>
+          <span class="form-row-hint" id="limit-hint">1–20, 5 by default.</span>
+        </div>
+        <div class="form-row-control">
+          <input class="input input-num" id="limit" inputmode="numeric" value="5" aria-describedby="limit-hint">
+        </div>
+      </div>
+      <div class="form-switch">
+        <label class="toggle toggle-switch">
+          <span class="toggle-title">Retry a failed run once</span>
+          <input type="checkbox" role="switch" checked aria-describedby="retry-hint"><span class="toggle-box" aria-hidden="true"></span>
+        </label>
+        <span class="field-hint" id="retry-hint">Off, a failed run waits for you.</span>
+      </div>
+    </div>
+  </div>
+</section>
+</div></div>
+      </section>
+      <section class="docs-section" id="choices">
+        <h2 class="docs-h2">Choice cards</h2>
+        <div class="docs-demo">
+<div class="form">
+<fieldset class="form-group">
+  <legend class="form-legend">When a run finishes</legend>
+  <div class="choices">
+    <label class="choice">
+      <input type="radio" name="finish" checked aria-labelledby="finish-tell" aria-describedby="finish-tell-why">
+      <span class="toggle-box" aria-hidden="true"></span>
+      <span class="choice-text">
+        <span class="choice-title" id="finish-tell">Tell me</span>
+        <span class="choice-desc" id="finish-tell-why">One message for each run.</span>
+      </span>
+    </label>
+    <!-- one .choice for each option -->
+  </div>
+</fieldset>
+</div></div>
+      </section>
+      <section class="docs-section" id="fill-in">
+        <h2 class="docs-h2">Fill in and submit</h2>
+        <div class="docs-demo">
+<div style="max-width:480px">
+<form class="form form-stack">
+  <div class="field">
+    <label class="field-label" for="host">Name</label>
+    <input class="input" id="host" aria-describedby="host-hint">
+    <span class="field-hint" id="host-hint">Shown beside its runs.</span>
+  </div>
+  <div class="field">
+    <label class="field-label" for="address">Address</label>
+    <input class="input input-mono" id="address">
+  </div>
+  <div class="form-actions">
+    <button class="button button-primary">Add Host</button>
+    <button class="button button-ghost" type="button">Cancel</button>
+  </div>
+</form>
+</div></div>
+      </section>
+      <section class="docs-section" id="styles">
+        <h2 class="docs-h2">Styles</h2>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Class</th><th>Role</th><th>Notes</th></tr></thead>
+          <tbody>
+          <tr><td class="text-mono">.form</td><td>Wraps the form</td><td>Declares the <code>form</code> container every row measures. Needs a width from outside, never from its contents</td></tr>
+          <tr><td class="text-mono">.form-section</td><td>One titled part</td><td>Hairline above, <code>--space-4</code> above and below</td></tr>
+          <tr><td class="text-mono">.form-head / .form-title / .form-head-end</td><td>The heading's line</td><td>Title left; its place, Reset or Add at the right edge</td></tr>
+          <tr><td class="text-mono">.form-lead</td><td>One sentence under the title</td><td>Caption size, at most <code>--measure</code></td></tr>
+          <tr><td class="text-mono">.form-body / .form-stack</td><td>Blocks, one under another</td><td><code>--space-4</code> between; <code>.form-body</code> is a section's own, <code>.form-stack</code> any other</td></tr>
+          <tr><td class="text-mono">.form-group / .form-legend / .form-group-end</td><td>A sub-heading over a block, and its Reset</td><td><code>--space-5</code> above, <code>--space-2</code> below</td></tr>
+          <tr><td class="text-mono">.form-list</td><td>The bordered box of rows</td><td>Draws the hairlines between its children</td></tr>
+          <tr><td class="text-mono">.form-row</td><td>Words left, control right</td><td>Control column: 20rem, at most 56%</td></tr>
+          <tr><td class="text-mono">.form-row-short</td><td>Control as wide as itself</td><td>Number, small button, chip</td></tr>
+          <tr><td class="text-mono">.form-row-wide</td><td>Control under the words, full width</td><td>Long text, lists</td></tr>
+          <tr><td class="text-mono">.form-row-fact</td><td>Label, value, then chip or button</td><td>Read-only lists</td></tr>
+          <tr><td class="text-mono">.form-row-text / -label / -hint</td><td>The row's left side</td><td>Label 14.5 medium, hint 12.5 muted</td></tr>
+          <tr><td class="text-mono">.form-row-control / -value / -end</td><td>The row's right side</td><td><code>-value</code> for plain text, <code>-end</code> for what follows it</td></tr>
+          <tr><td class="text-mono">.open-row / .open-row-head / .open-row-toggle / .open-row-control</td><td>A row that opens</td><td><code>.is-open</code> while open. The toggle is the label's button; its target is the whole row</td></tr>
+          <tr><td class="text-mono">.open-row-value / .open-row-action / .open-row-chevron / .open-row-body</td><td>Its value while closed, its one button, its chevron, its contents</td><td>The contents grow inside the same row</td></tr>
+          <tr><td class="text-mono">.form-switch</td><td>A switch's row</td><td>The whole row is the target</td></tr>
+          <tr><td class="text-mono">.form-checks</td><td>Checkboxes side by side</td><td>Wraps, <code>--space-4</code> apart</td></tr>
+          <tr><td class="text-mono">.form-number / .input-num</td><td>A number's line and its box</td><td>Box 7.5rem</td></tr>
+          <tr><td class="text-mono">.form-actions</td><td>Buttons under a block</td><td>Left edge, <code>--space-2</code> apart, wraps</td></tr>
+          <tr><td class="text-mono">.form-empty</td><td>One muted line where a list would be</td><td>No box</td></tr>
+          <tr><td class="text-mono">.choices / .choice / .choice-text / .choice-title / .choice-desc</td><td>Choice cards</td><td><code>--space-2</code> apart</td></tr>
+          <tr><td class="text-mono">.confirm / .confirm-actions / .confirm-options</td><td>A question in place</td><td>Bordered, <code>--space-3</code> inside</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+      <section class="docs-section" id="tokens">
+        <h2 class="docs-h2">Tokens used</h2>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Token</th><th>Role here</th></tr></thead>
+          <tbody>
+          <tr><td class="text-mono">--space-1</td><td>4: heading to lead; above and below a row's content.</td></tr>
+          <tr><td class="text-mono">--space-2</td><td>8: sub-heading to its list, label to control to hint in a stacked field, between buttons, between choice cards.</td></tr>
+          <tr><td class="text-mono">--space-3</td><td>12: heading (or its lead) to the first block; a row's and a confirm's sides.</td></tr>
+          <tr><td class="text-mono">--space-4</td><td>16: between blocks and between stacked fields; above and below a section's hairline; between a row's two columns.</td></tr>
+          <tr><td class="text-mono">--space-5</td><td>24: above a block that has its own sub-heading.</td></tr>
+          <tr><td class="text-mono">--tap-min</td><td>44px: the least height of a row.</td></tr>
+          <tr><td class="text-mono">--fs-heading-m / --fs-heading-s / --fs-body / --fs-caption</td><td>20 section title, 16 sub-heading, 14.5 row label, 12.5 hint.</td></tr>
+          <tr><td class="text-mono">--measure</td><td>72ch: the longest line of explanation.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+      <section class="docs-section" id="usage">
+        <h2 class="docs-h2">Usage</h2>
+        <div class="do-dont">
+          <div class="do">
+            <p class="text-eyebrow text-success">Do</p>
+            <ul><li><b>Show the current value in every row, or "Not set"</b> — a label with nothing beside it can't be checked at a glance.</li><li><b>Put rows of one kind in one `.form-list`</b> — the list draws the lines and keeps the columns.</li><li><b>Name each control with a real `&lt;label&gt;`, and its hint with `aria-describedby`</b> — position on screen says nothing to a screen reader.</li><li><b>Open the form at 1440 and 390 with real values before calling it done</b> — a class with no CSS and a gap that is wrong both build cleanly.</li></ul>
+          </div>
+          <div class="dont">
+            <p class="text-eyebrow text-error">Don't</p>
+            <ul><li><b>Put a box inside a box</b> — a list already has its border; a second one says there are two groups.</li><li><b>Draw your own divider between rows</b> — the list draws it, and two of them stack into a thick line.</li><li><b>Stretch a short control across the panel</b> — the width says how much is expected.</li><li><b>Fix a gap on one screen</b> — a gap that is wrong here is wrong on every form; fix the rule.</li></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    // Site chrome only — the design system itself ships no JavaScript.
+    document.querySelector('[data-theme-toggle]').addEventListener('click', () => {
+      const r = document.documentElement;
+      const now = r.getAttribute('data-theme')
+        || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      r.setAttribute('data-theme', now === 'dark' ? 'light' : 'dark');
+    });
+  </script>
+</body>
+</html>

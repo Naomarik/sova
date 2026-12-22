@@ -27,7 +27,8 @@ code.
 |---|---|
 | A button or split button | `components/button.md` |
 | A status chip, badge or count | `components/chip.md` |
-| A text field, textarea or form row | `components/input.md` |
+| **A form, a settings page, a section, a group of fields** | `components/form.md` |
+| One text field or textarea | `components/input.md` |
 | A select or combobox | `components/select.md` |
 | A checkbox, radio or switch | `components/toggle.md` |
 | A card or panel | `components/card.md` |
@@ -54,6 +55,9 @@ code.
 **What breaks with no error.** Each of these renders wrong with no error, and a green build won't
 show it:
 
+- **A class with no CSS rule renders unstyled.** This holds for a class you make up, one you rename,
+  and one whose stylesheet you delete, as well as the skill's own. Text runs into its label and gaps
+  vanish. Before you finish, search `src/**/*.css` for every class in your markup.
 - **Ported `no` means no rules in the app.** That component's classes render unstyled. Port it into
   `src/design/base.css` first, and change its cell in **Components** in the same edit.
 - **Every menu, dropdown and ⋯ overflow is a `.popover` of `.popover-item` rows.** Never borrow
@@ -72,6 +76,26 @@ show it:
   no screen gives a chip its own size, padding, `vertical-align` or margin to line it up. If a chip
   looks off, fix `.chip` (`reference/components/chip.md`).
 
+## Look at it before you call it done
+
+Tests and a green build answer none of this. Render **every state you changed** at 1440 and 390
+wide, with real values in it: opened, long names, empty, error, unsaved. Open the screenshots and
+answer yes or no. One no means it isn't done.
+
+1. Does every row show its current value, or "Not set"?
+2. Is there clear space between each label and its value?
+3. Is every heading closer to what it names than to what is above it?
+4. Does each hint sit with the thing it explains?
+5. Do the controls in a list end on one line, and the wide ones start on one line?
+6. Is each control about as wide as what goes in it?
+7. Does everything that opens or presses look like it, and everything that doesn't, not?
+8. Is the same thing drawn the same way as on the screens next to it?
+9. Does anything stand alone: a chip, a button, a divider or a word on a line of its own?
+10. At 390, is it one column, with nothing cut off and nothing scrolling sideways?
+11. Is it still right in the other theme, and can you see the focus ring on each control?
+
+Name the screenshots when you report the work.
+
 ## How to use
 
 Link two stylesheets, in this order:
@@ -89,7 +113,7 @@ unstyled without it. Both are plain CSS: no build step, no network requests, fon
 `<html data-theme="light">`.
 
 **Load the page for what you're rendering.** `reference/<category>/<page>.md` holds each of
-the 34 pages in full (7 foundations, 2 brand topics, 25 components): **Where to look** names the
+the 35 pages in full (7 foundations, 2 brand topics, 26 components): **Where to look** names the
 page.
 
 **In Sova, the app does not load these two files.** It imports `src/design/tokens.css` and
@@ -105,7 +129,7 @@ not a component the app has.
 fold-ai-dev-design/
 ├── SKILL.md                    # this file — the whole system in prose
 ├── tokens.css                  # every decision as a custom property + @font-face
-├── fold-ai-dev.css             # 25 components + utilities; loads after tokens
+├── fold-ai-dev.css             # 26 components + utilities; loads after tokens
 ├── fonts/                      # Inter + JetBrains Mono, variable, latin
 ├── assets/
 │   ├── logos/                  # symbol in 3 colorways + a currentColor source
@@ -437,7 +461,7 @@ add a drop shadow, or stretch it to fill a non-square box.
 
 ## Components
 
-25 components. Each has a file in `reference/components/` and a section in `fold-ai-dev.css`.
+26 components. Each has a file in `reference/components/` and a section in `fold-ai-dev.css`.
 **Ported** says whether Sova's `src/design/base.css` has rules for it today (rule selectors, not
 comments): `yes`, `no`, or `partial` with what is missing.
 
@@ -446,6 +470,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 | Button | primary, secondary, destructive, ghost, icon, split | sm 36 · md 44 · lg 52 | One primary per view. Destructive outlined, never filled. A split joins an action and its ▾ menu. | partial — no `.button-lg` |
 | Chip | success, warn, error, info, accent, solid, count | 16px | Status is round. A dot *and* the word — never hue alone. One chip: every status pill, tag and count uses it, never sized or nudged on its screen. | yes |
 | Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column unless you say `.field-row`. | partial — no `.field-row`; no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
+| Form | section, list of rows, row that opens, choice cards, stacked fields, confirm | row ≥44 | Every row shows its value. Controls end on one line. Each heading is nearest to what it names. | no |
 | Select | select, combobox | md 44 | Options are 44px targets too. | partial — no combobox (`.combobox-list`, `.combobox-option`) |
 | Toggle | checkbox, radio, switch | 18px box / 40px switch | The label row is the target, not the 18px box. | partial — no `.toggle-radio`; Sova's switch adds a mixed state (an indeterminate input: knob halfway, a dash in it) and `.toggle-held` (set but not in force: drawn disabled, still pressable), and draws its track's edge as an inset ring so the knob's 4px inset is exact |
 | Card | resting, raised, interactive | — | Interactive cards need a focus ring, not just a hover. | partial — no `.card-raised` |
@@ -511,6 +536,7 @@ something this table lacks, add a variant here and in `fold-ai-dev.css` first.
 | Button | `.button` `.button-primary` `.button-destructive` `.button-ghost` `.button-sm` `.button-lg` `.button-icon` `.button-split` `.button-row` · demo only: `.is-hover` `.is-focus` `.is-active` `.is-disabled` |
 | Chip | `.chip` `.chip-dot` `.chip-success` `.chip-warn` `.chip-error` `.chip-info` `.chip-accent` `.chip-solid` `.chip-count` |
 | Input | `.field` `.field-row` `.field-label` `.field-hint` `.field-error` `.input` `.textarea` `.input-mono` `.input-invalid` · demo only: `.is-hover` `.is-focus` `.is-disabled` |
+| Form | `.form` `.form-section` `.form-head` `.form-head-end` `.form-title` `.form-lead` `.form-body` `.form-stack` `.form-group` `.form-legend` `.form-group-end` `.form-list` `.form-row` `.form-row-short` `.form-row-wide` `.form-row-fact` `.form-row-text` `.form-row-label` `.form-row-hint` `.form-row-control` `.form-row-value` `.form-row-end` `.open-row` `.open-row-head` `.open-row-toggle` `.open-row-control` `.open-row-value` `.open-row-action` `.open-row-chevron` `.open-row-body` `.form-switch` `.form-checks` `.form-number` `.input-num` `.form-actions` `.form-empty` `.choices` `.choice` `.choice-text` `.choice-title` `.choice-desc` `.confirm` `.confirm-actions` `.confirm-options` |
 | Select | `.select` `.select-wrap` `.select-caret` `.combobox-list` `.combobox-option` |
 | Toggle | `.toggle` `.toggle-box` `.toggle-radio` `.toggle-switch` |
 | Card | `.card` `.card-head` `.card-title` `.card-body` `.card-foot` `.card-raised` `.card-interactive` |

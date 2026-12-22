@@ -2013,11 +2013,11 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
   .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
   /* Small buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with
-     less, or for a name that would break inside a word, the words take the width and the buttons the next line. */
+     less, or for a name or value that would break inside a word, the words take the width and the buttons the next line. */
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 11rem; min-width: auto; max-width: 100%; }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
-  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text .form-row-label { overflow-wrap: break-word; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text :is(.form-row-label, .form-row-value) { overflow-wrap: break-word; }
   /* Anything after them (a command, a meter) has the whole width under both. */
   .form-row-short:not(.open-row-head):has(> .form-row-control .button) > :not(.form-row-text, .form-row-control, .form-row-end) { flex: 1 0 100%; min-width: 0; }
   /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */

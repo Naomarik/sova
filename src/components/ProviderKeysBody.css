@@ -1,7 +1,7 @@
 /* Settings → Accounts' provider bodies, loaded with them. Rows, headings, buttons and questions are the shared ones. */
 
-/* A heading and its hint over the lists that follow: the gap a group keeps. */
-.accounts-intro { margin-bottom: calc(var(--space-2) * -1); }
+/* A heading and its hint over the lists that follow: the gap a group keeps. With no lists, the next heading keeps its own. */
+.accounts-intro:has(+ .accounts-pool > *) { margin-bottom: calc(var(--space-2) * -1); }
 .accounts-intro:not(:first-child) { margin-top: var(--space-2); }
 .accounts-intro > .form-legend { margin-bottom: var(--space-1); }
 .accounts-pool:not(:has(*)) { display: none; }

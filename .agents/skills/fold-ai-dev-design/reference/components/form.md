@@ -397,7 +397,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 - One or two buttons stand at the end of the state's line, the main one first. Three go under the words together.
 - Work that ran and failed is a new state: the title says so ("Installing 3.3.0 failed") and the icon changes. A press that was refused, so nothing ran, is a `.field-error` last in `.status-panel-actions`, under the buttons, which stay where they are.
 - A question takes the buttons' place there. It has no border of its own: the panel is its box.
-- On a phone the buttons go under the words and share the line's width.
+- On a phone the buttons go under the words and share the line's width; of three, the main one has the first line to itself.
 - A state that changes while you watch is `aria-live="polite"` on `.status-panel-text`.
 
 ### Columns and widths

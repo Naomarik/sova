@@ -723,8 +723,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-16T19:29Z",
-      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+      "at": "2026-12-16T15:14Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
     },
     "code": [
       "server/playbook-runs/commands.ts",
@@ -740,7 +740,9 @@
       "src/lib/scratch.ts",
       "src/lib/scratch.test.ts",
       "server/app.ts",
-      "server/scratch-routes.test.ts"
+      "server/scratch-routes.test.ts",
+      "src/lib/slash.ts",
+      "src/lib/slash.test.ts"
     ]
   },
   "§chat.playbooks/what-gets-sent": {

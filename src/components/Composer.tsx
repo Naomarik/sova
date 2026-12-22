@@ -8,7 +8,7 @@ import { runControls, stopButton } from "../lib/compact";
 import { composerKey, createEscTimes, createTouchMode, enterSends, notePress as pressAt, refocusAfterSend, toEnd, type SendPress } from "../lib/input-mode";
 import { watchKeyboard } from "../lib/voice/keyboard";
 import { commandPlaybook, typedPlaybook } from "../lib/playbook-card";
-import { enterRunsLocal, insertCommand, localCommand, menuCommands, rankCommands, slashMenuSuppressed, slashTokenAt, type SlashToken } from "../lib/slash";
+import { enterRunsLocal, insertCommand, localCommand, menuCommands, rankCommands, slashMenuSuppressed, slashTokenAt, typedRename, type SlashToken } from "../lib/slash";
 import { canRun, codeSpans, folderName, SHELL_MARKER, shellPlaceholder, type ShellControl, type ShellMode } from "../lib/shell-mode";
 import { commandOptionIds, SlashMenu } from "./SlashMenu";
 import { registerComposer } from "../commands/composers";
@@ -181,6 +181,10 @@ export function Composer(props: {
   /** The pane's active tab while it is open for THIS session (a `TabId`), else null. The authority for the subagents trigger's aria-expanded;
       `workersOpen` answers only until App passes it. */
   paneTab?: string | null;
+  /** Runs a typed "/rename" (lib/slash renameCommand): `name` null for a bare one. Resolves whether the
+      text leaves the box (false: a refusal that keeps it, or a rename that didn't save). Absent (a
+      watched session, a chat with no sessions-list row), "/rename" is an ordinary message. */
+  onRename?: (name: string | null, trigger: HTMLElement) => Promise<boolean>;
   /** Runs a bare "/new": resolves to the new session's folder label, or null if none was made. */
   onNewSession?: () => Promise<string | null>;
   /** The Overseer's "/clear": a new conversation. Given, a bare "/clear" is ours and never reaches
@@ -925,6 +929,21 @@ export function Composer(props: {
     const ran = box.run({ canSend: canSend(), blocked: reason(), readOnly: !!props.readOnly });
     if (ran !== "message") {
       if (ran === "sent" || ran === "refused") settleFocus(p);
+      return;
+    }
+    // "/rename" is ours wherever the chat gives `onRename`: it renames this chat (or, bare, opens its title
+    // field) and nothing reaches the runtime, a running reply included. Before canSend: it needs nothing
+    // of the chat, so what holds Send (connecting, compacting, the model turned off) doesn't hold it. Ahead
+    // of the playbook rows, so a playbook of yours named "rename" never gets it. Images stay in the box.
+    const rename = typedRename(text(), { answers: !!props.onRename, readOnly: !!props.readOnly, picks: !!props.picks, blocked: !!props.blocked });
+    if (rename) {
+      if (startingNew) return;
+      startingNew = true;
+      const done = await props.onRename!(rename.name, input).finally(() => (startingNew = false));
+      if (!done) return;
+      setDraft("");
+      input.value = "";
+      setSlashToken(null);
       return;
     }
     if (!canSend()) return;

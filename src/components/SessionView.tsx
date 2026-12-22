@@ -583,6 +583,7 @@ export function SessionView(props: {
                       onShowWorkers={() => props.toggleSubagents(path)}
                       workersOpen={props.paneOn(path, "agents")}
                       onNewSession={() => props.onNewSession(path)}
+                      onRenamed={props.onRefresh}
                       overseer={props.overseer}
                       projectOverseer={poControl && !poEarlier && po ? { projectId: po.projectId, onClear: poControl.clear, onReloaded: poControl.onReloaded } : undefined}
                       teams={insight.data?.teams}

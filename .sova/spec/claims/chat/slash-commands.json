@@ -157,13 +157,65 @@
       "src/lib/new-session.ts",
       "src/lib/new-session.test.ts",
       "src/App.tsx",
-      "src/lib/start-session-sova.ts"
+      "src/lib/start-session-sova.ts",
+      "src/components/SessionView.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T11:27Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
-    }
+      "at": "2026-12-16T15:04Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
+    },
+    "decisions": [
+      {
+        "id": "dec_cd77e105-fb75-48fd-b670-6f4657f29438",
+        "ask": "What should \"/rename\" with no name after it do?",
+        "chosenOption": "Open the title field",
+        "recommendation": "Open the title field",
+        "rationale": "It reuses a field that already exists and is already documented, covers both editing and resetting, and can't lose a name by accident.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T15:02:09.769Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Open the title field"
+      },
+      {
+        "id": "dec_7c14583b-c5dc-4222-a6c9-72679eaee766",
+        "ask": "When you rename with /rename, should anything be left in the conversation, and should the agent be told?",
+        "chosenOption": "Nothing in the conversation; the agent is not told",
+        "recommendation": "Nothing in the conversation; the agent is not told",
+        "rationale": "A rename is about the list, not the conversation. This is how every other rename by hand behaves, and it keeps the command instant, free and safe to use mid-reply.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T15:02:09.769Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Nothing in the conversation; the agent is not told"
+      },
+      {
+        "id": "dec_1a9f168f-c737-42f0-b2a3-2539cb912286",
+        "ask": "If you have your own prompt template, extension command or playbook called \"rename\", which one should \"/rename\" run in Sova's message box?",
+        "chosenOption": "Sova's always wins",
+        "recommendation": "Sova's always wins",
+        "rationale": "It is predictable and matches what \"/compact\" already does.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T15:02:09.769Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Sova's always wins"
+      },
+      {
+        "id": "dec_7fe77111-ae37-4540-a902-011de112cf0d",
+        "ask": "Should /rename also work while the chat is connecting, reconnecting or waiting on a model switch, as it was built, or be blocked then as the plan said?",
+        "chosenOption": "Keep it working in those states",
+        "recommendation": "Keep it working in those states",
+        "rationale": "A rename never touches the agent, so blocking it there only adds a wait with no benefit, and a failure already keeps your text.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:02:38.088Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Keep it working in those states"
+      }
+    ]
   },
   "§chat.slash-commands/keyboard-and-mouse": {
     "kind": "behavior",
@@ -185,8 +237,8 @@
     "evidence": "unreviewed",
     "agreed": {
       "by": "user",
-      "at": "2026-11-16T20:52Z",
-      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+      "at": "2026-12-16T15:05Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
     },
     "code": [
       "src/components/SlashMenu.tsx",
@@ -236,12 +288,13 @@
       "src/lib/slash.ts",
       "src/components/Composer.tsx",
       "src/components/ChatView.tsx",
-      "src/lib/playbook-card.ts"
+      "src/lib/playbook-card.ts",
+      "src/lib/slash.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-16T20:52Z",
-      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+      "at": "2026-12-16T15:05Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
     }
   },
   "§chat/slash-commands": {
@@ -257,9 +310,9 @@
       "src/components/Composer.tsx"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-22T15:35Z",
-      "source": "pi-session:613b2094-a178-4b88-86c9-c8c2460a3bad#049c9fe2"
+      "by": "user",
+      "at": "2026-12-16T15:05Z",
+      "source": "pi-session:d76e1e16-2613-474d-adb7-997482c2a9d5#8eb43180"
     },
     "notOwned": [
       "§app/subagents-pane",

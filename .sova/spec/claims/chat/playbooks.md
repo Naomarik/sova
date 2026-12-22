@@ -721,6 +721,8 @@ changed since it was drawn is refused and drawn again.
   typed after the name go with the card. A
   command of the chat's own with the same name wins once the chat has had its first message;
   before that its own skills and prompts aren't known yet, so `/{name}` opens the playbook's card.
+  The one name Sova keeps is `rename`: a playbook with that id has no `/` row and a typed
+  `/rename` renames the chat (§chat.slash-commands/in-the-thread); the Playbooks dialog still opens it.
 - **Pick it in the Playbooks dialog:** a playbook with a description opens its setup card in
   the conversation instead of the text step.
 - **One playbook per chat.** Opening another playbook in a chat whose card isn't started

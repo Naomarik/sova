@@ -1698,7 +1698,8 @@ same toasts.
 ## §app.session-list/session-titles — Session titles: Sova's own store
 
 **Renaming is Sova's, and only Sova's.** A session's title, set by a rename (the Agents board's `Rename…`,
-§app.insights/team-cards), by the Overseer or by the automatic namer (§app.session-list/auto-titles),
+§app.insights/team-cards; `/rename {name}` typed in the chat's own message box,
+§chat.slash-commands/in-the-thread), by the Overseer or by the automatic namer (§app.session-list/auto-titles),
 is stored by session id in
 `~/.pi/agent/sova/session-titles.json`, or for a chat with a home in that home (§app.chat-homes/layout)
 (`POST /api/sessions/title`, `server/session-titles.ts`)
@@ -1715,7 +1716,8 @@ for one, and a title stored for one before is not shown.
 **Every stored title says who set it.** The store is version 2: `titles[id]` is either a bare
 string, a title from before provenance existed, or `{title, by, at}` with `by` one of `user`,
 `overseer` or `auto` and `at` the ms epoch it was set. The route takes an optional `source`
-(`user` or `overseer`, anything else is a 400): the UI sends none, so `user`, and the Overseer's
+(`user` or `overseer`, anything else is a 400): the UI sends none, so `user` (a typed
+`/rename` included: it is the page's own rename, never a message to the chat), and the Overseer's
 `sova_create_session` and `sova_set_session` send `overseer`, on this host and on a peer (an older
 peer ignores the field and stores a `user` title, which protects it just the same). Nobody but
 the automatic namer (§app.session-list/auto-titles) writes `auto`. **A title is explicit when a
@@ -1945,11 +1947,13 @@ a name that can't be saved is logged, and rebuilt again at the next listing.
 - **Nothing offers to.** On such a chat the Agents board's ⋯ and the sidebar row's menu have no
   Rename…, Regenerate Title or Reset to Original Title (§app.insights/team-cards,
   §app.session-list/row-menu), and an open chat's head has no Regenerate
-  title. Every other way is refused (409 from the title route), nothing stored, with one plain
+  title, and its "/" menu has no `/rename` (§chat.slash-commands/in-the-thread). Every other way is
+  refused (409 from the title route), nothing stored, with one plain
   sentence: "An overseer keeps its own name.", "The merge queue's chats keep the names Sova gives
   them.", "A release chat keeps the name Sova gives it." or "A gathering session keeps its public
   title as its name." That covers the Overseer's `sova_set_session` with a title or an alias (the
-  sentence, then "Nothing was changed."). The automatic-title route skips one as `not-listed`.
+  sentence, then "Nothing was changed."), and a `/rename` typed in its message box anyway, which the
+  page answers with the sentence in a toast and never sends. The automatic-title route skips one as `not-listed`.
 - **Names set before.** A title or alias already stored for such a chat stops showing: the fixed
   name takes its place, with nothing for the user to clear. A merge thread, reviewer, release chat
   or gathering session someone renamed reads its Sova name again.

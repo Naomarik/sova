@@ -35,6 +35,9 @@ The palette's key takes over one browser default:
   Playbooks, Hide tool calls and Hide thinking.
 - **The rename key** (`session.rename`, no key by default, §app.keyboard/actions) opens it straight
   on the open chat's title field (§app.command-palette/picking, Rename); `Esc` there closes it.
+- **A bare `/rename`** sent from a chat's message box (§chat.slash-commands/in-the-thread) opens it
+  the same way, on that chat's title field, even in a workspace whose focused pane is another;
+  `Esc` closes it and focus goes back to the message box.
 - It's a modal (`.modal.palette`, a bottom sheet under 768px) named "Command palette": a search
   field with focus and the placeholder "Search sessions, projects, views and actions", the tabs, the
   list, and one help line of keys at the foot: "Close `Esc`", "Change tab `Alt+←` `Alt+→`", "Row

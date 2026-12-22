@@ -449,11 +449,17 @@ function AddView(props: { source: ExtensionsViewSource }) {
   );
 }
 
-/** The installed section's standing lines: review failure, through another computer, empty state, when-it-applies. */
+/** The installed section's lead (when it applies) and standing lines: review failure, through another computer, empty state. */
 function InstalledTop(props: { source: ExtensionsViewSource }) {
   const info = () => props.source.answer();
   return (
-    <div class="form-stack">
+    <>
+      {/* The section's lead: first, so it stands by its title. */}
+      <Show when={info()?.rows.some((r) => r.hasCards)}>
+        <p class="form-lead" data-item="extensions.installed#when-it-applies">
+          {EXT_CARDS_NOTE}
+        </p>
+      </Show>
       <Show when={props.source.rowError()}>
         {(reason) => (
           <div data-item="extensions.add#review-failed">
@@ -473,12 +479,7 @@ function InstalledTop(props: { source: ExtensionsViewSource }) {
           {EXT_NONE}
         </p>
       </Show>
-      <Show when={info()?.rows.some((r) => r.hasCards)}>
-        <p class="field-hint" data-item="extensions.installed#when-it-applies">
-          {EXT_CARDS_NOTE}
-        </p>
-      </Show>
-    </div>
+    </>
   );
 }
 

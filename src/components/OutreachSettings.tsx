@@ -359,13 +359,13 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
   type Row = ReturnType<OutreachScreen["entries"]>[number];
   /** The senders drawn: the list's, and the open one when the list lacks it (it couldn't be read, or is still asked for). */
   const rowsNow = (): Row[] => {
-    const listed = sc.entries();
+    const senders = sc.entries();
     const id = sc.selected();
     const i = sc.info();
-    if (!id || !i || listed.some((e) => e.id === id)) return listed;
+    if (!id || !i || senders.some((e) => e.id === id)) return senders;
     // Taken off in the draft: it goes at once, before the next one's state is read.
-    if (id.startsWith("local:") && (i.file.numbers ?? []).some((n) => `local:${n.id}` === id)) return listed;
-    return [...listed, { id, where: id.startsWith("peer:") ? "peer" : "local", label: baseLabel(id, i.peers), status: i.sender, chosen: false }];
+    if (id.startsWith("local:") && (i.file.numbers ?? []).some((n) => `local:${n.id}` === id)) return senders;
+    return [...senders, { id, where: id.startsWith("peer:") ? "peer" : "local", label: baseLabel(id, i.peers), status: i.sender, chosen: false }];
   };
   /** Each row by a key that stays while the list is read again, so an open row keeps its boxes and its focus. */
   const keysNow = (): string[] => rowsNow().map((e, n, all) => (all.findIndex((x) => x.id === e.id) === n ? e.id : `${e.id} ${n}`));

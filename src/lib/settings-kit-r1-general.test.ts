@@ -16,6 +16,7 @@ await r1Render("general", {
   options: "GENERAL_FORM_OPTIONS",
   states: "GENERAL_STATES",
   primeFrom: "release list",
+  quietSuffixes: ["updates-dot"],
   unquoted: {
     // Each server-backed form keeps its own read-failed title when its read alone fails (proven by
     // settings-kit-general "each server-backed form's failed read draws its own read-failed words in its own banner");

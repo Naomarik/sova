@@ -1,0 +1,49 @@
+/* Settings → General's own parts inside the kit's status panels (GeneralSettings.tsx). */
+/* The heading's dot while an update waits, the same one the gear and the General tab carry. */
+.settings-modal .sec-title > .update-dot { position: static; display: inline-block; margin-inline-start: var(--space-2); vertical-align: middle; box-shadow: none; }
+.settings-updates-version { font-weight: var(--fw-medium); color: var(--color-ink); }
+
+/* An upgrade's steps: a track of five, each with its word under it; what is done and what runs also read from the mark. */
+.settings-updates-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-caption);
+  color: var(--color-ink-muted);
+}
+.settings-updates-steps li { padding-top: var(--space-2); border-top: 3px solid var(--color-border-strong); }
+.settings-updates-steps li::before { content: "○ "; }
+.settings-updates-steps li.done { color: var(--color-ink-2); border-color: var(--color-accent); }
+.settings-updates-steps li.done::before { content: "✓ "; }
+.settings-updates-steps li.now { color: var(--color-ink); font-weight: var(--fw-medium); border-color: var(--color-accent); }
+.settings-updates-steps li.now::before { content: "● "; }
+
+.settings-updates-last { display: grid; gap: var(--space-2); }
+.settings-updates-copy { display: flex; align-items: center; gap: var(--space-2); }
+.settings-updates-copy > p { min-width: 0; }
+
+.settings-server-status { font-size: var(--fs-caption); color: var(--color-ink-2); }
+
+@container settings-panel (width < 480px) {
+  .settings-updates-version { flex-basis: 100%; }
+  .settings-updates-steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .settings-updates-steps li { padding: 0 0 0 var(--space-3); border-top: 0; border-left: 3px solid var(--color-border-strong); }
+}
+
+/* An editor's list or cards and the lines that belong to them. */
+.settings-general-notes { display: grid; gap: var(--space-2); min-width: 0; }
+.settings-general-notes > p { max-width: var(--measure); margin: 0; }
+
+/* The chats folder's path, and the dialog that moves it. The dialog is drawn over Settings, outside its panel. */
+:is(.chats-folder-path, .chats-folder-target code, .chats-folder-picked) { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
+.chats-folder-scrim { z-index: 52; }
+.chats-folder-modal { z-index: 53; }
+.chats-folder-modal .modal-body p { margin: 0; }
+.chats-folder-modal .modal-body > :empty { position: absolute; }
+.chats-folder-modal .row-button { gap: 0; }
+.chats-folder-target { display: grid; gap: var(--space-1); }
+.chats-folder-progress { display: grid; gap: var(--space-3); }
+.chats-folder-modal [data-item="general.move-chats#preview"] { display: grid; gap: var(--space-2); }

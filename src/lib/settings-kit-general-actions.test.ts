@@ -951,18 +951,18 @@ test("General's Release list is Kit 67's choicesFrom view: live labels in order,
   const out = listed.page();
   const a = out.indexOf('data-item="general.update-source#tag#v0.19.0"');
   const b = out.indexOf('data-item="general.update-source#tag#v0.18.2"');
-  assert.ok(a >= 0 && b > a, "the live releases draw as cards in the list's order");
+  assert.ok(a >= 0 && b > a, "the live releases are the dropdown's options, in the list's order");
   assert.ok(out.includes("v0.19.0 · newest"), "the label is releaseOptionLabel's");
   assert.ok(out.includes("v0.18.2 · runs now"), "the label carries runs now");
   assert.equal(out.includes("v0.17.0"), false, "a withdrawn release isn't offered");
-  assert.equal(out.includes('data-item="general.update-source#tag#outside"'), false, "no empty outside card while no release is chosen");
+  assert.equal(out.includes('data-item="general.update-source#tag#outside"'), false, "no empty outside option while no release is chosen");
   assert.ok(out.includes('data-item="general.update-source#listing"') && out.includes("Choose a release"), "GEN-070's line stays");
 
   const stored = await open(updates({ settings: { source: { kind: "release", tag: "v0.16.0" }, autoCheck: true, autoUpgrade: false }, releases }));
   const outsideOut = stored.page();
-  const card = /<label class="choice" data-item="general\.update-source#tag#outside">[\s\S]*?<\/label>/.exec(outsideOut)?.[0] ?? "";
+  const card = /<option[^>]*data-item="general\.update-source#tag#outside"[^>]*>[\s\S]*?<\/option>/.exec(outsideOut)?.[0] ?? "";
   assert.ok(card, "the stored tag outside the live list draws #outside");
-  assert.match(card, /<input[^>]*checked/, "the outside tag is selected");
+  assert.match(card, /<option[^>]*\sselected/, "the outside tag is selected");
   assert.match(card, /v0\.16\.0/, "the outside tag is labelled by its raw text");
   assert.ok(outsideOut.includes('data-item="general.update-source#tag#v0.19.0"'), "the live options still draw beside the outside tag");
 
@@ -998,4 +998,28 @@ test("opening General makes today's five reads, once each, and no browser-prefs 
   );
   stop!();
   assert.deepEqual(seen.sort(), ["/api/chats-folder", "/api/settings", "/api/settings/agent-cpu", "/api/settings/context-approval", "/api/updates"], "today's open reads: one each");
+});
+
+test("the Updates block says what runs and its one state, and its heading carries the dot only while an update waits", async () => {
+  const drawn = async (state: UpdatesState): Promise<string> => {
+    reset();
+    const { t } = standIn(baseRoutes({ updates: () => state }));
+    const forms = formsOver(t);
+    await Promise.all(forms.map((f) => f.load()));
+    return render(forms, helper.screenOver(forms, t));
+  };
+  const headed = (out: string): string => out.slice(out.indexOf('data-item="frame:general#section-updates"'), out.indexOf('data-item="general.version#line"'));
+
+  const waiting = await drawn(AVAILABLE);
+  assert.match(textAt(waiting, "general.version"), /v0\.18|Sova|master/, "the version that runs is in the Updates block");
+  assert.match(textAt(waiting, "general.check-now#status"), /^Update available: v0\.19\.0\s+Checked /, "the state first, then when it was checked");
+  assert.ok(headed(waiting).includes('class="update-dot"') && headed(waiting).includes("update available"), "the heading's dot, and its words for a screen reader");
+
+  const upgrading = await drawn({ ...AVAILABLE, job: job({ state: "running" }) });
+  assert.match(textAt(upgrading, "general.check-now#status"), /^Upgrading to /, "an upgrade that runs is the state");
+  assert.equal(upgrading.includes("Update available"), false, "the offer it took is no longer said");
+
+  const quiet = await drawn(updates());
+  assert.equal(headed(quiet).includes("update-dot"), false, "no dot with nothing to install");
+  assert.match(textAt(quiet, "general.check-now#status"), /^Not checked yet\.$/);
 });

@@ -110,11 +110,10 @@ export const PAGE = {
       items: [
         {
           view: "server",
-          facts: ["general.server", "general.version"],
+          facts: ["general.server"],
           actions: ["general.restart"],
           parts: [
             "general.server#line",
-            "general.version#line",
             "general.restart#action",
             "general.restart#confirm",
             "general.restart#now",
@@ -131,11 +130,14 @@ export const PAGE = {
     {
       id: "updates",
       title: "Updates",
+      suffix: "updates-dot",
       items: [
         {
           view: "updates",
+          facts: ["general.version"],
           actions: ["general.check-now", "general.upgrade"],
           parts: [
+            "general.version#line",
             "general.upgrade#offer",
             "general.check-now#action",
             "general.check-now#status",
@@ -157,8 +159,7 @@ export const PAGE = {
           ],
         },
         { editor: "update-source", settings: ["general.update-source"] },
-        { row: "general.auto-check", copy: { hint: "Once a day, whether or not Sova is open in a browser." } },
-        { editor: "auto-upgrade", settings: ["general.auto-upgrade"] },
+        { editor: "auto-upgrade", settings: ["general.auto-check", "general.auto-upgrade"] },
       ],
     },
   ],

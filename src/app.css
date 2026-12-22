@@ -1511,8 +1511,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
 }
 .mode-approval .mode-menu-foot-line .text-mono { overflow-wrap: anywhere; }
 
-/* ---- UPDATES. The dot on the Settings buttons, the note after an upgrade, and Settings →
-   General's Updates section. ---------------------------------------------------------------- */
+/* ---- UPDATES. The dot on the Settings buttons and the General tab. ------------------------- */
 
 /* A small accent dot at the gear's top right: an update this copy can install. Static. */
 .button:has(> .update-dot) { position: relative; }
@@ -1537,18 +1536,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 }
 .settings-tab .update-dot { margin-inline-start: auto; }
 .settings-type-title .update-dot { margin-inline-start: var(--space-2); vertical-align: middle; }
-.settings-updates {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  margin-top: var(--space-2);
-  border-top: var(--stroke-thin) solid var(--color-border);
-}
-/* Settings → General's Agents' CPU: "Agents may use at most [N] of 16 cores" on one line. */
-.agent-cpu-row { display: flex; align-items: center; gap: var(--space-3); }
-.agent-cpu-row > .input { flex: 0 1 6rem; min-width: 0; }
-.agent-cpu-of { color: var(--color-ink-2); }
 /* Access → Networks: "Add a range" [10.224.0.0/22] [Trust Range…], wrapping under the box when narrow. */
 .access-range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .access-range-row > .input { flex: 1 1 12rem; min-width: 0; }
@@ -1556,26 +1543,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .access-net-row { flex-wrap: wrap; row-gap: var(--space-2); }
 .access-net-main { flex: 1 1 14rem; min-width: 0; }
 .access-net-meta { white-space: normal; overflow-wrap: anywhere; }
-.settings-updates-running { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.settings-updates-version { font-weight: var(--fw-medium); }
-.settings-updates-sha { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink-muted); }
-.settings-updates-status p { margin: 0; }
-.settings-updates-checked { font-size: var(--fs-caption); color: var(--color-ink-2); }
-.settings-updates-offer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.settings-updates-confirm { display: flex; flex-direction: column; gap: var(--space-2); }
-/* base.css has no .button-row rule: Check Now beside Release Notes, a confirm's two buttons. */
-.settings-updates .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.settings-server-status p { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-2); }
-.settings-updates-confirm p { margin: 0; max-width: var(--measure); }
-.settings-updates-progress p { margin: 0 0 var(--space-2); }
-.settings-updates-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.settings-updates-steps li::before { content: "○ "; }
-.settings-updates-steps li.done { color: var(--color-ink-2); }
-.settings-updates-steps li.done::before { content: "✓ "; }
-.settings-updates-steps li.now { color: var(--color-ink); font-weight: var(--fw-medium); }
-.settings-updates-steps li.now::before { content: "● "; }
-.settings-updates-form { display: flex; flex-direction: column; gap: var(--space-2); }
-.settings-updates-toggle { align-self: flex-start; width: fit-content; }
 
 /* ── The run-status row's two ends (§app.overseer/confirm, §chat.alignment/chip) ─────────────────
    The right-hand cluster ("3 of 10 running", the card chip, the alignment chip, the inputs trigger

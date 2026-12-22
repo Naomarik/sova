@@ -80,6 +80,8 @@ export interface R1Parts {
    * Record<string, string> }`, read from the helper/component like `rowDrawers` and passed to PageView in every render.
    */
   values?: string;
+  /** Suffix views that say something only while there is something to say (General's update dot), so nothing at rest is no fault. */
+  quietSuffixes?: readonly string[];
   /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
   facts?: string;
   /** The export name of its buttons by declaration id (PageView's `actions`), when its page draws a button. */
@@ -1446,9 +1448,9 @@ export function staleLoading(out: string, loading: readonly string[]): string[] 
  * Item 59's R1 check for a page's titled sections' live suffixes: each named suffix drawn inside its section heading's
  * mark, after the title (a quote of "Sources · 4" matches inside it); a heading missing its title, or a suffix the
  * screen doesn't draw or that says nothing, is a problem. `viewText` renders the named suffix view to its text, or
- * null when the screen has no such view.
+ * null when the screen has no such view. `quiet` names the suffixes that may say nothing.
  */
-export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null): string[] {
+export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null, quiet: readonly string[] = []): string[] {
   const problems: string[] = [];
   for (const sec of page.sections) {
     if (sec.title === undefined || sec.suffix === undefined) continue;
@@ -1461,8 +1463,9 @@ export function suffixProblems(page: Page<Screen>, out: string, viewText: (name:
     if (!headText.includes(sec.title)) problems.push(`${sec.id}: its heading doesn't say "${sec.title}"`);
     const text = viewText(sec.suffix);
     if (text === null) problems.push(`${sec.id}: names the view ${sec.suffix}, which the screen doesn't draw`);
-    else if (!text.trim()) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
-    else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
+    else if (!text.trim()) {
+      if (!quiet.includes(sec.suffix)) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
+    } else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
   }
   return problems;
 }
@@ -2858,7 +2861,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       if (!draw) return null;
       return textOf(html(() => draw({ forms: readyForms, reading: () => false })));
     };
-    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf), `${screen}: titled sections' live suffix`);
+    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf, parts.quietSuffixes), `${screen}: titled sections' live suffix`);
 
     // Reading: the forms created but never read.
     const reading = marksOf(render(makeForms(screen, {}, options)));

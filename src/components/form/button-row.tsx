@@ -179,6 +179,11 @@ export interface ConfirmBoxProps {
   busy?: boolean;
   /** The yes button's look: its action's own, so the one press that acts stands out from Cancel. */
   look?: "destructive" | "quiet" | "primary";
+  /**
+   * It stands in the place of the button that opened it, so focus moves in when that button had it: to its first box,
+   * else to Cancel for a destructive action (a second Enter never confirms one), else to the yes button.
+   */
+  takesFocus?: boolean;
   /** A declared action drawn inside the confirm (ButtonRow's confirmAction). */
   renderExtra?: () => JSX.Element;
   extraBeforeCancel?: boolean;
@@ -198,7 +203,12 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
   };
   // Item 187: while open, the confirm registers a window keydown listener in the capture phase (focus may sit on the
   // opener outside it); Escape cancels as the Cancel button does, stops the event and returns focus to the opener.
+  let box: HTMLDivElement | undefined;
   onMount(() => {
+    if (props.takesFocus && box && openedFrom?.closest?.("[data-row]")?.contains(box)) {
+      const actions = box.querySelectorAll<HTMLElement>(":scope > .confirm-actions > button");
+      (box.querySelector<HTMLElement>("input") ?? actions[props.look === "destructive" ? actions.length - 1 : 0])?.focus({ preventScroll: true });
+    }
     const done = registerConfirmEscape({
       cancel: () => {
         if (props.busy) return false;
@@ -211,7 +221,7 @@ export function ConfirmBox(props: ConfirmBoxProps): JSX.Element {
   });
   return (
     <InConfirmBox.Provider value={true}>
-      <div class="confirm" role="group" aria-label={props.groupName} data-item={`${props.id}#${props.parts?.question ?? "confirm"}`}>
+      <div class="confirm" ref={box} role="group" aria-label={props.groupName} data-item={`${props.id}#${props.parts?.question ?? "confirm"}`}>
       <For each={typeof a.question === "string" ? [a.question] : a.question}>{(line) => <p>{line}</p>}</For>
       <Show when={a.gate}>
         {(g) => (
@@ -289,11 +299,21 @@ export function ButtonRow(props: ButtonRowProps) {
   const declared = action.decl as unknown as { label: string; icon?: string; iconSmall?: boolean; size?: "sm"; look?: "destructive" | "quiet" | "primary" };
   const icon = (): string | undefined => props.icon ?? declared.icon;
   const ownLook = () => props.look ?? declared.look;
-  const shownLook = () => (action.asking() && ownLook() === "primary" ? undefined : ownLook());
+  // Its question stands in its place: the button goes while it is asked, and takes the focus back once it is answered
+  // or cancelled, unless the person has gone elsewhere.
+  let button: HTMLButtonElement | undefined;
+  createEffect((asked: boolean) => {
+    const asks = action.asking() !== null;
+    if (asked && !asks && typeof document !== "undefined")
+      queueMicrotask(() => {
+        const at = document.activeElement;
+        if (button?.isConnected && (at === null || at === document.body)) button.focus({ preventScroll: true });
+      });
+    return asks;
+  }, false);
 
   const lookClass = (): string => {
-    // While its question is open the question's own yes carries the primary look: one primary at a time.
-    const l = shownLook();
+    const l = ownLook();
     return `${l === "destructive" ? " button-destructive" : l === "quiet" ? " button-ghost" : l === "primary" ? " button-primary" : ""}${(props.size ?? declared.size) === "sm" ? " button-sm" : ""}`;
   };
   // Item 142: a button off for a declared reason may opt to stay focusable (aria-disabled, the reason described, presses
@@ -302,9 +322,10 @@ export function ButtonRow(props: ButtonRowProps) {
   return (
     <Show when={!look.hidden()}>
       <div class="field row-button" data-row={id} data-item={id} data-error-placement={props.errorPlacement} aria-busy={reading() ? "true" : undefined}>
-        <div class="cluster">
+        <div class="cluster" style={action.asking() !== null ? { display: "none" } : undefined}>
           <button
             type="button"
+            ref={button}
             class={props.menuRow ? "popover-item" : `button${lookClass()}`}
             data-item={props.part ? `${id}#${props.part}` : undefined}
             title={props.title}
@@ -350,6 +371,7 @@ export function ButtonRow(props: ButtonRowProps) {
                   if (!action.running()) action.input(raw);
                 }}
                 busy={action.running()}
+                takesFocus
                 look={ownLook()}
                 renderExtra={props.confirmAction ? Extra : undefined}
                 extraBeforeCancel={props.confirmActionBeforeCancel === true}

@@ -163,9 +163,9 @@ export function SettingsDialog(props: {
     return "No unsaved changes.";
   };
   let closeButton!: HTMLButtonElement;
-  /** Focus sits on a footer button that just went away (nothing is dirty now): hand it to Close. */
+  /** Save Changes had the focus and just went away (nothing is dirty now): hand it to Close. Anywhere else it stays. */
   const keepFocus = () => {
-    if (dirty().length === 0 && !closeButton.contains(document.activeElement)) closeButton.focus();
+    if (dirty().length === 0 && (document.activeElement === null || document.activeElement === document.body)) closeButton.focus();
   };
   const saveAll = async () => {
     setLastSaved([]);
@@ -381,9 +381,13 @@ export function SettingsDialog(props: {
             <button
               type="button"
               class="button button-primary settings-foot-edit"
-              disabled={savingAny() || invalid().length > 0}
+              // Off while it writes, but still where the person is: a natively disabled button would drop the focus.
+              disabled={!savingAny() && invalid().length > 0}
+              aria-disabled={savingAny() ? "true" : undefined}
               aria-describedby="settings-foot-status"
-              onClick={() => void saveAll()}
+              onClick={() => {
+                if (!savingAny()) void saveAll();
+              }}
             >
               {savingAny() ? "Saving…" : "Save Changes"}
             </button>

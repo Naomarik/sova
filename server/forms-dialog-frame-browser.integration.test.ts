@@ -1621,6 +1621,50 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
   });
 
+  test("Save Changes keeps the focus while it saves and when the save fails, saves once, and hands it to Close once nothing is left to save", async () => {
+    await open("alignment");
+    const save = dialog().locator(".settings-foot-edit");
+    const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim());
+    const alignRoute = /\/api\/.*align/;
+    let writes = 0;
+    let fail = true;
+    let release = (): void => {};
+    await page.route(alignRoute, async (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      writes++;
+      await new Promise<void>((resolve) => (release = resolve));
+      return fail ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"fixture"}' }) : route.continue();
+    });
+    const card = dialog().locator('[data-item="alignment.style"] label.choice:not(:has(input:checked))').first();
+    const before = await dialog().locator('[data-item="alignment.style"] input:checked').getAttribute("value");
+    try {
+      await card.waitFor({ timeout: 15_000 });
+      await card.click();
+      await save.waitFor({ timeout: 10_000 });
+      await save.focus();
+      for (const outcome of ["failed", "saved"] as const) {
+        fail = outcome === "failed";
+        writes = 0;
+        await page.keyboard.press("Enter");
+        await until("the save is on its way", () => Promise.resolve(writes === 1), 10_000);
+        assert.equal(await focused(), "Saving…", "the focus stays on the button while it saves");
+        await page.keyboard.press("Enter");
+        release();
+        const then = outcome === "failed" ? "Save Changes" : "Close";
+        await until(`${outcome}: focus is on ${then}`, async () => (await focused()) === then, 10_000, async () => String(await focused()));
+        assert.equal(writes, 1, "a second press while it saves writes nothing");
+      }
+    } finally {
+      release();
+      await page.unroute(alignRoute);
+      if (before !== null) {
+        await dialog().locator(`[data-item="alignment.style"] input[value="${before}"]`).evaluate((e) => (e as HTMLElement).click());
+        if ((await save.count()) > 0) await save.click();
+        await untilStatus(/Saved|No unsaved/);
+      }
+    }
+  });
+
   test("Keyboard's Delete Set confirm takes its own full-width row below the set actions, with its card border", async () => {
     await page.setViewportSize({ width: 900, height: 700 });
     await page.goto("about:blank");
@@ -1642,6 +1686,20 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       await deleteButton.click();
       const confirm = actions.locator('.confirm[data-item="keyboard.delete-set#confirm"]');
       await confirm.waitFor({ state: "visible", timeout: 10_000 });
+      // The question stands in its button's place and takes the focus: on Cancel, so a second Enter deletes nothing.
+      // Escape and Cancel each bring the button back, focused, with Settings still open.
+      const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim());
+      for (const leave of ["Escape", "Enter"] as const) {
+        assert.equal(await deleteButton.isVisible(), false, "the button is gone while its question is open");
+        await until("focus is on Cancel", async () => (await focused()) === "Cancel", 5_000, async () => String(await focused()));
+        await page.keyboard.press(leave);
+        await confirm.waitFor({ state: "detached", timeout: 10_000 });
+        assert.equal(await deleteButton.isVisible(), true, `${leave} on Cancel brings the button back`);
+        await until("focus is back on Delete Set", async () => (await focused()) === "Delete Set", 5_000, async () => String(await focused()));
+        assert.equal(await dialog().isVisible(), true, "Settings stays open");
+        await deleteButton.click();
+        await confirm.waitFor({ state: "visible", timeout: 10_000 });
+      }
       const m = await page.evaluate(() => {
         const cluster = document.querySelector<HTMLElement>("#settings-panel-keyboard .kb-set-actions")!;
         const confirmEl = cluster.querySelector<HTMLElement>('.confirm[data-item="keyboard.delete-set#confirm"]')!;

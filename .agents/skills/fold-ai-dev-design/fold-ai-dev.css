@@ -2152,6 +2152,21 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 .prose p,
 .prose li { max-width: var(--measure); }
 
+/* A command or a log: boxed, and wrapped so it never widens the page. */
+pre {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-sm);
+  background: var(--color-sunken);
+  color: var(--color-ink-2);
+  line-height: var(--lh-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px; height: 1px;

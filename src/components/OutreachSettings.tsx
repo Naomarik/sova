@@ -288,7 +288,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
             <Show when={id.startsWith("local:")}>
               <button
                 type="button"
-                class="button button-destructive"
+                class="button"
                 data-local="Remove Number"
                 data-item="outreach.numbers#remove"
                 disabled={sc.removeStagedButton(id).disabled() !== null && !sc.removeStagedButton(id).saving()}
@@ -435,7 +435,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
                   end={
                     <button
                       type="button"
-                      class="button button-ghost button-sm"
+                      class="button button-sm"
                       data-local="Remove Unsaved Number"
                       data-item="outreach.numbers#remove-unsaved"
                       disabled={sc.removeUnsavedButton(e().id).disabled() !== null && !sc.removeUnsavedButton(e().id).saving()}

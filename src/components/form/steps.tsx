@@ -1,13 +1,12 @@
 /**
  * Settings kit: work that runs through named steps while you watch, drawn in a status panel's body. Each step has a
  * mark, its name, its state in a word and, when it has one, a quiet line (a figure, a note). The mark and the word both
- * carry the state, never colour alone.
+ * carry the state, never colour alone. Its look is the design system's (base.css, .form-steps).
  *
  * Down the panel by default; `across` is a track of up to five one-word steps with no details, a list again on a phone.
  */
 import { For, Show, type JSX } from "solid-js";
 import { Icon } from "../ui";
-import "./steps.css";
 
 export type StepState = "pending" | "running" | "done" | "skipped" | "failed";
 export interface Step {

@@ -1926,9 +1926,31 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 .status-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--row-height); padding: var(--space-1) var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); font-size: var(--fs-caption); color: var(--color-ink-2); }
 @container form (width < 480px) {
   .status-panel-main { flex-basis: 100%; }
+  /* One button stays at the end of the state's line while the words keep 9rem beside it, or 13 with a second line. */
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main { flex: 999 1 9rem; }
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main:has(.status-panel-meta) { flex-basis: 13rem; }
   .status-panel-actions .button { flex: 1 1 auto; }
   /* Three don't fit on one line: the main one has the first to itself. */
   .status-panel-actions:has(> :nth-child(3 of :not(.confirm, .field-error))) > .button:first-child { flex-basis: 100%; }
+}
+
+/* Work that runs through named steps while you watch, in a status panel's body: a ring to do, a filled ring running, a
+   tick done, an alert failed. The marks share the panel icon's column, so the names start on its title's line. */
+.form-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.form-step { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); padding-block: var(--space-1); }
+.form-step-mark { display: inline-flex; justify-self: center; box-sizing: border-box; width: 16px; height: 16px; }
+.form-step:is([data-state="pending"], [data-state="running"]) > .form-step-mark { width: 10px; height: 10px; margin: 3px; border: 2px solid var(--color-border-strong); border-radius: var(--r-full); }
+.form-step[data-state="running"] > .form-step-mark { border-color: var(--color-accent); background: var(--color-accent); }
+.form-step:is([data-state="done"], [data-state="skipped"]) > .form-step-mark { color: var(--status-success); }
+.form-step[data-state="failed"] > :is(.form-step-mark, .form-step-state) { color: var(--status-error); }
+.form-step[data-state="pending"] > .form-step-label { color: var(--color-ink-muted); }
+.form-step[data-state="running"] > .form-step-label { font-weight: var(--fw-medium); }
+.form-step-state { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.form-step-detail { grid-column: 2 / -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+@container form (width >= 480px) {
+  .form-steps-across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .form-steps-across > .form-step { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-2); padding: var(--space-2) 0 0; border-top: 3px solid var(--color-border-strong); font-size: var(--fs-caption); }
+  .form-steps-across > .form-step:is([data-state="done"], [data-state="running"]) { border-color: var(--color-accent); }
 }
 
 /* Choice cards: one of a few, each with its line of explanation. Short answers with nothing to explain sit side by
@@ -1990,11 +2012,12 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   .form-row-short > .form-row-text > :first-child { grid-column: 1; }
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
   .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
-  /* Small buttons stay beside a thing's name and quiet line while those fit on their lines; words that need the room take
-     the width, and the buttons the next line. */
+  /* Small buttons stay beside a thing's name and quiet line while the words keep 13rem; with less, the words take the
+     width, and the buttons the next line. */
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 auto; max-width: 100%; }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text:has(> :nth-child(2)) { flex-basis: 13rem; }
   /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */
   .form-row-short.open-row-head:has(> .open-row-control > .form-row-end) > .form-row-text { display: flex; }
   /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and

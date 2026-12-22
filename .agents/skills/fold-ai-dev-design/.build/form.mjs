@@ -162,6 +162,26 @@ const STATUS = `<div class="status-panel">
   <div class="status-panel-foot">Last good one: Dec 20, 1.2 GB</div>
 </div>`;
 
+const STEPS = `<!-- in a .status-panel-body; the panel's title says what runs and how far: "Setting up · step 3 of 5" -->
+<ol class="form-steps" aria-label="Setup steps">
+  <li class="form-step" data-state="done">
+    <span class="form-step-mark" aria-hidden="true"><svg class="icon icon-sm">…check…</svg></span>
+    <span class="form-step-label">Check the disk</span>
+    <span class="form-step-state">Done</span>
+  </li>
+  <li class="form-step" data-state="running" aria-current="step">
+    <span class="form-step-mark" aria-hidden="true"></span>
+    <span class="form-step-label">Copy the files</span>
+    <span class="form-step-state">Running</span>
+    <span class="form-step-detail">43%</span>
+  </li>
+  <li class="form-step" data-state="pending">
+    <span class="form-step-mark" aria-hidden="true"></span>
+    <span class="form-step-label">Restart</span>
+    <span class="form-step-state">Waiting</span>
+  </li>
+</ol>`;
+
 const TABLE = `<div class="form-table" style="--form-columns: minmax(0, 1fr) 7.5rem 5rem 11rem">
   <div class="form-table-names" aria-hidden="true">
     <span>Queue</span><span>Runs at once</span><span>Paused</span><span>Model</span>
@@ -353,6 +373,8 @@ export const FORM = {
     ['.status-panel-icon / -accent / -success / -warn / -error', 'The state\'s icon and its color', 'Both classes on the 20px icon; without a color it is quiet'],
     ['.status-panel-actions / -body / -foot', 'Its buttons, what follows from the state, plain facts', 'Leave out the body or the foot when it has nothing to hold'],
     ['.choice-group / .choice-group-title', 'Cards under a name, inside `.choices`', 'The title is a sub-heading: 16, `--space-5` above'],
+    ['.form-steps / .form-step / .form-step-mark / -label / -state / -detail', 'Named steps with progress', '`data-state` on each `.form-step`: `pending`, `running`, `done`, `skipped` or `failed`'],
+    ['.form-steps-across', 'Added to `.form-steps`: the steps as a track', 'At most five one-word steps with no details; a list again under 480px'],
     ['.confirm / .confirm-actions / .confirm-options', 'A question in place', 'Bordered, `--space-3` inside'],
   ],
   tokens: [
@@ -372,6 +394,7 @@ export const FORM = {
     ['Things that open', THINGS],
     ['A list of facts', FACTS],
     ['A state and what to do about it', STATUS],
+    ['Steps with progress', STEPS],
     ['Three selects that make one value', PICKS],
     ['Items with several controls', TABLE],
     ['A dense list', DENSE],
@@ -414,7 +437,8 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 - One or two buttons stand at the end of the state's line, the main one first. Three go under the words together.
 - Work that ran and failed is a new state: the title says so ("Installing 3.3.0 failed") and the icon changes. A press that was refused, so nothing ran, is a \`.field-error\` last in \`.status-panel-actions\`, under the buttons, which stay where they are.
 - A question takes the buttons' place there. It has no border of its own: the panel is its box.
-- On a phone the buttons go under the words and share the line's width; of three, the main one has the first line to itself.
+- On a phone one button stays at the end of the state's line while the words have room beside it. Two or three go under the words and share the line's width; of three, the main one has the first line to itself.
+- **Work that runs through named steps** shows them in the body as \`.form-steps\`. The mark and the word both say each step's state. Done and skipped have a check, failed an alert icon, and the ring of the other two comes from the CSS. In \`.form-steps-across\` the word is \`visually-hidden\`. After a failure the title says which step stopped, and trying again is the main button.
 - A state that changes while you watch is \`aria-live="polite"\` on \`.status-panel-text\`.`],
     ['Columns and widths', `**Every control in a list ends on one line, and the wide ones start on one line too.** The control column is \`min(20rem, 56%)\`, set once by \`.form\`. Don't give one row its own columns.
 
@@ -479,7 +503,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | A search finds nothing | \`.form-empty\` in place of the lists, naming what was typed: "No commands match “teleport”." |
 | The whole form couldn't be read | A \`.banner\` inside \`.form\`, with Try Again in its \`.banner-action\`. Leave out the sections whose values are missing |
 | The whole form couldn't be saved | A \`.banner\` above the first section, or at the form's end when a save bar that is always in view already names the failure |`],
-    ['Narrow', `A form asks its own width, never the window's: \`@container form (width < 480px)\`. Below that, a \`.form-row\` puts its control under its words at full width. Switches and numbers stay on the label's line. A hint that fits stays under its label, beside the control; a longer one takes the row's width under both. Buttons stay beside the words while each fits on one line; words that need more take the row's width, and the buttons go to the next line, at the end. In a row that opens, the words wrap beside a switch, and a button always has the next line. Long names and paths wrap, and nothing scrolls sideways.
+    ['Narrow', `A form asks its own width, never the window's: \`@container form (width < 480px)\`. Below that, a \`.form-row\` puts its control under its words at full width. Switches and numbers stay on the label's line. A hint that fits stays under its label, beside the control; a longer one takes the row's width under both. Buttons stay beside a name and its quiet line while those keep 13rem, and the words wrap; with less room the words take the row's width, and the buttons go to the next line, at the end. In a row that opens, the words wrap beside a switch, and a button always has the next line. Long names and paths wrap, and nothing scrolls sideways.
 
 Without a \`.form\` around it, a row never stacks, and nothing reports it.`],
     ['Wrong and right', WRONG_RIGHT],

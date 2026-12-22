@@ -188,25 +188,10 @@
 .settings-find-option[aria-selected="true"] { background: var(--color-accent-tint); }
 .settings-find-foot { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
-/* J's look for the screens inside the frame, until each is rebuilt on the kit. A radio is round, its
-   checked dot a ring of surface inside the accent (shape, not hue alone), its words beside it, never
-   pushed to the row's far end; the skill's .toggle-radio
-   isn't ported, so it is drawn here, scoped to Settings. A choice card has one even 1px outline, the
-   accent's when chosen: no thicker edge on any side, and hover changes the outline, never a fill. */
+/* A radio is round, its checked dot a ring of surface inside the accent (shape, not hue alone), its words beside it. */
 .settings-modal .toggle:has(> input[type="radio"]) { justify-content: flex-start; }
 .settings-modal .toggle input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
 .settings-modal .toggle input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
-.settings-modal .settings-theme-row {
-  border: var(--stroke-thin) solid var(--color-border);
-  border-radius: var(--r-lg);
-  transition: border-color var(--dur-fast) var(--ease-standard);
-}
-.settings-modal .settings-theme-row:hover { background: none; border-color: var(--color-border-strong); }
-.settings-modal .settings-theme-row[aria-checked="true"] { background: var(--color-accent-tint); border-color: var(--color-accent); box-shadow: none; }
-.settings-modal .mq-choice { border-width: var(--stroke-thin); border-radius: var(--r-lg); transition: border-color var(--dur-fast) var(--ease-standard); }
-.settings-modal .mq-choice:hover { border-color: var(--color-border-strong); }
-.settings-modal .mq-choice:has(input:checked) { border-color: var(--color-accent); }
-.settings-modal .settings-theme-broken:hover { border-color: var(--color-border); }
 
 /* ---- THE LAYOUT EVERY SCREEN SHARES. A section is a heading (its place and Reset at the far end), an optional
    lead, then blocks. A run of settings is one bordered list, a hairline between rows; each row has its words on the
@@ -308,6 +293,8 @@
 .settings-modal .set-row:not(.set-row-short) > .set-row-control > :is(.input, .select-wrap, .num-line) { flex: 1 1 100%; width: 100%; }
 .settings-modal .set-row-control > .select-wrap > .select { width: 100%; }
 .settings-modal :is(.set-row-value, .fact-value) { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+/* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
+.settings-modal :is(.set-row-control, .set-row-end) .button:not(.limit-inf) { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
 .settings-modal .set-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .settings-modal .row-fact > .set-row-control { justify-content: flex-end; text-align: end; }
 /* A read-only list: label, value, then what goes with it (a chip, small buttons) at the end. */
@@ -414,7 +401,8 @@
   gap: var(--space-3);
   align-items: flex-start;
   min-height: var(--tap-min);
-  padding: 10px 14px;
+  /* A one-line card is a 44px target with its words centred. */
+  padding: calc((var(--tap-min) - 1lh) / 2 - var(--stroke-thin)) var(--space-3);
   border: var(--stroke-thin) solid var(--color-border);
   border-radius: var(--r-lg);
   cursor: pointer;
@@ -485,8 +473,9 @@
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
   /* Every small button in the dialog is a 44px target on a phone; one in a heading's line still adds no height. */
-  .settings-modal .button-sm { min-height: var(--control-md); }
+  .settings-modal :is(.button-sm, .set-row-control .button, .set-row-end .button):not(.limit-inf) { min-height: var(--control-md); }
   .settings-modal :is(.sec-head, .group-end) .button { min-height: var(--control-md); margin-block: calc(var(--space-3) * -1); }
+  .settings-modal .group-end { bottom: calc(100% + var(--space-2)); }
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }

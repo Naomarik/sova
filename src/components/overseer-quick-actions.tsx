@@ -21,7 +21,7 @@ import { overseerSourceOfForm } from "../lib/overseer-screen";
 import { PartPickButton } from "./form/part-pick";
 import { ReorderButtons } from "./form/reorder";
 import "./OverseerSettings.css";
-import { ChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
+import { HeadedChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
 
 const FALLBACK_REORDER: ReorderCopy = { up: "Move Up", down: "Move Down", upName: "Move {item} up", downName: "Move {item} down" };
 
@@ -79,9 +79,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
     <fieldset class="editor overseer-quick-actions" data-item="overseer.quick-actions" aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">Quick actions</legend>
       <div class="form-stack">
-        <Show when={field.dirty()}>
-          <ChangedMark fid={fid} />
-        </Show>
+        <HeadedChangedMark fid={fid} dirty={field.dirty()} headed />
         <Show when={loaded() && list().length > QUICK_ACTIONS_MAX}>
           <p class="field-error" role="alert" data-item="overseer.quick-actions#too-many">
             {TOO_MANY_QUICK_ACTIONS}

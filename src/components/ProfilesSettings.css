@@ -116,19 +116,20 @@
 .profile-models :is(.profile-teams, .profile-no-helpers) { display: grid; gap: var(--space-3); }
 
 /* A worker: its model, then its backend and effort with what is wrong. The fallback is the quieter one, run together. */
-.role-worker { min-width: 0; overflow-wrap: anywhere; }
-.role-worker:not(.role-worker-fallback) > .role-model { display: block; }
+.role-worker { min-width: 0; overflow: clip; overflow-wrap: anywhere; }
+.role-worker > .role-model { display: block; }
 .role-model { color: var(--color-ink); }
 .role-model.text-mono { font-size: var(--fs-mono); }
-.role-worker-fallback { font-size: var(--fs-caption); line-height: var(--lh-caption); }
-.role-worker-fallback .role-model { color: var(--color-ink-2); }
-.role-slot { font-family: var(--font-body); }
-.role-slot, .role-sep, .role-facts, .role-none { color: var(--color-ink-muted); }
-.role-sep, .role-facts, .role-note { font-size: var(--fs-caption); line-height: var(--lh-caption); }
-.role-worker :is(.role-facts, .role-note) { white-space: nowrap; }
+/* Each part brings the dot before it; the line's first one falls outside the edge, so no line starts or ends on a dot. */
+.role-parts { display: flex; flex-wrap: wrap; margin-inline-start: calc(var(--space-3) * -1); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.role-part { position: relative; min-width: 0; max-width: 100%; box-sizing: border-box; padding-inline-start: var(--space-3); }
+.role-part::before { content: "·"; position: absolute; inset-inline-start: 0; width: var(--space-3); text-align: center; color: var(--color-ink-muted); }
+.role-part .role-model { color: var(--color-ink-2); }
+.role-facts, .role-none { color: var(--color-ink-muted); }
+.role-facts { font-size: var(--fs-caption); line-height: var(--lh-caption); }
 
 /* Open: the workers, then the role's own settings. */
-.role-slots { --row-model-pad: 0; display: grid; gap: var(--space-3); padding: var(--space-1) var(--space-3) var(--space-2); }
+.role-slots { display: grid; gap: var(--space-3); padding: var(--space-1) var(--space-3) var(--space-2); }
 .role-slot-row { display: grid; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
 /* With a fallback, each worker's place leads its line in a narrow column; the fallback's is the quieter one. */
 .role-slot-row.is-paired { grid-template-columns: 4rem minmax(0, 1fr); align-items: start; }

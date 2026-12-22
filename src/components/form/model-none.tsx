@@ -51,11 +51,10 @@ function NoneHead(props: NoneHeadProps): ReturnType<NonNullable<NoneSupport["Hea
   if (none.form === "switch") {
     const offId = `${fid}-off`;
     return (
-      <div class="row-none">
+      <div class="form-switch row-none">
         <label class="toggle toggle-switch spread" data-item={`${id}#none`}>
           <span class="toggle-text">
             <span class="toggle-title">{none.label}</span>
-            {props.changed}
           </span>
           <input
             type="checkbox"
@@ -71,6 +70,7 @@ function NoneHead(props: NoneHeadProps): ReturnType<NonNullable<NoneSupport["Hea
           />
           <span class="toggle-box" aria-hidden="true" />
         </label>
+        {props.changed}
         <Show when={!props.on()}>
           <p class="field-hint row-off" id={offId}>
             {none.offLine}

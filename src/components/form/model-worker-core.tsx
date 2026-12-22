@@ -67,6 +67,7 @@ function WorkerPicker(props: {
   live: LiveOptions | null;
   words?: ModelWords;
   noEffort: boolean;
+  compact?: boolean;
   hooks?: WorkerPickerHooks;
 }) {
   const value = () => (props.field.value() as DraftChoice | null | undefined) ?? null;
@@ -113,7 +114,8 @@ function WorkerPicker(props: {
         aria-invalid={invalid()}
         describedBy={props.describedBy}
         label="Backend"
-        hideLabel
+        hideLabel={props.compact}
+        row={noEffort ? "column" : undefined}
         value={choice().backend}
         options={backends()}
         disabled={off().disabled}
@@ -134,7 +136,8 @@ function WorkerPicker(props: {
         aria-invalid={invalid()}
         describedBy={props.describedBy}
         label="Model"
-        hideLabel
+        hideLabel={props.compact}
+        row={noEffort ? "column" : undefined}
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         title={model() || undefined}
@@ -162,7 +165,7 @@ function WorkerPicker(props: {
           aria-invalid={invalid()}
           describedBy={props.describedBy}
           label="Effort"
-          hideLabel
+          hideLabel={props.compact}
           value={choice().effort}
           disabled={off().ariaDisabled !== "true" && (off().disabled || !model())}
           aria-disabled={off().ariaDisabled === "true" || off().disabled || !model() ? "true" : undefined}

@@ -65,7 +65,6 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
         label="Provider"
-        hideLabel
         value={provider()}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
@@ -83,7 +82,6 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
         label="Model"
-        hideLabel
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         title={shownRef() || undefined}
@@ -115,7 +113,6 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
         label="Thinking"
-        hideLabel
         data-item={`${props.field.decl.id}#thinking`}
         value={value()?.thinking ?? ""}
         disabled={off().ariaDisabled !== "true" && (off().disabled || !ref() || levels().length <= 1)}

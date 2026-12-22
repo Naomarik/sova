@@ -62,7 +62,7 @@ function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormB
             {p.slot}
           </span>
         </Show>
-        <ModelWorkerRow field={p.field as never} copy={{ picker: "worker", hideLabel: true, ...(p.unchecked ? { unchecked: p.unchecked } : {}) } as never} />
+        <ModelWorkerRow compact field={p.field as never} copy={{ picker: "worker", hideLabel: true, ...(p.unchecked ? { unchecked: p.unchecked } : {}) } as never} />
         <Show when={issue()}>
           {(i) => (
             <p class={`settings-delegate-issue settings-delegate-issue-${i().tone}`} data-item="profiles.helpers#row-problems">

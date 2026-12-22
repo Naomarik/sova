@@ -31,8 +31,10 @@ function RowFrame(props: {
   head?: JSX.Element;
   /** Another drawn label carries the Changed word (a none switch's, a ref row's first select's). */
   headSaysChanged: boolean;
-  /** The pickers' shape (model-row.css): "ref" is one labelled row per select, the others one line of selects. */
-  kind: "worker" | "pick" | "ref";
+  /** The pickers' shape (model-row.css): three selects are one line; one or two are a labelled row each. */
+  shape: "line" | "rows";
+  /** Drawn inside a row that already gives its place and room (ModelRowProps.compact). */
+  compact?: boolean;
   /** Whether the picker shows (a model that may hold none hides it while it holds none). */
   showPicker: boolean;
   /** The picker's parity part (`<id>#model`), when the row offers none. */
@@ -42,7 +44,7 @@ function RowFrame(props: {
   children: JSX.Element;
 }) {
   return (
-    <fieldset class="field picker row-model" data-item={props.id} data-picker={props.kind} title={props.copy?.title} aria-busy={props.busy}>
+    <fieldset class="field picker row-model" data-item={props.id} data-picker={props.shape} data-compact={props.compact ? "true" : undefined} title={props.copy?.title} aria-busy={props.busy}>
       <legend class={props.copy?.hideLabel ? "visually-hidden" : "field-label"}>{props.label}</legend>
       {/* Beside the name that is drawn: the legend here, a none switch's own label (its head), a ref's first select. A
           name hidden because the screen's row says it leaves the chip to that row, and keeps the word for the control. */}
@@ -85,6 +87,11 @@ export interface ModelRowProps<T> extends RowProps<T> {
    * nothing picked until a whole choice is. True opens it on the first draw; the "A model" card opens it in the row.
    */
   startChoosing?: boolean;
+  /**
+   * Inside a role's own row (Profiles, §chat.subagent-profiles/editor-rows): the selects' names are read aloud only and
+   * the row adds no room of its own. Elsewhere each select carries its name.
+   */
+  compact?: boolean;
   /**
    * The options list couldn't be read (the screen's own read failed): with `copy.unchecked`, the row draws the warn
    * banner under `<id>#options-unchecked`, only while the value isn't none. Left out, the worker picker's live read
@@ -227,7 +234,8 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
       <RowFrame
         id={id}
         fid={fid}
-        kind={props.kind}
+        shape={props.kind === "ref" || props.noEffort ? "rows" : "line"}
+        compact={props.compact}
         label={field.decl.label}
         dirty={field.dirty()}
         busy={rowBusy(field)}
@@ -264,6 +272,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
           words={copy()?.words}
           live={props.live}
           noEffort={props.noEffort}
+          compact={props.compact}
           offer={props.offer}
           hooks={props.workerHooks}
         />

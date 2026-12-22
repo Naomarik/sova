@@ -56,7 +56,7 @@ import {
   setProfilesPart,
   setProfilesPicked,
 } from "../lib/profiles-state";
-import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catalog";
+import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE, refetchDelegateOptions } from "../lib/claude-catalog";
 import { adversarialReview as adversarialReviewSignal } from "../lib/align-review";
 import { clearProfilesRequest, clearSettingsSection, profilesRequest, settingsSection, settingsSectionAsk } from "../lib/settings-nav";
 import { PageView, type FormWords } from "./form/page";
@@ -557,32 +557,38 @@ function WorkerLines(props: { choice: RoleWorker; primary?: RoleWorker }) {
   );
   return (
     <span class="role-worker" classList={{ "role-worker-fallback": !!props.primary }}>
-      <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
+      <Show when={!props.primary}>
+        <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
+          {words().model}
+        </span>
+      </Show>
+      {/* Parts run together with a dot between two on one line, none where the line wraps (ProfilesSettings.css). */}
+      <span class="role-parts">
         <Show when={props.primary}>
-          <span class="role-slot">Fallback </span>
-        </Show>
-        {words().model}
-      </span>
-      <Show when={words().backend && props.primary} fallback={<span class="visually-hidden">, </span>}>
-        <span class="role-sep">{"\u00a0· "}</span>
-      </Show>
-      <Show when={words().backend}>
-        {(backend) => (
-          <span class="role-facts">
-            {[backend(), words().effort].filter(Boolean).join(" · ")}
+          <span class="role-part">
+            <span class="role-slot">Fallback </span>
+            <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
+              {words().model}
+            </span>
           </span>
-        )}
-      </Show>
-      <Show when={words().note}>
-        {(note) => (
-          <>
-            <Show when={words().backend}>
-              <span class="role-sep">{"\u00a0· "}</span>
-            </Show>
-            <span class={`role-note settings-delegate-issue-${note().tone}`}>{note().text}</span>
-          </>
-        )}
-      </Show>
+        </Show>
+        <Show when={words().backend}>
+          {(backend) => (
+            <span class="role-part role-facts">
+              <span class="visually-hidden">, </span>
+              {[backend(), words().effort].filter(Boolean).join(" · ")}
+            </span>
+          )}
+        </Show>
+        <Show when={words().note}>
+          {(note) => (
+            <span class={`role-part role-note settings-delegate-issue-${note().tone}`}>
+              <span class="visually-hidden">, </span>
+              {note().text}
+            </span>
+          )}
+        </Show>
+      </span>
     </span>
   );
 }
@@ -687,7 +693,8 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
   });
   const listing = () => profilesListingNow();
   const options = () => profilesOptionsNow();
-  const unchecked = () => (props.copy as { unchecked?: { title: string; body: string; retry: string } } | undefined)?.unchecked;
+  /** The couldn't-check banner is the editor's own, once, over every row; a row says it only when its own read failed. */
+  const unchecked = () => (profilesOptionsErrorNow() ? undefined : (props.copy as { unchecked?: { title: string; body: string; retry: string } } | undefined)?.unchecked);
   const shared = () => {
     const l = lib();
     if (!l) return null;
@@ -1039,7 +1046,11 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
 /** What the screen's live offer read is for Kit 107's "couldn't check" banner: failed, and Check Again's retry. */
 export const PROFILES_OFFER = {
   failed: () => profilesOptionsErrorNow(),
-  retry: () => void profilesLive.loadOptions(),
+  /** The screen's list and the one its open rows read, so one press clears both. */
+  retry: () => {
+    void profilesLive.loadOptions();
+    refetchDelegateOptions();
+  },
 };
 
 /** The screen's own parts that save nothing, by the page's view names. */

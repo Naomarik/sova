@@ -890,7 +890,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                   <h4 class="text-eyebrow kb-group-head" id={`kb-group-${groupName.replace(/\W+/g, "-")}`}>
                     {groupName}
                   </h4>
-                  <ul class="list kb-list">
+                  <ul class="list kb-list form-list-dense">
                     {/* By id, so a save redraws a row's key, not the row: focus stays where it was. */}
                     <For each={g().rows.map((x) => x.row.id)}>
                       {(id) => {

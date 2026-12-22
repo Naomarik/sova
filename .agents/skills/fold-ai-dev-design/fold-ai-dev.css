@@ -1674,7 +1674,7 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 /* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
 :is(.form-row-control, .form-row-end) .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
 /* A long list of one kind of row that people scan. */
-.form-list-dense :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); }
+.form-list-dense :is(.form-row-label, .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
 
 /* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
 .form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }

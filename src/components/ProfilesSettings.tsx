@@ -691,8 +691,20 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
     if (!profilesFocusSpecNow() || !h()) return;
     const el = typeof document !== "undefined" ? document.getElementById("profiles-row-spec") : null;
     if (!el) return;
-    el.scrollIntoView({ block: "nearest" });
+    // Its group at the panel's top, so the row's editor, still loading, has the room below.
+    (document.getElementById("profiles-group-review") ?? el).scrollIntoView({ block: "start" });
     el.querySelector("button")?.focus();
+  });
+  // Choose Models and Use Default Model each take the pressed button away: focus goes on to what stands in its place,
+  // never to the top of the page. A change made elsewhere (another profile picked, a discard) leaves focus alone.
+  createEffect((was: { key: string | undefined; chosen: boolean } | undefined) => {
+    const now = { key: editorKeyOf(form()), chosen: !!h()?.teams };
+    if (was && was.key === now.key && was.chosen !== now.chosen && typeof document !== "undefined")
+      queueMicrotask(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        document.querySelector<HTMLElement>(now.chosen ? "#profiles-row-coordinator button" : '[data-item="profiles.helpers#choose-models"]')?.focus();
+      });
+    return now;
   });
   const listing = () => profilesListingNow();
   const options = () => profilesOptionsNow();
@@ -925,7 +937,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
             </span>
             <div class="form-actions">
               <Show when={yours() && !readOnly() && (listing()?.template || profilesLibraryNow()?.template)}>
-                <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} both />
+                <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} />
               </Show>
               <Show when={allRowsOf(form()).find((x) => x.isDefault && x.key !== r()?.key)}>
                 {(d) => (
@@ -970,7 +982,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                 </div>
                 <Show when={!x().teams && !readOnly()}>
                   <div class="form-actions">
-                    <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} both={false} />
+                    <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} />
                   </div>
                 </Show>
               </div>

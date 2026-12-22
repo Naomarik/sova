@@ -27,7 +27,7 @@ export function MoreMenu(props: { form: FormBinding<any> }) {
           <>
             <Show when={yours()}>
               <span data-item="profiles.yours#duplicate" title={`${r().name} copy`}>
-                <EditButton form={form()} part="duplicate" openKey={r().key} both menuRow />
+                <EditButton form={form()} part="duplicate" openKey={r().key} menuRow />
               </span>
             </Show>
             <Show when={!r().unsaved}>
@@ -44,12 +44,12 @@ export function MoreMenu(props: { form: FormBinding<any> }) {
               </span>
             </Show>
             <Show when={yours() && r().editedBuiltin}>
-              <EditButton form={form()} part="reset" openKey={r().key} both menuRow />
+              <EditButton form={form()} part="reset" openKey={r().key} menuRow />
             </Show>
             <Show when={yours() && !r().editedBuiltin}>
               <div class="popover-sep" role="separator" />
               <span data-item="profiles.yours#delete" title={refusedDelete() ?? undefined}>
-                <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} both menuRow />
+                <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} menuRow />
                 <Show when={refusedDelete()}>
                   {(why) => <span class="field-hint profiles-more-why">{why()}</span>}
                 </Show>

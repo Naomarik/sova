@@ -62,7 +62,7 @@ function RowFrame(props: {
       </Show>
       {props.head}
       <Show when={props.showPicker}>
-        <div class="picker-grid" data-item={props.pickerMark}>
+        <div class={props.shape === "line" ? "picker-grid form-picks" : "picker-grid"} data-item={props.pickerMark}>
           {props.children}
         </div>
       </Show>

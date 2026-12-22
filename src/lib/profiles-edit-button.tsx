@@ -8,9 +8,10 @@ import { profilesLive } from "./profiles-draft";
 import { loadProfilesEditHelpers, loadProfilesEdits, profilesEditHelpersNow, profilesEditsNow } from "./profiles-lazy";
 import type { EditPartKey } from "./profiles-edits";
 
-export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?: string; disabled?: string | null; focusName?: boolean; both?: boolean; menuRow?: boolean }) {
+export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?: string; disabled?: string | null; focusName?: boolean; menuRow?: boolean }) {
   const yours = props.part === "new" || props.part === "duplicate" || props.part === "reset" || props.part === "delete";
   const field = () => props.form.field((yours ? "profiles.yours" : "profiles.helpers") as never) as never;
+  // Always handed to the stage: each one finds the open profile in the rows and its helpers in the library.
   const other = () => props.form.field((yours ? "profiles.helpers" : "profiles.yours") as never) as never;
   /** The kit names a profile's name box `setting-profiles.yours#name:<row key>`; focus that real input once the keyed editor has drawn it. */
   const focusNameInput = (key: string, tries = 10): void => {
@@ -51,7 +52,7 @@ export function EditButton(props: { form: FormBinding<any>; part: EditPartKey; o
       field={field()}
       part={props.part}
       stage={stage}
-      fields={[...(props.both === false ? [] : [other()]), props.form.field("profiles.default" as never) as never]}
+      fields={[other(), props.form.field("profiles.default" as never) as never]}
       values={values}
       disabled={props.disabled ?? null}
       menuRow={props.menuRow}

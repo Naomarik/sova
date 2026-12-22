@@ -472,8 +472,8 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
     ['Empty, loading and error', `| State | What to show |
 |---|---|
 | Nothing in a list yet | \`.form-empty\`: one line in place of the list |
-| Still reading, and the rows are known: settings, options | The rows stand in place, so nothing moves when the values arrive. Every control is disabled and empty: a select or box with nothing in it, a switch with \`indeterminate\` set, a fact with no value. One \`.field-hint\` with \`role="status"\` beside the first section's title says it is reading, once for the page. \`aria-busy="true"\` on each row |
-| Still reading, and the rows aren't known: a list of things | \`.form-empty\` where the list will be, with a line that says so, and \`aria-busy="true"\` on the block. No controls |
+| Still reading, and the rows are known: settings, options | The rows stand in place, so nothing moves when the values arrive. Every control is disabled and empty: a select or box with nothing in it, a switch with \`indeterminate\` set, a fact with no value. One \`.field-hint\` with \`role="status"\` beside the first section's title, or on a page with one section beside the page's title, says it is reading, once for the page. \`aria-busy="true"\` on each row |
+| Still reading, and the rows aren't known: a list of things | \`.form-empty\` where the list will be, with a line that says so, and \`aria-busy="true"\` on the block. No controls in the list; a button in its heading's line stays, disabled, and the reading line is reason enough |
 | A value is wrong | \`.field-error\` under the row's hint, and \`aria-invalid="true"\` on the control |
 | A row's save failed | \`.field-error\` in that row, and the control shows the value that is really saved |
 | A search finds nothing | \`.form-empty\` in place of the lists, naming what was typed: "No commands match “teleport”." |

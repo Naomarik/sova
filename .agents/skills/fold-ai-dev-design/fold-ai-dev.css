@@ -1698,7 +1698,8 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .form-switch > :is(.field-hint, .field-error) { flex-basis: 100%; }
 .form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
 /* Checkboxes: a box and its words, side by side while they fit. */
-.form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.form-checks .toggle { gap: var(--space-2); }
 .form-checks .form-switch { width: auto; padding-inline: 0; }
 
 /* Rows inside another row's control are bare: that row is their box. */
@@ -1719,6 +1720,8 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .open-row-value { display: grid; gap: var(--space-1); padding-block: var(--space-1); }
 .open-row-action { position: relative; z-index: 1; display: flex; pointer-events: none; }
 .open-row-action > * { pointer-events: auto; }
+/* Controls that stay on the line, above its press area. */
+.open-row-control > .form-row-end { position: relative; z-index: 1; flex-wrap: nowrap; }
 .open-row-chevron { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
 .open-row-head:has(> .form-row-text .open-row-toggle:hover) .open-row-chevron { color: var(--color-ink); }
 
@@ -1797,6 +1800,8 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
   .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
   .open-row:not(.is-open) > .open-row-head .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
   .open-row-value { padding-block: 0; }
+  /* No value to stack: buttons take the line under the words, at the end. */
+  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
 }
 /* A phone's buttons are 44px targets; one in a heading's line still adds no height. */
 @media (max-width: 767px) {

@@ -23,9 +23,9 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 | `.form-row-text / -label / -hint` | The row's left side | Label 14.5 medium, hint 12.5 muted |
 | `.form-row-control / -value / -end` | The row's right side | `-value` for plain text, `-end` for what follows it |
 | `.open-row / .open-row-head / .open-row-toggle / .open-row-control` | A row that opens | `.is-open` while open. The toggle is the label's button; its target is the whole row |
-| `.open-row-value / .open-row-action / .open-row-chevron / .open-row-body` | Its value while closed, its one button, its chevron, its contents | The contents grow inside the same row |
+| `.open-row-value / .open-row-action / .open-row-chevron / .open-row-body` | Its value while closed, its one button, its chevron, its contents | The contents grow inside the same row. A control that stays in reach goes in a `.form-row-end` before the chevron |
 | `.form-switch` | A switch's row | The whole row is the target |
-| `.form-checks` | Checkboxes side by side | Wraps, `--space-4` apart |
+| `.form-checks` | Checkboxes side by side | Wraps; `--space-5` between them, `--space-2` from a box to its label |
 | `.form-number / .input-num` | A number's line and its box | Box 7.5rem |
 | `.form-actions` | Buttons under a block | Left edge, `--space-2` apart, wraps |
 | `.form-empty` | One muted line where a list would be | No box |
@@ -197,7 +197,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 | Long text, a list of items | `.form-row.form-row-wide` | Full width, on its own line |
 | A fact nobody edits here | `.form-row` with `.form-row-value` | Plain text; paths and IDs in mono |
 | Several facts with states | `.form-row.form-row-fact` | Value, then a chip or small button in `.form-row-end` |
-| A thing with a state and actions: a host, a login, a device | `.form-row.form-row-short` | Name and one quiet line left; chip, then buttons, right |
+| A thing with a state and actions: a host, a login, a device | `.form-row.form-row-short` | Left: its name, then its chips, with one quiet line under them. Right: one or two small buttons. More than that, or something to edit: a row that opens |
 | Several values edited together | A row that opens | Closed, it shows the values in words |
 | One of 2 to 5, each needing a sentence | `.choices` of `.choice` | Not in a list; a block of its own |
 | One of a few in plain words | `.form-row` with a select | Never full-width cards |
@@ -219,7 +219,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label (`.form-row-wide`), in the same proportions everywhere: 3.5 : 5.5 : 3. When the row is too narrow, the first select takes a line of its own. When the form asks for only one or two of them, each is a row of its own in the control column.
 
-Items that each hold several controls share one set of columns down the whole list, with the column names above it. When the list is too narrow for them, the item's name takes a line of its own.
+Items that each hold several controls share one set of columns down the whole list, with the column names above it. When the list is too narrow for them, the item's name takes a line of its own: names must stay whole.
 
 ### Headings and gaps
 
@@ -254,6 +254,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - **Closed, the row shows its current value in words**, or "Not set". A label alone is a bug.
 - The whole row is the target, with a chevron at its right end that turns when it opens. A row with its own Edit button may use that in place of the chevron; it reads Done while open.
 - What opens sits inside the same row, with no line between them.
+- **A thing that opens** (a host, a login, a server) has no value to show, so its chips follow its name instead: add `.form-row-short` to its head, and put the name and chips in a `.cluster`. Closed and open show the same chips. Inside come its fields and facts as rows, then its buttons on one line, with the one that removes it last.
 - The button carries `aria-expanded` and `aria-controls`, and names the value with `aria-describedby`.
 
 ### Buttons, saving and questions
@@ -263,7 +264,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 - A button for one row goes in that row's control. One for the whole section (Add, Reset) goes in `.form-head-end`.
 - **A form either saves each change as it's made or has a Save button**, and a switch follows the form it's in. Under a Save button, a switch is a pending change like any other row. Don't mix the two in one block.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.
-- Something that can't be undone asks in place with `.confirm`: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc.
+- Something that can't be undone asks in place with `.confirm`, which takes the button's place: what goes, what stays, then a button that repeats the action's name, then Cancel. Focus returns to the opener on Cancel and Esc.
 - A button that's off says why in visible words under its row.
 
 ### Empty, loading and error
@@ -274,7 +275,8 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 | Still reading | One line that says so, with `aria-busy="true"` on the block. Never draw a default as if it were the saved value |
 | A value is wrong | `.field-error` under the row's hint, and `aria-invalid="true"` on the control |
 | A row's save failed | `.field-error` in that row, and the control shows the value that is really saved |
-| The whole form couldn't be read or saved | A `.banner` above the first section |
+| The whole form couldn't be read | A `.banner` above the first section |
+| The whole form couldn't be saved | A `.banner` above the first section, or at the form's end when a save bar that is always in view already names the failure |
 
 ### Narrow
 

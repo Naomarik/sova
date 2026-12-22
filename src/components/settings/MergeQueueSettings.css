@@ -67,7 +67,6 @@
 }
 
 /* What a row opens stays in that row: a model's picker, a folder's list. */
-.settings-modal .mq-model-picker > .row-model { padding: 0; }
 .mq-model-picker .row-model > legend { position: absolute; clip-path: inset(50%); }
 .settings-modal .mq-model-row > .field-error { margin: 0; padding: 0 var(--space-3) var(--space-2); }
 /* On a phone the last control's words need the line. */

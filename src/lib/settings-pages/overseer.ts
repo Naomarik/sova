@@ -130,13 +130,15 @@ export const PAGE = {
       fold: { summary: "Idea explorer, extra instructions, resume after a restart" },
       items: [
         {
-          group: "Explorer",
+          group: "Idea explorer",
           items: [
             { reset: ["overseer.explorer"], label: "Reset to Defaults", part: "overseer.explorer#reset" },
             { view: "explorer-about", parts: ["overseer.explorer#about"] },
             {
               row: "overseer.explorer",
               copy: {
+                // The group above it says the name; the legend is read aloud only.
+                hideLabel: true,
                 picker: "worker",
                 offer: "overseer",
                 words: {

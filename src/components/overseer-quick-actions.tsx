@@ -20,6 +20,7 @@ import { overseerSource } from "../lib/overseer-draft";
 import { overseerSourceOfForm } from "../lib/overseer-screen";
 import { PartPickButton } from "./form/part-pick";
 import { ReorderButtons } from "./form/reorder";
+import "./OverseerSettings.css";
 import { ChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
 
 const FALLBACK_REORDER: ReorderCopy = { up: "Move Up", down: "Move Down", upName: "Move {item} up", downName: "Move {item} down" };
@@ -85,7 +86,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
           {TOO_MANY_QUICK_ACTIONS}
         </p>
       </Show>
-      <ol class="qa overseer-actions-list">
+      <ol class="set-list">
         <For each={ids()}>
           {(id, i) => {
             // The row block is keyed by the action's own id (never its object: every edit maps a new list and a new
@@ -109,15 +110,18 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
             const description = () => a().description.trim() || "No description";
             const editId = `overseer-qa-edit-${id}`;
             return (
-              <li class="overseer-action-row" classList={{ "overseer-action-row-open": open() }}>
-                <div class="overseer-action-line" data-item="overseer.quick-actions#row">
-                  <span class="overseer-action-text">
-                    <span class="overseer-action-label">{name()}</span>
-                    <span class="overseer-action-desc">{description()}</span>
-                  </span>
+              <li class="set-row set-row-short" data-item="overseer.quick-actions#row">
+                <div class="set-row-text">
+                  <span class="set-row-label">{name()}</span>
+                  {/* Open, its own box says it. */}
+                  <Show when={!open()}>
+                    <span class="set-row-hint">{description()}</span>
+                  </Show>
+                </div>
+                <div class="set-row-control">
                   <button
                     type="button"
-                    class="button button-sm button-ghost"
+                    class="button button-sm"
                     data-item="overseer.quick-actions#edit"
                     data-local="Quick action edit"
                     aria-expanded={open()}
@@ -137,12 +141,10 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
                 </div>
                 <Show when={open()}>
                   <div class="overseer-action-edit" id={editId}>
-                    <div class="settings-delegate-fields">
-                      <TextRow field={p.label} />
-                      <TextRow field={p.description} />
-                    </div>
+                    <TextRow field={p.label} />
+                    <TextRow field={p.description} />
                     <TextRow field={p.prompt} />
-                    <div class="overseer-action-tools">
+                    <div class="set-actions">
                       <ReorderButtons field={field} index={i()} count={list().length} item={name()} copy={reorderCopy()} part="move" />
                       <PartPickButton
                         field={field}
@@ -159,7 +161,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
           }}
         </For>
       </ol>
-      <div class="settings-delegate-actions">
+      <div class="set-actions">
         <PartPickButton
           field={field}
           part="add"

@@ -1,0 +1,13 @@
+/* Settings → Overseer's quick actions (overseer-quick-actions.tsx): each action is one row of the shared list, and Edit
+   opens its boxes and buttons inside that row. The rest of the screen is the kit's. */
+.overseer-quick-actions > .set-list { margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.overseer-action-edit { grid-column: 1 / -1; min-width: 0; padding-bottom: var(--space-2); }
+.settings-modal .overseer-action-edit .set-row { padding-inline: 0; }
+/* A quick action's words need the width: a short label column, then the box. */
+@container settings-panel (width >= 480px) {
+  .settings-modal .overseer-action-edit .set-row:not(.set-row-wide) { grid-template-columns: minmax(6rem, 1fr) minmax(0, 4fr); }
+}
+/* "Between paired chats" heads the list under it, as a group's legend does. */
+.settings-modal .overseer-subhead { margin: var(--space-2) 0 calc(var(--space-2) * -1); }
+/* A prompt runs to 2,000 characters: the box grows with it, up to a screenful. */
+.settings-modal .overseer-action-edit textarea { field-sizing: content; min-height: 7rem; max-height: 24rem; }

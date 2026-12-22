@@ -16,7 +16,7 @@ import {
 import type { OverseerSource } from "../lib/overseer-screen";
 import { keyHint } from "../commands/keys";
 import { PAGE } from "../lib/settings-pages/overseer";
-import { copyText, home } from "../lib/ui-state";
+import { home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
 import { FOLD_DRAWER } from "./form/fold";
 import { GROUP_DRAWER } from "./form/group";
@@ -24,8 +24,8 @@ import { MODEL_THINKING_DRAWER } from "./form/model-thinking";
 import { MODEL_WORKER_OVERSEER_DRAWER as MODEL_WORKER_ROW_DRAWER } from "./form/model-worker-overseer";
 import { NUMBER_ROW_DRAWER } from "./form/number-row";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
+import { StoredIn as StoredInLine } from "./form/stored-in";
 import { QuickActionsEditor } from "./overseer-quick-actions";
-import { CopyButton } from "./ui";
 
 /** The words Overseer's form banners are said in (OVR-003, OVR-007). */
 export const OVERSEER_WORDS: FormWords = {
@@ -68,7 +68,7 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   };
 
   const LimitsAbout = () => (
-    <p class="field-hint settings-delegate-desc" data-item="overseer.running-at-once#about">
+    <p class="sec-lead" data-item="overseer.running-at-once#about">
       Before acting, the Overseer checks these. When one is reached it stops and asks you instead. "Per message" counts restart each time you message it.
     </p>
   );
@@ -90,13 +90,13 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   };
 
   const PairHeading = () => (
-    <h4 class="overseer-subhead" data-item="overseer.pair-notes#heading">
+    <h4 class="legend overseer-subhead" data-item="overseer.pair-notes#heading">
       Between paired chats
     </h4>
   );
 
   const QuickAbout = () => (
-    <p class="field-hint settings-delegate-desc" data-item="overseer.quick-actions#about">
+    <p class="sec-lead" data-item="overseer.quick-actions#about">
       The Quick Actions button in the Overseer's composer foot lists these. Picking one sends its prompt.
     </p>
   );
@@ -115,7 +115,7 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
   );
 
   const ExplorerAbout = () => (
-    <p class="field-hint settings-delegate-desc" data-item="overseer.explorer#about">
+    <p class="sec-lead" data-item="overseer.explorer#about">
       When you keep working on an idea, the Overseer can launch an agent to plan it with you. It reads, never edits a repository, and reports back to the Overseer.
     </p>
   );
@@ -136,16 +136,7 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
       return file ? tildePath(file, home()) : "…";
     };
     const form = () => source.form();
-    return (
-      <div class="settings-delegate-file overseer-stored-in" data-item="frame:overseer#stored-in">
-        <span>
-          Stored in <code>{path()}</code>.
-        </span>
-        <Show when={form().loaded() && !form().saving()}>
-          <CopyButton label="Copy Path" text={() => path()} onCopy={(t) => copyText(t, "Copied the path.")} />
-        </Show>
-      </div>
-    );
+    return <StoredInLine screen="overseer" path={path()} canCopy={form().loaded() && !form().saving()} />;
   };
 
   return {

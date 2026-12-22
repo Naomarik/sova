@@ -178,8 +178,8 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
     >
       <fieldset class="mq-checks" data-item="merge-queue.checks" aria-busy={rowBusy(field)} aria-describedby={rdNow()}>
         <legend class="visually-hidden">Checks</legend>
-        <div class="cluster">
-          <p class="field-hint" data-item="merge-queue.checks#caption">
+        <div class="cluster mq-checks-lead">
+          <p class="form-lead" data-item="merge-queue.checks#caption">
             {checksCaptionOf(value() ?? null)}
           </p>
           <Show when={field.dirty()}>

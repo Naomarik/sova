@@ -40,9 +40,11 @@
 /* The checks are one table (.form-table). The kit's rows inside it give up their own row: the columns are the table's.
    Their hints and Changed chips give way to the one chip beside the check's name. */
 .mq-checks, .mq-model-row { min-width: 0; margin: 0; padding: 0; border: 0; }
-.mq-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.mq-checks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .mq-checks > .button { justify-self: start; }
-.mq-checks .cluster > .field-hint { margin: 0; }
+/* How many run is the section's lead, drawn by its editor since it changes with the checks: a lead's gaps, 4 and 12. */
+.mq-checks > .mq-checks-lead { margin-block: calc(var(--space-2) * -1) calc(var(--space-1) * -1); }
+.mq-checks-lead > .form-lead { margin: 0; }
 .mq-check-table { --form-columns: minmax(0, 1fr) 7.5rem 8.5rem 11rem; }
 .settings-modal .mq-check :is(.form-row, .form-switch) { display: block; min-height: 0; padding: 0; }
 .settings-modal .mq-check .form-switch > .toggle { min-height: var(--tap-min); }

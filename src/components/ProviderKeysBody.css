@@ -2,6 +2,7 @@
 
 /* A heading and its hint over the lists that follow: the gap a group keeps. */
 .accounts-intro { margin-bottom: calc(var(--space-2) * -1); }
+.accounts-intro:not(:first-child) { margin-top: var(--space-2); }
 .accounts-intro > .form-legend { margin-bottom: var(--space-1); }
 .accounts-pool:not(:has(*)) { display: none; }
 .accounts-accounts { margin: 0; padding: 0; list-style: none; }
@@ -13,8 +14,6 @@
 
 /* A login's Use switch: its row names the login, so the switch's own words are for screen readers. What a failed change
    says stands under the lists, not beside the switch. */
-.accounts-login-toggle .toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.settings-modal .accounts-login-toggle .form-switch { min-width: var(--tap-min); min-height: var(--tap-min); justify-content: flex-end; }
 .accounts-login-toggle :is(.row-changed, .row-failed) { display: none; }
 
 /* A sign-in's link: on one line beside Copy Link, which copies all of it. */

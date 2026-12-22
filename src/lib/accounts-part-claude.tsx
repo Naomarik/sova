@@ -79,6 +79,19 @@ export function ClaudeBody(
   return (
     <>
       <Show when={claude()}>
+        {/* What stops chats, or every login here, comes before the logins. */}
+        <Show when={claude()?.reservationsUnreadable}>
+          <div data-item="accounts.claude-logins#reservations-unreadable">
+            <Banner tone="error" title="Login reservations on this Sova can't be read right now, so chats here don't run." body="Fix or remove login-reservations.json." />
+          </div>
+        </Show>
+        <Show when={claude()!.error}>
+          {(reason) => (
+            <div data-item="accounts.claude-logins#unreadable">
+              <Banner tone="error" title="The Claude accounts file can't be read, so every Claude process uses Claude Code's own login." body={reason()} />
+            </div>
+          )}
+        </Show>
         {/* ACC-010 / ACC-009: the Claude part's intro (pool intro while the mesh is on). */}
         <Show
           when={pool()}
@@ -93,11 +106,6 @@ export function ClaudeBody(
         >
           <p class="form-lead" data-item="accounts.pool-logins#intro">
             Every device on the mesh shares these logins, one device at a time. A device that needs Claude borrows a free one from the keeper, and gives it back after a usage limit, when you ask, or, on a device other than the keeper, after 30 minutes idle unless a chat there picked it. Claude Code's own login on each device is its last resort.
-          </p>
-        </Show>
-        <Show when={claude()!.error}>
-          <p class="field-error" data-item="accounts.claude-logins#unreadable">
-            The Claude accounts file can't be read, so every Claude process uses Claude Code's own login. {claude()!.error}
           </p>
         </Show>
         <div class="form-stack accounts-pool" data-item={claudeBusyNow() ? "accounts.claude-logins#busy" : undefined}>
@@ -225,7 +233,7 @@ export function ClaudeBody(
                               read: (whole: ClaudeLoginRow[] | undefined) => (whole ?? []).find((r) => r.id === "default")?.enabled ?? true,
                               toValue: (whole: ClaudeLoginRow[] | undefined, v: boolean) => (whole ?? []).map((r) => (r.id === "default" ? { ...r, enabled: v } : r)),
                             })}
-                            copy={{}}
+                            copy={{ hideLabel: true }}
                           />
                         </span>
                       </span>
@@ -238,11 +246,6 @@ export function ClaudeBody(
         </Show>
         <Show when={claude()?.claudeOwnLoginUnreadable}>
           <p class="field-hint" data-item="accounts.claude-order#keychain">On macOS, add your Claude login under {settingsPath("accounts")} → Claude.</p>
-        </Show>
-        <Show when={claude()?.reservationsUnreadable}>
-          <p class="field-error" role="alert" data-item="accounts.claude-logins#reservations-unreadable">
-            Login reservations on this Sova can't be read right now, so chats here don't run. Fix or remove login-reservations.json.
-          </p>
         </Show>
         <Show when={!pool() && (claude()?.elsewhere.length ?? 0) > 0}>
           <p class="field-hint" data-item="accounts.claude-order#other-devices">

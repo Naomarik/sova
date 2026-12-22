@@ -261,7 +261,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
               <span class="visually-hidden" id={`login-use-title-${l.id}`}>
                 Claude Logins
               </span>
-              <SwitchRow field={usePart()} copy={{}} />
+              <SwitchRow field={usePart()} copy={{ hideLabel: true }} />
             </span>
           }
         >

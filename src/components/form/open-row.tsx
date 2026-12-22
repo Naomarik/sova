@@ -14,6 +14,8 @@ export interface OpenRowProps {
   /** The row's element id; its parts are `<id>-tag`, `<id>-value`, `<id>-body` and `<id>-changed`. */
   id: string;
   label: string;
+  /** The button's spoken name, starting with the label, where another row on the page has the same one. */
+  name?: string;
   /** One or more chips right after the label, open or folded: what the thing is ("Default") and its state. */
   tag?: JSX.Element;
   /** A line under the label, open or folded. */
@@ -53,6 +55,7 @@ export function OpenRow(props: OpenRowProps): JSX.Element {
                 type="button"
                 class="form-row-label open-row-toggle"
                 data-local="Open Row"
+                aria-label={props.name}
                 aria-expanded={open()}
                 aria-controls={open() ? `${props.id}-body` : undefined}
                 aria-disabled={props.busy ? "true" : undefined}

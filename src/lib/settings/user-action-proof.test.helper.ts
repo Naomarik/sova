@@ -1418,6 +1418,21 @@ export async function proveUserActions(
             await unmount();
             continue;
           }
+          if (entry.click.first) {
+            const opener = clickTargetOf(root, { text: entry.click.first });
+            if (!opener.node) {
+              lastDetail = `declared click.first ${JSON.stringify(entry.click.first)} not usable when mounted at ${address}: ${opener.error}`;
+              await unmount();
+              continue;
+            }
+            mouseClick(realm.document, opener.node);
+            await settleRealm(realm);
+            if (realm.recorded.has(entry.target)) {
+              lastDetail = `it loaded at ${address} on click.first ${JSON.stringify(entry.click.first)}, before its own click`;
+              await unmount();
+              continue;
+            }
+          }
           const found = clickTargetOf(root, entry.click);
           if (!found.node) {
             lastDetail = `declared click target ${JSON.stringify(entry.click)} not usable when mounted at ${address}: ${found.error}`;

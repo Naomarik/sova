@@ -263,6 +263,8 @@ async function world(o: World = {}) {
   S.ui.antiError[1](null);
   S.ui.actionError[1](null);
   S.ui.renaming[1](null);
+  // Every login's row open: its buttons and pin are drawn only then.
+  S.ui.openLogins[1](new Set([...(o.claude?.logins ?? []), ...(o.claude?.pool?.logins ?? [])].map((l) => l.id)));
   S.ui.cli[1](null);
   S.ui.fireworks[1]({ status: undefined, loadError: null, askError: null, due: NOW });
   S.ui.now[1](NOW);

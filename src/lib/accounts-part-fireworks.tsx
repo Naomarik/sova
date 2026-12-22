@@ -30,7 +30,7 @@ export function FireworksBody(props: EditorProps<any>, ctx: AccountsEditorCtx): 
   const none = () => warnsNoModels(fw().status) && !fwChecking();
   const findings = (r: () => ProviderKeyRow | undefined): JSX.Element => (
     <Show when={r()?.provider === FIREWORKS_PROVIDER && r()?.source !== "none" && (r()!.command || fw().status?.hasKey || fw().loadError)}>
-      <div class="fireworks-findings">
+      <div class="form-stack">
         <Show when={none()}>
           <div data-item="accounts.test-key#fireworks-none">
             <Banner

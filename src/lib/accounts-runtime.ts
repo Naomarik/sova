@@ -109,6 +109,8 @@ export interface AccountsState {
     fireworks: ReturnType<typeof createSignal<FireworksUi>>;
     /** The login whose rename box is open, by id (R1's named state opens it; the row's own press sets it). */
     renaming: ReturnType<typeof createSignal<string | null>>;
+    /** The logins whose rows are open, by id, for the visit. */
+    openLogins: ReturnType<typeof createSignal<ReadonlySet<string>>>;
     /** R1 fixture override for the Claude Code CLI fact line (null: the real read speaks). */
     cli: ReturnType<typeof createSignal<{ loading: boolean; text: string | null; error: string | null } | null>>;
     now: ReturnType<typeof createSignal<number>>;

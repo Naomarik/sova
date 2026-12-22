@@ -35,9 +35,9 @@ export function SignInLink(p: { url: string; label?: string; openai?: boolean; c
         {p.label ?? p.url}
       </a>
       {p.openai ? (
-        <button type="button" class="button button-sm" data-local="Copy OpenAI Link" onClick={copy}>{caption()}</button>
+        <button type="button" class="button" data-local="Copy OpenAI Link" onClick={copy}>{caption()}</button>
       ) : (
-        <button type="button" class="button button-sm" data-local="Copy Link" onClick={copy}>{caption()}</button>
+        <button type="button" class="button" data-local="Copy Link" onClick={copy}>{caption()}</button>
       )}
     </p>
   );

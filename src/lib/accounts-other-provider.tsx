@@ -17,15 +17,17 @@ export function OtherProvider(p: { info: ProviderKeysInfo; ctx: AccountsEditorCt
     const o = p.info.others.find((x) => x.id === id);
     return o ? { provider: o.id, name: o.name, tab: "other", saved: false, source: "none", envSet: false, status: "nokey", checkable: false, providerEnabled: true } : undefined;
   };
-  const pProps = { label: "Provider", value: picked(), onChange: (v: string) => setPicked(v) };
+  const pProps = { label: "Provider", row: "column" as const, value: picked(), onChange: (v: string) => setPicked(v) };
   return (
-    <div data-item="frame:accounts#scope">
-      <Select {...pProps}>
-        <option value="">Choose a provider</option>
-        <For each={p.info.others}>
-          {(o) => <option value={o.id}>{p.info.rows.some((r) => r.provider === o.id && r.saved) ? `${o.name} · key saved` : o.name}</option>}
-        </For>
-      </Select>
+    <div class="form-stack" data-item="frame:accounts#scope">
+      <div class="form-list">
+        <Select {...pProps}>
+          <option value="">Choose a provider</option>
+          <For each={p.info.others}>
+            {(o) => <option value={o.id}>{p.info.rows.some((r) => r.provider === o.id && r.saved) ? `${o.name} · key saved` : o.name}</option>}
+          </For>
+        </Select>
+      </div>
       <Show when={row()}>
         {(r) => (
           <div data-item="accounts.api-keys#other-row">

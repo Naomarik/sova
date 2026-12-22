@@ -63,7 +63,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   });
   const labelWrites = () => writes.filter((w) => w.method === "PATCH" && w.path === `/api/claude/accounts/${id}` && !!w.body && typeof w.body === "object" && "label" in w.body);
   const row = page.locator(`[data-login="${id}"]`);
-  const box = page.locator(".accounts-rename input");
+  const box = page.locator(".accounts-rename-box input");
   const renameButton = row.locator('[data-local="Rename Login"]');
   const openRename = async () => {
     await renameButton.click();
@@ -75,6 +75,8 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
 
   await page.goto("about:blank");
   await page.goto(`${s.base}/#/settings/accounts/claude`);
+  // Folded, the row holds its name, chips and Use; its buttons are drawn once it is open, and it stays open for the visit.
+  await row.locator(".open-row-toggle").click();
   await renameButton.waitFor();
 
   // B1: opening Rename focuses the input, selects the current name, and uses the current name as its placeholder.
@@ -104,7 +106,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   // A1 Cancel also discards typed text.
   await openRename();
   await box.fill("Typed");
-  await page.locator('.accounts-rename [data-local="Cancel Rename"]').click();
+  await page.locator('.accounts-rename-box [data-local="Cancel Rename"]').click();
   await closeRename();
   assert.equal(labelWrites().length, 0, "Cancel sends nothing");
   await openRename();
@@ -118,7 +120,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   await box.fill("New Work");
   await box.press("Enter");
   await closeRename();
-  await until("the new name shows", async () => (await row.locator(".accounts-login-name").innerText()) === "New Work");
+  await until("the new name shows", async () => (await row.locator(".open-row-toggle").innerText()) === "New Work");
   assert.deepEqual(labelWrites().map((w) => w.body), [{ label: "New Work" }], "one PATCH carries the new label");
   assert.equal(writes.length, 1, "Enter sends one write only");
   await until("focus returns to Rename", async () => await page.evaluate(() => document.activeElement?.getAttribute("data-local") === "Rename Login"));
@@ -129,7 +131,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   await box.fill("");
   await box.press("Enter");
   await closeRename();
-  await until("the cleared name shows", async () => (await row.locator(".accounts-login-name").innerText()) !== "New Work");
+  await until("the cleared name shows", async () => (await row.locator(".open-row-toggle").innerText()) !== "New Work");
   assert.deepEqual(labelWrites().map((w) => w.body), [{ label: null }], "blank clears the label");
   assert.equal(writes.length, 1);
   await until("focus returns to Rename after a blank save", async () => await page.evaluate(() => document.activeElement?.getAttribute("data-local") === "Rename Login"));
@@ -137,13 +139,13 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   await box.fill("Work");
   await box.press("Enter");
   await closeRename();
-  await until("the name shows again", async () => (await row.locator(".accounts-login-name").innerText()) === "Work");
+  await until("the name shows again", async () => (await row.locator(".open-row-toggle").innerText()) === "Work");
 
   // B7: too-long names stay red, Save Name waits, Enter sends nothing and keeps the box open.
   writes.length = 0;
   await openRename();
   await box.fill("x".repeat(81));
-  await page.locator(".accounts-rename .field-error", { hasText: "Login name can be at most 80 characters." }).waitFor();
+  await page.locator(".accounts-rename-box .field-error", { hasText: "Login name can be at most 80 characters." }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Save Name" }).isDisabled(), true, "Save Name waits while the name is too long");
   await box.press("Enter");
   await settled(page);
@@ -160,7 +162,7 @@ test("the rename box: focus/select, placeholder, Escape/Cancel discard, Enter sa
   await page.locator('[data-fold-group="providers-claude"] .fold-summary').click();
   await until("Claude opened again", async () => (await page.locator('[data-fold-group="providers-claude"] .fold-summary').getAttribute("aria-expanded")) === "true");
   assert.equal(await box.count(), 0, "the rename box is closed after the round trip");
-  await copyIs(row.locator(".accounts-login-name"), "Work", "the row still shows the login's name Work");
+  await copyIs(row.locator(".open-row-toggle"), "Work", "the row still shows the login's name Work");
   await openRename();
   assert.equal(await box.inputValue(), "Work", "the abandoned rename text is gone after the round trip");
   await box.press("Escape");
@@ -451,7 +453,8 @@ test("D2: Escape closes only the Remove Key, Remove Login and Sign Out confirms 
     await loginRow.waitFor({ timeout: 15_000 });
     // Remove Key: the confirm's Escape closes only the confirm; focus goes back to Remove.
     await checkEscape("Remove Key", keyRow.locator('[data-row="accounts.remove-key"] button').first(), keyRow.locator(".confirm"));
-    // Remove Login: likewise, focus back to its Remove button.
+    // Remove Login, in its open row: likewise, focus back to its Remove button.
+    await loginRow.locator(".open-row-toggle").click();
     await checkEscape("Remove Login", loginRow.locator('[data-row="accounts.remove-login"] button').first(), loginRow.locator(".confirm"));
     // Sign Out of OpenAI: opening the OpenAI part draws its signed-in row with Sign Out; Escape closes only its confirm.
     await page.locator('[data-fold-group="providers-openai"] .fold-summary').click();
@@ -578,7 +581,8 @@ test("D5: inline button-links and fold summaries are 44 px on a phone across the
       const out: { tag: string; text: string; cls: string; w: number; h: number }[] = [];
       for (const el of [...panel.querySelectorAll("button, a[href]")]) {
         const h = el as HTMLElement;
-        const r = h.getBoundingClientRect();
+        // A row that opens is pressed anywhere on its line, not only on its name.
+        const r = (h.closest(".open-row-toggle")?.closest(".open-row-head") ?? h).getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         if (r.height < 44 || r.width < 44) out.push({ tag: el.tagName, text: (h.innerText || h.getAttribute("data-local") || "").trim().slice(0, 40), cls: String(h.className), w: Math.round(r.width), h: Math.round(r.height) });
       }

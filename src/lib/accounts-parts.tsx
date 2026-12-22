@@ -123,7 +123,7 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
               sectionId="providers"
               path={`providers-${part}`}
               renderItems={() => (
-                <div class="accounts-part-body" data-part={part}>
+                <div class="accounts-part-body form-stack" data-part={part}>
                   {p.body(part, props, ctx)}
                 </div>
               )}

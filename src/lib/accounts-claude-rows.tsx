@@ -1,17 +1,23 @@
-/** Settings → Accounts' Claude-only rows: the account block, a login row, its rename box and the pin select. */
+/**
+ * Settings → Accounts' Claude-only rows: the account block (one list: the account, then its logins), a login's row,
+ * its rename box and the pin select. A login's row is the kit's row that opens: folded, its name, chips, facts and Use
+ * switch; open, its pin and its buttons.
+ */
 import { createEffect, createSignal, For, Show, Suspense, lazy, type JSX } from "solid-js";
 import type { ClaudeLoginRow, ClaudePoolLogin } from "../../shared/protocol";
 import type { EditorProps, PartBinding, ReorderCopy, RowCopy } from "../../shared/settings-kit";
 import type { AccountsLive } from "./settings-forms/accounts";
 import type { AccountsEditorCtx } from "./accounts-runtime";
-import { factsOf, loginFacts, Standing } from "./accounts-view";
+import { loginFacts, Standing } from "./accounts-view";
 import { addedText, loginName, sharedQuotaText } from "./claude-login-groups";
 import { holderChip, movingText, poolActions } from "./claude-pool";
 import * as claudeSlice from "./accounts-slice-claude";
 import { partOf } from "./accounts-part-utils";
 import { closeSettings } from "./settings-nav";
+import { clearActionConfirms } from "./settings-kit/actions";
 import { ButtonRow } from "../components/form/button-row";
 import { SwitchRow } from "../components/form/rows";
+import { OpenRow } from "../components/form/open-row";
 import { loadClaudeRename } from "./accounts-lazy";
 import { ReorderButtons } from "../components/form/reorder";
 import { ChoiceSelectRow } from "../components/form/choice-select";
@@ -106,13 +112,14 @@ export function loginOrderPart(edit: EditorProps<any>, live: AccountsLive, id: O
 export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, renameBox?: (p: RenameProps) => JSX.Element) {
   const { live, ui, claudeBusyNow } = ctx;
   const [renaming, setRenaming] = ui.renaming;
+  const [openLogins, setOpenLogins] = ui.openLogins;
 
   const orderCopy = (mark: string): ReorderCopy => edit.copy?.[mark] as ReorderCopy;
   const orderControls = (pooled: boolean, accountBlock: boolean, index: number, count: number, item: string, account = ""): JSX.Element => {
     const id: OrderId = pooled ? "accounts.pool-order" : "accounts.claude-order";
     const part = pooled ? "order" : "move";
     const mark = `${id}#${part}`;
-    return <ReorderButtons field={accountBlock ? accountOrderPart(edit, live, id) : loginOrderPart(edit, live, id, account)} index={index} count={count} item={item} copy={orderCopy(mark)} part={part} />;
+    return <ReorderButtons field={accountBlock ? accountOrderPart(edit, live, id) : loginOrderPart(edit, live, id, account)} index={index} count={count} item={item} copy={orderCopy(mark)} part={part} ownLine={accountBlock ? undefined : true} />;
   };
 
   const AccountBlock = (p: {
@@ -127,20 +134,20 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
     const title = () => p.identity?.email ?? "Unknown account";
     const factsLine = () => [p.identity?.orgName, p.identity?.planLabel, sharedQuotaText(p.count)].filter(Boolean).join(" · ");
     return (
-      <li class="accounts-account">
-        <div class="accounts-account-head">
-          <div class="accounts-login-text" data-item="accounts.pool-order#account">
-            <span class="accounts-account-name">{title()}</span>
+      <li class="form-list">
+        <div class="form-row form-row-short">
+          <div class="form-row-text" data-item="accounts.pool-order#account">
+            <span class="form-row-label accounts-account-name">{title()}</span>
             <Show when={factsLine()}>
-              <span class="accounts-login-fact">{factsLine()}</span>
+              <span class="form-row-hint">{factsLine()}</span>
             </Show>
-            <Show when={p.usage}>{(u) => <span class="accounts-login-fact text-num">{u()}</span>}</Show>
+            <Show when={p.usage}>{(u) => <span class="form-row-hint text-num">{u()}</span>}</Show>
           </div>
           <Show when={p.total > 1}>
-            <span class="accounts-login-actions">{orderControls(p.pooled, true, p.index, p.total, title())}</span>
+            <div class="form-row-control">{orderControls(p.pooled, true, p.index, p.total, title())}</div>
           </Show>
         </div>
-        <ol class="accounts-account-logins">{p.children}</ol>
+        {p.children}
       </li>
     );
   };
@@ -167,10 +174,20 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
     index: number;
     count: number;
   }): JSX.Element => {
-    let renameButton: HTMLButtonElement | undefined;
     const l = props.l;
     const naming = () => renaming() === l.id;
     const setNaming = (on: boolean) => setRenaming(on ? l.id : null);
+    /** Open by hand, or because something inside it is under way: the rename box, Remove's question. */
+    const open = () => openLogins().has(l.id) || naming() || acts().remove.asking() !== null;
+    const toggle = () => {
+      const next = new Set(openLogins());
+      if (open()) {
+        next.delete(l.id);
+        if (naming()) setNaming(false);
+        clearActionConfirms([acts().remove]);
+      } else next.add(l.id);
+      setOpenLogins(next);
+    };
     createEffect(() => {
       if (renameFocus() === l.id && !naming()) {
         setRenameFocus(null);
@@ -202,19 +219,56 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
       });
 
     return (
-      <li class="accounts-login" data-login={l.id}>
-        <div class="accounts-login-text">
-          <Show
-            when={naming()}
-            fallback={
-              <span class="accounts-login-title" data-item="accounts.claude-logins#name">
-                <span class="accounts-login-name">{name()}</span>
-                <Show when={addedText(l.addedAt)}>{(a) => <span class="accounts-login-fact">{a()}</span>}</Show>
+      <div role="group" aria-label={called()} data-login={l.id} data-item="accounts.claude-logins#name">
+        <OpenRow
+          id={`accounts-login-${l.id}`}
+          label={name()}
+          name={called()}
+          open={open()}
+          onToggle={toggle}
+          tag={
+            <span class="cluster" data-item="accounts.claude-logins#standing">
+              <Show when={where()}>{(w) => <Chip tone={w().tone} title={w().title}><span data-item="accounts.pool-logins#where" title={w().title}>{w().text}</span></Chip>}</Show>
+              <Standing login={l} />
+            </span>
+          }
+          hint={
+            <>
+              <Show when={addedText(l.addedAt)}>{(a) => <span class="accounts-line">{a()}</span>}</Show>
+              <Show when={poolLogin() && movingText(poolLogin()!)}>
+                {(m) => (
+                  <span class="accounts-line" data-item="accounts.pool-logins#moving">
+                    {m()}
+                  </span>
+                )}
+              </Show>
+              <Show when={usedBy()?.length}>
+                <span class="accounts-line" data-item="accounts.claude-logins#used-by">
+                  Used by: {usedBy()!.join(", ")}
+                </span>
+              </Show>
+              <Show when={reservedFor()}>
+                {(r) => (
+                  <span class="accounts-line" data-item="accounts.claude-logins#used-by">
+                    Reserved for {r().label}
+                  </span>
+                )}
+              </Show>
+            </>
+          }
+          end={
+            <span class="form-row-control accounts-login-toggle" data-item="accounts.claude-logins" aria-labelledby={`login-use-title-${l.id}`}>
+              <span class="visually-hidden" id={`login-use-title-${l.id}`}>
+                Claude Logins
               </span>
-            }
-          >
+              <SwitchRow field={usePart()} copy={{}} />
+            </span>
+          }
+        >
+          <Show when={naming()}>
             {(_v) => {
               const onDone = () => {
+                setOpenLogins(new Set([...openLogins(), l.id]));
                 setNaming(false);
                 setRenameFocus(l.id);
               };
@@ -227,89 +281,56 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
               );
             }}
           </Show>
-          <Show when={factsOf(l) && l.id !== "default"}>
-            <span class="accounts-login-fact">{factsOf(l)}</span>
-          </Show>
-          <Show when={poolLogin() && movingText(poolLogin()!)}>
-            {(m) => (
-              <span class="accounts-login-fact" data-item="accounts.pool-logins#moving">
-                {m()}
-              </span>
-            )}
-          </Show>
-          <Show when={usedBy()?.length}>
-            <span class="accounts-login-fact" data-item="accounts.claude-logins#used-by">
-              Used by: {usedBy()!.join(", ")}
-            </span>
-          </Show>
-          <Show when={reservedFor()}>
-            {(r) => (
-              <span class="accounts-login-fact" data-item="accounts.claude-logins#used-by">
-                Reserved for {r().label}
-              </span>
-            )}
-          </Show>
-        </div>
-        <span class="accounts-login-chips" data-item="accounts.claude-logins#standing">
-          <Show when={where()}>{(w) => <Chip tone={w().tone} title={w().title}><span data-item="accounts.pool-logins#where" title={w().title}>{w().text}</span></Chip>}</Show>
-          <Standing login={l} />
-        </span>
-        <div class="accounts-login-actions" data-item="accounts.claude-logins#rename">
-          <Show when={!naming()}>
-            <button type="button" class="button button-sm button-ghost" data-local="Rename Login" aria-label={`Rename ${called()}`} disabled={claudeBusyNow()} ref={renameButton} onClick={() => setNaming(true)}>
-              Rename
-            </button>
-          </Show>
           <Show when={props.pooled && actsOf().pinnable}>
             <PinSelect l={l} name={name()} />
           </Show>
-          <Show when={props.pooled && actsOf().returnable}>
-            <ButtonRow action={acts().ret} label="Return" title={`${live.claude.get()?.pool?.devices.find((d) => d.id === poolLogin()?.holder.device)?.label ?? poolLogin()?.holder.device} returns it to the keeper after its current turn.`} />
+          {/* The rename box has its own two buttons. */}
+          <Show when={!naming()}>
+            <div class="form-actions" data-item="accounts.claude-logins#rename">
+              <Show when={props.pooled && actsOf().signIn}>
+                <ButtonRow action={acts().signInAgain} label="Sign In Again" />
+              </Show>
+              <Show when={props.pooled && actsOf().returnable}>
+                <ButtonRow action={acts().ret} label="Return" title={`${live.claude.get()?.pool?.devices.find((d) => d.id === poolLogin()?.holder.device)?.label ?? poolLogin()?.holder.device} returns it to the keeper after its current turn.`} />
+              </Show>
+              <Show when={props.pooled && actsOf().openMesh}>
+                <button
+                  type="button"
+                  class="button"
+                  data-local="Open Mesh"
+                  data-item="accounts.pool-logins#open-mesh"
+                  title={`The Mesh page, where ${live.claude.get()?.pool?.devices.find((d) => d.id === poolLogin()?.holder.device)?.label ?? poolLogin()?.holder.device}'s Sync logins switch is.`}
+                  onClick={() => {
+                    closeSettings();
+                    location.hash = "#/mesh";
+                  }}
+                >
+                  Open Mesh
+                </button>
+              </Show>
+              <Show when={l.standing.state !== "ready"}>
+                <ButtonRow action={acts().clear} />
+              </Show>
+              <button type="button" class="button" data-local="Rename Login" aria-label={`Rename ${called()}`} disabled={claudeBusyNow()} onClick={() => setNaming(true)}>
+                Rename
+              </button>
+              <Show when={props.count > 1}>
+                {orderControls(props.pooled, false, props.index, props.count, called(), accountKeyOf(live, l.id, props.pooled))}
+              </Show>
+              <Show when={l.id !== "default"}>
+                <ButtonRow
+                  action={acts().remove}
+                  label="Remove"
+                  name={`Remove ${called()}`}
+                  look="destructive"
+                  confirmCopy={props.pooled ? { confirm: "Remove Login", cancel: "Cancel", parts: { question: "pool-confirm" } } : { confirm: "Remove Login", cancel: "Cancel" }}
+                  confirmAction={undefined}
+                />
+              </Show>
+            </div>
           </Show>
-          <Show when={props.pooled && actsOf().openMesh}>
-            <button
-              type="button"
-              class="button button-sm"
-              data-local="Open Mesh"
-              data-item="accounts.pool-logins#open-mesh"
-              title={`The Mesh page, where ${live.claude.get()?.pool?.devices.find((d) => d.id === poolLogin()?.holder.device)?.label ?? poolLogin()?.holder.device}'s Sync logins switch is.`}
-              onClick={() => {
-                closeSettings();
-                location.hash = "#/mesh";
-              }}
-            >
-              Open Mesh
-            </button>
-          </Show>
-          <Show when={props.pooled && actsOf().signIn}>
-            <ButtonRow action={acts().signInAgain} label="Sign In Again" />
-          </Show>
-          <Show when={props.count > 1}>
-            {orderControls(props.pooled, false, props.index, props.count, called(), accountKeyOf(live, l.id, props.pooled))}
-          </Show>
-          <span data-item="accounts.claude-logins" aria-labelledby={`login-use-title-${l.id}`}>
-            <span class="visually-hidden" id={`login-use-title-${l.id}`}>
-              Claude Logins
-            </span>
-            <span class="accounts-login-toggle">
-              <SwitchRow field={usePart()} copy={{}} />
-            </span>
-          </span>
-          <Show when={l.standing.state !== "ready"}>
-            <ButtonRow action={acts().clear} />
-          </Show>
-          <Show when={l.id !== "default"}>
-            <ButtonRow
-              action={acts().remove}
-              label="Remove"
-              name={`Remove ${called()}`}
-              look="destructive"
-              confirmCopy={props.pooled ? { confirm: "Remove Login", cancel: "Cancel", parts: { question: "pool-confirm" } } : { confirm: "Remove Login", cancel: "Cancel" }}
-              confirmAction={undefined}
-            />
-          </Show>
-        </div>
-      </li>
+        </OpenRow>
+      </div>
     );
   };
 

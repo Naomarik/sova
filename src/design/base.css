@@ -7120,9 +7120,6 @@ a.subagent-row { text-decoration: none; }
 /* A navigate result's Go, on the tool card's line. */
 .toolcard-summary .overseer-go { flex: none; min-height: 28px; gap: var(--space-1); }
 
-/* Quick actions: one line each, its label then its description, and Edit, which opens that row alone. */
-.overseer-action-edit { display: flex; flex-direction: column; gap: var(--space-2); }
-
 /* =============================================================================
    DECISIONS — what the opt-in classifier (Settings → Decisions) adds: the
    "needs you" mark on a session row's line 1, the status word on its line 3,

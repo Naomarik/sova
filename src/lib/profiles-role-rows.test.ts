@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fallbackStage, type FallbackTarget } from "./profiles-fallback";
 import { HELPER } from "./profiles-r1-fixtures.test.helper";
-import { waitingRows, workerWords } from "./profiles-role-rows";
+import { waitingRows, workerWords, type RoleBox } from "./profiles-role-rows";
 import type { Helpers } from "./profiles-settings";
 
 const edited = (fn: (h: any) => void): Helpers => {
@@ -21,13 +21,18 @@ test("a row waits while its worker is unfinished, its fallback is its primary, o
     ["no effort", (h) => (h.reviewer.primary.effort = ""), ["reviewer"], []],
     ["an unfinished fallback", (h) => (h.teams.monitor.fallback = { backend: "pi", model: "", effort: "" }), ["monitor"], []],
     ["a fallback that is the primary", (h) => (h.specWriter.fallback = { ...h.specWriter.primary }), ["spec"], []],
-    ["a refused number", (h) => (h.teams.monitor.contextPct = "1e"), ["monitor"], []],
-    ["the handover's number, in the coordinator's row", (h) => (h.teams.handover.retireTimeoutMinutes = 0), ["coordinator"], []],
-    ["a blank role name", (h) => (h.teams.coordinator.role = "  "), ["coordinator"], ["coordinator"]],
     ["two roles of one name", (h) => (h.teams.monitor.role = "coordinator"), ["monitor"], ["monitor"]],
     ["roles that are off", (h) => Object.assign(h, { teams: null, specWriter: null, reviewer: null }), [], []],
   ];
-  for (const [what, fn, rows, instructions] of cases) assert.deepEqual(waitingRows(edited(fn)), { rows, instructions }, what);
+  for (const [what, fn, rows, instructions] of cases) assert.deepEqual(waitingRows(edited(fn), () => false), { rows, instructions }, what);
+  const boxes: ["coordinator" | "monitor", RoleBox, boolean][] = [
+    ["coordinator", "role", true],
+    ["monitor", "instructions", true],
+    ["monitor", "contextPct", false],
+    ["coordinator", "retireTimeoutMinutes", false],
+  ];
+  for (const [role, box, folded] of boxes)
+    assert.deepEqual(waitingRows(HELPER(), (r, b) => r === role && b === box), { rows: [role], instructions: folded ? [role] : [] }, `a refused ${box}`);
 });
 
 test("a team role with no effort asks for one; a fallback equal to its primary says so", () => {

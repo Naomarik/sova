@@ -1,9 +1,7 @@
 // Settings → Profiles' role rows as they read folded (Delegate's routes, the team roles, the Spec writer and the
 // Reviewer): what each one's worker says, and which rows hold something Save waits for. Pure; the screen draws it.
 import type { DelegateOptions, WorkerChoice } from "../../shared/protocol";
-import { problemOf } from "../../shared/form-rules";
-import { INSTRUCTIONS_RULE, ROLE_RULE, TEAM_RULES, type TeamNumberField } from "../../shared/subagent-limits";
-import { teamNumber } from "../../shared/subagent-profile-checks";
+import type { TeamNumberField } from "../../shared/subagent-limits";
 import { modelSelectOptions, sameChoice, slotIssue, type BackendsInfo, type DraftChoice, type IssueTone } from "./delegate-form";
 import { DELEGATE_ROUTES, type DelegateRouteKey } from "./profiles-parts";
 import type { Helpers } from "./profiles-settings";
@@ -57,22 +55,28 @@ const pairWaits = (p: Pair | null | undefined): boolean => {
   return !whole(p.primary) || (!!p.fallback && (!whole(p.fallback) || sameChoice(draftOf(p.primary), draftOf(p.fallback))));
 };
 
-const NUMBERS: Readonly<Record<"coordinator" | "monitor", readonly TeamNumberField[]>> = {
+type TeamRole = "coordinator" | "monitor";
+/** A team role's text and number boxes, whose typed text the form keeps apart from the draft while it is refused. */
+export type RoleBox = "role" | "instructions" | TeamNumberField;
+const NUMBERS: Readonly<Record<TeamRole, readonly TeamNumberField[]>> = {
   coordinator: ["retireTimeoutMinutes"],
   monitor: ["contextPct", "everyMinutes", "pausePct", "resumeMarginMinutes"],
 };
 
-/** The rows holding something Save waits for; `instructions` names the roles whose Instructions fold holds it. */
-export function waitingRows(h: Helpers): { rows: RoleKey[]; instructions: ("coordinator" | "monitor")[] } {
+/**
+ * The rows holding something Save waits for; `instructions` names the roles whose Instructions fold holds it.
+ * `refused`: whether a role's box holds typed text its rule refuses (the draft still has the last good value).
+ */
+export function waitingRows(h: Helpers, refused: (role: TeamRole, box: RoleBox) => boolean): { rows: RoleKey[]; instructions: TeamRole[] } {
   const rows: RoleKey[] = DELEGATE_ROUTES.map(([k]) => k).filter((k) => pairWaits(h.delegate[k] as Pair));
-  const instructions: ("coordinator" | "monitor")[] = [];
+  const instructions: TeamRole[] = [];
   const t = h.teams;
   if (t) {
     const sameName = t.coordinator.role.trim().toLowerCase() === t.monitor.role.trim().toLowerCase();
     for (const role of ["coordinator", "monitor"] as const) {
-      const words = problemOf(ROLE_RULE, t[role].role) !== null || problemOf(INSTRUCTIONS_RULE, t[role].instructions) !== null || (sameName && role === "monitor");
+      const words = refused(role, "role") || refused(role, "instructions") || (sameName && role === "monitor");
       if (words) instructions.push(role);
-      if (words || pairWaits(t[role] as Pair) || NUMBERS[role].some((f) => problemOf(TEAM_RULES[f], teamNumber(t, f)) !== null)) rows.push(role);
+      if (words || pairWaits(t[role] as Pair) || NUMBERS[role].some((box) => refused(role, box))) rows.push(role);
     }
   }
   if (pairWaits(h.specWriter as Pair | null)) rows.push("spec");

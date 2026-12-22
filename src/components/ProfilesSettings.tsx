@@ -28,7 +28,8 @@ import type { EditPartKey } from "../lib/profiles-edits";
 import { EditButton } from "../lib/profiles-edit-button";
 import { DELEGATE_ROUTES, EMPTY_HELPERS, MEMBERS_LINE, USES_CHATS_OWN, alignPart, alignValueOf, chatEffortIssue, chatModelPart, namePart, setAllChoicesOf, setAllPart, teamsSeedOf, type AlignKey, type DelegateRouteKey } from "../lib/profiles-parts";
 import { fallbackStage, type FallbackTarget } from "../lib/profiles-fallback";
-import { waitingRows, workerWords, type RoleWorker } from "../lib/profiles-role-rows";
+import { waitingRows, workerWords, type RoleBox, type RoleWorker } from "../lib/profiles-role-rows";
+import { teamInstructionsPart, teamNumberPart, teamRolePart } from "../lib/profiles-worker-parts";
 import { refLabel } from "../lib/model-names";
 import {
   profilesActionErrorNow,
@@ -1110,7 +1111,11 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
     const lib = draftRowOf(profilesForm, currentRowOf(profilesForm))?.lib;
     const helpers = lib ? draftOfForm(profilesForm).library[lib] : undefined;
     const key = editorKeyOf(profilesForm);
-    const now = helpers ? waitingRows(helpers) : { rows: [], instructions: [] };
+    const refused = (role: "coordinator" | "monitor", box: RoleBox): boolean => {
+      const spec = box === "role" ? teamRolePart(lib!, role) : box === "instructions" ? teamInstructionsPart(lib!, role) : teamNumberPart(lib!, box);
+      return profilesForm.part("profiles.helpers" as never, spec as never).problem() !== null;
+    };
+    const now = helpers ? waitingRows(helpers, refused) : { rows: [], instructions: [] };
     const rows = [...now.rows, ...now.instructions.map((role) => `fold-${role}`)];
     const fresh = rows.filter((k) => waited.key !== key || !waited.rows.has(k));
     waited = { key, rows: new Set(rows) };

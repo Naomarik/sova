@@ -105,7 +105,7 @@
 .profiles-foot { display: grid; justify-items: start; gap: var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 
 /* ---- Role rows and their editors. A role is one row of a .set-list: its label, its worker, and open, its editor in
-   the same row. The rows and fields are the shared ones (SettingsDialog.css, form/model-row.css); only what a role adds
+   the same row. The rows and fields are the shared ones (SettingsDialog.css, form/open-row.css, form/model-row.css); only what a role adds
    is here. ---- */
 .profile-models-lead { display: grid; gap: var(--space-1); }
 .profile-models-lead > .field-hint { max-width: var(--measure); margin: 0; }
@@ -114,24 +114,6 @@
 .settings-modal .profile-models .legend:focus { outline: none; }
 .settings-modal .profile-models .legend:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
 .profile-models :is(.profile-teams, .profile-no-helpers) { display: grid; gap: var(--space-3); }
-
-/* The label is the button; its press area is the whole line. */
-.role-toggle { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
-.role-toggle::after { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r-lg) - var(--stroke-thin)); }
-.role-toggle:focus-visible { outline: none; }
-.role-toggle:focus-visible::after { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
-.role-toggle[aria-disabled="true"], .role-toggle[aria-disabled="true"]::after { cursor: default; }
-.settings-modal .role-control { flex-wrap: nowrap; gap: var(--space-3); }
-/* Open, the action ends beside the chevron, on the name's own line at every width. */
-.settings-modal .role-row.is-open > .role-head { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: var(--space-1); }
-.role-value, .role-action { flex: 1 1 auto; min-width: 0; }
-.role-value { display: grid; gap: var(--space-1); padding-block: var(--space-1); }
-.role-action { position: relative; z-index: 1; display: flex; pointer-events: none; }
-.role-action > .button { pointer-events: auto; }
-.role-chevron { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
-:is(.role-row.is-open > .role-head, .role-fold[open] > summary) .role-chevron { transform: rotate(90deg); }
-:is(.role-toggle:hover, .role-fold > summary:hover) .role-chevron,
-.role-head:has(.role-toggle:hover) .role-chevron { color: var(--color-ink); }
 
 /* A worker: its model, then its backend and effort with what is wrong. The fallback is the quieter one, run together. */
 .role-worker { min-width: 0; overflow-wrap: anywhere; }
@@ -145,11 +127,7 @@
 .role-sep, .role-facts, .role-note { font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .role-worker :is(.role-facts, .role-note) { white-space: nowrap; }
 
-/* Open: the workers, then the role's own settings, each a row on the list's lines with none drawn between. */
-.role-body { padding-bottom: var(--space-2); }
-.settings-modal .role-row.is-open > .role-head .set-row-label { font-weight: var(--fw-semibold); }
-/* What is inside a role reads under its name: ordinary text, never a second heading. */
-.settings-modal .role-body :is(.set-row-label, .set-row-text .field-label, .setrow .toggle-title) { font-weight: var(--fw-regular); }
+/* Open: the workers, then the role's own settings. */
 .role-slots { --row-model-pad: 0; display: grid; gap: var(--space-3); padding: var(--space-1) var(--space-3) var(--space-2); }
 .role-slot-row { display: grid; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
 /* With a fallback, each worker's place leads its line in a narrow column; the fallback's is the quieter one. */
@@ -158,19 +136,11 @@
 .role-slot-name { display: flex; align-items: center; min-height: var(--control-md); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--color-ink-2); }
 .role-slot-row ~ .role-slot-row > .role-slot-name { color: var(--color-ink-muted); }
 .role-subhead { margin: 0; padding: var(--space-2) var(--space-3) 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
-.role-body > .set-actions { padding: var(--space-2) var(--space-3); }
-.role-fold > summary { list-style: none; cursor: pointer; }
-.role-fold > summary::-webkit-details-marker { display: none; }
-.role-fold > summary:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); border-radius: var(--r-md); }
 
 @container settings-panel (width < 480px) {
   .role-slot-row.is-paired { grid-template-columns: minmax(0, 1fr); }
   .role-slot-row.is-paired > :not(.role-slot-name) { grid-column: 1; }
   .role-slot-name { min-height: 0; }
-  /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
-  .settings-modal :is(.role-head:has(.role-toggle), .role-fold > .set-row) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
-  .role-value { padding-block: 0; }
-  .role-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
 }
 
 /* When a Chat Starts */

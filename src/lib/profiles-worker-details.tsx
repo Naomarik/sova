@@ -10,7 +10,8 @@ import { ModelWorkerRow } from "../components/form/model-worker";
 import { followField } from "../components/form/follow-field";
 import { PartPickButton } from "../components/form/part-pick";
 import { NumberRow, SwitchRow, TextRow } from "../components/form/rows";
-import { Icon } from "../components/ui";
+import { OpenRow } from "../components/form/open-row";
+import { profilesLive } from "./profiles-draft";
 import { slotIssue } from "./delegate-form";
 import { libraryOf, type DelegateRouteKey } from "./profiles-parts";
 import { libraryWithoutTeams } from "./profiles-settings";
@@ -74,23 +75,24 @@ function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormB
   });
 }
 
-/** A team role's name and extra instructions, folded: the fold is a row like the others, its summary its value. */
-function InstructionsFold(props: { teamRole: "coordinator" | "monitor"; role: string; instructions: string; children: JSX.Element }) {
+/** A team role's name and extra instructions, folded inside the role's own row. */
+function InstructionsFold(props: { form: FormBinding<any>; teamRole: "coordinator" | "monitor"; roleName: string; instructions: string; children: JSX.Element }) {
+  const key = () => `fold-${props.teamRole}`;
   return (
-    <details class="role-fold" open={profilesOpenRowsNow().includes(`fold-${props.teamRole}`)}>
-      <summary class="set-row">
-        <span class="set-row-text">
-          <span class="set-row-label">Instructions</span>
+    <OpenRow
+      id={`profiles-row-${key()}`}
+      label="Instructions"
+      summary={
+        <span class="role-facts">
+          {props.roleName || "No role name"} · {props.instructions.trim() ? "extra instructions set" : "no extra instructions"}
         </span>
-        <span class="set-row-control role-control">
-          <span class="role-value role-facts">
-            {props.role || "No role name"} · {props.instructions.trim() ? "extra instructions set" : "no extra instructions"}
-          </span>
-          <Icon name="chevron-right" small class="role-chevron" />
-        </span>
-      </summary>
+      }
+      open={profilesOpenRowsNow().includes(key())}
+      busy={props.form.saving()}
+      onToggle={() => profilesLive.toggleRow(key())}
+    >
       {props.children}
-    </details>
+    </OpenRow>
   );
 }
 
@@ -162,7 +164,7 @@ export function WorkerDetails(props: WorkerDetailsProps): JSX.Element {
                 <h5 class="role-subhead">Handover</h5>
                 {number("retireTimeoutMinutes")}
               </Show>
-              <InstructionsFold teamRole={props.teamRole} role={t()[props.teamRole].role} instructions={t()[props.teamRole].instructions}>
+              <InstructionsFold form={form()} teamRole={props.teamRole} roleName={t()[props.teamRole].role} instructions={t()[props.teamRole].instructions}>
                 <TextRow field={part((l) => teamRolePart(l, props.teamRole)) as never} />
                 <TextRow field={part((l) => teamInstructionsPart(l, props.teamRole)) as never} copy={{ hint: `Added to the ${props.teamRole}'s standing instructions in every new team.` }} />
               </InstructionsFold>

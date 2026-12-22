@@ -65,6 +65,7 @@ import { ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
 import { ModelRefRow } from "./form/model-ref";
 import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
+import { OpenRow, type OpenRowProps } from "./form/open-row";
 import { CompositeEditButton } from "./form/composite-edit";
 import { same } from "../lib/settings-kit/form";
 import { clearEditEffects } from "../lib/settings-kit/composite-edit";
@@ -586,9 +587,9 @@ function WorkerLines(props: { choice: RoleWorker; primary?: RoleWorker }) {
 }
 
 /** A role's folded value: its worker, its fallback under it, or why it has none. */
-function RoleValue(props: { role: { primary: RoleWorker; fallback: RoleWorker | null } | null | undefined; none: string }) {
+function RoleValue(props: { workers: { primary: RoleWorker; fallback: RoleWorker | null } | null | undefined; none: string }) {
   return (
-    <Show when={props.role} fallback={<span class="role-none">{props.none}</span>}>
+    <Show when={props.workers} fallback={<span class="role-none">{props.none}</span>}>
       {(role) => (
         <>
           <WorkerLines choice={role().primary} />
@@ -606,67 +607,9 @@ function RoleValue(props: { role: { primary: RoleWorker; fallback: RoleWorker | 
   );
 }
 
-/**
- * One role: folded, its label and its value (§app.settings-dialog/profile-editor). With `onToggle` its label is a
- * button whose press area is the whole row; open, its action (Add or Remove Fallback) takes the value's place and its
- * editor follows in the same row. The button is named by the label and described by the value.
- */
-function RoleRow(props: { id: string; label: string; summary: JSX.Element; form: FormBinding<any>; open?: boolean; onToggle?(): void; changed?: boolean; action?: JSX.Element; children?: JSX.Element }) {
-  const rowId = () => `profiles-row-${props.id}`;
-  const open = () => props.open === true && props.onToggle !== undefined;
-  return (
-    <div class="role-row" classList={{ "is-open": open() }} id={rowId()}>
-      <div class="set-row role-head">
-        <div class="set-row-text">
-          <div class="cluster">
-            <Show when={props.onToggle} fallback={<span class="set-row-label">{props.label}</span>}>
-              <button
-                type="button"
-                class="set-row-label role-toggle"
-                data-local="Role Row"
-                aria-expanded={open()}
-                aria-controls={open() ? `${rowId()}-more` : undefined}
-                {...localOff(props.form)}
-                aria-describedby={[readingBy(props.form), props.changed && `${rowId()}-changed`, !open() && `${rowId()}-value`].filter(Boolean).join(" ") || undefined}
-                onClick={() => {
-                  if (props.form.saving()) return;
-                  props.onToggle!();
-                }}
-              >
-                {props.label}
-              </button>
-            </Show>
-            <Show when={props.changed}>
-              <span class="chip row-changed" id={`${rowId()}-changed`}>
-                <i class="chip-dot" aria-hidden="true" />
-                Changed
-              </span>
-            </Show>
-          </div>
-        </div>
-        <div class="set-row-control role-control">
-          <Show
-            when={open()}
-            fallback={
-              <div class="role-value" id={`${rowId()}-value`}>
-                {props.summary}
-              </div>
-            }
-          >
-            <div class="role-action">{props.action}</div>
-          </Show>
-          <Show when={props.onToggle}>
-            <Icon name="chevron-right" small class="role-chevron" />
-          </Show>
-        </div>
-      </div>
-      <Show when={open()}>
-        <div class="role-body" id={`${rowId()}-more`}>
-          {props.children}
-        </div>
-      </Show>
-    </div>
-  );
+/** One role: the shared row that opens, in this form's reading and saving states. */
+function RoleRow(props: Omit<OpenRowProps, "busy" | "describedBy"> & { form: FormBinding<any> }) {
+  return <OpenRow {...props} id={`profiles-row-${props.id}`} busy={props.form.saving()} describedBy={readingBy(props.form)} />;
 }
 
 /** A setting's value where the profile can't be edited here (a project's): its label and its words. */
@@ -808,7 +751,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
         id={key}
         label={label}
         form={form()}
-        summary={<RoleValue role={route()} none="Not set" />}
+        summary={<RoleValue workers={route()} none="Not set" />}
         open={isOpen(key)}
         onToggle={toggle(key, !readOnly())}
         changed={changed((x) => x.delegate[key])}
@@ -825,7 +768,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
         id={role}
         label={label}
         form={form()}
-        summary={<RoleValue role={saved()} none={USES_CHATS_OWN} />}
+        summary={<RoleValue workers={saved()} none={USES_CHATS_OWN} />}
         open={isOpen(role)}
         onToggle={saved() ? toggle(role) : undefined}
         changed={changed((x) => (role === "coordinator" ? [x.teams?.coordinator, x.teams?.handover] : x.teams?.monitor))}
@@ -842,7 +785,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
         id={id}
         label={label}
         form={form()}
-        summary={<RoleValue role={saved()} none={off} />}
+        summary={<RoleValue workers={saved()} none={off} />}
         open={isOpen(id)}
         onToggle={toggle(id, !readOnly())}
         changed={changed((x) => (id === "spec" ? x.specWriter : x.reviewer))}

@@ -30,6 +30,11 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     why: "shows or hides a section; changes no setting, sends no write",
   },
   {
+    file: "src/components/form/open-row.tsx",
+    name: "Open Row",
+    why: "opens or folds a row in place; view-only, changes no setting, sends no write",
+  },
+  {
     file: "src/components/HelpPopover.tsx",
     name: "How memory works",
     why: "the ? opener of Memory's help card (MEM-003); a view-only control with no declared action, usable while the page reads or after a failed read",
@@ -91,6 +96,11 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     file: "src/components/ModelsSettings.tsx",
     name: "Retry",
     why: "view-only: reads the request limits file again when it can't be read (MOD-011); no server write",
+  },
+  {
+    file: "src/components/ModelsSettings.tsx",
+    name: "Open provider",
+    why: "view-only: opens or closes a provider's models in the list; changes no setting, saves nothing",
   },
   {
     file: "src/vis/Visual.tsx",
@@ -219,11 +229,6 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     name: "Use This Folder",
     why: "view-only close: closes the picker with the folder already reported through onPick as it was browsed; it fills no field itself, changes no setting value or draft and sends no write",
   },
-  {
-    file: "src/components/SearchSettings.tsx",
-    name: "Copy Path",
-    why: "Search's Copy Path beside the Stored in path copies the settings file path to the clipboard (J-150, addition #14); view-only, saves nothing",
-  },
   { file: "src/components/ExtensionsSettings.tsx", name: "Keep", why: "cancels Remove's inline confirmation, changing only the view (no declaration, no effects, no find entry)" },
   { file: "src/components/ExtensionsSettings.tsx", name: "Choose Another Folder", why: "reopens the folder picker after a selection, changing only the view (no declaration, no effects, no find entry)" },
   { file: "src/components/ExtensionsSettings.tsx", name: "Cancel", why: "closes the add flow or drops the review, changing only the view (both Cancels; no declaration, no effects, no find entry)" },
@@ -309,11 +314,6 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     file: "src/components/ProfilesSettings.tsx",
     name: "Part tab",
     why: "switches the editor between Models and When a Chat Starts; view-only, changes no setting",
-  },
-  {
-    file: "src/components/ProfilesSettings.tsx",
-    name: "Role Row",
-    why: "expands or folds a role's rows in place; view-only, changes no setting, sends no write",
   },
   {
     file: "src/components/ProfilesSettings.tsx",

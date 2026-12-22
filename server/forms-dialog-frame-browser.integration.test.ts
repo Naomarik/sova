@@ -1130,8 +1130,9 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       assert.deepEqual(contextReloaded, { allowWithoutAsking: targetContext }, "the reload's GET reads the saved Context files and skills switch");
       assert.deepEqual(writes.map((w) => ({ method: w.method, path: w.path })), [{ method: "PUT", path: "/api/updates/settings" }, { method: "PUT", path: "/api/settings/context-approval" }], "the reload and its reads sent no additional write");
       // An invalid staged branch name: the box goes red and keeps the text, Save Changes waits, nothing is written.
-      await dialog().locator('[data-item="general.update-source#branch"]').evaluate((e) => (e as HTMLElement).click());
-      await until("the Branch source is picked", async () => (await dialog().locator('[data-item="general.update-source#branch"] input').isChecked()), 10_000);
+      const updateFrom = dialog().getByRole("combobox", { name: "Update from", exact: true });
+      await updateFrom.selectOption("branch");
+      await until("the Branch source is picked", async () => (await updateFrom.inputValue()) === "branch", 10_000);
       const branch = dialog().getByRole("textbox", { name: "Branch", exact: true });
       await branch.waitFor({ state: "visible", timeout: 15_000 });
       await branch.fill("bad branch");

@@ -322,8 +322,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
                   action={acts().remove}
                   label="Remove"
                   name={`Remove ${called()}`}
-                  look="destructive"
-                  confirmCopy={props.pooled ? { confirm: "Remove Login", cancel: "Cancel", parts: { question: "pool-confirm" } } : { confirm: "Remove Login", cancel: "Cancel" }}
+                  confirmCopy={{ confirm: "Remove Login", cancel: "Cancel", look: "destructive", ...(props.pooled ? { parts: { question: "pool-confirm" } } : {}) }}
                   confirmAction={undefined}
                 />
               </Show>

@@ -54,4 +54,6 @@
 @container form (width < 480px) {
   .status-panel-main { flex-basis: 100%; }
   .status-panel-actions .button { flex: 1 1 auto; }
+  /* Three don't fit on one line: the main one has the first to itself. */
+  .status-panel-actions:has(> :nth-child(3)) > :first-child .cluster > .button { flex-basis: 100%; }
 }

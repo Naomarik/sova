@@ -16,7 +16,7 @@ import type { Page } from "../../../shared/settings-kit";
  */
 export const PAGE = {
   screen: "general",
-  intro: "How this browser draws Sova. The settings above stay in this browser; another device keeps its own. The server and its updates, below, are this machine's.",
+  intro: "How this browser draws Sova. The first settings stay in this browser; another device keeps its own. The server and its updates, below, are this machine's.",
   sections: [
     {
       id: "sidebar-transcript",

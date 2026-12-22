@@ -13,7 +13,7 @@
     "OUT-009": { "kind": "fact", "text": "Number if known, label, “Default” for chosen sender, status for saved available sender, socket when known — saves: n/a; kept: host; src/components/OutreachSettings.tsx:211", "to": "outreach.sender#row" },
     "OUT-010": { "kind": "state", "text": "Pending sender says “Added when you save.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:221", "to": "outreach.numbers#pending" },
     "OUT-011": { "kind": "warning", "text": "“No sender answers on this host.” for missing sender; unavailable reason or “Not reachable.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:223", "to": "outreach.sender#not-answering" },
-    "OUT-012": { "kind": "button", "text": "“Manage” selects a saved sender to inspect without making it default, absent on selected sender — saves: action; kept: host; src/components/OutreachSettings.tsx:234", "to": "outreach.sender#manage" },
+    "OUT-012": { "kind": "button", "text": "A saved sender's row opens to inspect it without making it the default; one is open at a time — saves: action; kept: host; src/components/OutreachSettings.tsx", "to": "outreach.sender#manage" },
     "OUT-013": { "kind": "button", "text": "“Remove Number” drops an unsaved number from draft — saves: action; kept: host; src/components/OutreachSettings.tsx:239", "to": "outreach.numbers#remove-unsaved" },
     "OUT-014": { "kind": "control", "text": "“Socket” when This host chosen: blank uses sender’s own sova/whatsapp/sender.sock, otherwise absolute path — saves: footer; kept: host; src/components/OutreachSettings.tsx:247", "to": "outreach.sender" },
     "OUT-015": { "kind": "state", "text": "“Asking this host and its peers for their senders…” when loading an empty list — saves: n/a; kept: host; src/components/OutreachSettings.tsx:261", "to": "frame:outreach#loading" },
@@ -80,14 +80,15 @@
     "OUT-076": { "kind": "warning", "text": "Link or unlink errors shown inline — saves: n/a; kept: host; src/components/SenderLink.tsx:278", "to": "outreach.link-phone#failed" },
     "OUT-077": { "kind": "control", "text": "“Accept sends from” only with local default, including additional local number — saves: footer; kept: host; src/components/OutreachSettings.tsx:422", "to": "outreach.accept-from" },
     "OUT-078": { "kind": "option", "text": "“No other host” clears allowed peers — saves: footer; kept: host; src/components/OutreachSettings.tsx:427", "to": "outreach.accept-from#mode#none" },
-    "OUT-079": { "kind": "option", "text": "“All peers” disables individual checkboxes — saves: footer; kept: host; src/components/OutreachSettings.tsx:427", "to": "outreach.accept-from#mode#all" },
+    "OUT-079": { "kind": "option", "text": "“All peers” hides the individual switches, which only These peers shows — saves: footer; kept: host; src/components/OutreachSettings.tsx", "to": "outreach.accept-from#mode#all" },
     "OUT-080": { "kind": "option", "text": "One switch per peer labeled by name, checked for selected list — saves: footer; kept: host; src/components/OutreachSettings.tsx:437", "to": "outreach.accept-from#peer" },
     "OUT-081": { "kind": "control", "text": "“Pause all sending from this host” independent of default and sender pause, disabled while loading or pausing — saves: at once; kept: host; src/components/OutreachSettings.tsx:452", "to": "outreach.paused" },
     "OUT-082": { "kind": "warning", "text": "Host pause error banner with reason — saves: n/a; kept: host; src/components/OutreachSettings.tsx:453", "to": "outreach.paused#failed" },
     "OUT-083": { "kind": "fact", "text": "“Protected paths” list when present, “Hidden from the Overseer's file tools:” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:457", "to": "outreach.sender#protected-paths" },
     "OUT-084": { "kind": "warning", "text": "Sandbox warning when supplied — saves: n/a; kept: host; src/components/OutreachSettings.tsx:464", "to": "outreach.sender#sandbox" },
     "OUT-085": { "kind": "warning", "text": "Links stay in WhatsApp history and anyone with phone access can open them; sender installation guide path — saves: n/a; kept: host; src/components/OutreachSettings.tsx:467", "to": "outreach.sender#history-warning" },
-    "OUT-086": { "kind": "warning", "text": "“Outreach wasn't saved:” plus reason — saves: n/a; kept: host; src/components/OutreachSettings.tsx:469", "to": "frame:outreach#save-error" }
+    "OUT-086": { "kind": "warning", "text": "“Outreach wasn't saved:” plus reason — saves: n/a; kept: host; src/components/OutreachSettings.tsx:469", "to": "frame:outreach#save-error" },
+    "OUT-087": { "kind": "option", "text": "“These peers” chosen while only some peers are allowed; picked with none on, it holds on the page and saves nothing until one is — saves: footer; kept: host; src/components/OutreachSettings.tsx", "to": "outreach.accept-from#mode#some" }
   },
   "dropped": {}
 }

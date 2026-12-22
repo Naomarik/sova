@@ -9,9 +9,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stampTime } from "./format";
 import type { OutreachFile, OutreachInfo, OutreachPatch, SenderStatus } from "../../shared/outreach";
-import type { Transport } from "../../shared/settings-kit";
+import type { FieldBinding, Transport } from "../../shared/settings-kit";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE, SENDER_SOCKET } from "./outreach-parts";
-import { newNumberProblem, senderActions, senderFactLines, senderStatePart, senderWords } from "./outreach";
+import { newNumberProblem, senderActions, senderFactLines, senderStatePart, senderWords, setAcceptBefore, setAcceptHeld } from "./outreach";
+import { acceptIsHeld, acceptModeOf, acceptPeerOf } from "./outreach-screen";
 import { OUTREACH_FORM, OUTREACH_PAUSED_FORM, outreachProblem, outreachValuesOf } from "./settings-forms/outreach";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -195,7 +196,9 @@ test("accept-from: No other host empties the list, All peers holds all, a peer's
   const mode = part(form, "outreach.accept-from", ACCEPT_MODE);
   const desk = part(form, "outreach.accept-from", peerPart("nDESK", "Desk"));
   const other = part(form, "outreach.accept-from", peerPart("nOTHER", "Other"));
-  assert.equal(mode.value(), undefined, "a list of some peers checks neither named mode");
+  assert.equal(mode.value(), "some", "a saved list of some peers is These peers");
+  mode.pick("some");
+  assert.deepEqual(form.field("outreach.accept-from").value(), ["nDESK"], "picking it again changes nothing");
   assert.equal(desk.value(), true);
   assert.equal(other.value(), false);
   other.pick(true);
@@ -256,14 +259,13 @@ test("the screen's failures say today's words, never the kit's", () => {
   assert.equal(words.saveUnchanged, "Nothing was changed.");
 });
 
-test("the page has J's three sections in order: Sender numbers, the manage card (unheaded) and Defaults", () => {
+test("the page has J's two sections in order: Sender numbers, each sender managed in its own row, and Defaults", () => {
   assert.equal(PAGE.screen, "outreach");
   assert.equal(PAGE.intro, "Send a person their gathering link on WhatsApp, from a sender that holds your number.");
   assert.deepEqual(
     (PAGE.sections as readonly { id: string; title?: string }[]).map((s) => [s.id, s.title ?? null]),
     [
       ["sender-numbers", "Sender numbers"],
-      ["manage", null],
       ["defaults", "Defaults"],
     ],
   );
@@ -280,29 +282,80 @@ async function drawn(state: string): Promise<string> {
     .replace(/<!--[\s\S]*?-->/g, "");
 }
 
-test("Off carries the Default chip while off is the chosen sender", async () => {
-  const out = await drawn("state off");
-  const off = elementsOf(out, "outreach.sender#off")[0]!;
-  assert.match(textOf(off), /Off/);
-  assert.match(textOf(off), /Default/);
-  const on = await drawn("default this host");
-  assert.doesNotMatch(textOf(elementsOf(on, "outreach.sender#off")[0]!), /Default/, "not the chosen sender while This host is");
+/** The Default sender select's options: each one's mark, words and whether it is the one shown. */
+const optionsIn = (html: string) =>
+  [...html.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)].map((m) => ({ mark: /data-item="([^"]*)"/.exec(m[1]!)?.[1], words: textOf(m[2]!), on: /\sselected/.test(m[1]!) }));
+const defaultOptions = (out: string) => optionsIn(elementsOf(out, "outreach.sender").find((el) => el.includes("<select"))!);
+
+test("the default sender is one select: each sender and Off, the chosen one shown", async () => {
+  assert.deepEqual(defaultOptions(await drawn("default this host")), [
+    { mark: "outreach.sender#this-host", words: "This host", on: true },
+    { mark: "outreach.sender#number", words: "office", on: false },
+    { mark: "outreach.sender#peer", words: "Desk", on: false },
+    { mark: "outreach.sender#off", words: "Off", on: false },
+  ]);
+  const off = await drawn("state off");
+  assert.deepEqual(defaultOptions(off).filter((o) => o.on).map((o) => o.words), ["Off"]);
+  assert.match(textOf(elementsOf(off, "outreach.sender#state-off")[0]!), /Nothing is sent from this host\./);
 });
 
-test("the default sender's radios: each sender and Off are round cards of the composite choice, the chosen one checked", async () => {
-  const on = await drawn("default this host");
-  const radioOf = (out: string, mark: string) => /<input[^>]*type="radio"[^>]*>/.exec(elementsOf(out, mark)[0] ?? "")?.[0] ?? "";
-  const local = elementsOf(on, "outreach.sender#this-host")[0]!;
-  assert.match(textOf(local), /This host/);
-  assert.match(radioOf(on, "outreach.sender#this-host"), /\schecked/, "This host is the chosen default: its radio is checked");
-  assert.doesNotMatch(radioOf(on, "outreach.sender#off"), /\schecked/);
-  assert.ok(elementsOf(on, "outreach.sender#number").length > 0, "each additional number has a card");
-  assert.ok(elementsOf(on, "outreach.sender#peer").length > 0, "each peer has a card");
-  assert.match(radioOf(on, "outreach.sender#off"), /value="off"/);
-  const off = await drawn("state off");
-  assert.match(radioOf(off, "outreach.sender#off"), /\schecked/, "Off is the chosen default: its radio is checked");
-  assert.doesNotMatch(radioOf(off, "outreach.sender#this-host"), /\schecked/);
-  assert.ok(radioOf(off, "outreach.sender#this-host").length > 0, "This host can be picked from Off");
+test("a removed default is still the one the select shows, never another", async () => {
+  const removed = defaultOptions(await drawn("default removed"));
+  assert.deepEqual(removed.filter((o) => o.on), [{ mark: "outreach.sender#number", words: "sales", on: true }]);
+});
+
+test("These peers picked with none on is held on the page: the draft stays as it was until a peer is on", async () => {
+  for (const saved of [[], "all"] as const) {
+    setAcceptHeld(null);
+    setAcceptBefore(null);
+    const { s, form } = await loaded({ sender: { local: {} }, acceptFrom: saved as OutreachFile["acceptFrom"] });
+    const field = form.field("outreach.accept-from") as FieldBinding<unknown>;
+    const mode = acceptModeOf(part(form, "outreach.accept-from", ACCEPT_MODE), field);
+    const desk = acceptPeerOf(part(form, "outreach.accept-from", peerPart("nDESK", "Desk")), field);
+    mode.pick("some");
+    assert.equal(mode.value(), "some", "the choice shows");
+    assert.ok(acceptIsHeld(field), "as unfinished");
+    assert.deepEqual(field.value(), saved, "and changes nothing yet");
+    assert.equal(form.dirty(), false);
+    desk.pick(true);
+    assert.deepEqual(field.value(), ["nDESK"]);
+    assert.equal(acceptIsHeld(field), false);
+    assert.equal(mode.value(), "some");
+    await form.save();
+    assert.deepEqual(s.file.acceptFrom, ["nDESK"]);
+    desk.pick(false);
+    assert.equal(mode.value(), "some", "the last peer off keeps the switches on the page");
+    assert.ok(acceptIsHeld(field));
+    assert.deepEqual(field.value(), [], "and allows no one");
+    form.discard();
+    assert.equal(acceptIsHeld(field), false, "a discard ends the hold");
+    mode.pick("none");
+    assert.equal(mode.value(), "none");
+  }
+  setAcceptHeld(null);
+  setAcceptBefore(null);
+});
+
+test("These peers after All peers brings back the peers that were on, until a save comes between", async () => {
+  setAcceptBefore(null);
+  const { s, form } = await loaded({ sender: { local: {} }, acceptFrom: ["nDESK"] });
+  const field = form.field("outreach.accept-from") as FieldBinding<unknown>;
+  const mode = acceptModeOf(part(form, "outreach.accept-from", ACCEPT_MODE), field);
+  const other = acceptPeerOf(part(form, "outreach.accept-from", peerPart("nOTHER", "Other")), field);
+  other.pick(true);
+  mode.pick("all");
+  assert.equal(field.value(), "all");
+  mode.pick("none");
+  mode.pick("some");
+  assert.deepEqual(field.value(), ["nDESK", "nOTHER"], "both are back, the unsaved one too");
+  mode.pick("all");
+  await form.save();
+  assert.equal(s.file.acceptFrom, "all");
+  mode.pick("some");
+  assert.equal(field.value(), "all", "saved in between: nothing comes back");
+  assert.ok(acceptIsHeld(field));
+  setAcceptHeld(null);
+  setAcceptBefore(null);
 });
 
 test("picking the default sender and Off through the composite saves them through the form", async () => {
@@ -352,7 +405,7 @@ test("a failed read draws one banner for the two forms, and after Try Again none
   assert.equal(paused.field("outreach.paused").disabled(), null, "the paused switch is usable after one Try Again");
 });
 
-test("the roster: today's hint, the Default chip on the chosen row, Manage absent on the selected sender, the refresh line", async () => {
+test("the roster: today's hint, the Default chip on the chosen row, the open sender's row not marked to manage, the refresh line", async () => {
   const out = await drawn("default this host");
   const text = textOf(out);
   assert.ok(text.includes("The default sends for every organization that doesn't pick its own number in its settings. A message never moves to another number."));
@@ -361,11 +414,11 @@ test("the roster: today's hint, the Default chip on the chosen row, Manage absen
   assert.match(textOf(row), /Default/);
   assert.match(textOf(row), /Connected/);
   const selectedRow = out.slice(0, out.indexOf('data-item="outreach.sender#manage"'));
-  assert.equal((selectedRow.match(/data-item="outreach.sender#manage"/g) ?? []).length, 0, "Manage is absent on the selected sender");
-  assert.equal((out.match(/data-item="outreach\.sender#manage"/g) ?? []).length, 2, "Manage on each other saved sender (office and the peer)");
+  assert.equal((selectedRow.match(/data-item="outreach.sender#manage"/g) ?? []).length, 0, "the managed sender is already open");
+  assert.equal((out.match(/data-item="outreach\.sender#manage"/g) ?? []).length, 2, "each other saved sender opens (office and the peer)");
   assert.ok(text.includes(`Refreshes every 5 seconds. Last: ${stampTime(new Date(Date.UTC(2026, 11, 1, 12, 0, 0)).toISOString(), Date.now())}.`), "the refresh line says the last read in the same clock as Since");
-  const note = /<p[^>]*class="note"[^>]*>[\s\S]*?<\/p>/.exec(out)?.[0] ?? "";
-  assert.match(textOf(note), /Refreshes every 5 seconds\./, "the refresh line is drawn");
+  const note = /<span[^>]*>Refreshes every 5 seconds[\s\S]*?<\/span>/.exec(out)?.[0] ?? "";
+  assert.notEqual(note, "", "the refresh line is drawn");
   assert.doesNotMatch(note, /role="status"/, "the refresh line is not a live region (not read out every 5 seconds)");
   assert.ok(text.includes("Another sender") === false, "the add form is closed");
   assert.equal(elementsOf(out, "outreach.numbers#add").length, 1);
@@ -387,15 +440,23 @@ test("the add form: Name and Socket are kit rows under 'Add a Number'; Add Numbe
   assert.ok(bad.length > 0 && /\sdisabled(?:=""|\s|>)/.test(bad), "an invalid name and a relative socket keep Add Number off");
 });
 
-test("accept-from: the two named options, a checked switch per selected peer, and every switch off while All peers", async () => {
+test("accept-from: a saved list marks These peers, with a switch per peer; All peers draws none; a held pick says what is missing", async () => {
+  const chosen = (out: string) => optionsIn(elementsOf(out, "outreach.accept-from")[0]!);
   const mixed = await drawn("accept mixed");
   assert.match(textOf(elementsOf(mixed, "outreach.accept-from")[0]!), /Accept sends from/);
-  const desk = /<li[^>]*>(?:(?!<\/li>)[\s\S])*?Desk(?:(?!<\/li>)[\s\S])*?<\/li>/.exec(elementsOf(mixed, "outreach.accept-from#peer")[0]!)?.[0] ?? "";
-  assert.match(desk, /<input[^>]*type="checkbox"[^>]*checked/);
+  assert.deepEqual(chosen(mixed), [
+    { mark: "outreach.accept-from#mode#none", words: "No other host", on: false },
+    { mark: "outreach.accept-from#mode#some", words: "These peers", on: true },
+    { mark: "outreach.accept-from#mode#all", words: "All peers", on: false },
+  ]);
+  const switches = [...elementsOf(mixed, "outreach.accept-from#peer")[0]!.matchAll(/<input[^>]*role="switch"[^>]*>/g)].map((m) => /\schecked/.test(m[0]));
+  assert.deepEqual(switches, [true, false], "Desk is on, Other is off");
   const all = await drawn("accept all");
-  const inputs = [...elementsOf(all, "outreach.accept-from#peer")[0]!.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map((m) => m[0]);
-  assert.equal(inputs.length, 2);
-  assert.ok(inputs.every((i) => /\sdisabled(?:=""|\s|>)/.test(i)), "All peers disables every peer switch");
+  assert.deepEqual(chosen(all).filter((o) => o.on).map((o) => o.words), ["All peers"]);
+  assert.equal(elementsOf(all, "outreach.accept-from#peer").length, 0);
+  const held = await drawn("accept held");
+  assert.deepEqual(chosen(held).filter((o) => o.on).map((o) => o.words), ["These peers"]);
+  assert.match(textOf(elementsOf(held, "outreach.accept-from#peer")[0]!), /Turn on a peer\. Until then it stays on No other host\./);
 });
 
 test("the link flow draws today's states: the pairing form's sentence, Kit's unlink confirm with today's question and typed-word gate, and Unlink Number off until UNLINK", async () => {
@@ -427,14 +488,8 @@ test("the link flow draws today's states: the pairing form's sentence, Kit's unl
   assert.match(textOf(elementsOf(failed, "outreach.link-phone#failed")[0]!), /The sender didn't answer\./);
 });
 
-test("today's names and looks: Manage office and Manage Desk are ghost buttons; Unlink This Number is destructive; Cancel and Check Again are quiet", async () => {
+test("today's names and looks: Unlink This Number is destructive; Cancel and Check Again are quiet", async () => {
   const roster = await drawn("default this host");
-  const manages = elementsOf(roster, "outreach.sender#manage");
-  assert.equal(manages.length, 2);
-  assert.ok(manages.every((el) => /^<button\b[^>]*data-local="Manage"/.test(el)), "the mark and data-local stay on the button itself");
-  assert.ok(manages.some((el) => /aria-label="Manage office"/.test(el)), "Manage on office is named Manage office");
-  assert.ok(manages.some((el) => /aria-label="Manage Desk"/.test(el)), "Manage on Desk is named Manage Desk");
-  assert.ok(manages.every((el) => /button-ghost/.test(el)), "Manage is a ghost button");
   const check = buttonOf(roster, "outreach.check");
   assert.match(check, /button-ghost/, "Check Again is the quiet one");
   const loggedOut = await drawn("state logged out");
@@ -453,12 +508,11 @@ test("today's names and looks: Manage office and Manage Desk are ghost buttons; 
   assert.match(again, /class="button"/, "Reconnect Anyway is Kit's confirm button");
 });
 
-test("each sender row's Manage button is named Manage <that sender>", async () => {
+test("each sender's row is a button named by the sender, described by its chips; the managed one is open", async () => {
   const roster = await drawn("default this host");
-  const names = elementsOf(roster, "outreach.sender#manage")
-    .map((el) => /\saria-label="([^"]*)"/.exec(el)?.[1] ?? "")
-    .sort();
-  assert.deepEqual(names, ["Manage Desk", "Manage office"], "each Manage button carries today's per-row name");
+  const toggles = [...roster.matchAll(/<button\b[^>]*data-local="Open Row"[^>]*>[\s\S]*?<\/button>/g)].map((m) => ({ name: textOf(m[0]), open: /aria-expanded="true"/.test(m[0]), described: /aria-describedby="([^"]*)"/.exec(m[0])?.[1] ?? "" }));
+  assert.deepEqual(toggles.map((t) => [t.name, t.open]), [["This host", true], ["office", false], ["Desk", false]]);
+  for (const t of toggles) assert.match(t.described, /-tag\b/, `${t.name}: its chips describe it`);
 });
 
 test("the sender's words and parts: every state's chip, the facts' order, and the controls offered", () => {

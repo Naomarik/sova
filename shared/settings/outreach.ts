@@ -21,7 +21,7 @@ const outreach = (id: string, label: string, key: string, words: readonly string
 
 export const OUTREACH = screen("outreach", {
   // No file, or one it ignores: off.
-  "outreach.sender": outreach("outreach.sender", "Sender", "sender", ["default sender", "This host", "Off", "Socket", "WhatsApp"], "off", [SEND, RELAY, TOOL]),
+  "outreach.sender": outreach("outreach.sender", "Default sender", "sender", ["Sender", "This host", "Off", "Socket", "WhatsApp"], "off", [SEND, RELAY, TOOL]),
   "outreach.numbers": outreach("outreach.numbers", "Add a Number", "numbers", ["Name", "Socket", "another number", "Remove Number"], [], [SEND, TOOL, SECRETS]),
   "outreach.labels": outreach("outreach.labels", "Label", "labels", ["a short name for this number", "Office"], {}, [SEND, TOOL]),
   "outreach.accept-from": outreach("outreach.accept-from", "Accept sends from", "acceptFrom", ["No other host", "All peers", "peers"], [], [RELAY]),

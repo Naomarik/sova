@@ -1,10 +1,12 @@
 import { createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import type { Action, Setting } from "../../shared/settings/declare";
-import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, FormStatus, PartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, ButtonBinding, FieldBinding, FormBinding, FormStatus, PartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { OUTREACH } from "../../shared/settings/outreach";
 import {
   PHONE_DIGITS,
+  acceptBefore,
+  acceptHeld,
   blockedReconnectQuestion,
   baseLabel,
   managed,
@@ -14,8 +16,11 @@ import {
   outreachInfo,
   outreachSenders,
   senderActions,
+  setAcceptBefore,
+  setAcceptHeld,
   setAdding,
   setCodeEntry,
+  setFoldedSender,
   setLastRead,
   setLinkError,
   setLinkView,
@@ -24,7 +29,7 @@ import {
   setUnlinked,
   linkView,
 } from "./outreach";
-import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE } from "./outreach-parts";
+import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE, type AcceptMode } from "./outreach-parts";
 import { followOutreachAnswers, type OutreachPausedIds, type OutreachStagedIds } from "./settings-forms/outreach";
 import { clearActionConfirms, clearActionErrors, createAction, type ActionRun } from "./settings-kit/actions";
 import { createActionPart } from "./settings-kit/action-part";
@@ -51,8 +56,46 @@ export const failed = (a: Extract<RouteAnswer<unknown>, { ok: false }>): SaveOut
 const which = (id?: string) => (id ? `?sender=${encodeURIComponent(id)}` : "");
 const isoNow = () => new Date().toISOString();
 
-/** A binding over the same part that adds the screen's own reason to be off (e.g. All peers disables every peer switch). */
-export const offWhen = (p: PartBinding<boolean>, off: () => boolean): PartBinding<boolean> => ({ ...p, disabled: () => p.disabled() ?? (off() ? "" : null) });
+/** The field "Accept sends from" and its peers' switches edit whole. */
+type AcceptField = Pick<FieldBinding<unknown>, "value" | "saved" | "pick">;
+const namedPeers = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0;
+
+/** "These peers" is picked with no peer on yet: the page holds it, over the draft it was picked on. */
+export const acceptIsHeld = (field: AcceptField): boolean => acceptHeld() !== null && acceptHeld() === JSON.stringify(field.value());
+
+/**
+ * "Accept sends from" as the page shows it. These peers brings back the peers that were on before another choice was
+ * picked, unless a save came between; with none to bring back it is held here and leaves the draft as it was.
+ */
+export const acceptModeOf = (mode: PartBinding<AcceptMode>, field: AcceptField): PartBinding<AcceptMode> => ({
+  ...mode,
+  value: () => (acceptIsHeld(field) ? "some" : mode.value()),
+  pick: (v) => {
+    const now = field.value();
+    const saved = JSON.stringify(field.saved());
+    if (v !== "some") {
+      if (namedPeers(now)) setAcceptBefore({ peers: now, saved });
+      setAcceptHeld(null);
+      mode.pick(v);
+      return;
+    }
+    if (namedPeers(now)) return;
+    const before = acceptBefore();
+    if (before?.saved === saved) field.pick(before.peers);
+    else setAcceptHeld(JSON.stringify(now));
+  },
+});
+
+/** One peer's switch under These peers: the last one turned off keeps the switches there, held as above. */
+export const acceptPeerOf = (peer: PartBinding<boolean>, field: AcceptField): PartBinding<boolean> => ({
+  ...peer,
+  pick: (on) => {
+    peer.pick(on);
+    const next = field.value();
+    setAcceptBefore(null);
+    setAcceptHeld(Array.isArray(next) && next.length === 0 ? JSON.stringify(next) : null);
+  },
+});
 
 /** A plain object (not an array): what a composite field's unknown value is narrowed through. */
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -93,6 +136,9 @@ export function clearNumberVisit(): void {
 /** The screen opens: forget the last visit's managed number, its answer and every per-number state, as today's unmounting did. */
 export function openOutreach(): void {
   setManaged(null);
+  setFoldedSender(null);
+  setAcceptHeld(null);
+  setAcceptBefore(null);
   setAdding(false);
   localText.setNewName("");
   localText.setNewSocket("");
@@ -104,6 +150,9 @@ export function openOutreach(): void {
 /** The screen closes: forget the managed number, the last answer and the per-number state; the next open reads the default afresh. */
 export function closeOutreach(): void {
   setManaged(null);
+  setFoldedSender(null);
+  setAcceptHeld(null);
+  setAcceptBefore(null);
   setAdding(false);
   localText.setNewName("");
   localText.setNewSocket("");
@@ -131,7 +180,8 @@ export interface OutreachScreen {
   draftNumbers(): LocalNumber[];
   draftLabels(): Record<string, string>;
   labelFor(id: string): string;
-  entries(): (SenderEntry & { unsaved?: true })[];
+  /** `unsaved`: added here, not saved yet; `unread`: saved, but the list that says its state isn't read. */
+  entries(): (SenderEntry & { unsaved?: true; unread?: true })[];
   waits(): string | null;
   problemText(): string | null;
   problemMark(): string | undefined;
@@ -195,14 +245,16 @@ export function createOutreachScreen(forms: readonly FormStatus[], t: Transport 
   };
   const labelFor = (id: string): string => draftLabels()[id]?.trim() || baseLabel(id, info()?.peers ?? []);
 
-  const entries = (): (SenderEntry & { unsaved?: true })[] => {
+  const entries = (): (SenderEntry & { unsaved?: true; unread?: true })[] => {
     const st = outreachSenders();
     const listed = st.error ? [] : st.list;
     const nums = draftNumbers();
     const kept = listed.filter((e) => !e.id.startsWith("local:") || nums.some((n) => `local:${n.id}` === e.id));
+    const saved: unknown = staged.field("outreach.numbers").saved();
+    const isSaved = (n: LocalNumber): boolean => isLocalNumberList(saved) && saved.some((x) => x.id === n.id && x.socket === n.socket);
     const added = nums
       .filter((n) => !kept.some((e) => e.id === `local:${n.id}`))
-      .map((n) => ({ id: `local:${n.id}`, where: "local" as const, socket: n.socket, label: n.id, status: { state: "unreachable" as const }, chosen: false, unsaved: true as const }));
+      .map((n) => ({ id: `local:${n.id}`, where: "local" as const, socket: n.socket, label: n.id, status: { state: "unreachable" as const }, chosen: false, ...(isSaved(n) ? { unread: true as const } : { unsaved: true as const }) }));
     const firstPeer = kept.findIndex((e) => e.where === "peer");
     return firstPeer < 0 ? [...kept, ...added] : [...kept.slice(0, firstPeer), ...added, ...kept.slice(firstPeer)];
   };

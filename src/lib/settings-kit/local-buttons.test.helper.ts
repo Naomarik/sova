@@ -297,7 +297,6 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     name: "Cancel Naming",
     why: "closes the naming form; saves nothing",
   },
-  { file: "src/components/OutreachSettings.tsx", name: "Manage", why: "selects a sender to inspect; changes only the page, never the draft (OUT-012)" },
   { file: "src/components/OutreachSettings.tsx", name: "Remove Unsaved Number", why: "drops an unsaved added number from the draft; changes only the draft (OUT-013)" },
   { file: "src/components/OutreachSettings.tsx", name: "Add a Number", why: "opens the inline add form; changes only the page (OUT-017)" },
   { file: "src/components/OutreachSettings.tsx", name: "Add Number", why: "stages a valid name and socket into the numbers draft; changes only the draft (OUT-021)" },

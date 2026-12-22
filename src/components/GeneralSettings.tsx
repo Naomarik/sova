@@ -165,7 +165,7 @@ export const generalUiSetters = {
 
 /**
  * Lists the releases this copy can install (POST /api/updates/releases), once: while it runs the Release row says so,
- * and a failure is said there and not asked again by itself until the next visit.
+ * and a failure is said there and not asked again by itself, only when a source is picked again or on the next visit.
  */
 export async function listReleases(t: Transport): Promise<void> {
   if (listing() || listError() !== null) return;
@@ -309,6 +309,8 @@ export function UpdatesEditor(p: EditorProps<"general.update-source" | "general.
   const pickSource = (key: string): void => {
     if (key === kind()) return;
     field.pick((key === "branch" ? { kind: "branch", branch: "" } : key === "release" ? { kind: "release", tag: "" } : { kind: key }) as never);
+    // A new pick asks for the releases again. After the pick: cleared before it, leaving a refused list would ask too.
+    setListError(null);
   };
   const releaseCopy = {
     choicesFrom: "release-choices",
@@ -1316,6 +1318,10 @@ export function GeneralPanel() {
   onMount(() => {
     const stop = openGeneral();
     onCleanup(stop);
+  });
+  // Any list that arrives (Check Now brings one) ends the last refusal.
+  createEffect(() => {
+    if (updatesState()?.releases) setListError(null);
   });
   createEffect(() => {
     if (!updatesForm.loaded()) return;

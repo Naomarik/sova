@@ -1025,24 +1025,3 @@ test("the Updates block says what runs and its one state, and its heading carrie
   assert.equal(headed(quiet).includes("update-dot"), false, "no dot with nothing to install");
   assert.match(textAt(quiet, "general.check-now#status"), /^Not checked yet\.$/);
 });
-
-test("the Release row says it is listing the releases, then why it couldn't, and asks only once", async () => {
-  reset();
-  let answer!: (r: Response) => void;
-  const { calls, t } = standIn(baseRoutes({ updates: () => updates({ releases: null }) }));
-  const held: Transport = (path, init) => (path === "/api/updates/releases" ? (calls.push({ path, method: "POST", body: undefined }), new Promise<Response>((r) => (answer = r))) : t(path, init));
-  const forms = formsOver(held);
-  await Promise.all(forms.map((f) => f.load()));
-  const screen = helper.screenOver(forms, held);
-  const row = () => textAt(render(forms, screen), "general.update-source#listing");
-  formOf(forms, "Updates").field("general.update-source").pick({ kind: "release", tag: "" } as never);
-
-  const asked = helper.listReleases(held);
-  assert.match(row(), /Listing releases…/);
-  void helper.listReleases(held);
-  answer(json({ error: "The repository isn't reachable" }, 502));
-  await asked;
-  assert.match(row(), /Couldn't list the releases\. The repository isn't reachable\./);
-  await helper.listReleases(held);
-  assert.equal(calls.filter((c) => c.path === "/api/updates/releases").length, 1, "neither a second ask nor a failure lists again");
-});

@@ -725,8 +725,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
   .settings-foot-edit { order: 2; }
   .settings-foot-edit:first-of-type { margin-left: auto; }
 }
-/* A section heading's own action (Reset to Defaults), and the hint that goes with it. */
-.settings-head-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .settings-modal .settings-tabs { overflow-y: auto; position: relative; }
 @media (max-width: 767px) {
   /* Folded, the modal is a sheet pinned to the bottom edge and base.css caps it at 85dvh. Same
@@ -802,8 +800,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .outreach-control > .field-hint { flex: 1 1 16rem; min-width: 0; }
 .outreach-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Settings → Outreach's senders (§app.outreach/sender-list) and Link a Phone (§app.outreach/sender-link). */
-.outreach-settings fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
-.outreach-settings fieldset.field > legend { padding: 0; margin-bottom: var(--space-1); }
 .sender-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
 .sender-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sender-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -1246,7 +1242,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
   .setup-slash-desc { display: none; }
   .setup-toggle .approval-switch-word { display: none; }
 }
-.profile-warn { color: var(--status-warn, var(--color-ink-2)); }
 /* A new session's worktrees line under the footnote (§chat.transcript/empty-worktrees): plain status. */
 .empty-worktrees-line { margin: var(--space-2) 0 0; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 /* The project page's Remove Anyway listing: each folder in mono on its own line, its reason under it. */
@@ -1320,25 +1315,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 }
 .profile-shelf-name { font-weight: var(--fw-medium); color: var(--color-ink); }
 .profile-shelf-project { color: var(--color-ink-muted); }
-/* Settings → Profiles. */
-.profiles-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; }
-.profiles-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: var(--stroke-thin) solid var(--color-border);
-}
-.profiles-row-main { display: flex; flex-direction: column; min-width: 0; }
-.profiles-row-name { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.profiles-row-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
-.profiles-row-file { overflow-wrap: anywhere; }
-.profiles-row-ask { font-size: var(--fs-caption); color: var(--status-warn); }
-.profiles-row-error { font-size: var(--fs-caption); color: var(--status-error); overflow-wrap: anywhere; }
-.profiles-row-problem > .icon { color: var(--status-error); }
-.profiles-group-head { margin: var(--space-4) 0 var(--space-1); }
-@media (max-width: 640px) { .profiles-row { grid-template-columns: auto 1fr; } .profiles-row-actions { grid-column: 1 / -1; justify-content: flex-start; } }
 .session-sender a { max-width: 48ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-sender { max-width: 100%; min-width: 0; }
 .session-sender > span { min-width: 0; white-space: nowrap; }
@@ -1377,7 +1353,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .sender-row { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--space-3); row-gap: var(--space-1); }
 .sender-row > .public-links-choice { flex: 1 1 14rem; min-width: 0; }
 .sender-row > .settings-field { flex-basis: 100%; }
-.sender-row-manage { flex: none; }
 .sender-row-default { font-size: var(--fs-caption); color: var(--color-ink-2); }
 .sender-manage { display: flex; flex-direction: column; gap: var(--space-2); }
 .sender-manage-head { margin: 0; font-size: var(--fs-body); font-weight: 600; }

@@ -1272,13 +1272,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   padding-top: var(--space-4);
   border-top: var(--stroke-thin) solid var(--color-border);
 }
-.settings-type-title {
-  margin: 0;
-  font-size: var(--fs-heading-s);
-  line-height: var(--lh-heading-s);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-heading-s);
-}
 
 .settings-type-preview {
   display: flex;
@@ -1316,24 +1309,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
    isn't. ------------------------------------------------ */
 
 .settings-delegate { display: flex; flex-direction: column; gap: var(--space-4); }
-.settings-delegate-profile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-4) 0 0;
-  border: 0;
-  border-top: var(--stroke-thin) solid var(--color-border);
-  min-width: 0;
-}
-.settings-delegate-legend {
-  float: left; /* keeps the legend inside the flex flow instead of on the border */
-  width: 100%;
-  padding: 0;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  color: var(--color-ink);
-}
 .settings-delegate-slot { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .settings-delegate-slot-label { font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
 /* Backend fits "Claude Code" with its caret; the model id takes what the row leaves. */
@@ -7200,42 +7175,10 @@ a.subagent-row { text-decoration: none; }
 .decisions-key { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .decisions-key > .field { flex: 1; min-width: 12rem; }
 
-/* Settings → Accounts (§app.claude-logins): this device's Claude logins, in order. */
-.accounts-logins { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.accounts-login { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
-.accounts-login-text { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; }
-.accounts-login-name { color: var(--color-ink); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
-.accounts-login-fact { font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.accounts-login-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-login-toggle { gap: var(--space-2); }
-/* One block per account (§app.claude-logins/device-order): the account's head (email, plan, how
-   many logins share its quota, Up / Down for the account), then its logins as compact sub-rows
-   divided by hairlines instead of boxes of their own. */
-.accounts-accounts { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.accounts-account { border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-2) var(--space-3); }
-.accounts-account-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-bottom: var(--space-2); }
-.accounts-account-name { color: var(--color-ink); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
-.accounts-account-logins { list-style: none; margin: 0; padding: 0; }
-.accounts-account-logins .accounts-login { border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: none; padding: var(--space-2) 0; }
-.accounts-login-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
-.accounts-rename { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-rename .input { flex: 1 1 12rem; min-width: 0; }
-/* The pool (mesh on): the keeper choice, each row's holder + standing chips, its pin, and this
-   device's own login under its own heading. */
-.accounts-keeper { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); }
-.accounts-keeper-field { max-width: 22rem; }
-.accounts-keeper .field-hint { margin: 0; }
-.accounts-login-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 /* Mesh page: the Claude login a host holds, on its meta line; it opens Settings → Accounts. */
 .mesh-login-link { display: inline-block; max-width: 100%; min-height: var(--tap-min); margin: calc((var(--tap-min) - 1.45em) / -2) 0; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; line-height: var(--tap-min); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; cursor: pointer; }
 .mesh-login-link:hover { text-decoration: underline; }
 .mesh-login-link:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
-.accounts-own-title { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
-.accounts-flow { display: flex; flex-direction: column; gap: var(--space-3); }
-.accounts-flow-url { margin: 0; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-/* The OpenAI sign-in's short code (§app.openai-login/sign-in): read aloud, typed on another device. */
-.accounts-flow-code { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: 0.08em; color: var(--color-ink); }
-.accounts-flow-url a { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-caption); }
 
 /* The Session tab's two actions (Move into group, Archive) at the right end of the Path heading
    row: small icon squares, each named by its aria-label and title. The square is the small

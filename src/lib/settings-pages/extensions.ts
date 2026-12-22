@@ -65,6 +65,7 @@ export const PAGE = {
     {
       id: "installed",
       title: "Installed extensions",
+      end: "add-button",
       items: [
         {
           view: "installed-top",

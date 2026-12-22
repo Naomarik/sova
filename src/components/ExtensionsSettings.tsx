@@ -54,26 +54,6 @@ function StateChip(props: { state: ExtensionRow["state"] }) {
   );
 }
 
-/** What a row offers beside its switch, in its order, and which one is emphasised (rulings: the one that fixes the state). */
-const emphasised = (state: ExtensionRow["state"]): string | null => {
-  switch (state) {
-    case "not-usable":
-    case "off":
-      return "remove";
-    case "folder-not-found":
-      return "choose-folder";
-    case "needs-newer":
-      return "updates";
-    case "waiting":
-    case "changed":
-      return "review";
-    case "stopped":
-      return "start";
-    default:
-      return null;
-  }
-};
-
 /** One installed extension card (EXT-046…EXT-071): its name and folder, state, two switches, toolbar and confirm. */
 function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; part: EditorProps<"extensions.installed" | "extensions.link-trust">["part"]; field: FieldBinding<unknown[]> }) {
   const r = () => props.row;
@@ -83,14 +63,12 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
   const describedBy = () => readingId(props.field) || undefined;
   const folder = () => tildePath(r().folder ?? "", props.home);
 
-  const actionClass = (name: string) =>
-    `exts-action${emphasised(r().state) === name && name !== "remove" ? " exts-action--primary" : ""}${name === "remove" ? " exts-action--destructive" : ""}`;
   const busy = () => reading() || ui().busy === true;
 
   return (
     <article class="exts-card" data-item="extensions.installed#row" aria-label={r().title}>
-      <div class="exts-card-top">
-        <div class="exts-card-id">
+      <div class="exts-card-head">
+        <div class="set-row-text">
           <p class="exts-card-name">
             <span>{r().title}</span>
             <StateChip state={r().state} />
@@ -101,20 +79,21 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
               <CopyButton label="Copy Path" text={() => r().folder ?? ""} onCopy={(t) => copyText(t, "Path copied.")} />
             </p>
           </Show>
+          <Show when={r().line}>
+            <p class={r().state === "not-usable" || r().state === "stopped" || r().state === "folder-not-found" ? "field-error" : "field-hint"} data-item="extensions.installed#status">
+              {r().line}
+            </p>
+          </Show>
         </div>
+        {/* Its label ("Turn on {title}") is for screen readers: the row already names the extension. */}
+        <Show when={r().on !== undefined && !props.through}>
+          <div class="set-row-control exts-card-on" data-item="extensions.installed">
+            <SwitchRow field={props.part("extensions.installed", onPart(r()))} />
+          </div>
+        </Show>
       </div>
-      <Show when={r().line}>
-        <p class={r().state === "not-usable" || r().state === "stopped" || r().state === "folder-not-found" ? "field-error exts-card-status" : "field-hint exts-card-status"} data-item="extensions.installed#status">
-          {r().line}
-        </p>
-      </Show>
-      <Show when={r().on !== undefined && !props.through}>
-        <div class="exts-card-switch" data-item="extensions.installed">
-          <SwitchRow field={props.part("extensions.installed", onPart(r()))} />
-        </div>
-      </Show>
       <Show when={r().linkTrust !== undefined && !props.through}>
-        <div class="exts-card-switch" data-item="extensions.link-trust">
+        <div class="exts-card-trust" data-item="extensions.link-trust">
           <SwitchRow
             field={props.part("extensions.link-trust", trustPart(r()))}
             copy={{ hint: "It may then add or widen links to other computers, full access included, with no dialog." }}
@@ -122,55 +101,39 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         </div>
       </Show>
       <Show when={!props.through && rowActions(r().state, r()).length}>
-        <div class="exts-actions item-bar">
+        <div class="set-actions">
           <For each={rowActions(r().state, r())}>
             {(a) => (
-              <>
-                <Show when={a === "review"}>
-                  <div class={actionClass("review")}>
-                    <ButtonRow action={props.source.reviewButton(r())} />
-                  </div>
-                </Show>
-                <Show when={a === "start"}>
-                  <div class={actionClass("start")}>
-                    <ButtonRow action={props.source.startButton(r())} />
-                  </div>
-                </Show>
-                <Show when={a === "restart"}>
-                  <div class={actionClass("restart")}>
-                    <ButtonRow action={props.source.restartButton(r())} />
-                  </div>
-                </Show>
-                <Show when={a === "log"}>
-                  <div class="exts-action exts-action--ghost">
-                    <ButtonRow action={props.source.logButton(r())} />
-                  </div>
-                </Show>
-                <Show when={a === "choose-folder"}>
-                  <div class={actionClass("choose-folder")}>
-                    <ButtonRow action={props.source.chooseFolderButton(r())} />
-                  </div>
-                </Show>
-                <Show when={a === "updates"}>
-                  <div class={actionClass("updates")}>
-                    <ButtonRow action={props.source.updatesButton(r())} />
-                  </div>
-                </Show>
-                <Show when={a === "remove"}>
-                  <div class={actionClass("remove")}>
-                    <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} />
-                  </div>
-                </Show>
-              </>
+              <Switch>
+                <Match when={a === "review"}>
+                  <ButtonRow action={props.source.reviewButton(r())} size="sm" />
+                </Match>
+                <Match when={a === "start"}>
+                  <ButtonRow action={props.source.startButton(r())} size="sm" />
+                </Match>
+                <Match when={a === "restart"}>
+                  <ButtonRow action={props.source.restartButton(r())} size="sm" />
+                </Match>
+                <Match when={a === "log"}>
+                  <ButtonRow action={props.source.logButton(r())} look="quiet" size="sm" />
+                </Match>
+                <Match when={a === "choose-folder"}>
+                  <ButtonRow action={props.source.chooseFolderButton(r())} size="sm" />
+                </Match>
+                <Match when={a === "updates"}>
+                  <ButtonRow action={props.source.updatesButton(r())} size="sm" />
+                </Match>
+                <Match when={a === "remove"}>
+                  <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} look="quiet" size="sm" />
+                </Match>
+              </Switch>
             )}
           </For>
         </div>
       </Show>
       <Show when={!props.through && ui().confirm}>
-        <div class="confirm exts-confirm" role="group" aria-label={`Remove ${r().title}`}>
-          <p class="mcp-line" data-item="extensions.remove#confirm">
-            {removeQuestion(r().title)}
-          </p>
+        <div class="confirm" role="group" aria-label={`Remove ${r().title}`}>
+          <p data-item="extensions.remove#confirm">{removeQuestion(r().title)}</p>
           <ConfirmOptions
             id="extensions.remove"
             options={ui().confirmOptions ?? []}
@@ -178,28 +141,24 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
             onChange={(opt, on) => props.source.setConfirmOption(key(), opt, on)}
             disabled={busy()}
           />
-          <div class="button-row exts-confirm-actions">
-            <div class="exts-action exts-action--destructive">
-              <ButtonRow action={props.source.confirmRemoveButton(key())} name={`Remove ${r().title}`} />
-            </div>
-            <button type="button" class="button button-sm button-ghost" data-local="Keep" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
+          <div class="confirm-actions">
+            <ButtonRow action={props.source.confirmRemoveButton(key())} name={`Remove ${r().title}`} look="destructive" />
+            <button type="button" class="button button-ghost" data-local="Keep" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
               Keep
             </button>
           </div>
         </div>
       </Show>
       <Show when={ui().log !== null && ui().log !== undefined}>
-        <div class="exts-log-box">
-          <Show when={ui().log!.length} fallback={<p class="field-hint" data-item="extensions.installed#log-empty">Nothing in its log yet.</p>}>
-            <pre class="exts-log text-mono" tabindex="0" aria-label={`Log for ${r().title}`}>
-              {ui().log!.join("\n")}
-            </pre>
-          </Show>
-        </div>
+        <Show when={ui().log!.length} fallback={<p class="field-hint" data-item="extensions.installed#log-empty">Nothing in its log yet.</p>}>
+          <pre class="exts-log" tabindex="0" aria-label={`Log for ${r().title}`}>
+            {ui().log!.join("\n")}
+          </pre>
+        </Show>
       </Show>
       <Show when={ui().error}>
         {(message) => (
-          <p class="field-error exts-card-status" role="alert" data-item="extensions.installed#action-failed">
+          <p class="field-error" role="alert" data-item="extensions.installed#action-failed">
             {sentence(message())}
           </p>
         )}
@@ -215,7 +174,7 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
   const inspect = () => at().inspect ?? null;
   return (
     <section
-      class="exts-flow exts-folder-flow"
+      class="exts-flow"
       role="group"
       aria-label={EXT_PICK_TITLE}
       tabindex="-1"
@@ -228,65 +187,67 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
         }
       }}
     >
-      <h3 class="sec-title">{EXT_PICK_TITLE}</h3>
-      <p class="field-hint">{EXT_PICK_HINT}</p>
-      <Show
-        when={browsing()}
-        fallback={
-          <div class="stack-2">
-            <p class="field-hint" data-item="extensions.add#folder-nav">
-              <span class="text-mono">{tildePath(at().picked ?? "", homeOf(props.source))}</span>
-            </p>
-            <div>
-              <button
-                type="button"
-                class="button button-sm"
-                data-local="Choose Another Folder"
-                data-item="extensions.add#another-folder"
-                onClick={() => props.source.pickAnotherFolder()}
-              >
-                Choose Another Folder
-              </button>
+      <div class="sec-head">
+        <h3 class="sec-title">{EXT_PICK_TITLE}</h3>
+      </div>
+      <p class="sec-lead">{EXT_PICK_HINT}</p>
+      <div class="set-stack">
+        <Show
+          when={browsing()}
+          fallback={
+            <div class="exts-picked">
+              <p data-item="extensions.add#folder-nav">
+                <span class="text-mono">{tildePath(at().picked ?? "", homeOf(props.source))}</span>
+              </p>
+              <div class="set-actions">
+                <button
+                  type="button"
+                  class="button button-sm"
+                  data-local="Choose Another Folder"
+                  data-item="extensions.add#another-folder"
+                  onClick={() => props.source.pickAnotherFolder()}
+                >
+                  Choose Another Folder
+                </button>
+              </div>
             </div>
-          </div>
-        }
-      >
-        <div data-item="extensions.add#folder">
-          <div data-item="extensions.add#folder-nav">
-            <div data-item="extensions.add#folder-loading">
-              <div data-item="extensions.add#folder-nav-keys">
-                <FolderPicker
-                  start={at().picked ?? ""}
-                  recents={[]}
-                  mark="extensions.add#folder-loading"
-                  onPick={(path) => void props.source.inspectFolder(path)}
-                  onClose={() => props.source.closePicker()}
-                />
+          }
+        >
+          <div data-item="extensions.add#folder">
+            <div data-item="extensions.add#folder-nav">
+              <div data-item="extensions.add#folder-loading">
+                <div data-item="extensions.add#folder-nav-keys">
+                  <FolderPicker
+                    start={at().picked ?? ""}
+                    recents={[]}
+                    mark="extensions.add#folder-loading"
+                    onPick={(path) => void props.source.inspectFolder(path)}
+                    onClose={() => props.source.closePicker()}
+                  />
+                </div>
               </div>
             </div>
           </div>
+        </Show>
+        <div aria-live="polite">
+          <Switch>
+            <Match when={inspect()?.state === "ok"}>
+              <p class="field-hint" data-item="extensions.add#found">
+                {found((inspect() as { state: "ok"; review: ExtensionReview }).review.title)}
+              </p>
+            </Match>
+            <Match when={inspect()?.state === "error"}>
+              <p class="field-error" data-item="extensions.add#not-usable">
+                {(inspect() as { state: "error"; reason: string }).reason}
+              </p>
+            </Match>
+          </Switch>
         </div>
-      </Show>
-      <div aria-live="polite">
-        <Switch>
-          <Match when={inspect()?.state === "ok"}>
-            <p class="field-hint" data-item="extensions.add#found">
-              {found((inspect() as { state: "ok"; review: ExtensionReview }).review.title)}
-            </p>
-          </Match>
-          <Match when={inspect()?.state === "error"}>
-            <p class="field-error" data-item="extensions.add#not-usable">
-              {(inspect() as { state: "error"; reason: string }).reason}
-            </p>
-          </Match>
-        </Switch>
-      </div>
-      <div class="confirm-actions">
-        <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
-          Cancel
-        </button>
-        <div class="exts-action exts-action--primary">
-          <ButtonRow action={props.source.folderReviewButton} />
+        <div class="set-actions">
+          <ButtonRow action={props.source.folderReviewButton} look="primary" />
+          <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
+            Cancel
+          </button>
         </div>
       </div>
     </section>
@@ -313,7 +274,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
   const confirmMark = () => (at().mode === "approve" ? "extensions.approve#confirm" : at().mode === "folder" ? "extensions.choose-folder#confirm" : "extensions.add#confirm");
   return (
     <section
-      class="exts-flow exts-review"
+      class="exts-flow"
       role="group"
       aria-label={heading()}
       tabindex="-1"
@@ -326,136 +287,144 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
         }
       }}
     >
-      <h3 class="sec-title" data-item={confirmMark()}>
-        {heading()}
-      </h3>
+      <div class="sec-head">
+        <h3 class="sec-title" data-item={confirmMark()}>
+          {heading()}
+        </h3>
+      </div>
       <Show when={at().changed}>
-        <p class="field-hint" data-item="extensions.approve#changed">
+        <p class="sec-lead" data-item="extensions.approve#changed">
           {EXT_CHANGED_LEAD}
         </p>
       </Show>
-      <div data-item="extensions.approve#description">
-        <Show when={r().description}>
-          <p class="mcp-line">{r().description}</p>
-        </Show>
-        <dl class="exts-review">
-          <Show when={r().folder}>
-            {(f) => (
-              <AskRow part="folder" term="Folder">
-                <span class="text-mono">{tildePath(f(), homeOf(props.source))}</span>
+      <div class="set-stack">
+        <div class="set-stack" data-item="extensions.approve#description">
+          <Show when={r().description}>
+            <p>{r().description}</p>
+          </Show>
+          <dl class="set-list exts-asks">
+            <Show when={r().folder}>
+              {(f) => (
+                <AskRow part="folder" term="Folder">
+                  <span class="text-mono">{tildePath(f(), homeOf(props.source))}</span>
+                </AskRow>
+              )}
+            </Show>
+            <Show when={a().program}>
+              {(p) => (
+                <AskRow part="runs" term="It runs">
+                  <span class="text-mono">{runsLine(p())}</span>
+                </AskRow>
+              )}
+            </Show>
+            <Show when={a().page}>
+              <AskRow part="page" term="Its page">
+                {EXT_PAGE_LINE}
               </AskRow>
-            )}
-          </Show>
-          <Show when={a().program}>
-            {(p) => (
-              <AskRow part="runs" term="It runs">
-                <span class="text-mono">{runsLine(p())}</span>
+            </Show>
+            <Show when={a().key}>
+              <AskRow part="key" term="Its key">
+                {EXT_KEY_LINE}
               </AskRow>
-            )}
-          </Show>
-          <Show when={a().page}>
-            <AskRow part="page" term="Its page">
-              {EXT_PAGE_LINE}
-            </AskRow>
-          </Show>
-          <Show when={a().key}>
-            <AskRow part="key" term="Its key">
-              {EXT_KEY_LINE}
-            </AskRow>
-          </Show>
-          <Show when={a().cards?.length}>
-            <AskRow part="cards" term="Cards">
-              {a().cards!.join(", ")}
-            </AskRow>
-          </Show>
-          <Show when={a().drawings?.length}>
-            <AskRow part="drawings" term="Drawings">
-              {a().drawings!.join(", ")}
-            </AskRow>
-          </Show>
-          <Show when={a().commands?.length}>
-            <AskRow part="commands" term="Commands">
-              {a().commands!.join(", ")}
-            </AskRow>
-          </Show>
-          <Show when={a().overseer?.length}>
-            <AskRow part="overseer" term="Overseer">
-              {a().overseer!.join(", ")}
-            </AskRow>
-          </Show>
-          <Show when={places().length}>
-            <AskRow part="places" term="Places">
-              <For each={places()}>{(l) => <span class="exts-place-line">{l}</span>}</For>
-            </AskRow>
-          </Show>
-          <Show when={a().readsChats}>
-            <AskRow part="chats" term="Chats">
-              {EXT_READS_CHATS}
-            </AskRow>
-          </Show>
-          <Show when={a().records?.includes("senders")}>
-            <AskRow part="records" term="Records">
-              {EXT_RECORDS_SENDERS}
-            </AskRow>
-          </Show>
-          <Show when={r().needs}>
-            {(needs) => (
-              <AskRow part="rules" term="Rules">
-                {rulesLine(needs(), r().has)}
+            </Show>
+            <Show when={a().cards?.length}>
+              <AskRow part="cards" term="Cards">
+                {a().cards!.join(", ")}
               </AskRow>
-            )}
-          </Show>
-          <Show when={r().leftOut.length}>
-            <AskRow part="left-out" term="Left out">
-              <For each={r().leftOut}>{(l) => <span class="exts-left-out">{l}</span>}</For>
-            </AskRow>
-          </Show>
-        </dl>
-      </div>
-      <Show when={r().noServiceManager}>
-        <p class="field-hint" data-item="extensions.approve#no-service-manager">
-          {EXT_NO_MANAGER}
-        </p>
-      </Show>
-      <p class="mcp-line">{EXT_TRUST}</p>
-      <Show when={props.source.flowError()}>
-        {(message) => (
-          <p class="field-error" role="alert" data-item="extensions.approve#failed">
-            {message()}
+            </Show>
+            <Show when={a().drawings?.length}>
+              <AskRow part="drawings" term="Drawings">
+                {a().drawings!.join(", ")}
+              </AskRow>
+            </Show>
+            <Show when={a().commands?.length}>
+              <AskRow part="commands" term="Commands">
+                {a().commands!.join(", ")}
+              </AskRow>
+            </Show>
+            <Show when={a().overseer?.length}>
+              <AskRow part="overseer" term="Overseer">
+                {a().overseer!.join(", ")}
+              </AskRow>
+            </Show>
+            <Show when={places().length}>
+              <AskRow part="places" term="Places">
+                <For each={places()}>{(l) => <span class="exts-place-line">{l}</span>}</For>
+              </AskRow>
+            </Show>
+            <Show when={a().readsChats}>
+              <AskRow part="chats" term="Chats">
+                {EXT_READS_CHATS}
+              </AskRow>
+            </Show>
+            <Show when={a().records?.includes("senders")}>
+              <AskRow part="records" term="Records">
+                {EXT_RECORDS_SENDERS}
+              </AskRow>
+            </Show>
+            <Show when={r().needs}>
+              {(needs) => (
+                <AskRow part="rules" term="Rules">
+                  {rulesLine(needs(), r().has)}
+                </AskRow>
+              )}
+            </Show>
+            <Show when={r().leftOut.length}>
+              <AskRow part="left-out" term="Left out">
+                <For each={r().leftOut}>{(l) => <span class="exts-left-out">{l}</span>}</For>
+              </AskRow>
+            </Show>
+          </dl>
+        </div>
+        <Show when={r().noServiceManager}>
+          <p class="field-hint" data-item="extensions.approve#no-service-manager">
+            {EXT_NO_MANAGER}
           </p>
-        )}
-      </Show>
-      <div class="confirm-actions">
-        <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.approve#cancel" onClick={() => props.source.closeAdd()}>
-          Cancel
-        </button>
-        <Show when={at().mode === "install"} fallback={<div class="exts-action exts-action--primary"><ButtonRow action={props.source.approveButton} /></div>}>
-          <div class="exts-action exts-action--primary">
-            <ButtonRow action={props.source.installButton} />
-          </div>
         </Show>
+        <p>{EXT_TRUST}</p>
+        <Show when={props.source.flowError()}>
+          {(message) => (
+            <p class="field-error" role="alert" data-item="extensions.approve#failed">
+              {message()}
+            </p>
+          )}
+        </Show>
+        <div class="set-actions">
+          <Show when={at().mode === "install"} fallback={<ButtonRow action={props.source.approveButton} look="primary" />}>
+            <ButtonRow action={props.source.installButton} look="primary" />
+          </Show>
+          <button type="button" class="button button-ghost" data-local="Cancel" data-item="extensions.approve#cancel" onClick={() => props.source.closeAdd()}>
+            Cancel
+          </button>
+        </div>
       </div>
     </section>
   );
 }
 
-/** The page's first section: Add Extension, and the inline add flow when it is open. */
+/** Add Extension, at the end of the installed list's head; away while its flow is open. */
+function AddButton(props: { source: ExtensionsViewSource }) {
+  return (
+    <Show when={props.source.add().step === "closed"}>
+      <div class="set-actions">
+        <ButtonRow action={props.source.addStart} />
+      </div>
+    </Show>
+  );
+}
+
+/** The page's first section: the inline add flow, nothing while it is closed. */
 function AddView(props: { source: ExtensionsViewSource }) {
   const add = () => props.source.add();
   return (
-    <div class="exts-add">
-      <Show when={add().step === "closed"}>
-        <div class="exts-add-head">
-          <ButtonRow action={props.source.addStart} />
-        </div>
-      </Show>
-      <Show when={add().step === "folder"}>
+    <Switch>
+      <Match when={add().step === "folder"}>
         <FolderStep source={props.source} />
-      </Show>
-      <Show when={add().step === "review"}>
+      </Match>
+      <Match when={add().step === "review"}>
         <ReviewStep source={props.source} />
-      </Show>
-    </div>
+      </Match>
+    </Switch>
   );
 }
 
@@ -463,7 +432,7 @@ function AddView(props: { source: ExtensionsViewSource }) {
 function InstalledTop(props: { source: ExtensionsViewSource }) {
   const info = () => props.source.answer();
   return (
-    <div class="exts-installed-top stack-2">
+    <div class="set-stack">
       <Show when={props.source.rowError()}>
         {(reason) => (
           <div data-item="extensions.add#review-failed">
@@ -479,9 +448,9 @@ function InstalledTop(props: { source: ExtensionsViewSource }) {
         )}
       </Show>
       <Show when={info() && info()!.rows.length === 0}>
-        <div class="empty" data-item="frame:extensions#empty">
-          <p class="empty-title">{EXT_NONE}</p>
-        </div>
+        <p class="set-empty" data-item="frame:extensions#empty">
+          {EXT_NONE}
+        </p>
       </Show>
       <Show when={info()?.rows.some((r) => r.hasCards)}>
         <p class="field-hint" data-item="extensions.installed#when-it-applies">
@@ -498,16 +467,22 @@ function OtherComputers(props: { source: ExtensionsViewSource }) {
   return (
     <Show when={others().length}>
       <div data-item="extensions.installed#other-computers">
-        <h3 class="sec-title">On Other Computers</h3>
-        <ul class="exts-others">
+        <div class="sec-head">
+          <h3 class="sec-title">On Other Computers</h3>
+        </div>
+        <ul class="set-list exts-others">
           <For each={others()}>
             {(o) => (
-              <li class="exts-other">
-                <span class="exts-card-name">{o.title}</span>
-                <Show when={o.from}>
-                  <span class="field-hint">From {o.from}</span>
-                </Show>
-                <Chip>Not Installed Here</Chip>
+              <li class="set-row set-row-short">
+                <span class="set-row-text">
+                  <span class="set-row-label">{o.title}</span>
+                  <Show when={o.from}>
+                    <span class="set-row-hint">From {o.from}</span>
+                  </Show>
+                </span>
+                <span class="set-row-control">
+                  <Chip>Not Installed Here</Chip>
+                </span>
               </li>
             )}
           </For>
@@ -526,16 +501,16 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"
   const homeOf = () => info()?.home ?? home();
   const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]);
   return (
-    <div class="exts-installed" role="group" data-item="extensions.installed" aria-labelledby="exts-installed-name" aria-busy={busy() ? "true" : undefined}>
+    <div role="group" data-item="extensions.installed" aria-labelledby="exts-installed-name" aria-busy={busy() ? "true" : undefined}>
       <span class="visually-hidden" id="exts-installed-name">Turn on</span>
-      <div class="exts-installed-inner" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
+      <div class="set-stack exts-installed-inner" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
         <span class="visually-hidden" id="exts-link-trust-name">Let it link computers without asking</span>
         <Show when={info()}>
           <Show when={rows().length}>
             <p class="exts-count" role="status">
               {countLine(rows())}
             </p>
-            <div class="exts-cards">
+            <div class="set-list">
               <For each={rows()}>{(row) => <Card source={props.source} row={row} home={homeOf()} through={info()?.through} part={p.part} field={field} />}</For>
             </div>
           </Show>
@@ -549,6 +524,7 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"
 export function makeExtensionsViews(source: ExtensionsViewSource): Readonly<Record<string, () => JSX.Element>> {
   return {
     add: () => <AddView source={source} />,
+    "add-button": () => <AddButton source={source} />,
     "installed-top": () => <InstalledTop source={source} />,
     "other-computers": () => <OtherComputers source={source} />,
   };

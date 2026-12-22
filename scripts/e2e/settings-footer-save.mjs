@@ -167,7 +167,7 @@ try {
     ["Overseer", dialog.locator('[data-item="frame:overseer#form"]')],
     ["Decisions", exclusions],
     ["Summaries", dialog.locator("#settings-summaries-summary-line-title")],
-    ["Memory", dialog.locator("#settings-memory-new-chats")],
+    ["Memory", dialog.locator("#settings-memory-summarizer")],
     ["Extensions", dialog.locator("#settings-extensions-add-extension")],
     ["MCP Servers", dialog.locator("#settings-mcp-servers-add-edit")],
     ["Search", dialog.locator("#settings-search-overall")],

@@ -8,25 +8,19 @@ const UNIICHAT_OUTSIDE_HINT =
 
 /**
  * Settings → Memory's page (shared/settings-kit/page.ts), as its brief places the inventory items
- * (settings-parallel/briefs/memory.md): New chats start on (the help), Summarizer (its Reset, the Primary and Fallback
- * model rows), Summary sizes (its Reset, the two sizes and the line that says when they apply), then the stored-in
+ * (settings-parallel/briefs/memory.md): Summarizer (its Reset, the Primary and Fallback model rows), Summary sizes (its
+ * Reset, the help that compares the two types, the two sizes and the line that says when they apply), then the stored-in
  * path. The headings, the intro and the hints are today's words (memory-help.ts; the sizes' labels as memory-ui.ts
  * reads them). J's sample sizes, unified reset and "The next summary uses these" lead are not used.
  *
- * Settled by RULINGS.md: MEM-004 keeps today's help shape (tabs with Left/Right) and the help opens in place; the
- * memory-type choice's heading is "New chats start on". Waiting on the declarations owner: `memory.new-chats-type` is
- * declared `setElsewhere` on this trunk, so the New chats start on row is not drawn yet; the help is.
+ * Settled by RULINGS.md: MEM-004 keeps today's help shape (tabs with Left/Right) and the help opens in place.
+ * `memory.new-chats-type` is declared `setElsewhere`, so it has no row and no heading of its own here.
  */
 export const PAGE = {
   screen: "memory",
   intro:
     "With memory on, a small model summarizes each message of the chat into lines the chat's model works from. Pick it, and a fallback for when it can't run. A change applies from each chat's next summary.",
   sections: [
-    {
-      id: "new-chats",
-      title: "New chats start on",
-      items: [{ view: "how-it-works", facts: ["memory.how-it-works"], parts: ["memory.how-it-works#open", "memory.how-it-works#keyboard"] }],
-    },
     {
       id: "summarizer",
       title: "Summarizer",
@@ -63,6 +57,7 @@ export const PAGE = {
       title: "Summary sizes",
       reset: { settings: ["memory.size-uniichat", "memory.size-zoomable"], label: "Reset to Defaults", part: "memory.size-uniichat#reset" },
       items: [
+        { view: "how-it-works", facts: ["memory.how-it-works"], parts: ["memory.how-it-works#open", "memory.how-it-works#keyboard"] },
         {
           row: "memory.size-uniichat",
           copy: {

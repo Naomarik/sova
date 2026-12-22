@@ -278,7 +278,8 @@
       "shared/protocol.ts",
       "src/lib/updates.ts",
       "src/lib/settings-forms-roundtrip.test.ts",
-      "server/updates/manager-hold.test.ts"
+      "server/updates/manager-hold.test.ts",
+      "src/lib/general-release-list.browser.test.ts"
     ],
     "agreed": {
       "by": "user",

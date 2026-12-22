@@ -36,12 +36,15 @@ grip, and the rail turns into one line above it, the screens' names with each gr
 inline (Personal, Models, Agents, Tools, Projects) and a rule where a group starts; that line scrolls
 sideways and the sheet never does, every tab a 44px target, and the active tab keeps its tint.
 Every button inside a screen's panel is at least 44px tall on a phone too.
-Inside the frame every screen wears design J's look: a radio is round with its
-words beside it, the chosen one a ring inside the accent; a choice card (a theme, a merge queue
+Inside the frame every screen lays its settings out the same way, the shared form layout
+(§design.forms/layout): one bordered list per run of values, labels at the left, controls ending on
+one line at the right, rows that open in place (§design.forms/opening-rows), and one panel for a
+state with something to do about it (§design.forms/status-panels). Keyboard's long list of keys is
+the dense form of it. A radio's words stand beside it (§design.forms/toggles); a choice card (a theme, a merge queue
 choice) has one even outline, the accent's when chosen, never a thicker edge on any side, and
 hovering it changes the outline, never a fill; a status chip shows a dot and its word.
 Where a screen already shows a file or folder path (its "Stored in" line, an extension's folder), a
-**Copy Path** button sits beside it; no screen shows a path only to offer one.
+**Copy Path** button follows it; no screen shows a path only to offer one.
 The head holds **Find a setting** (§app.settings-dialog/find) and, beside each screen's title, where its
 settings are kept and how they save (§app.settings-dialog/screen-head). Each screen loads when it is first
 opened (§app.settings-dialog/screen-loading), and a link can open a screen at one of its sections
@@ -80,9 +83,10 @@ the screen to it and puts focus on its heading; when the row is one declaration 
 a fact), the section scrolls the declaration's row into view and the row takes focus instead (General's Server,
 the Overseer's Limits, a profile's Spec writer). A section without a heading is a destination too when the destination
 is the section itself: opening its section address, or an item hit whose row is never drawn, scrolls to the section
-and focuses its first row (made focusable for the moment when it can't take focus; e.g. Alignment's reset block,
-Outreach's manage card); an untitled section adds no words of its own to search, only its items' existing words
-finding it. An item hit whose row is drawn scrolls to and focuses that row whatever kind of section holds it. A hit
+and focuses its first row (made focusable for the moment when it can't take focus; e.g. Alignment's reset block); an untitled section adds no words of its own to search, only its items' existing words
+finding it. An item hit whose row is drawn scrolls to and focuses that row whatever kind of section holds it. A hit on a
+button lands on the button itself, also one in a line of buttons or in a list's heading (Add Server, Add
+Extension); while the button is off, the box around it takes the focus. A hit
 whose row is never drawn gives up one second after the screen has drawn — its section in the panel, or, for a hit
 naming no section, its code and read landed — and lands on its section (its heading, or its first row when it has
 none), or on the screen's top and title when the hit names no section; a section that may still come is never given
@@ -182,7 +186,7 @@ the machine — no policy file, no server endpoint — which is the line between
 Models, where a switch is a rule every session obeys. Below, under the headings **Server · this
 machine** and **Updates · this machine**: this machine's server and its updates (§app/updates),
 the parts of General the server keeps. The panel's intro says so ("How this browser draws Sova.
-The settings above stay in this browser; another device keeps its own. The server and its updates,
+The first settings stay in this browser; another device keeps its own. The server and its updates,
 below, are this machine's."), because "settings" in a tool with a shared config
 file is otherwise an open question.
 
@@ -242,11 +246,11 @@ places is a count that disagrees in one of them.
   toast. Turning it off is open to any caller; turning it back on is the operator's own page only.
 - **Chats · this computer** — after Context files and skills, under its own heading: **Chat homes**,
   on by default, this computer's, saved at once outside every form (§app.chat-homes/switch; no
-  switch for compressing archived chats, which always happens), and the **Chats folder** row: the folder chats with
+  switch for compressing archived chats, which always happens), and the **Chats folder** panel: the folder chats with
   a home are in, a warning when it is missing or not known, and `Change…`, which moves every home to the folder
   you pick (§app.chat-homes/chats-folder). The move is an action that runs on its own confirm, not
   part of any form: Save Changes neither stages nor writes it. Fixed by the server's environment,
-  the row is read-only with the reason and has no `Change…`.
+  the panel is read-only with the reason and has no `Change…`.
 - **Agents' CPU · this computer** — after Chats and before Server · this machine,
   under its own heading: one switch, **Limit agents' CPU**, **off by default**, and when on, the box
   **Agents may use at most [N] of M cores** (§app.load-priority/ceiling). It is this computer's, kept
@@ -256,12 +260,14 @@ places is a count that disagrees in one of them.
 - **Server · this machine** — after the browser's settings and before Updates, under its own
   heading: when this server started, the branch and commit it runs, and **Restart Sova**, an action
   that runs at once after its inline confirm; a copy no service runs shows the block with no button
-  and says why (§app.updates/restart). It is not part of any form: Save Changes neither stages nor
+  and says why (§app.updates/restart). The Chats folder, Server and Updates are one panel each
+  (§design.forms/status-panels). It is not part of any form: Save Changes neither stages nor
   writes it.
 
-- **Updates · this machine** — last, under its own heading: what runs, the last check and what it
-  found, Check Now, Release Notes, the upgrade button and its progress (§app/updates), then **Update from**
-  (and its **Release**), **Check for updates automatically** and **Upgrade automatically**: the form
+- **Updates · this machine** — last, under its own heading: its panel says the last check and what it
+  found, with the upgrade button, Check Now, Release Notes and an upgrade's progress, and at its foot what runs
+  (§app/updates); then, one list, **Update from**
+  (and its **Release** or branch), **Check for updates automatically** and **Upgrade automatically**: the form
   **Updates**, staged and written by the dialog's Save Changes (§app.settings-dialog/save-bar);
   Check Now and the upgrade run at once.
 
@@ -314,8 +320,7 @@ column header is a word in a grid and not a label a screen reader can reach from
 A provider group head also carries the **At once** field after its switches, how many of that
 provider's requests may run at once on this device (§app.provider-limits/setting); model rows have none.
 
-A provider is a group head: its switches cover every model under it, and the model rows' own
-switches grey out while it is off — the provider already answered. Turning a provider off removes
+A provider is a group head: its switches stand on its row, open or closed, and cover every model under it, and while it is off its models' own switches grey out, a line under it saying why. Turning a provider off removes
 its models' own entries from that dimension: the provider covers them, and turning it back on
 returns every model allowed, which is what the list showed. `claude-code` is a provider of its own
 with no model rows: one switch over every Claude Code worker, its default model included, because
@@ -451,7 +456,7 @@ server with an agent dir of its own never reads or follows the user's file. The 
 applies to sessions started afterwards, here and in the terminal**, and the panel says so. A
 missing file, or one naming no usable summarizer, reads as the extension's built-in chain —
 pi `ollama-cloud/deepseek-v4.1-flash`, then Claude Code `claude-sonnet-5-6` (Sonnet 5.6) — and, while nothing is staged,
-the section heading says those are the built-in models, beside its Reset to Defaults.
+a line under the Primary row says "These are the built-in models."; Reset to Defaults is in the section's heading.
 
 - **Choices, not free text.** Model lists are Delegate's (`GET /api/settings/delegate/options`),
   without Antigravity models, which never take background jobs; the server refuses a save naming one
@@ -521,8 +526,8 @@ the sweep's next run.
   the draft under "Couldn't save the session title settings.", with the reason.
 - **The file.** Read tolerantly (a missing or broken file, or a field in it that doesn't parse,
   reads as that field's default), written whole and atomically on Save.
-- **Shorten long titles**, a one-shot at the end of the section, outside the saved form: a
-  secondary button, "Shorten Long Titles", with a line under it from a dry run of
+- **Shorten long titles**, a one-shot at the end of the section, outside the saved form: one row,
+  "Long titles", with the button "Shorten Long Titles" at its end and, under its name, a line from a dry run of
   `POST /api/sessions/shorten-titles` (§app.session-list/auto-titles): "{n} titles are longer
   than 36 characters." ("1 title is", "No title is longer than 36 characters." and the button
   disabled at 0), then "Renames automatic, Overseer and older titles with the saved models.
@@ -577,8 +582,8 @@ from each chat's next summary.
 
 ## §app.settings-dialog/themes — Themes
 
-The sixteenth tab. At its top, **Appearance** offers Light, Dark and Auto, three radios in one
-fieldset like Text size: Light always wears your light theme, Dark your dark theme, and Auto the
+The sixteenth tab. At its top, **Appearance** offers Light, Dark and Auto, three cards side by
+side (one under another on a narrow panel): Light always wears your light theme, Dark your dark theme, and Auto the
 light one while the device's system setting is light and the dark one while it is dark (no
 preference reads as dark), switching the moment that setting changes, with no reload. Below it,
 every theme the app can find — the ones shipped with it and the ones you dropped in yourself — is
@@ -673,7 +678,7 @@ part of it: switching themes keeps it, and it persists in `localStorage["sova:ty
 as catalogue ids (§design/ground-rules). **Use Theme Fonts** takes both picks off and is disabled while there are
 none; `?theme=default` takes them off too.
 
-**Text size**, under the two lists: Small, Medium and Large, three radios in one fieldset, Medium
+**Text size**, under the two lists: a list of Small, Medium and Large, Medium
 the default. It scales every size on the page over whichever theme is on, a theme's own sizes
 included, applies as you pick, and persists in `localStorage` under `sova:text-size`. Like the
 fonts, it is one choice for both picks and survives every theme switch, Auto's included; it is
@@ -728,7 +733,7 @@ A tab whose place in the rail is the screen list's (§app/settings-dialog), and 
   (§chat.alignment-review/flag)
 - **Connected settings**, one line: "A profile can set its own eagerness, writing style and visuals
   (Settings → Profiles, its Models part)."
-- Last, with no heading, one quiet button, **Reset Alignment to Defaults**, which puts Plan choices
+- Last, with no heading, one button, **Reset Alignment to Defaults**, which puts Plan choices
   (Eagerness, Writing style and Draw when it helps, not Adversarial review) back to their defaults in
   the draft; Save Changes writes them, as any edit. It is off while all three already hold their
   defaults, with nothing half typed.
@@ -746,7 +751,8 @@ A tab whose place in the rail is the screen list's (§app/settings-dialog), and 
 the open session's folder can use (§chat.profiles/joined), both parts. It replaces the Subagents tab,
 which this Sova no longer has (§chat.subagent-profiles/settings). The tab is a list beside an editor:
 the list on the left, the picked profile's editor on the right (§app.settings-dialog/profile-editor);
-on a narrow panel (under 480px of the tab's width) the editor sits under the list.
+the list stays in view beside a long editor, and scrolls by itself, fading at its end, when it is the
+longer one; on a narrow panel (under 480px of the tab's width) the editor sits under the list.
 
 - **The list** starts with **New Profile**, then three groups: **Yours**, **This project ({name})**,
   and **Built in**, which holds the built-in profiles whose account is connected here and that no
@@ -795,19 +801,19 @@ The editor's head is the profile's name field ("Profile name", §chat.profiles/p
 the right, a **Default** chip while it is this computer's default, else **Make Default**
 (§chat.profiles/default), then the **This chat** chip while it is the profile in effect for the
 chat Settings was opened for (§app.settings-dialog/profiles), with the line "This chat's helpers run
-on this profile." under the head. Under it, two tabs: **Models** and **When a Chat Starts**.
+on this profile." under the head, and last **More**, a menu over the page, closed by Escape, a press outside
+or another profile. Under the head, two tabs: **Models** and **When a Chat Starts**.
 
 - **Models** opens first, with the **Jump to** row (Delegate, Teams, Review, Alignment,
   §chat.subagent-profiles/editor-rows) and the line "A chat can switch to these any time." Then **Set All To**
-  (§app.settings-dialog/profile-set-all) and one compact row per role, its label, a model and an
-  effort, in four groups: **This chat** (the chat's own model and effort), **Delegate** (Planning,
+  (§app.settings-dialog/profile-set-all) and one compact row per role, in four groups: **This chat** (its own model and effort), **Delegate** (Planning,
   Investigation, Routine, Complex), **Teams** (Coordinator and Monitor; no Members row, §teams.defaults/member-kinds) and **Review** (Spec
   writer, Reviewer, the reviewer only while adversarial review is switched on), then **Alignment**
-  (Eagerness, Writing style, Visuals). Each row expands, in place, to the rest of today's controls
-  for it, so nothing is lost: its backend and fallback, and for the coordinator and monitor their
-  instructions, thresholds and handover, with the same rules (§chat.subagent-profiles/settings,
-  §chat.subagent-profiles/editor-rows); the handover's retire timeout sits in the Coordinator's
-  row. A row holding something Save waits for opens itself. When
+  (Eagerness, Writing style, Visuals). Folded, a role's row says its model, backend and effort, its fallback under it the same way,
+  and what is wrong with a pick ("Not offered"); with no worker, why
+  ("Off · no review") or "Not set". Each row expands, in place, to its controls
+  (§chat.subagent-profiles/settings, §chat.subagent-profiles/editor-rows): its worker and fallback, and for the
+  coordinator and monitor their instructions, thresholds and handover (its retire timeout in the Coordinator's row). A row holding something Save waits for opens itself. When
   the profile's library half is shared (§chat.profiles/joined), the part says "Also used by {name}"
   ("{name} and {name}", "{name} and {n} others") under its line, since an edit changes each. A
   profile of yours with no helpers of its own offers **Choose Helpers** and, beside it, **Open
@@ -830,16 +836,16 @@ on this profile." under the head. Under it, two tabs: **Models** and **When a Ch
   that changed through its own writer (§chat.profiles/joined); unsaved edits hold a close. A change
   to When a Chat Starts reaches new chats only; one to Models reaches every chat on that profile from
   its next turn or team action. Make Default saves with it.
-- **Also for yours:** **Duplicate**, **Delete** (disabled, with the title "Make another profile the
+- **In More, for yours:** **Duplicate**, **Delete** (disabled, with the title "Make another profile the
   default first.", on a chosen default, one made the default in this unsaved draft included; enabled
   on a default only the connected accounts give, whose delete brings
   the built-in one back and writes no default, §chat.profiles/default; a shared library half stays for the profiles still linking it,
   §chat.profiles/joined, and one in a built-in one's place stays, §chat.subagent-profiles/shadowing) and **Hide From Picker** (**Show In Picker** once hidden, saved at once).
-- **A project's profile** shows every field read-only, its name included, and a warn notice: "This
+- **A project's profile** shows every field read-only, its name included, as label and value, and a warn notice: "This
   profile is a file in the project, so an agent or you change it there." followed by what it asks
   for ("It asks to read and message sessions."), and, while it needs your approval
   (§chat.profiles/trust), **Approve Profile**, which saves at once and only from your own click;
-  once approved the notice keeps its first sentence. Make Default and Hide From Picker stay offered.
+  once approved the notice keeps its first sentence. Make Default and, in More, Hide From Picker stay offered.
 - **A built-in profile** (§chat.subagent-profiles/builtins) opens straight in the editor, both
   parts editable like one of yours, Set All To included (the name field only once another change
   made it yours), with Make Default (or the Default chip), Hide From Picker and the line "Built in
@@ -911,8 +917,8 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
   all nine back, and this one to 80 with `∞` released. The Overseer composer's "3 of 10 running" opens
   Settings here, the panel scrolled so Limits is at its top (the dialog's title stays in view).
 - **Quick actions**: the hint reads "The Quick Actions button in the Overseer's composer foot lists
-  these. Picking one sends its prompt." One line per action: its label, its description, and
-  **Edit**, which opens that row alone (Label, Description, Prompt; Move Up, Move Down, Remove) and
+  these. Picking one sends its prompt." One line per action: its label, its description (gone while the row is open), and
+  **Edit**, which opens that row alone, in place (Label, Description, Prompt, whose box grows with its words up to a limit; Move Up, Move Down, Remove) and
   becomes **Done**. Several rows may be open at once; each time the screen opens every row starts
   closed, and leaving the screen (another tab, or Settings closed) closes them. **Add Quick Action**, under the list, adds a row already open, its label
   focused; at 12 actions it is disabled. **Reset to
@@ -1011,8 +1017,8 @@ In this order:
   ending ab12 · checked 2h ago.", "· not checked yet.", "· couldn't check it: …", "No key
   stored.", or why Jev is paused and when it tries again). Then the key: with none stored, a password
   field and **Save Key**; with one stored, **Replace Key** (the field again, with Save Key and
-  Cancel) and **Remove Key** (which asks first, with Cancel). The field never shows a stored key — only
-  its last 4 characters. A key from `SOVA_JEV_KEY` is shown as such, with no key controls. A key
+  Cancel) and **Remove Key** (which asks first, with Cancel). The field never shows a stored key: it has a row of its own, masked but for
+  its last 4 characters ("••••••••3f9a"). A key from `SOVA_JEV_KEY` is shown as such, with no key controls. A key
   Jev rejects is not stored; the field keeps what was typed, with the reason as its one sentence
   under the box (a failed Remove Key, with no box shown, says it under the section). **Test Decisions**
   always sits in the key row — beside Replace Key and Remove Key, beside Save Key with none stored,
@@ -1024,7 +1030,7 @@ In this order:
   The Jev line reflects the test at once — Working and "checked just now" when Jev answered,
   Rejected when it refused the key — and the tab then re-reads the settings so the server's key
   status stands.
-- **Fallback model.** A choice of **None** (the default) or **A model**; A model shows one
+- **Fallback model.** A list of **None** (the default) or **A model**; A model shows, under it, one
   backend/model/effort row (§app.settings-dialog/modes's picker rules: choices, not free text;
   nothing picked for you; a stored pick is always shown). The server's suggestions appear as
   "Suggested:" buttons that apply one only when clicked (never an Antigravity model, whose save is
@@ -1035,7 +1041,7 @@ In this order:
   and effort are all chosen (None and a Suggested button are complete at once). A newly chosen
   model the server refuses stays in the row with the server's reason under it and "Your saved
   fallback model is unchanged." The server's notes on a saved fallback (not verified, off by
-  policy) show in warn under the row until the next save that changes the fallback. The section ends with the saved chain in words
+  policy) show in warn under the row until the next save that changes the fallback. The section ends with **Who answers**, the saved chain in words
   ("Asks Jev, then Claude Code · Haiku 4.5.", a paused provider with when it retries, or the
   unavailable sentence).
 - **Features.** **Flag sessions that need you**, off by default (there is no Tag sessions switch:
@@ -1096,7 +1102,9 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
 - **The footer.** Left to right: a status line, then **Cancel** (ghost) and **Save Changes**
   (primary; **Saving…** while it writes) at the trailing edge, while any gated form on any tab holds
   unsaved changes; with none, only the status line and **Close**. Every tab shows the same footer,
-  General, Themes and Typography included. Folded, with unsaved changes the status line takes its own
+  General, Themes and Typography included. While it saves, Save Changes keeps the keyboard focus it had and
+  ignores another press; once nothing is left to save, that focus goes to Close, and focus anywhere else stays
+  where it is. Folded, with unsaved changes the status line takes its own
   row and Cancel and Save Changes share the next, every button 44px tall.
 - **Save Changes writes every dirty form on every tab** — the one showing, and every other, mounted
   or not. Each form writes its own file, at the same time as the others, and keeps its own rules:
@@ -1181,7 +1189,7 @@ intro line, in one section **Features**: **Antigravity (Google)** (§app.antigra
 **All at once** (the default) or **One at a time** (§app.team-briefing/switch,
 §app.team-briefing/mode, §design.copy-deck/settings-experimental), and **Hand a chat's plan to its
 workers** (§chat.alignment/worker-handoff). The screen mixes two places, so the where-kept word sits
-together with its parts: **This host** for Antigravity and **This computer** for Team briefing and the
+together with its parts: **This host** for Antigravity after the switch's own label, and **This computer** for Team briefing and the
 plan hand-off; all four settings save when you save. A change here is staged, never written as it is
 made: it is one gated form, named "Experimental" in the footer's status line and in the close-hold
 (§app.settings-dialog/save-bar).
@@ -1218,7 +1226,7 @@ made: it is one gated form, named "Experimental" in the footer's status line and
 ## §app.settings-dialog/extensions — The Extensions tab
 
 Settings gains **Extensions**, a tab whose place in the rail is the screen list's (§app/settings-dialog). It lists this computer's extensions, one row each,
-under **Add Extension**. The tab saves on its own: every action and switch on it applies at once, and none
+with **Add Extension** at the end of the list's heading. The tab saves on its own: every action and switch on it applies at once, and none
 waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-extensions.
 
 - **One state per row.** Each row names the extension and its folder and shows one state, the first that
@@ -1339,15 +1347,21 @@ thinking?} | null}` (400 for a model not written as provider/model or an unknown
 which a mesh peer reaches only with `admin` (§app.project-assistant/models); Save Changes sends it
 after the other fields, and only when the pick differs from the stored one.
 
-## §app.settings-dialog/toggle-target — A left-aligned toggle's target
+## §app.settings-dialog/toggle-target — What a press on a toggle's row does
 
 Every switch, checkbox and radio in Settings is a label row: the native input hidden inside it, so
-the label's text and its control are one target, at least 44px tall. A row that leads with its
-control and reads left to right (Profiles' **Pause the
-team** and spec-writer switches, Summaries' **Fallback** switch, the Decisions switches and radios, Overseer proactivity radios, and the Typography text sizes) is only as
-wide as its text and control: a click on the empty row beside it does nothing. A row that spreads
-its text and switch across the panel (General's **Summary line**, Mesh's
-sync rows, the Models policy switches) keeps the whole row as its target.
+the label's text and its control are one target, at least 44px tall. How wide it is follows how the row is drawn.
+
+- **A row that spreads its text and its switch across the panel** is one target from edge to edge, its hint included.
+  Every switch that has a row of its own is drawn so (§design.forms/layout): General's **Summary line** and Mesh's
+  sync rows, and now also Profiles' **Pause the team** and spec-writer switches, Summaries' **Fallback** switch and
+  the Decisions switches.
+- **A radio or checkbox that stands by itself,** beside others or alone, is only as wide as its box and its words: a
+  click on the empty space beside it does nothing. Profiles' add-ons are such checkboxes.
+- **A choice card** is a target as a whole card (Overseer's proactivity). A checkbox inside a question
+  (§design.forms/questions) has the question's whole line.
+- **A switch named by its column or by the row it is in** (Models' switches, a login's Use) is a target only
+  around itself: elsewhere the line does what the line does.
 
 ## §app.settings-dialog/voice — Voice
 
@@ -1392,14 +1406,15 @@ render one view.
   Every step checks its own result first and reports **skipped** when it is already satisfied, so
   the job is idempotent and resumes after a cancel, a failure or a server restart. `Cancel Setup`
   stops it where it is.
-- **Failed** shows the step and its error, `Retry` (primary), `Use CPU Instead` where a prebuilt
+- **Failed** is a panel (§design.forms/status-panels) titled with the step, with its error, `Retry` (primary), `Use CPU Instead` where a prebuilt
   CPU binary exists and the job wasn't already CPU, and the log.
 - **The log** — the job's recent lines, 24-hour times, in a collapsible block (`Show Log`), read
   with `GET /api/voice?since=<seq>`. The tab and the sheet poll that every second while a job runs
   and every 10 seconds otherwise, only while mounted.
-- **Ready**, the tab shows one status line — backend and device, the self-test time, the active
-  model and its engine, disk used, and whether the engine is loaded — then `Test Microphone` (records up to 3
-  seconds and shows the transcript, inserting nothing), the **Models** section
+- **Ready**, the tab shows one panel titled Ready — backend and device, the self-test time, the active
+  model and its engine, disk used, and whether the engine is loaded, with `Test Microphone` (records up to 3
+  seconds and shows the transcript, inserting nothing) — then the
+  **Models** section
   (§app.settings-dialog/voice-models), the **This Device** section with calibration
   (§app.settings-dialog/voice-calibration), and last, apart from everything else, `Repair` (runs
   every step again with verification forced: every downloaded model re-hashed — a wrong one is
@@ -1446,8 +1461,8 @@ no prompt and no voice detection, so it can't be tuned: calibration scores it bu
 settings (§app.settings-dialog/voice-calibration). The Silero voice-detection model is part of the
 catalog but not a row (§chat.voice/decoding).
 
-- **Rows.** A `.list`, one row per model, smallest first, each at least 44px, its actions wrapping
-  under the name at folded width. A row shows the name and quantization, then a caption: size,
+- **Rows.** One list, a row per model, smallest first, each at least 44px, its actions at the row's end, wrapping
+  under the name where they don't fit. A row shows the name and quantization, then a caption: size,
   languages and state. States: not downloaded (`Download`) · downloading (the figure, then a meter,
   then `Cancel Download`) · checking (the streaming hash's percent) · downloaded (`Use This Model`,
   `Delete Model`) · in use (a chip `In Use`, and the self-test time) · failed (the reason, `Retry`).
@@ -1471,8 +1486,8 @@ catalog but not a row (§chat.voice/decoding).
   fails, the old model stays active and the row says so, with what it heard. Refused (409) for a
   model not downloaded, while any job runs, and while a calibration sweep runs. A refused switch shows its
   reason once and reads the host's voice status again, so the rows show what is true now.
-- **Delete.** `Delete Model` (destructive, outline, never beside the primary) confirms inline in a
-  banner-warn; the file and any partial download go. Calibration results for that model stay, in
+- **Delete.** `Delete Model` is a plain button in its row; it asks in place, and only the question's `Delete` is
+  red (§design.forms/questions); the file and any partial download go. Calibration results for that model stay, in
   case it comes back. The model in use has no Delete; its row's `title` says to switch first.
   `DELETE /api/voice/models/<id>` answers `{freed}`, and 409 for the active model or one
   downloading.
@@ -1486,12 +1501,12 @@ you're using, on the active model, from sentences you read aloud with known text
 for this device (§chat.voice/decoding). Everything happens inside the scrolling panel: the flow
 replaces the section's body, and nothing opens over Settings (§app.settings-dialog/one-height).
 
-- **The section, at rest.** "This device: {label}", then whether it is calibrated for the active
+- **The section, at rest.** One panel (§design.forms/status-panels): "This device: {label}", then whether it is calibrated for the active
   model (when, on how many clips, its word error and time per clip) or uses the defaults, then
   `Calibrate This Device` (or `Calibrate Again`), and `Delete Clips` when clips are kept
   (destructive, inline confirm). Below it,
   the other devices that have saved settings, each with its label, when it was last seen, the
-  models it's calibrated for, and `Forget` (inline confirm; its settings and clips go). An
+  models it's calibrated for, and `Forget` (a plain button; its inline confirm's yes is red; its settings and clips go). An
   unsupported browser context (§chat.voice/button) disables `Calibrate This Device` with the same
   reason in its `title`.
 - **Sentences.** Six fixed sentences, each with its reference text, five of them using Sova's
@@ -1548,7 +1563,7 @@ replaces the section's body, and nothing opens over Settings (§app.settings-dia
   scored on fewer clips (a stopped run) ranks after every fully scored one.
 - **Voice detection unavailable.** If the Silero model can't be fetched, the sweep skips the
   settings with voice detection on and the results say so; it never scores them without it.
-- **Results** as `.list` rows, not a table: the top 5 plus the current settings, always shown and
+- **Results** as rows of a list that open in place, not a table: the top 5 plus the current settings, always shown and
   labelled `Current`. A row reads its settings in words, then word error, jargon hits ("{h} of
   {n}") and time per clip. Opening a row shows each clip's reference and what was heard, missed
   words marked `−`, extra words `+`, and a jargon word heard in the wrong case `~` (a sign, never
@@ -1560,7 +1575,8 @@ replaces the section's body, and nothing opens over Settings (§app.settings-dia
   for this device and the active model, and the results say so with `Revert to Previous`
   (`POST /api/voice/calibration/revert?device=<id>`), which puts back what was saved before. Any
   other row has `Use These Settings`, which saves that row
-  (`POST /api/voice/calibration/apply?device=<id>` with the chosen row). If the current settings rank first (no setting beat them by 3 words or more), nothing changes and the results say so. A
+  (`POST /api/voice/calibration/apply?device=<id>` with the chosen row); the results then say so, and
+  `Revert to Previous` stays while there is something to put back. If the current settings rank first (no setting beat them by 3 words or more), nothing changes and the results say so. A
   stopped or failed sweep applies nothing; its rows still offer `Use These Settings`, which
   saves that row's settings as chosen, with no calibration summary (only a completed run gives one). On Parakeet
   nothing is applied: its score is one row labelled with the model, shown beside the device's
@@ -1604,9 +1620,11 @@ Changes, as the form "Outreach". `#/settings/<tab>` (Needs you's Open Outreach S
 notification's tap) opens Settings at that tab over the screen it was followed from, the address
 put back to that screen's without a history entry.
 
-- **Numbers** (§app.outreach/sender-list): each sender this host can use, its radio picking the
-  default, then **Off**; **Add a Number**; and under the list the managed number: its heading, its
-  **Label**, **Remove Number** for an added one, its state, its facts and its controls. The state is
+- **Numbers** (§app.outreach/sender-list): **Default sender**, one list that picks the default or **Off**; then
+  each sender this host can use, a row that opens in place (§design.forms/opening-rows), one at a time, the
+  default's open at first; then **Add a Number** and **Check Again**. The open row is the managed number: its state, its
+  **Label**, its facts, its controls, and **Remove Number** for an added one. Folded, a row keeps its name and
+  chips and says its number and today's use, or why it can't be used. The state is
   as the server last read it, read again every 5 seconds while the page is open, as a chip and a
   sentence: Off ("Nothing is sent from this host."); Not reachable ("Not reachable: {why}");
   Connected ("Connected: sends go at once."), or Paused ("Connected, but the sender is paused: every
@@ -1620,10 +1638,12 @@ put back to that screen's without a history entry.
   It won't reconnect on its own: reconnect it."). The facts: since when (any state but Connected and
   Off), the number's last three digits, sends and automatic reconnects against their limits this hour
   and in 24 h. The controls are §app.outreach/sender-controls and §app.outreach/sender-link; **Check
-  Again** re-reads the state and the list at once.
+  Again**, under the list, re-reads the state and the list at once.
 - **Accept sends from** (shown only while the default sender runs on this host: This host or an
-  added number): **No other host** · **All peers** · a checkbox per peer; other hosts send through this
-  host's default number only as listed here.
+  added number): one list, **No other host** · **These peers** · **All peers**; under These peers, a switch per peer,
+  including any the saved list names that this host no longer sees. Other hosts send through this
+  host's default number only as listed here. These peers picked with none on changes nothing yet, and says so; it
+  brings back the peers that were on before another choice was picked, unless a save came between.
 - **Pause all sending from this host**, a switch that applies at once (an action, not part of the
   draft): while on, every send from this host is refused with "Outreach is paused.".
 - **Protected paths**: the paths §app.outreach/secrets covers, one per line, under "Hidden from

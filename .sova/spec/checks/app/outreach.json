@@ -1,10 +1,10 @@
 {
   "§app.outreach/sender-controls": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "c0984cfe5a9e94479124f62e2e393f55e3049db6415e1e756f3f9fd97a9e4162",
-    "wordsSha256": "d0a17e033c40aabc0b92ce8baa4cd10ff9617dfef651ef1c0033ffe958d61474",
+    "wordsSha256": "dac7da2fb432a52738aa2ffd06456ab28b8d9e26bc0abb314690b7145cb3d36b",
     "files": [
       {
         "path": "server/mesh/access.ts",
@@ -64,22 +64,22 @@
       {
         "path": "src/components/OutreachSettings.tsx",
         "state": "present",
-        "sha256": "72d6121c45ca7491cdd0713c462bdaab38016b55d362b67bf5fc15df3f5f305f"
+        "sha256": "0378f69bcc9d7d3162e21da177d1b582d348b86770acfa39c80b92386824f2d7"
       },
       {
         "path": "src/lib/outreach.ts",
         "state": "present",
-        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+        "sha256": "f5c4867788a47dcdffc7f9361108410789727a22328a07c9b0ac833d19d61370"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+    "note": "Compared the open row buttons and notes in OutreachSettings.tsx; outreach-actions.test.ts passes. No real sender was used."
   },
   "§app.outreach/sender-link": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "e3fb43df0ff09a2d5ff0d4f8e28578ddc65df912b630a47fd35f70c13bae6be5",
-    "wordsSha256": "94340d0cc669e40f3d9763945160c64b0ac6751c827b7da4875062ecd1fd1a9b",
+    "wordsSha256": "e0a044b637047befe33fe088a9cbafa4ef7345ae615fcdd647679bb89d9efa66",
     "files": [
       {
         "path": "server/outreach-link.test.ts",
@@ -114,12 +114,12 @@
       {
         "path": "src/lib/outreach-screen.ts",
         "state": "present",
-        "sha256": "f0960b0b8770cffdc4b98317e05cc0e4f6cace7cc5e6bba80f998e70f8f2795b"
+        "sha256": "49e371e1c55d16b0d1126b64bae7984c600beabb9ab79205c302bade4b341e7d"
       },
       {
         "path": "src/lib/outreach.ts",
         "state": "present",
-        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+        "sha256": "f5c4867788a47dcdffc7f9361108410789727a22328a07c9b0ac833d19d61370"
       },
       {
         "path": "src/lib/qr.ts",
@@ -127,14 +127,14 @@
         "sha256": "9bbb679815ca5d989e8a240e4ac49042a964df7d7e4013bb223b7ab1ba531b93"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+    "note": "Compared the link and unlink parts of OutreachSettings.tsx; settings-kit-outreach.test.ts and outreach-actions.test.ts pass. No phone was linked."
   },
   "§app.outreach/sender-list": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "e66384b93ed24cca654349a11e21c5200b3ef4085c6651dfffb7c2c84f108562",
-    "wordsSha256": "c790bdee114fc4212fdb2721fe340bba7d8b4ed2990a2ad79ae6cb1c98c5ac81",
+    "wordsSha256": "328f13be62ced1b876146ec657524012e3a2ddeeff7b2cb6fd68f46e64c0fb24",
     "files": [
       {
         "path": "server/outreach-link.test.ts",
@@ -179,19 +179,19 @@
       {
         "path": "src/components/OutreachSettings.tsx",
         "state": "present",
-        "sha256": "72d6121c45ca7491cdd0713c462bdaab38016b55d362b67bf5fc15df3f5f305f"
+        "sha256": "0378f69bcc9d7d3162e21da177d1b582d348b86770acfa39c80b92386824f2d7"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+        "sha256": "51750c69bf712a2711a41d6251870d509b917a85fc747991224982c725e342e0"
       },
       {
         "path": "src/lib/outreach.ts",
         "state": "present",
-        "sha256": "0c526f50ac5c4f8ff35542db16f7170d76e537dc068acc98988d731a943acf5e"
+        "sha256": "f5c4867788a47dcdffc7f9361108410789727a22328a07c9b0ac833d19d61370"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-outreach.md."
+    "note": "Compared e8048ee4b, defaultRow, senderRow and entries(). settings-kit-outreach.test.ts, outreach-actions.test.ts and forms-outreach-browser.integration.test.ts pass, the last in a real Chrome: a folded sender stays folded while another is read."
   }
 }

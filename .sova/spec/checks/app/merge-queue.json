@@ -401,10 +401,10 @@
   },
   "§app.merge-queue/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-21T01:20:27.397Z",
-    "commit": "990b36c86e71cea96e41cab624e68120e6181282",
-    "recordSha": "41f2120dedc4d179d71e9336d4f622bb7cd7a3c2c2dc0efe5cf47ef62ba83030",
-    "wordsSha256": "57533d44f0e10ad63a1aa45eb0ec0d1e2e22464165d2c096d4a53d5cc1422e61",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "09374b4b96e6bfea7468c627e963026912bc52bc32fe106d5a04a41e6789efc7",
+    "wordsSha256": "97131caf30622d06e0e0d7e0ed54f0b27673d4bbe153400b8dbe5475e52ee42f",
     "files": [
       {
         "path": "server/forms-merge-queue-browser.integration.test.ts",
@@ -484,12 +484,12 @@
       {
         "path": "src/components/MergeQueueBits.tsx",
         "state": "present",
-        "sha256": "16b1c500ab587307a94ae1d07baf1400be6c7e6a4e34edb02136c180f10e1344"
+        "sha256": "72f33a886dc9892e1a3b8c7cf8cd6786d13f324380d79e4e6a4241473e721619"
       },
       {
         "path": "src/components/MergeQueueClickParts.tsx",
         "state": "present",
-        "sha256": "6ee4ed42b10b4c5becc6345623e16f2bc9ec3abce55cc0600223df08d0cb08d7"
+        "sha256": "5ad7e89f87807964e62da3f6624adc3fcf3aac8110968ef04330d2bc3c3c5107"
       },
       {
         "path": "src/components/MergeQueueControls.tsx",
@@ -499,7 +499,7 @@
       {
         "path": "src/components/MergeQueueFieldEditors.tsx",
         "state": "present",
-        "sha256": "e68e444d53160a6dc98b060f043a60653f56de68dffe09c0a81e2bd13dc56949"
+        "sha256": "a8681223c502baa2e118240a6fd39c1b3a7783e006ccdaeff9215db433920a84"
       },
       {
         "path": "src/components/MergeQueueKeepItChoice.tsx",
@@ -509,17 +509,17 @@
       {
         "path": "src/components/MergeQueueSettings.tsx",
         "state": "present",
-        "sha256": "eb46b89942bd1f6a497abe9d154e289e0d469009fa7990986ab049e3a6338bef"
+        "sha256": "b1d72cffb2effdb4bc81af3d2b38961eecba6278b94a5723413a0a692354ed6a"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
         "path": "src/components/settings/MergeQueueSettings.css",
         "state": "present",
-        "sha256": "2554b8c2444f98fee7f08a2da0e8d1e783aa7264c419d2b79dc14f393b6e79be"
+        "sha256": "46bc8883ae05f139a5ff47b5dcc35eee4e6bffecf0c68e7b475aacede38a670d"
       },
       {
         "path": "src/components/settings/MergeQueueSummary.tsx",
@@ -532,6 +532,16 @@
         "sha256": "62a489aa76e82221acdea090cfe395051dc047b4b2e8f2f6e0642210ed5c7b87"
       },
       {
+        "path": "src/lib/merge-queue-checks-choice.test.ts",
+        "state": "present",
+        "sha256": "79aa31b547eddebbb8ea71bcb132e43b559b74b8b2b15e18059b616380b0a676"
+      },
+      {
+        "path": "src/lib/merge-queue-checks-focus.browser.test.ts",
+        "state": "present",
+        "sha256": "2b1d03b4f796f61f7206c4dfd4c3c46f62eb48f90d6b71d742b4d69475075551"
+      },
+      {
         "path": "src/lib/merge-queue-keys.ts",
         "state": "present",
         "sha256": "f28cf9f8e6383a03c5c5cdbc6cfabdc6449afa92d24aa085b7114c7a731c9299"
@@ -540,6 +550,11 @@
         "path": "src/lib/merge-queue-live.ts",
         "state": "present",
         "sha256": "f8c74b97c83c3a0b9c23daee00069ac3605321c2bd5f8c3e355ba9c1b7c4b472"
+      },
+      {
+        "path": "src/lib/merge-queue-r1.test.helper.tsx",
+        "state": "present",
+        "sha256": "b7f980391ebd496fea89ee52fd7e180e25657d044ee0c0d753c742c57ad47aee"
       },
       {
         "path": "src/lib/merge-queue-requests-client.ts",
@@ -602,7 +617,7 @@
         "sha256": "f0c15ad9071e861612045d00084a4a035a961ef7b32ff500f34387016871e031"
       }
     ],
-    "note": "Chrome measured the project picker and landing cards at wide, medium, and phone sizes, both with and without proposed changes. Merge Queue settings and save tests passed."
+    "note": "Compared MergeQueueSettings.tsx and MergeQueueFieldEditors.tsx: tag slots, the frame-only page until the view is read, the checks table. merge-queue-checks-choice.test.ts passes. No real save was made."
   },
   "§app.merge-queue/settings-save": {
     "by": "the user (Land)",

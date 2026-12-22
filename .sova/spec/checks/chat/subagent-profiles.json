@@ -176,28 +176,38 @@
   },
   "§chat.subagent-profiles/editor-rows": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "f9ea902b117e98f5447ee6c85796f8ae91a2c1a548debcc2f54ae7d132092f76",
-    "wordsSha256": "c65c97eaa08898e811a37b2dabc4c5783f8e3900197c08f37203f11566fc8fe6",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "4aea6d156cb76181029c717afbae7129177e71900d431e5107600cda3d69cdfe",
+    "wordsSha256": "424126ec9adfdf548fc14b0ad325c1c89c2c53502c4b0d92ca1e59b22d487ba5",
     "files": [
       {
         "path": "src/components/ProfilesSettings.css",
         "state": "present",
-        "sha256": "52e9ac7ab2093e097b40c0b916b59e98f588b29d9cb92a092a3658b360e664a1"
+        "sha256": "d9efd507069d5bf3ab1d166776da8c4c08247eebecaf82a311095415bdf0ac80"
       },
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+        "sha256": "4b4e3c9c20d6a9e6c3c10e15530922d246b3b1404fe75e751ab4cc4ca1a0cbb2"
       },
       {
         "path": "src/components/WorkerSlotRow.tsx",
         "state": "present",
         "sha256": "fca2d75829783ecd259e4b3091a625dbd5c9b9741c0fd584af19a6f0ecc8d795"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+      },
+      {
+        "path": "src/lib/profiles-worker-details.tsx",
+        "state": "present",
+        "sha256": "dce172be55cf76846497a1bd38be1715d4c67dbb37a6d844a7ded9a6b1a0a68c"
       }
     ],
-    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+    "note": "Compared the picker widths and fold points in base.css, the paired rows in ProfilesSettings.css and fallbackAction in ProfilesSettings.tsx; looked at the desktop and phone pictures with every role open (two lines beside the list, three on a phone). The pictures are from before the review fixes, which do not touch these rows. profiles-role-rows.test.ts passes."
   },
   "§chat.subagent-profiles/menu": {
     "by": "the user (Land)",
@@ -546,10 +556,10 @@
   },
   "§chat.subagent-profiles/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "6cbde110113a7f097e3862963e2745ecaf3e84d7da6593a02c6f98a0cc0725c9",
-    "wordsSha256": "08c0fe21b894d4f519fc0df78fd3f4ca04558fd1b368e12d58cc27e8503116a6",
+    "wordsSha256": "ad31e98e8e073d67ac7d2a9ca9c8a185de263456115c4c3c36f78634abccf72e",
     "files": [
       {
         "path": "server/settings-browser.integration.test.ts",
@@ -574,12 +584,12 @@
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+        "sha256": "4b4e3c9c20d6a9e6c3c10e15530922d246b3b1404fe75e751ab4cc4ca1a0cbb2"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
         "path": "src/components/WorkerSlotRow.tsx",
@@ -589,12 +599,12 @@
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+        "sha256": "51750c69bf712a2711a41d6251870d509b917a85fc747991224982c725e342e0"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
       },
       {
         "path": "src/lib/profiles-draft.ts",
@@ -624,12 +634,12 @@
       {
         "path": "src/lib/subagent-editor.test.ts",
         "state": "present",
-        "sha256": "4fdef32bba920eeceadf25219cc12d41b24c5d3ce72a69ea8927247f36ec0152"
+        "sha256": "bff17372c9b88c8da727106f809b59a769dcd32d7311b87500e1a50688f2b52c"
       },
       {
         "path": "src/lib/subagent-editor.ts",
         "state": "present",
-        "sha256": "004e8018907b3ee785eef84b47d30521d3a8e2ddeb87fd199b8753f0fb2d99ab"
+        "sha256": "776b58efe202f920fb2581dbfc42268a880cd21a946e8bdb89e626c735b1b567"
       },
       {
         "path": "src/lib/subagent-profiles-draft.test.ts",
@@ -642,7 +652,7 @@
         "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
       }
     ],
-    "note": "Code list moved from the removed SubagentProfilesSettings to the rebuilt Profiles screen (ProfilesSettings.tsx and the profiles-* modules); prose checked against them at 7fc52f0bf; review screen-profiles.md (PASS at e4fbe2552)."
+    "note": "Compared the number rows in profiles-worker-details.tsx: the hint is under the label. Nothing else re-verified."
   },
   "§chat.subagent-profiles/shadowing": {
     "by": "the user (Land)",

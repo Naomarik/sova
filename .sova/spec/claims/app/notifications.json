@@ -88,12 +88,14 @@
       "src/components/form/index.tsx",
       "src/components/NotificationsSettings.css",
       "src/lib/notifications-screen.ts",
-      "src/lib/settings/pages/notifications.ts"
+      "src/lib/settings/pages/notifications.ts",
+      "src/lib/settings-kit-notifications.test.ts"
     ],
     "requires": [
       "§app.settings-dialog/save-bar",
       "§app.notifications/delivery",
-      "§design.copy-deck/settings-overseer"
+      "§design.copy-deck/settings-overseer",
+      "§design.forms/status-panels"
     ],
     "decisions": [
       {

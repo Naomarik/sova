@@ -137,8 +137,9 @@ per account** (§app.claude-logins/registry, **Accounts, then logins**): the blo
 account (its email, else "Unknown account"), its organization and plan, and, with more than one
 login, "{n} logins share one quota"; its **Up** / **Down** move the whole account. Inside, each
 login is a compact row: its name (§app.claude-logins/registry, **Names**) and "added {date}",
-its standing chip, and its controls; with more than one login in the account, its own **Up** /
-**Down** move it inside the account only. The name is renamed in place: **Rename** turns it into a
+its standing chip and its **Use** switch. The row opens in place (§design.forms/opening-rows) to its other controls,
+**Rename**, **Clear** and **Remove**; with more than one login in the account, its own **Up** /
+**Down** there move it inside the account only. An opened row stays open until you leave Accounts. The name is renamed in place: **Rename** turns it into a
 field with **Save Name** and **Cancel**; Enter or **Save Name** saves it as the login's `label`
 (`PATCH /api/claude/accounts/:id` `{label}`), Escape or **Cancel** leaves it (and Settings stays
 open), and an empty name goes back to "Login N". The field is the form kit's (§design/forms): a
@@ -575,10 +576,10 @@ free at a keeper Mac, kept for a pin or a pull, until a newer pin of it, when th
 "{device} didn't return it"
 once a request was dropped after 20 minutes, §app.claude-logins/borrow-return, …), a holder chip
 (**This device**, the holding device's name, **Free**, **Stuck on** a device, or "{device} · not
-shared" in warning tone) and its standing chip, and the controls: a pin select (**No pin** /
+shared" in warning tone), its standing chip and its **Use** switch; and, once the row is opened in place, the other controls: a pin select (**No pin** /
 **Pin to** each device), **Return** (a held login not already leaving, and offered again after a
 dropped request), **Sign In Again** (stuck, not shared, or needing sign-in), Up / Down inside its account
-(with more than one login), **Use**, **Clear** and **Remove** (which says it leaves the pool on
+(with more than one login), **Clear** and **Remove** (which says it leaves the pool on
 every device). A login this device holds shows this device's own standing when it has one, the one
 its spawns obey and the Usage page shows (a sign-in mark here lasts until its credentials change or
 it is cleared, §app.claude-logins/failover), so **Sign In Again** and **Clear** are offered whenever

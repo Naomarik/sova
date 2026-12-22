@@ -57,6 +57,52 @@
     ],
     "note": "Toast and Not searched notes match code strings; at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
   },
+  "§design.copy-deck/chats-folder": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "7f5b4f27ca73f8da977666b3975f773553c12f5477e59020e1619e37da03e29a",
+    "wordsSha256": "4a6abf44fffde9339571c984b73f71551d125c9115c38b724fd2c7a3ee495a82",
+    "files": [
+      {
+        "path": "server/chat-homes/move-root.ts",
+        "state": "present",
+        "sha256": "2802e08516105ba5dcc2e63e0d772b10297e144c97423a215f6b7af376c309d8",
+        "oid": "12690ad9fde3f3b8a0a3bf4f7102771dad38ac3f"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f",
+        "oid": "b57380844660fe1d2f8c21f59dd61946882fa2a9"
+      },
+      {
+        "path": "shared/chats-folder.ts",
+        "state": "present",
+        "sha256": "9732a2def24ed640ccc648ee0711ae60b5b54f18584642ad03fc168aa51f5edc",
+        "oid": "7140eb5b6b97f80e901859dfc13eb4f4450dfa92"
+      },
+      {
+        "path": "src/components/ChatsFolderSetting.tsx",
+        "state": "present",
+        "sha256": "1a6e37f19285333ff8892912b6ce62412dddb4bb2729c89357d75015a7b28296",
+        "oid": "ad21518fdb01738da71b8de0942a328df8f5a1c9"
+      },
+      {
+        "path": "src/lib/chats-folder.test.ts",
+        "state": "present",
+        "sha256": "04cbd8100690724fefd3043eab347a6cd4c3b062f1082c0f919c489ce1a072c2",
+        "oid": "8c351658b5be7c4a9cde198e8b7fd63a57ab1949"
+      },
+      {
+        "path": "src/lib/chats-folder.ts",
+        "state": "present",
+        "sha256": "62a421af42622d77c6f54a6ff79e33922c4f9abc8ce587e1c025a99c4f0b2143",
+        "oid": "23d06692560cb94ba7df6d6d5181ec3781b1354a"
+      }
+    ],
+    "note": "Compared the panel meta line in GeneralSettings.tsx: no hint while the folder is not known."
+  },
   "§design.copy-deck/composer": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:23:59.183Z",
@@ -375,10 +421,10 @@
   },
   "§design.copy-deck/merge-queue": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "80596fc73441cb9a97342e5b79f3622072d57177b2c2de3ac9603fa97e51fbe9",
-    "wordsSha256": "0e21b88cb5008b8da7ef6af900692ca7116c7a13343ebd4dcd16446b6f753307",
+    "wordsSha256": "0421c82deb5a96f011a3b5f870c62b94c25862b564490f7a6235613104dd3c23",
     "files": [
       {
         "path": "server/merge-queue/attribute.ts",
@@ -527,8 +573,8 @@
       {
         "path": "src/components/SummariesSettings.tsx",
         "state": "present",
-        "sha256": "16b61bfeef4d39040d6138e4d36054aed2e46ec7ef35f48043c5524eaff2260b",
-        "oid": "c747b6830bd6fc7617541b1f2f6d964e178bec5e"
+        "sha256": "baaab4914c08a74c80c9b07cea35ab467f18bf32b945665774d06ec76c3dc57f",
+        "oid": "f1aa80017d03b31a6b27b00a83c048f47e480d4b"
       },
       {
         "path": "src/components/WorktreesControl.tsx",
@@ -627,7 +673,7 @@
         "oid": "71ec1bc293afa0e172ba18dd6993f6276ee28508"
       }
     ],
-    "note": "Prose carried from the Settings team drafts and the code list updated to the rebuilt files; quoted copy checked against the code at 1c6450662."
+    "note": "Compared the column names, their options and In effect in MergeQueueFieldEditors.tsx; the rest of the section not re-verified."
   },
   "§design.copy-deck/mode-menu": {
     "by": "the user (Land)",
@@ -863,6 +909,15 @@
     "files": [],
     "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review desk2-alignment-r2-79535dc94.md."
   },
+  "§design.copy-deck/settings-decisions": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "fd8f323e8fda1f8a7df5a0c69565f79195d5396f4cc7eead24ec78615014d086",
+    "wordsSha256": "72d668ed2d4651cc5b9c998007bb9e320ec5cf1e144b68898beb1d37a14008c2",
+    "files": [],
+    "note": "Compared the masked key and Who answers in DecisionSettings.tsx."
+  },
   "§design.copy-deck/settings-experimental": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",
@@ -910,16 +965,16 @@
   },
   "§design.copy-deck/settings-voice": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "f2a220fe6be1ede6e3860769a68c427cdb6114bc07a7efd7a907f13533ec8664",
-    "wordsSha256": "f28ba01c64f1f10fe691ac5fab5b43cc3fa8f183825761d7dc69394298a3157e",
+    "wordsSha256": "235bd806d96aa15d8609cc18fe72d216d41dba8c4451428f73a351f9dbe4c7bc",
     "files": [
       {
         "path": "src/components/VoiceSettings.tsx",
         "state": "present",
-        "sha256": "2b27611075e27e0bed684fae5d8ac62720866d994be8dad7345802dda0d7725f",
-        "oid": "0c420573987c2a022accc6478fc86fea21a04a45"
+        "sha256": "64884ab23b271f64fe20f3d778606a7c4e570ef5427ea93d3f8d85f83df5e979",
+        "oid": "4516c4da95427bca98bbfa200ecc404fc3c085f7"
       },
       {
         "path": "src/components/VoiceSetup.tsx",
@@ -930,8 +985,8 @@
       {
         "path": "src/lib/voice-screen.tsx",
         "state": "present",
-        "sha256": "90306d7edb371baed34a1e681f16e46779f042f13f61f33c1062b42bdf1fe363",
-        "oid": "6c392755bfb3ecdc415092753b091e630171a807"
+        "sha256": "d8e34d9efc64fd1a82abacdb62e711027d82b2bf2e2272b7c2523c0b96d57194",
+        "oid": "e9d6427abb54b4326e4db251d3a54d3ae60c4512"
       },
       {
         "path": "src/lib/voice/format.ts",
@@ -946,7 +1001,7 @@
         "oid": "38aabb39be8726d75956c65b9b857c0637d5a745"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-voice.md."
+    "note": "Compared the Ready title, the Delete question and the two Saved lines in voice-screen.tsx; the rest of the section not re-verified."
   },
   "§design.copy-deck/setup-card": {
     "by": "the user (Land)",

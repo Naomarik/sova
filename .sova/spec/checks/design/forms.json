@@ -25,6 +25,12 @@
           "day": "2026-12-21"
         },
         {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "7a6c13c73446bf4024b9334c76d03aa49ef2c687",
+          "day": "2026-12-22"
+        },
+        {
           "test": "src/lib/settings-kit-form.test.ts",
           "state": "passing",
           "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
@@ -41,9 +47,40 @@
           "state": "passing",
           "revision": "48ec20654a5dd5c4e0e606588c9d67bf9c144ee7",
           "day": "2026-12-21"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "7a6c13c73446bf4024b9334c76d03aa49ef2c687",
+          "day": "2026-12-22"
         }
       ]
     }
+  },
+  "§design.forms/field": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "10caf1e6cee7fd78193a1988394deaef84089ebbebb901c678369d34b64bce92",
+    "wordsSha256": "6dfd2796b03973fd82537ad0e2fea32937ee601aba846e8c91d840c9019dddac",
+    "files": [
+      {
+        "path": "shared/form-rules.ts",
+        "state": "present",
+        "sha256": "3286681f37c2c5aca7098f7646c84b6753df517b5f1219659a4b5c216af28282"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "51750c69bf712a2711a41d6251870d509b917a85fc747991224982c725e342e0"
+      },
+      {
+        "path": "src/lib/form-kit.test.ts",
+        "state": "present",
+        "sha256": "43bc6ce98ae547828ee8483de52e4aafc7f2b0c819189b740471cf013f4eca11"
+      }
+    ],
+    "note": "Compared Field in form/index.tsx: in a row the hint, error and count stand under the label, and the count is drawn only while the box holds something. The rest of the promise was not re-verified."
   },
   "§design.forms/inventory": {
     "by": "the user (Land)",
@@ -69,6 +106,86 @@
       }
     ],
     "note": "Every Settings screen is kit-drawn now (src/lib/settings/kit-drawn.ts lists all 22), so the list of screens still to move is empty; checked with server/form-inventory.test.ts and its baseline at 7fc52f0bf."
+  },
+  "§design.forms/layout": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "930128124a78d11d9e85f9314040cfe88db89a7ccc02f02df9a5db33951d619d",
+    "wordsSha256": "ca82f2e95eccd2ac2ff618836d686b88aac769172f3c41d90b8430f7f7213248",
+    "files": [
+      {
+        "path": ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+        "state": "present",
+        "sha256": "8b2d3ae9cbc83f7e3d5fda211e4fe6a274807e72ee089681bb0d5c2ce98f289d"
+      },
+      {
+        "path": "src/components/KeyboardSettings.css",
+        "state": "present",
+        "sha256": "0aaa13e1b6ac07669625f47938c83a0465b88e3c5d833e72fab4c5c7a8e9224f"
+      },
+      {
+        "path": "src/components/SettingsDialog.css",
+        "state": "present",
+        "sha256": "ceda12fd41e280751656c6835ef84de92bc941572d6bcfbc215252c150e7d4ec"
+      },
+      {
+        "path": "src/components/form/group.tsx",
+        "state": "present",
+        "sha256": "dc936a0a2369f2b4ccad7cb41e9963f12ff0eb46ad9da6a77a261f81aa3f10ec"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "51750c69bf712a2711a41d6251870d509b917a85fc747991224982c725e342e0"
+      },
+      {
+        "path": "src/components/form/model-row-shell.tsx",
+        "state": "present",
+        "sha256": "8202538a3b53a169df0cfe93758fa2a40b5ba505a639cdf12e79a77ec49bb9df"
+      },
+      {
+        "path": "src/components/form/model-row.css",
+        "state": "present",
+        "sha256": "f7e5caad9020b3c0bb50723f831af8991c5223c0a7f3ce6333dc6b13011c87d4"
+      },
+      {
+        "path": "src/components/form/page.tsx",
+        "state": "present",
+        "sha256": "d7655302468318f6870963fae287693193922481c66a4f3fc1e9b9721d02b1ed"
+      },
+      {
+        "path": "src/components/form/stored-in.css",
+        "state": "present",
+        "sha256": "646d8289cbafe02ef0ec3bf58d31e13ed15c280b1a9728a1b7a965b00823a64a"
+      },
+      {
+        "path": "src/components/form/stored-in.tsx",
+        "state": "present",
+        "sha256": "5af5b80cc8559a011bc40ce01500054946f8987195c17be067cd406048ffdee1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+      },
+      {
+        "path": "src/lib/design-port.test.ts",
+        "state": "present",
+        "sha256": "ff6b4b49bdcbecc608453d02470a05dd114c02069fc4401b31ebac39e41d6d36"
+      },
+      {
+        "path": "src/lib/settings-tab-classes.test.ts",
+        "state": "present",
+        "sha256": "e96e63af0ca6f690386fb4399903503095925f841507563f449efd44dc0c7d36"
+      },
+      {
+        "path": "src/lib/settings-texts-apart.test.ts",
+        "state": "present",
+        "sha256": "ad63bb3846ee260c7e2db62ee22052aff9ce2dc902db429a9f53fcef595d5a50"
+      }
+    ],
+    "note": "Compared base.css, the kit and the form page of the design skill. design-port, settings-tab-classes and settings-texts-apart tests pass; pictures of two tabs were looked at. Phone widths read from the CSS only."
   },
   "§design.forms/lists": {
     "by": "the user (Land)",
@@ -114,6 +231,86 @@
       }
     ],
     "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review the kit desk reviews (desk2-kit-*.md, frame-kit119.md)."
+  },
+  "§design.forms/opening-rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "a39faee93c0690e9b1ad132cbf272aea908745702531f54fb829b3a8859253bd",
+    "wordsSha256": "dcafb30829655c395417961b9d63162cc422a49fea85d552f951e38b5b263f05",
+    "files": [
+      {
+        "path": ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+        "state": "present",
+        "sha256": "8b2d3ae9cbc83f7e3d5fda211e4fe6a274807e72ee089681bb0d5c2ce98f289d"
+      },
+      {
+        "path": "src/components/form/open-row.tsx",
+        "state": "present",
+        "sha256": "5e66f2318507e6c89e26eb8d8977f245d12f3db5f3a0b47c84bd10be0d14900c"
+      },
+      {
+        "path": "src/components/overseer-quick-actions.tsx",
+        "state": "present",
+        "sha256": "027822bad3aacf1fdf3ee4c349614ac0eadbcc623a73bae2bb7bdfc5ac6298ad"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+      },
+      {
+        "path": "src/lib/open-row.test.ts",
+        "state": "present",
+        "sha256": "7c1c55966e60a3989e89f565378897d46f0320fde323e869472e0e4d1185c9eb"
+      }
+    ],
+    "note": "Compared open-row.tsx, its CSS and its callers; open-row.test.ts passes. Screen readers not tried."
+  },
+  "§design.forms/questions": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "f7c41848b9cbfde2244dce5326dc5c33a7566b05a164ccb3150656d79435967a",
+    "wordsSha256": "b29469b469579365f8052627e7f36d2d4f14f2c8ee17c3313bb74b536637979f",
+    "files": [
+      {
+        "path": ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+        "state": "present",
+        "sha256": "8b2d3ae9cbc83f7e3d5fda211e4fe6a274807e72ee089681bb0d5c2ce98f289d"
+      },
+      {
+        "path": "server/forms-confirm-focus-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "e5bd29c54d6d03dee621c6023048613cbd3d17363130603e48b2e568d9218a68"
+      },
+      {
+        "path": "src/components/ExtensionsSettings.tsx",
+        "state": "present",
+        "sha256": "946c7f6b8c5a50cc52129a94d2ddd8f44599c9e9a88edd4825a10d2ed48abffa"
+      },
+      {
+        "path": "src/components/form/button-row.tsx",
+        "state": "present",
+        "sha256": "efc46dc3f3fbef9663872ee1446226502411de4a2f0afd79d95a55d0ed30e582"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+      },
+      {
+        "path": "src/lib/keyboard-screen.browser.test.ts",
+        "state": "present",
+        "sha256": "aa8ddd331e34f4af9c2da622cd29154467e56f82449d2cce9dafb2eed79dc264"
+      },
+      {
+        "path": "src/lib/settings-rows-buttons-confirms.test.ts",
+        "state": "present",
+        "sha256": "d2089f4110515fe87185fbb28bcd6cf361d3c0942a064fef9991379141419b3b"
+      }
+    ],
+    "note": "Compared 770760a63 in button-row.tsx, and Remove in ExtensionsSettings.tsx. settings-rows-buttons-confirms.test.ts passes. forms-confirm-focus-browser.integration.test.ts, in a real Chrome: Cancel has the focus and a second or held Enter says nothing, in both of two runs; the case for a box to fill failed once and passed once."
   },
   "§design.forms/rows-follow-field": {
     "by": "the user (Land)",
@@ -302,10 +499,10 @@
   },
   "§design.forms/settings-pages": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "1492b73d5428a7a12085479c5982d854ef7a6baa1f1484be711429992c7e1576",
-    "wordsSha256": "98204e5dded43e5f46a55dbfdecaf39e053f32152a0c2f2a09947460583041ea",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "ac3726d3f7374accfd8a09dca6c58a350b126b10d829e51541c2a1625bd5812f",
+    "wordsSha256": "3a8f1a052905622e26f3208087a81f6170e7ba5de9beb71364988eb63131fda4",
     "files": [
       {
         "path": "server/settings-owners/helpers.test.helper.ts",
@@ -365,7 +562,7 @@
       {
         "path": "shared/settings-kit/field.ts",
         "state": "present",
-        "sha256": "f2eff17370e905d40955c5159f97fa150bdc949f54a597b071974cb474e86a76"
+        "sha256": "255e025d8f24e46e61ee54044d2da56293ed98b4ecd6b1363c215c03d1560d33"
       },
       {
         "path": "shared/settings-kit/index.ts",
@@ -375,7 +572,7 @@
       {
         "path": "shared/settings-kit/page.ts",
         "state": "present",
-        "sha256": "c5369b730716fb5babfc10fc97ffdaa2eabaecf59fe8c71912f8af79c86c6c2c"
+        "sha256": "d08ceb951095f4e59789d4746bae7940b1cab416aa1f9930a86c01c7ace76e9a"
       },
       {
         "path": "shared/settings-kit/read-point.ts",
@@ -455,7 +652,7 @@
       {
         "path": "src/components/form/button-row.tsx",
         "state": "present",
-        "sha256": "36bab7b36d913b341e0c8f00c9d5a663b7dc7c44bbd1fa0d7cfe1686b6f16eee"
+        "sha256": "efc46dc3f3fbef9663872ee1446226502411de4a2f0afd79d95a55d0ed30e582"
       },
       {
         "path": "src/components/form/choice-cards.tsx",
@@ -465,7 +662,7 @@
       {
         "path": "src/components/form/choice-from.tsx",
         "state": "present",
-        "sha256": "f7bb6115d7555896f4589156cf53f25629365b03533dfd8c6171a0d6971702ea"
+        "sha256": "513962b61c349da7b01ba854121ff3b62b0a12807e60e2a5b35496b05177c1bb"
       },
       {
         "path": "src/components/form/choice-options-from.tsx",
@@ -480,17 +677,17 @@
       {
         "path": "src/components/form/choice-select.tsx",
         "state": "present",
-        "sha256": "df197a3d44e1d56fdeccb23cd6b2d193f21e1698471ed22269ad2ca14852f9a9"
+        "sha256": "2027c953fc3e9fb01073913aa306ec47cb36fba54dc894a9b900b74cce56d002"
       },
       {
         "path": "src/components/form/composite-choice.tsx",
         "state": "present",
-        "sha256": "daf255dc2013b83ed71689375e230ea146ff072c60ae54697ab5eed73c9b6e57"
+        "sha256": "85ef60b3aaa741e287cf9f0177cd44918e9d00d3ffbfe2b3bdcf6d12db7cb0a4"
       },
       {
         "path": "src/components/form/composite-edit.tsx",
         "state": "present",
-        "sha256": "f6eb95192667db108d2de6130fa4a4f996579407ebcbdaa73fa669390b0612c0"
+        "sha256": "b6af69bb3ced5f04503d7e7b1da805c9131b6e95b0cd7230b4ea5445dba46d51"
       },
       {
         "path": "src/components/form/composite-grid.css",
@@ -500,7 +697,7 @@
       {
         "path": "src/components/form/composite-grid.tsx",
         "state": "present",
-        "sha256": "54cf8b619298bec03f0f57c0d51a8ae3fd2102504b9e902851926ff89fb33468"
+        "sha256": "06c134e99444848fc77cdf7afab63fd9468617fc4b5ee5b7a1fb97f830bd0ca1"
       },
       {
         "path": "src/components/form/disclosure-row.tsx",
@@ -515,17 +712,17 @@
       {
         "path": "src/components/form/fact-row.tsx",
         "state": "present",
-        "sha256": "f096b93e56804d7b2afd878ef470ccfb4aff3d3a41c0bbdb9fb54efe545be2fc"
+        "sha256": "ce48107852fac64eb85c48aa29f7f36d8d6aac63e68a719c76fb7fdccd87f50b"
       },
       {
         "path": "src/components/form/fold-view.css",
         "state": "present",
-        "sha256": "74c6a5f159bac579d21cd56dc186418096adb3ad81dbce6b66487187eeda5c6e"
+        "sha256": "d84da0de2ba447afc9bf2a06f812ddd0c7cdd8809428e8469479e8577104fe5f"
       },
       {
         "path": "src/components/form/fold-view.tsx",
         "state": "present",
-        "sha256": "2a25a2a9139acc28a751ea731c7eb553d5bc7a9a65c80bbe14d62c5ba5f5bbe6"
+        "sha256": "33cdcad6051a7756e6f6ec5a4a21bc4e33cb52b37c26328dde2cff2e269c8efc"
       },
       {
         "path": "src/components/form/fold.tsx",
@@ -535,7 +732,7 @@
       {
         "path": "src/components/form/group.tsx",
         "state": "present",
-        "sha256": "bdab6e18216da31e0914ca2550eade603522e6b4c4b0ca7e1ccc9656781c2f70"
+        "sha256": "dc936a0a2369f2b4ccad7cb41e9963f12ff0eb46ad9da6a77a261f81aa3f10ec"
       },
       {
         "path": "src/components/form/key-recorder.tsx",
@@ -555,22 +752,22 @@
       {
         "path": "src/components/form/model-none.tsx",
         "state": "present",
-        "sha256": "67488e9bc73402130b66dbcca33daa29cdf76d54db09dedf2fe0a4935bf5eb34"
+        "sha256": "5929d3ff4422107bab63db5cf1aa308545bd76465abb09b735634b48de2ac39c"
       },
       {
         "path": "src/components/form/model-pick.tsx",
         "state": "present",
-        "sha256": "9efc0298ef18f1d0b66a58a53f9bc05f615b9252e38b7528926e305366f20bcc"
+        "sha256": "571720f2b085d73076b3b0c057565f724cd72e40b3341e5b671f059637ef1f4c"
       },
       {
         "path": "src/components/form/model-ref.tsx",
         "state": "present",
-        "sha256": "38b6437c920cc1ef64840be5def4f9d68fe685f203490616ebe277e31cda8b59"
+        "sha256": "9bae41a63383733e5d2333752d369f80146c9314b398f965255ec70c82734ad2"
       },
       {
         "path": "src/components/form/model-row-shell.tsx",
         "state": "present",
-        "sha256": "dcdf336e36f685af346fc9cb03364ba67db9c00e65e97b93bb58760149a7e6d8"
+        "sha256": "8202538a3b53a169df0cfe93758fa2a40b5ba505a639cdf12e79a77ec49bb9df"
       },
       {
         "path": "src/components/form/model-row.tsx",
@@ -580,7 +777,7 @@
       {
         "path": "src/components/form/model-thinking.tsx",
         "state": "present",
-        "sha256": "37412a4e97ab370e97e1e46f859795acf036c3d8fbf2f18ce936244b0b92ae5f"
+        "sha256": "ebef77d2bb4568b0c00fd10a2b1352306eeb93ddf5c0cfd75589fb44c7635465"
       },
       {
         "path": "src/components/form/model-unusable.tsx",
@@ -595,7 +792,7 @@
       {
         "path": "src/components/form/model-worker-core.tsx",
         "state": "present",
-        "sha256": "19c052d1c8f8593eb11afc4faccab0aae49042bcf95506e7f0fd04836a0453cb"
+        "sha256": "563d6fcd2c9bd75f17b3357de9694b054b44dee77d376349c7357c34986702e7"
       },
       {
         "path": "src/components/form/model-worker-overseer.tsx",
@@ -620,17 +817,17 @@
       {
         "path": "src/components/form/number-row.tsx",
         "state": "present",
-        "sha256": "8a7d1dee4367280164a97668637ce5319d82ca1117ed06ef99eebd3c2fd91d51"
+        "sha256": "b0784772f72b1fc0b130578d28586c4c7d65c9259f322bbb2e31fb2efe3591b0"
       },
       {
         "path": "src/components/form/page.tsx",
         "state": "present",
-        "sha256": "b835d11e6dabdb016e6d14a105b2f78658205f9ac99e67e0bd21fc42d87384ba"
+        "sha256": "d7655302468318f6870963fae287693193922481c66a4f3fc1e9b9721d02b1ed"
       },
       {
         "path": "src/components/form/part-pick.tsx",
         "state": "present",
-        "sha256": "c5aa932fc59e3c05b38f21851587ffa46f99347a23a13264c3f5d7901fc507a6"
+        "sha256": "b7c70331d6646b5ee411fb9ab323227dbbb55b5c1ae43ea305a2a251a2058a4b"
       },
       {
         "path": "src/components/form/part-save.tsx",
@@ -640,12 +837,12 @@
       {
         "path": "src/components/form/reorder.tsx",
         "state": "present",
-        "sha256": "aa74ba4334e8153e166bbac4783d9b61441734528cad5dcf28de6f9610f2061c"
+        "sha256": "22dd11d42d5d62479509a26581ec8fc5e790f1ac3d592b75c2051d80d68d5d63"
       },
       {
         "path": "src/components/form/reset-button.tsx",
         "state": "present",
-        "sha256": "e746bdc23b4eca278316bb8c064ad55203ff021e82f74d737cd5a131477c4e43"
+        "sha256": "fc9b6417ae3b06d1348b89e8d8bd4d43397290a46e26c1d5688e14af2a7f2887"
       },
       {
         "path": "src/components/form/row-confirm.tsx",
@@ -655,7 +852,7 @@
       {
         "path": "src/components/form/rows.tsx",
         "state": "present",
-        "sha256": "ac9f88319cc9dbc95d3dbae09f0f5f35bb24534ce5dc0a790b0d7debf35085e8"
+        "sha256": "52fd133466de43839df2ef8424b71cf379e9c1154dc65951fd17ee9b58504da7"
       },
       {
         "path": "src/components/form/shared-read.ts",
@@ -670,7 +867,7 @@
       {
         "path": "src/lib/settings-forms/accounts.ts",
         "state": "present",
-        "sha256": "6a38db5093c797852b725ad4ebf05c82c313eb8804ccc34101cc2af17073db93"
+        "sha256": "84a8a27db1e9956c605f25f8332871ba7d5a8612e40f8d7ad895f4d018ab134b"
       },
       {
         "path": "src/lib/settings-forms/decisions.ts",
@@ -705,7 +902,7 @@
       {
         "path": "src/lib/settings-forms/mcp-servers.ts",
         "state": "present",
-        "sha256": "3407652c55c47167927792cd4487007e877caaf3f591d4a7fe67b4de85b26243"
+        "sha256": "6598cf31895d2be3f4965f8bd517dbafc7ea00be0b896a09e5afc09c3fd4df20"
       },
       {
         "path": "src/lib/settings-forms/memory.ts",
@@ -778,9 +975,14 @@
         "sha256": "17bb7415a1442ad8798c7830c07b42089ee46b9499d0badc0000e14ececf3fdd"
       },
       {
+        "path": "src/lib/settings-kit-169-fixture.test.helper.tsx",
+        "state": "present",
+        "sha256": "080b9b04d6013b9d6fd4e62364db9ae241b5488fb975e6bf943841efd3067c79"
+      },
+      {
         "path": "src/lib/settings-kit-alignment.test.ts",
         "state": "present",
-        "sha256": "e4e666d13f2ecb5c15adbc58953f24b36f862ce52ec5625779efaeb3ad62a96d"
+        "sha256": "94e60f50c3ba93a1a294a858ad85ae521fac9fddade17757203c11c5c2491c2d"
       },
       {
         "path": "src/lib/settings-kit-card-grid.test.ts",
@@ -795,7 +997,7 @@
       {
         "path": "src/lib/settings-kit-choice-split.test.ts",
         "state": "present",
-        "sha256": "3241a501d9400c104ceba6027c71c28dac72f4c392565d2bf24718dee55da207"
+        "sha256": "5a55c6f889452857fa4744ac71bc291bbc4c94b829033a48600d5b4bb94431a6"
       },
       {
         "path": "src/lib/settings-kit-composite-edit.test.ts",
@@ -810,7 +1012,7 @@
       {
         "path": "src/lib/settings-kit-contracts.test.ts",
         "state": "present",
-        "sha256": "921e5b2590691763dbd5de8de4e8814b9c77e7e5a64925e839f342b03d2802e3"
+        "sha256": "342b67932648ced889696018c8b244e2c93f79d9f57ba4c3237b15e51c528ddc"
       },
       {
         "path": "src/lib/settings-kit-disclosure.test.ts",
@@ -825,7 +1027,7 @@
       {
         "path": "src/lib/settings-kit-folds.test.ts",
         "state": "present",
-        "sha256": "85e582c75f99eaf7677a2bb5569533f2c4cc159d77a020525585db0a88aeb98d"
+        "sha256": "1f25262758f79e0e6b68f1d9ab6559545f66b0357650eb344b5626c618669d0e"
       },
       {
         "path": "src/lib/settings-kit-footer.test.ts",
@@ -863,19 +1065,24 @@
         "sha256": "0363c7334cf6c6509e63fa367e4b9e4a4d31bc85144bf3d8c72cdab7052c7cc3"
       },
       {
+        "path": "src/lib/settings-kit-model-none-seed.test.ts",
+        "state": "present",
+        "sha256": "1943f676d44d3a22209ccd9189d0911be4aa2fd3607ec23f9bc104cfccd282a8"
+      },
+      {
         "path": "src/lib/settings-kit-model-thinking.test.ts",
         "state": "present",
-        "sha256": "46d35600493a6a87af2fc335d521c4dcb53553939e04405c911989056dac2a9c"
+        "sha256": "243a43b2c36320504426a64c67001172c53e744569c81a5507b31bd3305de064"
       },
       {
         "path": "src/lib/settings-kit-number-drawers.test.ts",
         "state": "present",
-        "sha256": "87f632510ea0ff9cc8ee7bb06288e2760553e633314a005be8fd7506f148432c"
+        "sha256": "effe361c3248313e33a5a1e8dca7941ef71ee3a0880b9503d3f0a0e24b6aa6e6"
       },
       {
         "path": "src/lib/settings-kit-page.test.ts",
         "state": "present",
-        "sha256": "b44ce69b90b56ba6f45af265fa5855c73954084ca51a535a37b08373e26ee761"
+        "sha256": "9f30404d2935ebb9f7def0743da15827dccd28e5d93a238687cc00369db24e59"
       },
       {
         "path": "src/lib/settings-kit-parts.test.ts",
@@ -900,7 +1107,7 @@
       {
         "path": "src/lib/settings-kit-r1-rules.test.ts",
         "state": "present",
-        "sha256": "7a8dbdca988a63aeb3713d3b1e2cc2225deb689dffcf131cc5b30a1aafd77fe0"
+        "sha256": "01b969620857014d47a3af80d0e7c76fe9c29c6d48f8f218618926152ff6910e"
       },
       {
         "path": "src/lib/settings-kit-r1.test.ts",
@@ -915,7 +1122,7 @@
       {
         "path": "src/lib/settings-kit-section-reset.test.ts",
         "state": "present",
-        "sha256": "23700f9a7b267293f9dc875601b3db97e8cda726031038dca1b470323cb69049"
+        "sha256": "ede141eebc7b13c1166416c581404d8dc81dbab6cf2ebe1927e14a71dc36d3e9"
       },
       {
         "path": "src/lib/settings-kit-shared-read.test.ts",
@@ -1045,7 +1252,7 @@
       {
         "path": "src/lib/settings-kit/local-buttons.test.helper.ts",
         "state": "present",
-        "sha256": "5f00b84e4480f54393a667a664510a6fa16085422d638c38f137f7e79f50571a"
+        "sha256": "01d65ad5301dcdfead7615f397ec6227a48658f8cd7a3e97d4fa5770b60fc0db"
       },
       {
         "path": "src/lib/settings-kit/model-thinking-fixture.test.helper.tsx",
@@ -1115,7 +1322,7 @@
       {
         "path": "src/lib/settings-kit/r1.test.helper.ts",
         "state": "present",
-        "sha256": "5c2bd6741ced0838773df94e6414b3a46c446d970598e8fde4fd28545b89b31b"
+        "sha256": "df6d124dd71e1f798ccaf622cab1ee076fe65702afdce8172ac43ba79a8a0a9a"
       },
       {
         "path": "src/lib/settings-kit/r2.test.helper.ts",
@@ -1140,7 +1347,7 @@
       {
         "path": "src/lib/settings-kit/section.ts",
         "state": "present",
-        "sha256": "96a9b81364258efa1ddafc7baf58e765804df680d620b31a4e08ae786be22ff6"
+        "sha256": "26538846370d7dee75f089ceea10562910c469ceeeb8e6161c97eef006ad344e"
       },
       {
         "path": "src/lib/settings-kit/solid.ts",
@@ -1155,7 +1362,7 @@
       {
         "path": "src/lib/settings-pages.test.ts",
         "state": "present",
-        "sha256": "87e3d4f399da60a24392e49a9e268bf1c7a7627b225c83eb8d9ccb0fd1f6b804"
+        "sha256": "59dbeff4ff36493565450ecd8a259586664e56b8492fbacd8d518c3ee1abc90a"
       },
       {
         "path": "src/lib/settings-pages/accounts.ts",
@@ -1165,7 +1372,7 @@
       {
         "path": "src/lib/settings-pages/decisions.ts",
         "state": "present",
-        "sha256": "8ee2a195f11b11a6377d016047216d1da534382d4b9e95d9253a0fd20076c11f"
+        "sha256": "af02e960a90e5f1d7f4964b1f77733afd3fc69a0c311c1254c15b659238f01b9"
       },
       {
         "path": "src/lib/settings-pages/experimental.ts",
@@ -1175,12 +1382,12 @@
       {
         "path": "src/lib/settings-pages/extensions.ts",
         "state": "present",
-        "sha256": "2650c0a57d6debb4dfde42941a80d2bb77a58db03df15ae3ffcb0c5cab784096"
+        "sha256": "5040bab1188bb78cc4c4b2feb7b601ae6d97592ebeb5474cfb42d75a8f27f146"
       },
       {
         "path": "src/lib/settings-pages/general.ts",
         "state": "present",
-        "sha256": "bf1364e8e67a57072635bf479c3817d4e674bbc44b7d165d65cc846f402d85d0"
+        "sha256": "8921269dc37be63ee0dd1a919684676887c39f5becc81e1b245a55eb8cc9065b"
       },
       {
         "path": "src/lib/settings-pages/index.ts",
@@ -1195,22 +1402,22 @@
       {
         "path": "src/lib/settings-pages/mcp-servers.ts",
         "state": "present",
-        "sha256": "98a9ad9f1253a7726e993ee7466bfb7983c81d1492f87f4b93318c3045b41d6f"
+        "sha256": "5d6f34e909192e98f3d0d6b286b9ee7474c58954d58b0f9e067d380f94ec94f7"
       },
       {
         "path": "src/lib/settings-pages/memory.ts",
         "state": "present",
-        "sha256": "b6aede81497235b13994e4d63867c23ba643d071f3b4f81bdffee7a65e17c051"
+        "sha256": "ab6c5e8b8bc0296b78a90682c1e67e208ae496699fe50ad9201a9ac286c89ddb"
       },
       {
         "path": "src/lib/settings-pages/merge-queue.ts",
         "state": "present",
-        "sha256": "a4c5ad36b82431a456c791201b705b2c5382a41648957f71569b03a2d9641836"
+        "sha256": "9301783abcd522aae7169a68b51ae914859cf023b870853269d548488e023b6a"
       },
       {
         "path": "src/lib/settings-pages/mesh.ts",
         "state": "present",
-        "sha256": "6315ee3a10a920b0b301d1afe1eab06126fa206450f60b80d5d272847146b920"
+        "sha256": "2808dd67e776897c8b2a2a04c1c268cffddc23636f4873fa1c30022c3745697f"
       },
       {
         "path": "src/lib/settings-pages/models.ts",
@@ -1230,12 +1437,12 @@
       {
         "path": "src/lib/settings-pages/outreach.ts",
         "state": "present",
-        "sha256": "b4b96f35f2d519f1bc7e5e5ed9f9a05a2ff5c7dacfb8ffeee3a17f2d46a0d337"
+        "sha256": "0a8fa1a1f1f1aeaf3ddd084d7c15d5ed77dce451a0d131b69db491b0d5ad57d0"
       },
       {
         "path": "src/lib/settings-pages/overseer.ts",
         "state": "present",
-        "sha256": "62508f52fe502c66038a85d1e430d576cc34c956c7404d5ee7d0c651e0467043"
+        "sha256": "afa6005a5aa45d4a7e56592e553a6ecff72d774f4a319a0e6b21afd94889b1a3"
       },
       {
         "path": "src/lib/settings-pages/profiles.ts",
@@ -1245,27 +1452,27 @@
       {
         "path": "src/lib/settings-pages/public-links.ts",
         "state": "present",
-        "sha256": "11d3f68c2d1c188aa7c39859178dff508a99afab19ba7386b019ff3fa4a92fd4"
+        "sha256": "8fb758fdabd4333766b1a7a40a3337d439aefe64f8175a0b07ef20f484327a51"
       },
       {
         "path": "src/lib/settings-pages/search.ts",
         "state": "present",
-        "sha256": "d3217d047514ce497e3bf6a419742101f0f3db178e494f251dadbd5d2e24d414"
+        "sha256": "eb7ebf72b9304a9d736cffe2e269d139a1b3d46e465b321006de16e737dbc845"
       },
       {
         "path": "src/lib/settings-pages/summaries.ts",
         "state": "present",
-        "sha256": "65e2c56fd93ddfea3ed01b0e0436e3b76431f0f7ea1e17e5f4e133bc75057a20"
+        "sha256": "d842b2c5d39fdff711f4f2b3084f5a9a878de05811d6f76c78c9db0025e48352"
       },
       {
         "path": "src/lib/settings-pages/themes.ts",
         "state": "present",
-        "sha256": "215bae45c43b3469f59a4a0c9263aad1aab5e5b845d88e5c6bd8df8f2e409553"
+        "sha256": "8ffcc744371cb2e1528ae6706947d273fb6288412d9e714829234c060f5e478c"
       },
       {
         "path": "src/lib/settings-pages/voice.ts",
         "state": "present",
-        "sha256": "1519aef240c54336fc71d346819e6224f4a4df2e44fd6a660958c49822211060"
+        "sha256": "7ae3d7fc2c43ea67b0abddc2666bbda8a932e1d1df774a316a2bd241eba54f63"
       },
       {
         "path": "src/lib/settings-r2-alignment.test.ts",
@@ -1275,17 +1482,17 @@
       {
         "path": "src/lib/settings-rows-buttons-confirms.test.ts",
         "state": "present",
-        "sha256": "ad75cffed01a0d3b0cb582652a9e4c5a9fd1fbd402943dc11efc4b162a26f72d"
+        "sha256": "d2089f4110515fe87185fbb28bcd6cf361d3c0942a064fef9991379141419b3b"
       },
       {
         "path": "src/lib/settings-rows-composites.test.ts",
         "state": "present",
-        "sha256": "05a2ca179e56db9dcc1e899feef0af5c2abc1fc57bb5ea2984a3b81d3d839405"
+        "sha256": "997a55085d96480d801d549959098b88edec9064af338e2061270661db0f633b"
       },
       {
         "path": "src/lib/settings-rows-fields.test.ts",
         "state": "present",
-        "sha256": "c16846ad22773de65678ebd4bbe9098439b832b0689c80794cd52457de6e5fdd"
+        "sha256": "fd6b93a90d367087cce4a1dcf7087ab9c2a5a5d68d905971da50370680950fa5"
       },
       {
         "path": "src/lib/settings-rows-list-reorder.test.ts",
@@ -1300,7 +1507,7 @@
       {
         "path": "src/lib/settings/find-table.generated.ts",
         "state": "present",
-        "sha256": "13e4b66fcd97e0b6de4d27e9e65ec9b32d3a45a99abeb27d0ec3a78be0d9a627"
+        "sha256": "c1dd46b01101846356174ec5bc57e22e472e63c6e3df3f6164947b13922f92be"
       },
       {
         "path": "src/lib/settings/find-world.test.ts",
@@ -1338,6 +1545,11 @@
         "sha256": "3f4169ce4f3155f0f574250d0edab40ad91aa7627e74f2509f1f78e5b05d0f52"
       },
       {
+        "path": "src/lib/settings/user-action-proof.test.helper.ts",
+        "state": "present",
+        "sha256": "5007ffd74db102c9cb77a80e5bf3f03ffb1acf0b8e3c1fc92dd3686a467b6e84"
+      },
+      {
         "path": "src/lib/test-dom-shim.test.helper.ts",
         "state": "present",
         "sha256": "b3c2e18d5bd001f73aab8dbd93fd1872babc57dac21dd7f88b0fb1356a0c221b"
@@ -1348,7 +1560,72 @@
         "sha256": "47c390c81b51747d5a00e0e807c3914cf32a1d00e484d6a15191bd81d70dcbeb"
       }
     ],
-    "note": "Re-read against b5af3e7b2 after the save-error paragraph changed: the dialog's keepFailure keeps a failed form's error through the read that opens its screen, and a later read clears it (settings-draft.ts, settings-kit/form.ts). Covered by settings-kit-footer.test.ts and settings-kit-form.test.ts, plus the settings-footer-save walkthrough at 12/12; wording unchanged since, only line breaks."
+    "note": "Compared page.tsx, rows.tsx, model-none.tsx, group.tsx and the kit types. settings-rows-fields, settings-rows-composites, settings-kit-page, settings-kit-section-reset and settings-kit-model-none-seed tests pass. Passages the branch did not touch not re-verified."
+  },
+  "§design.forms/status-panels": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "606c5e385c471759ace11bf95f1a70fb3aa902141577ddffef4dacc7575239c3",
+    "wordsSha256": "6cc2eb61331e61f4b1a30bc4f94f9517517ed81da31dd515711b9d23cc37ac32",
+    "files": [
+      {
+        "path": ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+        "state": "present",
+        "sha256": "8b2d3ae9cbc83f7e3d5fda211e4fe6a274807e72ee089681bb0d5c2ce98f289d"
+      },
+      {
+        "path": "src/components/form/status-panel.css",
+        "state": "present",
+        "sha256": "162fbb2efcfbf75609518bc8b407037a52e9cebfe89f628113a8037d217c8bfa"
+      },
+      {
+        "path": "src/components/form/status-panel.tsx",
+        "state": "present",
+        "sha256": "09abd0bf31326b8a0e5425cf3889d3bc7f96d6b6c3753b31d5591a8dd85092ef"
+      },
+      {
+        "path": "src/components/form/steps.tsx",
+        "state": "present",
+        "sha256": "724092f0a5bc5e9c7db8c8596cbd17985fa777034b67f3e5c3ba082a45946806"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+      }
+    ],
+    "note": "Compared status-panel.tsx, steps.tsx, their CSS and every caller (General, Voice, Notifications, Search). Contrast not measured by the spec writer."
+  },
+  "§design.forms/toggles": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "5c83739cf0fd28f765982e3eb33bc2f0a1061ff41d9b6b041a77eaea6070f02a",
+    "wordsSha256": "8bff4789204ed25a5e8bb5da760450dbfc3577a78059d3a64f413745f1bf677b",
+    "files": [
+      {
+        "path": "src/components/form/composite-choice.tsx",
+        "state": "present",
+        "sha256": "85ef60b3aaa741e287cf9f0177cd44918e9d00d3ffbfe2b3bdcf6d12db7cb0a4"
+      },
+      {
+        "path": "src/components/form/composite-grid.tsx",
+        "state": "present",
+        "sha256": "06c134e99444848fc77cdf7afab63fd9468617fc4b5ee5b7a1fb97f830bd0ca1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+      },
+      {
+        "path": "src/lib/settings-rows-composites.test.ts",
+        "state": "present",
+        "sha256": "997a55085d96480d801d549959098b88edec9064af338e2061270661db0f633b"
+      }
+    ],
+    "note": "Compared the toggle and choice rules in base.css and compositeRadios; settings-rows-composites.test.ts passes. Scrolling into view was read from the CSS, not run."
   },
   "§design.forms/typed-text": {
     "by": "the user (Land)",
@@ -1377,11 +1654,11 @@
   },
   "§design/forms": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
-    "wordsSha256": "c3394471be0361234945cfbfd44d01c54f6b62da40b70af2f6e3b291011a3e44",
+    "wordsSha256": "33c0b6f4c92ece8c107d374cc3491e021bc730c87afa4b7f76c64973c65b02e5",
     "files": [],
-    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review the kit desk reviews (desk2-kit-*.md, frame-kit119.md)."
+    "note": "Pointers to the new layout promises; compared with the kit."
   }
 }

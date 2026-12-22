@@ -16,6 +16,15 @@
       "shared/form-rules.ts",
       "src/components/form/index.tsx",
       "src/lib/form-kit.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_694a1a41-dca6-4eb9-b632-4e2eedf33b6f",
+        "at": "2026-12-22T16:56:41.383Z",
+        "statement": "An empty text box with a most length shows no count; the count appears once the box holds anything.",
+        "basis": "delegated",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§design.forms/inventory": {
@@ -34,6 +43,47 @@
       "server/form-inventory.test.ts",
       "server/form-inventory-baseline.test.json",
       "src/lib/settings-pages/index.ts"
+    ]
+  },
+  "§design.forms/layout": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§chat.subagent-profiles/editor-rows"
+    ],
+    "code": [
+      "src/design/base.css",
+      ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+      "src/components/form/index.tsx",
+      "src/components/form/page.tsx",
+      "src/components/form/group.tsx",
+      "src/components/form/model-row-shell.tsx",
+      "src/components/form/model-row.css",
+      "src/components/form/stored-in.tsx",
+      "src/components/form/stored-in.css",
+      "src/components/SettingsDialog.css",
+      "src/components/KeyboardSettings.css",
+      "src/lib/design-port.test.ts",
+      "src/lib/settings-tab-classes.test.ts",
+      "src/lib/settings-texts-apart.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_1d2d3650-57c7-494d-91c0-bd76eebe7235",
+        "at": "2026-12-22T16:25:00.651Z",
+        "statement": "What any form could use belongs in the design skill and the shared CSS; only what is particular to Settings stays in Settings.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_aaecdc71-b3c5-46cb-8cec-3ecd86491d28",
+        "at": "2026-12-22T16:25:01.098Z",
+        "statement": "Values sit in one bordered list with labels at the left and controls ending on one line at the right, not each beside its own label.",
+        "basis": "delegated",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§design.forms/limits": {
@@ -79,6 +129,57 @@
       "src/share/lookbook.css",
       "src/share/Lookbook.tsx",
       "src/components/MergeQueueSettings.tsx"
+    ]
+  },
+  "§design.forms/opening-rows": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§design.forms/questions"
+    ],
+    "code": [
+      "src/design/base.css",
+      ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+      "src/components/form/open-row.tsx",
+      "src/components/overseer-quick-actions.tsx",
+      "src/lib/open-row.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_2d1aefef-ad00-445a-9818-678cbf3f5af8",
+        "at": "2026-12-22T16:25:01.544Z",
+        "statement": "Remove, Delete and Forget of a list item are plain buttons; only the yes of their question is red.",
+        "basis": "delegated",
+        "reason": "A red button on every row competes with everything else on the page.",
+        "recordedBy": "spec-writer"
+      }
+    ]
+  },
+  "§design.forms/questions": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.keyboard/recording"
+    ],
+    "code": [
+      "src/design/base.css",
+      ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+      "src/components/form/button-row.tsx",
+      "src/components/ExtensionsSettings.tsx",
+      "src/lib/settings-rows-buttons-confirms.test.ts",
+      "server/forms-confirm-focus-browser.integration.test.ts",
+      "src/lib/keyboard-screen.browser.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_4ee442fd-6eff-4af7-82d2-db4421c9fc75",
+        "at": "2026-12-22T16:25:02.002Z",
+        "statement": "A question stands in the place of the button that asked it and takes its focus, instead of opening beside it.",
+        "basis": "delegated",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§design.forms/rows-follow-field": {
@@ -148,7 +249,9 @@
     "requires": [
       "§design.forms/field",
       "§design.forms/saving",
-      "§app.settings-dialog/save-bar"
+      "§app.settings-dialog/save-bar",
+      "§design.forms/layout",
+      "§design.forms/questions"
     ],
     "code": [
       "src/components/form/page.tsx",
@@ -358,7 +461,10 @@
       "src/lib/settings-kit-confirm-escape.test.ts",
       "src/lib/settings-kit/confirm-escape-fixture.test.helper.tsx",
       "src/lib/test-dom-shim.test.helper.ts",
-      "src/lib/test-dom-shim.test.ts"
+      "src/lib/test-dom-shim.test.ts",
+      "src/lib/settings-kit-169-fixture.test.helper.tsx",
+      "src/lib/settings-kit-model-none-seed.test.ts",
+      "src/lib/settings/user-action-proof.test.helper.ts"
     ],
     "decisions": [
       {
@@ -372,6 +478,41 @@
         "chosenOption": "Yes, call them switches",
         "statement": "A switch is announced to screen readers as a switch, on or off, not as a checkbox."
       }
+    ]
+  },
+  "§design.forms/status-panels": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [],
+    "code": [
+      "src/design/base.css",
+      ".agents/skills/fold-ai-dev-design/reference/components/form.md",
+      "src/components/form/status-panel.tsx",
+      "src/components/form/status-panel.css",
+      "src/components/form/steps.tsx"
+    ],
+    "decisions": [
+      {
+        "id": "dec_c58bcf1b-314e-41f0-99f7-96e874f1f90f",
+        "at": "2026-12-22T16:25:02.441Z",
+        "statement": "A failed state is drawn as an error on the panel itself; a failure beside a state that still holds is a banner inside it, never both tints.",
+        "basis": "delegated",
+        "reason": "Two tints would say that two things failed.",
+        "recordedBy": "spec-writer"
+      }
+    ]
+  },
+  "§design.forms/toggles": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [],
+    "code": [
+      "src/design/base.css",
+      "src/components/form/composite-choice.tsx",
+      "src/components/form/composite-grid.tsx",
+      "src/lib/settings-rows-composites.test.ts"
     ]
   },
   "§design.forms/typed-text": {

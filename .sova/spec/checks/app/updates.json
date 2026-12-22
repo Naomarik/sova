@@ -391,10 +391,10 @@
   },
   "§app.updates/running": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "ca93b4cd7224499234ab00352536b6d734a3438918b0ac84d786ff6f4542aa06",
-    "wordsSha256": "b68cb1df26eea91023b258246de75d7f72399b3ec11908f09158cf9969fc7aa8",
+    "wordsSha256": "228164bd7c5ca041fc89766062db0bdd3c1c4d4c787bbebea2ff93285846bf44",
     "files": [
       {
         "path": "server/updates/check.ts",
@@ -429,12 +429,12 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+        "sha256": "ea007936b87235116f61e991d40a4080bef2a72bbf14667a5b4f22d603def382"
       },
       {
         "path": "src/lib/updates.ts",
@@ -442,14 +442,14 @@
         "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+    "note": "Compared the foot of the Updates panel in GeneralSettings.tsx. The kinds of copy were not re-verified."
   },
   "§app.updates/source": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "000031783af8b068c089b2f3402e1ef50682b9aa6b8545bf30cdad4098e60d83",
-    "wordsSha256": "b41faf574a9bdbbebb367bc052336f03ab4d7a94af1c0b285689396c22cbd113",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "452c32ef6f47a9763e3d9b2741b65bd158cac500c3d77a79e3ef88343a0a542b",
+    "wordsSha256": "c7b1728ab3eb6b612778c430f8c5907facc8c4417c2754b70de2578605916b21",
     "files": [
       {
         "path": "server/updates/check.test.ts",
@@ -509,17 +509,17 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+        "sha256": "ea007936b87235116f61e991d40a4080bef2a72bbf14667a5b4f22d603def382"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+        "sha256": "51750c69bf712a2711a41d6251870d509b917a85fc747991224982c725e342e0"
       },
       {
         "path": "src/lib/api.ts",
@@ -532,6 +532,11 @@
         "sha256": "413147e7427b43ed6f8bdf86d7ba35ab007455dccef7089c55e530219e20da93"
       },
       {
+        "path": "src/lib/general-release-list.browser.test.ts",
+        "state": "present",
+        "sha256": "f35c7202308a600f18766875665b5507802c9466b6c80e217b5daaf5c4cd8b72"
+      },
+      {
         "path": "src/lib/settings-forms-roundtrip.test.ts",
         "state": "present",
         "sha256": "d479ce3c23be05f8276b854d57afb95da5d900fc97a5554e542ab4263a35cf02"
@@ -542,14 +547,14 @@
         "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+    "note": "Compared 99e3fe4b4: a pick clears the refusal and asks again, a list that arrives ends it. general-release-list.browser.test.ts passes. Two older gaps are left as agreed and reported: the listing words, and withdrawn releases missing from the list."
   },
   "§app.updates/upgrade": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "867c1c1beb02f859e40c7e6399895354e7753fb160559790fe813e6c1a3be134",
-    "wordsSha256": "6e4e2af7062d22d9921921730e2d1cf2da2ca0c83ce80a6831a78297c556799a",
+    "wordsSha256": "d937f13055b39e3571120865d42a04eb578cb1bcea4c09e52a8a5dd0ea61a39b",
     "files": [
       {
         "path": "scripts/install-check/run.mjs",
@@ -614,7 +619,7 @@
       {
         "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+        "sha256": "ea007936b87235116f61e991d40a4080bef2a72bbf14667a5b4f22d603def382"
       },
       {
         "path": "src/lib/api.ts",
@@ -632,7 +637,7 @@
         "sha256": "0054e98910658fc73457dddbd52be0d5c00c7917108b6d36109648b21cb03024"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+    "note": "Compared the look given to Go Back in GeneralSettings.tsx. No upgrade or going back was run."
   },
   "§app/updates": {
     "by": "the user (Land)",

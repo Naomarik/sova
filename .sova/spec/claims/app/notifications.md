@@ -147,7 +147,7 @@ the device list, which run at once.
 
 - **Intro.** One sentence: Sova can notify your phone when a session needs you, even with Sova
   closed.
-- **This device.** A status line and one action:
+- **This device.** One panel (§design.forms/status-panels), titled On or Off, or with why it can't be turned on, and one action:
   - Not supported here (no service worker or Push API, or not a secure context): says so, and no
     button. On an iPhone or iPad that is not running Sova from the Home Screen: "On iPhone and
     iPad, add Sova to your Home Screen first, then open it from there to turn this on."
@@ -158,7 +158,7 @@ the device list, which run at once.
   - Subscribed: "On for this device." with **Turn Off on This Device**, which unsubscribes the
     browser and removes it from the server.
 - **Devices.** Every subscribed device: its label (browser and platform, from the browser that
-  subscribed; "· this device" on the one showing), when it was added, and its last delivery ("Last
+  subscribed; a **This device** chip on the one showing), when it was added, and its last delivery ("Last
   delivered 2h ago.") or last error ("Last try failed: 403 …"). **Remove** takes one off at once (on this device's own row, the
   browser drops its subscription too).
   With none: "No devices yet."

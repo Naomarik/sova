@@ -1,4 +1,144 @@
 {
+  "§app.chat-homes/chats-folder": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "f7ec3d34835278e7cae4d0fef06dffda0219511f7d2476aafb210d61a41c29af",
+    "wordsSha256": "35b82ec68b8ba9309afa9e27cc7b4e5a6d254ac15a94cc38b98887b0a1a9a1b5",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+      },
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
+      },
+      {
+        "path": "server/chat-homes/move-folder.integration.test.ts",
+        "state": "present",
+        "sha256": "3c82a6a44192d2f23d82fb81f31e3d21a520613edc018ef0662a59b6fdd2cf47"
+      },
+      {
+        "path": "server/chat-homes/move-root.test.ts",
+        "state": "present",
+        "sha256": "18d8bb841eb9fc56e1aee01f6105d313ba7681150305c2c30c5d1e8ab66216a7"
+      },
+      {
+        "path": "server/chat-homes/move-root.ts",
+        "state": "present",
+        "sha256": "2802e08516105ba5dcc2e63e0d772b10297e144c97423a215f6b7af376c309d8"
+      },
+      {
+        "path": "server/chat-homes/move-routes.ts",
+        "state": "present",
+        "sha256": "b4e3b3276054211c1fc9b721c0fbc77a5665ee05da92185ad2f16f4792a90f32"
+      },
+      {
+        "path": "server/chat-homes/overseer-finds-homes.integration.test.ts",
+        "state": "present",
+        "sha256": "f40eae8a66ddff401f09b2a2a78169c0e04bff32644bd19b41e1ef26aca54226"
+      },
+      {
+        "path": "server/chat-homes/place.ts",
+        "state": "present",
+        "sha256": "b15589dcd8960e0664030cb2d585e9599e19640f481c3919886d088e88f1ff2f"
+      },
+      {
+        "path": "server/chat-homes/root.ts",
+        "state": "present",
+        "sha256": "fbbde35f8fd2ba1ee5b419c3161b2c170f10cb15c316f788fc4ddd2d2e6997ff"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "38bcd9917b5df7e6dcd2f650d82d98a9d8a70f4359057c9f9a87316d4a7695d7"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
+      },
+      {
+        "path": "server/paths.ts",
+        "state": "present",
+        "sha256": "01614b97e3c27780c91cef4896380f938bd00dfb41fd86120fa88f9feab32db6"
+      },
+      {
+        "path": "server/session-feed-watch.ts",
+        "state": "present",
+        "sha256": "93b3dc57bd1fd7477b552fab29e84fb9c5246dd83f1a28943cbe2cab3a14c8d8"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "shared/chats-folder.ts",
+        "state": "present",
+        "sha256": "9732a2def24ed640ccc648ee0711ae60b5b54f18584642ad03fc168aa51f5edc"
+      },
+      {
+        "path": "shared/commands/chats-folder.ts",
+        "state": "present",
+        "sha256": "fd84876e474b2d6228dac61e3ba417917560f74a79e27b40c4403a07b5cb4c28"
+      },
+      {
+        "path": "src/components/ChatsFolderSetting.tsx",
+        "state": "present",
+        "sha256": "1a6e37f19285333ff8892912b6ce62412dddb4bb2729c89357d75015a7b28296"
+      },
+      {
+        "path": "src/components/FolderPicker.tsx",
+        "state": "present",
+        "sha256": "3d0fd12644b2663a2ce6fc3ac70611e3c1ce94db49c38a26fdf6e0b72d327471"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "ea007936b87235116f61e991d40a4080bef2a72bbf14667a5b4f22d603def382"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+      },
+      {
+        "path": "src/lib/chats-folder.test.ts",
+        "state": "present",
+        "sha256": "04cbd8100690724fefd3043eab347a6cd4c3b062f1082c0f919c489ce1a072c2"
+      },
+      {
+        "path": "src/lib/chats-folder.ts",
+        "state": "present",
+        "sha256": "62a421af42622d77c6f54a6ff79e33922c4f9abc8ce587e1c025a99c4f0b2143"
+      }
+    ],
+    "note": "Compared the panel, its read-only reason and Change… in GeneralSettings.tsx; code list drops the stylesheet the branch deleted. The move itself is untouched and was not re-verified."
+  },
   "§app.chat-homes/lifetime": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",

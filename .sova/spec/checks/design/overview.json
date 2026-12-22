@@ -1,0 +1,36 @@
+{
+  "§design.overview/class-index": {
+    "by": "the user (Land)",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "1288ac845409bf09e13a4477570b879b56e1f6237f1105e6ef4f1a8c1db041dd",
+    "wordsSha256": "320063bec5d743f8d302b8e510d5f5ea9fc7d64d976d830d89deb1b2cfb124cb",
+    "files": [
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "620ec1ec6f5ce3fcad46f913640978ac7b053f005279712cf3b08b733175ff4d",
+        "oid": "493396ece518107d0a66f00118fb9278031326bc"
+      },
+      {
+        "path": "src/components/row-hover-card.css",
+        "state": "present",
+        "sha256": "fce37e3eba5cb153b1abf2d212390258247d7d5deb421e2ef9e64ab0f1162d9e",
+        "oid": "018dbd5b44e780e68c76ce623d082d6835b8edf8"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe",
+        "oid": "c08f1f03a6380bcc0855296319e5a879f9d32bfb"
+      },
+      {
+        "path": "src/waiting-glyph.css",
+        "state": "present",
+        "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395",
+        "oid": "27c9a1b5d931eb515110e80c7402702d7c7b6826"
+      }
+    ],
+    "note": "Checked each added class for a rule in base.css; design-port.test.ts passes."
+  }
+}

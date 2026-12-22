@@ -276,7 +276,8 @@
       "docs/commands.md",
       "server/commands-settings.test.ts",
       "src/lib/search-screen.ts",
-      "src/lib/settings/pages/search.ts"
+      "src/lib/settings/pages/search.ts",
+      "src/lib/settings-kit-search.test.ts"
     ],
     "requires": [
       "§app/settings-dialog",

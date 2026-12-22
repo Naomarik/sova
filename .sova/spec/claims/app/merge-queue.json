@@ -2073,7 +2073,10 @@
       "src/lib/merge-queue-state-lazy.ts",
       "src/lib/merge-queue-state.ts",
       "src/lib/merge-queue-words.ts",
-      "src/lib/settings/pages/merge-queue.ts"
+      "src/lib/settings/pages/merge-queue.ts",
+      "src/lib/merge-queue-checks-choice.test.ts",
+      "src/lib/merge-queue-checks-focus.browser.test.ts",
+      "src/lib/merge-queue-r1.test.helper.tsx"
     ],
     "agreed": {
       "by": "user",

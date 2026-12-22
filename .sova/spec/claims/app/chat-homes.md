@@ -187,11 +187,11 @@ You can keep your chats in a folder you back up. Changing it moves every chat th
 there, safely, and only then switches. Chats from before homes stay in pi's sessions folder and are
 not part of it. Its words are in §design.copy-deck/chats-folder.
 
-- **Where.** Settings → General, **Chats · this computer**, a **Chats folder** row
+- **Where.** Settings → General, **Chats · this computer**, a **Chats folder** panel
   (§app.settings-dialog/general): the folder homes are in now, and `Change…`. When a variable of
   the server's environment sets the homes folder (`SOVA_CHAT_HOMES`, as a test copy has,
-  §app.chat-homes/location), the row is read-only, says which variable and why, and has no
-  `Change…`. A move that runs, stopped partway or failed says so on the row.
+  §app.chat-homes/location), the panel is read-only, says which variable and why, and has no
+  `Change…`. A move that runs, stopped partway or failed says so in the panel.
 - **The move dialog.** `Change…` opens **Move your chats to this folder?** with a folder picker that
   starts beside the folder in force. The picked folder is used when it is empty or new; otherwise a
   new `sova-chats` folder inside it. Before you confirm, the dialog shows how many chats, files and
@@ -209,7 +209,7 @@ not part of it. Its words are in §design.copy-deck/chats-folder.
   the folders above it don't count; when Sova can't read which those are, it refuses), a folder
   that already holds files, one Sova can't write, a disk without room for the
   chats, a chats folder that is missing, and a marker naming it that Sova can't read
-  (§app.chat-homes/location), for which the row reads "Not known", has no `Change…` and warns that
+  (§app.chat-homes/location), for which the panel reads "Not known", has no `Change…` and warns that
   Sova can't tell where the folder is.
 - **Only your own click.** The move and its Cancel run only from Sova's own page, by your click
   (§app.access/your-click): a token, a chat, an extension or a paired device is refused.

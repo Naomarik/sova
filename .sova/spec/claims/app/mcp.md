@@ -16,7 +16,7 @@ outside it. Which chats get servers is §app.mcp/who-gets; how the words read is
 ## §app.mcp/settings-tab — The MCP Servers tab
 
 Settings gains **MCP Servers**, a tab whose place in the rail is the screen list's (§app/settings-dialog). It lists this computer's servers, one row
-each (§app.mcp/rows), under **Add Server**, and says that each project's own servers are on its
+each (§app.mcp/rows), with **Add Server** at the end of the list's heading, and says that each project's own servers are on its
 project page. Its list is `mcp.json` in the agent dir, so a server added from a terminal or by a
 chat shows here too, as Waiting for You. The tab saves on its own: every action and switch on it
 applies at once, and none waits for the dialog's Save Changes.
@@ -28,7 +28,7 @@ Tool**, which takes an entry in the shape other tools write it. Each has a **Nam
 Address and Command forms have a Secret field (§app.mcp/secrets). **Add and Check** saves the entry
 to this computer's list, counts as approving that exact entry (§app.mcp/approval) and runs a Check
 at once; the dialog shows the result on the new row. The entry only ever names a secret: its value
-is saved apart from the list (§app.mcp/secrets). Edit has the same fields.
+is saved apart from the list (§app.mcp/secrets). Edit has the same fields, filled from the entry; one says Changed only while it differs from it.
 
 - **Command.** Beside Secret is **Secret's Name**: the value reaches the server as the environment
   variable of that name. A Secret with no Secret's Name can't be added.
@@ -101,9 +101,9 @@ refused entry is on no setup card (§chat.transcript/setup-card-toggles).
 Closed, a row offers its state's one next action beside it: **Check Again** while it is Connected,
 Failed or has no Check yet, **Sign In** while it needs a sign-in (for a server that signs in), and
 **Review** while it waits for you, which opens the row at its approval (Approve stays inside, beside
-what it runs). An Off row and a refused entry offer none.
+what it runs). An Off row and a refused entry offer none. The **New Chats** switch is on the row's line, open or closed.
 
-A row opens to its tools, each with its own off switch, and to its last error lines, with **Check
+A press anywhere else on the line opens the row, in place, to its tools, each with its own off switch, and to its last error lines, with **Check
 Again**, **Sign In** (for a server that signs in), **Edit** and **Remove**. Error lines come from the
 last Check and from a chat's copy that failed (§app.mcp/in-a-chat), which names the chat; a filled
 value is masked in them (§app.mcp/secrets).

@@ -50,11 +50,11 @@ Ollama Cloud, DeepSeek, Z.ai and Fireworks each show, top to bottom:
 - **Status chip:** **Connected** (the last check accepted the key), **No key**, **Key refused**
   (the provider refused it at the last check) or **Not checked yet** (saved, but the provider
   couldn't be reached).
-- **Key field:** a masked field showing only the key's last 4 characters (`••••••••a1b2`), with
-  **Replace** and **Remove**; with no key, an empty field to paste into, with **Save**. Then
+- **Key row:** the saved key masked but for its last 4 characters (`••••••••a1b2`), with
+  **Replace** and **Remove** under it; with no key, an empty field to paste into, with **Save**. Then
   **Show** and **Copy** (§app.provider-keys/show-copy).
 - **Last checked:** when the key was last checked and what came of it ("Checked 2 minutes ago:
-  accepted"), with **Test**, which checks it again now (§app.provider-keys/check-before-save). A
+  accepted"), in the key's row, with **Test** beside the key's other buttons, which checks it again now (§app.provider-keys/check-before-save). A
   tab whose key in use was never checked checks it once when it opens.
 - **Ollama Cloud: one reading.** One round checks the key and the model list together and writes
   one record: the tab's Test, Settings → Models' Check Now (§app.model-levels/settings-line), the
@@ -127,7 +127,7 @@ Ollama Cloud, DeepSeek, Z.ai and Fireworks each show, top to bottom:
 - Below the subscription sign-ins, which stay as they are, the Claude tab has an **Anthropic API
   key** (pi's `anthropic` provider) and the OpenAI tab an **OpenAI API key** (pi's `openai`), each
   labelled as billed per token, apart from the subscription.
-- Each is a key row as on a key tab (§app.provider-keys/key-tab: status chip, masked field, Save,
+- Each is a key row as on a key tab (§app.provider-keys/key-tab: status chip, masked key, Save,
   Replace, Remove, Show, Copy, last checked, mesh line, provider off), checked before saving by a
   free model-list call (§app.provider-keys/check-before-save).
 

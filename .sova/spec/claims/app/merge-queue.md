@@ -3532,8 +3532,10 @@ Settings dialog (§app/settings-dialog). **Queue Settings** on a project's Merge
 (§app.merge-queue/view) opens it already showing that project. The tab shows one project at a
 time, picked in its head from the projects that aren't archived (opened any other way, the first);
 the heading stays on one line beside the picker at every width, the picker giving way. A row's tag
-(**Project file**, **This computer**, **Set by Sova**) is a chip at its own width: at the row's
-end, or under its value once a narrow screen stacks the row, never stretched across it.
+(**Project file**, **This computer**, **Set by Sova**) is a chip at its own width: right after a switch's label, and on
+any other row at its end, never stretched across it.
+Until the project's queue is read the tab shows only the picker and that it is reading, never a value or a reason
+that isn't known yet.
 The project picker and settings fill the available width. Only a visible **Proposed changes**
 section takes space beside them, and only when the panel is wide enough.
 First in the project's area, the tab has the project's **Merge queue** switch, On or Off, tagged
@@ -3571,9 +3573,9 @@ queue uses."
   branch." while off and "Automatic cleanup removes a landed branch's folder, then the branch. Its last
   commit stays restorable." while on (§chat.worktrees/retirement), and One commit per branch (On or
   Off, Project file, off by default, only under Merge locally, §app.merge-queue/strategies).
-- **Checks**: "{n} always, {m} when the merge thread picks them", then each check with its time
-  limit, whether it reruns failed files, and whether it always runs or only when picked
-  (§app.merge-queue/checks), "Reuse passes from identical code" (On or Off, Project file, on by
+- **Checks**: "{n} always, {m} when the merge thread picks them", then one table, a row per check: its time
+  limit, whether it reruns failed files, and when it runs, every time or only when picked
+  (§app.merge-queue/checks); on a narrow panel each control carries its column's name. Then "Reuse passes from identical code" (On or Off, Project file, on by
   default; not shown when the project declares no checks), with "A test file that already passed
   on exactly this code isn't run again; a few are re-checked at each landing. Reruns and releases
   always run in full." while on and "Every check runs in full." while off

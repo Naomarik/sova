@@ -58,7 +58,6 @@
       "shared/chats-folder.ts",
       "shared/commands/chats-folder.ts",
       "src/components/ChatsFolderSetting.tsx",
-      "src/components/ChatsFolderSetting.css",
       "src/lib/chats-folder.ts",
       "src/lib/api.ts",
       "server/chat-host.ts",
@@ -77,7 +76,8 @@
       "server/chat-homes/move-folder.integration.test.ts",
       "src/components/FolderPicker.tsx",
       "server/chat-homes/overseer-finds-homes.integration.test.ts",
-      "src/lib/chats-folder.test.ts"
+      "src/lib/chats-folder.test.ts",
+      "src/components/GeneralSettings.tsx"
     ]
   },
   "§app.chat-homes/layout": {

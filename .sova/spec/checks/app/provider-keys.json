@@ -131,15 +131,15 @@
   },
   "§app.provider-keys/key-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "5709bf895f2e3fd7e706476c5ee777bf222b9ead5f696fc223855979a7379307",
-    "wordsSha256": "44a46f8196d696f4453d714d1237e364f395354df191db62614e524551cfe89d",
+    "wordsSha256": "072d0da17bbb9fe14235b08031d971f4c7141bf56d783325703bb9111bc7199b",
     "files": [
       {
         "path": "pi-config/extensions/model-levels/core.ts",
         "state": "present",
-        "sha256": "72fc0c8c763ed3d801c6f5f9d20de29ac0e16dcbd5382ca63b125267e4e8d593"
+        "sha256": "96985dabf0d548817d09ac75b768d604d9a58badf6e7d351282ee89ca8aa13c0"
       },
       {
         "path": "server/app.ts",
@@ -184,7 +184,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
@@ -199,17 +199,17 @@
       {
         "path": "src/components/ProviderKeys.css",
         "state": "present",
-        "sha256": "d9e4caf831232fabd50bc4be84f5ab81c66dc9327709551b3fd5f6516ed6de66"
+        "sha256": "b1b04223869ede583eb69c6277492a029cf23da6484870600d58241f6014b4e0"
       },
       {
         "path": "src/components/ProviderKeysBody.css",
         "state": "present",
-        "sha256": "aec936512f7ddd9b19dad9bbe770d713917ab4af46ceda1f67be7791e70bb000"
+        "sha256": "5efaa48c3cb726732fc50aa4dbc5e7f0785a850f4f56c263bbc5557ff156e390"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
         "path": "src/lib/accounts-key-actions.ts",
@@ -219,7 +219,7 @@
       {
         "path": "src/lib/accounts-key-row.tsx",
         "state": "present",
-        "sha256": "1e437fcdba71e29a34a73508897a062fe7a97595ec7967ec4bc03345135d967b"
+        "sha256": "b1a5f504722f4a71b78f6357e0a28c719e5ba7abd0c7496d41db5957fc1dc7c7"
       },
       {
         "path": "src/lib/accounts-part-keys.tsx",
@@ -229,7 +229,7 @@
       {
         "path": "src/lib/accounts-parts.tsx",
         "state": "present",
-        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+        "sha256": "95dc500b3bc24395823a0699eab76d640c342131e37505a4b7b34d1eb81b49b9"
       },
       {
         "path": "src/lib/accounts-slice-keys.ts",
@@ -277,7 +277,7 @@
         "sha256": "7f82c36d2c3c267f89d98e0ea171400b8898bbd6ae9e5f43e586e7bfaaacbc27"
       }
     ],
-    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+    "note": "Compared accounts-key-row.tsx: the masked value row, the last check in it, Test among the buttons. settings-kit-accounts.test.ts passes."
   },
   "§app.provider-keys/other": {
     "by": "the user (Land)",
@@ -326,10 +326,10 @@
   },
   "§app.provider-keys/pay-as-you-go": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
     "recordSha": "c3fd5b3d17374efc2d8fb5244e88c07efe7e76fd957083a2868aa4eac3378b95",
-    "wordsSha256": "5229433a613ce1b5796970c31c7c1071fe386b8b7af8f839acd94cfcefc627d1",
+    "wordsSha256": "081cf7b6dad94efc567304427d9c6b3c8f2a03470d70bcc34b35b75e979bbaab",
     "files": [
       {
         "path": "server/provider-keys.test.ts",
@@ -349,20 +349,20 @@
       {
         "path": "src/lib/accounts-key-row.tsx",
         "state": "present",
-        "sha256": "1e437fcdba71e29a34a73508897a062fe7a97595ec7967ec4bc03345135d967b"
+        "sha256": "b1a5f504722f4a71b78f6357e0a28c719e5ba7abd0c7496d41db5957fc1dc7c7"
       },
       {
         "path": "src/lib/accounts-part-openai.tsx",
         "state": "present",
-        "sha256": "9e844f348d6405f760d474c6a0cec4ded4acbcc8f30b910adb1fe53e3a79ee37"
+        "sha256": "e9a583c09a1d3c00f960d99e6b3384c83a760a6c30cd6086841784ec70851de2"
       },
       {
         "path": "src/lib/accounts-parts.tsx",
         "state": "present",
-        "sha256": "89265358158d73f3ce519d84da19c2d702ba86ac6d09fc15c45691e112b7c731"
+        "sha256": "95dc500b3bc24395823a0699eab76d640c342131e37505a4b7b34d1eb81b49b9"
       }
     ],
-    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+    "note": "Same key row as a key tab, compared in accounts-key-row.tsx; only the word for the masked key changed."
   },
   "§app.provider-keys/remove": {
     "by": "the user (Land)",

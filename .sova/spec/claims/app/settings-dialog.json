@@ -58,7 +58,9 @@
       "shared/settings/decisions.ts",
       "src/components/DecisionSettings.css",
       "src/lib/decisions-screen.ts",
-      "src/lib/settings/pages/decisions.ts"
+      "src/lib/settings/pages/decisions.ts",
+      "src/lib/decisions-fallback-seed.test.ts",
+      "src/lib/settings-kit-decisions-page.test.ts"
     ],
     "requires": [
       "§app.decisions/providers",
@@ -130,7 +132,9 @@
       "src/components/ExperimentalSettings.tsx",
       "src/lib/antigravity-refresh.ts",
       "src/lib/experimental-account-link.ts",
-      "src/lib/settings/pages/experimental.ts"
+      "src/lib/settings/pages/experimental.ts",
+      "src/lib/settings-kit-experimental.test.ts",
+      "src/lib/settings-kit-r1-experimental.test.ts"
     ]
   },
   "§app.settings-dialog/extensions": {
@@ -163,7 +167,8 @@
       "src/lib/extension-list-refresh.ts",
       "src/lib/extensions-parts.ts",
       "src/lib/extensions-screen.ts",
-      "src/lib/settings/pages/extensions.ts"
+      "src/lib/settings/pages/extensions.ts",
+      "server/forms-mcp-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -232,7 +237,12 @@
       "server/web-settings.ts",
       "src/lib/general-draft.ts",
       "src/lib/general-state.ts",
-      "src/lib/settings/pages/general.ts"
+      "src/lib/settings/pages/general.ts",
+      "src/components/GeneralSettings.css",
+      "src/components/GeneralSettings.r1.test.helper.tsx",
+      "src/lib/settings-kit-general-actions.test.ts",
+      "src/lib/settings-kit-r1-general.test.ts",
+      "src/lib/general-release-list.browser.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -240,7 +250,8 @@
       "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "requires": [
-      "§app.updates/source"
+      "§app.updates/source",
+      "§design.forms/status-panels"
     ]
   },
   "§app.settings-dialog/memory": {
@@ -264,7 +275,12 @@
       "src/lib/memory-help.ts",
       "src/lib/memory-ui.ts",
       "src/lib/memory-screen.ts",
-      "src/lib/settings/pages/memory.ts"
+      "src/lib/settings/pages/memory.ts",
+      "server/forms-memory-browser.integration.test.ts",
+      "src/components/MemorySettings.r1.test.helper.tsx",
+      "src/lib/memory-desk6.test.ts",
+      "src/lib/memory-fallback-fixture.test.helper.tsx",
+      "src/lib/settings-kit-memory.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -440,7 +456,8 @@
       "src/components/form/index.tsx",
       "src/lib/assistant-price.ts",
       "src/lib/organizations-assistant.ts",
-      "src/lib/settings/pages/organizations.ts"
+      "src/lib/settings/pages/organizations.ts",
+      "src/lib/settings-kit-organizations.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -463,10 +480,16 @@
       "src/app.css",
       "src/lib/outreach-draft.ts",
       "src/lib/outreach-parts.ts",
-      "src/lib/settings/pages/outreach.ts"
+      "src/lib/settings/pages/outreach.ts",
+      "server/forms-outreach-browser.integration.test.ts",
+      "src/components/OutreachSettings.css",
+      "src/lib/outreach-actions.test.ts",
+      "src/lib/settings-kit-outreach.test.ts",
+      "src/lib/settings-kit-r1-outreach.test.helper.tsx"
     ],
     "requires": [
-      "§app.settings-dialog/save-bar"
+      "§app.settings-dialog/save-bar",
+      "§design.forms/opening-rows"
     ]
   },
   "§app.settings-dialog/overseer": {
@@ -497,7 +520,9 @@
       "src/lib/overseer-live.ts",
       "src/lib/overseer-screen.ts",
       "src/lib/settings/pages/overseer.ts",
-      "src/components/overseer-quick-actions.tsx"
+      "src/components/overseer-quick-actions.tsx",
+      "src/components/OverseerSettings.css",
+      "src/lib/settings-kit-overseer.test.ts"
     ],
     "requires": [
       "§app.settings-dialog/save-bar",
@@ -571,7 +596,15 @@
       "src/lib/profiles-starts-parts.ts",
       "src/lib/profiles-worker-details.tsx",
       "src/lib/profiles-worker-parts.ts",
-      "src/lib/profiles-fallback.ts"
+      "src/lib/profiles-fallback.ts",
+      "src/components/ProfilesSettings.r1.test.helper.tsx",
+      "src/lib/profiles-role-rows.ts",
+      "src/lib/profiles-role-rows.test.ts",
+      "src/lib/profiles-folded-rows.test.ts",
+      "src/lib/profiles-part-picks.test.ts",
+      "src/lib/profiles-desk5.browser.test.ts",
+      "src/lib/profiles-user-action.browser.test.ts",
+      "src/lib/profiles-more.tsx"
     ],
     "agreed": {
       "by": "user",
@@ -882,7 +915,11 @@
       "server/settings-limits-parity.test.ts",
       "src/components/form/index.tsx",
       "src/lib/summaries-state.ts",
-      "src/lib/settings/pages/summaries.ts"
+      "src/lib/settings/pages/summaries.ts",
+      "src/components/SummariesSettings.css",
+      "src/lib/summaries-desk.test.ts",
+      "src/lib/summaries-states.test.helper.tsx",
+      "src/lib/settings-kit-worker-retry.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -905,7 +942,9 @@
       "src/components/TypographySection.tsx",
       "src/lib/themes-screen.tsx",
       "src/lib/themes-source.ts",
-      "src/lib/settings/pages/themes.ts"
+      "src/lib/settings/pages/themes.ts",
+      "src/lib/settings-kit-themes.test.ts",
+      "src/lib/settings-kit-r1-themes.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -916,19 +955,32 @@
   "§app.settings-dialog/toggle-target": {
     "kind": "behavior",
     "requires": [
-      "§app/settings-dialog"
+      "§app/settings-dialog",
+      "§design.forms/layout",
+      "§design.forms/questions"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
       "src/design/base.css",
-      "src/components/ProfilesSettings.tsx"
+      "src/components/ProfilesSettings.tsx",
+      "src/components/form/rows.tsx",
+      "src/lib/profiles-starts-body.tsx"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-11-08T08:01Z",
       "source": "pi-session:94b6e71e-3aba-4205-a03b-2fb292ea1d80#132113a8"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_1567f4b3-cbe8-4dd8-abee-cb1ba32a9756",
+        "at": "2026-12-22T16:49:48.239Z",
+        "statement": "Every switch with a row of its own spreads across the panel, so the whole row is its target; a radio or checkbox that stands by itself keeps the text-wide target.",
+        "basis": "delegated",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§app.settings-dialog/voice": {
     "kind": "behavior",
@@ -959,12 +1011,14 @@
       "src/components/VoiceSettings.tsx",
       "src/components/VoiceSheet.tsx",
       "src/lib/voice-screen.tsx",
-      "src/lib/settings/pages/voice.ts"
+      "src/lib/settings/pages/voice.ts",
+      "src/components/VoiceSettings.css"
     ],
     "requires": [
       "§app/settings-dialog",
       "§chat.voice/runtime",
-      "§design.copy-deck/settings-voice"
+      "§design.copy-deck/settings-voice",
+      "§design.forms/status-panels"
     ]
   },
   "§app.settings-dialog/voice-calibration": {
@@ -987,7 +1041,8 @@
       "src/components/VoiceSetup.tsx",
       "src/design/voice.css",
       "src/components/VoiceSheet.tsx",
-      "src/lib/voice-screen.tsx"
+      "src/lib/voice-screen.tsx",
+      "src/lib/voice-screen.browser.test.ts"
     ],
     "requires": [
       "§app.settings-dialog/voice",
@@ -996,7 +1051,8 @@
       "§chat.voice/capture",
       "§chat.voice/decoding",
       "§chat.voice/runtime",
-      "§design.copy-deck/settings-voice"
+      "§design.copy-deck/settings-voice",
+      "§design.forms/status-panels"
     ]
   },
   "§app.settings-dialog/voice-clip-check": {
@@ -1045,7 +1101,8 @@
       "§app.settings-dialog/voice",
       "§chat.voice/runtime",
       "§chat.voice/decoding",
-      "§design.copy-deck/settings-voice"
+      "§design.copy-deck/settings-voice",
+      "§design.forms/questions"
     ]
   },
   "§app/settings-dialog": {
@@ -1454,7 +1511,21 @@
         "ask": "How should Stage 1 be finished?",
         "chosenOption": "UI-first, design J now",
         "statement": "Stage 1 is finished UI-first: each screen is rebuilt in design J on the shared form kit now, and its proofs come with its rebuild."
+      },
+      {
+        "id": "dec_59021f72-4684-4950-8261-227596ea5775",
+        "at": "2026-12-22T16:25:00.198Z",
+        "statement": "Every Settings tab gets the same polished layout, except Keyboard, which stays as it is.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
       }
+    ],
+    "requires": [
+      "§design.forms/layout",
+      "§design.forms/opening-rows",
+      "§design.forms/status-panels",
+      "§design.forms/toggles"
     ]
   }
 }

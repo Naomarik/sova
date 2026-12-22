@@ -219,8 +219,8 @@ computer, and has one switch.
 - **The overall reading**, first: a status word with its dot and one line, from the sources alone (Exa is
   always one): **Working**, "Agents can search the web, and every source is available.", or **Working,
   with gaps**, "Agents can search the web, but some sources aren't available until the gaps below are
-  fixed." Under the switch and the service's state, a counts line, "Sources 3 of 4 available · Helper
-  programs 2 of 3 available", and Try Again when the service can't start. The Sources and Helper
+  fixed." Under the switch and the service's state (with Try Again beside it when the service can't start), a counts line, "Sources 3 of 4 available · Helper
+  programs 2 of 3 available". The Sources and Helper
   programs headings carry their counts (" · 4").
 
 - **Local search service** switch, off by default, with one line saying what it adds ("On, Search
@@ -234,7 +234,7 @@ computer, and has one switch.
 - **Sources available:** Exa, the local service, Claude (for researched answers) and OpenAI (for
   researched answers when Claude can't), each available or not, with why not.
 - **Helper programs:** `pdftotext`, `yt-dlp` and `gh`, each found or not found, with what each reads.
-- **Stored in:** the settings file's path, with **Copy Path** beside it.
+- **Stored in:** the settings file's path, its home folder shortened to `~`, with **Copy Path** after it, which copies it as shown.
 - **As commands.** Reading this standing, turning the switch and Try Again are command catalogue
   entries (§app/settings-commands).
 

@@ -208,6 +208,8 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.
 
+**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label (`.form-row-wide`), in the same proportions everywhere: 4 : 5 : 3.5. When the form asks for only one or two of them, each is a row of its own in the control column.
+
 Items that each hold several controls share one set of columns down the whole list, with the column names above it. When the list is too narrow for them, the item's name takes a line of its own.
 
 ### Headings and gaps
@@ -224,7 +226,7 @@ Each heading is nearer to what it names than to what is above it. These are the 
 | The last block and the next section's title | 16, a hairline, 16 |
 | Two rows of a list | A hairline only |
 
-Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. A sub-heading that only repeats the section's title is `visually-hidden`.
+Four sizes, in order: page title, `.form-title`, `.form-legend`, row label. Don't skip one, and don't use a bare `h4` as a sub-heading. The short names inside one long list people scan, such as groups of keys or commands, are `.list-group-label`, not sub-headings. The rows under them are the same rows as anywhere else. A sub-heading that only repeats the section's title is `visually-hidden`.
 
 Gaps come from the parent's `gap`. Don't add margins to a row, a hint or a paragraph inside a form.
 
@@ -237,7 +239,8 @@ Gaps come from the parent's `gap`. Don't add margins to a row, a hint or a parag
 
 ### Buttons, saving and questions
 
-- Buttons for a block go under it, at the left edge, in `.form-actions`. The main one is first. Buttons on one line share one size.
+- Buttons for a block go under it, at the left edge, in `.form-actions`. The main one is first.
+- **Button size follows where the button is.** On a line of its own (`.form-actions`, `.confirm-actions`): the full 44px button. Inside a row's control or a heading's line: `.button-sm`, 36px, which grows to 44 on a phone. Buttons on one line share one size. A button that *is* the value, such as a recorded key, is a control: 44px, like an input.
 - A button for one row goes in that row's control. One for the whole section (Add, Reset) goes in `.form-head-end`.
 - **A form either saves each change as it's made or has a Save button**, and a switch follows the form it's in. Under a Save button, a switch is a pending change like any other row. Don't mix the two in one block.
 - A block with its own Save keeps it directly under that block, with Cancel or Discard beside it.

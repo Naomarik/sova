@@ -1326,7 +1326,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                   <Banner tone="error" title="whisper-server stopped 3 times in a minute." body="Repair to try again." />
                 </div>
               </Show>
-              <Show when={micResult()}>{(r) => <p data-item={micTag()}>{r().text}</p>}</Show>
+              {/* A refused clip is said once, by the banner under the panel. */}
+              <Show when={actions["voice.test-mic"]!.error() === null && micResult()}>{(r) => <p data-item={micTag()}>{r().text}</p>}</Show>
             </StatusPanel>
           </div>
           <ActionError />
@@ -1492,8 +1493,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                           <ButtonRow
                             action={drawn(deleteModelAction(m().id))}
                             name={`Delete Model ${modelName(m())}`}
-                            look="destructive"
-                            confirmCopy={{ confirm: "Delete" }}
+                            confirmCopy={{ confirm: "Delete", look: "destructive" }}
                           />
                         </Show>
                       </div>
@@ -1965,7 +1965,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                     </span>
                   </div>
                   <div class="form-row-control">
-                    <ButtonRow action={drawn(forgetAction(d.id, labelOf(d)))} name={`Forget ${labelOf(d)}`} look="destructive" />
+                    <ButtonRow action={drawn(forgetAction(d.id, labelOf(d)))} name={`Forget ${labelOf(d)}`} confirmCopy={{ look: "destructive" }} />
                   </div>
                 </li>
               )}

@@ -257,6 +257,7 @@ export interface VoiceState {
   applyAction(key: string): ActionPartBinding;
   renderSetup(): JSX.Element;
   renderEngine(): JSX.Element;
+  renderModelsLead(): JSX.Element;
   renderModels(field: EditorProps<"voice.model">["fields"]["voice.model"]): JSX.Element;
   renderThisDevice(field: EditorProps<"voice.device-settings">["fields"]["voice.device-settings"]): JSX.Element;
   renderOtherDevices(): JSX.Element;
@@ -1212,22 +1213,23 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         </div>
       </Show>
     );
+    // No box around the parts: a section with nothing to say (the status can't be read) is left out whole.
     return (
-      <div class="form-stack">
+      <>
         <Show when={s.state === "unsupported"}>
           <StatusPanel icon="info" title={s.reason} mark="voice.status#unsupported" />
         </Show>
         <Show when={s.state === "not-installed"}>
-          <div class="form-stack" data-item="voice.status#not-installed">
-            <p class="form-lead">{intro()}</p>
-            <Show when={s.install?.outcome === "cancelled"}>
-              <p class="form-lead" data-item="voice.cancel-setup#cancelled">
-                Setup cancelled. Everything done so far is kept; Set Up Voice picks up where it stopped.
-              </p>
-            </Show>
-            <div class="form-actions">
-              <ButtonRow action={drawn(setupBinding("gpu"))} look="primary" />
-            </div>
+          <p class="form-lead" data-item="voice.status#not-installed">
+            {intro()}
+          </p>
+          <Show when={s.install?.outcome === "cancelled"}>
+            <p class="form-lead" data-item="voice.cancel-setup#cancelled">
+              Setup cancelled. Everything done so far is kept; Set Up Voice picks up where it stopped.
+            </p>
+          </Show>
+          <div class="form-actions">
+            <ButtonRow action={drawn(setupBinding("gpu"))} look="primary" />
           </div>
         </Show>
         <Show when={s.state === "installing"}>
@@ -1295,7 +1297,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </StatusPanel>
         </Show>
         <ActionError />
-      </div>
+      </>
     );
   };
 
@@ -1335,6 +1337,15 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       </Show>
     );
   };
+
+  /** The Models section's lead, a part of its own so it stands right under the title. */
+  const renderModelsLead = (): JSX.Element => (
+    <Show when={status().state === "ready"}>
+      <p class="form-lead" data-item="voice.model#one-per-host">
+        One model runs for the whole host. Each device keeps its own settings for each model.
+      </p>
+    </Show>
+  );
 
   const renderModels = (field: EditorProps<"voice.model">["fields"]["voice.model"]): JSX.Element => {
     const s = status();
@@ -1396,9 +1407,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           )}
         </Show>
         <Show when={showRow()}>
-          <p class="form-lead" data-item="voice.model#one-per-host">
-            One model runs for the whole host. Each device keeps its own settings for each model.
-          </p>
           <div class="stack-2">
             <ul class="form-list voice-list" aria-label="Models">
               <For each={models().map((m) => m.id)}>
@@ -1406,7 +1414,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                   const m = () => models().find((x) => x.id === id)!;
                   const waiting = () => m().state === "absent" || m().state === "failed";
                   return (
-                    <li class="form-row form-row-short" classList={{ "voice-row-buttons": m().state === "needs-packages" || (m().state === "ready" && !m().active) }} data-item={`voice.model#${modelPart(id)}`} data-state={m().state}>
+                    <li class="form-row form-row-short" data-item={`voice.model#${modelPart(id)}`} data-state={m().state}>
                       <div class="form-row-text">
                         <span class="cluster">
                           <span class="form-row-label">{modelName(m())}</span>
@@ -1813,7 +1821,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           <div class="form-list">
             <Show when={outcome()}>
               {(o2) => (
-                <div class="form-row form-row-short voice-row-buttons">
+                <div class="form-row form-row-short">
                   <div class="form-row-text">
                     <span class="form-row-label" data-item="voice.device-settings#saved">
                       {o2()}
@@ -1876,16 +1884,22 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           <OpenRow
             id={`voice-result-${modelPart(key)}`}
             label={tunableRun() ? settingsWords(row().settings) : nameOf(s, p.r.model)}
-            tag={
-              <>
-                <Show when={best()}>
-                  <Chip tone="success">Best</Chip>
-                </Show>
-                <Show when={current()}>
-                  <Chip>Current</Chip>
-                </Show>
-              </>
-            }
+            {...(best() || current()
+              ? {
+                  get tag() {
+                    return (
+                      <>
+                        <Show when={best()}>
+                          <Chip tone="success">Best</Chip>
+                        </Show>
+                        <Show when={current()}>
+                          <Chip>Current</Chip>
+                        </Show>
+                      </>
+                    );
+                  },
+                }
+              : {})}
             hint={figures(row())}
             open={compareOpen() === key}
             onToggle={() => setCompareOpen(compareOpen() === key ? null : key)}
@@ -2001,6 +2015,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     applyAction,
     renderSetup,
     renderEngine,
+    renderModelsLead,
     renderModels,
     renderThisDevice,
     renderOtherDevices,
@@ -2078,6 +2093,7 @@ function shortDate(at: number): string {
 export const VOICE_VIEWS = {
   setup: (ctx?: ViewCtx) => screenFor(ctx?.forms?.[0] ?? (undefined as never)).renderSetup(),
   engine: (ctx?: ViewCtx) => screenFor(ctx?.forms?.[0] ?? (undefined as never)).renderEngine(),
+  "models-lead": (ctx?: ViewCtx) => screenFor(ctx?.forms?.[0] ?? (undefined as never)).renderModelsLead(),
   "other-devices": (ctx?: ViewCtx) => screenFor(ctx?.forms?.[0] ?? (undefined as never)).renderOtherDevices(),
   maintenance: (ctx?: ViewCtx) => screenFor(ctx?.forms?.[0] ?? (undefined as never)).renderMaintenance(),
 } satisfies Record<string, (ctx?: ViewCtx) => JSX.Element>;

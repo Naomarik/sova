@@ -21,18 +21,18 @@ export function MoreMenu(props: { form: FormBinding<any> }) {
     return row()?.hidden ? { ...a, decl: { ...a.decl, label: "Show In Picker" } } : a;
   };
   return (
-    <div class="profiles-more-menu">
+    <div class="popover profiles-more-menu">
       <Show when={row()}>
         {(r) => (
           <>
             <Show when={yours()}>
               <span data-item="profiles.yours#duplicate" title={`${r().name} copy`}>
-                <EditButton form={form()} part="duplicate" openKey={r().key} both />
+                <EditButton form={form()} part="duplicate" openKey={r().key} both menuRow />
               </span>
             </Show>
             <Show when={!r().unsaved}>
               <span data-item="profiles.hide">
-                <ButtonRow action={hideAction()} />
+                <ButtonRow action={hideAction()} menuRow />
                 {/* The ButtonRow draws a failed action's own error; this line draws only the named-state override. */}
                 <Show when={profilesHideErrorNow()}>
                   {(msg) => (
@@ -44,13 +44,14 @@ export function MoreMenu(props: { form: FormBinding<any> }) {
               </span>
             </Show>
             <Show when={yours() && r().editedBuiltin}>
-              <EditButton form={form()} part="reset" openKey={r().key} both />
+              <EditButton form={form()} part="reset" openKey={r().key} both menuRow />
             </Show>
             <Show when={yours() && !r().editedBuiltin}>
+              <div class="popover-sep" role="separator" />
               <span data-item="profiles.yours#delete" title={refusedDelete() ?? undefined}>
-                <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} both />
+                <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} both menuRow />
                 <Show when={refusedDelete()}>
-                  {(why) => <span class="profile-muted">{why()}</span>}
+                  {(why) => <span class="field-hint profiles-more-why">{why()}</span>}
                 </Show>
               </span>
             </Show>

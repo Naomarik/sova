@@ -3,6 +3,7 @@
    worker's and a pick's names are read aloud only (§chat.subagent-profiles/editor-rows); a ref row's are its labels. */
 
 .settings-modal .row-model {
+  container: model-row / inline-size;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -34,6 +35,7 @@
   gap: var(--space-2);
 }
 .settings-modal .row-model .picker-grid .select { text-overflow: ellipsis; }
+.settings-modal .row-model[data-picker="pick"] .picker-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3.5fr); }
 
 /* A model ref, with or without its effort (model-thinking.tsx: over two settings): a labelled row each, on the settings rows' own columns. */
 .settings-modal .row-model[data-picker="ref"] .picker-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -41,11 +43,14 @@
 .settings-modal .row-model-thinking > * + *,
 .settings-modal .row-model[data-picker="ref"] .picker-grid > .set-row + .set-row { border-top: var(--stroke-thin) solid var(--color-border); }
 
-/* A narrow panel: the backend on its own line, then the model with its effort. */
-@container settings-panel (max-width: 479px) {
-  .settings-modal .row-model:not([data-picker="ref"]) .picker-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
-  /* A pick's third is a sentence ("Model default"), not a level. */
+/* A narrow row, by its own width (a list may be narrow in a wide panel): the backend on its own line, then the model
+   with its effort. A pick's words are longer ("Choose a provider", "Model default"), so it folds sooner and halves. */
+@container model-row (width < 28rem) {
+  .settings-modal .row-model[data-picker="worker"] .picker-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
+  .settings-modal .row-model[data-picker="worker"] .picker-grid > :first-child,
+  .settings-modal .row-model[data-picker="worker"] .picker-grid > :nth-child(2):last-child { grid-column: 1 / -1; }
+}
+@container model-row (width < 36rem) {
   .settings-modal .row-model[data-picker="pick"] .picker-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .settings-modal .row-model:not([data-picker="ref"]) .picker-grid > :first-child,
-  .settings-modal .row-model:not([data-picker="ref"]) .picker-grid > :nth-child(2):last-child { grid-column: 1 / -1; }
+  .settings-modal .row-model[data-picker="pick"] .picker-grid > :first-child { grid-column: 1 / -1; }
 }

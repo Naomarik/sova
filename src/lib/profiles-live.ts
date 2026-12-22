@@ -187,8 +187,9 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       return form.loaded() && !form.saving();
     },
     pick(key) {
-      setProfilesPicked(key);
+      // Cleared first: a row of the picked profile that holds something Save waits for opens as it is picked.
       clearItem();
+      setProfilesPicked(key);
     },
     toggleRow(key) {
       const open = new Set(profilesOpenRowsNow());

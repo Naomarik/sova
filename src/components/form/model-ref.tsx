@@ -65,7 +65,12 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
     const levels = v !== "" && modelByRef(v) ? modelByRef(v)!.thinkingLevels : undefined;
     props.field.pick({ model: v === "" ? null : v, thinking: nextChatEffort(v, p.thinking, levels) } as never);
   };
-  const levels = (): readonly string[] => modelList()?.find((m) => m.ref === ref())?.thinkingLevels ?? [...THINKING_LEVELS];
+  // A saved effort the model doesn't list stays listed: the select never shows another value than the one held.
+  const levels = (): readonly string[] => {
+    const list: readonly string[] = modelList()?.find((m) => m.ref === ref())?.thinkingLevels ?? THINKING_LEVELS;
+    const held = thinking();
+    return held && !list.includes(held) ? [held, ...list] : list;
+  };
   const pickThinking = (v: string) => {
     const p = pair();
     if (!p) return;

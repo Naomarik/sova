@@ -198,18 +198,20 @@ export const ALIGN_CHOICES: Record<AlignKey, readonly string[]> = {
   visuals: ["host", "on", "off"],
 };
 
+/** An alignment override as its row's choice: "host" while the profile sets none. */
+export function alignValueOf(a: Helpers["alignment"], which: AlignKey): string {
+  if (which === "eagerness") return a?.eagerness ?? "host";
+  if (which === "style") return a?.style ?? "host";
+  return a?.visuals === undefined ? "host" : a.visuals ? "on" : "off";
+}
+
 export const alignPart = (lib: string, which: AlignKey) =>
   spec(H, `align-${which}:${lib}`, () => ({
     key: `align-${which}:${lib}`,
     label: which === "eagerness" ? "Eagerness" : which === "style" ? "Writing style" : "Visuals",
     kind: "choice",
     choices: [...ALIGN_CHOICES[which]],
-    read: (whole) => {
-      const a = libraryOf(whole)[lib]?.alignment;
-      if (which === "eagerness") return a?.eagerness ?? "host";
-      if (which === "style") return a?.style ?? "host";
-      return a?.visuals === undefined ? "host" : a.visuals ? "on" : "off";
-    },
+    read: (whole) => alignValueOf(libraryOf(whole)[lib]?.alignment, which),
     toValue: (whole, v) =>
       updateLibrary(whole, lib, (h) => {
         const value = String(v);

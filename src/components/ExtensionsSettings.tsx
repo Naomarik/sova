@@ -63,6 +63,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
   const describedBy = () => readingId(props.field) || undefined;
   const folder = () => tildePath(r().folder ?? "", props.home);
 
+  const actions = () => rowActions(r().state, r());
   const busy = () => reading() || ui().busy === true;
 
   return (
@@ -100,9 +101,9 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
           />
         </div>
       </Show>
-      <Show when={!props.through && rowActions(r().state, r()).length}>
+      <Show when={!props.through && actions().length}>
         <div class="form-actions">
-          <For each={rowActions(r().state, r())}>
+          <For each={actions()}>
             {(a) => (
               <Switch>
                 <Match when={a === "review"}>
@@ -124,7 +125,8 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
                   <ButtonRow action={props.source.updatesButton(r())} size="sm" />
                 </Match>
                 <Match when={a === "remove"}>
-                  <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} look="quiet" size="sm" />
+                  {/* Quiet beside other buttons; alone, a quiet button would float at an indent. */}
+                  <ButtonRow action={props.source.removeButton(r())} name={`Remove ${r().title}`} look={actions().length > 1 ? "quiet" : undefined} size="sm" />
                 </Match>
               </Switch>
             )}
@@ -257,9 +259,13 @@ function FolderStep(props: { source: ExtensionsViewSource }) {
 /** One row of the review's capability list, drawn only when the extension asks for it (EXT-028…EXT-041). */
 function AskRow(props: { part: string; term: string; children: JSX.Element }) {
   return (
-    <div data-item={`extensions.approve#${props.part}`}>
-      <dt>{props.term}</dt>
-      <dd>{props.children}</dd>
+    <div class="form-row form-row-fact" data-item={`extensions.approve#${props.part}`}>
+      <dt class="form-row-text">
+        <span class="form-row-label">{props.term}</span>
+      </dt>
+      <dd class="form-row-control">
+        <div class="form-row-value">{props.children}</div>
+      </dd>
     </div>
   );
 }
@@ -349,7 +355,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
             </Show>
             <Show when={places().length}>
               <AskRow part="places" term="Places">
-                <For each={places()}>{(l) => <span class="exts-place-line">{l}</span>}</For>
+                <For each={places()}>{(l) => <div>{l}</div>}</For>
               </AskRow>
             </Show>
             <Show when={a().readsChats}>
@@ -371,7 +377,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
             </Show>
             <Show when={r().leftOut.length}>
               <AskRow part="left-out" term="Left out">
-                <For each={r().leftOut}>{(l) => <span class="exts-left-out">{l}</span>}</For>
+                <For each={r().leftOut}>{(l) => <div>{l}</div>}</For>
               </AskRow>
             </Show>
           </dl>
